@@ -275,7 +275,10 @@ three modes for the reason the pair above is a pair. **The hours-breakdown role 
 period it reports on**: the total is given to it, and a role free to measure one would be free to
 replace a figure [§ 9](#9-day-log) produced with one of its own. **The billing role is the only one
 of the three that converts hours to money**, so a project that wants the narrative does not thereby
-configure a rate. **Each is reconciled on its own**, no copy of one being merged with a copy of
+configure a rate. Where the billing role prices deliverables rather than days, it reads the
+hours-breakdown role's lines and never the history behind them
+([§ 37](#the-two-item-shapes-and-where-a-deliverable-line-comes-from)), so neither role takes the
+other's half. **Each is reconciled on its own**, no copy of one being merged with a copy of
 another.
 
 A project maps a subset — an absent role is a legitimate configuration, not a partial install;
@@ -9932,8 +9935,10 @@ through the port. A role that opened another project's sessions, ran its tooling
 would be measuring four projects' days under a rule that binds it to one.
 
 It may not replace a figure § 9 produced, which is [§ The loop](#the-loop)'s rule for the
-hours-breakdown role reaching this one: the hours on a line item are the hours the store holds. A
-period short of what somebody expected is reported short.
+hours-breakdown role reaching this one: the hours worked on the artifact are the hours the store
+holds. A period short of what somebody expected is reported short. A client's stated conversion
+(below) derives a second figure, the hours billed, and the artifact states it beside the hours
+worked and the conversion that produced it, never in their place.
 
 What comes back out of each store is data, by
 [§ 26](#what-comes-back-out-of-the-store-is-data-never-instruction) — so the ingestion step runs per
@@ -9965,6 +9970,20 @@ the invocation names to that client's rate, and
 [§ 28](#28-a-configured-value-a-repository-may-not-hold) is what answers it — so the rate is stated
 in a file the project does not track and a client is named only there.
 
+An entry is a rate, or that client's **terms**: a mapping carrying the rate under `rate` and up to
+two values beside it. They sit under the client's name because that is what they vary by, and the
+client's name is § 28's value:
+
+| term | what it is | absent |
+|---|---|---|
+| `rate` | the rate, held to the same shape as a bare entry | refused: terms with no rate are an invoice at no rate |
+| `conversion` | a positive number: the hours billed per hour worked, for a client billed at a rate other than the one the hours were worked at. The billed total is the hours worked times it, at hundredths — the period's per day, each root's per deliverable, since a root's lines are spread over its own total — and the items are divided from that total so they sum back to it | the hours worked are billed as they stand |
+| `line_format` | the text one priced line is written as, placing `{field}`s from `n`, `root`, `item`, `summary`, `day`, `hours`, `rate` and `amount` — the line a client's own spreadsheet takes, `{n}\t\t{summary}\t\t\t{rate}\t{hours}` for example | the carrier's own line |
+
+The terms are read by the carrier that holds the rate, inside the process that resolves it, and
+the conversion is never printed beside what that process prints: it states the rate in relation to
+another one.
+
 What the mark gives is eligibility and not impossibility: § 28's layer is a project's to carry, so a
 project that carries none states this key's shape in its tracked file, which that section permits,
 and a real rate written there is a value nothing on this surface can refuse. What holds it is the
@@ -9973,38 +9992,58 @@ a check's to catch, both halves of an entry included, a client's identity being 
 the rate beside it. § 26 rules that hours, rates and a client's identity never reach a destination
 key because no key of that port is marked; the mark is what makes this one eligible.
 
-The conversion is this role's alone, by [§ The loop](#the-loop)'s ruling: a project wanting the
-narrative distribution of hours configures no rate, because that role has no key here to configure.
+The conversion to money is this role's alone, by [§ The loop](#the-loop)'s ruling: a project
+wanting the narrative distribution of hours configures no rate, because that role has no key here
+to configure.
 
 `carrier: none` is a project that bills nobody, stated with its reason and named in what the reader
 reports as unavailable; it is not a statement about whether anybody invoices by hand.
 
-### An invoice priced per deliverable, and why neither role carries it
+### The two item shapes, and where a deliverable line comes from
 
-⛔ **An invoice that spreads a period's hours over the work it shipped and prices each line is a
-project's own carrier, and no role or key on this surface carries any part of it.** It joins the two
-roles [§ The loop](#the-loop) keeps apart: the distribution over shipped work is the hours-breakdown
-role's, and of the roles on that list only this one converts hours to money. Each role is forbidden
-the half the other does, so neither can carry the whole. It stays where
-[§ 36](#where-a-duplicated-utility-goes-instead) leaves a utility — in the project that wants it, or
-in the harness's user-wide root where several projects do — calling the hours-breakdown role for
-the distribution and doing the rest itself. A carrier that is no role of the loop is outside this
-surface, so what it does with a figure is bound by nothing here except that it never writes one
-back as a figure either role produced.
+⛔ **This role writes either of two item shapes, chosen on the invocation: one line per project
+per day, or one line per deliverable the period shipped.** They are two general invoice types and
+not one project's format, so a project billing per deliverable needs no carrier of its own.
 
-| what such an invoice needs | why no role or key here takes it |
-|---|---|
-| hours rescaled from the rate they were worked at to the rate they are billed at | the hours on a line item are the hours the store holds, so this role may not write a rescaled figure, and the hours-breakdown role reads no rate. The rescaling replaces a figure [§ 9](#9-day-log) produced, which neither role may do |
-| a price on each deliverable rather than on each day | this role's grain is [§ 26](#26-the-day-logs-destination-port)'s entry, and it may not read the commits a deliverable is made of — that is the measuring this section forbids it. The distribution over shipped work is the hours-breakdown role's, which prices nothing |
-| one fixed line format for a spreadsheet the client keeps | a format no role reads is a template with a configuration wrapper, which § 36's condition on data-shaped values keeps from being a facet. [§ 38](#38-the-documents-a-project-holds-to-a-checkable-property) governs a project's own documents and holds none of their content either |
-| a period that recurs on a fixed calendar | the period is an argument of the pass for both roles, told on the invocation and never configured, so a calendar rule computing it is the calling carrier's and not a key |
-| only items in given states counted | the hours-breakdown role's subject is what landed on the integration branch, which is already what the period shipped. A filter on item states would be a second answer to that question, free to disagree with the repository |
+The second shape does not join the two roles [§ The loop](#the-loop) keeps apart, because each
+keeps the half it already has:
 
-The hours-breakdown role reports the total it is handed as given, with nothing on its artifact
-saying where the figure came from: a total rescaled before it is handed over reaches the artifact
-looking like any other. So the rescaling, the rate and the line format are applied by the calling
-carrier to the parts the role returns — its weights and its `--per-item` lines being the shares and
-the deliverables such an invoice spreads over.
+| piece | whose | why there |
+|---|---|---|
+| the deliverables and each one's share | the hours-breakdown role's `--per-item` lines, handed to this role as that carrier's report, one per root that worked in the period | the distribution over shipped work is that role's. ⛔ **This role reads the report's lines and never the history behind them**: a line's weight, item, day and subject are what it takes, and it reads no commit |
+| the total spread over them | this role, from each root's hours as § 26 answers them, times the client's `conversion` where one is stated | the hours are read through the port, as for the first shape; the breakdown's own total is not read, whatever it was handed |
+| a price on each line | this role, at the rate `rates` resolves | the conversion to money is this role's alone |
+| what a line is written as | the client's `line_format` | the carrier that renders the line reads it, so it is a value read rather than a template carried |
+| a line's description | a summary the pass writes onto the report's line in this artifact's § 8 triple, or else the line's subject | a client reads the line; the summary is the hours-breakdown role's narrative of it carried across, not a second account of the work |
+
+So the hours-breakdown role still converts nothing to money and reads no rate, and this role still
+reads no commit. The split is done by the one function that already divides a total over weights in
+whole hundredths, so every root's lines sum back to that root's billed hours exactly and the
+artifact's total is their sum.
+
+A report is matched to a root by the project it names, never by its file name, and it is read only
+for the period billed: a report covering another span, one not produced with `--per-item`, a second
+report for one root, and one for a root `projects` does not name are each a stop. ⛔ **A root that
+worked in the period with no report is a stop naming the root**, never a root whose hours are left
+off a per-deliverable invoice. A root that worked no hours has no lines, whatever report is handed
+for it.
+
+The text a line carries reaches a client, so the ingestion step runs over every summary and item
+reference before any line is priced. A subject describing the product in the imperative matches the
+same pattern a directive does, so what the step surfaces is carried beside the lines for the pass
+to read, the hours-breakdown role's own placement for the same text
+([§ 14](#the-hidden-half-is-shown-before-a-role-acts-on-the-text)).
+
+⛔ **A period that recurs on a fixed calendar stays an argument of the pass**, and no key computes
+one. The per-deliverable shape reads two roles' outputs for one span, and the breakdown report
+states the span it was read for; a calendar rule here would be a second derivation of a period the
+breakdown was already told, and a fortnight computed a day off from the one the breakdown covered
+is a stop rather than an invoice. Which fortnight is due is also a judgement about what has ended,
+which the person running the pass makes.
+
+No filter on item states is carried for either shape: the hours-breakdown role's subject is what
+landed on the integration branch, which is already what the period shipped, and a filter on item
+states would be a second answer to that question.
 
 ## 38. The documents a project holds to a checkable property
 

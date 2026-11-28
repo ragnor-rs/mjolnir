@@ -80,6 +80,7 @@ import fnmatch
 import io
 import itertools
 import json
+import math
 import os
 import re
 import sys
@@ -9645,6 +9646,80 @@ def _validate_billing(data: dict) -> None:
     _rates_shaped(rates)
 
 
+# § 37's fields a client's `line_format` may place, each one a value of a priced line. ⛔ Stated
+# here and read by the billing carrier, which renders a line with exactly these, so the set the
+# shape accepts and the set the renderer fills are one set.
+BILLING_LINE_FIELDS = ("n", "root", "item", "summary", "day", "hours", "rate", "amount")
+# The keys a client's terms may carry beside its rate (§ 37).
+BILLING_TERMS = ("rate", "conversion", "line_format")
+
+
+def billing_line_fields(form: str) -> list[str] | None:
+    """The fields `form` places, or `None` where it is no format string at all.
+
+    ⚠️ Read with the standard library's own parser, so a stray brace is the refusal it would be
+    at render time rather than a line rendered wrong.
+    """
+    import string
+
+    try:
+        return [field for _, field, _, _ in string.Formatter().parse(form) if field is not None]
+    except ValueError:
+        return None
+
+
+def _client_terms_shaped(terms: dict, where: str):
+    """One client's terms under § 37, refused by shape; the rate is handed back for its own rule.
+
+    ⛔ **Nothing here quotes a value**, for `_rates_shaped`'s reason: the terms sit under a
+    client's name, so every refusal names the key and the shape and never what was written.
+    """
+    unknown = [key for key in terms if key not in BILLING_TERMS]
+    if unknown:
+        raise ConfigError(
+            where,
+            f"states terms for one of its clients under {len(unknown)} key(s) § 37 does not "
+            f"declare; a client's terms are {', '.join(BILLING_TERMS)}. ⛔ Neither the key nor "
+            "the client is quoted: a mis-typed key is often a client's own word.",
+        )
+    if "rate" not in terms:
+        raise ConfigError(
+            where,
+            "states terms for one of its clients with no `rate` among them (§ 37). Terms with "
+            "no rate are an invoice rendered at no rate at all.",
+        )
+    conversion = terms.get("conversion")
+    if "conversion" in terms and (
+        isinstance(conversion, bool) or not isinstance(conversion, (int, float))
+        or not math.isfinite(conversion) or conversion <= 0
+    ):
+        raise ConfigError(
+            where,
+            "states a `conversion` for one of its clients that is not a positive number "
+            "(§ 37): it is the billed hours per hour worked, and anything else rescales the "
+            "period into nothing, or backwards.",
+        )
+    form = terms.get("line_format")
+    if "line_format" in terms:
+        fields = billing_line_fields(form) if isinstance(form, str) and form.strip() else None
+        if fields is None:
+            raise ConfigError(
+                where,
+                "states a `line_format` for one of its clients that is not a format string "
+                f"(§ 37): a line is written as text placing {{field}}s from "
+                f"{', '.join(BILLING_LINE_FIELDS)}.",
+            )
+        stray = [field for field in fields if field not in BILLING_LINE_FIELDS]
+        if stray:
+            raise ConfigError(
+                where,
+                f"states a `line_format` for one of its clients placing {len(stray)} field(s) "
+                f"no priced line carries (§ 37); the fields are "
+                f"{', '.join(BILLING_LINE_FIELDS)}.",
+            )
+    return terms["rate"]
+
+
 def _rates_shaped(rates) -> None:
     """§ 37's `rates`, refused by its shape and ⛔ never by quoting its value.
 
@@ -9697,6 +9772,8 @@ def _rates_shaped(rates) -> None:
                 "value is not quoted here, by this arm's own rule: a client's "
                 "identity is one of § 28's two values.",
             )
+        if isinstance(rate, dict):
+            rate = _client_terms_shaped(rate, where)
         if isinstance(rate, bool) or isinstance(rate, (dict, list)) or rate is None:
             raise ConfigError(
                 where,
@@ -9704,10 +9781,10 @@ def _rates_shaped(rates) -> None:
                 "clients, where § 37 states one rate per client (§ 37). ⛔ "
                 "Neither half is quoted, for the reason above.",
             )
-        if isinstance(rate, (int, float)) and rate <= 0:
+        if isinstance(rate, (int, float)) and (not math.isfinite(rate) or rate <= 0):
             raise ConfigError(
                 where,
-                "states a rate that is zero or below for one of its clients "
+                "states a rate that is zero or below, or not finite, for one of its clients "
                 "(§ 37). An invoice rendered at it bills nothing, or bills "
                 "backwards, which is the permissive reading this facet is read "
                 "strictly to refuse.",
@@ -19486,6 +19563,8 @@ def self_test() -> int:
          _billing(rates="acme-industries-250-an-hour")),
         ("an entry whose rate is a container",
          _billing(rates={"acme-industries": ["250-an-hour"]})),
+        ("terms whose key is misspelt with the client's own word",
+         _billing(rates={"acme-industries": {"rate": 50, "250-an-hour": 1}})),
     ):
         said = _said(planted)
         check(f"{label} is refused at all", said.startswith("billing.rates"),
@@ -19493,6 +19572,16 @@ def self_test() -> int:
         check(f"and {label} is refused without quoting the rate or the client",
               "250-an-hour" not in said and "acme-industries" not in said,
               f"said {said!r}")
+
+    # ⛔ The green side of § 37's terms: a rate alone and a rate with both values beside it are
+    # each accepted, so the arms above refuse a shape and never the terms themselves.
+    for label, terms in (
+        ("a client's terms stating a rate alone", {"rate": 50}),
+        ("a client's terms stating a conversion and a line format",
+         {"rate": 50, "conversion": 0.8, "line_format": "{n}\t\t{summary}\t\t\t{rate}\t{hours}"}),
+    ):
+        said = _said(_billing(rates={"a-client": terms}))
+        check(f"{label} is accepted", not said, f"said {said!r}")
 
     # ⛔ § 37's two spellings a lexical comparison cannot reach, planted against
     # real directories because that is the only thing that distinguishes them.
@@ -22943,6 +23032,35 @@ def _planted_violations():
          at("billing", _a_billing_of(rates={"a-client": [1]}))),
         ("a rate written as a mapping for one client", "billing.rates",
          at("billing", _a_billing_of(rates={"a-client": {"per-hour": 1}}))),
+        # § 37's terms, each arm its own: a client's terms carry a rate, and the two values
+        # beside it are read by a carrier that multiplies and renders with them.
+        ("a client's terms carrying no rate", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": {"conversion": 0.8}}))),
+        ("a client's terms whose rate is itself refused", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": {"rate": 0}}))),
+        ("a client's conversion written at zero", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": {"rate": 50, "conversion": 0}}))),
+        ("a client's conversion written as a word", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": {"rate": 50,
+                                                         "conversion": "four-fifths"}}))),
+        ("a client's conversion that is not finite", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": {"rate": 50,
+                                                         "conversion": float("inf")}}))),
+        ("a client's conversion that is not a number at all", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": {"rate": 50,
+                                                         "conversion": float("nan")}}))),
+        ("a rate that is not finite", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": float("inf")}))),
+        ("a client's conversion written as a flag", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": {"rate": 50, "conversion": True}}))),
+        ("a client's line format placing a field no line carries", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": {"rate": 50,
+                                                         "line_format": "{n}\t{price}"}}))),
+        ("a client's line format with a stray brace", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": {"rate": 50,
+                                                         "line_format": "{n\t{hours}"}}))),
+        ("a client's line format written blank", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": {"rate": 50, "line_format": " "}}))),
         ("a rate written at zero", "billing.rates",
          at("billing", _a_billing_of(rates={"a-client": 0}))),
         ("a rate written below zero", "billing.rates",
