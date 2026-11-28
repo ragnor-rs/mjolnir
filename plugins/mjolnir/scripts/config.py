@@ -80,6 +80,7 @@ import fnmatch
 import io
 import itertools
 import json
+import math
 import os
 import re
 import sys
@@ -9690,7 +9691,7 @@ def _client_terms_shaped(terms: dict, where: str):
     conversion = terms.get("conversion")
     if "conversion" in terms and (
         isinstance(conversion, bool) or not isinstance(conversion, (int, float))
-        or conversion <= 0
+        or not math.isfinite(conversion) or conversion <= 0
     ):
         raise ConfigError(
             where,
@@ -9780,10 +9781,10 @@ def _rates_shaped(rates) -> None:
                 "clients, where § 37 states one rate per client (§ 37). ⛔ "
                 "Neither half is quoted, for the reason above.",
             )
-        if isinstance(rate, (int, float)) and rate <= 0:
+        if isinstance(rate, (int, float)) and (not math.isfinite(rate) or rate <= 0):
             raise ConfigError(
                 where,
-                "states a rate that is zero or below for one of its clients "
+                "states a rate that is zero or below, or not finite, for one of its clients "
                 "(§ 37). An invoice rendered at it bills nothing, or bills "
                 "backwards, which is the permissive reading this facet is read "
                 "strictly to refuse.",
@@ -23042,6 +23043,14 @@ def _planted_violations():
         ("a client's conversion written as a word", "billing.rates",
          at("billing", _a_billing_of(rates={"a-client": {"rate": 50,
                                                          "conversion": "four-fifths"}}))),
+        ("a client's conversion that is not finite", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": {"rate": 50,
+                                                         "conversion": float("inf")}}))),
+        ("a client's conversion that is not a number at all", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": {"rate": 50,
+                                                         "conversion": float("nan")}}))),
+        ("a rate that is not finite", "billing.rates",
+         at("billing", _a_billing_of(rates={"a-client": float("inf")}))),
         ("a client's conversion written as a flag", "billing.rates",
          at("billing", _a_billing_of(rates={"a-client": {"rate": 50, "conversion": True}}))),
         ("a client's line format placing a field no line carries", "billing.rates",

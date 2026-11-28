@@ -9977,7 +9977,7 @@ client's name is § 28's value:
 | term | what it is | absent |
 |---|---|---|
 | `rate` | the rate, held to the same shape as a bare entry | refused: terms with no rate are an invoice at no rate |
-| `conversion` | a positive number: the hours billed per hour worked, for a client billed at a rate other than the one the hours were worked at. The billed total is the period's hours worked times it, at hundredths, and the items are divided from that total so they sum back to it | the hours worked are billed as they stand |
+| `conversion` | a positive number: the hours billed per hour worked, for a client billed at a rate other than the one the hours were worked at. The billed total is the hours worked times it, at hundredths — the period's per day, each root's per deliverable, since a root's lines are spread over its own total — and the items are divided from that total so they sum back to it | the hours worked are billed as they stand |
 | `line_format` | the text one priced line is written as, placing `{field}`s from `n`, `root`, `item`, `summary`, `day`, `hours`, `rate` and `amount` — the line a client's own spreadsheet takes, `{n}\t\t{summary}\t\t\t{rate}\t{hours}` for example | the carrier's own line |
 
 The terms are read by the carrier that holds the rate, inside the process that resolves it, and
