@@ -2101,7 +2101,7 @@ def declared_shapes(surface_text: str) -> tuple[frozenset, frozenset]:
     return frozenset(head), frozenset(tail)
 
 
-def undeclared(surface_text: str, data, facts: dict | None = None) -> list[str]:
+def undeclared(surface_text: str, data: config.Value, facts: config.Facts | None = None) -> list[str]:
     """Every key `data` carries that the surface declares nowhere, at any depth.
 
     ⛔ Reported, never refused, and what answers for a key no fence states at its
