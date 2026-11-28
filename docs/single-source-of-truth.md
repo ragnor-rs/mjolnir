@@ -3989,13 +3989,13 @@ holds three properties of every tracked `*.py` module that is not on `tools/typi
 - **mypy reports nothing** for it, at `--strict` plus every flag that forbids `Any` — the implicit
   kind (`--disallow-any-expr`) included. A value parsed from JSON, YAML, a command line or a
   subprocess is typed by narrowing it where it is read, never by an assertion the checker trusts.
-- **No escape hatch in its source**: `typing.Any`, `cast`, `no_type_check`, a `# type: ignore`
-  comment or a `# mypy:` inline configuration comment. Each switches the checker off for a span of
+- **No escape hatch in its source**: `typing.Any`, `cast`, `no_type_check`, a star import from
+  `typing`, a `# type: ignore` comment or a `# mypy:` inline configuration comment. Each switches the checker off for a span of
   code, and is found by parsing the module rather than by matching its text, so a docstring
   naming one is not a finding.
 - **The baseline only shrinks.** It names the modules that failed when the gate landed. An entry
-  added since the merge base reddens, an entry for a module that now passes reddens until it is
-  removed, and an entry naming no tracked module reddens.
+  added since the merge base reddens, an entry for a module that now passes both mypy and the
+  scan reddens until it is removed, and an entry naming no tracked module reddens.
 
 The flag set is carried by the script and nowhere else. mypy runs with its configuration file
 switched off, so no `mypy.ini`, `setup.cfg` or `pyproject.toml` section can loosen a flag or exempt
@@ -4005,9 +4005,11 @@ verdict. Sibling imports resolve through the four script directories the script 
 ones each script puts on `sys.path` for itself.
 
 It plants both sides in one checker run: a type error, an implicit `Any`, an explicit `Any`, a
-`cast`, a `# type: ignore`, a `# mypy:` comment and a `no_type_check` must each redden, a value
-narrowed where it is read must stay green, and the baseline's five rules each have a red and a
-green plant. The tree is held only after every plant answers as planted.
+`cast`, a star import from `typing`, a `# type: ignore`, a `# mypy:` comment and a
+`no_type_check` must each redden, and a value narrowed where it is read must stay green. Each
+baseline rule has a red plant; the shrink-only rule and the stale-entry rule have a green one beside
+it, the stale one being a listed module mypy passes while an escape hatch still holds it. The tree
+is held only after every plant answers as planted.
 
 ### What this check deliberately does not hold
 

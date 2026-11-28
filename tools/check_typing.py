@@ -7,13 +7,14 @@ Three properties are held, and a module is either held to all three or named on 
   forbids `Any`, the implicit kind included (`--disallow-any-expr`). A value parsed from JSON,
   YAML, a command line or a subprocess is typed by narrowing it where it is read, never by an
   assertion the checker takes on trust.
-- **No escape hatch in its source.** `typing.Any`, `cast`, `no_type_check`, a `# type: ignore`
-  comment and a `# mypy:` inline configuration comment each switch the checker off for some span
-  of code, and a gate that admitted them would hold only what nobody chose to exempt.
+- **No escape hatch in its source.** `typing.Any`, `cast`, `no_type_check`, a star import from
+  `typing`, a `# type: ignore` comment and a `# mypy:` inline configuration comment each switch
+  the checker off for some span of code, or hide that they do, and a gate that admitted them would
+  hold only what nobody chose to exempt.
 - **It is not on the baseline**, which is `tools/typing-baseline.txt`: the modules that failed
   when the gate landed. The list only shrinks. A change that adds an entry to it reddens, a
-  module on it that now passes reddens until its entry is removed, and an entry naming no tracked
-  file reddens.
+  module on it that now passes both mypy and the scan reddens until its entry is removed, and an
+  entry naming no tracked file reddens.
 
 ⛔ **The flag set is carried here and nowhere else.** mypy is invoked with its configuration
 file switched off, so no `mypy.ini`, `setup.cfg` or `pyproject.toml` section can loosen a flag
@@ -115,7 +116,7 @@ def escapes(source: str) -> list[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module in TYPING_MODULES:
             for alias in node.names:
-                if alias.name in FORBIDDEN_NAMES:
+                if alias.name in FORBIDDEN_NAMES or alias.name == "*":
                     found.append(f"line {node.lineno}: imports {node.module}.{alias.name}")
         elif (
             isinstance(node, ast.Attribute)
@@ -261,7 +262,7 @@ def judge(
         seen.add(path)
         if path not in tracked:
             problems.append(f"{BASELINE}: names {path}, which is not a tracked module")
-        elif path not in found.errors:
+        elif path not in found.errors and path not in found.escapes:
             problems.append(
                 f"{BASELINE}: names {path}, which now passes; remove its entry so it stays held"
             )
@@ -321,6 +322,7 @@ PLANTS = {
         "from typing import no_type_check\n\n\n@no_type_check\n"
         "def double(value: int) -> int:\n    return value * 2\n"
     ),
+    "starred.py": "from typing import *\n\n\ndef double(value: int) -> int:\n    return value * 2\n",
     "narrowed.py": (
         "import json\n\n\ndef read(text: str) -> int:\n"
         "    parsed: object = json.loads(text)\n"
@@ -340,7 +342,10 @@ CASES: tuple[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...] | None
     ("a `# type: ignore` reddens", ("ignored.py",), (), None, True),
     ("a `# mypy:` inline comment reddens", ("inline.py",), (), None, True),
     ("a `no_type_check` reddens", ("unchecked.py",), (), None, True),
+    ("a star import from typing reddens", ("starred.py",), (), None, True),
     ("a passing module left on the baseline reddens", ("clean.py",), ("clean.py",), None, True),
+    ("a baselined module mypy passes but an escape hatch holds stays listed",
+     ("casted.py",), ("casted.py",), None, False),
     ("an entry added to the baseline reddens",
      ("clean.py", "wrong.py"), ("wrong.py",), (), True),
     ("an entry kept from the base is green",
