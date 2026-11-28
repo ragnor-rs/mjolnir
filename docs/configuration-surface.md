@@ -3332,9 +3332,9 @@ forecloses. Length did not decide it either: the skill with nothing per-project 
 One project holds a skill that builds a client's invoice for a period from that period's hours and
 deliverables and renders it with every value checked, and it covers more than one client — so it
 reads other projects' outputs. It is the only role surveyed with that shape. Its deliverables half
-is not carried: pricing hours per deliverable is a project's own carrier, by
-[`schema.md § 37 → An invoice priced per
-deliverable`](../plugins/mjolnir/config/schema.md#an-invoice-priced-per-deliverable-and-why-neither-role-carries-it).
+is carried as the billing role's second item shape, whose lines are the hours breakdown's, by
+[`schema.md § 37 → The two item
+shapes`](../plugins/mjolnir/config/schema.md#the-two-item-shapes-and-where-a-deliverable-line-comes-from).
 
 ### Why it reads as not belonging, which is the position that had to be overridden
 
@@ -3389,7 +3389,7 @@ key it marks is the spreadsheet kind's identifier, which names a store and is no
 | the value | where it is stated | where the value lives |
 |---|---|---|
 | which projects a period spans | `billing.projects`, in the tracked file | the same file — a path is not a client |
-| the rate per client | `billing.rates`, marked `# private` | the untracked file § 28 points at |
+| the rate per client, and the client's conversion and line format | `billing.rates`, marked `# private` | the untracked file § 28 points at |
 | which client a period is for | **nowhere.** No key names one | the invocation |
 
 No role reads the client to decide what to do next, so it is told rather than configured.

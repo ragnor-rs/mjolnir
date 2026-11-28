@@ -127,7 +127,10 @@ what a line is, and the carrier prints `lines` whenever either is used:
 | `--fold <commit>` | that change folds into one remainder line, whatever item it names. A fold is this pass's judgement, in the same standing as a weight and drawn from the same evidence: a change too small to name for the reader § 8's triple sets |
 
 A line weighs what its changes weigh, so a fold moves where a change's share is stated and never
-what the share is. Folding is not omission: the remainder line lists every change it holds, and
+what the share is. Every line carries the subject of the change that closed it, the remainder
+none, and the report names the project it was read in: those, the weights and the items are what
+the billing role reads when it prices deliverables
+([§ 37](../../config/schema.md#the-two-item-shapes-and-where-a-deliverable-line-comes-from)). Folding is not omission: the remainder line lists every change it holds, and
 hours folded are still hours placed. With neither option the carrier's output is the per-change
 one exactly.
 

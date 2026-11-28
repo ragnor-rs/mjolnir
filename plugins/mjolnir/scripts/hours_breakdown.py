@@ -291,6 +291,10 @@ def lines_for(changes: list[dict], weights: list[Decimal], per_item: bool,
             "day": changes[members[-1]]["day"],
             "roots": sorted({changes[at]["root"] for at in members}),
             "changes": [changes[at]["commit"] for at in members],
+            # ⚠️ The subject of the change that closed the line, which is what the billing role
+            # describes a deliverable by where its pass hands no summary (§ 37) -- that role reads
+            # this line and never the history it came from. The remainder names no one change.
+            "subject": None if line["kind"] == "remainder" else changes[members[-1]]["subject"],
             "weight": str(sum((weights[at] for at in members), Decimal(0))),
             "_members": members,
         })
@@ -509,6 +513,9 @@ def breakdown(skills_root: str, first: str, last: str, hours: str | None, weight
     configuration = reader.load(skills_root, check_paths=False)
     triple = configuration.get(TRIPLE)
     report = {
+        # ⚠️ The project this breakdown was read in, absolute, so a consumer handed the report
+        # matches it to a root of its own rather than to a file name (§ 37).
+        "skills_root": os.path.abspath(skills_root),
         "first": first,
         "last": last,
         "artifact_triple": triple,
@@ -1003,6 +1010,10 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
               and item_4[0]["kind"] == "item" and item_4[0]["weight"] == "2", lines)
         check("an item's line falls on the day its last change landed",
               item_4[0]["day"] == "2026-11-09", item_4)
+        check("an item's line carries the subject of the change that closed it",
+              item_4[0]["subject"] == "A follow-up to the feature", item_4)
+        check("the report names the project it was read in, absolutely",
+              per_item["skills_root"] == os.path.abspath(grouped), per_item.get("skills_root"))
         alone = {line["changes"][0]: line for line in lines if line["kind"] == "change"}
         check("a change naming no item stays a line of its own",
               lone in alone and alone[lone]["item"] is None, lines)
@@ -1022,6 +1033,8 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check("--fold alone puts the change in the remainder, the rest a line per change",
               [line["kind"] for line in folded["lines"]] == ["change"] * 5 + ["remainder"]
               and folded["lines"][-1]["changes"] == [typo], folded["lines"])
+        check("the remainder line carries no subject, holding no one change",
+              folded["lines"][-1]["subject"] is None, folded["lines"][-1])
 
         together = run(per_item=True, fold=[typo[:8], small[:8]], hours="37.25",
                        weights=[f"{first_4[:8]}=5", f"{small[:8]}=2"])
