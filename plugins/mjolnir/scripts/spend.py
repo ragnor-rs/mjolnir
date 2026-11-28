@@ -45,6 +45,10 @@ import shlex
 import sys
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from config import Block, Config
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -910,7 +914,7 @@ def spend_guard(config, command: str) -> dict:
     ))
 
 
-def guard_answer(payload: dict, *, config=None) -> dict:
+def guard_answer(payload: Block, *, config: Config | None = None) -> Block:
     """The `PreToolUse` answer for one call."""
     if payload.get("tool_name") != GUARDED_TOOL:
         return {}

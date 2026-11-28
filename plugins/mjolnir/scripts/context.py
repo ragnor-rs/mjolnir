@@ -56,6 +56,10 @@ import shlex
 import sys
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from config import Block, Config
 
 # ⛔ The parse, imported from the carrier that owns it. The path is derived from
 # this file's own location, so a run from a worktree reads that tree's parse
@@ -652,7 +656,7 @@ def reread_guard(config, tool_input: dict, session: str, cwd: str | None = None)
     )
 
 
-def guard_answer(payload: dict, *, config=None) -> dict:
+def guard_answer(payload: Block, *, config: Config | None = None) -> Block:
     """The `PreToolUse` answer for one call, whichever tool it arrived on."""
     tool = payload.get("tool_name")
     if tool not in GUARDED_TOOLS:
@@ -835,7 +839,7 @@ def result_curb(config, command: str, response) -> dict:
     }
 
 
-def result_answer(payload: dict, *, config=None) -> dict:
+def result_answer(payload: Block, *, config: Config | None = None) -> Block:
     """The `PostToolUse` answer: a result replaced, or a read recorded."""
     tool = payload.get("tool_name")
     if tool not in GUARDED_TOOLS:

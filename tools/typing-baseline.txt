@@ -34,7 +34,6 @@ plugins/mjolnir/scripts/check_live_data_record.py
 plugins/mjolnir/scripts/check_reply_defers_nothing.py
 plugins/mjolnir/scripts/claim.py
 plugins/mjolnir/scripts/close_out.py
-plugins/mjolnir/scripts/config.py
 plugins/mjolnir/scripts/configure.py
 plugins/mjolnir/scripts/context.py
 plugins/mjolnir/scripts/day_log.py

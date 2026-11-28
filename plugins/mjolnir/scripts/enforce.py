@@ -67,6 +67,10 @@ import tempfile
 import time
 from pathlib import Path
 from urllib.parse import quote
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from config import Block, Config
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -2322,9 +2326,9 @@ def capacity_guard(config, command: str, session: str, cwd: str, background: boo
     return {}
 
 
-def guard_answer(payload: dict, *, config=None, now: float | None = None,
+def guard_answer(payload: Block, *, config: Config | None = None, now: float | None = None,
                  store: Path | None = None, probe=None, host=None, runs=None,
-                 code=None, git=None) -> dict:
+                 code=None, git=None) -> Block:
     """The `PreToolUse` answer for one call."""
     if payload.get("tool_name") != GUARDED_TOOL:
         return {}
