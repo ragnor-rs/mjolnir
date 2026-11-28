@@ -31,6 +31,10 @@ pass that wrote it. It has its own `No audit trail` workflow and `host.checks` e
 recorded in [its own section](#an-artifact-states-what-is-true-now-held-on-the-lines-a-change-adds)
 below. Like the gate above, its scope is a **diff** rather than a tree, and it has no `push` arm.
 
+`tools/check_typing.py` holds every tracked Python module to strict static typing with no dynamic
+typing admitted, or to a place on a baseline that only shrinks. It has its own `Strict typing`
+workflow and `host.checks` entry, and is recorded in [its own section](#strict-typing) below.
+
 `plugins/mjolnir/scripts/enforce.py` refuses an act in the session on the strength of a record
 somebody else wrote, and holds a place on what a project says contends. What runs on the gate is
 its assertion suite, in an `Enforcement` workflow with its own `host.checks` entry; it is recorded
@@ -3976,3 +3980,45 @@ reported as one red where the truth is one red and a dozen unrun.
 - **Whether a person actually judged anything.** The record carries a standing and says whose the
   move is. The status itself is `orderer`'s, and no run here can establish that somebody looked —
   the same limit the merge guard's own record carries one role over.
+
+## Strict typing
+
+`tools/check_typing.py --self-test` runs in the `Strict typing` workflow, with no credential. It
+holds three properties of every tracked `*.py` module that is not on `tools/typing-baseline.txt`:
+
+- **mypy reports nothing** for it, at `--strict` plus every flag that forbids `Any` — the implicit
+  kind (`--disallow-any-expr`) included. A value parsed from JSON, YAML, a command line or a
+  subprocess is typed by narrowing it where it is read, never by an assertion the checker trusts.
+- **No escape hatch in its source**: `typing.Any`, `cast`, `no_type_check`, a `# type: ignore`
+  comment or a `# mypy:` inline configuration comment. Each switches the checker off for a span of
+  code, and is found by parsing the module rather than by matching its text, so a docstring
+  naming one is not a finding.
+- **The baseline only shrinks.** It names the modules that failed when the gate landed. An entry
+  added since the merge base reddens, an entry for a module that now passes reddens until it is
+  removed, and an entry naming no tracked module reddens.
+
+The flag set is carried by the script and nowhere else. mypy runs with its configuration file
+switched off, so no `mypy.ini`, `setup.cfg` or `pyproject.toml` section can loosen a flag or exempt
+a module; the one exemption is the baseline, which the check holds. The checker's version is the
+pin on the workflow's install line, and a run under any other installed version stops with no
+verdict. Sibling imports resolve through the four script directories the script names, the same
+ones each script puts on `sys.path` for itself.
+
+It plants both sides in one checker run: a type error, an implicit `Any`, an explicit `Any`, a
+`cast`, a `# type: ignore`, a `# mypy:` comment and a `no_type_check` must each redden, a value
+narrowed where it is read must stay green, and the baseline's five rules each have a red and a
+green plant. The tree is held only after every plant answers as planted.
+
+### What this check deliberately does not hold
+
+- **A module on the baseline.** Its type errors and its escape hatches are not read until its entry
+  is removed, which is the change that types it.
+- **The interpreter a hook is started with.** mypy checks against Python 3.10, the lowest version
+  it accepts, and a hook runs under whatever `python3` the adopter's shell resolves — 3.9 on a
+  stock macOS. A construct that type-checks at 3.10 and fails at runtime under 3.9, such as an
+  `X | Y` union evaluated outside an annotation, passes this gate. The modules keep such
+  constructs inside annotations, which `from __future__ import annotations` leaves unevaluated.
+- **A file that is not tracked.** The modules are the ones `git ls-files` lists, so a new module is
+  first held on the change that adds it — never in a local run before it is staged.
+- **Whether an annotation is the narrowest true one.** `object` where a `TypedDict` would say more
+  passes, because the rule is that nothing is dynamic, not that every type is maximally precise.
