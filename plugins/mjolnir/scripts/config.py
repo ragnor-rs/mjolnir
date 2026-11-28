@@ -15731,25 +15731,17 @@ ARTIFACTS_DIR = "context.artifacts.dir"
 
 
 if TYPE_CHECKING:
-    from typing import Mapping, Protocol
-
-    class _Rooted(Protocol):
-        """Anything answering for one code root."""
-
-        @property
-        def code_root(self) -> str: ...
+    from typing import Protocol
 
     class _Stores(Protocol):
-        """What `run_record_store` reads off a configuration: one key, and its roots."""
+        """What `run_record_store` reads off any configuration: one key, and its code root.
 
-        @property
-        def skills_root(self) -> str | None: ...
+        ⚠️ `skills_root` and `views` are read where the object carries them, so a carrier's
+        stand-in stating neither still resolves against its one code root.
+        """
 
         @property
         def code_root(self) -> str: ...
-
-        @property
-        def views(self) -> Mapping[str, _Rooted]: ...
 
         def get(self, path: str, default: Value = None) -> Value: ...
 
@@ -15796,10 +15788,18 @@ def run_record_store(configuration: _Stores) -> str:
             "of that name.",
         )
     if not os.path.isabs(expanded):
-        base = configuration.skills_root or configuration.code_root
+        skills_root: object = getattr(configuration, "skills_root", None)
+        base = skills_root if isinstance(skills_root, str) and skills_root else configuration.code_root
         expanded = os.path.join(os.path.abspath(base), expanded)
     resolved = os.path.normpath(os.path.abspath(expanded))
-    roots = [view.code_root for view in configuration.views.values()] or [configuration.code_root]
+    stated_views: object = getattr(configuration, "views", None)
+    views: dict[object, object] = stated_views if isinstance(stated_views, dict) else {}
+    roots: list[str] = []
+    for view in views.values():
+        root: object = getattr(view, "code_root")
+        if isinstance(root, str):
+            roots.append(root)
+    roots = roots or [configuration.code_root]
     real = os.path.realpath(resolved)
     for root in (os.path.realpath(root) for root in roots):
         if real == root or real.startswith(root + os.sep):
