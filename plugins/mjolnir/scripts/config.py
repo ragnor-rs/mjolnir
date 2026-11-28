@@ -15841,6 +15841,78 @@ def offered_directory(key: str, repo: str | None) -> str:
     return "/".join(("~", ".local", "state", "mjolnir", named, OFFERED_LEAF[key]))
 
 
+def _must_block(value: Value) -> Block:
+    """`value` where it is a mapping; a self-test fixture of any other shape is a TypeError."""
+    if isinstance(value, dict):
+        return value
+    raise TypeError(f"expected a mapping, got {type(value).__name__}")
+
+
+def _must_list(value: Value) -> list[Value]:
+    """`value` where it is a list; a self-test fixture of any other shape is a TypeError."""
+    if isinstance(value, list):
+        return value
+    raise TypeError(f"expected a list, got {type(value).__name__}")
+
+
+def _must_text(value: Value) -> str:
+    """`value` where it is a string; a self-test fixture of any other shape is a TypeError."""
+    if isinstance(value, str):
+        return value
+    raise TypeError(f"expected a string, got {type(value).__name__}")
+
+
+def _at(value: Value, *path: str | int) -> Value:
+    """The value read down `path`, a key into each mapping and an index into each list.
+
+    Every other step is the error indexing that value would raise.
+    """
+    for step in path:
+        if isinstance(value, dict) and isinstance(step, str):
+            value = value[step]
+        elif isinstance(value, list) and isinstance(step, int):
+            value = value[step]
+        else:
+            raise TypeError(f"{type(value).__name__} is not indexable by {step!r}")
+    return value
+
+
+def _block_at(value: Value, *path: str | int) -> Block:
+    """The mapping `_at` reads down `path`."""
+    return _must_block(_at(value, *path))
+
+
+def _list_at(value: Value, *path: str | int) -> list[Value]:
+    """The list `_at` reads down `path`."""
+    return _must_list(_at(value, *path))
+
+
+def _text_at(value: Value, *path: str | int) -> str:
+    """The string `_at` reads down `path`."""
+    return _must_text(_at(value, *path))
+
+
+def _texts_at(value: Value, *path: str | int) -> list[str]:
+    """The list of strings `_at` reads down `path`; any other member is a TypeError."""
+    return [_must_text(member) for member in _list_at(value, *path)]
+
+
+def _block_under(node: Block, *keys: str) -> Block:
+    """The block at `keys` below `node`, each one created where absent.
+
+    A value on the way that is not a block is a fixture planted against the wrong shape, and
+    is a TypeError rather than written over.
+    """
+    for key in keys:
+        node = _must_block(node.setdefault(key, {}))
+    return node
+
+
+def _list_under(node: Block, key: str) -> list[Value]:
+    """The list at `key` in `node`, created where absent; any other value is a TypeError."""
+    return _must_list(node.setdefault(key, []))
+
+
 def self_test() -> int:
     failures = 0
 
@@ -15853,40 +15925,17 @@ def self_test() -> int:
             print(f"  FAIL  {label}{': ' + detail if detail else ''}")
 
     # A read the fixture's own shape guarantees: any other shape is a TypeError, never a default.
-    def must_block(value: Value) -> Block:
-        if isinstance(value, dict):
-            return value
-        raise TypeError(f"expected a mapping, got {type(value).__name__}")
-
-    def must_list(value: Value) -> list[Value]:
-        if isinstance(value, list):
-            return value
-        raise TypeError(f"expected a list, got {type(value).__name__}")
-
-    def must_text(value: Value) -> str:
-        if isinstance(value, str):
-            return value
-        raise TypeError(f"expected a string, got {type(value).__name__}")
-
     def must_texts(value: Value) -> list[str]:
-        return [must_text(item) for item in must_list(value)]
+        return [_must_text(item) for item in _must_list(value)]
 
     def must_blocks(value: Value) -> list[Block]:
-        return [must_block(item) for item in must_list(value)]
-
-    def dig(value: Value, *steps: str | int) -> Value:
-        for step in steps:
-            value = must_block(value)[step] if isinstance(step, str) else must_list(value)[step]
-        return value
-
-    def dig_block(value: Value, *steps: str | int) -> Block:
-        return must_block(dig(value, *steps))
+        return [_must_block(item) for item in _must_list(value)]
 
     def got_block(data: Value, path: str) -> Block:
-        return must_block(_get(data, path))
+        return _must_block(_get(data, path))
 
     def got_list(data: Value, path: str) -> list[Value]:
-        return must_list(_get(data, path))
+        return _must_list(_get(data, path))
 
     def replace_all(items: list[Value], kept: Iterable[Value]) -> list[Value]:
         items[:] = kept
@@ -16031,7 +16080,7 @@ def self_test() -> int:
                 node = held_config.data
                 *parents, leaf = key.split(".")
                 for part in parents:
-                    node = must_block(node.setdefault(part, {}))
+                    node = _must_block(node.setdefault(part, {}))
                 node[leaf] = value
                 said = held_config.harness_derived_directories().get(key)
                 check(
@@ -16352,7 +16401,7 @@ def self_test() -> int:
     # to be deletable with every assertion green.
     subset_names, unmapped_names = [], []
     for name, example in loaded.items():
-        session_parts = must_list(_absent_as(example.get("session.parts"), []))
+        session_parts = _must_list(_absent_as(example.get("session.parts"), []))
         lines = example.unavailable()
         every = example.facts.get("lists", {}).get("session.parts", [])
         if not session_parts:
@@ -16519,7 +16568,7 @@ def self_test() -> int:
             broken == path,
             f"reported {broken!r}",
         )
-        empty = _refused(_with(must_block(_example_meeting(on, value)), path, None))
+        empty = _refused(_with(_must_block(_example_meeting(on, value)), path, None))
 
         check(
             f"a `{on}: {value}` config whose `{path}` is empty is refused the same way",
@@ -16645,7 +16694,7 @@ def self_test() -> int:
         "asserted and nothing asserts the walk accepts a block somebody wrote",
     )
     if stating:
-        runner_read = must_block(stating[0].runner())
+        runner_read = _must_block(stating[0].runner())
         check(
             "and it reads back the label, the capacity and the budget",
             bool(runner_read["label"] and must_number(runner_read["concurrent_jobs"]) >= 1
@@ -16693,10 +16742,10 @@ def self_test() -> int:
         "is asserted and nothing asserts the walk accepts a form somebody wrote",
     )
     if titled:
-        title_read = must_block(titled[0].pull_request_title())
+        title_read = _must_block(titled[0].pull_request_title())
         check(
             "and it reads back the reference, the repetition and the base refs",
-            PLACEHOLDER in must_text(title_read["reference"])
+            PLACEHOLDER in _must_text(title_read["reference"])
             and isinstance(title_read["repeated"], bool)
             and bool(title_read["into"]),
             f"read {title_read!r}",
@@ -16750,7 +16799,7 @@ def self_test() -> int:
         first, second = keys[0], keys[1]
         with open(_examples()[0], encoding="utf-8") as handle:
             single = load_text(handle.read(), EXAMPLES)
-        several = _resolve(must_block(_a_collection_example()), EXAMPLES, surface, False)
+        several = _resolve(_must_block(_a_collection_example()), EXAMPLES, surface, False)
 
         # ⛔ The direction that matters, and the reason this facet is not simply
         # a block a role loops over: a project-level read of a fact stated per
@@ -16809,8 +16858,8 @@ def self_test() -> int:
         reported = several.to_dict()
         check(
             "the resolution reports every root with the repository it addresses",
-            set(must_block(reported["code_roots"])) == set(keys)
-            and all(must_block(r)["repo"] for r in must_block(reported["code_roots"]).values()),
+            set(_must_block(reported["code_roots"])) == set(keys)
+            and all(_must_block(r)["repo"] for r in _must_block(reported["code_roots"]).values()),
             str(reported["code_roots"]),
         )
         check(
@@ -16822,7 +16871,7 @@ def self_test() -> int:
         check(
             "a root resolved by name reports itself as the one root there is",
             bool(named_report.get("code_root"))
-            and set(must_block(named_report["code_roots"])) == {keys[0]},
+            and set(_must_block(named_report["code_roots"])) == {keys[0]},
             str(sorted(named_report)),
         )
         absent = None
@@ -16856,20 +16905,20 @@ def self_test() -> int:
             ("a named root that is not a block",
              lambda roots: roots.__setitem__(first, "a-path"), f"roots.code.{first}"),
             ("a named root stating no path",
-             lambda roots: must_block(roots[first]).pop("path"), f"roots.code.{first}.path"),
+             lambda roots: _must_block(roots[first]).pop("path"), f"roots.code.{first}.path"),
             ("a named root carrying a block the surface does not show",
-             lambda roots: must_block(roots[first]).__setitem__("deploy", {}),
+             lambda roots: _must_block(roots[first]).__setitem__("deploy", {}),
              f"roots.code.{first}.deploy"),
             ("two roots resolving to one slug",
-             lambda roots: must_block(must_block(roots[second])["host"]).__setitem__(
-                 "repo", must_block(must_block(roots[first])["host"])["repo"]),
+             lambda roots: _must_block(_must_block(roots[second])["host"]).__setitem__(
+                 "repo", _must_block(_must_block(roots[first])["host"])["repo"]),
              f"roots.code.{second}.host.repo"),
             ("two roots naming one path",
-             lambda roots: must_block(roots[second]).__setitem__(
-                 "path", must_block(roots[first])["path"]),
+             lambda roots: _must_block(roots[second]).__setitem__(
+                 "path", _must_block(roots[first])["path"]),
              f"roots.code.{second}.path"),
             ("a root whose own block drops a required key",
-             lambda roots: must_block(must_block(roots[first])["host"]).pop("repo"),
+             lambda roots: _must_block(_must_block(roots[first])["host"]).pop("repo"),
              f"roots.code.{first}.host.repo"),
         ]
         for label, mutate, expected in roots_plants:
@@ -16897,9 +16946,9 @@ def self_test() -> int:
         blind = surface.copy()
         blind["per_root"] = []
         unplaceable = sorted(
-            set(must_block(_get(_a_collection_example(), f"roots.code.{first}"))) - {"path"}
+            set(_must_block(_get(_a_collection_example(), f"roots.code.{first}"))) - {"path"}
         )
-        unread = _refused(must_block(_a_collection_example()), facts=blind)
+        unread = _refused(_must_block(_a_collection_example()), facts=blind)
         check(
             "the blocks a named root carries are read from the surface, not from here",
             unread == f"roots.code.{first}.{unplaceable[0]}",
@@ -16959,7 +17008,7 @@ def self_test() -> int:
         )
 
     if declaring and plain:
-        several = _resolve(must_block(_a_collection_example()), EXAMPLES, surface, False)
+        several = _resolve(_must_block(_a_collection_example()), EXAMPLES, surface, False)
         declared = several.root(declaring)
         # ⛔ The two ways a root is stated, asserted separately: one is a
         # directory this reader can test and the other is a form reaching
@@ -16984,7 +17033,7 @@ def self_test() -> int:
             path_root = declared.command_root(named_by_path[0])
             check(
                 "a root stated as a path resolves under its own code root",
-                must_text(path_root["runs_at"]).startswith(declared.code_root)
+                _must_text(path_root["runs_at"]).startswith(declared.code_root)
                 and path_root["runs_at"] != declared.code_root
                 and path_root["reachable"] is False,
                 f"resolved {path_root!r}",
@@ -17004,10 +17053,10 @@ def self_test() -> int:
             check(
                 "a command resolved through a form is the form with the command in it",
                 through["command"]
-                == must_text(declared.command_roots()[by_form[0]]["invoke"]).replace(
+                == _must_text(declared.command_roots()[by_form[0]]["invoke"]).replace(
                     COMMAND_PLACEHOLDER, "a-command"
                 )
-                and "a-command" in must_text(through["command"]),
+                and "a-command" in _must_text(through["command"]),
                 f"resolved {through!r}",
             )
         # ⛔ The stop a code root that runs nothing gives, which is the whole of
@@ -17038,8 +17087,8 @@ def self_test() -> int:
         # command of the toolkit's that runs at the code root and names no
         # package root. ⚠️ The entry is planted rather than imported from the
         # installer, so this arm asserts the *shape* and not that module.
-        installed = must_block(_a_collection_example())
-        must_list(_get(installed, f"roots.code.{declaring}.host.checks")).append({
+        installed = _must_block(_a_collection_example())
+        _must_list(_get(installed, f"roots.code.{declaring}.host.checks")).append({
             "workflow": "A gate this toolkit installs",
             "mirrors": "a-command-of-the-toolkit-s-own",
             "triggers": "pull_request -> *",
@@ -17085,7 +17134,7 @@ def self_test() -> int:
             def mirror_key(record: Block) -> tuple[str | None, str]:
                 ref = record[COMMAND_ROOT_REF]
                 if ref is None or isinstance(ref, str):
-                    return ref, must_text(record["normalised"])
+                    return ref, _must_text(record["normalised"])
                 raise TypeError(f"expected a root name, got {type(ref).__name__}")
 
             check(
@@ -17103,57 +17152,56 @@ def self_test() -> int:
             check(
                 "and the two run different commands, the form being applied to one of them",
                 len({r["runs"] for r in shared_text}) == 2,
-                f"runs {sorted(must_text(r['runs']) for r in shared_text)!r}",
+                f"runs {sorted(_must_text(r['runs']) for r in shared_text)!r}",
             )
 
         # ⛔ One plant per refusal this facet carries, the block's and the
         # reference's alike: a branch with no plant is a branch nothing asserts
         # can fail.
-        root_name = next(iter(must_block(
-            _get(_a_collection_example(), f"roots.code.{declaring}.{COMMAND_ROOTS}"))))
+        root_name = next(iter(_must_block(_get(_a_collection_example(), f"roots.code.{declaring}.{COMMAND_ROOTS}"))))
         command_root_plants: list[tuple[str, Callable[[Block], object], str]] = [
             ("a command-root block written blank",
              lambda entry: entry.__setitem__(COMMAND_ROOTS, {}),
              f"roots.code.{declaring}.{COMMAND_ROOTS}"),
             ("a command root that is not a block",
-             lambda entry: dig_block(entry, COMMAND_ROOTS).__setitem__(root_name, "a-directory"),
+             lambda entry: _block_at(entry, COMMAND_ROOTS).__setitem__(root_name, "a-directory"),
              f"roots.code.{declaring}.{COMMAND_ROOTS}.{root_name}"),
             ("a command root stating neither a path nor a form",
-             lambda entry: dig_block(entry, COMMAND_ROOTS).__setitem__(root_name, {}),
+             lambda entry: _block_at(entry, COMMAND_ROOTS).__setitem__(root_name, {}),
              f"roots.code.{declaring}.{COMMAND_ROOTS}.{root_name}"),
             ("a command root carrying a key the surface does not show",
-             lambda entry: dig_block(entry, COMMAND_ROOTS, root_name).__setitem__("shell", "sh"),
+             lambda entry: _block_at(entry, COMMAND_ROOTS, root_name).__setitem__("shell", "sh"),
              f"roots.code.{declaring}.{COMMAND_ROOTS}.{root_name}.shell"),
             ("a command root's path written blank",
-             lambda entry: dig_block(entry, COMMAND_ROOTS, root_name).__setitem__("path", ""),
+             lambda entry: _block_at(entry, COMMAND_ROOTS, root_name).__setitem__("path", ""),
              f"roots.code.{declaring}.{COMMAND_ROOTS}.{root_name}.path"),
             ("a form with nowhere to put the command",
-             lambda entry: dig_block(entry, COMMAND_ROOTS, root_name).__setitem__(
+             lambda entry: _block_at(entry, COMMAND_ROOTS, root_name).__setitem__(
                  "invoke", "a-wrapper"),
              f"roots.code.{declaring}.{COMMAND_ROOTS}.{root_name}.invoke"),
             ("a form that would run the command twice",
-             lambda entry: dig_block(entry, COMMAND_ROOTS, root_name).__setitem__(
+             lambda entry: _block_at(entry, COMMAND_ROOTS, root_name).__setitem__(
                  "invoke", f"a-wrapper {COMMAND_PLACEHOLDER} {COMMAND_PLACEHOLDER}"),
              f"roots.code.{declaring}.{COMMAND_ROOTS}.{root_name}.invoke"),
             ("a code root that runs nothing said as something other than a boolean",
              lambda entry: entry.__setitem__(CODE_ROOT_RUNS_NOTHING, "yes"),
              f"roots.code.{declaring}.{CODE_ROOT_RUNS_NOTHING}"),
             ("a mirrored command naming a root nothing declares",
-             lambda entry: dig_block(entry, "host", "checks", 0).__setitem__(
+             lambda entry: _block_at(entry, "host", "checks", 0).__setitem__(
                  COMMAND_ROOT_REF, "a-root-no-project-declares"),
              f"host.checks[0].{COMMAND_ROOT_REF}"),
             ("a reference written blank",
-             lambda entry: dig_block(entry, "host", "checks", 0).__setitem__(
+             lambda entry: _block_at(entry, "host", "checks", 0).__setitem__(
                  COMMAND_ROOT_REF, ""),
              f"host.checks[0].{COMMAND_ROOT_REF}"),
             ("a reference on an entry whose commands are its jobs",
              lambda entry: (
-                 dig_block(entry, "host", "checks", 0).update(
+                 _block_at(entry, "host", "checks", 0).update(
                      jobs=[{"job": "a-job", "mirrors": "a-command",
                             COMMAND_ROOT_REF: root_name}],
                      mirrors=None,
                  ),
-                 dig_block(entry, "host", "checks", 0).pop("mirrors"),
+                 _block_at(entry, "host", "checks", 0).pop("mirrors"),
              ),
              f"host.checks[0].{COMMAND_ROOT_REF}"),
         ]
@@ -17167,8 +17215,8 @@ def self_test() -> int:
         # ⛔ The two rules no view can see. The first: a command-root name is the
         # project's rather than a code root's, because § 17's list is written
         # beside no root at all.
-        clashing = must_block(_a_collection_example())
-        must_block(_get(clashing, f"roots.code.{plain}"))[COMMAND_ROOTS] = {
+        clashing = _must_block(_a_collection_example())
+        _must_block(_get(clashing, f"roots.code.{plain}"))[COMMAND_ROOTS] = {
             root_name: {"path": "a-package-root"}
         }
         broken = _refused(clashing)
@@ -17182,7 +17230,7 @@ def self_test() -> int:
         # because the permissive reading is not merely wrong but *reports*
         # wrongly -- inherited, both roots declare every name and the rule above
         # fires naming a key neither entry carries.
-        above = must_block(_a_collection_example())
+        above = _must_block(_a_collection_example())
         above[COMMAND_ROOTS] = {"a-root-above-the-project": {"path": "a-tree"}}
         broken = _refused(above)
         check(
@@ -17194,7 +17242,7 @@ def self_test() -> int:
         # ⚠️ And the flag is **not** refused there, a boolean above several roots
         # being one answer they may share -- which is the green side that keeps
         # the rule above from reading as *no per-root key may sit at the top*.
-        shared = must_block(_a_collection_example())
+        shared = _must_block(_a_collection_example())
         shared[CODE_ROOT_RUNS_NOTHING] = True
         broken = _refused(shared)
         check(
@@ -17215,7 +17263,7 @@ def self_test() -> int:
              f"checks_local[0].{COMMAND_ROOT_REF}"),
         ]
         for label, entry, expected in local_plants:
-            local = must_block(_a_collection_example())
+            local = _must_block(_a_collection_example())
             local["checks_local"] = [entry]
             broken = _refused(local)
             check(
@@ -17228,8 +17276,8 @@ def self_test() -> int:
         # second form exists for -- one workflow whose jobs each run somewhere
         # else. ⛔ Asserted on the **resolution** and not on the load, a plant
         # that only loaded leaving the join unexercised.
-        by_job = must_block(_a_collection_example())
-        entry = must_block(must_list(_get(by_job, f"roots.code.{declaring}.host.checks"))[0])
+        by_job = _must_block(_a_collection_example())
+        entry = _must_block(_must_list(_get(by_job, f"roots.code.{declaring}.host.checks"))[0])
         mirrored_command = entry.pop("mirrors")
         entry.pop(COMMAND_ROOT_REF)
         entry["jobs"] = [
@@ -17258,7 +17306,7 @@ def self_test() -> int:
         )
         # ⚠️ And the green side of that pair, which the two plants cannot
         # assert: a local verdict naming a root some code root declares loads.
-        named_local = must_block(_a_collection_example())
+        named_local = _must_block(_a_collection_example())
         named_local["checks_local"] = [
             {"command": "a-command", "proves": "a planted claim",
              COMMAND_ROOT_REF: root_name}
@@ -17352,7 +17400,7 @@ def self_test() -> int:
 
     # And several roots answer by where the call stands, never by the first.
     if len(keys) > 1:
-        several = _resolve(must_block(_a_collection_example()), EXAMPLES, surface, False)
+        several = _resolve(_must_block(_a_collection_example()), EXAMPLES, surface, False)
         last = several.root(keys[-1])
 
         check(
@@ -17382,8 +17430,8 @@ def self_test() -> int:
     for exists in (False, True):
         with tempfile.TemporaryDirectory() as root:
             data = _a_single_form_with_command_roots()
-            must_block(data["roots"])["code"] = "."
-            planted_name = next(iter(must_block(data[COMMAND_ROOTS])))
+            _must_block(data["roots"])["code"] = "."
+            planted_name = next(iter(_must_block(data[COMMAND_ROOTS])))
             data[COMMAND_ROOTS] = {planted_name: {"path": "a-package-root"}}
             if exists:
                 os.makedirs(os.path.join(root, "a-package-root"))
@@ -17520,7 +17568,7 @@ def self_test() -> int:
              "work_item.code_root.carrier"),
         ]
         for label, mutate, expected in facet_plants:
-            data = must_block(_a_collection_example())
+            data = _must_block(_a_collection_example())
             mutate(data)
             broken = _refused(data)
             check(
@@ -17584,7 +17632,7 @@ def self_test() -> int:
         # absent-capable facet builds its fixture on a single-root example, which
         # § 4.7 refuses outright -- so without this one, nothing asserts the rule
         # on the shape that can actually carry it.
-        several_none = must_block(_a_collection_example())
+        several_none = _must_block(_a_collection_example())
         got_block(several_none, "work_item.code_root").clear()
         got_block(several_none, "work_item.code_root")["carrier"] = "none"
         several_none["readiness"] = [
@@ -17603,7 +17651,7 @@ def self_test() -> int:
         # fact is a configuration, so `carrier: none` **with** the check dropped
         # loads -- and then the resolution stops, quoting the project's own
         # reason, instead of answering with the first root.
-        absent_facet = must_block(_a_collection_example())
+        absent_facet = _must_block(_a_collection_example())
         got_block(absent_facet, "work_item.code_root").clear()
         got_block(absent_facet, "work_item.code_root").update(
             carrier="none", absent_reason="the board has nowhere to put it"
@@ -17645,7 +17693,7 @@ def self_test() -> int:
              lambda data: _place(data, "work_item.code_root.carrier", "label"),
              "work_item.code_root"),
             ("the check configured where there is one root",
-             lambda data: must_list(data["readiness"]).append(
+             lambda data: _must_list(data["readiness"]).append(
                  {"check": "code_root_stated", "stop": "No repository stated."}),
              "readiness"),
         ]
@@ -17774,7 +17822,7 @@ def self_test() -> int:
              f"{GROUPING_KEY}.{named[0]}.absent_reason"),
         ]
         for label, mutate, expected in grouping_plants:
-            data = must_block(_a_grouping_collection())
+            data = _must_block(_a_grouping_collection())
             mutate(data)
             broken = _refused(data)
             check(
@@ -17815,7 +17863,7 @@ def self_test() -> int:
              )),
         ]
         for label, mutate in loading_plants:
-            data = must_block(_a_grouping_collection())
+            data = _must_block(_a_grouping_collection())
             mutate(data)
             broken = _refused(data)
             check(f"{label}", broken is None, f"refused {broken!r}")
@@ -17830,7 +17878,7 @@ def self_test() -> int:
             ("a grouping the facet does not carry at all", "a grouping nobody plans in"),
             ("no grouping at all", None),
         ):
-            data = must_block(_a_grouping_collection())
+            data = _must_block(_a_grouping_collection())
             got_block(data, "ordering.record")[GROUPING_ENTRY_KEY] = record_name
             broken = _refused(data)
             check(
@@ -17844,8 +17892,8 @@ def self_test() -> int:
         # existing.
         check(
             "the shipped collection's own record names a grouping it carries, and loads",
-            _refused(must_block(_a_grouping_collection())) is None,
-            f"refused {_refused(must_block(_a_grouping_collection()))!r}",
+            _refused(_must_block(_a_grouping_collection())) is None,
+            f"refused {_refused(_must_block(_a_grouping_collection()))!r}",
         )
         # ⛔ § 25's carrier-against-the-third shape, one facet over: a role whose
         # whole subject is the record, mapped against a project stating there is
@@ -17853,9 +17901,9 @@ def self_test() -> int:
         # being the one that must **not** be refused — a record kept by hand with
         # no role mapped is § The loop's absent-leg case, and a rule written
         # symmetrically would refuse it.
-        mapped = must_block(_a_grouping_collection())
+        mapped = _must_block(_a_grouping_collection())
         _unkeep_record(mapped)
-        must_block(_absent_as(_get(mapped, "carriers"), {}))[CLOSE_OUT_ROLE] = "skill"
+        _must_block(_absent_as(_get(mapped, "carriers"), {}))[CLOSE_OUT_ROLE] = "skill"
         broken = _refused(mapped)
         check(
             "a closing-out role mapped against a record that is absent is refused, "
@@ -17863,9 +17911,9 @@ def self_test() -> int:
             broken == "ordering.record.carrier",
             f"reported {broken!r}",
         )
-        unmapped = must_block(_a_grouping_collection())
+        unmapped = _must_block(_a_grouping_collection())
         _unkeep_record(unmapped)
-        must_block(_absent_as(_get(unmapped, "carriers"), {})).pop(CLOSE_OUT_ROLE, None)
+        _must_block(_absent_as(_get(unmapped, "carriers"), {})).pop(CLOSE_OUT_ROLE, None)
         check(
             "and a record kept by hand with no role mapped is a configuration, not "
             "a refusal",
@@ -17893,8 +17941,8 @@ def self_test() -> int:
         # because the only example configuring these checks is the collection and
         # the only shipped single form configures neither.
         def _with_grouping_gate(entry: Block) -> Block:
-            data = must_block(_a_carried_grouping())
-            gate = must_list(_get(data, "readiness"))
+            data = _must_block(_a_carried_grouping())
+            gate = _must_list(_get(data, "readiness"))
             gate.append({"check": IN_GROUPING_CHECK, **entry, "stop": "…"})
             return data
 
@@ -17918,7 +17966,7 @@ def self_test() -> int:
         # built by making the two **disagree**, and the green side is asserted
         # below by making them agree — an exemption nothing can fail is one
         # nobody checked.
-        disagreeing = must_block(_a_grouping_collection())
+        disagreeing = _must_block(_a_grouping_collection())
         entry = got_block(disagreeing, f"{GROUPING_KEY}.{named[0]}")
         entry["closes_items"] = True
         entry["closed_by"] = "orderer"
@@ -17955,7 +18003,7 @@ def self_test() -> int:
             _refused(disagreeing) is None,
             f"refused on {_refused(disagreeing)!r}",
         )
-        agreeing = must_block(_a_grouping_collection())
+        agreeing = _must_block(_a_grouping_collection())
         got_block(agreeing, f"{GROUPING_KEY}.{named[0]}").update(
             closes_items=True, closed_by="orderer")
         next(
@@ -17971,7 +18019,7 @@ def self_test() -> int:
         # is § 4.2's legitimate subset, so there is no status for the close to
         # write and nothing to disagree with. Asserted because without it the
         # rule above would be refusing a configuration that is correct.
-        subset = must_block(_a_grouping_collection())
+        subset = _must_block(_a_grouping_collection())
         got_block(subset, f"{GROUPING_KEY}.{named[0]}").update(
             closes_items=True, closed_by="orderer")
         subset["statuses"] = [
@@ -18004,15 +18052,15 @@ def self_test() -> int:
         # ⚠️ Each is planted on the shipped file that configures these checks, so
         # the arms run against the entries an adopter copies.
         def _gate(data: Block, mutate: Callable[[list[Value]], object]) -> Block:
-            mutate(must_list(data["readiness"]))
+            mutate(_must_list(data["readiness"]))
             return data
 
         gate_plants: list[tuple[str, Callable[[list[Value]], object], str]] = [
             ("a check naming a grouping the facet does not carry",
-             lambda gate: must_block(gate[0]).update(grouping="a grouping no project carries"),
+             lambda gate: _must_block(gate[0]).update(grouping="a grouping no project carries"),
              "readiness[0]"),
             ("a check naming none where the project carries several",
-             lambda gate: must_block(gate[0]).pop(GROUPING_ENTRY_KEY),
+             lambda gate: _must_block(gate[0]).pop(GROUPING_ENTRY_KEY),
              "readiness[0]"),
             ("`field_present` naming the field a grouping is held in",
              lambda gate: gate.append({
@@ -18024,7 +18072,7 @@ def self_test() -> int:
              f"readiness[{len(got_list(_a_grouping_collection(), 'readiness'))}].field"),
         ]
         for label, gate_plant, expected in gate_plants:
-            broken = _refused(_gate(must_block(_a_grouping_collection()), gate_plant))
+            broken = _refused(_gate(_must_block(_a_grouping_collection()), gate_plant))
             check(
                 f"{label} is refused, with the key named",
                 broken == expected,
@@ -18034,7 +18082,7 @@ def self_test() -> int:
         # ⛔ `grouping_ref_exists` with no prefix to compose a ref from, and the
         # green side beside it: the shipped file carries the prefix, so the plant
         # is its removal and the arm reddens on the removal alone.
-        no_prefix = must_block(_a_grouping_collection())
+        no_prefix = _must_block(_a_grouping_collection())
         reffed = next(
             entry[GROUPING_ENTRY_KEY]
             for entry in must_blocks(_get(no_prefix, "readiness"))
@@ -18052,8 +18100,8 @@ def self_test() -> int:
         # the facet absent is refused **quoting the project's own reason**, which
         # is § 4.6's direction; the facet carried with no check is a
         # configuration, which is where this facet differs from § 4.7's.
-        absent_grouping = must_block(_a_grouping_collection())
-        must_block(absent_grouping["work_item"])["grouping"] = {
+        absent_grouping = _must_block(_a_grouping_collection())
+        _must_block(absent_grouping["work_item"])["grouping"] = {
             "carrier": "none",
             "absent_reason": "the tracker has nowhere to put it",
         }
@@ -18068,7 +18116,7 @@ def self_test() -> int:
             stopped is not None and "nowhere to put it" in stopped,
             str(stopped),
         )
-        gateless = must_block(_a_grouping_collection())
+        gateless = _must_block(_a_grouping_collection())
         gateless["readiness"] = [
             entry for entry in must_blocks(_get(gateless, "readiness"))
             if entry.get("check") not in (IN_GROUPING_CHECK, GROUPING_REF_CHECK)
@@ -18082,8 +18130,8 @@ def self_test() -> int:
         # above rather than asserted around it: with both checks dropped as well,
         # `carrier: none` loads, is reported as an absence, and the lookup stops
         # with the project's own reason instead of answering with a grouping.
-        stated_absent = must_block(_a_grouping_collection())
-        must_block(stated_absent["work_item"])["grouping"] = {
+        stated_absent = _must_block(_a_grouping_collection())
+        _must_block(stated_absent["work_item"])["grouping"] = {
             "carrier": "none",
             "absent_reason": "the tracker has nowhere to put it",
         }
@@ -18132,7 +18180,7 @@ def self_test() -> int:
         # collection whose every entry was absent — the facet gone from the
         # report while the configuration stated it, which is the reading a
         # stated absence exists to be told apart from.
-        all_absent = must_block(_a_grouping_collection())
+        all_absent = _must_block(_a_grouping_collection())
         absent_names = list(as_block(_get(all_absent, GROUPING_KEY)))
         for name in absent_names:
             got_block(all_absent, GROUPING_KEY)[name] = {
@@ -18182,7 +18230,7 @@ def self_test() -> int:
             path for path in surface["declared"]
             if not path.startswith(f"{GROUPING_KEY}.")
         }
-        unread = _refused(must_block(_a_grouping_collection()), facts=blind)
+        unread = _refused(_must_block(_a_grouping_collection()), facts=blind)
         check(
             "the keys a grouping carries are read from the surface, not from here",
             unread is not None and unread.startswith(f"{GROUPING_KEY}.{named[0]}."),
@@ -18440,7 +18488,7 @@ def self_test() -> int:
     def row(path: str, reason: str = "a repository rule bars this tooling") -> Block:
         return {"block": path, "reason": reason}
 
-    day = must_block(_a_valid_example()["day_log"])
+    day = _must_block(_a_valid_example()["day_log"])
     planted_day = {**copy.deepcopy(day), "round_to": 0.25}
     no_start = {k: v for k, v in copy.deepcopy(day).items() if k != "day_start"}
     bad_ties = {**copy.deepcopy(day), "round_ties": "sideways"}
@@ -18892,45 +18940,6 @@ def self_test() -> int:
     # and was reported as neither: `outside` came back empty and `why` blamed the
     # kind, which had decided nothing. Found by review, and firing for the first
     # configuration anybody writes past one class.
-    def _at(value: Value, *path: str | int) -> Value:
-        """`value` read down `path`: a key into each mapping, an index into each list.
-
-        Every other step is the error indexing that value would raise.
-        """
-        for step in path:
-            if isinstance(value, dict) and isinstance(step, str):
-                value = value[step]
-            elif isinstance(value, list) and isinstance(step, int):
-                value = value[step]
-            else:
-                raise TypeError(f"{type(value).__name__} is not indexable by {step!r}")
-        return value
-
-    def _block_at(value: Value, *path: str | int) -> Block:
-        """The mapping `_at` reads down `path`; anything else is a TypeError."""
-        found = _at(value, *path)
-        if not isinstance(found, dict):
-            raise TypeError(f"{type(found).__name__} is not a mapping")
-        return found
-
-    def _list_at(value: Value, *path: str | int) -> list[Value]:
-        """The list `_at` reads down `path`; anything else is a TypeError."""
-        found = _at(value, *path)
-        if not isinstance(found, list):
-            raise TypeError(f"{type(found).__name__} is not a list")
-        return found
-
-    def _text_at(value: Value, *path: str | int) -> str:
-        """The string `_at` reads down `path`; anything else is a TypeError."""
-        found = _at(value, *path)
-        if not isinstance(found, str):
-            raise TypeError(f"{type(found).__name__} is not a string")
-        return found
-
-    def _texts_at(value: Value, *path: str | int) -> list[str]:
-        """The list of strings `_at` reads down `path`; any other member is a TypeError."""
-        return [_text_at(member) for member in _list_at(value, *path)]
-
     split_classes: list[Value] = [
         {"name": EXEMPT_BY_PATH, "paths": ["docs/*"]},
         {"name": "tooling paths", "paths": ["tools/*"]},
@@ -22229,17 +22238,6 @@ PLANTED_PLAN: Block = {"name": "plan", "heading": "Implementation plan",
                 "required": False}
 
 
-def _planted_block(data: Block, *keys: str) -> Block:
-    """The block under `keys`, each one set to an empty block where it is absent."""
-    node = data
-    for key in keys:
-        below = node.setdefault(key, {})
-        if not isinstance(below, dict):
-            raise TypeError(f"{key} holds no block to plant under")
-        node = below
-    return node
-
-
 def _with_item_audience(replace: Value = None, **overrides: Value) -> Mutation:
     """A mutation stating § 8's item triple, with a declared plan it may exempt.
 
@@ -22247,7 +22245,7 @@ def _with_item_audience(replace: Value = None, **overrides: Value) -> Mutation:
     so only the plant that overrides it is about the language. `None` drops a key.
     """
     def mutate(data: Block) -> Block:
-        _planted_block(data, "work_item", "template")["declared"] = [
+        _block_under(data, "work_item", "template")["declared"] = [
             dict(PLANTED_PLAN)]
         triple: Block = {"language": _get(data, "language.work_item"), "register": "business",
                   "audience": "whoever ordered the work", "exempt": ["plan"]}
@@ -22256,7 +22254,7 @@ def _with_item_audience(replace: Value = None, **overrides: Value) -> Mutation:
                 triple.pop(key, None)
             else:
                 triple[key] = value
-        _planted_block(data, "language", "artifacts")["work_item"] = (
+        _block_under(data, "language", "artifacts")["work_item"] = (
             triple if replace is None else replace)
         return data
 
@@ -25102,18 +25100,6 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
     ]
 
 
-def _a_block_under(node: Block, key: str) -> Block:
-    """`node[key]`, set to an empty block where the key is absent.
-
-    A value there that is not a block is a fixture planted against the wrong
-    shape, and is refused rather than written over.
-    """
-    below = node.setdefault(key, {})
-    if not isinstance(below, dict):
-        raise TypeError(f"{key} holds no block to plant under")
-    return below
-
-
 def _an_e2e_register_with(**overrides: Value) -> Mutation:
     """§ 15's facet carried in full, with one key replaced.
 
@@ -25126,7 +25112,7 @@ def _an_e2e_register_with(**overrides: Value) -> Mutation:
     """
 
     def mutate(data: Block) -> Block:
-        node = _a_block_under(data, "e2e_register")
+        node = _block_under(data, "e2e_register")
         node.clear()
         node.update(
             {
@@ -25160,7 +25146,7 @@ def _an_executed_with(**overrides: Value) -> Mutation:
     """
 
     def mutate(data: Block) -> Block:
-        node = _a_block_under(data, "executed")
+        node = _block_under(data, "executed")
         node.clear()
         node.update(
             {
@@ -25186,7 +25172,7 @@ def _an_absent_executed_with(**overrides: Value) -> Mutation:
     """
 
     def mutate(data: Block) -> Block:
-        node = _a_block_under(data, "executed")
+        node = _block_under(data, "executed")
         node.clear()
         node.update({"carrier": "none", "absent_reason": "a stated reason"})
         node.update(overrides)
@@ -25212,7 +25198,7 @@ def _an_absence_mirroring(facet: str, command: str) -> Mutation:
     """
 
     def mutate(data: Block) -> Block:
-        node = _a_block_under(data, facet)
+        node = _block_under(data, facet)
         node.clear()
         node.update({"carrier": "none", "absent_reason": "a stated reason"})
         checks = _get(data, "host.checks")
@@ -25319,7 +25305,7 @@ def _a_test_tiers_block(
                     else [name if isinstance(item, _Same) else item for item in stated]
                 )
                 suite_overrides["refused_on"] = resolved
-        node = _a_block_under(data, "test_tiers")
+        node = _block_under(data, "test_tiers")
         node.clear()
         node["carrier"] = "list"
         if tiers is not None:
@@ -25395,7 +25381,7 @@ def _an_absent_test_tiers_block(**overrides: Value) -> Mutation:
     """
 
     def mutate(data: Block) -> Block:
-        node = _a_block_under(data, "test_tiers")
+        node = _block_under(data, "test_tiers")
         node.clear()
         node.update({"carrier": "none", "absent_reason": "a stated reason"})
         node.update(overrides)
@@ -25450,7 +25436,7 @@ def _an_opt_in_suite_with_nothing_denied(data: Block) -> Block:
     data["checks_local"] = [
         {"command": command, "proves": "what one run of it establishes"}
     ]
-    _a_block_under(data, "spend_guard")["deny"] = []
+    _block_under(data, "spend_guard")["deny"] = []
     data["test_tiers"] = {
         "carrier": "list",
         "tiers": [_a_suite(started="asked", stood_up_by=_DROP, needs=["deploy"],
@@ -25548,7 +25534,7 @@ def _an_opt_in_suite_with_nothing_denied_but_denying(data: Block) -> Block:
     nowhere.
     """
     data = _an_opt_in_suite_with_nothing_denied(data)
-    _a_block_under(data, "spend_guard")["deny"] = [
+    _block_under(data, "spend_guard")["deny"] = [
         {
             "command": "a-command-no-workflow-mirrors",
             "reason": "what one run of it costs, and against which budget",
@@ -25604,7 +25590,7 @@ def _a_staging_entry_keyed_by_a_number(data: Block) -> Block:
     as a string: the defect is a key that is not a string, so a plant that wrote
     `"1"` would assert the wrong thing and stay green.
     """
-    staging: object = _a_block_under(_a_block_under(data, "commit"), "staging")
+    staging: object = _block_under(_block_under(data, "commit"), "staging")
     if isinstance(staging, dict):
         keyed: dict[object, object] = staging
         keyed[1] = "all"
@@ -25618,30 +25604,6 @@ if TYPE_CHECKING:
         """The self-test's `check`: a label, whether it held, and what was read."""
 
         def __call__(self, label: str, condition: bool, detail: str = "") -> None: ...
-
-
-def _mapping(value: Value, what: str) -> Block:
-    """`value` where it is a mapping; any other shape raises, naming `what`."""
-    if not isinstance(value, dict):
-        raise TypeError(f"`{what}` is not a mapping")
-    return value
-
-
-def _sequence(value: Value, what: str) -> list[Value]:
-    """`value` where it is a list; any other shape raises, naming `what`."""
-    if not isinstance(value, list):
-        raise TypeError(f"`{what}` is not a list")
-    return value
-
-
-def _block_under(data: Block, key: str) -> Block:
-    """`data[key]`, written as an empty mapping where absent."""
-    return _mapping(data.setdefault(key, {}), key)
-
-
-def _list_under(data: Block, key: str) -> list[Value]:
-    """`data[key]`, written as an empty list where absent."""
-    return _sequence(data.setdefault(key, []), key)
 
 
 def _overrides(*parts: dict[str, Value | _Absent]) -> dict[str, Value | _Absent]:
@@ -25762,7 +25724,7 @@ def _rule_on(
     """§ 6's answer on one commit, under the branch rules handed (None: unstated)."""
     data = _a_valid_example()
     if rules is None:
-        _mapping(data.get("commit", {}), "commit").pop("branch_rules", None)
+        _must_block(data.get("commit", {})).pop("branch_rules", None)
     else:
         _block_under(data, "commit")["branch_rules"] = copy.deepcopy(list(rules))
     with open(SURFACE, encoding="utf-8") as handle:
@@ -25893,11 +25855,10 @@ def _exempts_with_nothing_to_commit(data: Block) -> Block:
     and leave this one unasserted. Measured on this change, where exactly that
     happened to three of this file's own plants.
     """
-    parts = [third for third in _sequence(_absent_as(_get(data, "session.parts"), []),
-                                          "session.parts")
+    parts = [third for third in _must_list(_absent_as(_get(data, "session.parts"), []))
              if third != COMMIT_THIRD]
     _block_under(data, "session")["parts"] = parts
-    _mapping(_absent_as(_get(data, "commit.staging"), {}), "commit.staging").pop(
+    _must_block(_absent_as(_get(data, "commit.staging"), {})).pop(
         SESSION_ROLE, None)
     return data
 
@@ -25946,7 +25907,7 @@ def _resolves_a_role_by_asking_who_is_running(data: Block) -> Block:
     the key is, so the plant also asserts that the walk reaches a nested one.
     """
     _a_people_map_carried_as("handle")(data)
-    _mapping(data[PEOPLE_KEY], PEOPLE_KEY)["current_user"] = True
+    _must_block(data[PEOPLE_KEY])["current_user"] = True
     return data
 
 
@@ -26588,8 +26549,8 @@ def _committed(ready_writer: str | None, **values: Value) -> Mutation:
 
     def mutate(data: Block) -> Block:
         statuses = [
-            s for s in _sequence(data.get("statuses") or [], "statuses")
-            if _mapping(s, "statuses[]").get("role") != COMMITTED_ROLE
+            s for s in _must_list(data.get("statuses") or [])
+            if _must_block(s).get("role") != COMMITTED_ROLE
         ]
         if ready_writer is not None:
             statuses.insert(
@@ -26619,7 +26580,7 @@ def _a_valid_example() -> Block:
     does not do.
     """
     with open(_examples()[0], encoding="utf-8") as handle:
-        return _mapping(_load_yaml(handle.read(), CONFIG_PATH), CONFIG_PATH)
+        return _must_block(_load_yaml(handle.read(), CONFIG_PATH))
 
 
 def _a_role_no_status_maps() -> str:
@@ -26635,8 +26596,7 @@ def _a_role_no_status_maps() -> str:
     """
     mapped = {
         status.get("role")
-        for status in _sequence(_absent_as(_get(_a_valid_example(), "statuses"), []),
-                                "statuses")
+        for status in _must_list(_absent_as(_get(_a_valid_example(), "statuses"), []))
         if isinstance(status, dict)
     }
     for role in facts_for("role"):
@@ -26659,8 +26619,7 @@ def _a_role_some_status_maps() -> str:
     refused by that branch instead — which reads green under the same key while
     asserting nothing about the rule it was written for.
     """
-    for status in _sequence(_absent_as(_get(_a_valid_example(), "statuses"), []),
-                            "statuses"):
+    for status in _must_list(_absent_as(_get(_a_valid_example(), "statuses"), [])):
         role = status.get("role") if isinstance(status, dict) else None
         if isinstance(role, str) and role in facts_for("role"):
             return role
@@ -26761,7 +26720,7 @@ def _an_example_stating_a_tier() -> tuple[Block, str]:
     """
     for path in _examples():
         with open(path, encoding="utf-8") as handle:
-            data = _mapping(_load_yaml(handle.read(), CONFIG_PATH), CONFIG_PATH)
+            data = _must_block(_load_yaml(handle.read(), CONFIG_PATH))
         tiers = sorted(_stated_tier_names(data))
         if tiers:
             return data, tiers[0]
@@ -26828,7 +26787,7 @@ def _undeclared_suite(check: _Check) -> None:
     for path in _examples():
         name = os.path.basename(path)
         with open(path, encoding="utf-8") as handle:
-            document = _mapping(_load_yaml(handle.read(), name), name)
+            document = _must_block(_load_yaml(handle.read(), name))
         stated = loaded_from(copy.deepcopy(document))
         check(f"{name} carries no key the surface does not declare",
               stated.undeclared() == [], f"reported {stated.undeclared()!r}")
@@ -26840,15 +26799,15 @@ def _undeclared_suite(check: _Check) -> None:
         entry_key = listed if listed is not None else ""
 
         def into_an_entry(d: Block) -> None:
-            entries = _sequence(d[entry_key], entry_key)
-            entries[0] = {**_mapping(entries[0], entry_key), "a_key_nobody_declares": 1}
+            entries = _must_list(d[entry_key])
+            entries[0] = {**_must_block(entries[0]), "a_key_nobody_declares": 1}
 
         plants: tuple[tuple[str, Callable[[Block], None], str], ...] = (
             ("a block at the head of the file",
              lambda d: d.__setitem__("a_block_nobody_declares", {"a_key": 1}),
              "a_block_nobody_declares"),
             ("a key inside a declared block",
-             lambda d: _mapping(d["tracker"], "tracker").__setitem__(
+             lambda d: _must_block(d["tracker"]).__setitem__(
                  "a_key_nobody_declares", "a value"),
              "tracker.a_key_nobody_declares"),
             ("a key inside a list entry", into_an_entry,
@@ -26880,8 +26839,8 @@ def _undeclared_suite(check: _Check) -> None:
     for path in _examples():
         name = os.path.basename(path)
         with open(path, encoding="utf-8") as handle:
-            document = _mapping(_load_yaml(handle.read(), name), name)
-        grouping = _mapping(document.get("work_item") or {}, "work_item").get("grouping")
+            document = _must_block(_load_yaml(handle.read(), name))
+        grouping = _must_block(document.get("work_item") or {}).get("grouping")
         if not isinstance(grouping, dict) or not grouping:
             continue
         form = "single" if "carrier" in grouping else "collection"
@@ -26899,7 +26858,7 @@ def _undeclared_suite(check: _Check) -> None:
           all(forms.values()), f"carried {forms!r}")
 
     with open(os.path.join(EXAMPLES, "github-issues.yaml"), encoding="utf-8") as handle:
-        document = _mapping(_load_yaml(handle.read(), "github-issues.yaml"), "github-issues.yaml")
+        document = _must_block(_load_yaml(handle.read(), "github-issues.yaml"))
     relative = [
         entry for entry in as_list(document.get("readiness"))
         if isinstance(entry, dict) and {"stop", "roles"} <= set(entry)
@@ -27038,7 +26997,7 @@ def _not_implemented_suite(check: _Check, facts: Facts) -> None:
     collection = copy.deepcopy(collection)
     planned = _a_target_not_implemented()
     deploy: list[Value] = [
-        *_sequence(_absent_as(collection.get("deploy"), []), "deploy"), planned
+        *_must_list(_absent_as(collection.get("deploy"), [])), planned
     ]
     collection["deploy"] = deploy
     refusal = _refused(collection)
@@ -27602,7 +27561,7 @@ def _unscope_targets(data: Block) -> Block:
     the facet working rather than the fixture's problem -- so the fixture writes
     what such a project writes instead of asserting around the refusal.
     """
-    for entry in _sequence(_absent_as(_get(data, "deploy"), []), "deploy"):
+    for entry in _must_list(_absent_as(_get(data, "deploy"), [])):
         if isinstance(entry, dict):
             entry[GROUPING_ENTRY_KEY] = "none"
             entry["publishes"] = False
@@ -28045,7 +28004,7 @@ def _an_append_mode(heading: Value | _Absent) -> Mutation:
 
     def mutate(data: Block) -> Block:
         _with(data, "tracker.duplicate", "append")
-        sections = _made(data, ("work_item", "template", "sections"))
+        sections = _block_under(data, *("work_item", "template", "sections"))
         if isinstance(heading, _Absent):
             sections.pop("addendum", None)
         else:
@@ -28055,33 +28014,19 @@ def _an_append_mode(heading: Value | _Absent) -> Mutation:
     return mutate
 
 
-def _a_block(value: Value) -> Block:
-    """`value` where it is a mapping; anything else is the TypeError writing into it raises."""
-    if isinstance(value, dict):
-        return value
-    raise TypeError(f"'{type(value).__name__}' object is not a mapping a key is written into")
-
-
-def _made(node: Block, parts: Iterable[str]) -> Block:
-    """The mapping at `parts` under `node`, each one missing on the way made empty."""
-    for part in parts:
-        node = _a_block(node.setdefault(part, {}))
-    return node
-
-
 def _with(data: Block, path: str, value: Value) -> Block:
     """The same configuration with one key written back into it."""
     parts = path.split(".")
-    _made(data, parts[:-1])[parts[-1]] = value
+    _block_under(data, *parts[:-1])[parts[-1]] = value
     return data
 
 
 def _with_move_fields(data: Block, entries: list[Value]) -> Block:
     """§ 3's move fields written in, each entry to the example's first status."""
-    first = str(_a_block(_members(data.get("statuses") or [{}])[0]).get("name"))
+    first = str(_must_block(_members(data.get("statuses") or [{}])[0]).get("name"))
     return _with(
         data, "tracker.transitions.fields",
-        [{"status": first, **_a_block(entry)} for entry in entries],
+        [{"status": first, **_must_block(entry)} for entry in entries],
     )
 
 
@@ -28143,7 +28088,7 @@ def _example_missing(path: str, _loaded: object) -> str | None:
     data = _a_valid_example()
     node, parts = data, path.split(".")
     for part in parts[:-1]:
-        node = _a_block(node.get(part, {}))
+        node = _must_block(node.get(part, {}))
     node.pop(parts[-1], None)
     return _refused(data)
 
@@ -28152,7 +28097,7 @@ def _example_without(path: str, _loaded: object) -> str | None:
     """Remove an `absent_reason` from a facet whose carrier is `none`."""
     facet = path.rsplit(".", 1)[0]
     data = _a_valid_example()
-    node = _made(data, facet.split("."))
+    node = _block_under(data, *facet.split("."))
     node["carrier"] = "none"
     node.pop("absent_reason", None)
     return _refused(data)
@@ -28420,7 +28365,7 @@ def _a_classification(**over: Value) -> Block:
 def at_path(data: Block, path: str, value: Value) -> Block:
     """`data` with `value` written at the dotted `path`, intermediate blocks made."""
     parts = path.split(".")
-    _made(data, parts[:-1])[parts[-1]] = value
+    _block_under(data, *parts[:-1])[parts[-1]] = value
     return data
 
 
@@ -28431,7 +28376,7 @@ def _with_typed_routes(data: Block, routes: list[Value]) -> Block:
     replacing it, since an example's template and prefix map are keyed by its
     own types and a replaced list is refused there before a route is read.
     """
-    item = _made(data, ("work_item",))
+    item = _block_under(data, *("work_item",))
     stated = item.get("type")
     facet = stated if isinstance(stated, dict) else {}
     if facet.get("carrier") != "label":
@@ -28440,7 +28385,7 @@ def _with_typed_routes(data: Block, routes: list[Value]) -> Block:
         item["type_branch_prefix"] = {}
     facet["values"] = [*_members(facet.get("values") or []), PLANTED_ROUTE_TYPE]
     item["type"] = facet
-    _made(item, ("type_branch_prefix",))[PLANTED_ROUTE_TYPE] = "feature"
+    _block_under(item, *("type_branch_prefix",))[PLANTED_ROUTE_TYPE] = "feature"
     by_type = _get(data, "work_item.template.by_type")
     if isinstance(by_type, dict) and by_type:
         by_type[PLANTED_ROUTE_TYPE] = next(iter(by_type.values()))
@@ -28480,7 +28425,7 @@ def _routed(routes: list[Value], values: list[str | _Held], *, written: bool = T
         root = os.path.join(scratch, root_name)
         os.makedirs(root)
         if written:
-            path = os.path.join(root, HARNESS_PLACES[as_text(_a_block(routes[0])["kind"])])
+            path = os.path.join(root, HARNESS_PLACES[as_text(_must_block(routes[0])["kind"])])
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write("a carrier of the project's own\n")
@@ -28571,7 +28516,7 @@ def _moved_blocks(rows: Sequence[Value], *, values: Value = None, keep: Iterable
             moved[path] = copy.deepcopy(_get(data, path))
             if path not in keep:
                 *parents, leaf = path.split(".")
-                _a_block(_get(data, ".".join(parents))).pop(leaf) if parents else data.pop(leaf)
+                _must_block(_get(data, ".".join(parents))).pop(leaf) if parents else data.pop(leaf)
     for key in keys:
         if _has(data, key):
             _with(data, key, None)
@@ -28595,7 +28540,7 @@ def _moved_blocks(rows: Sequence[Value], *, values: Value = None, keep: Iterable
             return f"stop {error.key}"
         if report:
             return configuration.to_dict()
-        return f"value {configuration.get(read or as_text(_a_block(rows[0])['block']))!r}"
+        return f"value {configuration.get(read or as_text(_must_block(rows[0])['block']))!r}"
 
 
 def _reported_privately(listed: list[str]) -> Block:
@@ -28630,7 +28575,7 @@ def _reported_privately(listed: list[str]) -> Block:
 
 def _refuses_missing_code_root() -> str | None:
     data = _a_valid_example()
-    _a_block(data["roots"])["code"] = "a-directory-that-does-not-exist"
+    _must_block(data["roots"])["code"] = "a-directory-that-does-not-exist"
     return _refused(data, check_paths=True)
 
 
@@ -28674,9 +28619,9 @@ def _deploy_root_broken(index: int, **keys: object) -> str | None:
     redden on its own does-anything-state-it arm, which asserts the opposite of
     the union being closed.
     """
-    data = _a_block(_a_collection_example())
+    data = _must_block(_a_collection_example())
     deploy = _get(data, "deploy")
-    entry = _a_block(deploy[index] if isinstance(deploy, list) else None)
+    entry = _must_block(deploy[index] if isinstance(deploy, list) else None)
     for key, value in keys.items():
         if value is _DROP:
             entry.pop(key, None)
@@ -28794,8 +28739,8 @@ def _grouping_or_refused(data: Block, name: str | None = None) -> str:
 
 def _collection_broken(mutate: Callable[[Block], object]) -> str | None:
     """The key a collection with one plant in it refuses on."""
-    data = _a_block(_a_collection_example())
-    mutate(_a_block(_get(data, "roots.code")))
+    data = _must_block(_a_collection_example())
+    mutate(_must_block(_get(data, "roots.code")))
     return _refused(data)
 
 
@@ -28805,7 +28750,7 @@ def _collection_broken(mutate: Callable[[Block], object]) -> str | None:
 # found by shape rather than named, so an example that moves it is still held.
 def _a_command_root_root() -> str:
     """The key of the code root the shipped collection declares command roots on."""
-    for key, entry in _a_block(_get(_a_collection_example() or {}, "roots.code") or {}).items():
+    for key, entry in _must_block(_get(_a_collection_example() or {}, "roots.code") or {}).items():
         if isinstance(entry, dict) and entry.get(COMMAND_ROOTS):
             return key
     return ""
@@ -28813,7 +28758,7 @@ def _a_command_root_root() -> str:
 
 def _a_plain_code_root() -> str:
     """The key of the code root that declares none, which is the facet's green side."""
-    for key, entry in _a_block(_get(_a_collection_example() or {}, "roots.code") or {}).items():
+    for key, entry in _must_block(_get(_a_collection_example() or {}, "roots.code") or {}).items():
         if isinstance(entry, dict) and not entry.get(COMMAND_ROOTS):
             return key
     return ""
@@ -28827,8 +28772,8 @@ def _command_root_broken(mutate: Callable[[Block], object], *,
     the block and the `host.checks` beside it -- the two halves § 1 states, the
     roots and the reference into them.
     """
-    data = _a_block(_a_collection_example())
-    mutate(_a_block(_get(data, f"roots.code.{_a_command_root_root()}")))
+    data = _must_block(_a_collection_example())
+    mutate(_must_block(_get(data, f"roots.code.{_a_command_root_root()}")))
     return _refused(data, check_paths=check_paths)
 
 
@@ -28845,7 +28790,7 @@ def _a_single_form_with_command_roots() -> Block:
     """
     data = _a_valid_example()
     source = _get(_a_collection_example(), f"roots.code.{_a_command_root_root()}")
-    data[COMMAND_ROOTS] = copy.deepcopy(_a_block(source)[COMMAND_ROOTS])
+    data[COMMAND_ROOTS] = copy.deepcopy(_must_block(source)[COMMAND_ROOTS])
     return data
 
 
@@ -28859,13 +28804,13 @@ def _a_one_root_collection_with_command_roots() -> Block:
     resolves against is inside the entry.
     """
     data = _a_single_form_with_command_roots()
-    named = next(iter(_a_block(data[COMMAND_ROOTS])))
-    host = _a_block(data["host"])
+    named = next(iter(_must_block(data[COMMAND_ROOTS])))
+    host = _must_block(data["host"])
     host["checks"] = _members(host.get("checks") or []) + [{
         "workflow": "A per-root workflow",
         "jobs": [{"job": "a-job", COMMAND_ROOT_REF: named, "mirrors": "a-root-command"}],
     }]
-    roots = _a_block(data["roots"])
+    roots = _must_block(data["roots"])
     data["roots"] = {
         **roots,
         "code": {"a-root": {"path": roots["code"], COMMAND_ROOTS: data.pop(COMMAND_ROOTS)}},
@@ -28891,8 +28836,8 @@ def _a_collection_carrying(carrier: str, mapping: Block, **keys: Value) -> Block
     ⚠️ The roots are the shipped collection's own, so the mapping is still held
     to the keys a project actually has.
     """
-    data = _a_block(_a_collection_example())
-    facet = _a_block(_get(data, "work_item.code_root"))
+    data = _must_block(_a_collection_example())
+    facet = _must_block(_get(data, "work_item.code_root"))
     facet.clear()
     facet.update(carrier=carrier, roots=mapping, **keys)
     return data
@@ -28953,14 +28898,14 @@ def _place(data: Block, path: str, value: Value) -> str:
                 node.append({})
             at.append("[0]")
             node = node[0]
-        node = _a_block(node).setdefault(part, {})
+        node = _must_block(node).setdefault(part, {})
         at.append(f".{part}" if at else part)
     if isinstance(node, list):
         if not node:
             node.append({})
         at.append("[0]")
         node = node[0]
-    _a_block(node)[parts[-1]] = value
+    _must_block(node)[parts[-1]] = value
     at.append(f".{parts[-1]}" if at else parts[-1])
     return "".join(at)
 
