@@ -44,6 +44,10 @@ import shlex
 import sys
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from config import Block, Config
 
 # ⛔ The parse, imported from the carrier that owns it. The path is derived from
 # this file's own location, so a run from a worktree reads that tree's parse
@@ -416,7 +420,7 @@ def live_guard(config, command: str, mode: str) -> dict:
     ))
 
 
-def guard_answer(payload: dict, *, config=None) -> dict:
+def guard_answer(payload: Block, *, config: Config | None = None) -> Block:
     """The `PreToolUse` answer for one call."""
     if payload.get("tool_name") != GUARDED_TOOL:
         return {}

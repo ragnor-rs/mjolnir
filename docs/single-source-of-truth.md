@@ -4024,3 +4024,11 @@ is held only after every plant answers as planted.
   first held on the change that adds it — never in a local run before it is staged.
 - **Whether an annotation is the narrowest true one.** `object` where a `TypedDict` would say more
   passes, because the rule is that nothing is dynamic, not that every type is maximally precise.
+- **Whether an annotated assignment from an untyped call is true.** `--disallow-any-expr` exempts
+  `x: T = f()` where `f` returns `Any`, and mypy takes `T` as stated, so the annotation is a claim
+  nothing checks, the same as a `cast`. The modules annotate such a value `object` and narrow it
+  where it is read, or annotate it with what the call is documented to return (a one-group
+  `findall` returns strings). One claim is wider than its source: `config.as_value` holds a parsed
+  mapping's keys as `str`, while YAML reads a bare `on:` or a numeral as a boolean or a number. The
+  key is handed on unchanged so the validators can refuse it by name, and `as_value`'s docstring
+  says so.
