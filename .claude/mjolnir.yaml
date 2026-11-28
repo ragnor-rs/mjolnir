@@ -311,6 +311,9 @@ host:
     - workflow: "Spend guard"
       mirrors: "python3 plugins/mjolnir/scripts/spend.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    - workflow: "Strict typing"
+      mirrors: "python3 tools/check_typing.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     # ⚠️ The same reading as the entries above whose facet this project does not state:
     # `host.pull_request_title` is absent below, so pointed at this tree the module answers that
     # there is no form and the installer writes no gate. This run holds the derivation against

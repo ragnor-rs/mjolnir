@@ -1,0 +1,53 @@
+name: Strict typing
+
+# The gate that holds every tracked Python module to strict static typing with no dynamic typing
+# admitted, or to a place on the baseline that only shrinks. One mirrored command, so one
+# workflow, per § 2 of plugins/mjolnir/config/schema.md — the rule its siblings here cite too.
+#
+# ⛔ The flag set is in no line of this file: tools/check_typing.py carries it and switches mypy's
+# configuration file off, so nothing outside that script can loosen it. What the check holds and
+# what it does not are stated once, in docs/single-source-of-truth.md.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the checker reads the files in the checkout, and the baseline at the
+# merge base is read out of the checkout with git, not off the host.
+permissions: {}
+
+jobs:
+  strict-typing:
+    name: Strict typing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # ⛔ The whole history, because the shrink-only rule compares the baseline with the one
+          # at the merge base. At the default depth of one there is no merge base, and the check
+          # reports that it read no entry as added rather than holding the rule.
+          fetch-depth: 0
+
+      # The interpreter mypy runs on, pinned: mypy running on Python 3.9 cannot parse every
+      # module here, though each one compiles under 3.9. The version mypy checks *against* is the
+      # script's, and is not this one.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # ⛔ The checker's version is read from this line by the script, which stops rather than
+      # giving a verdict under any other installed version — so this pin is the one place the
+      # version is stated. The PyYAML stubs are pinned beside it because three modules import
+      # PyYAML, and a stub that moved would move the verdict the same way.
+      - name: Install the checker
+        run: python3 -m pip install --disable-pip-version-check "mypy==2.4.1" "types-PyYAML==6.0.12.20261111"
+
+      # One step, one command: the planted violations and passes run first, and the tree is held
+      # only once the check has been shown it can both fail and pass. That command is also the
+      # string `host.checks` states this run mirrors — ⚠️ held together by eye, and § 2 rules that
+      # it must be: the mapping from a run to the command it mirrors is configured and never
+      # inferred. The workflow *name* above is held mechanically, by the `Host checks drift` run.
+      - name: Assert the check can fail and can pass, then hold every tracked module
+        run: python3 tools/check_typing.py --self-test
