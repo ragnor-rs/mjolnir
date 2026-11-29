@@ -11,3 +11,6 @@ __pycache__/
 # `private.keys` names what it supplies (schema § 28). Ignored because the whole point of the
 # facet is that these values are not committed.
 .claude/mjolnir.private.yaml
+
+# Claude Code settings are never tracked
+.claude/settings.json
