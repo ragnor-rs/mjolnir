@@ -45,10 +45,29 @@ import shlex
 import sys
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import IO, TYPE_CHECKING, Callable, Protocol, Sequence, TypedDict
 
 if TYPE_CHECKING:
-    from config import Block, Config
+    from config import Block, Config, Value
+
+
+class Reads(Protocol):
+    """What an arm asks of a configuration: the shared reader's dotted-path accessor.
+
+    ⚠️ A protocol and not the reader's own class, because a fixture standing in
+    for the reader answers the same question and is not one.
+    """
+
+    def get(self, path: str, default: Value = None) -> Value: ...
+
+
+class Match(TypedDict):
+    """One (entry, segment) pair a call matches, as `matches` reports it."""
+
+    entry: Block
+    segment: int
+    called: str
+    shown: str
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -225,7 +244,7 @@ INTRODUCERS = {"if", "while", "until", "then", "do", "else", "elif", "exec", "co
 # command should be, and the command behind it was invisible. One record per
 # runner — the flags whose value is a separate word, and how many plain words of
 # its own stand before the command it runs.
-WRAPPERS = {
+WRAPPERS: dict[str, tuple[set[str], int]] = {
     "sudo": ({"-u", "--user", "-g", "--group", "-p", "--prompt", "-h", "--host",
               "-U", "--other-user", "-r", "--role", "-t", "--type", "-C",
               "--close-from", "-D", "--chdir", "-R", "--chroot", "-T",
@@ -281,7 +300,7 @@ def _lexer(command: str) -> shlex.shlex:
     return lexer
 
 
-def launchers_of(config) -> list[dict]:
+def launchers_of(config: Reads) -> list[Block]:
     """The launchers this project lists. Absent is none, and changes no reading."""
     stated = config.get(LAUNCHERS)
     return [entry for entry in stated if isinstance(entry, dict)] if isinstance(stated, list) else []
@@ -296,7 +315,7 @@ def _lexes(text: str) -> bool:
     return True
 
 
-def readable(command: str, launchers=()) -> bool:
+def readable(command: str, launchers: Sequence[Block] = ()) -> bool:
     """Whether this call is one the lexer could read, rather than fall back on.
 
     ⛔ Answered here rather than inferred from `words`, whose fallback returns
@@ -341,7 +360,7 @@ def words(command: str) -> list[str]:
         # and the fallback reads the words between the separators rather than
         # answering nothing at all: a quote nobody closed must not be the way
         # past a guard.
-        return [w for w in re.split(r"([;&|()\n{}])", command) for w in w.split() if w]
+        return re.sub(r"([;&|()\n{}])", r" \1 ", command).split()
 
 
 def _without_descriptors(command: str) -> str:
@@ -478,9 +497,10 @@ def _substitutions(command: str, *, quotes: bool) -> tuple[str, list[str]]:
                 and command[index - 1:index] != "<"):
             operator = HEREDOC_OPERATOR.match(command, index)
             if operator:
-                word = operator.group(2)
+                word: str = operator.group(2)
+                dash_mark: str = operator.group(1)
                 pending.append((re.sub(r"\\(.)|['\"]", r"\1", word),
-                                bool(set(word) & set("'\"\\")), operator.group(1) == "-"))
+                                bool(set(word) & set("'\"\\")), dash_mark == "-"))
                 out.append(operator.group(0))
                 index = operator.end()
                 continue
@@ -589,7 +609,7 @@ def _segments_of(call: str) -> list[list[str]]:
     return out
 
 
-def segments(command: str, launchers=()) -> list[list[str]]:
+def segments(command: str, launchers: Sequence[Block] = ()) -> list[list[str]]:
     """Every command of the call and of everything nested in it.
 
     An empty segment is kept out, so a trailing separator is not a command that
@@ -600,13 +620,14 @@ def segments(command: str, launchers=()) -> list[list[str]]:
     return _read_call(command, launchers)[0]
 
 
-def launched_texts(command: str, launchers=()) -> list[str]:
+def launched_texts(command: str, launchers: Sequence[Block] = ()) -> list[str]:
     """Every string a listed launcher in this call runs as a command text."""
     return _read_call(command, launchers)[1]
 
 
-def _read_call(command: str, launchers, depth: int = 0,
-               seen: set | None = None) -> tuple[list[list[str]], list[str]]:
+def _read_call(command: str, launchers: Sequence[Block], depth: int = 0,
+               seen: set[str | tuple[str, ...]] | None = None,
+               ) -> tuple[list[list[str]], list[str]]:
     found: list[list[str]] = []
     texts: list[str] = []
     for call in calls(command):
@@ -617,7 +638,9 @@ def _read_call(command: str, launchers, depth: int = 0,
     return found, texts
 
 
-def _expand(segment, launchers, depth, found, texts, seen) -> None:
+def _expand(segment: list[str], launchers: Sequence[Block], depth: int,
+            found: list[list[str]], texts: list[str],
+            seen: set[str | tuple[str, ...]]) -> None:
     """Put one segment, and whatever its launchers run, onto the two lists.
 
     ⛔ What is already read inside one segment of the call is not read again. One
@@ -650,15 +673,21 @@ def _expand(segment, launchers, depth, found, texts, seen) -> None:
             break
 
 
-def _launched(arguments: list[str], entry: dict) -> tuple[str | None, list[str]]:
+def _flags(entry: Block, key: str) -> set[str]:
+    """The flags one launcher entry lists under `key`. Absent is none."""
+    stated = entry.get(key)
+    return {flag for flag in stated if isinstance(flag, str)} if isinstance(stated, list) else set()
+
+
+def _launched(arguments: list[str], entry: Block) -> tuple[str | None, list[str]]:
     """What one launcher call runs: a command text, or the words of a command.
 
     The reading is `schema.md § 19 -> The launchers a project lists`. ⛔ The scan
     stops at the first plain word, so a string flag belonging to the command
     being launched is not read as the launcher's own.
     """
-    strings = set(entry.get("string_flags") or [])
-    valued = set(entry.get("valued_flags") or [])
+    strings = _flags(entry, "string_flags")
+    valued = _flags(entry, "valued_flags")
     index = 0
     while index < len(arguments):
         word = arguments[index]
@@ -697,17 +726,18 @@ def _launched(arguments: list[str], entry: dict) -> tuple[str | None, list[str]]
     return None, []
 
 
-def _reads_its_flag(called: str, flag: str, launchers) -> bool:
+def _reads_its_flag(called: str, flag: str, launchers: Sequence[Block]) -> bool:
     """Whether a listed launcher's own reading already covers this flag's value."""
-    return any(
-        isinstance(entry.get("command"), str)
-        and names_the_command(called, entry["command"])
-        and flag in (entry.get("string_flags") or [])
-        for entry in launchers
-    )
+    for entry in launchers:
+        configured = entry.get("command")
+        if (isinstance(configured, str) and names_the_command(called, configured)
+                and flag in _flags(entry, "string_flags")):
+            return True
+    return False
 
 
-def command_chain(segment: list[str], launchers=()) -> list[tuple[str, list[str]]]:
+def command_chain(segment: list[str],
+                  launchers: Sequence[Block] = ()) -> list[tuple[str, list[str]]]:
     """Every command position in one segment, as (the token, its arguments).
 
     A segment with no wrapper has one position. A wrapper contributes its own,
@@ -806,13 +836,13 @@ def names_the_command(called: str, configured: str) -> bool:
     return here == there or here.endswith(f"/{there}") or there.endswith(f"/{here}")
 
 
-def entries(config) -> list[dict]:
+def entries(config: Reads) -> list[Block]:
     """The calls this project has decided spend. `[]` is its stated absence."""
     stated = config.get(DENY)
     return [entry for entry in stated if isinstance(entry, dict)] if isinstance(stated, list) else []
 
 
-def names_the_call(called: str, arguments: list[str], entry: dict) -> bool:
+def names_the_call(called: str, arguments: list[str], entry: Block) -> bool:
     """Whether one command position is a call an entry names, its pattern included."""
     configured = entry.get("command")
     if not isinstance(configured, str) or not names_the_command(called, configured):
@@ -830,14 +860,15 @@ def names_the_call(called: str, arguments: list[str], entry: dict) -> bool:
         return False
 
 
-def matches(command: str, stated: list[dict], launchers=()) -> list[dict]:
+def matches(command: str, stated: list[Block],
+            launchers: Sequence[Block] = ()) -> list[Match]:
     """Every (entry, segment) pair this call matches, in the call's own order.
 
     ⛔ One record per *segment* rather than one per call, because a refusal has
     to name which segment spends: a person reading *this call spends* against
     four semicolons has no way to tell which of them was meant.
     """
-    found: list[dict] = []
+    found: list[Match] = []
     for position, segment in enumerate(segments(command, launchers), start=1):
         for called, arguments in command_chain(segment, launchers):
             for entry in stated:
@@ -855,7 +886,7 @@ def matches(command: str, stated: list[dict], launchers=()) -> list[dict]:
 # --- the decision -----------------------------------------------------------
 
 
-def approval_of(config) -> str:
+def approval_of(config: Reads) -> str:
     """The decision this project's approval resolves to, as the harness spells it.
 
     ⚠️ The default is the surface's own marker and is applied by the shared
@@ -867,7 +898,7 @@ def approval_of(config) -> str:
     return DECISIONS.get(str(config.get(APPROVAL) or ""), "deny")
 
 
-def _decision(kind: str, reason: str) -> dict:
+def _decision(kind: str, reason: str) -> Block:
     return {
         "hookSpecificOutput": {
             "hookEventName": GUARD_EVENT,
@@ -877,7 +908,7 @@ def _decision(kind: str, reason: str) -> dict:
     }
 
 
-def spend_guard(config, command: str) -> dict:
+def spend_guard(config: Reads, command: str) -> Block:
     """Hold a call that this project says spends, or answer nothing at all."""
     stated = entries(config)
     if not stated:
@@ -886,7 +917,7 @@ def spend_guard(config, command: str) -> dict:
     if not found:
         return {}
     kind = approval_of(config)
-    lines = []
+    lines: list[str] = []
     for match in found:
         entry = match["entry"]
         pattern = entry.get("args_match")
@@ -914,21 +945,24 @@ def spend_guard(config, command: str) -> dict:
     ))
 
 
-def guard_answer(payload: Block, *, config: Config | None = None) -> Block:
+def guard_answer(payload: Block, *, config: Reads | None = None) -> Block:
     """The `PreToolUse` answer for one call."""
     if payload.get("tool_name") != GUARDED_TOOL:
         return {}
-    command = str((payload.get("tool_input") or {}).get("command") or "")
+    tool_input = payload.get("tool_input")
+    command = str(tool_input.get("command") or "") if isinstance(tool_input, dict) else ""
     if not command.strip():
         return {}
-    if config is None and not states_a_configuration(payload.get("cwd")):
+    cwd = _cwd(payload)
+    if config is None and not states_a_configuration(cwd):
         # ⛔ Silence, and not a report: this arm fires on every command in every
         # project the install reaches, and a project that states no configuration
         # has agreed to no rule this guard could hold (§ 7). Separate from the
         # branch below, which is a configuration that *is* stated and does not
         # resolve.
         return {}
-    loaded, stop = (config, "") if config is not None else _read(payload.get("cwd"))
+    loaded: Reads | None
+    loaded, stop = (config, "") if config is not None else _read(cwd)
     if loaded is None:
         # ⛔ Reported, and the call proceeds. § 7's table settles this by whether
         # the act can be undone, and the act here is not known to be a spend at
@@ -943,10 +977,16 @@ def guard_answer(payload: Block, *, config: Config | None = None) -> Block:
     return spend_guard(loaded, command)
 
 
+def _cwd(payload: Block) -> str | None:
+    """The directory an event names, where it names one as text."""
+    cwd = payload.get("cwd")
+    return cwd if isinstance(cwd, str) else None
+
+
 # --- the price a resume states ----------------------------------------------
 
 
-def price_answer(payload: dict, *, config=None) -> dict:
+def price_answer(payload: Block, *, config: Reads | None = None) -> Block:
     """The `SessionStart` answer: what this resume states it costs.
 
     ⚠️ It goes to the person and never into the session's context. The channel
@@ -955,9 +995,9 @@ def price_answer(payload: dict, *, config=None) -> dict:
     """
     if str(payload.get("hook_event_name") or PRICE_EVENT) != PRICE_EVENT:
         return {}
-    if config is None and not states_a_configuration(payload.get("cwd")):
+    if config is None and not states_a_configuration(_cwd(payload)):
         return {}
-    loaded = config if config is not None else _config(payload.get("cwd"))
+    loaded: Reads | None = config if config is not None else _config(_cwd(payload))
     if loaded is None:
         return {}
     bar = loaded.get(RESUME_BAR)
@@ -1013,7 +1053,7 @@ def states_a_configuration(cwd: str | None) -> bool:
         return False
 
 
-def _config(cwd: str | None):
+def _config(cwd: str | None) -> Config | None:
     """The project's configuration, or None where it could not be read.
 
     ⛔ Read through the shared reader, never parsed here: a second reader is a
@@ -1027,7 +1067,7 @@ def _config(cwd: str | None):
         return None
 
 
-def _read(cwd: str | None):
+def _read(cwd: str | None) -> tuple[Config | None, str]:
     """The configuration, and what the answer adds where it refused (§ 19).
 
     ⛔ One load for both, which is why the message arm calls this rather than
@@ -1047,7 +1087,7 @@ def _read(cwd: str | None):
         return None, ""
 
 
-def _inert(session: str, stop: str) -> dict:
+def _inert(session: str, stop: str) -> Block:
     """The reader's own answer where the configuration did not resolve (§ 19).
 
     ⛔ Asked through the shared reader for `_read`'s reason, the cadence
@@ -1084,7 +1124,7 @@ def check_the_surface_still_states_this(text: str) -> list[str]:
         for line in text.splitlines()
         if line.startswith("#")
     }
-    problems = []
+    problems: list[str] = []
     for arm, slug in sorted(ARM_ANCHORS.items()):
         if slug not in anchors:
             problems.append(
@@ -1132,24 +1172,27 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
     event that stopped being registered leaves its arm dead in every session
     while the other goes on answering — which reads as an install that works.
     """
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from config import as_block, as_blocks, as_list, as_text, as_value  # noqa: PLC0415
+
     try:
-        carrier = json.loads(text)
+        parsed: object = json.loads(text)
     except json.JSONDecodeError as error:
         return [f"{CARRIER.name} is not readable as JSON ({error}), so nothing calls this."]
-    hooks = carrier.get("hooks") or {}
+    hooks = as_block(as_block(as_value(parsed)).get("hooks"))
     mine = Path(__file__).name
-    problems = []
+    problems: list[str] = []
     # ⛔ The arm each event has to call, and not merely this file's name: the two
     # arms answer different events, so a carrier naming the script with the other
     # arm's argument — or with none, which prints usage and answers nothing —
     # leaves both events wired and both dead. Measured by review, where swapping
     # them left this check green.
     for event, arm in ((GUARD_EVENT, "guard"), (PRICE_EVENT, "price")):
-        called = None
-        for group in hooks.get(event) or []:
-            for item in group.get("hooks") or []:
+        called: tuple[Block, str] | None = None
+        for group in as_blocks(hooks.get(event)):
+            for item in as_blocks(group.get("hooks")):
                 named = " ".join([str(item.get("command") or "")]
-                                 + [str(a) for a in (item.get("args") or [])])
+                                 + [str(a) for a in as_list(item.get("args"))])
                 if mine in named:
                     called = (group, named)
         if called is None:
@@ -1169,7 +1212,7 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
                 f"{CARRIER.name} names {mine} on {event} by a path the plugin root does not "
                 "expand — the handler must address it through `${CLAUDE_PLUGIN_ROOT}`."
             )
-        if event == GUARD_EVENT and GUARDED_TOOL not in (group.get("matcher") or ""):
+        if event == GUARD_EVENT and GUARDED_TOOL not in as_text(group.get("matcher")):
             problems.append(
                 f"{CARRIER.name} calls {mine} on {event} with matcher "
                 f"{group.get('matcher')!r}, which does not select the one tool a command "
@@ -1185,7 +1228,26 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
 # refuses nothing and is green on every call there is.
 
 
-def _a_config(denied: list[dict], approval: str = "per_invocation", bar=None):
+class _Loaded:
+    """The stand-in `_a_config` builds; see there."""
+
+    def __init__(self, denied: list[Block], approval: str, bar: Value) -> None:
+        guard: Block = {"deny": [*denied], "approval": approval}
+        if bar is not None:
+            guard["resume_bar_usd"] = bar
+        self.data: Block = {"spend_guard": guard}
+
+    def get(self, path: str, default: Value = None) -> Value:
+        node: Value = self.data
+        for part in path.split("."):
+            if not isinstance(node, dict) or part not in node:
+                return default
+            node = node[part]
+        return node
+
+
+def _a_config(denied: list[Block], approval: str = "per_invocation",
+              bar: Value = None) -> _Loaded:
     """A stand-in for the shared reader's answer, carrying what an arm reads.
 
     ⛔ A fake and not a mock: it answers as the reader does for the three keys an
@@ -1193,33 +1255,18 @@ def _a_config(denied: list[dict], approval: str = "per_invocation", bar=None):
     ⚠️ Its shape is the production one -- the dotted-path accessor -- because a
     fixture thinner than that tests the fixture.
     """
-
-    class _Loaded:
-        def __init__(self):
-            self.data = {"spend_guard": {"deny": denied, "approval": approval}}
-            if bar is not None:
-                self.data["spend_guard"]["resume_bar_usd"] = bar
-
-        def get(self, path, default=None):
-            node = self.data
-            for part in path.split("."):
-                if not isinstance(node, dict) or part not in node:
-                    return default
-                node = node[part]
-            return node
-
-    return _Loaded()
+    return _Loaded(denied, approval, bar)
 
 
 def _a_denial(command: str, args_match: str | None = None,
-              reason: str = "what one call of it costs") -> dict:
-    entry = {"command": command, "reason": reason}
+              reason: str = "what one call of it costs") -> Block:
+    entry: Block = {"command": command, "reason": reason}
     if args_match is not None:
         entry["args_match"] = args_match
     return entry
 
 
-def _call(command: str) -> dict:
+def _call(command: str) -> Block:
     return {
         "tool_name": GUARDED_TOOL,
         "cwd": ".",
@@ -1227,8 +1274,8 @@ def _call(command: str) -> dict:
     }
 
 
-def _resume(figure=None, source: str = "resume", expired=None) -> dict:
-    payload: dict = {"hook_event_name": PRICE_EVENT, "cwd": ".", "source": source}
+def _resume(figure: Value = None, source: str = "resume", expired: Value = None) -> Block:
+    payload: Block = {"hook_event_name": PRICE_EVENT, "cwd": ".", "source": source}
     if figure is not None:
         payload[FIGURE] = figure
     if expired is not None:
@@ -1277,7 +1324,8 @@ def _plant_in_alternation(text: str, added: str, drop: str | None = None) -> str
 
 
 def _reword_heading(text: str, slug: str) -> str:
-    out, planted = [], False
+    out: list[str] = []
+    planted = False
     for line in text.splitlines():
         if line.startswith("#") and _anchor(line.lstrip("#").strip()) == slug:
             out.append("#" * (len(line) - len(line.lstrip("#"))) + " Reworded")
@@ -1289,7 +1337,7 @@ def _reword_heading(text: str, slug: str) -> str:
     return "\n".join(out)
 
 
-CARRIER_PLANTS = [
+CARRIER_PLANTS: list[tuple[str, Callable[[str], str]]] = [
     ("a carrier that is not valid JSON", lambda text: text.rstrip()[:-1]),
     ("a carrier registering nothing for the guard's event",
      lambda text: text.replace(f'"{GUARD_EVENT}"', '"Notification"')),
@@ -1476,6 +1524,9 @@ NOT_LAUNCHED = [
 
 
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from config import as_block, as_value  # noqa: PLC0415 -- the path is set one line up
+
     out: list[str] = []
     failures: list[str] = []
 
@@ -1485,11 +1536,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         if not ok:
             failures.append(name)
 
-    def decision(answer: dict) -> str:
-        return str(answer.get("hookSpecificOutput", {}).get("permissionDecision", ""))
+    def decision(answer: Block) -> str:
+        return str(as_block(answer.get("hookSpecificOutput")).get("permissionDecision", ""))
 
-    def reason(answer: dict) -> str:
-        return str(answer.get("hookSpecificOutput", {}).get("permissionDecisionReason", ""))
+    def decided(line: str) -> str:
+        loaded: object = json.loads(line)
+        return decision(as_block(as_value(loaded)))
+
+    def reason(answer: Block) -> str:
+        return str(as_block(answer.get("hookSpecificOutput")).get("permissionDecisionReason",
+                                                                  ""))
 
     # The command a project denies, and the one it does not. Written here as the
     # fixture's own values rather than read from a configuration: what is under
@@ -1734,10 +1790,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     found = matches(compound, entries(one))
     check("one segment matched, not the call", len(found) == 1, repr(found)[:140])
     check("and it is the segment the denied command stands in",
-          found and found[0]["segment"] == 2 and paid in found[0]["shown"],
+          bool(found) and found[0]["segment"] == 2 and paid in found[0]["shown"],
           repr(found)[:140])
     answered = guard_answer(_call(compound), config=one)
-    check("the refusal quotes that segment", found and found[0]["shown"] in reason(answered),
+    check("the refusal quotes that segment", bool(found) and found[0]["shown"] in reason(answered),
           reason(answered)[:160])
     check("and names neither of the free commands",
           "another-free-command" not in reason(answered),
@@ -1782,7 +1838,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("and the argument pattern that narrowed it", "--the-paid-tier" in reason(asked),
           reason(asked)[:200])
     check("the answer is keyed to the event the harness asked on",
-          asked.get("hookSpecificOutput", {}).get("hookEventName") == GUARD_EVENT,
+          as_block(asked.get("hookSpecificOutput")).get("hookEventName") == GUARD_EVENT,
           repr(asked)[:160])
     bare_entry = guard_answer(_call(base), config=_a_config([_a_denial(base)]))
     check("and an entry with no pattern says nothing about one",
@@ -1990,9 +2046,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # ⛔ The decision this example's own `approval` resolves to, and not
         # merely *a* decision: an arm accepting either would pass a project that
         # wrote the stricter value and got the ask.
-        wanted = DECISIONS.get(str(loaded.get(APPROVAL)))
+        wanted_decision = DECISIONS.get(str(loaded.get(APPROVAL)))
         check(f"{name}: its own denied call is held, as `{loaded.get(APPROVAL)}` states",
-              wanted is not None and decision(answered) == wanted,
+              wanted_decision is not None and decision(answered) == wanted_decision,
               f"{called!r} → {answered!r}"[:140])
         check(f"{name}: and the cost it states reaches the person",
               str(first.get("reason")) in reason(answered), reason(answered)[:160])
@@ -2026,9 +2082,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     widened = _plant_in_alternation(text, " | a-third-value")
     check("and reddens on a value the surface states and this carrier decides nothing for",
           widened != text and bool(check_the_decisions_are_the_surfaces(widened)))
-    narrowed = _plant_in_alternation(text, "", drop="denied")
+    dropped = _plant_in_alternation(text, "", drop="denied")
     check("and reddens on a value this carrier decides for and the surface stopped stating",
-          narrowed != text and bool(check_the_decisions_are_the_surfaces(narrowed)))
+          dropped != text and bool(check_the_decisions_are_the_surfaces(dropped)))
 
     out.append("")
     out.append("The carrier still calls this script on both events:")
@@ -2057,12 +2113,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     # assertions above cannot say: they assert silence, so both hooks could be
     # answering nothing at all with the suite green. Measured by review.
     printed = io.StringIO()
-    hook(io.StringIO(json.dumps({**_call(f"{paid} --the-paid-tier"), "cwd": "."})),
+    sent: Block = {**_call(f"{paid} --the-paid-tier"), "cwd": "."}
+    hook(io.StringIO(json.dumps(sent)),
          lambda payload: guard_answer(payload, config=one), printed)
     written = printed.getvalue()
     check("and an answer it can read is written to the harness as one line of JSON",
           written.count("\n") == 1
-          and json.loads(written)["hookSpecificOutput"]["permissionDecision"] == "ask",
+          and decided(written) == "ask",
           written[:160])
 
     print("\n".join(out))
@@ -2084,11 +2141,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 # --- entry point -----------------------------------------------------------
 
 
-def hook(stream, answer, out=None) -> int:
+def hook(stream: IO[str], answer: Callable[[Block], Block],
+         out: IO[str] | None = None) -> int:
     """Answer one payload. ⛔ Fails open and says nothing, per the module docstring."""
     out = out if out is not None else sys.stdout
     try:
-        payload = json.load(stream)
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from config import as_value  # noqa: PLC0415 -- the path is set one line up
+
+        loaded: object = json.load(stream)
+        payload = as_value(loaded)
         answered = answer(payload if isinstance(payload, dict) else {})
     except Exception:  # noqa: BLE001 — a session must not be interrupted by this
         return 0
@@ -2100,7 +2162,7 @@ def hook(stream, answer, out=None) -> int:
 def main(argv: list[str]) -> int:
     if "--self-test" in argv:
         return self_test()
-    arms = {"guard": guard_answer, "price": price_answer}
+    arms: dict[str, Callable[[Block], Block]] = {"guard": guard_answer, "price": price_answer}
     if len(argv) == 1 and argv[0] in arms:
         return hook(sys.stdin, arms[argv[0]])
     print(f"unrecognised argument(s): {' '.join(argv)}\n\n{__doc__}")

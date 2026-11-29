@@ -47,6 +47,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+from typing import IO, Callable, Mapping, TypedDict
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -414,6 +415,50 @@ CODE_SPAN = re.compile(r"`[^`\n]*`")
 QUOTE = re.compile(r"^\s*>")
 
 
+# --- what a payload is ------------------------------------------------------
+#
+# ⚠️ Parsed JSON is untyped, and these narrow it where it is read rather than
+# importing the shared reader's vocabulary at load: the reader is reached lazily
+# so that an install missing it still answers, per `states_a_configuration`.
+
+
+def _block(loaded: object) -> dict[str, object]:
+    """`loaded` where it is a mapping, else an empty one."""
+    if isinstance(loaded, dict):
+        pairs: dict[str, object] = loaded
+        return pairs
+    return {}
+
+
+def _items(loaded: object) -> list[object]:
+    """`loaded` where it is a list, else an empty one."""
+    if isinstance(loaded, list):
+        items: list[object] = loaded
+        return items
+    return []
+
+
+def _text(loaded: object) -> str:
+    """`loaded` where it is a string, else an empty one."""
+    return loaded if isinstance(loaded, str) else ""
+
+
+class _Specific(TypedDict):
+    """The event-specific half of an answer."""
+
+    hookEventName: str
+    additionalContext: str
+
+
+class Answer(TypedDict, total=False):
+    """What the harness reads back from this hook; empty where it says nothing."""
+
+    systemMessage: str
+    hookSpecificOutput: _Specific
+    decision: str
+    reason: str
+
+
 # --- reading the reply -----------------------------------------------------
 
 
@@ -435,11 +480,12 @@ def prose(reply: str) -> list[str]:
     is a finding missed rather than a finding invented, which is the right way
     round for a check that blocks.
     """
-    out, marker = [], None
+    out: list[str] = []
+    marker: str | None = None
     for line in reply.splitlines():
         fence = FENCE.match(line)
         if fence:
-            found = fence.group("marker")
+            found: str = fence.group("marker")
             if marker is None:
                 marker = found
             elif found[0] == marker[0] and len(found) >= len(marker):
@@ -476,6 +522,12 @@ def prose(reply: str) -> list[str]:
 
 
 
+def _blanked(match: re.Match[str]) -> str:
+    """The span a match covers, as the same number of spaces."""
+    span: str = match.group(0)
+    return " " * len(span)
+
+
 def check_nothing_is_parked(reply: str) -> list[str]:
     """Work the reply names and the turn does not do.
 
@@ -490,11 +542,11 @@ def check_nothing_is_parked(reply: str) -> list[str]:
     saying *next steps* parks exactly what a sentence would.
     """
     lines = prose(reply)
-    found = []
+    found: list[str] = []
     for index, line in enumerate(lines):
         # ⚠️ Blanked to the same length, so a reported span still lines up with
         # the line the writer wrote.
-        read = QUOTED.sub(lambda m: " " * len(m.group(0)), line)
+        read = QUOTED.sub(_blanked, line)
         for match in PARKED.finditer(read):
             if NEGATED.search(read[:match.start()]):
                 continue
@@ -509,7 +561,7 @@ def check_nothing_is_parked(reply: str) -> list[str]:
         # ⚠️ The answer is on the label's own line or on the next line of prose,
         # blanks having been dropped already. A section with nothing after it at
         # all has answered nothing, which is the heading's own finding.
-        answer = section.group("answer")
+        answer: str | None = section.group("answer")
         if answer is None:
             answer = lines[index + 1] if index + 1 < len(lines) else ""
         if not NO_OPEN_ITEMS.match(answer):
@@ -535,7 +587,9 @@ def check_nothing_is_parked(reply: str) -> list[str]:
 # there reddened until somebody held it or said why not. With nothing but this
 # arm left, that accounting had nothing to account for: the row this holds is the
 # only one any check reads, and the rest of that table is a rule a session loads.
-HELD = [("nothing is parked", check_nothing_is_parked)]
+HELD: list[tuple[str, Callable[[str], list[str]]]] = [
+    ("nothing is parked", check_nothing_is_parked),
+]
 
 
 def check_the_carrier_still_calls_this(text: str) -> list[str]:
@@ -548,14 +602,14 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
     read and what it names is resolved.
     """
     try:
-        carrier = json.loads(text)
+        loaded: object = json.loads(text)
     except ValueError as error:
         return [f"{CARRIER.name}: is not valid JSON ({error}), so the harness registers no hook."]
-    handlers = (carrier.get("hooks") or {}).get(CARRIER_EVENT) or []
+    handlers = _items(_block(_block(loaded).get("hooks")).get(CARRIER_EVENT))
     commands = [
-        " ".join([entry.get("command", "")] + list(entry.get("args") or []))
+        " ".join([_text(entry.get("command"))] + [str(arg) for arg in _items(entry.get("args"))])
         for matcher in handlers
-        for entry in (matcher.get("hooks") or [])
+        for entry in (_block(item) for item in _items(_block(matcher).get("hooks")))
     ]
     if not commands:
         return [
@@ -636,12 +690,17 @@ def already_blocked(turn: str, *, record: bool) -> tuple[bool, str]:
     # between the listing and the stat raises, and that must not be read as this
     # turn having been handed back already.
     try:
-        files = sorted(seen.iterdir(), key=lambda p: p.stat().st_mtime)
+        files = sorted(seen.iterdir(), key=_modified)
         for stale in files[:-500]:
             stale.unlink(missing_ok=True)
     except OSError:
         pass
     return False, ""
+
+
+def _modified(path: Path) -> float:
+    """When `path` was last written, for ordering the markers oldest first."""
+    return path.stat().st_mtime
 
 
 def states_a_configuration(cwd: str | None) -> bool:
@@ -663,8 +722,8 @@ def states_a_configuration(cwd: str | None) -> bool:
         return False
 
 
-def answer(payload: dict) -> dict:
-    reply = payload.get("last_assistant_message") or ""
+def answer(payload: Mapping[str, object]) -> Answer:
+    reply = _text(payload.get("last_assistant_message"))
     if not reply.strip():
         return {}
     # ⛔ Before the reply is read at all, and silent: a project that states no
@@ -672,7 +731,8 @@ def answer(payload: dict) -> dict:
     # nor the report belongs there — `schema.md § 7 → A hook in a project that
     # states no configuration`. ⚠️ Nothing is recorded either, so a project that
     # adopts the toolkit mid-session still has its one hand-back.
-    if not states_a_configuration(payload.get("cwd")):
+    cwd = payload.get("cwd")
+    if not states_a_configuration(cwd if isinstance(cwd, str) else None):
         return {}
     found = findings(reply)
     if not found:
@@ -699,7 +759,7 @@ def answer(payload: dict) -> dict:
     if not (block or unguarded):
         return {"systemMessage": told(found, handed_back)}
 
-    out: dict = {
+    out: Answer = {
         "hookSpecificOutput": {
             "hookEventName": "Stop",
             "additionalContext": context(found, block, unguarded),
@@ -712,7 +772,7 @@ def answer(payload: dict) -> dict:
         # the one thing the ask forbids.
         out["reason"] = (
             f"The reply names work this turn does not do ({CITATION}). "
-            + "; ".join(dict.fromkeys(f.split(":", 1)[0] for f in found))
+            + "; ".join(dict.fromkeys((f.split(":", 1)[0] for f in found), True))
             + " — handed back once, for the work and not for any text."
         )
     else:
@@ -764,7 +824,7 @@ def context(found: list[str], block: bool, unguarded: str = "") -> str:
     return "\n".join(lines)
 
 
-def hook(stream, out=None) -> int:
+def hook(stream: IO[str], out: IO[str] | None = None) -> int:
     """Answer one payload. ⛔ Fails open, and says so.
 
     A hook that crashes on every turn is worse than one that holds nothing, and
@@ -781,15 +841,16 @@ def hook(stream, out=None) -> int:
     """
     out = out if out is not None else sys.stdout
     try:
-        payload = json.load(stream)
-        answered = answer(payload if isinstance(payload, dict) else {})
+        payload: object = json.load(stream)
+        answered = answer(_block(payload))
     except Exception as error:  # noqa: BLE001 — any failure here must stay non-fatal
-        print(json.dumps({
+        failed: Answer = {
             "systemMessage": (
                 f"Reply defers nothing: the check did not run ({type(error).__name__}), so "
                 "this reply was held to nothing."
             )
-        }), file=out)
+        }
+        print(json.dumps(failed), file=out)
         return 0
     if answered:
         print(json.dumps(answered), file=out)
@@ -1033,7 +1094,7 @@ STAY_GREEN = [
 # STAYED GREEN, and the workflow — whose only step this is — failed on an edit
 # that was not a defect.
 
-CARRIER_PLANTS = [
+CARRIER_PLANTS: list[tuple[str, Callable[[str], str]]] = [
     ("a carrier that is not valid JSON", lambda text: text.rstrip()[:-1]),
     ("a carrier registering no handler for the event",
      lambda text: text.replace(f'"{CARRIER_EVENT}"', '"PreToolUse"')),
@@ -1148,18 +1209,17 @@ def self_test() -> int:
         failures += 1
 
     print("\nAsserting no answer asks for text, and none defers:")
-    branches = [
-        ("a hand-back", dict(found=["Completeness: a"], block=True)),
-        ("an unguarded finding", dict(found=["Completeness: a"], block=False,
-                                      unguarded="the guard could not keep state")),
+    branches: list[tuple[str, list[str], bool, str]] = [
+        ("a hand-back", ["Completeness: a"], True, ""),
+        ("an unguarded finding", ["Completeness: a"], False, "the guard could not keep state"),
     ]
     # The opening words of the two retired asks. ⚠️ Their own strings, so a
     # reworded reinstatement passes — what catches that is the ASK assertion
     # above, which holds the answer to carrying this one and nothing else.
     retired = ("name the span above", "give the text that stands in its place",
                "Re-send this reply corrected", "the reply is not sent again")
-    for label, kwargs in branches:
-        text = context(**kwargs)
+    for label, planted_found, planted_block, planted_unguarded in branches:
+        text = context(planted_found, planted_block, planted_unguarded)
         asks_text = [phrase for phrase in retired if phrase in text]
         defers = [phrase for phrase in DEFERRALS if phrase in text.lower()]
         if ASK in text and not asks_text and not defers:

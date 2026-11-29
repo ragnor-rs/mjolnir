@@ -56,10 +56,10 @@ import shlex
 import sys
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import IO, TYPE_CHECKING, Callable, Sequence, TypedDict
 
 if TYPE_CHECKING:
-    from config import Block, Config
+    from config import Block, Config, Value
 
 # ⛔ The parse, imported from the carrier that owns it. The path is derived from
 # this file's own location, so a run from a worktree reads that tree's parse
@@ -67,6 +67,7 @@ if TYPE_CHECKING:
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import spend as position  # noqa: E402 -- the one reading of where a command is
+from spend import Reads  # noqa: E402 -- what a carrier reads of a configuration, stated once
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -179,7 +180,23 @@ NO_SIDECAR = "the full text could not be written, so nothing was replaced"
 UNREADABLE_RESULT = "this result's own text could not be read"
 
 
-def entries(config) -> list[dict]:
+class Hold(TypedDict):
+    """One (entry, segment) a call is unbounded in, as `holds` reports it."""
+
+    entry: Block
+    segment: int
+    called: str
+    arguments: list[str]
+    shown: str
+
+
+def _cwd(payload: Block) -> str | None:
+    """The directory an event names, where it names one as text."""
+    cwd = payload.get("cwd")
+    return cwd if isinstance(cwd, str) else None
+
+
+def entries(config: Reads) -> list[Block]:
     """The commands this project says produce unbounded output. `[]` is absence."""
     stated = config.get(UNBOUNDED)
     if not isinstance(stated, list):
@@ -187,7 +204,7 @@ def entries(config) -> list[dict]:
     return [entry for entry in stated if isinstance(entry, dict)]
 
 
-def never_bound(config) -> list[dict]:
+def never_bound(config: Reads) -> list[Block]:
     """The commands this project exempts from both of the command arms."""
     stated = config.get(NEVER_BOUND)
     if not isinstance(stated, list):
@@ -195,7 +212,7 @@ def never_bound(config) -> list[dict]:
     return [entry for entry in stated if isinstance(entry, dict)]
 
 
-def limit_of(config):
+def limit_of(config: Reads) -> int | None:
     """The size a result is replaced above, or None where none is stated."""
     stated = config.get(LIMIT)
     if isinstance(stated, bool) or not isinstance(stated, int) or stated <= 0:
@@ -210,7 +227,7 @@ def _names(called: str, configured: str) -> bool:
     return position.names_the_command(called, configured)
 
 
-def _is_exempt(config, called: str, arguments: list[str]) -> bool:
+def _is_exempt(config: Reads, called: str, arguments: list[str]) -> bool:
     """Whether this one command position is one the project exempts.
 
     ⛔ The per-position half of the exemption, which the refusing arm reads: what
@@ -232,7 +249,7 @@ def _is_exempt(config, called: str, arguments: list[str]) -> bool:
     return False
 
 
-def exempt(config, command: str) -> str | None:
+def exempt(config: Reads, command: str) -> str | None:
     """The exemption this call matches, named as the report names it, or None.
 
     ⛔ Matched at a command position like every entry (§ 22 → The commands a
@@ -294,7 +311,7 @@ def bounded_already(arguments: list[str], bound: str) -> bool:
     )
 
 
-def is_the_form(command: str, instead) -> bool:
+def is_the_form(command: str, instead: Value) -> bool:
     """Whether this call *is* the bounded form the refusal would name.
 
     ⛔ The one text comparison in this facet, and it is narrow on purpose: the
@@ -314,7 +331,7 @@ def is_the_form(command: str, instead) -> bool:
     return " ".join(command.split()) == " ".join(instead.split())
 
 
-def one_command(command: str, launchers=()) -> bool:
+def one_command(command: str, launchers: Sequence[Block] = ()) -> bool:
     """Whether this call is one command, which is the only call a rewrite is made on.
 
     ⛔ The rule is § 22's and the test is conservative on purpose: a call whose
@@ -352,7 +369,7 @@ def one_command(command: str, launchers=()) -> bool:
     return position.words(command) == found[0]
 
 
-def holds(config, command: str) -> list[dict]:
+def holds(config: Reads, command: str) -> list[Hold]:
     """Every (entry, segment) this call is unbounded in, in the call's own order.
 
     ⛔ One record per *segment*, for the reason the sibling guards keep one: a
@@ -375,7 +392,7 @@ def holds(config, command: str) -> list[dict]:
     # other entry. Found by review on this change.
     if any(is_the_form(command, entry.get("instead")) for entry in stated):
         return []
-    found = []
+    found: list[Hold] = []
     for at, segment in enumerate(position.segments(command, launchers), start=1):
         for called, arguments in position.command_chain(segment, launchers):
             if _is_exempt(config, called, arguments):
@@ -410,7 +427,7 @@ def holds(config, command: str) -> list[dict]:
 # --- the decision -----------------------------------------------------------
 
 
-def _refusal(reason: str) -> dict:
+def _refusal(reason: str) -> Block:
     return {
         "hookSpecificOutput": {
             "hookEventName": GUARD_EVENT,
@@ -420,7 +437,7 @@ def _refusal(reason: str) -> dict:
     }
 
 
-def _rewrite(tool_input: dict, command: str, told: str) -> dict:
+def _rewrite(tool_input: Block, command: str, told: str) -> Block:
     """The arguments replaced, and the session told they were.
 
     ⛔ **The whole input is carried back with the command replaced in it**, not
@@ -445,11 +462,11 @@ def _rewrite(tool_input: dict, command: str, told: str) -> dict:
     }
 
 
-def _held_to_nothing(what: str) -> dict:
+def _held_to_nothing(what: str) -> Block:
     return {"systemMessage": f"Context guard: {what} ({PROCEEDS_CITATION})."}
 
 
-def bound_guard(config, command: str, tool_input: dict) -> dict:
+def bound_guard(config: Reads, command: str, tool_input: Block) -> Block:
     """Refuse an unbounded call, rewrite one a flag bounds, or answer nothing."""
     if not entries(config):
         return {}
@@ -479,7 +496,7 @@ def bound_guard(config, command: str, tool_input: dict) -> dict:
                 "therefore bounded rather than complete: read it as the first part of that output "
                 "and not as all of it."
             ))
-    lines = []
+    lines: list[str] = []
     for match in found:
         entry = match["entry"]
         instead = entry.get("instead")
@@ -503,7 +520,7 @@ def bound_guard(config, command: str, tool_input: dict) -> dict:
     )
 
 
-def _where(tool_input: dict, cwd: str | None) -> str | None:
+def _where(tool_input: Block, cwd: str | None) -> str | None:
     """The file a read names, resolved against the directory the event states.
 
     ⛔ Against the **event's** directory and not this process's: every other arm
@@ -522,7 +539,7 @@ def _where(tool_input: dict, cwd: str | None) -> str | None:
     return os.path.abspath(named)
 
 
-def read_key(tool_input: dict, cwd: str | None = None) -> str | None:
+def read_key(tool_input: Block, cwd: str | None = None) -> str | None:
     """How a read is keyed in the ledger, or None where it names no path."""
     where = _where(tool_input, cwd)
     if where is None:
@@ -531,7 +548,7 @@ def read_key(tool_input: dict, cwd: str | None = None) -> str | None:
     return f"{where}@{stated}"
 
 
-def signature(tool_input: dict, cwd: str | None = None) -> str | None:
+def signature(tool_input: Block, cwd: str | None = None) -> str | None:
     """The file's own size and modification time, or None where neither could be read.
 
     ⛔ Read from the file and never from the window (§ 22 → A read this session
@@ -624,7 +641,7 @@ def remember(session: str, key: str, sign: str) -> None:
         # clock: the oldest files go first, and a read pruned out is one this arm
         # then lets through — the proceeding direction, which is this facet's
         # everywhere else.
-        held = sorted(path.parent.glob("*.read"), key=lambda each: each.stat().st_mtime_ns)
+        held = sorted(path.parent.glob("*.read"), key=_modified)
         for spare in held[:max(0, len(held) - LEDGER_ENTRIES)]:
             spare.unlink(missing_ok=True)
     except OSError:
@@ -633,7 +650,13 @@ def remember(session: str, key: str, sign: str) -> None:
         return
 
 
-def reread_guard(config, tool_input: dict, session: str, cwd: str | None = None) -> dict:
+def _modified(each: Path) -> int:
+    """When a ledger file was last written, which is the order the ledger is pruned in."""
+    return each.stat().st_mtime_ns
+
+
+def reread_guard(config: Reads, tool_input: Block, session: str,
+                 cwd: str | None = None) -> Block:
     """Refuse a read this session has already made, or answer nothing."""
     if str(config.get(REREAD) or "") == ALLOW:
         return {}
@@ -656,7 +679,7 @@ def reread_guard(config, tool_input: dict, session: str, cwd: str | None = None)
     )
 
 
-def guard_answer(payload: Block, *, config: Config | None = None) -> Block:
+def guard_answer(payload: Block, *, config: Reads | None = None) -> Block:
     """The `PreToolUse` answer for one call, whichever tool it arrived on."""
     tool = payload.get("tool_name")
     if tool not in GUARDED_TOOLS:
@@ -667,7 +690,7 @@ def guard_answer(payload: Block, *, config: Config | None = None) -> Block:
     command = str(tool_input.get("command") or "")
     if tool == COMMAND_TOOL and not command.strip():
         return {}
-    if tool == READ_TOOL and read_key(tool_input, payload.get("cwd")) is None:
+    if tool == READ_TOOL and read_key(tool_input, _cwd(payload)) is None:
         return {}
     loaded, answered = _loaded(payload, config)
     if loaded is None:
@@ -675,13 +698,13 @@ def guard_answer(payload: Block, *, config: Config | None = None) -> Block:
     if tool == COMMAND_TOOL:
         return bound_guard(loaded, command, tool_input)
     return reread_guard(loaded, tool_input, str(payload.get("session_id") or ""),
-                        payload.get("cwd"))
+                        _cwd(payload))
 
 
 # --- what comes back --------------------------------------------------------
 
 
-def in_the_shape_of(response, rendered: str):
+def in_the_shape_of(response: Value, rendered: str) -> Value:
     """The replacement, carrying the shape the response arrived in.
 
     ⛔ **Measured against the installed harness rather than read off the
@@ -703,11 +726,15 @@ def in_the_shape_of(response, rendered: str):
     carried = {key: value for key, value in response.items() if isinstance(value, str)}
     if not carried:
         return rendered
-    longest = max(carried, key=lambda key: len(carried[key]))
+
+    def length(key: str) -> int:
+        return len(carried[key])
+
+    longest = max(carried, key=length)
     return {**response, longest: rendered}
 
 
-def text_of(response) -> str | None:
+def text_of(response: Value) -> str | None:
     """A result's own text, or None where this arm could not read it.
 
     ⛔ Every string the response carries, joined, and **no field named here**: a
@@ -727,7 +754,7 @@ def text_of(response) -> str | None:
     return None
 
 
-def sidecar_of(config, text: str) -> str | None:
+def sidecar_of(config: Reads, text: str) -> str | None:
     """The path this result's full text was written to and read back from.
 
     ⛔ Read back, rather than reported written: § 22 replaces a result only once
@@ -799,7 +826,7 @@ def replacement(path: str, text: str, limit: int) -> str:
     )
 
 
-def result_curb(config, command: str, response) -> dict:
+def result_curb(config: Reads, command: str, response: Value) -> Block:
     """Replace a result nothing bounded, or answer nothing."""
     limit = limit_of(config)
     if limit is None:
@@ -839,7 +866,7 @@ def result_curb(config, command: str, response) -> dict:
     }
 
 
-def result_answer(payload: Block, *, config: Config | None = None) -> Block:
+def result_answer(payload: Block, *, config: Reads | None = None) -> Block:
     """The `PostToolUse` answer: a result replaced, or a read recorded."""
     tool = payload.get("tool_name")
     if tool not in GUARDED_TOOLS:
@@ -855,7 +882,7 @@ def result_answer(payload: Block, *, config: Config | None = None) -> Block:
         # project stating `allow` gets no ledger written at all, rather than a
         # store kept on disk for nothing to read.
         if str(loaded.get(REREAD) or "") != ALLOW:
-            cwd = payload.get("cwd")
+            cwd = _cwd(payload)
             key, sign = read_key(tool_input, cwd), signature(tool_input, cwd)
             if key is not None and sign is not None:
                 remember(str(payload.get("session_id") or ""), key, sign)
@@ -866,7 +893,7 @@ def result_answer(payload: Block, *, config: Config | None = None) -> Block:
 # --- the shared reader ------------------------------------------------------
 
 
-def _loaded(payload: dict, config):
+def _loaded(payload: Block, config: Reads | None) -> tuple[Reads | None, Block]:
     """(the configuration, the answer to give where there is none).
 
     The two § 7 readings both arms need, in one place: a project that states no
@@ -875,12 +902,12 @@ def _loaded(payload: dict, config):
     """
     if config is not None:
         return config, {}
-    if not states_a_configuration(payload.get("cwd")):
+    if not states_a_configuration(_cwd(payload)):
         # ⛔ Silence, and not a report: these arms fire on every command and every
         # read in every project the install reaches, and a project that states no
         # configuration has agreed to no rule this guard could hold (§ 7).
         return None, {}
-    loaded, stop = _read(payload.get("cwd"))
+    loaded, stop = _read(_cwd(payload))
     if loaded is None:
         # ⛔ Reported, and the call proceeds. § 22 settles this one case by
         # pointing at § 19's: what a broken configuration cannot say is whether
@@ -912,7 +939,7 @@ def states_a_configuration(cwd: str | None) -> bool:
         return False
 
 
-def _config(cwd: str | None):
+def _config(cwd: str | None) -> Config | None:
     """The project's configuration, or None where it could not be read.
 
     ⛔ Read through the shared reader, never parsed here: a second reader is a
@@ -925,7 +952,7 @@ def _config(cwd: str | None):
         return None
 
 
-def _read(cwd: str | None):
+def _read(cwd: str | None) -> tuple[Config | None, str]:
     """The configuration, and what the answer adds where it refused (§ 19).
 
     ⛔ One load for both, which is why the arm above calls this rather than
@@ -944,7 +971,7 @@ def _read(cwd: str | None):
         return None, ""
 
 
-def _inert(session: str, stop: str) -> dict:
+def _inert(session: str, stop: str) -> Block:
     """The reader's own answer where the configuration did not resolve (§ 19).
 
     ⛔ Asked through the shared reader for `_read`'s reason, the cadence
@@ -992,19 +1019,22 @@ def check_the_surface_still_states_this(text: str) -> list[str]:
 
 def check_the_carrier_still_calls_this(text: str) -> list[str]:
     """`hooks.json` still registers both arms, on their events and both tools."""
+    import config as reader  # noqa: PLC0415 -- the path is set at import time
+
     try:
-        carrier = json.loads(text)
+        parsed: object = json.loads(text)
     except json.JSONDecodeError as error:
         return [f"{CARRIER.name} is not readable as JSON ({error}), so nothing calls this."]
-    hooks = carrier.get("hooks") or {}
+    carrier = reader.as_block(reader.as_value(parsed))
+    hooks = reader.as_block(carrier.get("hooks"))
     mine = Path(__file__).name
-    problems = []
+    problems: list[str] = []
     for event, arm in ((GUARD_EVENT, "guard"), (RESULT_EVENT, "result")):
-        called = None
-        for group in hooks.get(event) or []:
-            for item in group.get("hooks") or []:
+        called: tuple[Block, str] | None = None
+        for group in reader.as_blocks(hooks.get(event)):
+            for item in reader.as_blocks(group.get("hooks")):
                 named = " ".join([str(item.get("command") or "")]
-                                 + [str(a) for a in (item.get("args") or [])])
+                                 + [str(a) for a in reader.as_list(item.get("args"))])
                 if mine in named and arm in named.split():
                     called = (group, named)
         if called is None:
@@ -1024,7 +1054,7 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
                 f"{CARRIER.name} names {mine} on {event} by a path the plugin root does not "
                 "expand — the handler must address it through `${CLAUDE_PLUGIN_ROOT}`."
             )
-        matcher = group.get("matcher") or ""
+        matcher = str(group.get("matcher") or "")
         for tool in GUARDED_TOOLS:
             if tool not in matcher:
                 problems.append(
@@ -1042,7 +1072,8 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
 # is silent on every call there is.
 
 
-def _a_config(unbounded: list[dict], spared=None, limit=None, sidecar=None, reread="refuse"):
+def _a_config(unbounded: list[Value], spared: list[Value] | None = None, limit: int | None = None,
+              sidecar: str | None = None, reread: str = "refuse") -> _Loaded:
     """A stand-in for the shared reader's answer, carrying what the arms read.
 
     ⛔ A fake and not a mock: it answers as the reader does for the five keys
@@ -1051,33 +1082,36 @@ def _a_config(unbounded: list[dict], spared=None, limit=None, sidecar=None, rere
     because a fixture thinner than that tests the fixture.
     """
 
-    class _Loaded:
-        def __init__(self):
-            node = {"unbounded": unbounded, "never_bound": spared or [], "reread": reread}
-            if limit is not None:
-                node["result_limit_chars"] = limit
-            if sidecar is not None:
-                node["sidecar_dir"] = sidecar
-            self.data = {"context_guard": node}
-
-        def get(self, path, default=None):
-            node = self.data
-            for part in path.split("."):
-                if not isinstance(node, dict) or part not in node:
-                    return default
-                node = node[part]
-            return node
-
-    return _Loaded()
+    node: Block = {"unbounded": unbounded, "never_bound": spared or [], "reread": reread}
+    if limit is not None:
+        node["result_limit_chars"] = limit
+    if sidecar is not None:
+        node["sidecar_dir"] = sidecar
+    return _Loaded({"context_guard": node})
 
 
-def _an_entry(command: str, **rest) -> dict:
-    entry: dict = {"command": command, "reason": "what one call of it would put in the window"}
+class _Loaded:
+    """The suite's stand-in for the shared reader's answer; see `_a_config`."""
+
+    def __init__(self, data: Block) -> None:
+        self.data = data
+
+    def get(self, path: str, default: Value = None) -> Value:
+        node: Value = self.data
+        for part in path.split("."):
+            if not isinstance(node, dict) or part not in node:
+                return default
+            node = node[part]
+        return node
+
+
+def _an_entry(command: str, **rest: Value) -> Block:
+    entry: Block = {"command": command, "reason": "what one call of it would put in the window"}
     entry.update(rest)
     return entry
 
 
-def _call(command: str) -> dict:
+def _call(command: str) -> Block:
     return {
         "tool_name": COMMAND_TOOL,
         "cwd": ".",
@@ -1086,7 +1120,7 @@ def _call(command: str) -> dict:
     }
 
 
-def _came_back(command: str, response) -> dict:
+def _came_back(command: str, response: Value) -> Block:
     return {
         "tool_name": COMMAND_TOOL,
         "cwd": ".",
@@ -1096,12 +1130,13 @@ def _came_back(command: str, response) -> dict:
     }
 
 
-def _a_read(path: str, session: str = "a-session", **rest) -> dict:
+def _a_read(path: str, session: str = "a-session", **rest: Value) -> Block:
+    tool_input: Block = {PATH_FIELD: path, **rest}
     return {
         "tool_name": READ_TOOL,
         "cwd": ".",
         "session_id": session,
-        "tool_input": {PATH_FIELD: path, **rest},
+        "tool_input": tool_input,
     }
 
 
@@ -1123,7 +1158,8 @@ def _a_root(where: Path, states: str | None) -> str:
 
 
 def _reword_heading(text: str, slug: str) -> str:
-    out, planted = [], False
+    out: list[str] = []
+    planted = False
     for line in text.splitlines():
         if line.startswith("#") and _anchor(line.lstrip("#").strip()) == slug:
             out.append("#" * (len(line) - len(line.lstrip("#"))) + " Reworded")
@@ -1135,7 +1171,7 @@ def _reword_heading(text: str, slug: str) -> str:
     return "\n".join(out)
 
 
-CARRIER_PLANTS = [
+CARRIER_PLANTS: list[tuple[str, Callable[[str], str]]] = [
     ("a carrier that is not valid JSON", lambda text: text.rstrip()[:-1]),
     ("a carrier registering nothing for the guard's event",
      lambda text: text.replace(f'"{GUARD_EVENT}"', '"Notification"')),
@@ -1246,20 +1282,20 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
         if not ok:
             failures.append(name)
 
-    def decision(answer: dict) -> str:
-        return str(answer.get("hookSpecificOutput", {}).get("permissionDecision", ""))
+    def decision(answer: Block) -> str:
+        return str(_hook_output(answer).get("permissionDecision", ""))
 
-    def reason(answer: dict) -> str:
-        return str(answer.get("hookSpecificOutput", {}).get("permissionDecisionReason", ""))
+    def reason(answer: Block) -> str:
+        return str(_hook_output(answer).get("permissionDecisionReason", ""))
 
-    def rewritten(answer: dict) -> str:
-        return str(answer.get("hookSpecificOutput", {}).get("updatedInput", {}).get("command", ""))
+    def rewritten(answer: Block) -> str:
+        return str(_as_block(_hook_output(answer).get("updatedInput", {})).get("command", ""))
 
-    def told(answer: dict) -> str:
-        return str(answer.get("hookSpecificOutput", {}).get("additionalContext", ""))
+    def told(answer: Block) -> str:
+        return str(_hook_output(answer).get("additionalContext", ""))
 
-    def replaced(answer: dict) -> str:
-        return str(answer.get("hookSpecificOutput", {}).get("updatedToolOutput", ""))
+    def replaced(answer: Block) -> str:
+        return str(_hook_output(answer).get("updatedToolOutput", ""))
 
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -1340,7 +1376,7 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
             check(label, rewritten(answered) == f"{command} {A_BOUND}",
                   f"{command[:60]!r} → {answered!r}"[:160])
             check(f"{label}, and nothing is refused",
-                  "permissionDecision" not in answered.get("hookSpecificOutput", {}),
+                  "permissionDecision" not in _hook_output(answered),
                   repr(answered)[:140])
         answered = guard_answer(_call(UNBOUNDED_COMMAND), config=bounds)
         check("the session is told the bound was added, rather than only the person",
@@ -1405,7 +1441,7 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
         # answering with the command alone drops everything else the call
         # carried. ⚠️ The field names here are the command tool's own, which is
         # what a project's call actually carries.
-        carrying = {
+        carrying: Block = {
             "command": UNBOUNDED_COMMAND,
             "run_in_background": True,
             "timeout": 120000,
@@ -1413,7 +1449,7 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
         }
         answered = guard_answer({"tool_name": COMMAND_TOOL, "cwd": ".", "session_id": "a-session",
                                  "tool_input": carrying}, config=bounds)
-        replaced_input = answered.get("hookSpecificOutput", {}).get("updatedInput", {})
+        replaced_input = _as_block(_hook_output(answered).get("updatedInput", {}))
         check("the command is the rewritten one",
               replaced_input.get("command") == f"{UNBOUNDED_COMMAND} {A_BOUND}",
               repr(replaced_input)[:160])
@@ -1428,21 +1464,22 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
         # longest string replaced, because the harness holds the answer to the
         # tool's own output schema and keeps the original on a mismatch.
         curbing = _a_config([], limit=2000, sidecar=sidecar)
-        structured = {"stdout": "a-line\n" * 2000, "stderr": "", "interrupted": False}
+        structured: Block = {"stdout": "a-line\n" * 2000, "stderr": "", "interrupted": False}
         answered = result_answer(_came_back("a-free-command", structured), config=curbing)
-        carried = answered.get("hookSpecificOutput", {}).get("updatedToolOutput")
+        carried_output = _hook_output(answered).get("updatedToolOutput")
         check("a response that was a block of fields is answered with a block",
-              isinstance(carried, dict), repr(carried)[:120])
-        if isinstance(carried, dict):
+              isinstance(carried_output, dict), repr(carried_output)[:120])
+        if isinstance(carried_output, dict):
             check("its longest string is the one replaced",
-                  carried.get("stdout", "").startswith("⛔ This result was"),
-                  repr(carried.get("stdout"))[:120])
+                  str(carried_output.get("stdout", "")).startswith("⛔ This result was"),
+                  repr(carried_output.get("stdout"))[:120])
             check("and every other field is kept as it stood",
-                  carried.get("stderr") == "" and carried.get("interrupted") is False,
-                  repr(carried)[:160])
+                  carried_output.get("stderr") == ""
+                  and carried_output.get("interrupted") is False,
+                  repr(carried_output)[:160])
         flat = result_answer(_came_back("a-free-command", "a-line\n" * 2000), config=curbing)
         check("a response that was text is answered with text",
-              isinstance(flat.get("hookSpecificOutput", {}).get("updatedToolOutput"), str),
+              isinstance(_hook_output(flat).get("updatedToolOutput"), str),
               repr(flat)[:120])
 
         out.append("")
@@ -1459,7 +1496,7 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
         # naming no file is **reported** rather than raised, so a broken arm
         # reddens an assertion instead of killing the run.
         where = re.search(r"on disk at (.+)", replaced(answered))
-        on_disk = None
+        on_disk: str | None = None
         if where is not None:
             try:
                 with open(where.group(1), encoding="utf-8", newline="") as handle:
@@ -1527,26 +1564,28 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
         out.append("")
         out.append("A read names its file against the directory the event states:")
         a_reading = _a_config([])
-        elsewhere = root / "another-tree"
-        elsewhere.mkdir(parents=True, exist_ok=True)
-        (elsewhere / "a-file-of-its-own").write_text("a line\n" * 10, encoding="utf-8")
-        relative = {"tool_name": READ_TOOL, "cwd": str(elsewhere), "session_id": "a-session",
-                    "tool_input": {PATH_FIELD: "a-file-of-its-own"}}
+        another_tree = root / "another-tree"
+        another_tree.mkdir(parents=True, exist_ok=True)
+        (another_tree / "a-file-of-its-own").write_text("a line\n" * 10, encoding="utf-8")
+        relative_input: Block = {PATH_FIELD: "a-file-of-its-own"}
+        relative: Block = {"tool_name": READ_TOOL, "cwd": str(another_tree),
+                           "session_id": "a-session", "tool_input": relative_input}
         check("a relative path is keyed under the event's own directory",
-              str(read_key(relative["tool_input"], relative["cwd"])).startswith(str(elsewhere)),
-              str(read_key(relative["tool_input"], relative["cwd"])))
+              str(read_key(relative_input, _cwd(relative))).startswith(str(another_tree)),
+              str(read_key(relative_input, _cwd(relative))))
         check("the first read of it passes", guard_answer(relative, config=a_reading) == {})
         result_answer(relative, config=a_reading)
         check("the same read is then refused",
               decision(guard_answer(relative, config=a_reading)) == "deny")
         # ⛔ The same relative name under another directory is another file, which
         # is what the event's own directory is read for.
-        other = root / "a-third-tree"
-        other.mkdir(parents=True, exist_ok=True)
-        (other / "a-file-of-its-own").write_text("another line\n" * 3, encoding="utf-8")
+        third_tree = root / "a-third-tree"
+        third_tree.mkdir(parents=True, exist_ok=True)
+        (third_tree / "a-file-of-its-own").write_text("another line\n" * 3, encoding="utf-8")
         check("and the same name under another directory is a read of its own",
-              guard_answer({**relative, "cwd": str(other)}, config=a_reading) == {},
-              repr(guard_answer({**relative, "cwd": str(other)}, config=a_reading))[:140])
+              guard_answer({**relative, "cwd": str(third_tree)}, config=a_reading) == {},
+              repr(guard_answer({**relative, "cwd": str(third_tree)}, config=a_reading))[:140])
+
 
         out.append("")
         out.append("A narrowing pattern decides which spelling of one command is held:")
@@ -1607,7 +1646,7 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
         check("it names the limit the project stated", "2000" in shown, shown[:200])
         check("and the rule it was replaced under", FACET_CITATION in shown, shown[:200])
         check("the answer is keyed to the event the harness asked on",
-              answered.get("hookSpecificOutput", {}).get("hookEventName") == RESULT_EVENT,
+              _hook_output(answered).get("hookEventName") == RESULT_EVENT,
               repr(answered)[:160])
         where = re.search(r"on disk at (.+)", shown)
         check("the replacement names a path", where is not None, shown[:200])
@@ -1733,7 +1772,7 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
         check("a project stating `allow` refuses no read",
               guard_answer(permitted, config=allowed) == {})
         check("and records none either, which is what `allow` has to mean",
-              remembered("a-session", str(read_key(permitted["tool_input"]))) is None)
+              remembered("a-session", str(read_key(_as_block(permitted["tool_input"])))) is None)
 
         out.append("")
         out.append("Every fact that could not be established leaves the call alone:")
@@ -1851,7 +1890,9 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
     out.append("A configuration the shared reader resolved is read through the same keys:")
     import config as shipped  # noqa: PLC0415 -- the path is set at import time
 
-    carried, limited, spared_by = [], [], []
+    carried: list[tuple[str, Config]] = []
+    limited: list[tuple[str, Config]] = []
+    spared_by: list[tuple[str, Config]] = []
     for name in sorted(os.listdir(shipped.EXAMPLES)):
         if not name.endswith((".yaml", ".yml")):
             continue
@@ -1885,7 +1926,7 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
             # being skipped: a check that holds nothing reports green.
             pattern = entry.get("args_match")
             if isinstance(pattern, str) and pattern.strip():
-                derived = " ".join(re.findall(r"[\w./=-]{3,}", pattern))
+                derived = _words_of(pattern)
                 check(f"{name}: its narrowing pattern can be exercised from its own words",
                       bool(derived) and bool(re.search(pattern, derived)),
                       f"{pattern!r} against {derived!r}")
@@ -1925,7 +1966,7 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
             os.chdir(elsewhere)
             for name, loaded in limited:
                 stated = limit_of(loaded)
-                over = "a-line-of-a-result\n" * (stated // 4)
+                over = "a-line-of-a-result\n" * ((stated or 0) // 4)
                 answered = result_answer(
                     _came_back("a-command-no-example-names", over), config=loaded)
                 # ⛔ An example's `sidecar_dir` is a placeholder rather than a
@@ -1956,7 +1997,7 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
                     call = shlex.quote(spared)
                     pattern = entry.get("args_match")
                     if isinstance(pattern, str) and pattern.strip():
-                        derived = " ".join(re.findall(r"[\w./=-]{3,}", pattern))
+                        derived = _words_of(pattern)
                         check(f"{name}: its exemption's pattern can be exercised from its "
                               "own words",
                               bool(derived) and bool(re.search(pattern, derived)),
@@ -2019,7 +2060,7 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
     written = printed.getvalue()
     check("and the guard's answer is written as one line of JSON",
           written.count("\n") == 1
-          and json.loads(written)["hookSpecificOutput"]["permissionDecision"] == "deny",
+          and _hook_output(_parsed(written)).get("permissionDecision") == "deny",
           written[:160])
     with tempfile.TemporaryDirectory() as directory:
         printed = io.StringIO()
@@ -2029,7 +2070,7 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
         written = printed.getvalue()
         check("and the result arm's answer is written the same way",
               written.count("\n") == 1
-              and bool(json.loads(written)["hookSpecificOutput"]["updatedToolOutput"]),
+              and bool(_hook_output(_parsed(written)).get("updatedToolOutput")),
               written[:160])
 
     print("\n".join(out))
@@ -2054,12 +2095,39 @@ def self_test() -> int:  # noqa: PLR0912, PLR0915 -- one assertion per rule, rea
 # --- entry point -----------------------------------------------------------
 
 
-def hook(stream, answer, out=None) -> int:
+def _words_of(pattern: str) -> str:
+    """A pattern's own literal words, joined: the call an example's narrowing is exercised on."""
+    return " ".join(pattern[found.start():found.end()]
+                    for found in re.finditer(r"[\w./=-]{3,}", pattern))
+
+
+def _as_block(value: Value) -> Block:
+    """`value` where it is a mapping, else an empty one -- as the suite reads an answer."""
+    return value if isinstance(value, dict) else {}
+
+
+def _hook_output(answer: Block) -> Block:
+    """An answer's `hookSpecificOutput`, or an empty one where it carries none."""
+    return _as_block(answer.get("hookSpecificOutput", {}))
+
+
+def _parsed(text: str) -> Block:
+    """One line of JSON as a hook answer, read through the shared reader's vocabulary."""
+    import config as reader  # noqa: PLC0415 -- the path is set at import time
+
+    loaded: object = json.loads(text)
+    return reader.as_block(reader.as_value(loaded))
+
+
+def hook(stream: IO[str], answer: Callable[[Block], Block], out: IO[str] | None = None) -> int:
     """Answer one payload. ⛔ Fails open and says nothing, per the module docstring."""
     out = out if out is not None else sys.stdout
     try:
-        payload = json.load(stream)
-        answered = answer(payload if isinstance(payload, dict) else {})
+        import config as reader  # noqa: PLC0415 -- the path is set at import time
+
+        payload: object = json.load(stream)
+        answered = answer(reader.as_block(reader.as_value(payload)))
+
     except Exception:  # noqa: BLE001 — a session must not be interrupted by this
         return 0
     if answered:

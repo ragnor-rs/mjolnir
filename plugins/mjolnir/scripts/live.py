@@ -44,10 +44,10 @@ import shlex
 import sys
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import IO, TYPE_CHECKING, Callable, Optional, TypedDict
 
 if TYPE_CHECKING:
-    from config import Block, Config
+    from config import Block, Config, Value
 
 # ⛔ The parse, imported from the carrier that owns it. The path is derived from
 # this file's own location, so a run from a worktree reads that tree's parse
@@ -55,6 +55,7 @@ if TYPE_CHECKING:
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import spend as position  # noqa: E402 -- the one reading of where a command is
+from spend import Reads  # noqa: E402 -- what a carrier reads of a configuration, stated once
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -174,6 +175,23 @@ SHOWN = 160
 A_COMMENT = re.compile(r"\s*#")
 
 
+class Hold(TypedDict):
+    """One (entry, segment) a call opens a session in, as `holds` reports it."""
+
+    entry: Block
+    segment: int
+    called: str
+    shown: str
+    machine: Optional[str]
+    why: Optional[str]
+
+
+def _cwd(payload: Block) -> str | None:
+    """The directory an event names, where it names one as text."""
+    cwd = payload.get("cwd")
+    return cwd if isinstance(cwd, str) else None
+
+
 def verdict_for(mode: str) -> str:
     """`ask` where a person would answer the prompt, `deny` where the session would."""
     if mode in ANSWERED_BY_A_PERSON:
@@ -183,7 +201,7 @@ def verdict_for(mode: str) -> str:
     return UNRECOGNISED
 
 
-def entries(config) -> list[dict]:
+def entries(config: Reads) -> list[Block]:
     """The commands this project says open a session. `[]` is its stated absence."""
     stated = config.get(TOOLS)
     if not isinstance(stated, list):
@@ -191,7 +209,7 @@ def entries(config) -> list[dict]:
     return [entry for entry in stated if isinstance(entry, dict)]
 
 
-def local_names(config) -> set[str]:
+def local_names(config: Reads) -> set[str]:
     """The names this project states reach nothing outside this machine.
 
     ⛔ Read from the configuration and **never from the file**, which is the one
@@ -210,7 +228,7 @@ def local_names(config) -> set[str]:
     }
 
 
-def named_in(path) -> set[str] | None:
+def named_in(path: Value) -> set[str] | None:
     """The machines named as not live, or None where no file could be read.
 
     ⛔ None and an empty set are different answers, and the difference is the
@@ -238,7 +256,7 @@ def named_in(path) -> set[str] | None:
     }
 
 
-def machine_of(arguments: list[str], valued_flags) -> tuple[str | None, str | None]:
+def machine_of(arguments: list[str], valued_flags: Value) -> tuple[str | None, str | None]:
     """The machine a call names, or None with the reason it could not be read.
 
     ⛔ The first plain word, after the flags: `§ 21` states that reading and the
@@ -283,14 +301,14 @@ def machine_of(arguments: list[str], valued_flags) -> tuple[str | None, str | No
     return None, NO_MACHINE
 
 
-def _names_a_tool(called: str, entry: dict) -> bool:
+def _names_a_tool(called: str, entry: Block) -> bool:
     configured = entry.get("command")
     if not isinstance(configured, str):
         return False
     return position.names_the_command(called, configured)
 
 
-def holds(config, command: str) -> list[dict]:
+def holds(config: Reads, command: str) -> list[Hold]:
     """Every (entry, segment) this call opens a session in, in the call's own order.
 
     ⛔ One record per *segment*, for the reason the sibling guard keeps one: a
@@ -310,7 +328,7 @@ def holds(config, command: str) -> list[dict]:
         return []
     launchers = position.launchers_of(config)
     if not position.readable(command, launchers):
-        found = []
+        found: list[Hold] = []
         tokens = [word for text in (command, *position.launched_texts(command, launchers))
                   for word in position.words(text)]
         for token in tokens:
@@ -346,7 +364,7 @@ def holds(config, command: str) -> list[dict]:
 # --- the decision -----------------------------------------------------------
 
 
-def _decision(kind: str, reason: str) -> dict:
+def _decision(kind: str, reason: str) -> Block:
     return {
         "hookSpecificOutput": {
             "hookEventName": GUARD_EVENT,
@@ -356,7 +374,7 @@ def _decision(kind: str, reason: str) -> dict:
     }
 
 
-def live_guard(config, command: str, mode: str) -> dict:
+def live_guard(config: Reads, command: str, mode: str) -> Block:
     """Hold a call that could open a session elsewhere, or answer nothing at all."""
     found = holds(config, command)
     if not found:
@@ -364,7 +382,8 @@ def live_guard(config, command: str, mode: str) -> dict:
     stated = config.get(ALLOWLIST)
     cleared = named_in(stated)
     here = local_names(config)
-    lines, held = [], False
+    lines: list[str] = []
+    held = False
     for match in found:
         machine, why = match["machine"], match["why"]
         # ⛔ The two silent answers this guard has, and both are silence rather
@@ -377,7 +396,7 @@ def live_guard(config, command: str, mode: str) -> dict:
             continue
         if why is None and cleared is None:
             why = NO_LIST
-        if why is None and machine in cleared:
+        if why is None and cleared is not None and machine in cleared:
             continue
         held = True
         reaching = f"reaching `{machine}`" if machine else f"and {why}"
@@ -420,19 +439,23 @@ def live_guard(config, command: str, mode: str) -> dict:
     ))
 
 
-def guard_answer(payload: Block, *, config: Config | None = None) -> Block:
+def guard_answer(payload: Block, *, config: Reads | None = None) -> Block:
     """The `PreToolUse` answer for one call."""
     if payload.get("tool_name") != GUARDED_TOOL:
         return {}
-    command = str((payload.get("tool_input") or {}).get("command") or "")
+    tool_input = payload.get("tool_input") or {}
+    if not isinstance(tool_input, dict):
+        return {}
+    command = str(tool_input.get("command") or "")
     if not command.strip():
         return {}
-    if config is None and not states_a_configuration(payload.get("cwd")):
+    if config is None and not states_a_configuration(_cwd(payload)):
         # ⛔ Silence, and not a report: this arm fires on every command in every
         # project the install reaches, and a project that states no
         # configuration has agreed to no rule this guard could hold (§ 7).
         return {}
-    loaded, stop = (config, "") if config is not None else _read(payload.get("cwd"))
+    loaded: Reads | None
+    loaded, stop = (config, "") if config is not None else _read(_cwd(payload))
     if loaded is None:
         # ⛔ Reported, and the call proceeds. § 21 settles this one case by
         # pointing at § 19's: what a broken configuration cannot say is whether
@@ -468,7 +491,7 @@ def states_a_configuration(cwd: str | None) -> bool:
         return False
 
 
-def _config(cwd: str | None):
+def _config(cwd: str | None) -> Config | None:
     """The project's configuration, or None where it could not be read.
 
     ⛔ Read through the shared reader, never parsed here: a second reader is a
@@ -481,7 +504,7 @@ def _config(cwd: str | None):
         return None
 
 
-def _read(cwd: str | None):
+def _read(cwd: str | None) -> tuple[Config | None, str]:
     """The configuration, and what the answer adds where it refused (§ 19).
 
     ⛔ One load for both, which is why the message arm calls this rather than
@@ -500,7 +523,7 @@ def _read(cwd: str | None):
         return None, ""
 
 
-def _inert(session: str, stop: str) -> dict:
+def _inert(session: str, stop: str) -> Block:
     """The reader's own answer where the configuration did not resolve (§ 19).
 
     ⛔ Asked through the shared reader for `_read`'s reason, the cadence
@@ -548,18 +571,21 @@ def check_the_surface_still_states_this(text: str) -> list[str]:
 
 def check_the_carrier_still_calls_this(text: str) -> list[str]:
     """`hooks.json` still registers this file on the event its arm answers."""
+    import config as reader  # noqa: PLC0415 -- the path is set at import time
+
     try:
-        carrier = json.loads(text)
+        parsed: object = json.loads(text)
     except json.JSONDecodeError as error:
         return [f"{CARRIER.name} is not readable as JSON ({error}), so nothing calls this."]
-    hooks = carrier.get("hooks") or {}
+    carrier = reader.as_block(reader.as_value(parsed))
+    hooks = reader.as_block(carrier.get("hooks"))
     mine = Path(__file__).name
-    problems = []
-    called = None
-    for group in hooks.get(GUARD_EVENT) or []:
-        for item in group.get("hooks") or []:
+    problems: list[str] = []
+    called: tuple[Block, str] | None = None
+    for group in reader.as_blocks(hooks.get(GUARD_EVENT)):
+        for item in reader.as_blocks(group.get("hooks")):
             named = " ".join([str(item.get("command") or "")]
-                             + [str(a) for a in (item.get("args") or [])])
+                             + [str(a) for a in reader.as_list(item.get("args"))])
             if mine in named:
                 called = (group, named)
     if called is None:
@@ -581,7 +607,7 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
             f"{CARRIER.name} names {mine} on {GUARD_EVENT} by a path the plugin root does not "
             "expand — the handler must address it through `${CLAUDE_PLUGIN_ROOT}`."
         )
-    if GUARDED_TOOL not in (group.get("matcher") or ""):
+    if GUARDED_TOOL not in str(group.get("matcher") or ""):
         problems.append(
             f"{CARRIER.name} calls {mine} on {GUARD_EVENT} with matcher "
             f"{group.get('matcher')!r}, which does not select the one tool a command "
@@ -597,7 +623,8 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
 # is silent on every call there is.
 
 
-def _a_config(tools: list[dict], allowlist=None, local=None):
+def _a_config(tools: list[Value], allowlist: str | None = None,
+              local: list[Value] | None = None) -> _Loaded:
     """A stand-in for the shared reader's answer, carrying what the arm reads.
 
     ⛔ A fake and not a mock: it answers as the reader does for the three keys
@@ -606,33 +633,37 @@ def _a_config(tools: list[dict], allowlist=None, local=None):
     because a fixture thinner than that tests the fixture.
     """
 
-    class _Loaded:
-        def __init__(self):
-            self.data = {"live_guard": {"session_tools": tools}}
-            if allowlist is not None:
-                self.data["live_guard"]["allowlist"] = allowlist
-            if local is not None:
-                self.data["live_guard"]["local_names"] = local
-
-        def get(self, path, default=None):
-            node = self.data
-            for part in path.split("."):
-                if not isinstance(node, dict) or part not in node:
-                    return default
-                node = node[part]
-            return node
-
-    return _Loaded()
+    guard: Block = {"session_tools": tools}
+    if allowlist is not None:
+        guard["allowlist"] = allowlist
+    if local is not None:
+        guard["local_names"] = local
+    return _Loaded({"live_guard": guard})
 
 
-def _a_tool(command: str, valued_flags: list[str] | None = None) -> dict:
-    entry: dict = {"command": command}
+class _Loaded:
+    """The suite's stand-in for the shared reader's answer; see `_a_config`."""
+
+    def __init__(self, data: Block) -> None:
+        self.data = data
+
+    def get(self, path: str, default: Value = None) -> Value:
+        node: Value = self.data
+        for part in path.split("."):
+            if not isinstance(node, dict) or part not in node:
+                return default
+            node = node[part]
+        return node
+
+
+def _a_tool(command: str, valued_flags: list[Value] | None = None) -> Block:
+    entry: Block = {"command": command}
     if valued_flags is not None:
         entry["valued_flags"] = valued_flags
     return entry
 
 
-def _call(command: str, mode: str = "default") -> dict:
+def _call(command: str, mode: str = "default") -> Block:
     return {
         "tool_name": GUARDED_TOOL,
         "cwd": ".",
@@ -659,7 +690,8 @@ def _a_root(where: Path, states: str | None) -> str:
 
 
 def _reword_heading(text: str, slug: str) -> str:
-    out, planted = [], False
+    out: list[str] = []
+    planted = False
     for line in text.splitlines():
         if line.startswith("#") and _anchor(line.lstrip("#").strip()) == slug:
             out.append("#" * (len(line) - len(line.lstrip("#"))) + " Reworded")
@@ -671,7 +703,7 @@ def _reword_heading(text: str, slug: str) -> str:
     return "\n".join(out)
 
 
-CARRIER_PLANTS = [
+CARRIER_PLANTS: list[tuple[str, Callable[[str], str]]] = [
     ("a carrier that is not valid JSON", lambda text: text.rstrip()[:-1]),
     ("a carrier registering nothing for the guard's event",
      lambda text: text.replace(f'"{GUARD_EVENT}"', '"Notification"')),
@@ -758,11 +790,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         if not ok:
             failures.append(name)
 
-    def decision(answer: dict) -> str:
-        return str(answer.get("hookSpecificOutput", {}).get("permissionDecision", ""))
+    def decision(answer: Block) -> str:
+        return str(_hook_output(answer).get("permissionDecision", ""))
 
-    def reason(answer: dict) -> str:
-        return str(answer.get("hookSpecificOutput", {}).get("permissionDecisionReason", ""))
+    def reason(answer: Block) -> str:
+        return str(_hook_output(answer).get("permissionDecisionReason", ""))
 
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -954,7 +986,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("neither free command is named", "a-free-command" not in reason(asked).split("`")[2]
               if reason(asked).count("`") > 2 else True, reason(asked)[:200])
         check("the answer is keyed to the event the harness asked on",
-              asked.get("hookSpecificOutput", {}).get("hookEventName") == GUARD_EVENT,
+              _hook_output(asked).get("hookEventName") == GUARD_EVENT,
               repr(asked)[:160])
         refused = guard_answer(_call(f"{tool} {LIVE}", mode="bypassPermissions"), config=one)
         check("a refusal says the approval has to be asked for in the conversation",
@@ -1068,7 +1100,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     out.append("A configuration the shared reader resolved is read through the same keys:")
     import config as shipped  # noqa: PLC0415 -- the path is set at import time
 
-    carried = []
+    carried: list[tuple[str, Config]] = []
     for name in sorted(os.listdir(shipped.EXAMPLES)):
         if not name.endswith((".yaml", ".yml")):
             continue
@@ -1146,7 +1178,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     written = printed.getvalue()
     check("and an answer it can read is written to the harness as one line of JSON",
           written.count("\n") == 1
-          and json.loads(written)["hookSpecificOutput"]["permissionDecision"] == "ask",
+          and _hook_output(_parsed(written)).get("permissionDecision") == "ask",
           written[:160])
 
     print("\n".join(out))
@@ -1169,12 +1201,29 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 # --- entry point -----------------------------------------------------------
 
 
-def hook(stream, answer, out=None) -> int:
+def _hook_output(answer: Block) -> Block:
+    """An answer's `hookSpecificOutput`, or an empty one where it carries none."""
+    inner = answer.get("hookSpecificOutput", {})
+    return inner if isinstance(inner, dict) else {}
+
+
+def _parsed(text: str) -> Block:
+    """One line of JSON as a hook answer, read through the shared reader's vocabulary."""
+    import config as reader  # noqa: PLC0415 -- the path is set at import time
+
+    loaded: object = json.loads(text)
+    return reader.as_block(reader.as_value(loaded))
+
+
+def hook(stream: IO[str], answer: Callable[[Block], Block], out: IO[str] | None = None) -> int:
     """Answer one payload. ⛔ Fails open and says nothing, per the module docstring."""
     out = out if out is not None else sys.stdout
     try:
-        payload = json.load(stream)
-        answered = answer(payload if isinstance(payload, dict) else {})
+        import config as reader  # noqa: PLC0415 -- the path is set at import time
+
+        payload: object = json.load(stream)
+        answered = answer(reader.as_block(reader.as_value(payload)))
+
     except Exception:  # noqa: BLE001 — a session must not be interrupted by this
         return 0
     if answered:

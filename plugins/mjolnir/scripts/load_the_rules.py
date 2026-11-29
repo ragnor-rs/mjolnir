@@ -89,6 +89,25 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+from typing import IO, TYPE_CHECKING, Callable, Optional, Protocol
+
+if TYPE_CHECKING:
+    from config import Block, Value
+
+
+class Reader(Protocol):
+    """What this script asks of the configuration reader beside it.
+
+    ⚠️ A protocol the reader's module satisfies, rather than the module's own
+    type, because the module is imported only where it can be found at all.
+    """
+
+    CONFIG_PATH: str
+    EXAMPLES: str
+
+    def configured(self, skills_root: str = ".") -> bool: ...
+
+    def hook_root(self, cwd: str | None, project_dir: str | None = None) -> str: ...
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -118,7 +137,7 @@ SURFACE = Path(__file__).resolve().parent.parent / "config" / "schema.md"
 ALWAYS = "always"
 TREE = "tree"
 
-RULES = [
+RULES: list[dict[str, str]] = [
     {
         "anchor": "the-reply-to-the-person-running-a-role",
         "citation": "schema § 8 → The reply to the person running a role",
@@ -179,7 +198,7 @@ CARRIER = Path(__file__).resolve().parent.parent / "hooks" / "hooks.json"
 OPENS_A_SESSION = "SessionStart"
 ENTERS_A_TREE = "PostToolUse"
 ENTERING_TOOL = "EnterWorktree"
-CARRIER_EVENTS = {OPENS_A_SESSION: None, ENTERS_A_TREE: ENTERING_TOOL}
+CARRIER_EVENTS: dict[str, Optional[str]] = {OPENS_A_SESSION: None, ENTERS_A_TREE: ENTERING_TOOL}
 
 # The anchor of the subsection that states both of this script's answers -- the
 # invitation and the silence around it. Grammar, as above: a reword is free, a
@@ -246,7 +265,7 @@ def read_table(text: str, anchor: str) -> tuple[list[str], list[list[str]]]:
     return (header, rows) if header and rows else ([], [])
 
 
-def coda_of(rule: dict, tree: str | None) -> str:
+def coda_of(rule: dict[str, str], tree: str | None) -> str:
     """The sentence this rule arrives under, given where the session is standing.
 
     ⛔ **A rule with no `pending` text is live wherever the session is**, and
@@ -259,7 +278,7 @@ def coda_of(rule: dict, tree: str | None) -> str:
     return rule["live"].replace(TREE_PATTERN, f"`{tree}`" if tree else "this tree")
 
 
-def rendered(rule: dict, header: list[str], rows: list[list[str]], tree: str | None) -> str:
+def rendered(rule: dict[str, str], header: list[str], rows: list[list[str]], tree: str | None) -> str:
     """The context one rule is handed to the session as.
 
     ⚠️ The rows as the surface words them, and one sentence of framing. A
@@ -294,7 +313,7 @@ def context(text: str, tree: str | None = None, scopes: tuple[str, ...] = (ALWAY
     a tree carries the tree-scoped ones alone -- re-handing the register there
     would re-send a rule the session already has, once per tree it enters.
     """
-    blocks = []
+    blocks: list[str] = []
     for rule in RULES:
         if rule["scope"] not in scopes:
             continue
@@ -344,7 +363,7 @@ def tree_standing_in(where: str) -> str | None:
     return None
 
 
-def shared_reader():
+def shared_reader() -> Reader | None:
     """The configuration reader beside this script, or None where it is gone.
 
     ⛔ Whether a project states a configuration is asked through it rather than
@@ -360,7 +379,7 @@ def shared_reader():
         return None
 
 
-def invitation(reader) -> str:
+def invitation(reader: Reader) -> str:
     """The one message a project that states no configuration is given.
 
     ⛔ Every path in it comes from the reader or from this file's own location,
@@ -382,7 +401,7 @@ def invitation(reader) -> str:
     )
 
 
-def entering_a_tree(payload: dict) -> str | None:
+def entering_a_tree(payload: Block) -> str | None:
     """The tree this payload says the session has just entered, or None.
 
     ⛔ **The tool is checked and not only the event.** `PostToolUse` fires after
@@ -397,11 +416,11 @@ def entering_a_tree(payload: dict) -> str | None:
     if payload.get("tool_name") != ENTERING_TOOL:
         return None
     response = payload.get("tool_response")
-    path = (response or {}).get("worktreePath") if isinstance(response, dict) else None
+    path = response.get("worktreePath") if isinstance(response, dict) else None
     return str(path or payload.get("cwd") or "") or None
 
 
-def answer(payload: dict) -> dict:
+def answer(payload: Block) -> Block:
     """The answer to one payload, which event it is being asked about included.
 
     ⚠️ **An event this script is not registered for is answered with silence**,
@@ -457,17 +476,18 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
     """
     name = Path(__file__).name
     try:
-        carrier = json.loads(text)
+        carrier = _parsed(text)
     except json.JSONDecodeError as error:
         return [f"the carrier is not valid JSON ({error.msg})"]
-    problems = []
+    problems: list[str] = []
     for event, matcher in CARRIER_EVENTS.items():
-        handlers = (carrier.get("hooks") or {}).get(event)
-        if not handlers:
+        stated = _hooks_of(carrier).get(event)
+        if not stated:
             problems.append(f"the carrier registers no handler for `{event}`")
             continue
+        handlers: Value = stated
         if matcher is not None:
-            handlers = [h for h in handlers if h.get("matcher") == matcher]
+            handlers = [h for h in _blocks(stated) if h.get("matcher") == matcher]
             if not handlers:
                 problems.append(
                     f"no `{event}` entry is matched on `{matcher}` — the rule would be handed "
@@ -489,11 +509,31 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
     return problems
 
 
-def hook(stream, out=None) -> int:
+def _parsed(text: str) -> Value:
+    """A JSON text as the reader's own `Value`. A text that is not JSON raises."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from config import as_value  # noqa: PLC0415 -- the path is set one line up
+
+    loaded: object = json.loads(text)
+    return as_value(loaded)
+
+
+def _blocks(value: Value) -> list[Block]:
+    """The mappings in a list, in order; anything else reads as none."""
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
+def _hooks_of(carrier: Value) -> Block:
+    """The carrier's `hooks` mapping, or an empty one where it states none."""
+    hooks = carrier.get("hooks") if isinstance(carrier, dict) else None
+    return hooks if isinstance(hooks, dict) else {}
+
+
+def hook(stream: IO[str], out: IO[str] | None = None) -> int:
     """Answer one payload. ⛔ Fails open and says nothing, per the module docstring."""
     out = out if out is not None else sys.stdout
     try:
-        payload = json.load(stream)
+        payload = _parsed(stream.read())
         answered = answer(payload if isinstance(payload, dict) else {})
     except Exception:  # noqa: BLE001 — a session must not be interrupted by this
         return 0
@@ -546,13 +586,13 @@ def _plant_no_heading_row(text: str, anchor: str, rows: list[list[str]]) -> str:
     return "\n".join(l for l in text.splitlines() if l != line)
 
 
-SURFACE_PLANTS = [
+SURFACE_PLANTS: list[tuple[str, Callable[[str, str, list[list[str]]], str]]] = [
     ("a subsection whose heading no longer slugs to the anchor", _plant_reworded_heading),
     ("a table under the anchor with no rows left", _plant_no_rows_left),
 ]
 
 
-def _carrier_without_the_call(event: str, matcher: str | None):
+def _carrier_without_the_call(event: str, matcher: str | None) -> Callable[[str], str]:
     """Drop this script from one event's entries, leaving the other event's alone.
 
     ⛔ **Planted on the parsed carrier rather than on its text**, which is what
@@ -561,11 +601,12 @@ def _carrier_without_the_call(event: str, matcher: str | None):
     carrier that had lost either one of them.
     """
     def plant(text: str) -> str:
-        carrier = json.loads(text)
-        for entry in (carrier.get("hooks") or {}).get(event) or []:
+        carrier = _parsed(text)
+        for entry in _blocks(_hooks_of(carrier).get(event)):
             if matcher is not None and entry.get("matcher") != matcher:
                 continue
-            entry["hooks"] = [handler for handler in entry.get("hooks") or []
+            held = entry.get("hooks")
+            entry["hooks"] = [handler for handler in (held if isinstance(held, list) else [])
                               if Path(__file__).name not in json.dumps(handler)]
         return json.dumps(carrier, indent=2)
     return plant
@@ -578,17 +619,21 @@ def _carrier_with_the_entering_matcher_reworded(text: str) -> str:
     names this script, and the rule would be handed over on whatever tool the
     reworded matcher happens to catch.
     """
-    carrier = json.loads(text)
-    for entry in (carrier.get("hooks") or {}).get(ENTERS_A_TREE) or []:
+    carrier = _parsed(text)
+    for entry in _blocks(_hooks_of(carrier).get(ENTERS_A_TREE)):
         if entry.get("matcher") == ENTERING_TOOL:
             entry["matcher"] = "SomeToolThatIsNotTheOneThatEntersATree"
     return json.dumps(carrier, indent=2)
 
 
-CARRIER_PLANTS = [
+def _carrier_renaming(event: str) -> Callable[[str], str]:
+    """Respell one event's name in the carrier's text, so nothing registers it."""
+    return lambda text: text.replace(f'"{event}"', '"Notification"')
+
+
+CARRIER_PLANTS: list[tuple[str, Callable[[str], str]]] = [
     ("a carrier that is not valid JSON", lambda text: text.rstrip()[:-1]),
-    *[(f"a carrier registering no handler for `{event}`",
-       lambda text, event=event: text.replace(f'"{event}"', '"Notification"'))
+    *[(f"a carrier registering no handler for `{event}`", _carrier_renaming(event))
       for event in CARRIER_EVENTS],
     *[(f"a carrier whose `{event}` registration of this script is gone",
        _carrier_without_the_call(event, matcher))
@@ -725,6 +770,7 @@ def self_test() -> int:
         print("  FAIL                   the reader beside this script could not be imported, "
               "so neither answer below can be asserted")
         return 1
+    from config import as_block  # noqa: PLC0415 -- importable, as just asserted
     with tempfile.TemporaryDirectory() as directory:
         bare = Path(directory) / "states-nothing"
         bare.mkdir()
@@ -748,7 +794,7 @@ def self_test() -> int:
         stated.parent.mkdir(parents=True, exist_ok=True)
         stated.write_text('roots:\n  code: "."\n', encoding="utf-8")
         answered = answer({"cwd": str(adopted)})
-        reached = str(answered.get("hookSpecificOutput", {}).get("additionalContext", ""))
+        reached = str(as_block(answered.get("hookSpecificOutput")).get("additionalContext", ""))
         if reached == loaded and loaded:
             print("  ok                     and a project that states one is handed every rule")
         else:
@@ -801,10 +847,10 @@ def self_test() -> int:
         # session that has been handed a rule and told to put it down.
         print("\nAsserting the tree rule arrives live in a tree and pending outside one:")
         scoped = next(r for r in RULES if r["scope"] == TREE)
-        pending = str(answer({"cwd": str(adopted)})
-                      .get("hookSpecificOutput", {}).get("additionalContext", ""))
-        standing = str(answer({"cwd": str(tree)})
-                       .get("hookSpecificOutput", {}).get("additionalContext", ""))
+        pending = str(as_block(answer({"cwd": str(adopted)}).get("hookSpecificOutput"))
+                      .get("additionalContext", ""))
+        standing = str(as_block(answer({"cwd": str(tree)}).get("hookSpecificOutput"))
+                       .get("additionalContext", ""))
         # ⛔ The live sentence is compared against the one this rule renders for
         # that tree, not against a fragment of it: an assertion that the pending
         # text is merely absent would pass a coda that had become empty.
@@ -837,12 +883,12 @@ def self_test() -> int:
             "tool_response": {"worktreePath": str(tree), "worktreeBranch": "feature/an-item"},
             "cwd": str(tree),
         })
-        reached = str(entered.get("hookSpecificOutput", {}).get("additionalContext", ""))
-        if entered.get("hookSpecificOutput", {}).get("hookEventName") == ENTERS_A_TREE:
+        reached = str(as_block(entered.get("hookSpecificOutput")).get("additionalContext", ""))
+        if as_block(entered.get("hookSpecificOutput")).get("hookEventName") == ENTERS_A_TREE:
             print(f"  ok                     answered as `{ENTERS_A_TREE}`")
         else:
             print(f"  FAIL                   answered as "
-                  f"{entered.get('hookSpecificOutput', {}).get('hookEventName')!r}")
+                  f"{as_block(entered.get('hookSpecificOutput')).get('hookEventName')!r}")
             failures += 1
         if scoped["citation"] in reached and str(tree) in reached:
             print("  ok                     the rule, live, naming the tree the tool reported")
@@ -860,7 +906,7 @@ def self_test() -> int:
             failures += 1
 
         print("\nAsserting the arm that enters a tree answers nothing to anything else:")
-        for label, payload in [
+        cases: list[tuple[str, Block]] = [
             ("the same event after another tool",
              {"hook_event_name": ENTERS_A_TREE, "tool_name": "Bash", "cwd": str(tree)}),
             ("the same event where the project states no configuration",
@@ -868,19 +914,20 @@ def self_test() -> int:
               "tool_response": {"worktreePath": str(bare)}, "cwd": str(bare)}),
             ("an event this script is not registered for",
              {"hook_event_name": "Notification", "cwd": str(adopted)}),
-        ]:
-            got = answer(payload)
-            if not got:
+        ]
+        for label, payload in cases:
+            silent = answer(payload)
+            if not silent:
                 print(f"  ok                     {label}")
             else:
-                print(f"  FAIL                   {label}: answered {str(got)[:80]!r}")
+                print(f"  FAIL                   {label}: answered {str(silent)[:80]!r}")
                 failures += 1
 
         # ⚠️ Every payload this answered before the second event existed named no
         # event at all in this suite, and that reading is kept deliberately.
         print("\nAsserting a payload naming no event is read as the one that opens a session:")
-        if str(answer({"cwd": str(adopted)})
-               .get("hookSpecificOutput", {}).get("additionalContext", "")) == pending:
+        if str(as_block(answer({"cwd": str(adopted)}).get("hookSpecificOutput"))
+               .get("additionalContext", "")) == pending:
             print("  ok                     the same answer, every rule in it")
         else:
             print("  FAIL                   a payload naming no event answered otherwise")
@@ -903,8 +950,8 @@ def self_test() -> int:
         for problem in problems:
             print(f"  FAIL                   {problem}")
             failures += 1
-    for label, plant in CARRIER_PLANTS:
-        planted = plant(carrier)
+    for label, carrier_plant in CARRIER_PLANTS:
+        planted = carrier_plant(carrier)
         if planted == carrier:
             print(f"  FAIL                   {label}: the plant was a no-op")
             failures += 1
@@ -918,11 +965,11 @@ def self_test() -> int:
     if failures:
         print(f"{failures} assertion(s) failed.")
         return 1
-    scoped = [r for r in RULES if r["scope"] == TREE]
+    tree_scoped = [r for r in RULES if r["scope"] == TREE]
     print(
         f"{len(RULES)} rule(s) are read from the surface and handed to every session of a "
         f"project that states a configuration: {len(loaded)} characters of context. "
-        f"{len(scoped)} of them is live only in a tree, and is handed over again — live, naming "
+        f"{len(tree_scoped)} of them is live only in a tree, and is handed over again — live, naming "
         f"the tree — when the session enters one. A project that states none is invited to write "
         "one and handed nothing. Nothing here judges what a session then does."
     )

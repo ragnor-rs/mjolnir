@@ -86,6 +86,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, Callable, Iterator, Optional, Protocol, TextIO, TypedDict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -96,6 +97,14 @@ import claim as carrier  # noqa: E402 -- the one derivation of git's own answers
 NOTHING_IS_ASKED_ABOUT = 1
 COULD_NOT_BE_READ = 2
 NOTHING_TO_ANSWER = 3
+
+
+class _Early(argparse.Namespace):
+    """The command line as `_asks_for_resume` reads it, before the reader is loaded."""
+
+    skills_root: Optional[str] = None
+    self_test: bool = False
+    what: Optional[str] = None
 
 
 def _asks_for_resume(argv: list[str]) -> bool:
@@ -109,7 +118,7 @@ def _asks_for_resume(argv: list[str]) -> bool:
     early.add_argument("--self-test", action="store_true")
     early.add_argument("what", nargs="?")
     try:
-        known, _rest = early.parse_known_args(argv)
+        known, _rest = early.parse_known_args(argv, namespace=_Early())
     except SystemExit:
         return False
     return bool(known.what == "resume" and not known.self_test)
@@ -117,6 +126,9 @@ def _asks_for_resume(argv: list[str]) -> bool:
 
 try:
     import config  # noqa: E402 -- the one reader, not a second parser
+    from config import (  # noqa: E402
+        Block, Value, as_block, as_blocks, as_list, as_text, as_value,
+    )
     # ⛔ § 25's own carrier, for the one word this role would otherwise spell again:
     # what a fact stating no provenance reads as is that module's value, and a copy
     # here is a copy allowed to tell this role one thing while `recall` tells it
@@ -145,6 +157,151 @@ except Exception as unloaded:  # noqa: BLE001 -- a missing or broken reader, eit
         file=sys.stderr,
     )
     sys.exit(COULD_NOT_BE_READ)
+
+if TYPE_CHECKING:
+    import subprocess
+
+
+# --- the shapes this module hands back ---------------------------------------
+
+
+class Gets(Protocol):
+    """What a reading asks of a configuration: one value by its dotted path."""
+
+    def get(self, path: str, /) -> Value: ...
+
+
+class Tracker(Protocol):
+    """What the item reading asks of the tracker port: whether it carries an operation."""
+
+    def implements(self, operation: str, /) -> bool: ...
+
+
+class Reading(TypedDict):
+    """One reading a load takes, with whether its mechanism is there."""
+
+    reading: str
+    reads: str
+    available: Optional[bool]
+
+
+class Position(TypedDict, total=False):
+    """Where the work is, as `position` reads it."""
+
+    root: str
+    as_of: str
+    unestablished: list[str]
+    branch: Optional[str]
+    detached: bool
+    item_in_branch: Optional[str]
+    upstream: Optional[str]
+    base: Optional[str]
+    upstream_is_base: bool
+    published_ref: Optional[str]
+    unpushed_branch: bool
+    behind_published: int
+    ahead_of_published: int
+    base_ref: str
+    behind_base: int
+    ahead_of_base: int
+    unpushed_count: int
+    unpushed: list[str]
+    unpushed_unnamed: int
+    dirty_count: int
+    dirty: list[str]
+    dirty_unnamed: int
+    report: list[str]
+
+
+class Boundary(TypedDict):
+    """One compaction boundary, in the harness's own figures."""
+
+    trigger: Value
+    before: Value
+    after: Value
+    dropped: Value
+
+
+class Transcript(TypedDict, total=False):
+    """One transcript's own evidence, as `transcript` reads it."""
+
+    file: str
+    path: str
+    records: int
+    boundaries: list[Boundary]
+    last_instruction: Optional[str]
+    last_reply: Optional[str]
+    ended_on: Optional[str]
+    files_written: list[str]
+    compacted: bool
+
+
+class Session(TypedDict, total=False):
+    """What the last pass was doing, as `session` reads it."""
+
+    root: str
+    store: Optional[str]
+    derivation: str
+    found: bool
+    unestablished: list[str]
+    transcripts: list[Transcript]
+    sidecars: int
+    tool_results: int
+    transcripts_in_the_store: int
+    older_unread: int
+    excluded: Optional[list[str]]
+    exclude_asked: Optional[str]
+    report: list[str]
+
+
+class Call(TypedDict):
+    """One recorded call that wrote the missing path."""
+
+    line: int
+    call: Value
+    full_content: bool
+    after_a_compaction: bool
+
+
+class Backup(TypedDict):
+    """One file-history record naming the missing path."""
+
+    version: Value
+    file: Value
+
+
+class Replay(TypedDict, total=False):
+    """Whether a missing file replays, as `replay` answers it."""
+
+    missing: str
+    exists: bool
+    transcript: str
+    calls: list[Call]
+    backups: list[Backup]
+    replayable: Optional[bool]
+    boundaries_before_the_first_write: int
+    resolves: bool
+    unestablished: str
+    why: str
+
+
+class HookOutput(TypedDict):
+    """The `SessionStart` arm's own output, in the harness's field names."""
+
+    hookEventName: str
+    additionalContext: str
+
+
+class HookAnswer(TypedDict, total=False):
+    """What the `resume` arm prints: nothing, or the one output."""
+
+    hookSpecificOutput: HookOutput
+
+
+def _git(root: str | Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """The claim carrier's git, unchecked, typed at this boundary."""
+    proc: subprocess.CompletedProcess[str] = carrier.git(root, *args, check=False)
+    return proc
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -214,15 +371,16 @@ ANSWERED_ELSEWHERE = {"window"}
 ROLE = "load"
 
 
-def readings(configuration: config.Config, *, tracker=None) -> list[dict]:
+def readings(configuration: Gets, *, tracker: Tracker | None = None) -> list[Reading]:
     """Which readings a load takes here, in the procedure's order, each with its state.
 
     `tracker` is the seam the port arrives through, so the item reading's
     availability is the port's own answer rather than a second one taken from a
     configured kind.
     """
-    out = []
+    out: list[Reading] = []
     for name in ORDER:
+        available: bool | None
         if name in ANSWERED_ELSEWHERE:
             available = None
         elif name == MEMORY_READING:
@@ -248,10 +406,10 @@ def readings(configuration: config.Config, *, tracker=None) -> list[dict]:
     return out
 
 
-def report_for(configuration: config.Config, taken: list[dict]) -> list[str]:
+def report_for(configuration: Gets, taken: list[Reading]) -> list[str]:
     """What the role says out loud about a reading it could not take."""
     said = {entry["reading"]: entry for entry in taken}
-    lines = []
+    lines: list[str] = []
     if said["item"]["available"] is False:
         lines.append(
             "`item` reads an item the port cannot read here, so the role reports "
@@ -394,9 +552,7 @@ NAMED_COMMITS = 20
 
 def _counts(root: str | Path, left: str, right: str = "HEAD") -> tuple[int, int] | None:
     """(commits in `left` not in `right`, commits in `right` not in `left`)."""
-    proc = carrier.git(
-        root, "rev-list", "--left-right", "--count", f"{left}...{right}", check=False
-    )
+    proc = _git(root, "rev-list", "--left-right", "--count", f"{left}...{right}")
     if proc.returncode != 0:
         return None
     parts = proc.stdout.split()
@@ -409,7 +565,7 @@ def _counts(root: str | Path, left: str, right: str = "HEAD") -> tuple[int, int]
 
 
 def _ref_exists(root: str | Path, ref: str) -> bool:
-    return carrier.git(root, "rev-parse", "--verify", "--quiet", ref, check=False).returncode == 0
+    return _git(root, "rev-parse", "--verify", "--quiet", ref).returncode == 0
 
 
 def _recorded_base_answered(
@@ -439,14 +595,14 @@ def _recorded_base_answered(
     return base
 
 
-def position(root: str | Path, *, remote: str = REMOTE, base: str | None = None) -> dict:
+def position(root: str | Path, *, remote: str = REMOTE, base: str | None = None) -> Position:
     """Where the work is, read-only and without fetching.
 
     ⛔ Every answer that depends on the remote is stated as being against the
     remote-tracking refs this tree already has, and the command that refreshes
     them is named rather than run.
     """
-    answer: dict = {
+    answer: Position = {
         "root": str(root),
         "as_of": (
             "the remote-tracking refs as this tree last fetched them; nothing here "
@@ -464,14 +620,14 @@ def position(root: str | Path, *, remote: str = REMOTE, base: str | None = None)
     # it: `rev-parse HEAD` fails on a repository whose branch has no commit yet,
     # and the one arm below reported that as not a repository — a flatly false
     # reading of a freshly created project. Found by review on this change.
-    if carrier.git(root, "rev-parse", "--git-dir", check=False).returncode != 0:
+    if _git(root, "rev-parse", "--git-dir").returncode != 0:
         answer["unestablished"].append(
             "this is not a git repository, or git could not read it"
         )
         return answer
-    head = carrier.git(root, "rev-parse", "--abbrev-ref", "HEAD", check=False)
+    head = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
     if head.returncode != 0:
-        named = carrier.git(root, "symbolic-ref", "--short", "HEAD", check=False)
+        named = _git(root, "symbolic-ref", "--short", "HEAD")
         answer["branch"] = named.stdout.strip() or None
         answer["unestablished"].append(
             "this repository has no commit on its checked-out branch, so there is no "
@@ -483,8 +639,8 @@ def position(root: str | Path, *, remote: str = REMOTE, base: str | None = None)
     answer["detached"] = branch == "HEAD"
     answer["item_in_branch"] = carrier.item_in_branch(branch) if branch else None
 
-    upstream = carrier.git(
-        root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}", check=False
+    upstream = _git(
+        root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"
     )
     answer["upstream"] = upstream.stdout.strip() if upstream.returncode == 0 else None
 
@@ -498,7 +654,7 @@ def position(root: str | Path, *, remote: str = REMOTE, base: str | None = None)
         except Exception as exc:  # the carrier names what it could not derive
             answer["unestablished"].append(f"the base branch could not be derived: {exc}")
             base, recorded = None, False
-        if recorded:
+        if recorded and base is not None:
             base = _recorded_base_answered(root, remote, base, answer["unestablished"])
     answer["base"] = base
 
@@ -510,19 +666,20 @@ def position(root: str | Path, *, remote: str = REMOTE, base: str | None = None)
     )
 
     published = f"{remote}/{branch}" if branch and not answer["detached"] else None
-    answer["published_ref"] = published if published and _ref_exists(root, published) else None
-    if published and not answer["published_ref"]:
+    published_ref = published if published and _ref_exists(root, published) else None
+    answer["published_ref"] = published_ref
+    if published and not published_ref:
         answer["unpushed_branch"] = True
     else:
         answer["unpushed_branch"] = False
 
     # Against the branch's own published ref: what is committed here and is not
     # there, and what is there and is not here.
-    if answer["published_ref"]:
-        counted = _counts(root, answer["published_ref"])
+    if published_ref:
+        counted = _counts(root, published_ref)
         if counted is None:
             answer["unestablished"].append(
-                f"the position against `{answer['published_ref']}` could not be counted"
+                f"the position against `{published_ref}` could not be counted"
             )
         else:
             behind, ahead = counted
@@ -566,11 +723,11 @@ def position(root: str | Path, *, remote: str = REMOTE, base: str | None = None)
     # head reaches that no remote-tracking ref does -- which is the same question
     # asked of a branch that was never pushed, rather than a different one.
     span = (
-        [f"{answer['published_ref']}..HEAD"]
-        if answer["published_ref"]
+        [f"{published_ref}..HEAD"]
+        if published_ref
         else ["HEAD", "--not", "--remotes"]
     )
-    log = carrier.git(root, "log", "--format=%h %s", *span, check=False)
+    log = _git(root, "log", "--format=%h %s", *span)
     if log.returncode == 0:
         lines = [line for line in log.stdout.splitlines() if line.strip()]
         answer["unpushed_count"] = len(lines)
@@ -582,7 +739,7 @@ def position(root: str | Path, *, remote: str = REMOTE, base: str | None = None)
     # ⛔ `--untracked-files=all` and not the default: a directory of untracked
     # files is one line under the default, which is the shape that let a tree
     # read as nearly clean one role over.
-    dirty = carrier.git(root, "status", "--porcelain", "--untracked-files=all", check=False)
+    dirty = _git(root, "status", "--porcelain", "--untracked-files=all")
     if dirty.returncode == 0:
         entries = [line for line in dirty.stdout.splitlines() if line.strip()]
         answer["dirty_count"] = len(entries)
@@ -595,9 +752,9 @@ def position(root: str | Path, *, remote: str = REMOTE, base: str | None = None)
     return answer
 
 
-def _position_report(found: dict) -> list[str]:
+def _position_report(found: Position) -> list[str]:
     """The two readings that look like *nothing to do*, said out loud."""
-    lines = []
+    lines: list[str] = []
     if found.get("detached"):
         # ⛔ Said rather than left to be read off a `branch` of `HEAD`: a detached
         # tree carries no claim and no item, so every other line here is about a
@@ -726,7 +883,7 @@ def store_dir_for(root: str | Path, store: str | Path | None = None) -> Path | N
     return under / re.sub(r"[^A-Za-z0-9-]", "-", real)
 
 
-def _records(path: Path):
+def _records(path: Path) -> Iterator[tuple[int, Block]]:
     """Every record of a transcript, with its line number, skipping what will not parse.
 
     ⚠️ A line that does not parse is skipped rather than fatal: a transcript is
@@ -748,9 +905,10 @@ def _records(path: Path):
             if not line:
                 continue
             try:
-                yield number, json.loads(line)
+                loaded: object = json.loads(line)
             except ValueError:
                 continue
+            yield number, as_block(as_value(loaded))
 
 
 # What the harness writes into a transcript as a `user` record that no person
@@ -776,17 +934,17 @@ META = "isMeta"
 REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
 
 
-def _text_of(record: dict) -> str:
+def _text_of(record: Block) -> str:
     """The text a user or assistant record carries, flattened and without appended spans."""
-    message = record.get("message") or {}
+    message = as_block(record.get("message"))
     content = message.get("content")
     if isinstance(content, str):
         text = content
     elif isinstance(content, list):
         parts = [
-            block.get("text", "")
-            for block in content
-            if isinstance(block, dict) and block.get("type") == "text"
+            as_text(block.get("text", ""))
+            for block in as_blocks(content)
+            if block.get("type") == "text"
         ]
         text = "\n".join(part for part in parts if part)
     else:
@@ -794,7 +952,7 @@ def _text_of(record: dict) -> str:
     return REMINDER.sub("", text).strip()
 
 
-def _is_plumbing(record: dict, text: str) -> bool:
+def _is_plumbing(record: Block, text: str) -> bool:
     """Whether this `user` record is the harness talking to itself.
 
     ⛔ The reason the arm exists: over this repository's own store, the last
@@ -815,9 +973,9 @@ def _trim(text: str) -> str:
     return flat[:QUOTED] + f" … (trimmed at {QUOTED} characters)"
 
 
-def transcript(path: Path) -> dict:
+def transcript(path: Path) -> Transcript:
     """One transcript's own evidence: what it ended on, and what it has lost."""
-    found: dict = {
+    found: Transcript = {
         "file": path.name,
         # ⛔ The whole path and not the name alone: `replay` below takes a
         # transcript by path, so a reading that printed the name left the role
@@ -841,7 +999,7 @@ def transcript(path: Path) -> dict:
         found["records"] += 1
         kind = record.get("type")
         if record.get("subtype") == BOUNDARY_TYPE:
-            meta = record.get("compactMetadata") or {}
+            meta = as_block(record.get("compactMetadata"))
             found["boundaries"].append({
                 "trigger": meta.get("trigger"),
                 "before": meta.get("preTokens"),
@@ -861,17 +1019,17 @@ def transcript(path: Path) -> dict:
             if text:
                 found["last_reply"] = _trim(text)
                 found["ended_on"] = "a reply"
-        message = record.get("message") or {}
+        message = as_block(record.get("message"))
         content = message.get("content")
         if isinstance(content, list):
-            for block in content:
-                if not isinstance(block, dict) or block.get("type") != "tool_use":
+            for block in as_blocks(content):
+                if block.get("type") != "tool_use":
                     continue
                 named = WRITING_CALLS.get(str(block.get("name")))
                 if not named:
                     continue
                 field, _full = named
-                where = (block.get("input") or {}).get(field)
+                where = as_block(block.get("input")).get(field)
                 if isinstance(where, str) and where not in seen_paths:
                     seen_paths.append(where)
     found["files_written"] = seen_paths
@@ -879,10 +1037,14 @@ def transcript(path: Path) -> dict:
     return found
 
 
-def session(root: str | Path, *, store: str | Path | None = None, exclude: str = "") -> dict:
+def _mtime(path: Path) -> float:
+    return path.stat().st_mtime
+
+
+def session(root: str | Path, *, store: str | Path | None = None, exclude: str = "") -> Session:
     """What the last pass was doing, read out of the harness's own store."""
     where = store_dir_for(root, store)
-    answer: dict = {
+    answer: Session = {
         "root": os.path.realpath(str(root)),
         "store": str(where) if where else None,
         "derivation": (
@@ -913,7 +1075,7 @@ def session(root: str | Path, *, store: str | Path | None = None, exclude: str =
         )
         return answer
 
-    files = sorted(where.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+    files = sorted(where.glob("*.jsonl"), key=_mtime, reverse=True)
     # ⚠️ Sidecars counted and not read into the window. A delegated pass writes
     # its trace to a file of its own, so a sweep that reads only the top-level
     # file under-reports exactly the passes that were run well -- and one that
@@ -961,11 +1123,14 @@ def session(root: str | Path, *, store: str | Path | None = None, exclude: str =
     return answer
 
 
-def _session_report(found: dict) -> list[str]:
-    lines = []
+def _session_report(found: Session) -> list[str]:
+    lines: list[str] = []
     for one in found.get("transcripts", [])[:1]:
         if one["compacted"]:
-            dropped = [b.get("dropped") for b in one["boundaries"] if b.get("dropped")]
+            dropped = [
+                b["dropped"] for b in one["boundaries"]
+                if isinstance(b["dropped"], (int, float)) and b["dropped"]
+            ]
             lines.append(
                 f"The last pass here was compacted {len(one['boundaries'])} time(s)"
                 + (f", dropping {max(dropped)} tokens by the last of them" if dropped else "")
@@ -1019,7 +1184,7 @@ def _session_report(found: dict) -> list[str]:
 # --- whether a file that is gone can be replayed ---------------------------
 
 
-def replay(missing: str | Path, transcript_path: str | Path) -> dict:
+def replay(missing: str | Path, transcript_path: str | Path) -> Replay:
     """Whether a working file that is gone replays from this transcript, and from what.
 
     ⛔ The answer is *from the transcript*, and where it is no the other place to
@@ -1028,7 +1193,7 @@ def replay(missing: str | Path, transcript_path: str | Path) -> dict:
     """
     target = str(missing)
     real = os.path.realpath(target)
-    answer: dict = {
+    answer: Replay = {
         "missing": target,
         "exists": os.path.exists(target),
         "transcript": str(transcript_path),
@@ -1053,31 +1218,32 @@ def replay(missing: str | Path, transcript_path: str | Path) -> dict:
         return answer
 
     boundaries = 0
-    first_is_full = None
+    first_is_full: bool | None = None
     for number, record in _records(path):
         if record.get("subtype") == BOUNDARY_TYPE:
             boundaries += 1
         if str(record.get("type", "")) == "file-history-delta":
             tracked = str(record.get("trackingPath") or "")
-            parent = str((record.get("backup") or {}).get("realParentDir") or "")
+            backup = as_block(record.get("backup"))
+            parent = str(backup.get("realParentDir") or "")
             candidate = tracked if os.path.isabs(tracked) else os.path.join(parent, tracked)
             if os.path.realpath(candidate) == real:
                 answer["backups"].append({
-                    "version": (record.get("backup") or {}).get("version"),
-                    "file": (record.get("backup") or {}).get("backupFileName"),
+                    "version": backup.get("version"),
+                    "file": backup.get("backupFileName"),
                 })
-        message = record.get("message") or {}
+        message = as_block(record.get("message"))
         content = message.get("content")
         if not isinstance(content, list):
             continue
-        for block in content:
-            if not isinstance(block, dict) or block.get("type") != "tool_use":
+        for block in as_blocks(content):
+            if block.get("type") != "tool_use":
                 continue
             named = WRITING_CALLS.get(str(block.get("name")))
             if not named:
                 continue
             field, full = named
-            where = (block.get("input") or {}).get(field)
+            where = as_block(block.get("input")).get(field)
             if not isinstance(where, str) or os.path.realpath(where) != real:
                 continue
             answer["calls"].append({
@@ -1146,7 +1312,9 @@ RESUMED = {"resume", "fork", "compact"}
 RESUME_CITATION = "schema § 24 → The window's own reading"
 
 
-def resume_answer(payload: dict, *, config_for=None) -> dict:
+def resume_answer(
+    payload: Block, *, config_for: Callable[[str | None], Gets | None] | None = None
+) -> HookAnswer:
     """The `SessionStart` answer: what this resumed window states about itself.
 
     ⚠️ It goes **into the session** and not to the person, which is the opposite
@@ -1163,19 +1331,21 @@ def resume_answer(payload: dict, *, config_for=None) -> dict:
     source = str(payload.get("source") or "")
     if source not in RESUMED:
         return {}
-    loaded = config_for(payload.get("cwd")) if config_for else _config(payload.get("cwd"))
+    stated_cwd = payload.get("cwd")
+    cwd = stated_cwd if isinstance(stated_cwd, str) else None
+    loaded = config_for(cwd) if config_for else _config(cwd)
     if loaded is None:
         # ⛔ Silent, and § 7's rule is why: a project that states no
         # configuration, or whose configuration does not resolve, has agreed to
         # no role this arm could be reporting for.
         return {}
-    if ROLE not in (loaded.get("carriers") or {}):
+    if ROLE not in as_block(loaded.get("carriers")):
         return {}
 
     tokens = payload.get(TOKENS)
     since = payload.get(SINCE)
     expired = payload.get(EXPIRED)
-    stated = []
+    stated: list[str] = []
     # ⛔ Both numbers accepted on the same terms. The first arm took an `int`
     # only, so a figure the harness handed over as a float was reported as *no
     # reading at all* — a stated figure reading identically to an unstated one,
@@ -1226,11 +1396,12 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
     looks exactly like one that was handed an empty window.
     """
     try:
-        registered = json.loads(text)
+        loaded: object = json.loads(text)
     except ValueError as error:
         return [f"the carrier is not valid JSON ({error})"]
+    registered = as_block(as_value(loaded))
     name = Path(__file__).name
-    handlers = (registered.get("hooks") or {}).get(PRICE_EVENT)
+    handlers = as_block(registered.get("hooks")).get(PRICE_EVENT)
     if not handlers:
         return [f"the carrier registers no handler for `{PRICE_EVENT}`"]
     # ⛔ Walked rather than searched as text, and the **subcommand** is what is
@@ -1239,12 +1410,12 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
     # print a project's readings into every session instead of the one line this
     # event is for.
     arms = [
-        arm.get("args") or []
-        for entry in handlers
-        for arm in (entry.get("hooks") or [])
+        as_list(arm.get("args"))
+        for entry in as_blocks(handlers)
+        for arm in as_blocks(entry.get("hooks"))
     ]
     calls = [args for args in arms if any(name in str(part) for part in args)]
-    problems = []
+    problems: list[str] = []
     if not calls:
         problems.append(f"no `{PRICE_EVENT}` handler calls `{name}`")
     elif not any("resume" in [str(part) for part in args] for args in calls):
@@ -1261,7 +1432,7 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
     return problems
 
 
-def _config(cwd: str | None):
+def _config(cwd: str | None) -> config.Config | None:
     """The project's configuration, or None where there is none to read."""
     try:
         where = config.hook_root(cwd)
@@ -1296,7 +1467,7 @@ def _snapshot(root: str | Path) -> dict[str, tuple[int, str]]:
     """
     import hashlib  # noqa: PLC0415 -- the one arm that needs a digest
 
-    found = {}
+    found: dict[str, tuple[int, str]] = {}
     for path in sorted(Path(root).rglob("*")):
         # ⛔ The symlink arm first: a link to a directory answers `is_dir()`, and
         # a dangling one answers neither, which is how it went unrecorded.
@@ -1372,14 +1543,14 @@ def _a_commit(root: str, name: str, text: str = "a line\n") -> None:
             raise AssertionError(f"the fixture could not commit {name}: {proc.stderr.strip()}")
 
 
-def _a_transcript(path: Path, records: list[dict]) -> None:
+def _a_transcript(path: Path, records: list[Block]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as handle:
         for record in records:
             handle.write(json.dumps(record) + "\n")
 
 
-def _a_call(name: str, field: str, where: str, **rest) -> dict:
+def _a_call(name: str, field: str, where: str, **rest: Value) -> Block:
     return {
         "type": "assistant",
         "message": {"role": "assistant", "content": [
@@ -1388,11 +1559,11 @@ def _a_call(name: str, field: str, where: str, **rest) -> dict:
     }
 
 
-def _a_turn(kind: str, text: str) -> dict:
+def _a_turn(kind: str, text: str) -> Block:
     return {"type": kind, "message": {"role": kind, "content": [{"type": "text", "text": text}]}}
 
 
-def _a_boundary(dropped: int = 600000) -> list[dict]:
+def _a_boundary(dropped: int = 600000) -> list[Block]:
     return [
         {"type": "system", "subtype": BOUNDARY_TYPE, "compactMetadata": {
             "trigger": "manual", "preTokens": 617688, "postTokens": 14285,
@@ -1404,8 +1575,12 @@ def _a_boundary(dropped: int = 600000) -> list[dict]:
     ]
 
 
-def _a_payload(source: str = "resume", **fields) -> dict:
-    return {"hook_event_name": PRICE_EVENT, "cwd": ".", "source": source, **fields}
+def _a_payload(source: str = "resume", fields: Block | None = None) -> Block:
+    return {"hook_event_name": PRICE_EVENT, "cwd": ".", "source": source, **(fields or {})}
+
+
+def _a_carrier(registered: Block) -> str:
+    return json.dumps(registered)
 
 
 def _a_project_without_the_role(where: Path) -> Path:
@@ -1433,7 +1608,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
     failures: list[str] = []
     ran = 0
 
-    def check(label: str, condition: bool, detail: str = "") -> None:
+    def check(label: str, condition: object, detail: str = "") -> None:
         nonlocal ran
         ran += 1
         if condition:
@@ -1475,10 +1650,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         current, which is what makes the arm worth an object.
         """
 
-        def __init__(self, **values):
+        def __init__(self, **values: Value) -> None:
             self.values = values
 
-        def get(self, path, default=None):
+        def get(self, path: str, default: Value = None) -> Value:
             return self.values.get(path, default)
 
     carried = [e for e in taken if e["reading"] == MEMORY_READING]
@@ -1592,13 +1767,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         f"said {derived_said!r} -- an absolute here is falsified by the command "
         "this role runs on the entries",
     )
-    _status, in_the_form = save.recalled(
+    recalled_entry: tuple[int, save.Recalled] = save.recalled(
         "fact: a fact in the form, in a store whose carrier is derived\n"
         "provenance: measured\n"
         "source: a command somebody ran\n"
         "premise: the command stops answering that way\n",
         "holds",
     )
+    in_the_form = recalled_entry[1]
     check(
         "which the carrier's own reading of such an entry is what falsifies",
         in_the_form["reads_as"] == "measured"
@@ -1652,15 +1828,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
     # what the role is handed — a report naming only that one exists leaves the
     # role with nothing to read and no key it may read it from.
     class _Points:
-        def __init__(self, at):
+        def __init__(self, at: str) -> None:
             self.at = at
 
-        def get(self, key):
+        def get(self, key: str) -> Value:
             if key == "branch_model.mechanics":
                 return self.at
-            return {"carriers": {ROLE: "skill"}}.get(key)
+            carriers: Block = {"carriers": {ROLE: "skill"}}
+            return carriers.get(key)
 
-        def unavailable(self):
+        def unavailable(self) -> list[str]:
             return []
 
     pointed = _Points("tools/stand-up-the-stack")
@@ -1677,10 +1854,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
     )
     # The item reading's availability is the port's answer and never a second one.
     class _Says:
-        def __init__(self, answer):
+        def __init__(self, answer: bool) -> None:
             self.answer = answer
 
-        def implements(self, _operation):
+        def implements(self, _operation: str) -> bool:
             return self.answer
 
     check(
@@ -1941,6 +2118,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         work.mkdir()
         store = root / "store"
         derived = store_dir_for(work, store)
+        if derived is None:
+            raise AssertionError("a store named on the invocation derives no directory")
         check(
             "the store directory is derived by the harness's own convention",
             derived.name == re.sub(r"[^A-Za-z0-9-]", "-", os.path.realpath(str(work))),
@@ -2014,9 +2193,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
                 "the override is what a shell holding neither name leaves a person",
             )
         finally:
-            for name, value in held.items():
-                if value is not None:
-                    os.environ[name] = value
+            for name, held_value in held.items():
+                if held_value is not None:
+                    os.environ[name] = held_value
 
         _a_transcript(derived / "aaaa.jsonl", [
             _a_turn("user", "take the next item"),
@@ -2034,7 +2213,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         check(
             "the last instruction and the last reply are both read",
             one["last_instruction"] == "carry on"
-            and one["last_reply"].startswith("the item is implemented"),
+            and (one["last_reply"] or "").startswith("the item is implemented"),
             f"came back {one!r}",
         )
         check(
@@ -2141,8 +2320,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         # being skipped: this tree's own transcripts are full of multi-byte
         # markers. Found by review on this change.
         for tail in (b'{"type": "user", "message"', '{"x": "⛔'.encode()[:-1]):
-            with (derived / "cccc.jsonl").open("ab") as handle:
-                handle.write(tail)
+            with (derived / "cccc.jsonl").open("ab") as appending:
+                appending.write(tail)
             check(
                 f"a last line cut at {len(tail)} bytes is skipped rather than fatal",
                 session(work, store=store, exclude="aaaa")["transcripts"][0]["records"] == 3,
@@ -2214,16 +2393,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
             silent["replayable"] is False and "never existed" in str(silent.get("why")),
             f"came back {silent!r}",
         )
-        nowhere = replay(gone, derived / "no-such.jsonl")
+        unread = replay(gone, derived / "no-such.jsonl")
         check(
             "a transcript that is not there is reported, not raised",
-            "unestablished" in nowhere,
+            "unestablished" in unread,
             "a path that is not a transcript is an answer rather than a crash",
         )
         check(
             "⛔ and it is unanswered rather than answered no",
-            nowhere["replayable"] is None and "unanswered" in str(nowhere.get("why")),
-            f"came back {nowhere!r}",
+            unread["replayable"] is None and "unanswered" in str(unread.get("why")),
+            f"came back {unread!r}",
         )
         # ⛔ The discriminator of the whole reading: a call that wrote **another**
         # path answers nothing about this one. Planted because deleting the path
@@ -2264,7 +2443,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
 
     print()
     print("the window's own reading, and the absence that is not an empty window")
-    priced = _a_payload(**{TOKENS: 617688, SINCE: 4000, EXPIRED: True})
+    priced = _a_payload(fields={TOKENS: 617688, SINCE: 4000, EXPIRED: True})
     mapped = config.load(config.REPO_ROOT)
     answered = resume_answer(priced, config_for=lambda _cwd: mapped)
     text = str(answered.get("hookSpecificOutput", {}).get("additionalContext", ""))
@@ -2278,20 +2457,20 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         "hookSpecificOutput" in answered and "systemMessage" not in answered,
         f"came back {sorted(answered)!r}",
     )
-    silent = resume_answer(_a_payload(source="startup", **{TOKENS: 10}),
+    opened = resume_answer(_a_payload(source="startup", fields={TOKENS: 10}),
                            config_for=lambda _cwd: mapped)
     check(
         "a session that just opened is said nothing to",
-        silent == {},
-        f"came back {silent!r}",
+        opened == {},
+        f"came back {opened!r}",
     )
     none_of_it = resume_answer(_a_payload(), config_for=lambda _cwd: mapped)
-    said = str(none_of_it.get("hookSpecificOutput", {}).get("additionalContext", ""))
-    check("a resume the harness stated nothing about is reported", bool(said))
+    said_of_none = str(none_of_it.get("hookSpecificOutput", {}).get("additionalContext", ""))
+    check("a resume the harness stated nothing about is reported", bool(said_of_none))
     check(
         "⛔ as unhanded rather than as an empty window",
-        "no reading" in said and "read identically" in said,
-        said[:200],
+        "no reading" in said_of_none and "read identically" in said_of_none,
+        said_of_none[:200],
     )
     check(
         "another event's payload is not answered at all",
@@ -2307,7 +2486,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
     )
     # ⛔ A figure stated as a float is a figure, and reporting it as *no reading*
     # is the one failure this arm exists against. Found by review on this change.
-    floated = resume_answer(_a_payload(**{TOKENS: 617688.0}), config_for=lambda _cwd: mapped)
+    floated = resume_answer(_a_payload(fields={TOKENS: 617688.0}), config_for=lambda _cwd: mapped)
     check(
         "a token count handed over as a float is reported as the figure it is",
         "617688" in str(floated.get("hookSpecificOutput", {}).get("additionalContext", "")),
@@ -2322,10 +2501,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
     # directions: an arm that answered for a project mapping no restoring role
     # would be putting a reading into a session nothing there reads.
     class _Maps:
-        def __init__(self, roles):
+        def __init__(self, roles: Block) -> None:
             self.roles = roles
 
-        def get(self, key):
+        def get(self, key: str) -> Value:
             return self.roles if key == "carriers" else None
 
     check(
@@ -2339,8 +2518,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
     )
     check(
         "this project maps the role, so the arm above was asked something live",
-        ROLE in (mapped.get("carriers") or {}),
-        f"carriers are {sorted(mapped.get('carriers') or {})!r}",
+        ROLE in as_block(mapped.get("carriers")),
+        f"carriers are {sorted(as_block(mapped.get('carriers')))!r}",
     )
     # ⛔ And the carrier still calls this, which is what makes the arm above reach
     # a session at all. Asserted in both directions: a carrier that names the
@@ -2353,28 +2532,28 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
     )
     for label, planted, named in (
         ("a carrier that registers the event and not this module",
-         json.dumps({"hooks": {PRICE_EVENT: [{"hooks": [
+         _a_carrier({"hooks": {PRICE_EVENT: [{"hooks": [
              {"type": "command", "command": "python3", "args": ["elsewhere.py"]}]}]}}),
          "calls"),
         ("a carrier that calls this module with no subcommand",
-         json.dumps({"hooks": {PRICE_EVENT: [{"hooks": [
+         _a_carrier({"hooks": {PRICE_EVENT: [{"hooks": [
              {"type": "command", "command": "python3",
               "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/load.py"]}]}]}}),
          "without the `resume` subcommand"),
-        ("a carrier that drops the event altogether", json.dumps({"hooks": {}}),
+        ("a carrier that drops the event altogether", _a_carrier({"hooks": {}}),
          "registers no handler"),
         ("a carrier naming this module by a path the plugin root does not expand",
-         json.dumps({"hooks": {PRICE_EVENT: [{"hooks": [
+         _a_carrier({"hooks": {PRICE_EVENT: [{"hooks": [
              {"type": "command", "command": "python3",
               "args": ["plugins/mjolnir/scripts/load.py", "resume"]}]}]}}),
          "plugin root does not expand"),
         ("a carrier that is not valid JSON", "{", "not valid JSON"),
     ):
-        found = check_the_carrier_still_calls_this(planted)
+        refused = check_the_carrier_still_calls_this(planted)
         check(
             f"{label} is refused, naming it",
-            any(named in problem for problem in found),
-            f"reported {found!r}",
+            any(named in problem for problem in refused),
+            f"reported {refused!r}",
         )
 
     print()
@@ -2387,6 +2566,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         work.mkdir()
         store = root / "store"
         derived = store_dir_for(work, store)
+        if derived is None:
+            raise AssertionError("a store named on the invocation derives no directory")
         _a_transcript(derived / "aaaa.jsonl", [
             _a_turn("user", "take the next item"),
             _a_call("Write", "file_path", str(work / "gone.md"), content="first\n"),
@@ -2404,11 +2585,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         replay(missing, absent_store / "no-such.jsonl")
         readings(mapped)
         resume_answer(priced, config_for=lambda _cwd: mapped)
-        after = _snapshot(root)
-        created = sorted(set(after) - set(before))
-        removed = sorted(set(before) - set(after))
+        snapped = _snapshot(root)
+        created = sorted(set(snapped) - set(before))
+        removed = sorted(set(before) - set(snapped))
         changed = sorted(
-            path for path in set(before) & set(after) if before[path] != after[path]
+            path for path in set(before) & set(snapped) if before[path] != snapped[path]
         )
         check(
             "nothing is created anywhere, the store that is absent included",
@@ -2436,13 +2617,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
             ("a symlink to nowhere", lambda: os.symlink("nowhere", root / "planted-link")),
         ):
             plant()
-            planted = _snapshot(root)
+            replanted = _snapshot(root)
             check(
                 f"the snapshot sees {label} appear",
-                sorted(set(planted) - set(after)),
+                sorted(set(replanted) - set(snapped)),
                 f"{label} was planted and the snapshot reported no difference",
             )
-            after = planted
+            snapped = replanted
 
         print()
         print("⛔ and the same invocation twice gives the same report")
@@ -2505,9 +2686,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
                 "a store nothing could locate has not answered that there is nothing in it",
             )
         finally:
-            for name, value in held.items():
-                if value is not None:
-                    os.environ[name] = value
+            for name, held_value in held.items():
+                if held_value is not None:
+                    os.environ[name] = held_value
         check(
             "a project that maps no restoring role is told so rather than refused",
             main(["--skills-root", str(_a_project_without_the_role(Path(directory)))])
@@ -2518,7 +2699,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         # subcommand itself, through `main`, with the payload on standard input.
         held_in = sys.stdin
         try:
-            sys.stdin = io.StringIO(json.dumps(_a_payload(**{TOKENS: 617688})))
+            sys.stdin = io.StringIO(json.dumps(_a_payload(fields={TOKENS: 617688})))
             check("the resume subcommand answers through main", main(["resume"]) == 0)
             sys.stdin = io.StringIO("not json at all")
             check(
@@ -2535,34 +2716,34 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
     import subprocess  # noqa: PLC0415 -- the copy is run as the harness runs it
 
     here = Path(__file__).resolve().parent
-    with tempfile.TemporaryDirectory() as directory:
+    with tempfile.TemporaryDirectory() as bare_dir:
         # ⛔ Every sibling but the reader, so what is missing is the reader alone:
         # a copy of this file by itself would also lose `claim`, which this
         # module does not need the reader for, and would test a different absence.
         for sibling in here.glob("*.py"):
             if sibling.name != "config.py":
-                shutil.copy(sibling, directory)
-        alone = str(Path(directory) / Path(__file__).name)
+                shutil.copy(sibling, bare_dir)
+        copied_alone = str(Path(bare_dir) / Path(__file__).name)
 
         def run_alone(*args: str, payload: str = "") -> subprocess.CompletedProcess[str]:
             return subprocess.run(
-                [sys.executable, "-I", alone, *args], input=payload,
-                capture_output=True, text=True, cwd=directory, check=False,
+                [sys.executable, "-I", copied_alone, *args], input=payload,
+                capture_output=True, text=True, cwd=bare_dir, check=False,
             )
 
-        priced = json.dumps(_a_payload(**{TOKENS: 617688}))
-        for args in (["resume"], ["--skills-root", directory, "resume"]):
-            ran_alone = run_alone(*args, payload=priced)
-            shown = ["<dir>" if part == directory else part for part in args]
+        priced_text = json.dumps(_a_payload(fields={TOKENS: 617688}))
+        for args in (["resume"], ["--skills-root", bare_dir, "resume"]):
+            ran_alone = run_alone(*args, payload=priced_text)
+            shown = ["<dir>" if part == bare_dir else part for part in args]
             check(
                 f"`{' '.join(shown)}` with no reader beside it exits 0 and prints nothing",
                 ran_alone.returncode == 0 and not ran_alone.stdout and not ran_alone.stderr,
                 f"exit {ran_alone.returncode}, stdout {ran_alone.stdout!r}, "
                 f"stderr {ran_alone.stderr[-300:]!r}",
             )
-        for args in (["where", "--repo-root", directory], ["--skills-root", directory]):
+        for args in (["where", "--repo-root", bare_dir], ["--skills-root", bare_dir]):
             ran_alone = run_alone(*args)
-            shown = ["<dir>" if part == directory else part for part in args]
+            shown = ["<dir>" if part == bare_dir else part for part in args]
             check(
                 f"`{' '.join(shown)}` with no reader stops and names it",
                 ran_alone.returncode == COULD_NOT_BE_READ and "config.py" in ran_alone.stderr,
@@ -2572,15 +2753,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         # The guard covers the module reading through the reader as well, so a
         # broken one beside a present reader is the same two answers -- and the
         # stop names it rather than blaming the reader alone.
-        shutil.copy(here / "config.py", directory)
-        (Path(directory) / "save.py").write_text("def broken(:\n", encoding="utf-8")
-        ran_alone = run_alone("resume", payload=priced)
+        shutil.copy(here / "config.py", bare_dir)
+        (Path(bare_dir) / "save.py").write_text("def broken(:\n", encoding="utf-8")
+        ran_alone = run_alone("resume", payload=priced_text)
         check(
             "`resume` beside a broken `save.py` exits 0 and prints nothing",
             ran_alone.returncode == 0 and not ran_alone.stdout and not ran_alone.stderr,
             f"exit {ran_alone.returncode}, stderr {ran_alone.stderr[-300:]!r}",
         )
-        ran_alone = run_alone("where", "--repo-root", directory)
+        ran_alone = run_alone("where", "--repo-root", bare_dir)
         check(
             "`where` beside a broken `save.py` stops and names `save.py`",
             ran_alone.returncode == COULD_NOT_BE_READ and "`save.py`" in ran_alone.stderr,
@@ -2607,8 +2788,24 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
 # --- the command line ------------------------------------------------------
 
 
-def _print(payload: dict) -> None:
+def _print(payload: object) -> None:
     print(json.dumps(payload, indent=2, ensure_ascii=False))
+
+
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    skills_root: str
+    self_test: bool
+    what: str | None
+    repo_root: str
+    remote: str
+    base: str | None
+    root: str
+    store: str | None
+    exclude: str
+    missing: str
+    transcript: str
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2638,7 +2835,7 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("resume", help="the `SessionStart` arm, payload on stdin")
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
 
@@ -2646,9 +2843,9 @@ def main(argv: list[str] | None = None) -> int:
     # configuration is read: each holds what it is handed by path, so a project
     # that configures nothing still gets an answer out of them.
     if args.what == "where":
-        found = position(args.repo_root, remote=args.remote, base=args.base)
-        _print(found)
-        return NOTHING_IS_ASKED_ABOUT if "branch" not in found else 0
+        placed = position(args.repo_root, remote=args.remote, base=args.base)
+        _print(placed)
+        return NOTHING_IS_ASKED_ABOUT if "branch" not in placed else 0
 
     if args.what == "session":
         found = session(args.root, store=args.store, exclude=args.exclude)
@@ -2663,18 +2860,19 @@ def main(argv: list[str] | None = None) -> int:
         return NOTHING_IS_ASKED_ABOUT if found["store"] else COULD_NOT_BE_READ
 
     if args.what == "replay":
-        found = replay(args.missing, args.transcript)
-        _print(found)
-        return NOTHING_IS_ASKED_ABOUT if "unestablished" in found else 0
+        replayed = replay(args.missing, args.transcript)
+        _print(replayed)
+        return NOTHING_IS_ASKED_ABOUT if "unestablished" in replayed else 0
 
     if args.what == "resume":
         try:
-            payload = json.loads(sys.stdin.read() or "{}")
+            stdin: TextIO = sys.stdin
+            payload: object = json.loads(stdin.read() or "{}")
         except ValueError:
             # ⛔ Silence and not a refusal: a hook that cannot read its own event
             # has nothing to report and must not stand in the way of the session.
             return 0
-        answered = resume_answer(payload if isinstance(payload, dict) else {})
+        answered = resume_answer(as_block(as_value(payload)))
         if answered:
             _print(answered)
         return 0
@@ -2699,7 +2897,7 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return COULD_NOT_BE_READ
 
-    if ROLE not in (configuration.get("carriers") or {}):
+    if ROLE not in as_block(configuration.get("carriers")):
         _print({
             "readings": [],
             "report": [
@@ -2709,7 +2907,7 @@ def main(argv: list[str] | None = None) -> int:
         })
         return NOTHING_TO_ANSWER
 
-    tracker = None
+    tracker: Tracker | None = None
     try:
         import port  # noqa: PLC0415 -- asked only where an item reading is wanted
 
