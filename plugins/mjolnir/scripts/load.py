@@ -91,6 +91,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import claim as carrier  # noqa: E402 -- the one derivation of git's own answers
 
+# The command line's exit statuses, stated above the reader's import because the
+# arm that stops on a reader it could not load is the first to need one.
+NOTHING_IS_ASKED_ABOUT = 1
+COULD_NOT_BE_READ = 2
+NOTHING_TO_ANSWER = 3
+
 
 def _asks_for_resume(argv: list[str]) -> bool:
     """Whether a command line names the `SessionStart` arm, read without the reader.
@@ -133,11 +139,12 @@ except Exception as unloaded:  # noqa: BLE001 -- a missing or broken reader, eit
             pass
         sys.exit(0)
     print(
-        f"{Path(__file__).name}: the configuration reader `config.py` beside it could not "
-        f"be loaded ({type(unloaded).__name__}: {unloaded})",
+        f"{Path(__file__).name}: the configuration reader `config.py` beside it, or "
+        f"`save.py` that reads through it, could not be loaded "
+        f"({type(unloaded).__name__}: {unloaded})",
         file=sys.stderr,
     )
-    sys.exit(2)  # COULD_NOT_BE_READ, which is defined below the reader's first use
+    sys.exit(COULD_NOT_BE_READ)
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -2562,6 +2569,24 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
                 f"exit {ran_alone.returncode}, stderr {ran_alone.stderr[-300:]!r}",
             )
 
+        # The guard covers the module reading through the reader as well, so a
+        # broken one beside a present reader is the same two answers -- and the
+        # stop names it rather than blaming the reader alone.
+        shutil.copy(here / "config.py", directory)
+        (Path(directory) / "save.py").write_text("def broken(:\n", encoding="utf-8")
+        ran_alone = run_alone("resume", payload=priced)
+        check(
+            "`resume` beside a broken `save.py` exits 0 and prints nothing",
+            ran_alone.returncode == 0 and not ran_alone.stdout and not ran_alone.stderr,
+            f"exit {ran_alone.returncode}, stderr {ran_alone.stderr[-300:]!r}",
+        )
+        ran_alone = run_alone("where", "--repo-root", directory)
+        check(
+            "`where` beside a broken `save.py` stops and names `save.py`",
+            ran_alone.returncode == COULD_NOT_BE_READ and "`save.py`" in ran_alone.stderr,
+            f"exit {ran_alone.returncode}, stderr {ran_alone.stderr[-300:]!r}",
+        )
+
     print()
     check(
         "this run executed assertions rather than reporting a green nothing",
@@ -2580,10 +2605,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
 
 
 # --- the command line ------------------------------------------------------
-
-NOTHING_IS_ASKED_ABOUT = 1
-COULD_NOT_BE_READ = 2
-NOTHING_TO_ANSWER = 3
 
 
 def _print(payload: dict) -> None:
