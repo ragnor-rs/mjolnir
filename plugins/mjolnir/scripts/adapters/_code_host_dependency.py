@@ -38,6 +38,7 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 import port  # noqa: E402
+from config import Block, Value  # noqa: E402
 
 # A repository's own address, as this host writes it in an answer: a base, the
 # collection segment, and **exactly two** segments after it. ⛔ Anchored at both
@@ -53,7 +54,7 @@ import port  # noqa: E402
 # a role to a repository of that name.
 REPOSITORY_URL = re.compile(r"/repos/(?P<owner>[\w.-]+)/(?P<name>[\w.-]+)/?$")
 
-def _word(value) -> str:
+def _word(value: Value) -> str:
     """One field of a host answer, as a string, whatever the host put there.
 
     ⚠️ Not a convenience: an entry is outside this procedure, so a field this
@@ -88,7 +89,7 @@ def issue_path(repo: str, number: int | str) -> str:
     return f"repos/{repo}/issues/{number}"
 
 
-def blocker(entry: dict) -> dict:
+def blocker(entry: Block) -> Block:
     """One recorded blocker, in the shape a readiness check can read.
 
     ⛔ **The repository is carried per blocker and never assumed to be the
@@ -147,7 +148,7 @@ def blocker(entry: dict) -> dict:
     }
 
 
-def blockers_of(answered, path: str) -> list[dict]:
+def blockers_of(answered: Value, path: str) -> list[Block]:
     """Every recorded blocker out of what the host answered, shape held first.
 
     ⛔ **Every page, and a caller that asks for one has not asked a narrower
@@ -186,6 +187,7 @@ def blockers_of(answered, path: str) -> list[dict]:
             f"is {type(answered[unreadable[0]]).__name__} and not an item, so the "
             f"{len(answered)} recorded blocker(s) could not be read."
         )
+    entries = [entry for entry in answered if isinstance(entry, dict)]
     # ⛔ And an entry § 5 could not apply a bar to is refused rather than shaped:
     # the state, because an empty string there is a blocker reported as neither
     # open nor closed; the identifier, for § 5's own reason; and the reason,
@@ -200,26 +202,22 @@ def blockers_of(answered, path: str) -> list[dict]:
     # points -- a partial list is the shape that reads as a clean answer.
     unusable = [
         (index, field)
-        for index, entry in enumerate(answered)
+        for index, entry in enumerate(entries)
         for field, readable in (
             # ⚠️ Positive, because this host numbers from one: `0` and a negative
             # name no item, so either is a reading that does not say which
             # blocker is which just as a missing one is.
-            ("number", isinstance(entry.get("number"), int)
-             and not isinstance(entry.get("number"), bool)
-             and entry.get("number") > 0),
+            ("number", _numbered(entry.get("number"))),
             # ⛔ A word, and not merely a string: the empty one is what the arm's
             # own reason names -- a blocker reported as neither open nor closed --
             # and the first form of this admitted it, which made that reason a
             # claim about a refusal nothing performed.
-            ("state", isinstance(entry.get("state"), str)
-             and bool(entry.get("state").strip())),
+            ("state", _worded(entry.get("state"))),
             # ⚠️ Absent is readable and is the open case; what is refused is a
             # value of another shape, which the shaping below would lower into
             # the same `None` an absent one becomes.
             ("state_reason", entry.get("state_reason") is None
-             or (isinstance(entry.get("state_reason"), str)
-                 and bool(entry.get("state_reason").strip()))),
+             or _worded(entry.get("state_reason"))),
         )
         if not readable
     ]
@@ -228,7 +226,7 @@ def blockers_of(answered, path: str) -> list[dict]:
         # ⚠️ The value and not its type, the type having been what made a
         # readable-looking entry unreadable -- bounded, because it is a host's
         # answer and an operator's message is not the place for an unbounded one.
-        shown = repr(answered[index].get(field))
+        shown = repr(entries[index].get(field))
         if len(shown) > 80:
             # ⚠️ Cut at a whole escape, never inside one: a half-written `\x`
             # reads as an escape rather than as the mark that something was cut.
@@ -252,4 +250,14 @@ def blockers_of(answered, path: str) -> list[dict]:
             f"{shown}, so § 5 could not be applied to that blocker. An unreadable "
             "entry is not the same as an item with no recorded blocker."
         )
-    return [blocker(entry) for entry in answered]
+    return [blocker(entry) for entry in entries]
+
+
+def _numbered(value: Value) -> bool:
+    """A field holding an `int` above zero, which a `bool` is not."""
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _worded(value: Value) -> bool:
+    """A field holding a string with something in it besides space."""
+    return isinstance(value, str) and bool(value.strip())

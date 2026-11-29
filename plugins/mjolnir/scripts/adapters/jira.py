@@ -98,6 +98,7 @@ from __future__ import annotations
 import argparse
 import base64
 import datetime
+import http.client
 import zoneinfo
 import json
 import os
@@ -107,6 +108,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from typing import Mapping, Sequence, TypedDict
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `adapters.jira`, so the contract beside it is not otherwise on the path, and
@@ -117,10 +119,12 @@ if _SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import port  # noqa: E402
+from config import Block, Value, as_block, as_blocks, as_list, as_value  # noqa: E402
 from adapters._policy import forbidden  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
 from adapters import _comments  # noqa: E402
-from port import AbsentForShape, ConfigError, HostUnavailable  # noqa: E402
+from config import ConfigError  # noqa: E402
+from port import AbsentForShape, HostUnavailable  # noqa: E402
 
 KIND = "jira"
 
@@ -331,7 +335,18 @@ OUTWARD_READS = "blocks"
 #
 # ⛔ Never resolved here and never from the working directory, for § 3's reason:
 # a process serving more than one project must address each one's own site.
-_bound = None
+_bound: config.Config | None = None
+
+
+class _SiteFacts(TypedDict):
+    """What one site answers about its own shape: its fields three ways, and who we are."""
+
+    site: str
+    fields: dict[str, list[Block]]
+    ids: dict[str, Block]
+    clauses: dict[str, list[Block]]
+    me: Block
+
 
 # What the site itself answers about its own shape, keyed by the site address.
 # Keyed rather than process-wide, for the reason the modules beside this one
@@ -339,10 +354,10 @@ _bound = None
 # and the account this credential is are both per site and neither changes within
 # a run, so each is read once; a **field** added seconds ago is the one thing
 # that would be missed, and a name that does not resolve re-reads before refusing.
-_sites: dict[str, dict] = {}
+_sites: dict[str, _SiteFacts] = {}
 
 
-def bind(configuration) -> None:
+def bind(configuration: config.Config) -> None:
     """Take the configuration for the operation about to run.
 
     `Port.invoke` calls this before every operation, so it is per call rather
@@ -352,7 +367,7 @@ def bind(configuration) -> None:
     _bound = configuration
 
 
-def _configuration():
+def _configuration() -> config.Config:
     if _bound is None:
         raise ConfigError(
             "tracker.adapters.jira",
@@ -462,7 +477,7 @@ def _under(path: str) -> str:
     return path if path.startswith(ADDRESSED_WHOLE) else f"{API}{path}"
 
 
-def _shown(method: str, path: str, params: dict | None = None) -> str:
+def _shown(method: str, path: str, params: Mapping[str, object] | None = None) -> str:
     """One call, as a person could re-run it, carrying no credential.
 
     ⛔ Every failure below quotes the call, and on this tracker the pair travels
@@ -478,8 +493,8 @@ def _shown(method: str, path: str, params: dict | None = None) -> str:
 def _urlopen_request(
     method: str,
     path: str,
-    params: dict | None = None,
-    body: dict | None = None,
+    params: Mapping[str, object] | None = None,
+    body: Mapping[str, object] | None = None,
     *,
     where: str = "",
     auth: str = "",
@@ -508,8 +523,11 @@ def _urlopen_request(
     if data is not None:
         request.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
-            return answer.status, answer.read().decode("utf-8", "replace")
+        answer: object = urllib.request.urlopen(request, timeout=TIMEOUT)
+        if isinstance(answer, http.client.HTTPResponse):
+            with answer:
+                return answer.status, answer.read().decode("utf-8", "replace")
+        return UNREACHED, f"answered with {type(answer).__name__}, not an HTTP response"
     except urllib.error.HTTPError as error:
         # The host answered, and its answer is the status. The body is read
         # because this tracker explains a refusal in it -- which field was
@@ -529,7 +547,13 @@ def _urlopen_request(
 TRANSPORT = _urlopen_request
 
 
-def _call(method: str, path: str, *, params: dict | None = None, body: dict | None = None):
+def _call(
+    method: str,
+    path: str,
+    *,
+    params: Mapping[str, object] | None = None,
+    body: Mapping[str, object] | None = None,
+) -> Value:
     """One host call whose answer is a body, with every other outcome a failure.
 
     ⛔ `port.HostUnavailable` rather than a class of this module's: the port
@@ -579,19 +603,20 @@ def _call(method: str, path: str, *, params: dict | None = None, body: dict | No
         # belongs.
         return None
     try:
-        return json.loads(text)
+        loaded: object = json.loads(text)
     except ValueError as error:
         raise HostUnavailable(
             f"`{shown}` answered something that is not JSON ({error}), so the "
             "answer could not be read at all -- which is not the same as its "
             "being empty."
         ) from None
+    return as_value(loaded)
 
 
 # --- the site's own vocabulary, read once per address ------------------------
 
 
-def _site_payload(site: str) -> dict:
+def _site_payload(site: str) -> _SiteFacts:
     """What a name is resolved against: the field catalogue, and who we are.
 
     ⛔ Two reads rather than a guess at either. Every custom field's id is
@@ -604,17 +629,17 @@ def _site_payload(site: str) -> dict:
     screens. That is the host's to refuse at the write, and it refuses it by
     name; resolving the id is all this can establish.
     """
-    fields = _call("GET", "/field") or []
-    by_name: dict[str, list[dict]] = {}
-    by_id: dict[str, dict] = {}
-    by_clause: dict[str, list[dict]] = {}
+    fields = as_blocks(_call("GET", "/field"))
+    by_name: dict[str, list[Block]] = {}
+    by_id: dict[str, Block] = {}
+    by_clause: dict[str, list[Block]] = {}
     for field in fields:
         name = field.get("name")
         if name is not None:
             by_name.setdefault(str(name), []).append(field)
         if field.get("id") is not None:
             by_id[str(field["id"])] = field
-        for clause in field.get("clauseNames") or []:
+        for clause in as_list(field.get("clauseNames")):
             if clause:
                 by_clause.setdefault(str(clause), []).append(field)
     return {
@@ -622,18 +647,18 @@ def _site_payload(site: str) -> dict:
         "fields": by_name,
         "ids": by_id,
         "clauses": by_clause,
-        "me": _call("GET", "/myself") or {},
+        "me": as_block(_call("GET", "/myself")),
     }
 
 
-def _site_facts(*, again: bool = False) -> dict:
+def _site_facts(*, again: bool = False) -> _SiteFacts:
     site = _site()
     if again or site not in _sites:
         _sites[site] = _site_payload(site)
     return _sites[site]
 
 
-def _field_named(name: str, *, key: str, again: bool = False) -> dict:
+def _field_named(name: str, *, key: str, again: bool = False) -> Block:
     """The one field a name resolves to, or a refusal naming the key.
 
     ⛔ **A display name or the field's own id**, whichever the configuration
@@ -654,11 +679,11 @@ def _field_named(name: str, *, key: str, again: bool = False) -> dict:
     """
     facts = _site_facts(again=again)
     found = list(facts["fields"].get(str(name), []))
-    by_id = (facts.get("ids") or {}).get(str(name))
+    by_id = facts["ids"].get(str(name))
     if by_id is not None and all(one.get("id") != by_id.get("id") for one in found):
         found.append(by_id)
     if not found:
-        for one in (facts.get("clauses") or {}).get(str(name), []):
+        for one in facts["clauses"].get(str(name), []):
             if all(held.get("id") != one.get("id") for held in found):
                 found.append(one)
     if not found and not again:
@@ -694,7 +719,7 @@ def _field_named(name: str, *, key: str, again: bool = False) -> dict:
 def policy_classes() -> list[str]:
     """What the bound configuration bars from reaching an item, in its own words."""
     stated = _configuration().get("tracker.policy.forbid_on_item") or []
-    return [str(name) for name in stated]
+    return [str(name) for name in as_list(stated)]
 
 
 def _branch_prefixes() -> list[str]:
@@ -770,17 +795,26 @@ SAID_IN_ATTRIBUTES = {
 }
 
 
-def _paragraph(text: str) -> dict:
+def _paragraph(text: str) -> Block:
     return {"type": "paragraph", "content": [{"type": "text", "text": text}]} if text else {
         "type": "paragraph"
     }
 
 
-def _list_item(text: str) -> dict:
+def _list_item(text: str) -> Block:
     return {"type": "listItem", "content": [_paragraph(text)]}
 
 
-def as_document(text: str) -> dict:
+def _int(value: Value) -> int:
+    """`int(value)` for a value read out of an answer, refusing what `int` refuses."""
+    if isinstance(value, (int, float, str)):
+        return int(value)
+    raise TypeError(
+        f"int() argument must be a string or a real number, not '{type(value).__name__}'"
+    )
+
+
+def as_document(text: str) -> Block:
     """A body, as the document this tracker's interface takes.
 
     ⚠️ Blank-line separated blocks, each read as the one shape its first line
@@ -788,7 +822,7 @@ def as_document(text: str) -> dict:
     arrives as the text it was written as, which is **lossy and visible** rather
     than lossy and silent -- a reader sees the markdown they wrote.
     """
-    content: list[dict] = []
+    content: list[Value] = []
     lines = (text or "").splitlines()
     index = 0
     while index < len(lines):
@@ -801,7 +835,7 @@ def as_document(text: str) -> dict:
                 held.append(lines[index])
                 index += 1
             index += 1  # the closing fence, or the end of the text
-            node = {"type": "codeBlock", "content": [
+            node: Block = {"type": "codeBlock", "content": [
                 {"type": "text", "text": "\n".join(held)}
             ]} if held else {"type": "codeBlock"}
             if fence.group("language"):
@@ -821,7 +855,7 @@ def as_document(text: str) -> dict:
             match = pattern.match(line)
             if not match:
                 continue
-            items = []
+            items: list[Value] = []
             while index < len(lines):
                 nested = pattern.match(lines[index])
                 if not nested:
@@ -846,7 +880,7 @@ def as_document(text: str) -> dict:
     return {"type": "doc", "version": 1, "content": content}
 
 
-def as_text(node) -> str:
+def as_text(node: Value) -> str:
     """A document, back as the body it was written as.
 
     ⛔ The inverse of `as_document` over `RENDERED` and nothing more. A node this
@@ -860,27 +894,28 @@ def as_text(node) -> str:
     if not isinstance(node, dict):
         return ""
     kind = node.get("type")
-    children = node.get("content") or []
+    children = as_list(node.get("content"))
     if kind == "text":
         return str(node.get("text") or "")
     if kind == "hardBreak":
         return "\n"
     if not children and isinstance(kind, str) and kind in SAID_IN_ATTRIBUTES:
-        attributes = node.get("attrs") or {}
+        attributes = as_block(node.get("attrs"))
         said = (attributes.get(name) for name in SAID_IN_ATTRIBUTES[kind])
         return next((str(value) for value in said if value), "")
     if kind == "heading":
-        level = int((node.get("attrs") or {}).get("level") or 1)
+        level = _int(as_block(node.get("attrs")).get("level") or 1)
         return "#" * level + " " + "".join(as_text(child) for child in children)
     if kind == "codeBlock":
-        language = str((node.get("attrs") or {}).get("language") or "")
+        language = str(as_block(node.get("attrs")).get("language") or "")
         body = "".join(as_text(child) for child in children)
         return f"```{language}\n{body}\n```"
     if kind in ("bulletList", "orderedList"):
         marker = "- " if kind == "bulletList" else None
         rendered = []
         for position, child in enumerate(children, start=1):
-            text = "".join(as_text(grandchild) for grandchild in child.get("content") or [])
+            grandchildren = as_list(as_block(child).get("content"))
+            text = "".join(as_text(grandchild) for grandchild in grandchildren)
             rendered.append((marker or f"{position}. ") + text)
         return "\n".join(rendered)
     if kind == "listItem":
@@ -921,7 +956,7 @@ def _held_to_project(key: str, *, operation: str = "read_item") -> tuple[str, st
             "an endpoint other than the one the call means.",
         )
     project = _project_key()
-    if found.group("project") != project:
+    if str(found.group("project")) != project:
         raise ConfigError(
             "tracker.project_key",
             f"states `{project}` and the key `{key}` belongs to "
@@ -949,7 +984,7 @@ def _addressed(key: str, *, operation: str = "read_item") -> str:
     return f"{project}-{number}"
 
 
-def _links_of(issue: dict) -> dict:
+def _links_of(issue: Block) -> Block:
     """What this item is blocked by, what it blocks, and what else it relates to.
 
     ⛔ **The sense is read from which side the entry carries, never from the type's
@@ -960,13 +995,15 @@ def _links_of(issue: dict) -> dict:
     other way. ⚠️ Getting this backwards reports a blocker as a thing blocked,
     and a readiness gate then starts an item whose dependency has not landed.
     """
-    blocked_by, blocks, other = [], [], []
-    for link in issue.get("fields", {}).get("issuelinks") or []:
-        kind = (link.get("type") or {}).get("name")
+    blocked_by: list[Value] = []
+    blocks: list[Value] = []
+    other: list[Value] = []
+    for link in as_blocks(as_block(issue.get("fields", {})).get("issuelinks")):
+        kind = as_block(link.get("type")).get("name")
         inward, outward = link.get("inwardIssue"), link.get("outwardIssue")
-        side = inward or outward or {}
-        status = ((side.get("fields") or {}).get("status") or {})
-        entry = {
+        side = as_block(inward or outward or {})
+        status = as_block(as_block(side.get("fields")).get("status"))
+        entry: Block = {
             "key": side.get("key"),
             "type": kind,
             "status": status.get("name"),
@@ -975,7 +1012,7 @@ def _links_of(issue: dict) -> dict:
             # tracker's three-way behind it. A readiness check needs the half
             # every project on this tracker shares, and a role advancing a state
             # needs the word -- so neither is derived from the other here.
-            "state": (status.get("statusCategory") or {}).get("key"),
+            "state": as_block(status.get("statusCategory")).get("key"),
             # ⚠️ Carried because a role reporting a blocker would otherwise need a
             # second call per entry to name it, which the code-host entries do not
             # — the link payload already holds the summary, and the address is
@@ -984,7 +1021,7 @@ def _links_of(issue: dict) -> dict:
             # by the rule the shared code-host grammar states for a repository
             # address: a guess at a segment is a link a role prints and a person
             # clicks, while `None` says the answer did not state one.
-            "title": (side.get("fields") or {}).get("summary"),
+            "title": as_block(side.get("fields")).get("summary"),
             "url": f"{_site()}/browse/{side['key']}" if side.get("key") else None,
         }
         if kind == BLOCKS and inward:
@@ -997,15 +1034,15 @@ def _links_of(issue: dict) -> dict:
             # is the tracker's wording, and two types may share one.
             entry["side"] = "inward" if inward else "outward"
             entry["reads"] = (
-                f"this item {(link.get('type') or {}).get('inward')} it"
+                f"this item {as_block(link.get('type')).get('inward')} it"
                 if inward
-                else f"this item {(link.get('type') or {}).get('outward')} it"
+                else f"this item {as_block(link.get('type')).get('outward')} it"
             )
             other.append(entry)
     return {"blocked_by": blocked_by, "blocks": blocks, "links": other}
 
 
-def _shaped(issue: dict, *, named: dict | None = None) -> dict:
+def _shaped(issue: Block, *, named: Block | None = None) -> Block:
     """One item, in the shape a role carries onward.
 
     ⚠️ `status` is the project's own vocabulary (§ 4.2) and `state` is the
@@ -1018,33 +1055,33 @@ def _shaped(issue: dict, *, named: dict | None = None) -> dict:
     which is § 3's rule about an absent capability applied to a field of an
     answer: an unread description is never an item with no description.
     """
-    fields = issue.get("fields") or {}
-    status = fields.get("status") or {}
-    shaped = {
+    fields = as_block(issue.get("fields"))
+    status = as_block(fields.get("status"))
+    shaped: Block = {
         "key": issue.get("key"),
         "id": issue.get("id"),
         "title": fields.get("summary"),
         "status": status.get("name"),
-        "state": (status.get("statusCategory") or {}).get("key"),
-        "type": (fields.get("issuetype") or {}).get("name"),
-        "priority": (fields.get("priority") or {}).get("name"),
-        "labels": list(fields.get("labels") or []),
+        "state": as_block(status.get("statusCategory")).get("key"),
+        "type": as_block(fields.get("issuetype")).get("name"),
+        "priority": as_block(fields.get("priority")).get("name"),
+        "labels": list(as_list(fields.get("labels"))),
         "url": f"{_site()}/browse/{issue.get('key')}",
     }
     if "description" in fields:
         shaped["body"] = as_text(fields.get("description"))
     if "assignee" in fields:
-        who = fields.get("assignee") or None
+        who = as_block(fields.get("assignee"))
         shaped["assignees"] = (
             [{"id": who.get("accountId"), "name": who.get("displayName")}] if who else []
         )
     if "timetracking" in fields:
-        shaped["estimate"] = (fields.get("timetracking") or {}).get("originalEstimate")
+        shaped["estimate"] = as_block(fields.get("timetracking")).get("originalEstimate")
     if "duedate" in fields:
         shaped["due"] = fields.get("duedate")
     if "fixVersions" in fields:
         shaped["versions"] = [
-            version.get("name") for version in fields.get("fixVersions") or []
+            as_block(version).get("name") for version in as_list(fields.get("fixVersions"))
         ]
     if "issuelinks" in fields:
         shaped.update(_links_of(issue))
@@ -1053,22 +1090,22 @@ def _shaped(issue: dict, *, named: dict | None = None) -> dict:
     return shaped
 
 
-def _named_values(issue: dict, names: list[str]) -> dict:
+def _named_values(issue: Block, names: list[str]) -> Block:
     """The named fields a caller asked for, keyed by the name it asked with.
 
     ⛔ Keyed by **name** and never by the site's own id. A readiness predicate
     states a field by name (§ 5), the id is site-specific, and an answer keyed on
     the id would make the predicate's own statement unreadable against it.
     """
-    fields = issue.get("fields") or {}
-    found = {}
+    fields = as_block(issue.get("fields"))
+    found: Block = {}
     for name in names:
         field = _field_named(name, key="tracker.operations.read_item")
-        found[name] = fields.get(field["id"])
+        found[name] = fields.get(str(field["id"]))
     return found
 
 
-def read_item(key: str, *, fields: list[str] | None = None) -> dict:
+def read_item(key: str, *, fields: list[str] | None = None) -> Block:
     """The item's own facts, in one call.
 
     ⛔ **The project guard runs first**, before anything is read: this is the
@@ -1085,7 +1122,7 @@ def read_item(key: str, *, fields: list[str] | None = None) -> dict:
     named = None
     if fields:
         ids = [
-            _field_named(name, key="tracker.operations.read_item")["id"]
+            str(_field_named(name, key="tracker.operations.read_item")["id"])
             for name in fields
         ]
         asked = asked + "," + ",".join(ids)
@@ -1101,7 +1138,7 @@ def read_item(key: str, *, fields: list[str] | None = None) -> dict:
     return _shaped(issue, named=named)
 
 
-def item_number(item: dict | str) -> str:
+def item_number(item: Block | str) -> str:
     """The identifier the branch name and the pull request carry.
 
     ⚠️ Makes **no host call**, so a string is returned as given -- held to the
@@ -1132,7 +1169,7 @@ def item_number(item: dict | str) -> str:
 # --- searching ---------------------------------------------------------------
 
 
-def _quoted(value: str, *, what: str) -> str:
+def _quoted(value: object, *, what: str) -> str:
     """One value, as a JQL operand. ⛔ Refused rather than escaped.
 
     A quote or a backslash ends the operand and turns the rest of the value into
@@ -1157,9 +1194,9 @@ def as_query(
     project: str,
     terms: str | None,
     labels: list[str] | None,
-    fields: dict | None,
+    fields: Mapping[str, object] | None,
     *,
-    texts: list[str] | tuple = ("summary",),
+    texts: Sequence[str] = ("summary",),
 ) -> str:
     """The query one search sends, bounded by the project.
 
@@ -1191,9 +1228,9 @@ def search_items(
     terms: str | None = None,
     *,
     labels: list[str] | None = None,
-    fields: dict | None = None,
+    fields: Block | None = None,
     limit: int = 100,
-) -> dict:
+) -> Block:
     """The items a query matches, across every state the tracker holds.
 
     **Terms, or a field's value with no terms at all, or both** -- which on this
@@ -1227,7 +1264,7 @@ def search_items(
     yet from a live site.
     """
     admitted = coverage.stated_fields(_configuration())
-    asked: dict = {}
+    asked: Block = {}
     for name, value in (fields or {}).items():
         if name in QUERYABLE:
             asked[name] = value
@@ -1245,14 +1282,17 @@ def search_items(
         _project_key(), terms, labels, asked or None,
         texts=[TEXT_CLAUSES[text] for text in searched],
     )
-    found: list[dict] = []
-    token, pages, cut = None, 0, False
+    found: list[Value] = []
+    token: Value = None
+    pages, cut = 0, False
     while True:
-        params = {"jql": jql, "maxResults": min(PAGE, limit), "fields": READ_FIELDS}
+        params: dict[str, object] = {
+            "jql": jql, "maxResults": min(PAGE, limit), "fields": READ_FIELDS,
+        }
         if token:
             params["nextPageToken"] = token
-        answer = _call("GET", "/search/jql", params=params) or {}
-        found += [_shaped(issue) for issue in answer.get("issues") or []]
+        answer = as_block(_call("GET", "/search/jql", params=params))
+        found += [_shaped(issue) for issue in as_blocks(answer.get("issues"))]
         pages += 1
         token = answer.get("nextPageToken")
         if answer.get("isLast") or not token or len(found) >= limit:
@@ -1260,7 +1300,7 @@ def search_items(
         if pages >= PAGES_AT_MOST:
             cut = True
             break
-    return coverage.reported({
+    result: Block = {
         "jql": jql,
         "terms": terms or "",
         "labels": list(labels or []),
@@ -1271,7 +1311,8 @@ def search_items(
         # bound, and this module's ceiling on how far it follows the cursor.
         "at_limit": len(found) >= limit or cut,
         "items": found[:limit],
-    }, searched, missed)
+    }
+    return coverage.reported(result, searched, missed)
 
 
 def _clause_for(name: str, *, key: str = coverage.FIELDS_KEY) -> str:
@@ -1289,7 +1330,7 @@ def _clause_for(name: str, *, key: str = coverage.FIELDS_KEY) -> str:
     found = _field_named(name, key=key)
     if found.get("searchable") is False:
         raise coverage.unqueryable(name, "this site marks it unsearchable.", key=key)
-    clauses = [str(clause) for clause in found.get("clauseNames") or [] if clause]
+    clauses = [str(clause) for clause in as_list(found.get("clauseNames")) if clause]
     if not clauses:
         raise coverage.unqueryable(
             name, "this site states no clause a query names it by.", key=key
@@ -1301,7 +1342,7 @@ def _clause_for(name: str, *, key: str = coverage.FIELDS_KEY) -> str:
 # --- writing -----------------------------------------------------------------
 
 
-def _held_labels(labels: list[str]) -> list[str]:
+def _held_labels(labels: Sequence[Value]) -> list[str]:
     """Labels, held to what this tracker's own field accepts. ⛔ Before the write.
 
     A label here is one word. The host rejects a value carrying whitespace and
@@ -1333,7 +1374,7 @@ def _held_labels(labels: list[str]) -> list[str]:
     return held
 
 
-def _as_list(value, *, guard: str) -> list:
+def _as_list(value: Value | list[str], *, guard: str) -> list[Value]:
     """Several values, however the caller could hand them over.
 
     The port's command line passes every value as text, so a list arrives there
@@ -1341,10 +1382,12 @@ def _as_list(value, *, guard: str) -> list:
     separator is a character a component's own name may carry.
     """
     if isinstance(value, (list, tuple)):
-        return list(value)
+        members: list[Value] = []
+        members.extend(value)
+        return members
     if isinstance(value, str) and value.strip().startswith("["):
         try:
-            return json.loads(value)
+            loaded: object = json.loads(value)
         except json.JSONDecodeError:
             raise ConfigError(
                 guard,
@@ -1352,12 +1395,13 @@ def _as_list(value, *, guard: str) -> list:
                 "written in its JSON form; a single value is written bare, and one "
                 "whose own name opens with a bracket goes inside a list.",
             ) from None
+        return as_list(as_value(loaded))
     return [value]
 
 
-def _shaped_list(found: dict, value, *, guard: str, named: str, where: str) -> list:
+def _shaped_list(found: Block, value: Value, *, guard: str, named: str, where: str) -> list[Value]:
     """Every member of a list field, by the element type the site states."""
-    element = (found.get("schema") or {}).get("items")
+    element = as_block(found.get("schema")).get("items")
     shape = ELEMENTS.get(str(element))
     if shape is None:
         raise ConfigError(
@@ -1376,17 +1420,17 @@ def _shaped_list(found: dict, value, *, guard: str, named: str, where: str) -> l
             )
     if shape == TEXT:
         for member in members:
-            _hold_to_policy(where, **{named: member})
+            _hold_to_policy(where, **{named: str(member)})
         return members
     return [{IDENTIFIED_BY[shape]: member} for member in members]
 
 
-def _is_sprint(found: dict) -> bool:
+def _is_sprint(found: Block) -> bool:
     """Whether a resolved field is the tracker's own sprint field, by its type."""
-    return (found.get("schema") or {}).get("custom") == SPRINT_TYPE
+    return as_block(found.get("schema")).get("custom") == SPRINT_TYPE
 
 
-def _sprint_id(value, *, guard: str) -> int:
+def _sprint_id(value: Value, *, guard: str) -> int:
     """A sprint, as the one value its field takes on a write: the sprint's id.
 
     ⛔ **The id and never the name.** The host takes the number alone, and a name
@@ -1416,13 +1460,13 @@ def _sprint_id(value, *, guard: str) -> int:
     return number
 
 
-def _sprints_short(wanted: dict, item: dict) -> str:
+def _sprints_short(wanted: Mapping[str, Value], item: Block) -> str:
     """Which sprint ids did not read back, in words; empty for none.
 
     ⛔ Read by the id the write sent, since the host answers each sprint as a
     structure carrying it and the name beside it.
     """
-    held = item.get("fields") or {}
+    held = as_block(item.get("fields"))
     short = []
     for name, number in wanted.items():
         answered = held.get(name)
@@ -1434,22 +1478,22 @@ def _sprints_short(wanted: dict, item: dict) -> str:
     return ", ".join(short)
 
 
-def _shaped_value(found: dict, value, *, guard: str, named: str, where: str):
+def _shaped_value(found: Block, value: Value, *, guard: str, named: str, where: str) -> Value:
     """One value, in the shape the resolved field's own type takes."""
-    if found["id"] in OWNED_ELSEWHERE:
+    if str(found["id"]) in OWNED_ELSEWHERE:
         raise ConfigError(
             guard,
             f"resolves to `{found['id']}`, which is written by "
-            f"`{OWNED_ELSEWHERE[found['id']]}` here and not by this operation. A "
+            f"`{OWNED_ELSEWHERE[str(found['id'])]}` here and not by this operation. A "
             "facet pointing at it is pointing at a value this procedure writes "
             "through a different question.",
         )
-    schema = (found.get("schema") or {}).get("type")
+    schema = as_block(found.get("schema")).get("type")
     if _is_sprint(found):
         return _sprint_id(value, guard=guard)
     if schema == LIST:
         return _shaped_list(found, value, guard=guard, named=named, where=where)
-    shape = RICH if found["id"] in RICH_FIELDS else SHAPES.get(str(schema))
+    shape = RICH if str(found["id"]) in RICH_FIELDS else SHAPES.get(str(schema))
     if shape is None:
         raise ConfigError(
             guard,
@@ -1474,7 +1518,7 @@ def _shaped_value(found: dict, value, *, guard: str, named: str, where: str):
                 "the same one, so there is nothing to convert and nothing to "
                 "invent.",
             )
-        shaped = str(value)
+        shaped: Value = str(value)
     elif shape == NUMBER:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ConfigError(
@@ -1514,19 +1558,19 @@ def _shaped_value(found: dict, value, *, guard: str, named: str, where: str):
     return shaped
 
 
-def _not_landed(wanted: dict, item: dict) -> str:
+def _not_landed(wanted: Mapping[str, Value], item: Block) -> str:
     """Which members of which list did not read back, in words; empty for none.
 
     ⚠️ Compared without case, because this host matches a name that way and
     answers with its own spelling.
     """
-    held = item.get("fields") or {}
+    held = as_block(item.get("fields"))
     short = []
     for name, shaped in wanted.items():
         if not isinstance(shaped, list):
             continue
-        back = set()
-        for one in held.get(name) or []:
+        back: set[str] = set()
+        for one in as_list(held.get(name)):
             if isinstance(one, dict):
                 back.update(
                     str(one[part]).casefold()
@@ -1541,7 +1585,7 @@ def _not_landed(wanted: dict, item: dict) -> str:
     return ", ".join(short)
 
 
-def _create_fields(stated) -> dict:
+def _create_fields(stated: Value) -> dict[str, tuple[str, Value]]:
     """What a filing sends beside its own parts: `{name: (id, shaped)}` (§ 3).
 
     ⛔ Every refusal here is before the create, so a filing the site would refuse
@@ -1551,7 +1595,8 @@ def _create_fields(stated) -> dict:
     """
     if isinstance(stated, str):
         try:
-            stated = json.loads(stated)
+            loaded: object = json.loads(stated)
+            stated = as_value(loaded)
         except json.JSONDecodeError:
             stated = None
         if not isinstance(stated, dict):
@@ -1559,10 +1604,11 @@ def _create_fields(stated) -> dict:
                 "tracker.operations.create_item",
                 "was handed fields as text that is not a mapping in its JSON form.",
             )
-    wanted = {}
-    for entry in _configuration().get("tracker.create_fields") or []:
-        wanted[str(entry["field"])] = ("tracker.create_fields", entry.get("value"))
-    for name, value in (stated or {}).items():
+    wanted: dict[str, tuple[str, Value]] = {}
+    for entry in as_list(_configuration().get("tracker.create_fields") or []):
+        held = as_block(entry)
+        wanted[str(held["field"])] = ("tracker.create_fields", held.get("value"))
+    for name, value in as_block(stated or {}).items():
         wanted[str(name)] = (f"tracker.fields.{name}", value)
     unsupplied = [name for name, (_, value) in wanted.items() if value is None]
     if unsupplied:
@@ -1572,10 +1618,10 @@ def _create_fields(stated) -> dict:
             "filing and states no value, and this filing states none either. The "
             "create is not sent.",
         )
-    shaped = {}
+    shaped: dict[str, tuple[str, Value]] = {}
     for name, (guard, value) in wanted.items():
         found = _field_named(name, key=guard)
-        if found["id"] in FILED_ALREADY:
+        if str(found["id"]) in FILED_ALREADY:
             raise ConfigError(
                 guard,
                 f"names `{name}`, which resolves to `{found['id']}` -- a part the "
@@ -1583,7 +1629,7 @@ def _create_fields(stated) -> dict:
                 "configuration's address.",
             )
         shaped[name] = (
-            found["id"],
+            str(found["id"]),
             _shaped_value(found, value, guard=guard, named=name, where="create_item"),
         )
     return shaped
@@ -1594,8 +1640,8 @@ def create_item(
     body: str,
     labels: list[str] | None = None,
     type: str | None = None,
-    fields: dict | None = None,
-) -> dict:
+    fields: Block | str | None = None,
+) -> Block:
     """A new item, from the body the filing role wrote.
 
     ⛔ **A type is required here, and this is the one place this tracker forces a
@@ -1628,7 +1674,7 @@ def create_item(
         _as_list(labels, guard="tracker.operations.create_item") if labels else []
     )
     extra = _create_fields(fields)
-    sent = {
+    sent: dict[str, object] = {
         "project": {"key": _project_key()},
         "issuetype": {"name": str(type)},
         "summary": title,
@@ -1637,13 +1683,14 @@ def create_item(
     if wanted:
         sent["labels"] = wanted
     sent.update(dict(extra.values()))
-    created = _call("POST", "/issue", body={"fields": sent}) or {}
+    created = as_block(_call("POST", "/issue", body={"fields": sent}) or {})
     key = item_number(created)
     item = read_item(key, fields=list(extra) or None)
-    missing = set(wanted) - set(item["labels"])
+    landed = as_list(item["labels"])
+    missing = set(wanted) - set(map(str, landed))
     if missing:
         raise HostUnavailable(
-            f"item {key} was created and came back carrying {len(item['labels'])} "
+            f"item {key} was created and came back carrying {len(landed)} "
             f"of the {len(wanted)} label(s) asked for -- "
             f"{', '.join(sorted(missing))} did not land. The item exists, so this "
             "is reported rather than retried: a second create would file the work "
@@ -1669,7 +1716,7 @@ def create_item(
     return item
 
 
-def transitions(key: str, *, with_fields: bool = False) -> list[dict]:
+def transitions(key: str, *, with_fields: bool = False) -> list[Block]:
     """Every move this item can make right now, with the status each leads to.
 
     ⚠️ Right **now**, for this account: what is on offer depends on the item's
@@ -1682,28 +1729,28 @@ def transitions(key: str, *, with_fields: bool = False) -> list[dict]:
     project stating none makes exactly the call it made before that key existed.
     """
     params = {"expand": "transitions.fields"} if with_fields else None
-    answer = _call(
+    answer = as_block(_call(
         "GET",
         f"/issue/{_addressed(key, operation='transitions')}/transitions",
         params=params,
-    ) or {}
-    return list(answer.get("transitions") or [])
+    ))
+    return as_blocks(answer.get("transitions"))
 
 
 # § 3's statement of the fields a move to a status carries.
 MOVE_FIELDS = "tracker.transitions.fields"
 
 
-def _move_fields(status: str) -> list[tuple[str, object]]:
+def _move_fields(status: str) -> list[tuple[str, Value]]:
     """The fields and values this project states for a move to one status (§ 3)."""
     return [
         (str(entry["field"]), entry.get("value"))
-        for entry in _configuration().get(MOVE_FIELDS) or []
+        for entry in as_list(_configuration().get(MOVE_FIELDS) or [])
         if isinstance(entry, dict) and str(entry.get("status")) == str(status)
     ]
 
 
-def _outside_allowed(offered: dict, shaped) -> str | None:
+def _outside_allowed(offered: Value, shaped: Value) -> str | None:
     """The values a move takes in one field where `shaped` is not among them.
 
     ⚠️ Only where the move lists the values it takes and the value is a named
@@ -1724,14 +1771,14 @@ def _outside_allowed(offered: dict, shaped) -> str | None:
     return ", ".join(named) or "nothing at all"
 
 
-def _move_body(status: str, move: dict, wanted: list, key: str) -> dict:
+def _move_body(status: str, move: Block, wanted: list[tuple[str, Value]], key: str) -> Block:
     """`{id: shaped}` for each stated field, every refusal made before the move."""
-    offered = move.get("fields") if isinstance(move.get("fields"), dict) else {}
-    body = {}
+    offered = as_block(move.get("fields"))
+    body: Block = {}
     for name, value in wanted:
         guard = f"{MOVE_FIELDS}.{name}"
         found = _field_named(name, key=guard)
-        if found["id"] not in offered:
+        if str(found["id"]) not in offered:
             raise ConfigError(
                 MOVE_FIELDS,
                 f"states `{name}` for a move to `{status}`, and the transition "
@@ -1743,24 +1790,24 @@ def _move_body(status: str, move: dict, wanted: list, key: str) -> dict:
                 "the project says the move carries.",
             )
         shaped = _shaped_value(found, value, guard=guard, named=name, where="set_state")
-        outside = _outside_allowed(offered[found["id"]], shaped)
+        outside = _outside_allowed(offered[str(found["id"])], shaped)
         if outside is not None:
             raise ConfigError(
                 MOVE_FIELDS,
                 f"states `{value}` in `{name}` for a move to `{status}`, which that "
                 f"transition does not take. It takes: {outside}. The move is not made.",
             )
-        body[found["id"]] = shaped
+        body[str(found["id"])] = shaped
     return body
 
 
-def _not_held(wanted: dict, item: dict) -> str:
+def _not_held(wanted: Mapping[str, Value], item: Block) -> str:
     """Which stated fields did not read back as written, in words; empty for none.
 
     ⚠️ A named value is compared without case, because this host matches a name
     that way and answers with its own spelling.
     """
-    held = item.get("fields") or {}
+    held = as_block(item.get("fields"))
     short = []
     for name, shaped in wanted.items():
         back = held.get(name)
@@ -1789,7 +1836,7 @@ def _not_held(wanted: dict, item: dict) -> str:
     return ", ".join(short)
 
 
-def set_state(key: str, *, status: str) -> dict:
+def set_state(key: str, *, status: str) -> Block:
     """Move the item by the transition that leads to a status, found by name.
 
     ⚠️ `status` is the **status word the port resolved from the role it was asked
@@ -1819,7 +1866,7 @@ def set_state(key: str, *, status: str) -> dict:
     wanted = _move_fields(status)
     offered = transitions(key, with_fields=bool(wanted))
     matching = [
-        move for move in offered if ((move.get("to") or {}).get("name")) == str(status)
+        move for move in offered if (as_block(move.get("to")).get("name")) == str(status)
     ]
     if len(matching) > 1:
         raise ConfigError(
@@ -1832,9 +1879,9 @@ def set_state(key: str, *, status: str) -> dict:
     if not matching:
         reachable = sorted(
             {
-                str((move.get("to") or {}).get("name"))
+                str(as_block(move.get("to")).get("name"))
                 for move in offered
-                if (move.get("to") or {}).get("name")
+                if as_block(move.get("to")).get("name")
             }
         )
         raise ConfigError(
@@ -1849,7 +1896,7 @@ def set_state(key: str, *, status: str) -> dict:
         )
     move = matching[0]
     fields = _move_body(status, move, wanted, key)
-    body = {"transition": {"id": move.get("id")}}
+    body: dict[str, object] = {"transition": {"id": move.get("id")}}
     if fields:
         body["fields"] = fields
     # ⚠️ A transition whose screen requires a field this project states nothing
@@ -1862,7 +1909,7 @@ def set_state(key: str, *, status: str) -> dict:
     names = [name for name, _ in wanted]
     moved = read_item(key, fields=names)
     short = _not_held(
-        {name: fields[_field_named(name, key=MOVE_FIELDS)["id"]] for name in names},
+        {name: fields[str(_field_named(name, key=MOVE_FIELDS)["id"])] for name in names},
         moved,
     )
     if moved.get("status") != str(status) or short:
@@ -1876,7 +1923,7 @@ def set_state(key: str, *, status: str) -> dict:
     return moved
 
 
-def set_field(key: str, field: str, value) -> dict:
+def set_field(key: str, field: str, value: Value) -> Block:
     """A value written onto the item, where a facet states the field.
 
     The operation § 4.3's estimate, § 4.5's date and § 4.6's priority reach this
@@ -1894,7 +1941,7 @@ def set_field(key: str, field: str, value) -> dict:
     found = _field_named(field, key=guard)
     shaped = _shaped_value(found, value, guard=guard, named=field, where="set_field")
     read_item(key)
-    _call("PUT", f"/issue/{_addressed(key)}", body={"fields": {found["id"]: shaped}})
+    _call("PUT", f"/issue/{_addressed(key)}", body={"fields": {str(found["id"]): shaped}})
     sprint = _is_sprint(found)
     if not (sprint or isinstance(shaped, list)):
         return read_item(key)
@@ -1911,7 +1958,7 @@ def set_field(key: str, field: str, value) -> dict:
     return item
 
 
-def comment(key: str, body: str) -> dict:
+def comment(key: str, body: str) -> Block:
     """A note on the item -- a gate result being the measured case.
 
     Read first, so the project guard covers this too: a comment is a write, and
@@ -1920,7 +1967,9 @@ def comment(key: str, body: str) -> dict:
     """
     _hold_to_policy("comment", body=body)
     item = read_item(key)
-    posted = _call("POST", f"/issue/{_addressed(key)}/comment", body={"body": as_document(body)}) or {}
+    posted = as_block(_call(
+        "POST", f"/issue/{_addressed(key)}/comment", body={"body": as_document(body)}
+    ) or {})
     return {
         "key": item["key"],
         "url": item["url"],
@@ -1929,7 +1978,7 @@ def comment(key: str, body: str) -> dict:
     }
 
 
-def read_comments(key: str) -> dict:
+def read_comments(key: str) -> Block:
     """The item's comments, every page of them, each with its writer and time.
 
     ⛔ **Held to the host's own total, and to a total that did not move.** The
@@ -1945,14 +1994,13 @@ def read_comments(key: str) -> dict:
     """
     item = read_item(key)
     path = f"/issue/{_addressed(key)}/comment"
-    entries: list[dict] = []
-    total = None
+    entries: list[Block] = []
+    total: int | None = None
     for _ in range(PAGES_AT_MOST):
-        answer = _call("GET", path, params={
+        answer = as_block(_call("GET", path, params={
             "startAt": len(entries), "maxResults": PAGE, "orderBy": "created",
-        })
-        answer = answer if isinstance(answer, dict) else {}
-        page = _comments.listed(answer.get("comments"), path)
+        }))
+        page: list[Block] = _comments.listed(answer.get("comments"), path)
         stated = answer.get("total")
         if not isinstance(stated, int) or isinstance(stated, bool):
             raise HostUnavailable(
@@ -1984,22 +2032,30 @@ def read_comments(key: str) -> dict:
                 f"`{path}` answered comment {entry.get('id')!r} with no readable "
                 "text, so the comments went unread."
             )
-    return {"key": item["key"], "comments": [
+    comments: list[Value] = [
         _comments.comment(
             path,
             identifier=entry.get("id"),
-            author=(entry["author"].get("displayName") or entry["author"].get("accountId"))
-            if isinstance(entry.get("author"), dict) else None,
+            author=_author_of(entry),
             created=entry.get("created"),
             edited=entry.get("updated"),
             url=f"{item['url']}?focusedCommentId={entry.get('id')}" if item.get("url") else None,
             body=as_text(entry.get("body")),
         )
         for entry in entries
-    ]}
+    ]
+    return {"key": item["key"], "comments": comments}
 
 
-def set_labels(key: str, labels: list[str]) -> dict:
+def _author_of(entry: Block) -> Value:
+    """Who wrote one comment: the name the host shows, else the account id."""
+    author = entry.get("author")
+    if not isinstance(author, dict):
+        return None
+    return author.get("displayName") or author.get("accountId")
+
+
+def set_labels(key: str, labels: list[str]) -> Block:
     """Every label set in one call, so there is no partial set to report.
 
     ⛔ **Set, not add.** The host takes the whole list for this field, so an item
@@ -2010,13 +2066,13 @@ def set_labels(key: str, labels: list[str]) -> dict:
     """
     wanted = _held_labels(list(labels))
     item = read_item(key)
-    if set(item["labels"]) == set(wanted):
+    if set(map(str, as_list(item["labels"]))) == set(wanted):
         return item
     _call("PUT", f"/issue/{_addressed(key)}", body={"fields": {"labels": wanted}})
     return read_item(key)
 
 
-def assign(key: str, who: str = "@me") -> dict:
+def assign(key: str, who: str = "@me") -> Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
@@ -2034,7 +2090,7 @@ def assign(key: str, who: str = "@me") -> dict:
     """
     item = read_item(key)
     if who in ("@me", "me"):
-        account = str((_site_facts()["me"] or {}).get("accountId") or "")
+        account = str(_site_facts()["me"].get("accountId") or "")
         if not account:
             raise HostUnavailable(
                 f"`GET {API}/myself` answered with no account id, so who this "
@@ -2043,7 +2099,7 @@ def assign(key: str, who: str = "@me") -> dict:
             )
     else:
         account = str(who)
-    if [one for one in item.get("assignees") or [] if one.get("id") == account]:
+    if [one for one in as_blocks(item.get("assignees")) if one.get("id") == account]:
         # ⛔ The same answer the written path gives, read back rather than shaped
         # from what was already in hand. An operation answering two shapes
         # depending on whether it wrote would make a role's handling of the
@@ -2053,7 +2109,7 @@ def assign(key: str, who: str = "@me") -> dict:
     return read_item(key)
 
 
-def link_dependency(blocked: str, blocked_by: str) -> dict:
+def link_dependency(blocked: str, blocked_by: str) -> Block:
     """One item recorded as blocked by another, as a relation.
 
     ⛔ **The call's `inwardIssue` is the item that BLOCKS**, which is the
@@ -2096,7 +2152,7 @@ def link_dependency(blocked: str, blocked_by: str) -> dict:
     }
 
 
-def read_blockers(key: str) -> dict:
+def read_blockers(key: str) -> Block:
     """The items this one is recorded as blocked by, each with its own state.
 
     The read half of `link_dependency`, and ⛔ **it makes no call of its own**: the
@@ -2140,10 +2196,10 @@ def read_blockers(key: str) -> dict:
     # the rule the code-host paths carry for their numbers: every value from an
     # invocation arrives as text, and a key echoed back is the caller's spelling
     # rather than the tracker's.
-    return {"key": item["key"], "blockers": list(item["blocked_by"])}
+    return {"key": item["key"], "blockers": list(as_list(item["blocked_by"]))}
 
 
-def _relation(name: str) -> tuple[str, str | None]:
+def _relation(name: str) -> tuple[Value, Value]:
     """The link type and side the project maps one relation name onto (§ 3).
 
     ⛔ **A name the project does not map is refused, never defaulted**, so a
@@ -2153,7 +2209,7 @@ def _relation(name: str) -> tuple[str, str | None]:
     read as a relation would hand a readiness gate a blocker it cannot see, or a
     relation it would hold an item back on.
     """
-    mapped = (_configuration().get("tracker.relations") or {}).get(name)
+    mapped = as_block(_configuration().get("tracker.relations") or {}).get(name)
     if not isinstance(mapped, dict):
         raise ConfigError(
             f"tracker.relations.{name}",
@@ -2171,7 +2227,7 @@ def _relation(name: str) -> tuple[str, str | None]:
     return mapped["type"], mapped.get("side")
 
 
-def link_relation(item: str, other: str, relation: str) -> dict:
+def link_relation(item: str, other: str, relation: str) -> Block:
     """One item recorded as standing in a non-blocking relation to another.
 
     ⛔ **The side is what `item` reads, and the call's positions run the other
@@ -2203,7 +2259,7 @@ def link_relation(item: str, other: str, relation: str) -> dict:
     return {"item": on_item, "other": on_other, "relation": relation}
 
 
-def read_relations(key: str) -> dict:
+def read_relations(key: str) -> Block:
     """The items this one is related to, each under the project's own name.
 
     The read half of `link_relation`, and ⛔ **it makes no call of its own**, for
@@ -2229,14 +2285,17 @@ def read_relations(key: str) -> dict:
             "to could not be read. An unreadable answer is not the same as an "
             "item with no recorded relation."
         )
-    names = {}
-    for name, mapped in (_configuration().get("tracker.relations") or {}).items():
+    names: dict[tuple[Value, Value], str] = {}
+    for name, mapped in as_block(_configuration().get("tracker.relations") or {}).items():
         if isinstance(mapped, dict) and mapped.get("type") != BLOCKS:
             for side in ((mapped.get("side"),) if mapped.get("side") else ("inward", "outward")):
                 names[(mapped.get("type"), side)] = name
-    named, unnamed = [], []
-    for link in item["links"]:
-        entry = {name: link.get(name) for name in ("key", "title", "url", "status", "state")}
+    named: list[Value] = []
+    unnamed: list[Value] = []
+    for link in as_blocks(item["links"]):
+        entry: Block = {
+            name: link.get(name) for name in ("key", "title", "url", "status", "state")
+        }
         relation = names.get((link.get("type"), link.get("side")))
         if relation is None:
             unnamed.append({**entry, "reads": link.get("reads")})
@@ -2245,7 +2304,7 @@ def read_relations(key: str) -> dict:
     return {"key": item["key"], "relations": named, "unnamed": unnamed}
 
 
-def advance_on_merge(key: str) -> dict:
+def advance_on_merge(key: str) -> Block:
     """Whether something other than this credential moved the item.
 
     ⛔ **A confirmation and not an assertion**, as on the code host: the
@@ -2269,16 +2328,18 @@ def advance_on_merge(key: str) -> dict:
     needs and it is stated rather than widened.
     """
     item = read_item(key)
-    me = str((_site_facts()["me"] or {}).get("accountId") or "")
-    issue = _call("GET", f"/issue/{_addressed(key)}", params={"expand": "changelog", "fields": "status"})
-    history = ((issue or {}).get("changelog") or {}).get("histories") or []
-    moved = None
+    me = str(_site_facts()["me"].get("accountId") or "")
+    issue = _call(
+        "GET", f"/issue/{_addressed(key)}", params={"expand": "changelog", "fields": "status"}
+    )
+    history = as_blocks(as_block(as_block(issue or {}).get("changelog")).get("histories"))
+    moved: Block | None = None
     for entry in history:
-        for change in entry.get("items") or []:
+        for change in as_blocks(entry.get("items")):
             if change.get("field") == "status":
                 moved = {
                     "at": entry.get("created"),
-                    "by": (entry.get("author") or {}).get("accountId"),
+                    "by": as_block(entry.get("author")).get("accountId"),
                     "from": change.get("fromString"),
                     "to": change.get("toString"),
                 }
@@ -2291,7 +2352,7 @@ def advance_on_merge(key: str) -> dict:
         "key": item["key"],
         "status": item["status"],
         "state": item["state"],
-        "advanced": bool(moved) and moved.get("by") != me,
+        "advanced": moved is not None and bool(moved) and moved.get("by") != me,
         "moved": moved,
         "bound": "this tracker cannot see the merge, which is on the code host "
         "(§ 2); what it answers is whether the last status change was made by "
@@ -2300,7 +2361,7 @@ def advance_on_merge(key: str) -> dict:
     }
 
 
-def grouping_items(value: str, *, grouping: dict) -> dict:
+def grouping_items(value: str, *, grouping: Block) -> Block:
     """The items this project holds in one grouping, by one bounded query.
 
     ⛔ **One query rather than a read per item**, and the field is the
@@ -2330,7 +2391,9 @@ def grouping_items(value: str, *, grouping: dict) -> dict:
     if carrier == "field":
         # ⛔ Resolved, never put into the query as configured: § 3's one name may
         # be a display name or an id, and the query takes the catalogue's clause.
-        clause = {_clause_for(str((grouping or {}).get("field")), key=f"{at}.field"): value}
+        clause: dict[str, str] = {
+            _clause_for(str((grouping or {}).get("field")), key=f"{at}.field"): value
+        }
         labels: list[str] = []
     elif carrier == "label":
         clause = {}
@@ -2347,14 +2410,15 @@ def grouping_items(value: str, *, grouping: dict) -> dict:
     # project bound are one statement rather than two: a clause assembled here
     # would be a second query grammar allowed to disagree about both.
     jql = as_query(_project_key(), None, labels, clause or None)
-    found: list[dict] = []
-    token, pages, cut = None, 0, False
+    found: list[Value] = []
+    token: Value = None
+    pages, cut = 0, False
     while True:
-        params = {"jql": jql, "maxResults": PAGE, "fields": READ_FIELDS}
+        params: dict[str, object] = {"jql": jql, "maxResults": PAGE, "fields": READ_FIELDS}
         if token:
             params["nextPageToken"] = token
-        answer = _call("GET", "/search/jql", params=params) or {}
-        found += [_shaped(issue) for issue in answer.get("issues") or []]
+        answer = as_block(_call("GET", "/search/jql", params=params) or {})
+        found += [_shaped(issue) for issue in as_blocks(answer.get("issues"))]
         pages += 1
         token = answer.get("nextPageToken")
         if answer.get("isLast") or not token:
@@ -2372,21 +2436,21 @@ def grouping_items(value: str, *, grouping: dict) -> dict:
     }
 
 
-def _agile_pages(path: str, params: dict) -> tuple[list[dict], bool]:
+def _agile_pages(path: str, params: Mapping[str, object]) -> tuple[list[Block], bool]:
     """Every value an offset-paged listing answers, under this module's page ceiling.
 
     The board listings and the project's version listing page this way. ⚠️ They
     page by offset and say `isLast`, where the search above
     pages by token; reaching the ceiling is answered as cut rather than whole.
     """
-    found: list[dict] = []
+    found: list[Block] = []
     start, pages = 0, 0
     while True:
-        answer = _call(
+        answer = as_block(_call(
             "GET", path, params={**params, "startAt": start, "maxResults": PAGE}
-        ) or {}
-        values = list(answer.get("values") or [])
-        found += values
+        ) or {})
+        values = as_list(answer.get("values"))
+        found += [value for value in values if isinstance(value, dict)]
         pages += 1
         if answer.get("isLast", True) or not values:
             return found, False
@@ -2395,7 +2459,7 @@ def _agile_pages(path: str, params: dict) -> tuple[list[dict], bool]:
         start += len(values)
 
 
-def read_current_grouping(*, grouping: dict) -> dict:
+def read_current_grouping(*, grouping: Block) -> Block:
     """The grouping value this tracker itself marks open, for one of § 4.8's.
 
     ⛔ **Answered for the tracker's own sprint field and nothing else.** A sprint
@@ -2433,19 +2497,18 @@ def read_current_grouping(*, grouping: dict) -> dict:
     boards, cut = _agile_pages(
         f"{AGILE}/board", {"projectKeyOrId": _project_key(), "type": SPRINTED_BOARD}
     )
-    sprints: dict[int, dict] = {}
+    sprints: dict[int, Block] = {}
     for board in boards:
         if board.get("type") not in (None, SPRINTED_BOARD):
             continue
         found, short = _agile_pages(
-            f"{AGILE}/board/{int(board['id'])}/sprint", {"state": "active"}
+            f"{AGILE}/board/{_int(board['id'])}/sprint", {"state": "active"}
         )
         cut = cut or short
         for sprint in found:
             if sprint.get("state", "active") == "active" and sprint.get("id") is not None:
-                sprints.setdefault(
-                    int(sprint["id"]), {"value": int(sprint["id"]), "name": sprint.get("name")}
-                )
+                number = _int(sprint["id"])
+                sprints.setdefault(number, {"value": number, "name": sprint.get("name")})
     current = [sprints[number] for number in sorted(sprints)]
     one = current[0] if len(current) == 1 and not cut else None
     if one:
@@ -2463,7 +2526,7 @@ def read_current_grouping(*, grouping: dict) -> dict:
         "field": field,
         "boards": len(boards),
         "at_limit": cut,
-        "current": current,
+        "current": [*current],
         "value": None if one is None else one["value"],
         "name": None if one is None else one["name"],
         "ask": reason,
@@ -2479,7 +2542,7 @@ def _released_on() -> str:
     zone, or one this machine has no definition for, falls back to this machine's
     day, which can differ from the site's near midnight.
     """
-    stated = (_site_facts().get("me") or {}).get("timeZone")
+    stated = _site_facts()["me"].get("timeZone")
     try:
         zone = zoneinfo.ZoneInfo(str(stated)) if stated else None
     except (zoneinfo.ZoneInfoNotFoundError, ValueError):
@@ -2487,13 +2550,13 @@ def _released_on() -> str:
     return datetime.datetime.now(zone).date().isoformat()
 
 
-def _holds_versions(found: dict) -> bool:
+def _holds_versions(found: Block) -> bool:
     """Whether a catalogue field holds this project's versions, one or a list."""
-    schema = found.get("schema") or {}
+    schema = as_block(found.get("schema"))
     return VERSION_TYPE in (schema.get("type"), schema.get("items"))
 
 
-def open_groupings(*, grouping: dict) -> dict:
+def open_groupings(*, grouping: Block) -> Block:
     """This project's unreleased versions, in the project's own version order (§ 3).
 
     ⛔ **Answered for a field holding versions and nothing else.** A version list
@@ -2530,7 +2593,7 @@ def open_groupings(*, grouping: dict) -> dict:
     versions, cut = _agile_pages(
         f"/project/{_project_key()}/version", {"orderBy": VERSION_ORDER}
     )
-    open_ones = [
+    open_ones: list[Value] = [
         {"value": version.get("name"), "name": version.get("name")}
         for version in versions
         if not version.get("released") and not version.get("archived")
@@ -2545,7 +2608,7 @@ def open_groupings(*, grouping: dict) -> dict:
     }
 
 
-def mark_grouping_released(value: str, *, grouping: dict) -> dict:
+def mark_grouping_released(value: str, *, grouping: Block) -> Block:
     """Mark released the version a grouping's value names, and nothing else about it.
 
     ⛔ **Answered for a grouping held in a field whose values are versions, and
@@ -2604,7 +2667,7 @@ def mark_grouping_released(value: str, *, grouping: dict) -> dict:
             "capability that is absent.",
         )
     version = held[0]
-    answer = {
+    answer: Block = {
         "grouping": name,
         "field": field,
         "value": version.get("name"),
@@ -2618,11 +2681,11 @@ def mark_grouping_released(value: str, *, grouping: dict) -> dict:
             "marked": False,
             "already": True,
         }
-    marked = _call(
+    marked = as_block(_call(
         "PUT",
         f"/version/{version.get('id')}",
         body={"released": True, "releaseDate": _released_on()},
-    ) or {}
+    ) or {})
     if marked.get("released") is not True:
         raise HostUnavailable(
             f"`PUT /version/{version.get('id')}` answered without the version "
@@ -2637,7 +2700,7 @@ def mark_grouping_released(value: str, *, grouping: dict) -> dict:
     }
 
 
-def read_vocabulary() -> dict:
+def read_vocabulary() -> dict[str, Block]:
     """What this project states its own words are, before a configuration exists.
 
     ⛔ **The statuses are read per issue type and flattened once**, because this
@@ -2653,8 +2716,8 @@ def read_vocabulary() -> dict:
     anybody on the instance has ever used, as though they were this project's
     convention.
     """
-    reading: dict[str, dict] = {}
-    key = None
+    reading: dict[str, Block] = {}
+    key: str | None = None
     try:
         key = _project_key()
         statuses = _call("GET", f"/project/{key}/statuses")
@@ -2668,9 +2731,9 @@ def read_vocabulary() -> dict:
                 "as a project with no states",
         }
     if statuses is not None:
-        words: list[str] = []
-        for a_type in statuses if isinstance(statuses, list) else []:
-            for status in (a_type.get("statuses") or []):
+        words: list[Value] = []
+        for a_type in as_blocks(statuses):
+            for status in as_blocks(a_type.get("statuses")):
                 name = status.get("name")
                 if name and name not in words:
                     words.append(name)
@@ -2697,8 +2760,8 @@ def read_vocabulary() -> dict:
                 "read as a project with no types",
         }
     if project is not None:
-        types = [
-            one.get("name") for one in (project.get("issueTypes") or [])
+        types: list[Value] = [
+            one.get("name") for one in as_blocks(as_block(project).get("issueTypes"))
             if one.get("name")
         ]
         reading["types"] = {
@@ -2818,7 +2881,8 @@ def main(argv: list[str]) -> int:
         help="hold this implementation to the shapes it was written against",
     )
     args = parser.parse_args(argv)
-    if not args.self_test:
+    asked: object = getattr(args, "self_test", False)
+    if not asked:
         parser.print_help()
         return 0
     print(f"Holding the `{KIND}` implementation to the shapes it was written against:")

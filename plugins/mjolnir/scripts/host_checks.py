@@ -589,7 +589,7 @@ def covers(
     }
 
 
-def conclusion(steps: int, passed: bool, superseded_by: str | None = None) -> dict:
+def conclusion(steps: int, passed: bool, superseded_by: str | None = None) -> config.Block:
     """Which of § 2's four readings a run that was `reached` concluded in.
 
     The three facts a caller reads off the host, and ⛔ **no fourth one read
@@ -686,7 +686,7 @@ def conclusion(steps: int, passed: bool, superseded_by: str | None = None) -> di
     }
 
 
-def runner(configuration: config.Config) -> dict:
+def runner(configuration: config.Config) -> config.Block:
     """Where this project's jobs run, or that the host kind's own default answers.
 
     The one place an installer reads the label, the budget and the supersession

@@ -34,6 +34,7 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 import port  # noqa: E402
+from config import Block, Value, as_block  # noqa: E402
 
 # ⛔ The whole `message` and never the host's headline, which it truncates: a
 # reference past the cut would close an item this reading called untouched.
@@ -68,16 +69,16 @@ CLOSES = re.compile(
 )
 
 
-def item_in(repo: str, owner: str | None, number) -> str:
+def item_in(repo: str, owner: str | None, number: int | str) -> str:
     """One item's identifier: bare in this repository, qualified in another."""
     if not owner or owner.casefold() == repo.casefold():
         return str(int(number))
     return f"{owner}#{int(number)}"
 
 
-def mentions(repo: str, text: str, where: str, source: str | None = None) -> list[dict]:
+def mentions(repo: str, text: str, where: str, source: Value = None) -> list[Block]:
     """Every closing phrase in one text, with the line it stands on."""
-    found = []
+    found: list[Block] = []
     for match in CLOSES.finditer(text):
         start = text.rfind("\n", 0, match.start()) + 1
         end = text.find("\n", match.end())
@@ -94,9 +95,10 @@ def mentions(repo: str, text: str, where: str, source: str | None = None) -> lis
     return found
 
 
-def _whole(connection, what: str) -> list[dict]:
+def _whole(connection: Value, what: str) -> list[Value]:
     """One page's nodes, refused where the page is not all of them."""
-    if not isinstance(connection, dict) or not isinstance(connection.get("nodes"), list):
+    nodes = connection.get("nodes") if isinstance(connection, dict) else None
+    if not isinstance(connection, dict) or not isinstance(nodes, list):
         raise port.HostUnavailable(f"{what} did not come back as a list.")
     info = connection.get("pageInfo")
     if not isinstance(info, dict) or info.get("hasNextPage") is not False:
@@ -104,44 +106,46 @@ def _whole(connection, what: str) -> list[dict]:
             f"{what} came back short, or without the host saying it is whole, so "
             "an item missing from it cannot be told from one nothing closes."
         )
-    return connection["nodes"]
+    return nodes
 
 
-def closing_list(repo: str, change: int, repository, landing: tuple = ()) -> dict:
+def closing_list(
+    repo: str, change: int, repository: Value, landing: tuple[str, ...] = ()
+) -> Block:
     """The operation's answer, shaped from the host's own `repository` object."""
-    repository = repository if isinstance(repository, dict) else {}
-    held = repository.get("pullRequest")
+    answered = repository if isinstance(repository, dict) else {}
+    held = answered.get("pullRequest")
     if not isinstance(held, dict):
         raise port.HostUnavailable(
             f"the host answered no change #{change} in {repo}, so what merging it "
             "closes could not be read."
         )
-    default = (repository.get("defaultBranchRef") or {}).get("name")
+    default = as_block(answered.get("defaultBranchRef") or {}).get("name")
     base = held.get("baseRefName")
     if not default or not base:
         raise port.HostUnavailable(
             f"the host did not state the base of #{change} and the default branch "
             "both, and whether a reference closes anything rests on the two."
         )
-    listed = []
+    listed: list[Value] = []
     for node in _whole(
         held.get("closingIssuesReferences"), f"what merging #{change} closes"
     ):
         try:
-            owner = node["repository"]["nameWithOwner"]
-            listed.append(item_in(repo, owner, node["number"]))
+            listed.append(item_in(repo, *_closed(node)))
         except (KeyError, TypeError, ValueError):
             raise port.HostUnavailable(
                 f"an entry of what merging #{change} closes names no item."
             ) from None
-    said = mentions(repo, held.get("body") or "", "body")
+    said = mentions(repo, _text(held.get("body") or ""), "body")
     # ⚠️ On no list of the host's either, and a subject it composes carries it.
-    said += mentions(repo, held.get("title") or "", "title")
+    said += mentions(repo, _text(held.get("title") or ""), "title")
     for node in _whole(held.get("commits"), f"the commits of #{change}"):
-        commit = (node or {}).get("commit") or {}
-        if not isinstance(commit.get("message"), str):
+        commit = as_block(as_block(node or {}).get("commit") or {})
+        message = commit.get("message")
+        if not isinstance(message, str):
             raise port.HostUnavailable(f"a commit of #{change} came back with no message.")
-        said += mentions(repo, commit["message"], "commit", commit.get("oid"))
+        said += mentions(repo, message, "commit", commit.get("oid"))
     for text in landing:
         said += mentions(repo, text, "landing")
     return {
@@ -151,5 +155,29 @@ def closing_list(repo: str, change: int, repository, landing: tuple = ()) -> dic
         # A reference closes nothing until it reaches the default branch.
         "closes_on_merge": base == default,
         "listed": listed,
-        "mentions": said,
+        "mentions": [one for one in said],
     }
+
+
+def _closed(node: Value) -> tuple[str | None, int | str]:
+    """The owner and number one entry of the host's list names, as `item_in` reads them.
+
+    A shape that names no item is the `KeyError` or `TypeError` its caller refuses.
+    """
+    if not isinstance(node, dict):
+        raise TypeError(f"an entry of {type(node).__name__} names no item")
+    repository = node["repository"]
+    if not isinstance(repository, dict):
+        raise TypeError(f"a repository of {type(repository).__name__} names no owner")
+    owner = repository["nameWithOwner"]
+    number = node["number"]
+    if (owner and not isinstance(owner, str)) or not isinstance(number, (int, str)):
+        raise TypeError("an entry's owner or number is not one this host writes")
+    return (owner or None) if isinstance(owner, str) else None, number
+
+
+def _text(value: Value) -> str:
+    """A text the host answered, where it is one; a scan of anything else is refused."""
+    if not isinstance(value, str):
+        raise TypeError(f"expected a text to scan, not {type(value).__name__}")
+    return value

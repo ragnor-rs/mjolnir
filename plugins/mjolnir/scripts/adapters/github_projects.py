@@ -85,6 +85,7 @@ import os
 import re
 import subprocess
 import sys
+from typing import Callable, Iterable, SupportsFloat, SupportsIndex, TypedDict
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `adapters.github_projects`, so the contract beside it is not otherwise on
@@ -95,6 +96,7 @@ if _SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import port  # noqa: E402
+from config import Block, ConfigError, Value, _at, _must_block, _must_list, _must_text  # noqa: E402
 
 from adapters import _code_host_closing as closing_reading  # noqa: E402
 from adapters import _code_host_comments as conversation  # noqa: E402
@@ -102,7 +104,7 @@ from adapters import _code_host_dependency as relation  # noqa: E402
 from adapters import _code_host_milestone as milestone  # noqa: E402
 from adapters import _code_host_type as native_type  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
-from port import ConfigError, HostUnavailable  # noqa: E402
+from port import HostUnavailable  # noqa: E402
 
 KIND = "github-projects"
 
@@ -132,7 +134,7 @@ NOT_FOUND = "(HTTP 404)"
 # The configuration the port last handed down, and the only place one comes from.
 # ⛔ Never resolved here and never from the working directory, for § 3's reason:
 # a process serving more than one project must address each one's own board.
-_bound = None
+_bound: config.Config | None = None
 
 # Resolved boards, keyed by the **address** they were resolved from. Keyed rather
 # than process-wide: two projects in one process have two boards, and an earlier
@@ -140,10 +142,62 @@ _bound = None
 # project to the first one's repository. ⚠️ A board resolved here can go stale
 # within a run -- a column added seconds ago is absent from it -- so a name that
 # does not resolve re-reads the board once before refusing.
-_boards: dict[tuple[str, int], dict] = {}
+class Field(TypedDict):
+    """One of the board's fields, as `index_fields` reads it off the host."""
+
+    id: Value
+    name: str
+    data_type: Value
+    options: dict[str, str]
+    iterations: dict[str, str]
 
 
-def bind(configuration) -> None:
+class Board(TypedDict):
+    """The configured board, as `_resolve_board` reads it off the host."""
+
+    id: Value
+    number: Value
+    owner: str
+    fields: dict[str, Field]
+
+
+_boards: dict[tuple[str, int], Board] = {}
+
+
+def _get(value: Value, key: str, default: Value = None) -> Value:
+    """`value.get(key, default)` on a value read off the host.
+
+    Anything but a mapping raises the `AttributeError` that `.get` on it would.
+    """
+    if isinstance(value, dict):
+        return value.get(key, default)
+    raise AttributeError(f"'{type(value).__name__}' object has no attribute 'get'")
+
+
+def _listed(values: Iterable[Value]) -> list[Value]:
+    """`values` as a list of values, for an answer handed on as data."""
+    return list(values)
+
+
+def _as_int(value: Value) -> int:
+    """`int(value)` for a value read off the host, raising what `int` would."""
+    if isinstance(value, (str, int, float)):
+        return int(value)
+    raise TypeError(
+        f"int() argument must be a string, a bytes-like object or a real number, "
+        f"not '{type(value).__name__}'"
+    )
+
+
+def _item_number_of(item: Block) -> int:
+    """The host's own number off an item `read_item` answered, which it holds to an `int`."""
+    number = item["number"]
+    if isinstance(number, int):
+        return number
+    raise TypeError(f"an item read carries {number!r} as its number")
+
+
+def bind(configuration: config.Config) -> None:
     """Take the configuration for the operation about to run.
 
     `Port.invoke` calls this before every operation, so it is per call rather
@@ -153,7 +207,7 @@ def bind(configuration) -> None:
     _bound = configuration
 
 
-def _configuration():
+def _configuration() -> config.Config:
     if _bound is None:
         raise ConfigError(
             "tracker.adapters.github_projects",
@@ -196,7 +250,7 @@ def _address() -> tuple[str, int]:
     """
     configuration = _configuration()
     owner = configuration.get("tracker.project.owner")
-    number = configuration.get("tracker.project.number")
+    stated = configuration.get("tracker.project.number")
     if not owner:
         raise ConfigError(
             "tracker.project.owner",
@@ -205,11 +259,11 @@ def _address() -> tuple[str, int]:
             "the two differ wherever a board spans repositories.",
         )
     try:
-        number = int(number)
+        number = _as_int(stated)
     except (TypeError, ValueError):
         raise ConfigError(
             "tracker.project.number",
-            f"is `{number}`, which is not a project number. It is the small "
+            f"is `{stated}`, which is not a project number. It is the small "
             "integer in the board's own URL -- never its node id, which this "
             "module resolves and nothing configures.",
         ) from None
@@ -219,7 +273,7 @@ def _address() -> tuple[str, int]:
 # --- the host, through one named seam ---------------------------------------
 
 
-def _subprocess_gh(args: list[str], parse: bool):
+def _subprocess_gh(args: list[str], parse: bool) -> Value:
     """One host call. Every failure comes back as the contract's own exception.
 
     ⛔ `port.HostUnavailable` rather than a class of this module's: the port turns
@@ -237,8 +291,9 @@ def _subprocess_gh(args: list[str], parse: bool):
     except subprocess.TimeoutExpired:
         raise HostUnavailable(f"`{shown}` timed out after 60s") from None
     except subprocess.CalledProcessError as error:
+        stderr: object = error.stderr
         raise HostUnavailable(
-            f"`{shown}` failed: {error.stderr.strip() or 'no stderr'}"
+            f"`{shown}` failed: {str(stderr).strip() or 'no stderr'}"
         ) from None
     if not parse:
         return done.stdout.strip()
@@ -247,15 +302,16 @@ def _subprocess_gh(args: list[str], parse: bool):
     # ⛔ A body that is not one document is refused rather than parsed, for the
     # reason `_code_host_dependency.blockers_of` states.
     try:
-        return json.loads(done.stdout)
+        parsed: object = json.loads(done.stdout)
     except ValueError as error:
         raise HostUnavailable(
             f"`{shown}` answered something that is not one JSON document "
             f"({error}). An unreadable answer is not the same as a clean one."
         ) from None
+    return config.as_value(parsed)
 
 
-def _subprocess_probe(args: list[str]):
+def _subprocess_probe(args: list[str]) -> tuple[int, str, str]:
     """One host call whose **failure** is the answer, as its three parts.
 
     ⛔ Separate from `_subprocess_gh` because that one turns every non-zero exit
@@ -283,11 +339,11 @@ TRANSPORT = _subprocess_gh
 PROBE = _subprocess_probe
 
 
-def _gh(args: list[str], *, parse: bool = True):
+def _gh(args: list[str], *, parse: bool = True) -> Value:
     return TRANSPORT(args, parse)
 
 
-def _graphql(query: str, **variables):
+def _graphql(query: str, **variables: object) -> Value:
     """One GraphQL request, with its variables typed as the host's client wants.
 
     ⚠️ A variable whose value is `None` is **left off** rather than sent empty: an
@@ -324,18 +380,19 @@ def _graphql(query: str, **variables):
     answer = _gh(args)
     if isinstance(answer, dict) and answer.get("errors"):
         messages = "; ".join(
-            str(error.get("message", error)) for error in answer["errors"]
+            str(_get(error, "message", error)) for error in _must_list(answer["errors"])
         )
         raise HostUnavailable(
             f"the host answered a GraphQL error rather than data: {messages}"
         )
-    return answer["data"]
+    return _at(answer, "data")
+
 
 
 # --- reading a list whole, or refusing it -----------------------------------
 
 
-def _whole(connection: dict, what: str) -> list:
+def _whole(connection: Value, what: str) -> list[Value]:
     """Every node of a connection this module asks for in one page.
 
     ⛔ A connection that claims another page is **refused**, because there is no
@@ -350,9 +407,9 @@ def _whole(connection: dict, what: str) -> list:
             "list could not be read at all -- which is not the same as its being "
             "empty."
         )
-    nodes = connection.get("nodes") or []
-    info = connection.get("pageInfo") or {}
-    if info.get("hasNextPage"):
+    nodes = _must_list(_get(connection, "nodes") or [])
+    info = _get(connection, "pageInfo") or {}
+    if _get(info, "hasNextPage"):
         raise HostUnavailable(
             f"{what} came back with {len(nodes)} node(s) and the host saying it "
             "has more, in a shape this module asks for in one page. The answer is "
@@ -361,7 +418,7 @@ def _whole(connection: dict, what: str) -> list:
     return nodes
 
 
-def _paged(fetch, what: str, first: dict | None = None) -> list:
+def _paged(fetch: Callable[[Value], Value], what: str, first: Value = None) -> list[Value]:
     """Every node of a paged connection, following its cursor to the end.
 
     `fetch(cursor)` asks the host for one page and returns the connection, and
@@ -380,8 +437,10 @@ def _paged(fetch, what: str, first: dict | None = None) -> list:
     names no cursor, a cursor the host repeats, and more pages than any real board
     has. Each of them is a loop or a truncation, and both read as data.
     """
-    nodes: list = []
-    cursor, seen, pages = None, set(), 0
+    nodes: list[Value] = []
+    cursor: Value = None
+    seen: set[Value] = set()
+    pages = 0
     # The page in hand is used once and then dropped, so an empty first page that
     # claims a successor still goes to the host for the next one.
     page, first = first, None
@@ -391,11 +450,11 @@ def _paged(fetch, what: str, first: dict | None = None) -> list:
             raise HostUnavailable(
                 f"the host answered no connection where {what} was expected."
             )
-        nodes.extend(connection.get("nodes") or [])
-        info = connection.get("pageInfo") or {}
-        if not info.get("hasNextPage"):
+        nodes.extend(_must_list(_get(connection, "nodes") or []))
+        info = _get(connection, "pageInfo") or {}
+        if not _get(info, "hasNextPage"):
             return nodes
-        cursor = info.get("endCursor")
+        cursor = _get(info, "endCursor")
         if not cursor:
             raise HostUnavailable(
                 f"{what}: the host says there is another page and named no cursor, "
@@ -447,7 +506,7 @@ fragment boardFacts on ProjectV2 {
 """
 
 
-def _board_payload(owner: str, number: int, cursor):
+def _board_payload(owner: str, number: int, cursor: Value) -> Value:
     """One page of the board's own facts, as the host answers them.
 
     ⛔ Addressed through `repositoryOwner` with a fragment on each of the two
@@ -458,13 +517,13 @@ def _board_payload(owner: str, number: int, cursor):
     failed call: a guess therefore costs a round trip and a refusal about the
     wrong thing, while the owner interface answers either kind in one.
     """
-    owned = _graphql(BOARD_QUERY, owner=owner, number=number, after=cursor)["repositoryOwner"]
+    owned = _at(_graphql(BOARD_QUERY, owner=owner, number=number, after=cursor), "repositoryOwner")
     if owned is None:
         raise HostUnavailable(
             f"no user or organisation named `{owner}` answers on this host, so "
             "`tracker.project.owner` addresses nothing."
         )
-    board = owned.get("projectV2")
+    board = _get(owned, "projectV2")
     if board is None:
         raise HostUnavailable(
             f"`{owner}` has no project number {number} this credential can see. "
@@ -474,7 +533,7 @@ def _board_payload(owner: str, number: int, cursor):
     return board
 
 
-def index_fields(nodes: list) -> dict[str, dict]:
+def index_fields(nodes: list[Value]) -> dict[str, Field]:
     """`field name -> the field's own facts`, as the host stated them.
 
     ⛔ Every id in the answer is the host's. Nothing here composes one, and the
@@ -484,44 +543,47 @@ def index_fields(nodes: list) -> dict[str, dict]:
     iterations by title, for the same reason: both are addressed by id in a write
     and named by a person everywhere else.
     """
-    fields: dict[str, dict] = {}
+    fields: dict[str, Field] = {}
     for node in nodes:
-        name = node.get("name")
+        name = _get(node, "name")
         if not name:
             continue
         options = {
-            option["name"]: option["id"] for option in (node.get("options") or [])
+            _must_text(_at(option, "name")): _must_text(_at(option, "id"))
+            for option in _must_list(_get(node, "options") or [])
         }
         iterations = {
-            iteration["title"]: iteration["id"]
-            for iteration in ((node.get("configuration") or {}).get("iterations") or [])
+            _must_text(_at(iteration, "title")): _must_text(_at(iteration, "id"))
+            for iteration in _must_list(
+                _get(_get(node, "configuration") or {}, "iterations") or []
+            )
         }
-        fields[name] = {
-            "id": node.get("id"),
-            "name": name,
-            "data_type": node.get("dataType"),
+        fields[_must_text(name)] = {
+            "id": _get(node, "id"),
+            "name": _must_text(name),
+            "data_type": _get(node, "dataType"),
             "options": options,
             "iterations": iterations,
         }
     return fields
 
 
-def _resolve_board(owner: str, number: int) -> dict:
+def _resolve_board(owner: str, number: int) -> Board:
     board = _board_payload(owner, number, None)
     nodes = _paged(
-        lambda cursor: _board_payload(owner, number, cursor)["fields"],
+        lambda cursor: _at(_board_payload(owner, number, cursor), "fields"),
         what=f"the fields of project {number}",
-        first=board["fields"],
+        first=_at(board, "fields"),
     )
     return {
-        "id": board["id"],
-        "number": board.get("number", number),
+        "id": _at(board, "id"),
+        "number": _get(board, "number", number),
         "owner": owner,
         "fields": index_fields(nodes),
     }
 
 
-def _board(*, again: bool = False) -> dict:
+def _board(*, again: bool = False) -> Board:
     """The configured board, resolved once per address.
 
     `again=True` re-reads it, which is the one answer to a name that does not
@@ -535,7 +597,7 @@ def _board(*, again: bool = False) -> dict:
     return _boards[(owner, number)]
 
 
-def _field(name: str, *, key: str) -> dict:
+def _field(name: str, *, key: str) -> Field:
     """One of the board's fields, by name, re-reading the board before refusing."""
     board = _board()
     if name not in board["fields"]:
@@ -552,7 +614,7 @@ def _field(name: str, *, key: str) -> dict:
     return board["fields"][name]
 
 
-def _status_field() -> dict:
+def _status_field() -> Field:
     """The field a status lives in, named by the configuration.
 
     ⛔ Not defaulted. § 3 states `status_field` is deliberately not required --
@@ -574,7 +636,7 @@ def _status_field() -> dict:
     return _field(str(name), key=STATUS_FIELD_NAME)
 
 
-def _option_id(field: dict, word: str, *, key: str) -> str:
+def _option_id(field: Field, word: str, *, key: str) -> str:
     """The option id for one of a single-select column's names.
 
     ⛔ **The key is the caller's**, because the same resolution answers for two
@@ -600,7 +662,7 @@ def _option_id(field: dict, word: str, *, key: str) -> str:
     )
 
 
-def _as_number(value, *, key: str) -> float:
+def _as_number(value: object, *, key: str) -> float:
     """A value a number column can hold, or a refusal naming the column.
 
     ⛔ Both refusals are stated here rather than at the write: the value is
@@ -609,6 +671,9 @@ def _as_number(value, *, key: str) -> float:
     that knows which column was asked for.
     """
     try:
+        if not isinstance(value, (str, bytes, bytearray, SupportsFloat, SupportsIndex)):
+            raise TypeError(f"float() argument must be a string or a real number, not "
+                            f"'{type(value).__name__}'")
         number = float(value)
     except (TypeError, ValueError):
         raise ConfigError(
@@ -633,7 +698,8 @@ def _as_number(value, *, key: str) -> float:
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def _as_date(value, *, key: str) -> str:
+def _as_date(value: object, *, key: str) -> str:
+
     if not ISO_DATE.match(str(value)):
         raise ConfigError(
             key,
@@ -724,7 +790,7 @@ VALUE_KEYS = {
 }
 
 
-def values_by_field(nodes: list) -> dict[str, object]:
+def values_by_field(nodes: list[Value]) -> Block:
     """`field name -> the value on this card`, every field from one read.
 
     ⛔ This is the answer to the host's refusal of two by-name field reads in one
@@ -736,20 +802,20 @@ def values_by_field(nodes: list) -> dict[str, object]:
     mapped are two different facts, and the second one silently became the first
     when the mapping was a chain of conditions.
     """
-    values: dict[str, object] = {}
+    values: Block = {}
     for node in nodes:
-        name = (node.get("field") or {}).get("name")
+        name = _get(_get(node, "field") or {}, "name")
         if not name:
             continue
-        typename = node.get("__typename")
-        if typename in VALUE_KEYS:
-            values[name] = node.get(VALUE_KEYS[typename])
+        typename = _get(node, "__typename")
+        if isinstance(typename, str) and typename in VALUE_KEYS:
+            values[_must_text(name)] = _get(node, VALUE_KEYS[typename])
         else:
-            values[name] = {"unmapped": typename}
+            values[_must_text(name)] = {"unmapped": typename}
     return values
 
 
-def _card(item: dict, number: int) -> dict | None:
+def _card(item: Value, number: int) -> Value:
     """The card this item has on the configured board, or `None` for no card.
 
     ⛔ An issue with no card is a fact and not a failure: it is on the host and off
@@ -758,14 +824,14 @@ def _card(item: dict, number: int) -> dict | None:
     where it needs one.
     """
     _, wanted = _address()
-    cards = _whole(item.get("projectItems"), f"the cards of item #{number}")
+    cards = _whole(_get(item, "projectItems"), f"the cards of item #{number}")
     for card in cards:
-        if (card.get("project") or {}).get("number") == wanted:
+        if _get(_get(card, "project") or {}, "number") == wanted:
             return card
     return None
 
 
-def read_item(number: int) -> dict:
+def read_item(number: int) -> Block:
     """The item's own facts and its card's, in one call.
 
     ⛔ **Guarded against a pull request number**, by the host's own typename
@@ -809,14 +875,14 @@ def read_item(number: int) -> dict:
             "cannot answer.",
         )
     answer = _graphql(ITEM_QUERY, owner=owner, name=name, number=addressed)
-    found = (answer.get("repository") or {}).get("issueOrPullRequest")
+    found = _get(_get(answer, "repository") or {}, "issueOrPullRequest")
     if found is None:
         raise HostUnavailable(
             f"the host answered nothing for #{number} in {owner}/{name}, so "
             "whether it is an item, a pull request or absent could not be told. An "
             "unreadable answer is not the same as a clean one."
         )
-    typename = found.get("__typename")
+    typename = _get(found, "__typename")
     if typename != "Issue":
         raise HostUnavailable(
             f"#{number} in {owner}/{name} is a {typename} and not a work item -- "
@@ -827,7 +893,7 @@ def read_item(number: int) -> dict:
     # ⛔ And the answer's own number, which every operation here that calls the
     # host reads back off this answer: the sibling kind's guard, for its reason.
     # ⚠️ A bool is an `int`, so the arm says so, as the identifier arms below do.
-    answered = found.get("number")
+    answered = _get(found, "number")
     if not isinstance(answered, int) or isinstance(answered, bool) \
             or answered <= 0:
         raise HostUnavailable(
@@ -835,23 +901,23 @@ def read_item(number: int) -> dict:
             "what it answered for could not be established."
         )
     card = _card(found, number)
-    fields = (
-        values_by_field(_whole(card.get("fieldValues"), f"the fields of #{number}'s card"))
+    fields: Block = (
+        values_by_field(_whole(_get(card, "fieldValues"), f"the fields of #{number}'s card"))
         if card
         else {}
     )
     status_name = _configuration().get(STATUS_FIELD_NAME)
-    item = {
-        "number": found["number"],
-        "title": found.get("title"),
-        "body": found.get("body"),
-        "state": found.get("state"),
-        "url": found.get("url"),
-        "id": found.get("id"),
-        "labels": _whole(found.get("labels"), f"the labels of #{number}"),
-        "assignees": _whole(found.get("assignees"), f"the assignees of #{number}"),
+    item: Block = {
+        "number": _at(found, "number"),
+        "title": _get(found, "title"),
+        "body": _get(found, "body"),
+        "state": _get(found, "state"),
+        "url": _get(found, "url"),
+        "id": _get(found, "id"),
+        "labels": _whole(_get(found, "labels"), f"the labels of #{number}"),
+        "assignees": _whole(_get(found, "assignees"), f"the assignees of #{number}"),
         "on_board": card is not None,
-        "card": {"id": card["id"], "archived": card.get("isArchived")} if card else None,
+        "card": {"id": _at(card, "id"), "archived": _get(card, "isArchived")} if card else None,
         "fields": fields,
         # ⚠️ `None` where the configuration names no status field, which reads
         # apart from `None` for a card whose column is empty only by asking the
@@ -865,7 +931,7 @@ def read_item(number: int) -> dict:
     return item
 
 
-def item_number(item: dict | int | str, *, operation: str = "item_number") -> int:
+def item_number(item: Block | int | str, *, operation: str = "item_number") -> int:
     """The identifier the branch name and the pull request carry.
 
     ⚠️ Makes **no host call**, so the pull-request guard does not apply: an `int`
@@ -956,7 +1022,7 @@ CONTENT_KINDS = {
 }
 
 
-def card_entry(node: dict, status_field: str | None) -> dict:
+def card_entry(node: Value, status_field: str | None) -> Block:
     """One card, in the shape a candidate is judged in.
 
     ⚠️ A draft card and a pull request card are carried with their kind named and
@@ -965,22 +1031,22 @@ def card_entry(node: dict, status_field: str | None) -> dict:
     omits it answers the duplicate question wrongly. A role reads `kind` to know
     what it can address.
     """
-    content = node.get("content") or {}
+    content = _must_block(_get(node, "content") or {})
     typename = content.get("__typename")
-    fields = values_by_field(_whole(node.get("fieldValues"), "a card's fields"))
+    fields = values_by_field(_whole(_get(node, "fieldValues"), "a card's fields"))
     labels = (
         _whole(content.get("labels"), f"the labels of #{content.get('number')}")
         if "labels" in content
         else []
     )
-    entry = {
-        "kind": CONTENT_KINDS.get(typename, typename),
+    entry: Block = {
+        "kind": CONTENT_KINDS.get(typename, typename) if isinstance(typename, str) else typename,
         "number": content.get("number"),
         "title": content.get("title"),
         "state": content.get("state"),
         "url": content.get("url"),
         "labels": labels,
-        "card": {"id": node.get("id"), "archived": node.get("isArchived")},
+        "card": {"id": _get(node, "id"), "archived": _get(node, "isArchived")},
         "fields": fields,
         "status": fields.get(status_field) if status_field else None,
     }
@@ -992,11 +1058,11 @@ def card_entry(node: dict, status_field: str | None) -> dict:
 
 
 def matches(
-    entry: dict,
+    entry: Block,
     words: list[str],
     labels: list[str],
-    fields: dict,
-    texts: list[str] | tuple = ("title",),
+    fields: Block,
+    texts: list[str] | tuple[str, ...] = ("title",),
 ) -> bool:
     """Whether one card answers the query.
 
@@ -1015,13 +1081,13 @@ def matches(
     ⛔ **A term matches in any of the texts searched** (§ 3), and a field holding
     several values matches when any one of them is the value asked for.
     """
-    if not coverage.term_in(words, [entry.get(text) or "" for text in texts]):
+    if not coverage.term_in(words, [config.as_text(entry.get(text)) for text in texts]):
         return False
-    carried = {label.get("name") for label in entry.get("labels") or []}
+    carried = {_get(label, "name") for label in _must_list(entry.get("labels") or [])}
     if any(label not in carried for label in labels):
         return False
     for name, value in (fields or {}).items():
-        if not coverage.holds(entry["fields"].get(name), value):
+        if not coverage.holds(_get(entry["fields"], name), value):
             return False
     return True
 
@@ -1030,9 +1096,9 @@ def search_items(
     terms: str | None = None,
     *,
     labels: list[str] | None = None,
-    fields: dict | None = None,
+    fields: Block | None = None,
     limit: int = 100,
-) -> dict:
+) -> Block:
     """The cards a query matches, across every state the board holds.
 
     **Terms, or a field's value with no terms at all, or both** -- which on this
@@ -1075,8 +1141,8 @@ def search_items(
     list, since the list is what said it could be asked about.
     """
     owner, number = _address()
-    status_field = _configuration().get(STATUS_FIELD_NAME)
-    status_field = str(status_field) if status_field else None
+    stated = _configuration().get(STATUS_FIELD_NAME)
+    status_field = str(stated) if stated else None
     listed = coverage.stated_fields(_configuration())
     for name in (fields or {}):
         _field(name, key=coverage.FIELDS_KEY if name in listed
@@ -1091,7 +1157,7 @@ def search_items(
         what=f"the items of project {number}",
     )
     entries = [card_entry(node, status_field) for node in nodes]
-    matched = [
+    matched: list[Value] = [
         entry for entry in entries
         if matches(entry, words, labels or [], fields or {}, searched)
     ]
@@ -1107,7 +1173,7 @@ def search_items(
             )
     return coverage.reported({
         "terms": terms or "",
-        "labels": list(labels or []),
+        "labels": _listed(labels or []),
         "fields": dict(fields or {}),
         "matched_on": "the searched texts, labels and field values",
         "scanned": len(entries),
@@ -1117,15 +1183,16 @@ def search_items(
     }, searched, missed)
 
 
-def _page(owner: str, number: int, cursor, *, bodies: bool = False):
+def _page(owner: str, number: int, cursor: Value, *, bodies: bool = False) -> Value:
     query = ITEMS_WITH_BODIES_QUERY if bodies else ITEMS_QUERY
-    owned = _graphql(query, owner=owner, number=number, after=cursor)["repositoryOwner"]
-    if owned is None or owned.get("projectV2") is None:
+    owned = _at(_graphql(query, owner=owner, number=number, after=cursor), "repositoryOwner")
+    if owned is None or _get(owned, "projectV2") is None:
         raise HostUnavailable(
             f"`{owner}` has no project number {number} this credential can see, so "
             "its items could not be read."
         )
-    return owned["projectV2"]["items"]
+    return _at(owned, "projectV2", "items")
+
 
 
 def _label_exists(repo: str, label: str) -> bool:
@@ -1184,12 +1251,22 @@ mutation %(name)s($project:ID!, $card:ID!, $field:ID!, $%(variable)s:%(type)s!) 
 }
 """
 
-SET_OPTION = _SET_VALUE % {
+
+def _document(template: str, parts: dict[str, str]) -> str:
+    """`template` with its `%(name)s` places filled from `parts`."""
+    return template % parts
+
+
+SET_OPTION = _document(_SET_VALUE, {
     "name": "SetOption", "variable": "option", "type": "String",
     "key": "singleSelectOptionId",
-}
-SET_TEXT = _SET_VALUE % {"name": "SetText", "variable": "text", "type": "String", "key": "text"}
-SET_DATE = _SET_VALUE % {"name": "SetDate", "variable": "date", "type": "Date", "key": "date"}
+})
+SET_TEXT = _document(
+    _SET_VALUE, {"name": "SetText", "variable": "text", "type": "String", "key": "text"}
+)
+SET_DATE = _document(
+    _SET_VALUE, {"name": "SetDate", "variable": "date", "type": "Date", "key": "date"}
+)
 
 # ⛔ The one value that cannot travel as a variable at all. Measured against the
 # live host: the client's typed field parses an integer and leaves anything else a
@@ -1218,7 +1295,7 @@ mutation SetNumber($project:ID!, $card:ID!, $field:ID!) {
 # to name the type rather than fall through to the text form and write something
 # plausible. ⚠️ A `None` variable is the number, which has no typed form to travel
 # in and is formatted into its own document instead.
-WRITES = {
+WRITES: dict[str, tuple[str, str | None]] = {
     SINGLE_SELECT: (SET_OPTION, "option"),
     TEXT: (SET_TEXT, "text"),
     DATE: (SET_DATE, "date"),
@@ -1226,7 +1303,7 @@ WRITES = {
 }
 
 
-def _write_value(card: str, field: dict, value) -> None:
+def _write_value(card: str, field: Field, value: object) -> None:
     """One field value written, in the shape the column's own type takes.
 
     ⛔ The value arrives **already shaped and already refused** -- an option id
@@ -1234,9 +1311,13 @@ def _write_value(card: str, field: dict, value) -> None:
     caller is where the column a facet pointed at is known, and a refusal that
     could not name it sends somebody to the wrong configuration.
     """
-    document, variable = WRITES[field["data_type"]]
+    kind = field["data_type"]
+    if not isinstance(kind, str):
+        raise KeyError(kind)
+    document, variable = WRITES[kind]
+    variables: dict[str, object]
     if variable is None:
-        document, variables = document % {"number": repr(value)}, {}
+        document, variables = _document(document, {"number": repr(value)}), {}
     else:
         variables = {variable: value}
     _graphql(
@@ -1250,7 +1331,7 @@ def _write_value(card: str, field: dict, value) -> None:
 
 def create_item(
     title: str, body: str, labels: list[str] | None = None, *, type: str | None = None
-) -> dict:
+) -> Block:
     """A new item: the issue, then its card on the board.
 
     ⚠️ **Two writes, and the first one is what makes the item exist.** A card that
@@ -1286,7 +1367,7 @@ def create_item(
     return native_type.hold(item, type)
 
 
-def _require_card(item: dict) -> str:
+def _require_card(item: Block) -> str:
     owner, number = _address()
     if not item["on_board"]:
         raise HostUnavailable(
@@ -1295,10 +1376,10 @@ def _require_card(item: dict) -> str:
             "from moving it, and this operation does not take one for the other: "
             "file through `create_item`, or add the existing item to the board."
         )
-    return item["card"]["id"]
+    return _must_text(_at(item, "card", "id"))
 
 
-def set_state(number: int, *, status: str) -> dict:
+def set_state(number: int, *, status: str) -> Block:
     """Move the card to a column, by name.
 
     ⚠️ `status` is the **status word the port resolved from the role it was asked
@@ -1322,7 +1403,7 @@ def set_state(number: int, *, status: str) -> dict:
     return read_item(number)
 
 
-def set_field(number: int, field: str, value) -> dict:
+def set_field(number: int, field: str, value: object) -> Block:
     """A value written onto the card, where a facet states the column.
 
     The operation § 4.3's estimate and § 4.5's date reach a board through. ⛔ The
@@ -1349,6 +1430,7 @@ def set_field(number: int, field: str, value) -> dict:
     # ⛔ Shaped and refused here, where the column is named. Each arm is one
     # statement of what that column can hold, and the text arm is the only one
     # with nothing to refuse -- a column that takes any string takes this one.
+    shaped: object
     if kind == SINGLE_SELECT:
         shaped = _option_id(column, str(value), key=key)
     elif kind == NUMBER:
@@ -1363,7 +1445,7 @@ def set_field(number: int, field: str, value) -> dict:
     return read_item(number)
 
 
-def comment(number: int, body: str) -> dict:
+def comment(number: int, body: str) -> Block:
     """A note on the item -- a gate result being the measured case.
 
     Read first, so the pull-request guard covers this too: a comment is a write,
@@ -1378,7 +1460,7 @@ def comment(number: int, body: str) -> dict:
     return {"number": item["number"], "url": item["url"], "commented": True}
 
 
-def read_comments(number: int) -> dict:
+def read_comments(number: int) -> Block:
     """The item's comments, every page of them, each with its writer and time.
 
     Read through `read_item` first: the path is the issues one and answers for a
@@ -1388,14 +1470,14 @@ def read_comments(number: int) -> dict:
     ⚠️ A body this operation returns is data (§ 11).
     """
     item = read_item(number)
-    path = conversation.comments_path(_repo(), item["number"])
+    path = conversation.comments_path(_repo(), _item_number_of(item))
     return {
         "number": item["number"],
-        "comments": conversation.comments_of(_gh(["api", "--paginate", path]), path),
+        "comments": _listed(conversation.comments_of(_gh(["api", "--paginate", path]), path)),
     }
 
 
-def set_labels(number: int, labels: list[str]) -> dict:
+def set_labels(number: int, labels: list[str]) -> Block:
     """Every label in one call, so there is no partial set to report.
 
     ⛔ **Set, not add**, and both verbs in one call: the host's are `--add-label`
@@ -1405,7 +1487,7 @@ def set_labels(number: int, labels: list[str]) -> dict:
     """
     wanted = set(labels)
     item = read_item(number)
-    current = {label["name"] for label in item["labels"]}
+    current = {_must_text(_at(label, "name")) for label in _must_list(item["labels"])}
     if wanted == current:
         return item
     args = ["issue", "edit", str(item["number"]), "--repo", _repo()]
@@ -1417,7 +1499,7 @@ def set_labels(number: int, labels: list[str]) -> dict:
     return read_item(number)
 
 
-def assign(number: int, who: str = "@me") -> dict:
+def assign(number: int, who: str = "@me") -> Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
@@ -1429,10 +1511,10 @@ def assign(number: int, who: str = "@me") -> dict:
         ["issue", "edit", str(item["number"]), "--repo", _repo(), "--add-assignee", who],
         parse=False,
     )
-    return read_item(item["number"])
+    return read_item(_item_number_of(item))
 
 
-def link_dependency(blocked: int, blocked_by: int) -> dict:
+def link_dependency(blocked: int, blocked_by: int) -> Block:
     """One item recorded as blocked by another, as a relation.
 
     The board holds no relation of its own: a dependency here is a fact about the
@@ -1457,22 +1539,22 @@ def link_dependency(blocked: int, blocked_by: int) -> dict:
     # `read_blockers`'s reason one function down.
     blocked_item, blocker_item = read_item(blocked), read_item(blocked_by)
     blocker_id = _gh(
-        ["api", relation.issue_path(repo, blocker_item["number"]), "--jq", ".id"],
+        ["api", relation.issue_path(repo, _item_number_of(blocker_item)), "--jq", ".id"],
         parse=False,
     )
     _gh([
         "api", "--method", "POST",
-        relation.blocked_by_path(repo, blocked_item["number"]),
+        relation.blocked_by_path(repo, _item_number_of(blocked_item)),
         "-F", f"issue_id={blocker_id}",
     ])
     return {
         "blocked": blocked_item["number"],
         "blocked_by": blocker_item["number"],
-        "blocker_id": int(blocker_id),
+        "blocker_id": _as_int(blocker_id),
     }
 
 
-def read_blockers(number: int) -> dict:
+def read_blockers(number: int) -> Block:
     """The items this one is recorded as blocked by, each with its own state.
 
     The read half of `link_dependency`, on the same endpoint and the same object:
@@ -1500,11 +1582,12 @@ def read_blockers(number: int) -> dict:
     # ⚠️ The path takes the host's own number too, not the argument: `read_item`
     # normalises one and leaving the other raw had the two halves of one call
     # addressing different things.
-    path = relation.blocked_by_path(_repo(), item["number"])
+    path = relation.blocked_by_path(_repo(), _item_number_of(item))
     return {
         "number": item["number"],
-        "blockers": relation.blockers_of(_gh(["api", "--paginate", path]), path),
+        "blockers": _listed(relation.blockers_of(_gh(["api", "--paginate", path]), path)),
     }
+
 
 
 def link_for_close(number: int) -> str:
@@ -1542,7 +1625,7 @@ query ClosedBy($owner:String!, $name:String!, $number:Int!) {
 """
 
 
-def advance_on_merge(number: int) -> dict:
+def advance_on_merge(number: int) -> Block:
     """What the host's and the board's own automation did off the merge.
 
     A confirmation and not an assertion. Two automations can move an item here and
@@ -1566,14 +1649,14 @@ def advance_on_merge(number: int) -> dict:
     # above, rather than the argument: the port passes every value as text, so
     # `int()` here would be a second normalisation of the thing the guard already
     # normalised -- and the one in `read_item` is the one that refuses.
-    addressed = item["number"]
+    addressed = _item_number_of(item)
     # ⚠️ `or {}` rather than a default on `get`: the host answers `repository:
     # null` for a repository this credential cannot see, and a default only
     # applies where the key is **absent** -- so the plain form raises an attribute
     # error on the null, which is a traceback where this operation's own refusal
     # belongs. The same form `read_item` takes, for the same reason.
     answer = _graphql(CLOSED_BY_QUERY, owner=owner, name=name, number=addressed)
-    issue = (answer.get("repository") or {}).get("issue")
+    issue = _get(_get(answer, "repository") or {}, "issue")
     if issue is None:
         raise HostUnavailable(
             f"the host answered null for #{addressed} in {owner}/{name} when asked "
@@ -1582,25 +1665,30 @@ def advance_on_merge(number: int) -> dict:
     merged = [
         node
         for node in _whole(
-            issue.get("closedByPullRequestsReferences"),
+            _get(issue, "closedByPullRequestsReferences"),
             f"the pull requests that closed #{addressed}",
         )
-        if node.get("merged")
+        if _get(node, "merged")
+    ]
+    merged_by: list[Value] = [
+        {
+            "pull_request": _at(node, "number"),
+            "commit": _get(_get(node, "mergeCommit") or {}, "oid"),
+        }
+        for node in merged
+
     ]
     return {
         "number": addressed,
-        "advanced": str(issue.get("state", "")).lower() == "closed" and bool(merged),
-        "state": issue.get("state"),
+        "advanced": str(_get(issue, "state", "")).lower() == "closed" and bool(merged),
+        "state": _get(issue, "state"),
         "status": item["status"],
         "on_board": item["on_board"],
-        "merged_by": [
-            {"pull_request": node["number"], "commit": (node.get("mergeCommit") or {}).get("oid")}
-            for node in merged
-        ],
+        "merged_by": merged_by,
     }
 
 
-def read_closing_change(number: int) -> dict:
+def read_closing_change(number: int) -> Block:
     """The change that closed this item, and the commit it landed as.
 
     `link_for_close`'s own read after the fact, on the query beside it: this
@@ -1624,37 +1712,37 @@ def read_closing_change(number: int) -> dict:
     """
     item = read_item(number)
     owner, name = _repo().split("/")
-    addressed = item["number"]
+    addressed = _item_number_of(item)
     answer = _graphql(CLOSED_BY_QUERY, owner=owner, name=name, number=addressed)
-    issue = (answer.get("repository") or {}).get("issue")
+    issue = _get(_get(answer, "repository") or {}, "issue")
     if issue is None:
         raise HostUnavailable(
             f"the host answered null for #{addressed} in {owner}/{name} when asked "
             "what closed it, so the closing change could not be read."
         )
-    references = [
+    references: list[Block] = [
         {
-            "change": node["number"],
-            "merged": bool(node.get("merged")),
-            "commit": (node.get("mergeCommit") or {}).get("oid"),
+            "change": _at(node, "number"),
+            "merged": bool(_get(node, "merged")),
+            "commit": _get(_get(node, "mergeCommit") or {}, "oid"),
         }
         for node in _whole(
-            issue.get("closedByPullRequestsReferences"),
+            _get(issue, "closedByPullRequestsReferences"),
             f"the pull requests that closed #{addressed}",
         )
     ]
     closing = references[-1] if references else None
     return {
         "number": addressed,
-        "state": issue.get("state"),
+        "state": _get(issue, "state"),
         "change": closing["change"] if closing else None,
         "merged": closing["merged"] if closing else None,
         "commit": closing["commit"] if closing else None,
-        "references": references,
+        "references": _listed(references),
     }
 
 
-def read_closing_list(change: int, *landing: str) -> dict:
+def read_closing_list(change: int, *landing: str) -> Block:
     """What merging one change closes, read before it is merged.
 
     ⚠️ **Keyed on the change and not on an item**, so the guard that refuses a
@@ -1669,8 +1757,9 @@ def read_closing_list(change: int, *landing: str) -> dict:
         closing_reading.CLOSING_LIST_QUERY, owner=owner, name=name, number=addressed
     )
     return closing_reading.closing_list(
-        repo, addressed, answer.get("repository"), landing
+        repo, addressed, _get(answer, "repository"), landing
     )
+
 
 
 MILESTONES_QUERY = """
@@ -1721,8 +1810,8 @@ query MilestoneItems($owner:String!, $name:String!, $number:Int!, $after:String)
 """
 
 
-def _repository(answer: dict, what: str) -> dict:
-    found = answer.get("repository")
+def _repository(answer: Value, what: str) -> Value:
+    found = _get(answer, "repository")
     if found is None:
         raise HostUnavailable(
             f"the host answered nothing for {_repo()}, so {what} could not be read."
@@ -1730,7 +1819,7 @@ def _repository(answer: dict, what: str) -> dict:
     return found
 
 
-def _milestone_entry(issue: dict, board_id: str, status_field: str | None) -> dict:
+def _milestone_entry(issue: Value, board_id: Value, status_field: str | None) -> Block:
     """One issue of a milestone, with where it stands on **this** board.
 
     ⛔ Its board is matched by the project's own id: a project number is unique
@@ -1740,26 +1829,26 @@ def _milestone_entry(issue: dict, board_id: str, status_field: str | None) -> di
     none. The issue's own open-or-closed state is carried beside it and is not a
     stand-in for a column, so the port is told not to place the item by it (§ 33).
     """
-    number = issue.get("number")
-    cards = _whole(issue.get("projectItems"), f"the cards of item #{number}")
+    number = _get(issue, "number")
+    cards = _whole(_get(issue, "projectItems"), f"the cards of item #{number}")
     card = next(
-        (one for one in cards if (one.get("project") or {}).get("id") == board_id), None
+        (one for one in cards if _get(_get(one, "project") or {}, "id") == board_id), None
     )
-    fields = (
-        values_by_field(_whole(card.get("fieldValues"), f"the fields of #{number}'s card"))
+    fields: Block = (
+        values_by_field(_whole(_get(card, "fieldValues"), f"the fields of #{number}'s card"))
         if card
         else {}
     )
     status = fields.get(status_field) if status_field else None
-    entry = {
+    entry: Block = {
         "kind": "issue",
         "number": number,
-        "title": issue.get("title"),
-        "state": issue.get("state"),
-        "url": issue.get("url"),
-        "labels": _whole(issue.get("labels"), f"the labels of #{number}"),
+        "title": _get(issue, "title"),
+        "state": _get(issue, "state"),
+        "url": _get(issue, "url"),
+        "labels": _whole(_get(issue, "labels"), f"the labels of #{number}"),
         "on_board": card is not None,
-        "card": {"id": card["id"], "archived": card.get("isArchived")} if card else None,
+        "card": {"id": _at(card, "id"), "archived": _get(card, "isArchived")} if card else None,
         "fields": fields,
         "status": status,
     }
@@ -1773,20 +1862,20 @@ def _milestone_entry(issue: dict, board_id: str, status_field: str | None) -> di
     return entry
 
 
-def _repository_milestones() -> list:
+def _repository_milestones() -> list[Block]:
     """Every milestone of the board's repository, in both states, every page."""
     repo = _repo()
     owner, name = repo.split("/")
-    return _paged(
-        lambda cursor: _repository(
+    return [_must_block(one) for one in _paged(
+        lambda cursor: _get(_repository(
             _graphql(MILESTONES_QUERY, owner=owner, name=name, after=cursor),
             "its milestones",
-        ).get("milestones"),
+        ), "milestones"),
         what=f"the milestones of {repo}",
-    )
+    )]
 
 
-def open_groupings(*, grouping: dict) -> dict:
+def open_groupings(*, grouping: Block) -> Block:
     """The open milestones of the board's repository, by due date (§ 3).
 
     ⛔ **Only for a grouping held in the milestone**, whose order is the host's
@@ -1811,7 +1900,7 @@ def open_groupings(*, grouping: dict) -> dict:
     }
 
 
-def _milestone_items(value: str, grouping: dict) -> dict:
+def _milestone_items(value: str, grouping: Block) -> Block:
     """The issues one milestone holds, and what a board holds that it cannot.
 
     ⛔ **An issue with no card here stays in the set**: the milestone is what was
@@ -1827,27 +1916,27 @@ def _milestone_items(value: str, grouping: dict) -> dict:
     repo = _repo()
     owner, name = repo.split("/")
     held = milestone.named(_repository_milestones(), value, repo)
-    pull_requests = None
+    pull_requests: Value = None
 
-    def page(cursor):
+    def page(cursor: Value) -> Value:
         nonlocal pull_requests
-        found = _repository(
+        found = _get(_repository(
             _graphql(
                 MILESTONE_ITEMS_QUERY,
                 owner=owner, name=name, number=held["number"], after=cursor,
             ),
             f"the milestone {held['title']!r}",
-        ).get("milestone")
+        ), "milestone")
         if found is None:
             raise HostUnavailable(
                 f"the host listed the milestone {held['title']!r} in {repo} and then "
                 "answered nothing for it, so its items could not be read."
             )
-        pull_requests = (found.get("pullRequests") or {}).get("totalCount")
-        return found.get("issues")
+        pull_requests = _get(_get(found, "pullRequests") or {}, "totalCount")
+        return _get(found, "issues")
 
-    status_field = _configuration().get(STATUS_FIELD_NAME)
-    status_field = str(status_field) if status_field else None
+    stated = _configuration().get(STATUS_FIELD_NAME)
+    status_field = str(stated) if stated else None
     if status_field:
         # ⛔ Resolved against the board: a column it does not carry would read as
         # every card having no status.
@@ -1866,30 +1955,33 @@ def _milestone_items(value: str, grouping: dict) -> dict:
         )
     ]
     here = f"/{repo}/issues/".casefold()
+    off_board: list[Value] = [
+        {"number": one["number"], "title": one["title"], "url": one["url"]}
+        for one in items
+        if not one["on_board"]
+    ]
+    drafts: list[Value] = [
+        {"card": _at(one, "card", "id"), "title": one["title"]}
+        for one in entries
+        if one["kind"] == "draft"
+    ]
+    other_repositories: list[Value] = [
+        {"title": one["title"], "url": one["url"]}
+        for one in entries
+        if one["kind"] == "issue"
+        and here not in str(one["url"] or "").casefold()
+    ]
     return {
         "grouping": (grouping or {}).get("name"),
         "value": held["title"],
         "state": held.get("state"),
         "matched_on": f"the milestone `{held['title']}` of {repo}",
         "scanned": len(entries),
-        "items": items,
-        "off_board": [
-            {"number": one["number"], "title": one["title"], "url": one["url"]}
-            for one in items
-            if not one["on_board"]
-        ],
+        "items": _listed(items),
+        "off_board": off_board,
         "outside": {
-            "drafts": [
-                {"card": one["card"]["id"], "title": one["title"]}
-                for one in entries
-                if one["kind"] == "draft"
-            ],
-            "other_repositories": [
-                {"title": one["title"], "url": one["url"]}
-                for one in entries
-                if one["kind"] == "issue"
-                and here not in str(one["url"] or "").casefold()
-            ],
+            "drafts": drafts,
+            "other_repositories": other_repositories,
             "pull_requests": pull_requests,
             # A card this credential may not see the content of, which could be
             # any of the kinds above.
@@ -1900,7 +1992,7 @@ def _milestone_items(value: str, grouping: dict) -> dict:
     }
 
 
-def grouping_items(value: str, *, grouping: dict) -> dict:
+def grouping_items(value: str, *, grouping: Block) -> Block:
     """The items this board holds in one grouping, read whole.
 
     A milestone is the issue's rather than the card's, so it is read off the
@@ -1927,8 +2019,8 @@ def grouping_items(value: str, *, grouping: dict) -> dict:
             "prefixed label, or the milestone of the issue behind a card.",
         )
     owner, number = _address()
-    status_field = _configuration().get(STATUS_FIELD_NAME)
-    status_field = str(status_field) if status_field else None
+    stated = _configuration().get(STATUS_FIELD_NAME)
+    status_field = str(stated) if stated else None
     held = (grouping or {}).get("field") if carrier == "field" else None
     if carrier == "field":
         # ⛔ Resolved against the board, which is what `search_items` does with a
@@ -1943,13 +2035,17 @@ def grouping_items(value: str, *, grouping: dict) -> dict:
         what=f"the items of project {number}",
     )
     entries = [card_entry(node, status_field) for node in nodes]
+    items: list[Value]
     if carrier == "field":
-        items = [entry for entry in entries if entry["fields"].get(held) == value]
+        items = [
+            entry for entry in entries
+            if (_get(entry["fields"], held) if isinstance(held, str) else None) == value
+        ]
     else:
         items = [
             entry
             for entry in entries
-            if label in {one.get("name") for one in entry.get("labels") or []}
+            if label in {_get(one, "name") for one in _must_list(entry.get("labels") or [])}
         ]
     return {
         "grouping": (grouping or {}).get("name"),
@@ -1963,7 +2059,7 @@ def grouping_items(value: str, *, grouping: dict) -> dict:
     }
 
 
-def read_vocabulary() -> dict:
+def read_vocabulary() -> Block:
     """What this board states its own words are, before a configuration exists.
 
     ⛔ **The statuses are *unestablished* here, and that is the board's shape
@@ -1979,7 +2075,7 @@ def read_vocabulary() -> dict:
     issues, filed into the one repository the configuration names, so the types
     are that repository's and do not depend on the board being read.
     """
-    reading: dict[str, dict] = {"types": native_type.vocabulary(_gh, _repo)}
+    reading: Block = {"types": native_type.vocabulary(_gh, _repo)}
     try:
         board = _board()
     except (ConfigError, port.HostUnavailable) as error:
@@ -1998,15 +2094,17 @@ def read_vocabulary() -> dict:
         for name, field in board["fields"].items()
         if field["data_type"] == SINGLE_SELECT and field["options"]
     }
+    menus: Block = {name: _listed(texts) for name, texts in columns.items()}
     reading["status_fields"] = {
         "answer": port.VOCABULARY_READ if columns else port.VOCABULARY_NONE,
-        "values": sorted(columns),
+        "values": _listed(sorted(columns)),
         "because":
             f"project {board['number']} carries "
             + (", ".join(f"`{name}` ({', '.join(options)})"
                          for name, options in sorted(columns.items()))
                if columns else "no single-select column at all"),
-        "options": columns,
+        "options": menus,
+
     }
     reading["statuses"] = {
         "answer": port.VOCABULARY_UNESTABLISHED,
@@ -2112,7 +2210,13 @@ def self_test() -> int:
     """
     from adapters import _github_projects_suite as suite
 
-    return suite.self_test()
+    run: object = getattr(suite, "self_test", None)
+    if callable(run):
+        outcome: object = run()
+        if isinstance(outcome, int):
+            return outcome
+    return 1
+
 
 
 def main(argv: list[str]) -> int:
@@ -2125,7 +2229,9 @@ def main(argv: list[str]) -> int:
         help="hold this implementation to the shapes the board answers in",
     )
     args = parser.parse_args(argv)
-    if not args.self_test:
+    self_testing: object = getattr(args, "self_test", False)
+    if not self_testing:
+
         parser.print_help()
         return 0
     print(f"Holding the `{KIND}` implementation to the shapes it was measured against:")
