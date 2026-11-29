@@ -85,7 +85,7 @@ import os
 import re
 import subprocess
 import sys
-from typing import Callable, Iterable, SupportsFloat, SupportsIndex, TypedDict
+from typing import Callable, Iterable, Protocol, SupportsFloat, SupportsIndex, TypedDict
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `adapters.github_projects`, so the contract beside it is not otherwise on
@@ -131,10 +131,16 @@ WRITABLE = (TEXT, NUMBER, DATE, SINGLE_SELECT)
 NOT_FOUND = "(HTTP 404)"
 
 
+class _Bound(Protocol):
+    """What this module reads off a bound configuration: one value by its dotted path."""
+
+    def get(self, path: str, default: Value = None) -> Value: ...
+
+
 # The configuration the port last handed down, and the only place one comes from.
 # ⛔ Never resolved here and never from the working directory, for § 3's reason:
 # a process serving more than one project must address each one's own board.
-_bound: config.Config | None = None
+_bound: _Bound | None = None
 
 # Resolved boards, keyed by the **address** they were resolved from. Keyed rather
 # than process-wide: two projects in one process have two boards, and an earlier
@@ -158,7 +164,7 @@ class Board(TypedDict):
     id: Value
     number: Value
     owner: str
-    fields: dict[str, Field]
+    fields: Block
 
 
 _boards: dict[tuple[str, int], Board] = {}
@@ -197,7 +203,7 @@ def _item_number_of(item: Block) -> int:
     raise TypeError(f"an item read carries {number!r} as its number")
 
 
-def bind(configuration: config.Config) -> None:
+def bind(configuration: _Bound | None) -> None:
     """Take the configuration for the operation about to run.
 
     `Port.invoke` calls this before every operation, so it is per call rather
@@ -207,7 +213,7 @@ def bind(configuration: config.Config) -> None:
     _bound = configuration
 
 
-def _configuration() -> config.Config:
+def _configuration() -> _Bound:
     if _bound is None:
         raise ConfigError(
             "tracker.adapters.github_projects",
@@ -335,7 +341,7 @@ def _subprocess_probe(args: list[str]) -> tuple[int, str, str]:
 # a body -- a path that went straight to the client would reach the live host
 # from a suite that believes it reaches nothing. Rebound for the length of a case
 # and restored, never for a process.
-TRANSPORT = _subprocess_gh
+TRANSPORT: Callable[[list[str], bool], Value] = _subprocess_gh
 PROBE = _subprocess_probe
 
 
@@ -417,7 +423,7 @@ def _whole(connection: Value, what: str) -> list[Value]:
     return nodes
 
 
-def _paged(fetch: Callable[[Value], Value], what: str, first: Value = None) -> list[Value]:
+def _paged(fetch: Callable[[str | None], Value], what: str, first: Value = None) -> list[Value]:
     """Every node of a paged connection, following its cursor to the end.
 
     `fetch(cursor)` asks the host for one page and returns the connection, and
@@ -437,8 +443,8 @@ def _paged(fetch: Callable[[Value], Value], what: str, first: Value = None) -> l
     has. Each of them is a loop or a truncation, and both read as data.
     """
     nodes: list[Value] = []
-    cursor: Value = None
-    seen: set[Value] = set()
+    cursor: str | None = None
+    seen: set[str] = set()
     pages = 0
     # The page in hand is used once and then dropped, so an empty first page that
     # claims a successor still goes to the host for the next one.
@@ -453,13 +459,19 @@ def _paged(fetch: Callable[[Value], Value], what: str, first: Value = None) -> l
         info = _get(connection, "pageInfo") or {}
         if not _get(info, "hasNextPage"):
             return nodes
-        cursor = _get(info, "endCursor")
-        if not cursor:
+        named = _get(info, "endCursor")
+        if not named:
             raise HostUnavailable(
                 f"{what}: the host says there is another page and named no cursor, "
                 f"after {len(nodes)} node(s). The answer is refused rather than "
                 "returned short -- a list cut here reads as a complete one."
             )
+        if not isinstance(named, str):
+            raise HostUnavailable(
+                f"{what}: the host named the next page by {named!r}, which is not "
+                f"a cursor, after {len(nodes)} node(s)."
+            )
+        cursor = named
         if cursor in seen:
             raise HostUnavailable(
                 f"{what}: the host handed back a cursor it had already given, so "
@@ -532,7 +544,7 @@ def _board_payload(owner: str, number: int, cursor: Value) -> Value:
     return board
 
 
-def index_fields(nodes: list[Value]) -> dict[str, Field]:
+def index_fields(nodes: list[Value]) -> dict[str, Block]:
     """`field name -> the field's own facts`, as the host stated them.
 
     ⛔ Every id in the answer is the host's. Nothing here composes one, and the
@@ -542,16 +554,16 @@ def index_fields(nodes: list[Value]) -> dict[str, Field]:
     iterations by title, for the same reason: both are addressed by id in a write
     and named by a person everywhere else.
     """
-    fields: dict[str, Field] = {}
+    fields: dict[str, Block] = {}
     for node in nodes:
         name = _get(node, "name")
         if not name:
             continue
-        options = {
+        options: Block = {
             _must_text(_at(option, "name")): _must_text(_at(option, "id"))
             for option in _must_list(_get(node, "options") or [])
         }
-        iterations = {
+        iterations: Block = {
             _must_text(_at(iteration, "title")): _must_text(_at(iteration, "id"))
             for iteration in _must_list(
                 _get(_get(node, "configuration") or {}, "iterations") or []
@@ -567,6 +579,23 @@ def index_fields(nodes: list[Value]) -> dict[str, Field]:
     return fields
 
 
+def _texts_by_name(value: Value) -> dict[str, str]:
+    """A name-to-id mapping `index_fields` built, read back as text."""
+    return {name: _must_text(one) for name, one in _must_block(value).items()}
+
+
+def _field_of(value: Value) -> Field:
+    """One of the fields `index_fields` built, read back as the facts it holds."""
+    held = _must_block(value)
+    return {
+        "id": held.get("id"),
+        "name": _must_text(held.get("name")),
+        "data_type": held.get("data_type"),
+        "options": _texts_by_name(held.get("options")),
+        "iterations": _texts_by_name(held.get("iterations")),
+    }
+
+
 def _resolve_board(owner: str, number: int) -> Board:
     board = _board_payload(owner, number, None)
     nodes = _paged(
@@ -578,7 +607,7 @@ def _resolve_board(owner: str, number: int) -> Board:
         "id": _at(board, "id"),
         "number": _get(board, "number", number),
         "owner": owner,
-        "fields": index_fields(nodes),
+        "fields": {name: field for name, field in index_fields(nodes).items()},
     }
 
 
@@ -610,7 +639,7 @@ def _field(name: str, *, key: str) -> Field:
             "so this is a name the board does not answer to rather than an id gone "
             "stale.",
         )
-    return board["fields"][name]
+    return _field_of(board["fields"][name])
 
 
 def _status_field() -> Field:
@@ -814,7 +843,7 @@ def values_by_field(nodes: list[Value]) -> Block:
     return values
 
 
-def _card(item: Value, number: int) -> Value:
+def _card(item: Value, number: object) -> Value:
     """The card this item has on the configured board, or `None` for no card.
 
     ⛔ An issue with no card is a fact and not a failure: it is on the host and off
@@ -830,7 +859,7 @@ def _card(item: Value, number: int) -> Value:
     return None
 
 
-def read_item(number: int) -> Block:
+def read_item(number: object) -> Block:
     """The item's own facts and its card's, in one call.
 
     ⛔ **Guarded against a pull request number**, by the host's own typename
@@ -930,7 +959,7 @@ def read_item(number: int) -> Block:
     return item
 
 
-def item_number(item: Block | int | str, *, operation: str = "item_number") -> int:
+def item_number(item: object, *, operation: str = "item_number") -> int:
     """The identifier the branch name and the pull request carry.
 
     ⚠️ Makes **no host call**, so the pull-request guard does not apply: an `int`
@@ -944,7 +973,11 @@ def item_number(item: Block | int | str, *, operation: str = "item_number") -> i
     # any other reason. The refusal is the sibling kind's, for its reason.
     # ⛔ The sibling kind's arms, for their reasons: positive, no bool, and a
     # mapping only where it carries a number this can read.
-    for handed in (item, item.get("number") if isinstance(item, dict) else None):
+    carried: object = None
+    if isinstance(item, dict):
+        pairs: dict[str, object] = item
+        carried = pairs.get("number")
+    for handed in (item, carried):
         if isinstance(handed, int) and not isinstance(handed, bool) and handed > 0:
             return handed
         if isinstance(handed, str) and handed.strip().isdecimal() \
@@ -1378,7 +1411,7 @@ def _require_card(item: Block) -> str:
     return _must_text(_at(item, "card", "id"))
 
 
-def set_state(number: int, *, status: str) -> Block:
+def set_state(number: int | str, *, status: str) -> Block:
     """Move the card to a column, by name.
 
     ⚠️ `status` is the **status word the port resolved from the role it was asked
@@ -1402,7 +1435,7 @@ def set_state(number: int, *, status: str) -> Block:
     return read_item(number)
 
 
-def set_field(number: int, field: str, value: object) -> Block:
+def set_field(number: int | str, field: str, value: Value) -> Block:
     """A value written onto the card, where a facet states the column.
 
     The operation § 4.3's estimate and § 4.5's date reach a board through. ⛔ The
@@ -1444,7 +1477,7 @@ def set_field(number: int, field: str, value: object) -> Block:
     return read_item(number)
 
 
-def comment(number: int, body: str) -> Block:
+def comment(number: int | str, body: str) -> Block:
     """A note on the item -- a gate result being the measured case.
 
     Read first, so the pull-request guard covers this too: a comment is a write,
@@ -1459,7 +1492,7 @@ def comment(number: int, body: str) -> Block:
     return {"number": item["number"], "url": item["url"], "commented": True}
 
 
-def read_comments(number: int) -> Block:
+def read_comments(number: int | str) -> Block:
     """The item's comments, every page of them, each with its writer and time.
 
     Read through `read_item` first: the path is the issues one and answers for a
@@ -1476,7 +1509,7 @@ def read_comments(number: int) -> Block:
     }
 
 
-def set_labels(number: int, labels: list[str]) -> Block:
+def set_labels(number: int | str, labels: list[str]) -> Block:
     """Every label in one call, so there is no partial set to report.
 
     ⛔ **Set, not add**, and both verbs in one call: the host's are `--add-label`
@@ -1498,7 +1531,7 @@ def set_labels(number: int, labels: list[str]) -> Block:
     return read_item(number)
 
 
-def assign(number: int, who: str = "@me") -> Block:
+def assign(number: int | str, who: str = "@me") -> Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
@@ -1513,7 +1546,7 @@ def assign(number: int, who: str = "@me") -> Block:
     return read_item(_item_number_of(item))
 
 
-def link_dependency(blocked: int, blocked_by: int) -> Block:
+def link_dependency(blocked: int | str, blocked_by: int | str) -> Block:
     """One item recorded as blocked by another, as a relation.
 
     The board holds no relation of its own: a dependency here is a fact about the
@@ -1553,7 +1586,7 @@ def link_dependency(blocked: int, blocked_by: int) -> Block:
     }
 
 
-def read_blockers(number: int) -> Block:
+def read_blockers(number: object) -> Block:
     """The items this one is recorded as blocked by, each with its own state.
 
     The read half of `link_dependency`, on the same endpoint and the same object:
@@ -1589,7 +1622,7 @@ def read_blockers(number: int) -> Block:
 
 
 
-def link_for_close(number: int) -> str:
+def link_for_close(number: int | str) -> str:
     """The reference that closes the item when the branch lands.
 
     Declarative: the text goes in the pull request body and the host does the rest
@@ -1624,7 +1657,7 @@ query ClosedBy($owner:String!, $name:String!, $number:Int!) {
 """
 
 
-def advance_on_merge(number: int) -> Block:
+def advance_on_merge(number: int | str) -> Block:
     """What the host's and the board's own automation did off the merge.
 
     A confirmation and not an assertion. Two automations can move an item here and
@@ -1741,7 +1774,7 @@ def read_closing_change(number: int) -> Block:
     }
 
 
-def read_closing_list(change: int, *landing: str) -> Block:
+def read_closing_list(change: int | str, *landing: str) -> Block:
     """What merging one change closes, read before it is merged.
 
     ⚠️ **Keyed on the change and not on an item**, so the guard that refuses a
@@ -2090,7 +2123,9 @@ def read_vocabulary() -> Block:
 
     columns = {
         name: sorted(field["options"])
-        for name, field in board["fields"].items()
+        for name, field in (
+            (named, _field_of(held)) for named, held in board["fields"].items()
+        )
         if field["data_type"] == SINGLE_SELECT and field["options"]
     }
     menus: Block = {name: _listed(texts) for name, texts in columns.items()}

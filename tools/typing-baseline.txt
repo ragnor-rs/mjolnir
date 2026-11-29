@@ -3,13 +3,6 @@
 # module that now passes, and on an entry naming no tracked file, so a module that comes off it
 # stays held. What the gate holds is stated in docs/single-source-of-truth.md.
 
-plugins/mjolnir/scripts/_close_out_suite.py
-plugins/mjolnir/scripts/_day_log_suite.py
-plugins/mjolnir/scripts/adapter_suites.py
-plugins/mjolnir/scripts/adapters/_github_issues_suite.py
-plugins/mjolnir/scripts/adapters/_github_projects_suite.py
-plugins/mjolnir/scripts/adapters/_jira_suite.py
-plugins/mjolnir/scripts/adapters/_trello_suite.py
 plugins/mjolnir/scripts/approach.py
 plugins/mjolnir/scripts/batch.py
 plugins/mjolnir/scripts/billing.py
@@ -24,8 +17,6 @@ plugins/mjolnir/scripts/close_out.py
 plugins/mjolnir/scripts/configure.py
 plugins/mjolnir/scripts/context.py
 plugins/mjolnir/scripts/day_log.py
-plugins/mjolnir/scripts/destinations/_file_suite.py
-plugins/mjolnir/scripts/destinations/_google_sheet_suite.py
 plugins/mjolnir/scripts/documents.py
 plugins/mjolnir/scripts/enforce.py
 plugins/mjolnir/scripts/executed.py
@@ -38,7 +29,6 @@ plugins/mjolnir/scripts/live.py
 plugins/mjolnir/scripts/load_the_rules.py
 plugins/mjolnir/scripts/load.py
 plugins/mjolnir/scripts/prune.py
-plugins/mjolnir/scripts/runs/_github_suite.py
 plugins/mjolnir/scripts/save.py
 plugins/mjolnir/scripts/spec_corpus.py
 plugins/mjolnir/scripts/spend.py

@@ -67,6 +67,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from typing import Protocol
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `destinations.google_sheet`, so the contract beside it is not otherwise on
@@ -350,7 +351,7 @@ def _placed(cell: config.Value) -> str | None:
 # --- the one seam -----------------------------------------------------------
 
 
-def _shown(method: str, path: str, params: dict[str, str] | None = None) -> str:
+def _shown(method: str, path: str, params: config.Block | None = None) -> str:
     """One call as a person could re-run it, carrying neither secret nor address.
 
     ⛔ Every failure below quotes the call, and on this store **both** things § 14
@@ -367,7 +368,7 @@ def _shown(method: str, path: str, params: dict[str, str] | None = None) -> str:
 def _urlopen_request(
     method: str,
     path: str,
-    params: dict[str, str] | None = None,
+    params: config.Block | None = None,
     body: config.Block | None = None,
     *,
     sheet: str = "",
@@ -415,14 +416,29 @@ def _urlopen_request(
 # host's answers, and every one of those is unreachable from a suite that cannot
 # answer as the host. Rebound for the length of a case and restored, never for a
 # process.
-TRANSPORT = _urlopen_request
+class Transport(Protocol):
+    """The seam's shape: what `_urlopen_request` takes and answers."""
+
+    def __call__(
+        self,
+        method: str,
+        path: str,
+        params: config.Block | None = None,
+        body: config.Block | None = None,
+        *,
+        sheet: str = "",
+        auth: str = "",
+    ) -> tuple[int, str]: ...
+
+
+TRANSPORT: Transport = _urlopen_request
 
 
 def _call(
     method: str,
     path: str,
     *,
-    params: dict[str, str] | None = None,
+    params: config.Block | None = None,
     body: config.Block | None = None,
 ) -> config.Value:
     """One host call whose answer is a body, with every other outcome a failure.

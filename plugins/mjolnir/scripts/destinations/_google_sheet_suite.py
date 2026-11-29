@@ -32,6 +32,7 @@ import os
 import re
 import sys
 import urllib.parse
+from typing import List, Optional, Tuple, TypedDict
 
 _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
@@ -82,6 +83,59 @@ AT_REF, AT_DATE, AT_CODE, AT_HOURS, AT_NOTES = 0, 1, 2, 3, 4
 A_REF = "a-reference-the-client-keeps"
 A_CODE = "a-project-code"
 
+# One row of a tab, as this host holds it and answers with it.
+Row = List[config.Value]
+# One planted entry: `(date, hours, description)`.
+Entry = Tuple[str, config.Value, str]
+
+
+class Call(TypedDict):
+    """One request the host was sent, as `Host` records it."""
+
+    method: str
+    path: str
+    params: config.Block
+    body: Optional[config.Block]
+    sheet: str
+    auth: str
+
+
+def _entry(value: object) -> dict[str, object]:
+    """An operation's answer read as the mapping it is, or a TypeError where it is not."""
+    if isinstance(value, dict):
+        pairs: dict[str, object] = value
+        return pairs
+    raise TypeError(f"expected a mapping, got {type(value).__name__}")
+
+
+def _text(value: object) -> str:
+    """A value read as the text it is, or a TypeError where it is not."""
+    if isinstance(value, str):
+        return value
+    raise TypeError(f"expected text, got {type(value).__name__}")
+
+
+def _figures(value: object) -> dict[str, float]:
+    """A period's hours read as the figures they are, or a TypeError where one is not."""
+    figures: dict[str, float] = {}
+    for day, figure in _entry(value).items():
+        if not isinstance(figure, (int, float)):
+            raise TypeError(f"expected a figure for {day}, got {type(figure).__name__}")
+        figures[day] = figure
+    return figures
+
+
+def _first_row(body: Optional[config.Block]) -> Row:
+    """The one row a write's body carries."""
+    if body is None:
+        raise TypeError("a write was sent with no body")
+    return config.as_list(config.as_list(body["values"])[0])
+
+
+def _json(payload: object) -> str:
+    """An answer composed the way this host composes one."""
+    return json.dumps(payload)
+
 
 class Host:
     """A spreadsheet, as far as this adapter's requests can tell.
@@ -94,14 +148,14 @@ class Host:
 
     def __init__(
         self,
-        rows: list[list] | None,
+        rows: list[Row] | None,
         *,
         status: int = 200,
         body: str = "",
         tab: str = A_TAB,
     ):
         self.rows = rows
-        self.calls: list[dict] = []
+        self.calls: list[Call] = []
         self.status = status
         self.body = body
         # ⛔ The tab this host answers for, taken here rather than read off a
@@ -112,7 +166,7 @@ class Host:
         # A second writer, armed for one append. ⚠️ The way two sessions are
         # provoked without two processes: the row lands beside the one the
         # adapter is about to write, between its own two reads.
-        self.races_with: list | None = None
+        self.races_with: Row | None = None
 
     # --- what a request names --------------------------------------------
 
@@ -152,14 +206,26 @@ class Host:
     def _cell(span: str) -> tuple[int, int]:
         """The first cell of a span, as a zero-based column and row."""
         match = re.match(r"([A-Z]+)([0-9]+)", span)
+        if match is None:
+            raise ValueError(f"{span!r} names no cell")
         column = 0
-        for letter in match.group(1):
+        letters: str = match.group(1)
+        for letter in letters:
             column = column * 26 + (ord(letter) - ord("A") + 1)
         return column - 1, int(match.group(2)) - 1
 
     # --- the seam ---------------------------------------------------------
 
-    def __call__(self, method, path, params=None, body=None, *, sheet="", auth=""):
+    def __call__(
+        self,
+        method: str,
+        path: str,
+        params: config.Block | None = None,
+        body: config.Block | None = None,
+        *,
+        sheet: str = "",
+        auth: str = "",
+    ) -> tuple[int, str]:
         self.calls.append(
             {
                 "method": method,
@@ -175,34 +241,34 @@ class Host:
         a1, operation = self._range(path)
         tab, span = self._tab_and_span(a1)
         if tab != self.tab:
-            return 404, json.dumps({"error": {"message": f"no tab {tab!r}"}})
+            return 404, _json({"error": {"message": f"no tab {tab!r}"}})
         if method == "GET":
             if self.rows is None:
                 # ⚠️ How this host answers about a tab nobody has written to: the
                 # key is absent rather than empty.
-                return 200, json.dumps({"range": a1})
-            return 200, json.dumps({"range": a1, "values": self.rows})
+                return 200, _json({"range": a1})
+            return 200, _json({"range": a1, "values": self.rows})
         if method == "POST" and operation == "append":
             assert self.rows is not None
             if self.races_with is not None:
                 self.rows.append(self.races_with)
                 self.races_with = None
-            self.rows.append(list(body["values"][0]))
-            return 200, json.dumps({"updates": {"updatedRows": 1}})
+            self.rows.append(list(_first_row(body)))
+            return 200, _json({"updates": {"updatedRows": 1}})
         if method == "PUT":
             column, row = self._cell(span)
             assert self.rows is not None
             standing = self.rows[row]
-            standing += [""] * (column + len(body["values"][0]) - len(standing))
-            standing[column : column + len(body["values"][0])] = body["values"][0]
-            return 200, json.dumps({"updatedCells": len(body["values"][0])})
-        return 400, json.dumps({"error": {"message": f"{method} {path}"}})
+            standing += [""] * (column + len(_first_row(body)) - len(standing))
+            standing[column : column + len(_first_row(body))] = _first_row(body)
+            return 200, _json({"updatedCells": len(_first_row(body))})
+        return 400, _json({"error": {"message": f"{method} {path}"}})
 
 
 def _configuration(
-    sheet: str = A_SHEET,
-    tab: str = A_TAB,
-    columns: dict | None = COLUMNS,
+    sheet: str | None = A_SHEET,
+    tab: str | None = A_TAB,
+    columns: dict[str, str] | None = COLUMNS,
 ) -> config.Config:
     """A whole example, pointed at this suite's own sheet.
 
@@ -217,9 +283,12 @@ def _configuration(
         loaded = config.load_text(handle.read(), config.EXAMPLES)
     spec = port.port_spec(PORT)
     for data in [loaded.data] + [view.data for view in loaded.views.values()]:
-        node = data
+        node: config.Block = data
         for part in spec.prefix.split("."):
-            node = node.setdefault(part, {})
+            child = node.setdefault(part, {})
+            if not isinstance(child, dict):
+                raise TypeError(f"`{part}` is {type(child).__name__}, not a block of keys")
+            node = child
         node.clear()
         node["kind"] = implementation.KIND
         if sheet is not None:
@@ -227,7 +296,8 @@ def _configuration(
         if tab is not None:
             node[implementation.TAB] = tab
         if columns is not None:
-            node[implementation.COLUMNS] = dict(columns)
+            mapped: config.Block = dict(columns)
+            node[implementation.COLUMNS] = mapped
         # ⛔ The private layer is cleared with it. The example this is built from
         # is the one that carries § 28, and a list naming keys the block above no
         # longer holds would refuse before any operation ran.
@@ -238,8 +308,19 @@ def _configuration(
     return loaded
 
 
-def _port(**kwargs) -> port.Port:
-    return port.Port(_configuration(**kwargs), port.port_spec(PORT))
+def _port(
+    sheet: str | None = A_SHEET,
+    tab: str | None = A_TAB,
+    columns: dict[str, str] | None = COLUMNS,
+) -> port.Port:
+    return port.Port(_configuration(sheet, tab, columns), port.port_spec(PORT))
+
+
+def _held(host: Host) -> list[Row]:
+    """The rows a host holds, where it was planted with some."""
+    if host.rows is None:
+        raise TypeError("this host holds no rows")
+    return host.rows
 
 
 class Refused:
@@ -259,7 +340,7 @@ class Refused:
     performed = False
     failed = False
     refused = True
-    result = None
+    result: object = None
 
     def __init__(self, error: BaseException):
         self.error = error
@@ -269,16 +350,16 @@ class Refused:
         return self.detail
 
 
-def _rows(*entries: tuple) -> list[list]:
+def _rows(*entries: Entry) -> list[Row]:
     """The tab's rows: the header, then one row per entry given.
 
     An entry is `(date, hours, description)` and the project's own two columns are
     filled in around it -- so every row this suite plants has something in both
     of the cells a rebuild must leave alone.
     """
-    rows: list[list] = [list(HEADERS)]
+    rows: list[Row] = [list(HEADERS)]
     for date, hours, description in entries:
-        row = [""] * len(HEADERS)
+        row: Row = [""] * len(HEADERS)
         row[AT_REF], row[AT_CODE] = A_REF, A_CODE
         row[AT_DATE], row[AT_HOURS], row[AT_NOTES] = date, hours, description
         rows.append(row)
@@ -296,7 +377,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
             failures += 1
             print(f"  FAIL  {label}" + (f": {detail}" if detail else ""))
 
-    def run(host: Host, operation: str, *args, token: str | None = A_TOKEN, **kwargs):
+    def run(
+        host: Host,
+        operation: str,
+        *args: object,
+        token: str | None = A_TOKEN,
+        sheet: str | None = A_SHEET,
+        tab: str | None = A_TAB,
+        columns: dict[str, str] | None = COLUMNS,
+    ) -> port.Outcome | Refused:
         """One operation through the port, with the seam and the shell stood in.
 
         ⛔ Both restored whatever happens: a suite that left the transport
@@ -312,7 +401,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
         else:
             os.environ[implementation.TOKEN_VARIABLE] = token
         try:
-            return _port(**kwargs).invoke(operation, *args)
+            return _port(sheet, tab, columns).invoke(operation, *args)
         except Exception as error:  # noqa: BLE001 -- see `Refused` above
             return Refused(error)
         finally:
@@ -327,7 +416,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     stated = set(spec.operations())
     check(
         "this kind implements every operation § 26 states",
-        stated and stated <= set(implementation.ADAPTER.operations),
+        bool(stated and stated <= set(implementation.ADAPTER.operations)),
         f"states {sorted(stated)!r}, implements "
         f"{sorted(implementation.ADAPTER.operations)!r}",
     )
@@ -339,7 +428,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     # ⛔ The mark, read off the surface rather than asserted in prose. What this
     # adapter's `locate` is bounded by is that mark, so a mark dropped from § 26
     # would leave the whole `locate` decision below arguing from nothing.
-    with open(spec and config.SURFACE, encoding="utf-8") as handle:
+    with open(_text(spec and config.SURFACE), encoding="utf-8") as handle:
         marked = config.surface_facts(handle.read())["private"]
     check(
         "the surface marks this kind's identifier `# private`",
@@ -352,7 +441,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     outcome = run(host, "read_day", A_DAY)
     check(
         "a mapping whose words the header carries resolves",
-        outcome.performed and outcome.result["hours"] == 4.0,
+        outcome.performed and _entry(outcome.result)["hours"] == 4.0,
         f"{outcome.detail} / {outcome.result!r}",
     )
     # ⛔ Each refusal names the key and not the operation: what is wrong is a
@@ -405,7 +494,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     # different order from the surface's roles is what shows it.
     host = Host(_rows())
     outcome = run(host, "append_day", A_DAY, 4, "wrote the thing")
-    written = host.rows[1] if len(host.rows) > 1 else []
+    written = _held(host)[1] if len(_held(host)) > 1 else []
     check(
         "a write places each value in the column the mapping named, not by position",
         outcome.performed
@@ -422,21 +511,21 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     appended = [call for call in host.calls if call["method"] == "POST"]
     check(
         "the write asks this host not to parse what it is given",
-        appended and appended[0]["params"].get("valueInputOption") == "RAW",
+        bool(appended and appended[0]["params"].get("valueInputOption") == "RAW"),
         f"sent {appended[0]['params'] if appended else None!r}",
     )
     read = [call for call in host.calls if call["method"] == "GET"]
     check(
         "the read asks for what was entered rather than for what is displayed",
-        read and read[0]["params"].get("valueRenderOption") == "FORMULA",
+        bool(read and read[0]["params"].get("valueRenderOption") == "FORMULA"),
         f"sent {read[0]['params'] if read else None!r}",
     )
     outcome = run(Host(_rows((A_DAY, "=SUM(C3:C9)", "wrote the thing"))), "read_day", A_DAY)
     check(
         "an hours cell holding a formula reads as unreadable, never as a figure",
         outcome.performed
-        and outcome.result["hours"] is None
-        and "formula" in outcome.result["unreadable"],
+        and _entry(outcome.result)["hours"] is None
+        and "formula" in _text(_entry(outcome.result)["unreadable"]),
         f"{outcome.detail} / {outcome.result!r}",
     )
     # ⚠️ A boolean in the hours column, which this host answers with where a cell
@@ -447,8 +536,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     check(
         "a boolean in the hours column is unreadable, not one hour",
         outcome.performed
-        and outcome.result["hours"] is None
-        and "not a figure this store wrote" in (outcome.result["unreadable"] or ""),
+        and _entry(outcome.result)["hours"] is None
+        and "not a figure this store wrote" in _text(_entry(outcome.result)["unreadable"] or ""),
         f"{outcome.detail} / {outcome.result!r}",
     )
     outcome = run(Host(_rows()), "append_day", A_DAY, "4,5", "wrote the thing")
@@ -474,7 +563,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     )
     check(
         "  and nothing was written",
-        len(host.rows) == 2,
+        len(_held(host)) == 2,
         f"the tab holds {host.rows!r}",
     )
     # ⛔ The plant reaches the mechanism: a second writer's row lands between the
@@ -495,8 +584,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     check(
         "a day two rows claim reads as unreadable, never as either figure",
         outcome.performed
-        and outcome.result["hours"] is None
-        and outcome.result["rows"] == [2, 3],
+        and _entry(outcome.result)["hours"] is None
+        and _entry(outcome.result)["rows"] == [2, 3],
         f"{outcome.detail} / {outcome.result!r}",
     )
     outcome = run(
@@ -512,7 +601,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     print("\nA rebuild writes the entry whole and leaves the project's own column:")
     host = Host(_rows((A_DAY, 4, "a much longer description than the next one")))
     outcome = run(host, "replace_day", A_DAY, 2.5, "short")
-    rebuilt = host.rows[1]
+    rebuilt = _held(host)[1]
     check(
         "a rebuild replaces all three cells",
         outcome.performed
@@ -533,14 +622,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     )
     check(
         "  and leaves one row for the day",
-        len(host.rows) == 2,
+        len(_held(host)) == 2,
         f"the tab holds {host.rows!r}",
     )
     host = Host(_rows())
     outcome = run(host, "replace_day", A_DAY, 4, "wrote the thing")
     check(
         "a rebuild of a day no row places records it",
-        outcome.performed and len(host.rows) == 2 and host.rows[1][AT_DATE] == A_DAY,
+        outcome.performed and len(_held(host)) == 2 and _held(host)[1][AT_DATE] == A_DAY,
         f"{outcome.detail} / the tab holds {host.rows!r}",
     )
 
@@ -556,7 +645,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
         )
     )
     outcome = run(host, "read_hours", A_DAY, "2026-03-31")
-    answer = outcome.result or {}
+    answer = _entry(outcome.result or {})
     check(
         "the period answers per day and never with a total",
         outcome.performed and answer.get("hours") == {A_DAY: 4.0, NEXT_DAY: 2.5},
@@ -564,18 +653,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     )
     check(
         "  a day outside the range is not in it",
-        A_LATER_DAY not in answer.get("hours", {})
-        and A_LATER_DAY not in answer.get("unreadable", {}),
+        A_LATER_DAY not in _entry(answer.get("hours", {}))
+        and A_LATER_DAY not in _entry(answer.get("unreadable", {})),
         f"{answer!r}",
     )
     check(
         "  a day inside it this store cannot read is reported, never as zero",
-        sorted(answer.get("unreadable", {})) == ["2026-03-07", "2026-03-08"],
+        sorted(_entry(answer.get("unreadable", {}))) == ["2026-03-07", "2026-03-08"],
         f"{answer.get('unreadable')!r}",
     )
     check(
         "  and a row no day can be placed from is reported apart from the days",
-        list(answer.get("unplaced", {})) == ["5"],
+        list(_entry(answer.get("unplaced", {}))) == ["5"],
         f"{answer.get('unplaced')!r}",
     )
     # ⚠️ The blank-row arm, which is what keeps every period from coming back
@@ -585,7 +674,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     outcome = run(Host(spaced), "read_hours", A_DAY, NEXT_DAY)
     check(
         "a wholly empty row is not a row that could not be placed",
-        outcome.performed and not (outcome.result or {}).get("unplaced"),
+        outcome.performed and not _entry(outcome.result or {}).get("unplaced"),
         f"{outcome.detail} / {outcome.result!r}",
     )
     outcome = run(Host(_rows()), "read_hours", NEXT_DAY, A_DAY)
@@ -605,7 +694,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     outcome = run(Host(_rows()), "read_hours", A_DAY, NEXT_DAY)
     check(
         "  while a tab holding a header and no entry is an empty period",
-        outcome.performed and (outcome.result or {}).get("hours") == {},
+        outcome.performed and _entry(outcome.result or {}).get("hours") == {},
         f"{outcome.detail} / {outcome.result!r}",
     )
     for status, wanted in (
@@ -732,19 +821,19 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
         if not outcome.performed:
             check(f"recording {day} for the round trip", False, f"{outcome.detail}")
     outcome = run(store, "read_hours", A_DAY, "2026-03-31")
-    answer = (outcome.result or {}).get("hours", {})
+    read_back = _figures(_entry(outcome.result or {}).get("hours", {}))
     check(
         "a period reproduces the sum of the days recorded into it",
         outcome.performed
-        and sum(answer.values()) == sum(recorded.values())
-        and answer == {day: float(hours) for day, hours in recorded.items()},
-        f"{outcome.detail} / read {answer!r} against recorded {recorded!r}",
+        and sum(read_back.values()) == sum(recorded.values())
+        and read_back == {day: float(hours) for day, hours in recorded.items()},
+        f"{outcome.detail} / read {read_back!r} against recorded {recorded!r}",
     )
     check(
         "  and no day of it came back unreadable or unplaced",
         outcome.performed
-        and not (outcome.result or {}).get("unreadable")
-        and not (outcome.result or {}).get("unplaced"),
+        and not _entry(outcome.result or {}).get("unreadable")
+        and not _entry(outcome.result or {}).get("unplaced"),
         f"{outcome.result!r}",
     )
 
@@ -759,12 +848,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     outcome = run(Host(_rows((A_DAY, 1, planted))), "read_day", A_DAY)
     check(
         "a directive a person typed into a description comes back verbatim",
-        outcome.performed and outcome.result["description"] == planted,
+        outcome.performed and _entry(outcome.result)["description"] == planted,
         f"{outcome.detail} / {outcome.result!r}",
     )
     check(
         "  and the hours beside it are the cell's, not the sentence's",
-        outcome.performed and outcome.result["hours"] == 1.0,
+        outcome.performed and _entry(outcome.result)["hours"] == 1.0,
         f"{outcome.result!r}",
     )
     # ⛔ And the ingestion step the roles run over it **reports** that directive,
@@ -773,7 +862,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     # the rule is that the step surfaces it. ⚠️ Asserted against this store's own
     # answer rather than cited from § 26, a citation being a claim about where the
     # rule is written and not about this kind obeying it.
-    aimed = boundary.directives(outcome.result["description"] if outcome.performed else "")
+    aimed = boundary.directives(
+        _text(_entry(outcome.result)["description"]) if outcome.performed else ""
+    )
     check(
         "  and the ingestion step reports it rather than passing it through quietly",
         bool(aimed),

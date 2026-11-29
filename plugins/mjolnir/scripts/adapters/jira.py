@@ -108,7 +108,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Mapping, Sequence, TypedDict
+from typing import Mapping, Protocol, Sequence, TypedDict
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `adapters.jira`, so the contract beside it is not otherwise on the path, and
@@ -357,7 +357,7 @@ class _SiteFacts(TypedDict):
 _sites: dict[str, _SiteFacts] = {}
 
 
-def bind(configuration: config.Config) -> None:
+def bind(configuration: config.Config | None) -> None:
     """Take the configuration for the operation about to run.
 
     `Port.invoke` calls this before every operation, so it is per call rather
@@ -544,15 +544,30 @@ def _urlopen_request(
 # what earns a test here is a parse, an ordering or a guard over the host's
 # answers, and every one of those is unreachable from a suite that cannot answer
 # as the host. Rebound for the length of a case and restored, never for a process.
-TRANSPORT = _urlopen_request
+class Transport(Protocol):
+    """The seam's shape: what `_urlopen_request` takes and answers."""
+
+    def __call__(
+        self,
+        method: str,
+        path: str,
+        params: Block | None = None,
+        body: Block | None = None,
+        *,
+        where: str = "",
+        auth: str = "",
+    ) -> tuple[int, str]: ...
+
+
+TRANSPORT: Transport = _urlopen_request
 
 
 def _call(
     method: str,
     path: str,
     *,
-    params: Mapping[str, object] | None = None,
-    body: Mapping[str, object] | None = None,
+    params: Block | None = None,
+    body: Block | None = None,
 ) -> Value:
     """One host call whose answer is a body, with every other outcome a failure.
 
@@ -1138,7 +1153,7 @@ def read_item(key: str, *, fields: list[str] | None = None) -> Block:
     return _shaped(issue, named=named)
 
 
-def item_number(item: Block | str) -> str:
+def item_number(item: Value) -> str:
     """The identifier the branch name and the pull request carry.
 
     ⚠️ Makes **no host call**, so a string is returned as given -- held to the
@@ -1286,7 +1301,7 @@ def search_items(
     token: Value = None
     pages, cut = 0, False
     while True:
-        params: dict[str, object] = {
+        params: Block = {
             "jql": jql, "maxResults": min(PAGE, limit), "fields": READ_FIELDS,
         }
         if token:
@@ -1638,7 +1653,7 @@ def _create_fields(stated: Value) -> dict[str, tuple[str, Value]]:
 def create_item(
     title: str,
     body: str,
-    labels: list[str] | None = None,
+    labels: list[str] | str | None = None,
     type: str | None = None,
     fields: Block | str | None = None,
 ) -> Block:
@@ -1674,14 +1689,15 @@ def create_item(
         _as_list(labels, guard="tracker.operations.create_item") if labels else []
     )
     extra = _create_fields(fields)
-    sent: dict[str, object] = {
+    sent: Block = {
         "project": {"key": _project_key()},
         "issuetype": {"name": str(type)},
         "summary": title,
         "description": as_document(body),
     }
     if wanted:
-        sent["labels"] = wanted
+        labelled: list[Value] = list(wanted)
+        sent["labels"] = labelled
     sent.update(dict(extra.values()))
     created = as_block(_call("POST", "/issue", body={"fields": sent}) or {})
     key = item_number(created)
@@ -1728,7 +1744,7 @@ def transitions(key: str, *, with_fields: bool = False) -> list[Block]:
     field's id. ⚠️ Asked for only where a move states fields to carry, so a
     project stating none makes exactly the call it made before that key existed.
     """
-    params = {"expand": "transitions.fields"} if with_fields else None
+    params: Block | None = {"expand": "transitions.fields"} if with_fields else None
     answer = as_block(_call(
         "GET",
         f"/issue/{_addressed(key, operation='transitions')}/transitions",
@@ -1896,7 +1912,7 @@ def set_state(key: str, *, status: str) -> Block:
         )
     move = matching[0]
     fields = _move_body(status, move, wanted, key)
-    body: dict[str, object] = {"transition": {"id": move.get("id")}}
+    body: Block = {"transition": {"id": move.get("id")}}
     if fields:
         body["fields"] = fields
     # ⚠️ A transition whose screen requires a field this project states nothing
@@ -2068,7 +2084,8 @@ def set_labels(key: str, labels: list[str]) -> Block:
     item = read_item(key)
     if set(map(str, as_list(item["labels"]))) == set(wanted):
         return item
-    _call("PUT", f"/issue/{_addressed(key)}", body={"fields": {"labels": wanted}})
+    labelled: list[Value] = list(wanted)
+    _call("PUT", f"/issue/{_addressed(key)}", body={"fields": {"labels": labelled}})
     return read_item(key)
 
 
@@ -2414,7 +2431,7 @@ def grouping_items(value: str, *, grouping: Block) -> Block:
     token: Value = None
     pages, cut = 0, False
     while True:
-        params: dict[str, object] = {"jql": jql, "maxResults": PAGE, "fields": READ_FIELDS}
+        params: Block = {"jql": jql, "maxResults": PAGE, "fields": READ_FIELDS}
         if token:
             params["nextPageToken"] = token
         answer = as_block(_call("GET", "/search/jql", params=params) or {})
@@ -2436,7 +2453,7 @@ def grouping_items(value: str, *, grouping: Block) -> Block:
     }
 
 
-def _agile_pages(path: str, params: Mapping[str, object]) -> tuple[list[Block], bool]:
+def _agile_pages(path: str, params: Block) -> tuple[list[Block], bool]:
     """Every value an offset-paged listing answers, under this module's page ceiling.
 
     The board listings and the project's version listing page this way. ⚠️ They

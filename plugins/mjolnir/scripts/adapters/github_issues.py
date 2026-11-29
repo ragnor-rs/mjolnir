@@ -273,7 +273,7 @@ def _number(item: Block) -> int:
 # None of them reads a capability: being here *is* the declaration (§ 3).
 
 
-def read_item(number: int) -> Block:
+def read_item(number: object) -> Block:
     """The item's own facts, in one call.
 
     ⛔ **Guarded against a pull request number.** Issues and pull requests share
@@ -544,7 +544,7 @@ def create_item(
     return native_type.hold(read_item(int(tail)), type)
 
 
-def item_number(item: Block | int | str, *, operation: str = "item_number") -> int:
+def item_number(item: object, *, operation: str = "item_number") -> int:
     """The identifier the branch name and the pull request carry.
 
     ⚠️ Makes **no host call**, so the pull-request guard does not apply: an
@@ -567,7 +567,11 @@ def item_number(item: Block | int | str, *, operation: str = "item_number") -> i
     # subscripted every one of them, so an item answering no `number` arrived as
     # a `KeyError` and one answering a word as a `ValueError` -- the traceback the
     # arms above were given a refusal for, from the same operation.
-    for handed in (item, item.get("number") if isinstance(item, dict) else None):
+    carried: object = None
+    if isinstance(item, dict):
+        pairs: dict[str, object] = item
+        carried = pairs.get("number")
+    for handed in (item, carried):
         if isinstance(handed, int) and not isinstance(handed, bool) and handed > 0:
             return handed
         if isinstance(handed, str) and handed.strip().isdecimal() \
@@ -581,7 +585,7 @@ def item_number(item: Block | int | str, *, operation: str = "item_number") -> i
     )
 
 
-def set_state(number: int, *, status: str) -> Block:
+def set_state(number: int | str, *, status: str) -> Block:
     """Write one of the host's two states.
 
     ⚠️ `status` is the **status word the port resolved from the role it was
@@ -614,7 +618,7 @@ def set_state(number: int, *, status: str) -> Block:
     return read_item(_number(item))
 
 
-def comment(number: int, body: str) -> Block:
+def comment(number: int | str, body: str) -> Block:
     """A note on the item -- a gate result being the measured case.
 
     Read first, so the pull-request guard covers this too: a comment is a write,
@@ -629,7 +633,7 @@ def comment(number: int, body: str) -> Block:
     return {"number": item["number"], "url": item["url"], "commented": True}
 
 
-def read_comments(number: int) -> Block:
+def read_comments(number: int | str) -> Block:
     """The item's comments, every page of them, each with its writer and time.
 
     Read through `read_item` first: the path is the issues one and answers for a
@@ -648,7 +652,7 @@ def read_comments(number: int) -> Block:
     }
 
 
-def set_labels(number: int, labels: list[str]) -> Block:
+def set_labels(number: int | str, labels: list[str]) -> Block:
     """Every label in one call, so there is no partial set to report.
 
     ⛔ **Set, not add.** The host's verbs are `--add-label` and
@@ -673,7 +677,7 @@ def set_labels(number: int, labels: list[str]) -> Block:
     return read_item(_number(item))
 
 
-def assign(number: int, who: str = "@me") -> Block:
+def assign(number: int | str, who: str = "@me") -> Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
@@ -695,7 +699,7 @@ def assign(number: int, who: str = "@me") -> Block:
     return read_item(_number(item))
 
 
-def link_dependency(blocked: int, blocked_by: int) -> Block:
+def link_dependency(blocked: int | str, blocked_by: int | str) -> Block:
     """One item recorded as blocked by another, as a relation.
 
     Two measured properties, both easy to get backwards:
@@ -737,7 +741,7 @@ def link_dependency(blocked: int, blocked_by: int) -> Block:
     }
 
 
-def read_blockers(number: int) -> Block:
+def read_blockers(number: object) -> Block:
     """The items this one is recorded as blocked by, each with its own state.
 
     The read half of `link_dependency`, on the same endpoint and the same object:
@@ -788,7 +792,7 @@ def _integer(value: Value) -> int:
     )
 
 
-def link_for_close(number: int) -> str:
+def link_for_close(number: int | str) -> str:
     """The reference that closes the item when the branch lands.
 
     Declarative: the text goes in the pull request body and the host does the
@@ -828,7 +832,7 @@ query($owner:String!, $name:String!, $number:Int!) {
 """
 
 
-def advance_on_merge(number: int) -> Block:
+def advance_on_merge(number: int | str) -> Block:
     """Whether the host's own automation moved the item off a merge.
 
     A confirmation and not an assertion: the capability being present means the
@@ -884,7 +888,7 @@ def _oid(commit: Value) -> Value:
     return _must_block(commit or {}).get("oid")
 
 
-def read_closing_change(number: int) -> Block:
+def read_closing_change(number: int | str) -> Block:
     """The change that closed this item, and the commit it landed as.
 
     `link_for_close`'s own read, after the fact: that operation composes the
@@ -963,7 +967,7 @@ def read_closing_change(number: int) -> Block:
     }
 
 
-def read_closing_list(change: int, *landing: str) -> Block:
+def read_closing_list(change: int | str, *landing: str) -> Block:
     """What merging one change closes, read before it is merged.
 
     ⚠️ **Keyed on the change and not on an item**, so the guard that refuses a

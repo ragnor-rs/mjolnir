@@ -1857,7 +1857,7 @@ class Port:
         *,
         from_value: str | None = None,
         given: str | None = None,
-    ) -> dict[str, object]:
+    ) -> config.Block:
         """§ 4.8's value for one item's grouping, a positional map counted here.
 
         ⛔ **The order of decision is the reader's**, `Config.grouping_default`:
@@ -1880,7 +1880,8 @@ class Port:
             return {**answer, "source": "ask", "failed": outcome.failed,
                     "report": f"{answer['report']}; the open groupings went unread "
                     f"({outcome.detail}), so the grouping is asked for (§ 3, § 4.8)"}
-        return {**answer, **placed(_text(answer["position"]), _record(outcome.result or {}))}
+        counted = placed(_text(answer["position"]), _record(outcome.result or {}))
+        return config.as_block(config.as_value({**answer, **counted}))
 
     def create_in(
         self, grouping: str | None = None, *args: object, **kwargs: object

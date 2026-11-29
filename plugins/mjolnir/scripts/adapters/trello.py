@@ -118,7 +118,7 @@ if _SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import port  # noqa: E402
-from adapters._policy import forbidden  # noqa: E402
+from adapters._policy import forbidden as forbidden  # noqa: E402
 from adapters import _comments  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
 from config import Block, ConfigError, Value  # noqa: E402
@@ -270,7 +270,7 @@ _boards: dict[str, _Board] = {}
 Param = Union[str, int]
 
 
-def bind(configuration: config.Config) -> None:
+def bind(configuration: config.Config | None) -> None:
     """Take the configuration for the operation about to run.
 
     `Port.invoke` calls this before every operation, so it is per call rather
@@ -358,7 +358,7 @@ def _credentials() -> dict[str, str]:
     return {"key": key or "", "token": token or ""}
 
 
-def _shown(method: str, path: str, params: dict[str, Param]) -> str:
+def _shown(method: str, path: str, params: dict[str, object]) -> str:
     """One call, as a person could re-run it, with the credential named not shown.
 
     ⛔ The whole reason this exists. Every failure below quotes the call, and the
@@ -376,7 +376,7 @@ def _shown(method: str, path: str, params: dict[str, Param]) -> str:
     return f"{method} {BASE}{path}" + (f"?{query}" if query else "")
 
 
-def _urlopen_request(method: str, path: str, params: dict[str, Param]) -> tuple[int, str]:
+def _urlopen_request(method: str, path: str, params: dict[str, object]) -> tuple[int, str]:
     """One HTTP call, answering with its status rather than raising on one.
 
     ⛔ The status is **in the answer**, which is why this module needs one seam
@@ -416,7 +416,7 @@ def _urlopen_request(method: str, path: str, params: dict[str, Param]) -> tuple[
 # answers, and every one of those is unreachable from a suite that cannot answer
 # as the host. Rebound for the length of a case and restored, never for a
 # process.
-TRANSPORT: Callable[[str, str, dict[str, Param]], tuple[int, str]] = _urlopen_request
+TRANSPORT: Callable[[str, str, dict[str, object]], tuple[int, str]] = _urlopen_request
 
 
 def _call(method: str, path: str, *, parse: bool = True, **params: Param) -> Value:
@@ -430,7 +430,7 @@ def _call(method: str, path: str, *, parse: bool = True, **params: Param) -> Val
 
 
 def _request(method: str, path: str, asked: dict[str, Param], *, parse: bool = True) -> Value:
-    params = dict(asked)
+    params: dict[str, object] = dict(asked)
     params.update(_credentials())
     shown = _shown(method, path, params)
     status, body = TRANSPORT(method, path, params)
@@ -840,7 +840,7 @@ def _shaped(card: Block, board: _Board, *, checklists: list[Block] | None = None
     return shaped
 
 
-def read_item(number: int) -> Block:
+def read_item(number: object) -> Block:
     """The item's own facts, and its checklists in a call of its own.
 
     ⚠️ **Two calls, and the second one is deliberate.** This tracker will nest a
@@ -858,9 +858,9 @@ def read_item(number: int) -> Block:
     # lookup alone, a shape naming no card was refused only after a whole board
     # had been fetched for it -- and the refusal is about the argument, so it is
     # answerable before any call and the suite holds that it is.
-    _a_card_number(number)
+    wanted = _a_card_number(number)
     board = _board()
-    index = _card_for(number)
+    index = _card_for(wanted)
     card = _block(_call(
         "GET",
         f"/cards/{index['id']}",
@@ -869,7 +869,7 @@ def read_item(number: int) -> Block:
     return _shaped(card, board, checklists=_checklists(_text(index["id"])))
 
 
-def item_number(item: Block | int | str) -> int:
+def item_number(item: object) -> int:
     """The identifier the branch name and the pull request carry.
 
     ⚠️ Makes **no host call**, so an `int` is returned as given.
@@ -902,13 +902,14 @@ def item_number(item: Block | int | str) -> int:
             "makes no call, so there is nothing to resolve another shape "
             "against, and a board counts its cards from one.",
         )
-    short = item.get("idShort")
+    card: dict[str, object] = item
+    short = card.get("idShort")
     if isinstance(short, int) and not isinstance(short, bool) and short > 0:
         return short
     if isinstance(short, str) and short.isdecimal() and int(short) > 0:
         return int(short)
     for key in ("url", "shortUrl"):
-        found = CARD_NUMBER_IN_URL.search(str(item.get(key) or ""))
+        found = CARD_NUMBER_IN_URL.search(str(card.get(key) or ""))
         if found and int(found.group("number")) > 0:
             return int(found.group("number"))
     raise ConfigError(
