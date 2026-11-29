@@ -91,13 +91,72 @@ from typing import TYPE_CHECKING, Callable, Iterator, Optional, Protocol, TextIO
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import claim as carrier  # noqa: E402 -- the one derivation of git's own answers
-import config  # noqa: E402 -- the one reader, not a second parser
-from config import Block, Value, as_block, as_blocks, as_list, as_text, as_value  # noqa: E402
-# ⛔ § 25's own carrier, for the one word this role would otherwise spell again:
-# what a fact stating no provenance reads as is that module's value, and a copy
-# here is a copy allowed to tell this role one thing while `recall` tells it
-# another. Found by review on the change that added the read-time half.
-import save  # noqa: E402 -- the memory entry's vocabulary, read and not restated
+
+# The command line's exit statuses, stated above the reader's import because the
+# arm that stops on a reader it could not load is the first to need one.
+NOTHING_IS_ASKED_ABOUT = 1
+COULD_NOT_BE_READ = 2
+NOTHING_TO_ANSWER = 3
+
+
+class _Early(argparse.Namespace):
+    """The command line as `_asks_for_resume` reads it, before the reader is loaded."""
+
+    skills_root: Optional[str] = None
+    self_test: bool = False
+    what: Optional[str] = None
+
+
+def _asks_for_resume(argv: list[str]) -> bool:
+    """Whether a command line names the `SessionStart` arm, read without the reader.
+
+    The global options are the command line's own below; everything after the
+    subcommand is left unread, since only which subcommand it is matters here.
+    """
+    early = argparse.ArgumentParser(add_help=False)
+    early.add_argument("--skills-root")
+    early.add_argument("--self-test", action="store_true")
+    early.add_argument("what", nargs="?")
+    try:
+        known, _rest = early.parse_known_args(argv, namespace=_Early())
+    except SystemExit:
+        return False
+    return bool(known.what == "resume" and not known.self_test)
+
+
+try:
+    import config  # noqa: E402 -- the one reader, not a second parser
+    from config import (  # noqa: E402
+        Block, Value, as_block, as_blocks, as_list, as_text, as_value,
+    )
+    # ⛔ § 25's own carrier, for the one word this role would otherwise spell again:
+    # what a fact stating no provenance reads as is that module's value, and a copy
+    # here is a copy allowed to tell this role one thing while `recall` tells it
+    # another. Found by review on the change that added the read-time half.
+    import save  # noqa: E402 -- the memory entry's vocabulary, read and not restated
+except Exception as unloaded:  # noqa: BLE001 -- a missing or broken reader, either way
+    # ⛔ The `SessionStart` arm fails open, as every other hook arm in the carrier
+    # does: an install whose own reader is missing cannot hold a project to a file
+    # it has no way to find, and a hook that exits non-zero stands in the way of
+    # the session it fires on. Every other arm is asked for by name and stops,
+    # naming the reader, since what it was asked for cannot be answered.
+    if __name__ != "__main__":
+        raise
+    if _asks_for_resume(sys.argv[1:]):
+        # The payload is read and dropped, so the harness's write never meets a
+        # closed pipe; nothing is printed, which is what silence is.
+        try:
+            sys.stdin.read()
+        except (OSError, ValueError):
+            pass
+        sys.exit(0)
+    print(
+        f"{Path(__file__).name}: the configuration reader `config.py` beside it, or "
+        f"`save.py` that reads through it, could not be loaded "
+        f"({type(unloaded).__name__}: {unloaded})",
+        file=sys.stderr,
+    )
+    sys.exit(COULD_NOT_BE_READ)
 
 if TYPE_CHECKING:
     import subprocess
@@ -2652,6 +2711,64 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
             sys.stdin = held_in
 
     print()
+    print("the hook arm without its reader: fails open, as every other hook arm does")
+    import shutil  # noqa: PLC0415 -- the arm that copies this module away from its reader
+    import subprocess  # noqa: PLC0415 -- the copy is run as the harness runs it
+
+    here = Path(__file__).resolve().parent
+    with tempfile.TemporaryDirectory() as bare_dir:
+        # ⛔ Every sibling but the reader, so what is missing is the reader alone:
+        # a copy of this file by itself would also lose `claim`, which this
+        # module does not need the reader for, and would test a different absence.
+        for sibling in here.glob("*.py"):
+            if sibling.name != "config.py":
+                shutil.copy(sibling, bare_dir)
+        copied_alone = str(Path(bare_dir) / Path(__file__).name)
+
+        def run_alone(*args: str, payload: str = "") -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                [sys.executable, "-I", copied_alone, *args], input=payload,
+                capture_output=True, text=True, cwd=bare_dir, check=False,
+            )
+
+        priced_text = json.dumps(_a_payload(fields={TOKENS: 617688}))
+        for args in (["resume"], ["--skills-root", bare_dir, "resume"]):
+            ran_alone = run_alone(*args, payload=priced_text)
+            shown = ["<dir>" if part == bare_dir else part for part in args]
+            check(
+                f"`{' '.join(shown)}` with no reader beside it exits 0 and prints nothing",
+                ran_alone.returncode == 0 and not ran_alone.stdout and not ran_alone.stderr,
+                f"exit {ran_alone.returncode}, stdout {ran_alone.stdout!r}, "
+                f"stderr {ran_alone.stderr[-300:]!r}",
+            )
+        for args in (["where", "--repo-root", bare_dir], ["--skills-root", bare_dir]):
+            ran_alone = run_alone(*args)
+            shown = ["<dir>" if part == bare_dir else part for part in args]
+            check(
+                f"`{' '.join(shown)}` with no reader stops and names it",
+                ran_alone.returncode == COULD_NOT_BE_READ and "config.py" in ran_alone.stderr,
+                f"exit {ran_alone.returncode}, stderr {ran_alone.stderr[-300:]!r}",
+            )
+
+        # The guard covers the module reading through the reader as well, so a
+        # broken one beside a present reader is the same two answers -- and the
+        # stop names it rather than blaming the reader alone.
+        shutil.copy(here / "config.py", bare_dir)
+        (Path(bare_dir) / "save.py").write_text("def broken(:\n", encoding="utf-8")
+        ran_alone = run_alone("resume", payload=priced_text)
+        check(
+            "`resume` beside a broken `save.py` exits 0 and prints nothing",
+            ran_alone.returncode == 0 and not ran_alone.stdout and not ran_alone.stderr,
+            f"exit {ran_alone.returncode}, stderr {ran_alone.stderr[-300:]!r}",
+        )
+        ran_alone = run_alone("where", "--repo-root", bare_dir)
+        check(
+            "`where` beside a broken `save.py` stops and names `save.py`",
+            ran_alone.returncode == COULD_NOT_BE_READ and "`save.py`" in ran_alone.stderr,
+            f"exit {ran_alone.returncode}, stderr {ran_alone.stderr[-300:]!r}",
+        )
+
+    print()
     check(
         "this run executed assertions rather than reporting a green nothing",
         ran > 1,
@@ -2669,10 +2786,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
 
 
 # --- the command line ------------------------------------------------------
-
-NOTHING_IS_ASKED_ABOUT = 1
-COULD_NOT_BE_READ = 2
-NOTHING_TO_ANSWER = 3
 
 
 def _print(payload: object) -> None:
