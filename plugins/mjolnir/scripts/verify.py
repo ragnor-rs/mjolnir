@@ -68,6 +68,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from typing import Callable, Optional, Protocol, TypedDict, TypeVar
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -105,9 +106,9 @@ ORDERER = "orderer"
 # to measure, and demanding one would be asking a pass to invent the thing it is
 # reporting the absence of.
 MEASURED = ("reading", "environment", "instrument", "at")
-BUCKETS = {
+BUCKETS: dict[str, tuple[str, ...]] = {
     "on_target": MEASURED,
-    "elsewhere": MEASURED + ("why_not_the_target",),
+    "elsewhere": (*MEASURED, "why_not_the_target"),
     "later_target": MEASURED,
     "no_referent": ("owner",),
 }
@@ -124,15 +125,105 @@ class CannotAnswer(Exception):
     """The answer cannot be given, and the message says what is missing."""
 
 
+_T = TypeVar("_T")
+
+
+class _Resolved(Protocol):
+    """The accessors this module reads off a resolved configuration."""
+
+    def verify(self) -> Optional[config.Block]: ...
+
+    def get(self, path: str, /) -> config.Value: ...
+
+    @property
+    def code_root(self) -> str: ...
+
+    def root(self, key: str, /) -> _Resolved: ...
+
+    def unavailable(self) -> list[str]: ...
+
+
+class _Plan(TypedDict):
+    """What a pass against one target reads."""
+
+    target: str
+    not_live: config.Value
+    code_root: config.Value
+    root: str
+    identity_command: str
+    baseline: config.Block
+    breakpoints: list[config.Value]
+    rejection_trigger: str
+    rules_rejection: bool
+
+
+class _ServedRead(TypedDict):
+    target: str
+    root: str
+    command: str
+    exit_status: int
+    commit: Optional[str]
+    stderr: Optional[str]
+
+
+class _Served(_ServedRead, total=False):
+    """The commit a target serves, and why it is unestablished where it is."""
+
+    unestablished: str
+
+
+class _Rejection(TypedDict):
+    trigger: str
+    rules_it: bool
+    asked_through: str
+
+
+class _Record(TypedDict):
+    """The record one pass produces."""
+
+    item: str
+    target: str
+    not_live: config.Value
+    root: str
+    commit: Optional[str]
+    committed_at: str
+    baseline: config.Block
+    breakpoints: list[config.Value]
+    criteria: list[dict[str, str]]
+    parity: config.Block
+    parity_matches: bool
+    provisioned: Optional[config.Block]
+    residue: list[str]
+    holding: list[str]
+    holds: bool
+    waits_on: str
+    rejection: _Rejection
+
+
+class _ReportStated(TypedDict):
+    judges: Optional[list[str]]
+    targets: list[config.Value]
+
+
+class _Report(_ReportStated, total=False):
+    """What this project states, per target."""
+
+    unavailable: list[str]
+    not_judged: list[config.Value]
+    baseline: config.Block
+    breakpoints: list[config.Value]
+    rejection_trigger: str
+
+
 # --- the facet, resolved ----------------------------------------------------
 
 
-def stated(resolved) -> dict | None:
+def stated(resolved: _Resolved) -> config.Block | None:
     """§ 41's facet as this project states it, or `None` where it states none."""
     return resolved.verify()
 
 
-def _target(resolved, name: str) -> dict:
+def _target(resolved: _Resolved, name: str) -> tuple[config.Block, str]:
     """One § 33 target by name, with § 41's command for it.
 
     ⛔ **The target list is § 33's and this module carries no vocabulary of its
@@ -147,34 +238,28 @@ def _target(resolved, name: str) -> dict:
     """
     entries = [
         entry
-        for entry in (resolved.get("deploy") or [])
-        if isinstance(entry, dict) and entry.get("name") == name
+        for entry in config.as_blocks(resolved.get("deploy"))
+        if entry.get("name") == name
     ]
     if not entries:
-        named = [
-            entry.get("name")
-            for entry in (resolved.get("deploy") or [])
-            if isinstance(entry, dict)
-        ]
+        named = [entry.get("name") for entry in config.as_blocks(resolved.get("deploy"))]
         raise CannotAnswer(
             f"`{name}` is no target this project deploys to (§ 33). The targets "
             f"it states are: {', '.join(repr(one) for one in named) or 'none'}."
         )
     facet = stated(resolved) or {}
-    command = (facet.get("identity") or {}).get(name)
-    if not command:
-        judged = sorted(facet.get("identity") or {})
+    command = config.as_block(facet.get("identity")).get(name)
+    if not isinstance(command, str) or not command:
+        judged = sorted(config.as_block(facet.get("identity")))
         raise CannotAnswer(
             f"this project states no `verify.identity` command for the `{name}` "
             "target, so no acceptance pass may be taken against it (§ 41). The "
             f"targets it judges on are: {', '.join(repr(one) for one in judged) or 'none'}."
         )
-    entry = dict(entries[0])
-    entry["identity_command"] = command
-    return entry
+    return dict(entries[0]), command
 
 
-def _root_of(resolved, entry: dict) -> str:
+def _root_of(resolved: _Resolved, entry: config.Block) -> str:
     """The repository one § 33 target's act is in, read off that target's entry.
 
     ⛔ **Through the named root's own view and never off the project.** § 1 states
@@ -189,11 +274,11 @@ def _root_of(resolved, entry: dict) -> str:
     instead. The suite's own stand-in declared that accessor as a **method**, so
     every arm over it passed -- the fake's seam being wider than the reader's.
     """
-    named = entry.get("code_root")
+    named = config.as_text(entry.get("code_root"))
     return (resolved.root(named) if named else resolved).code_root
 
 
-def plan(resolved, name: str) -> dict:
+def plan(resolved: _Resolved, name: str) -> _Plan:
     """What a pass against one target reads, with nothing run.
 
     ⛔ **Nothing is invoked here**, which is what makes this answerable before a
@@ -207,22 +292,22 @@ def plan(resolved, name: str) -> dict:
             "this project judges nothing on a deploy target "
             "(`verify.carrier: none`), so there is no plan to take (§ 41)."
         )
-    entry = _target(resolved, name)
+    entry, command = _target(resolved, name)
     root = _root_of(resolved, entry)
     return {
         "target": name,
         "not_live": entry.get("not_live"),
         "code_root": entry.get("code_root"),
         "root": root,
-        "identity_command": entry["identity_command"],
-        "baseline": dict(facet["baseline"]),
-        "breakpoints": list(facet["breakpoints"]),
+        "identity_command": command,
+        "baseline": dict(config.as_block(facet["baseline"])),
+        "breakpoints": list(config.as_list(facet["breakpoints"])),
         # ⛔ Named rather than composed by whoever reads this: the step back a
         # failing criterion owes is § 32's trigger, asked for through the port.
         "rejection_trigger": REJECTED,
         "rules_rejection": any(
             isinstance(rule, dict) and rule.get("trigger") == REJECTED
-            for rule in (resolved.get("reversals") or [])
+            for rule in config.as_list(resolved.get("reversals"))
         ),
     }
 
@@ -230,7 +315,7 @@ def plan(resolved, name: str) -> dict:
 # --- the commit a target serves ---------------------------------------------
 
 
-def _ran(command: str, root: str) -> subprocess.CompletedProcess:
+def _ran(command: str, root: str) -> subprocess.CompletedProcess[str]:
     """Run a project's own command in a root, whole and unprefixed.
 
     ⚠️ Through the shell because the command is stated whole: § 33's rule for an
@@ -242,7 +327,7 @@ def _ran(command: str, root: str) -> subprocess.CompletedProcess:
     )
 
 
-def served_commit(resolved, name: str) -> dict:
+def served_commit(resolved: _Resolved, name: str) -> _Served:
     """The commit a target serves, read by running the project's own command.
 
     ⛔ **This is the only source**, which is how § 41's two wrong readings are
@@ -263,7 +348,7 @@ def served_commit(resolved, name: str) -> dict:
             f"be run in {answer['root']!r}: {broken}."
         ) from None
     printed = ran.stdout.strip()
-    out = {
+    out: _Served = {
         "target": name,
         "root": answer["root"],
         "command": answer["identity_command"],
@@ -336,7 +421,7 @@ def _stamp(value: object, where: str) -> datetime.datetime:
 # --- the record -------------------------------------------------------------
 
 
-def record(resolved, name: str, item: str, readings: dict) -> dict:
+def record(resolved: _Resolved, name: str, item: str, readings: config.Block) -> _Record:
     """The record one pass produces, held to its shape and to the commit.
 
     ⛔ **Refused rather than rendered with a hole in it.** What a release is held
@@ -350,9 +435,10 @@ def record(resolved, name: str, item: str, readings: dict) -> dict:
     """
     answer = plan(resolved, name)
     served = served_commit(resolved, name)
-    if served.get("unestablished"):
-        raise CannotAnswer(served["unestablished"])
-    at = _committed_at(answer["root"], served["commit"])
+    unestablished = served.get("unestablished")
+    if unestablished:
+        raise CannotAnswer(unestablished)
+    at = _committed_at(answer["root"], served["commit"] or "")
     commit_stamp = _stamp(at, f"the commit {served['commit']!r}")
 
     criteria = readings.get("criteria")
@@ -363,7 +449,7 @@ def record(resolved, name: str, item: str, readings: dict) -> dict:
             "empty is reported as stating none rather than passed."
         )
 
-    held: list[dict] = []
+    held: list[dict[str, str]] = []
     holding: list[str] = []
     for index, entry in enumerate(criteria):
         where = f"criteria[{index}]"
@@ -373,7 +459,7 @@ def record(resolved, name: str, item: str, readings: dict) -> dict:
         if not isinstance(criterion, str) or not criterion.strip():
             raise CannotAnswer(f"{where} states no criterion it is about.")
         bucket = entry.get("bucket")
-        if bucket not in BUCKETS:
+        if bucket not in BUCKETS or not isinstance(bucket, str):
             raise CannotAnswer(
                 f"{where} is classified {bucket!r}; § 41 states "
                 f"{' | '.join(sorted(BUCKETS))}."
@@ -386,11 +472,9 @@ def record(resolved, name: str, item: str, readings: dict) -> dict:
                     "which § 41 makes part of what a criterion in that bucket "
                     "carries."
                 )
-        row = {
-            "criterion": criterion,
-            "bucket": bucket,
-            **{key: entry[key].strip() for key in BUCKETS[bucket]},
-        }
+        row = {"criterion": criterion, "bucket": bucket}
+        for key in BUCKETS[bucket]:
+            row[key] = config.as_text(entry[key]).strip()
         if "at" in row:
             taken = _stamp(row["at"], f"{where}'s date")
             # ⛔ The one arithmetic this facet has. A reading taken before the
@@ -421,7 +505,8 @@ def record(resolved, name: str, item: str, readings: dict) -> dict:
             "nobody can attribute."
         )
     for side in ("baseline", "subject"):
-        if isinstance(parity[side], bool) or not isinstance(parity[side], int):
+        count = parity[side]
+        if isinstance(count, bool) or not isinstance(count, int):
             raise CannotAnswer(f"the parity pair's {side!r} count is not a number.")
 
     # ⚠️ Stated where a fixture was stood up and omitted where none was, which is
@@ -438,17 +523,16 @@ def record(resolved, name: str, item: str, readings: dict) -> dict:
                     f"`provisioned` states no {key!r}; a provisioning run owes "
                     "its checksum pair and the count it left behind (§ 41)."
                 )
-        if isinstance(provisioned["left"], bool) or not isinstance(
-            provisioned["left"], int
-        ):
+        left = provisioned["left"]
+        if isinstance(left, bool) or not isinstance(left, int):
             raise CannotAnswer("`provisioned.left` is not a number.")
-        if provisioned["left"]:
+        if left:
             holding.append(
-                f"{provisioned['left']} fixture(s) left behind by the "
+                f"{left} fixture(s) left behind by the "
                 "provisioning run"
             )
 
-    out = {
+    out: _Record = {
         "item": str(item),
         "target": name,
         "not_live": answer["not_live"],
@@ -465,7 +549,7 @@ def record(resolved, name: str, item: str, readings: dict) -> dict:
         # for a defect belonging to no item is the person's call (§ 41).
         "residue": [
             " ".join(str(line).split())
-            for line in (readings.get("residue") or [])
+            for line in _iterated(readings.get("residue") or [])
         ],
         "holding": holding,
         "holds": not holding,
@@ -487,17 +571,20 @@ def record(resolved, name: str, item: str, readings: dict) -> dict:
     return out
 
 
+def _iterated(value: config.Value) -> list[object]:
+    """What iterating `value` walks, or the `TypeError` iterating it raises."""
+    if isinstance(value, (list, dict, str)):
+        return list(value)
+    raise TypeError(f"'{type(value).__name__}' object is not iterable")
+
+
 # --- the report -------------------------------------------------------------
 
 
-def report(resolved) -> dict:
+def report(resolved: _Resolved) -> _Report:
     """What this project states, per target, with nothing run."""
     facet = stated(resolved)
-    targets = [
-        entry.get("name")
-        for entry in (resolved.get("deploy") or [])
-        if isinstance(entry, dict)
-    ]
+    targets = [entry.get("name") for entry in config.as_blocks(resolved.get("deploy"))]
     if facet is None:
         return {
             "judges": None,
@@ -506,15 +593,15 @@ def report(resolved) -> dict:
                 line for line in resolved.unavailable() if "verify.carrier" in line
             ],
         }
-    judged = sorted(facet["identity"])
+    judged = sorted(config.as_block(facet["identity"]))
     return {
         "judges": judged,
         "targets": targets,
         # ⚠️ Reported rather than refused: a target this project deploys to and
         # judges nothing on is § 41's own shape, and the role says which.
         "not_judged": [name for name in targets if name not in judged],
-        "baseline": dict(facet["baseline"]),
-        "breakpoints": list(facet["breakpoints"]),
+        "baseline": dict(config.as_block(facet["baseline"])),
+        "breakpoints": list(config.as_list(facet["breakpoints"])),
         "rejection_trigger": REJECTED,
     }
 
@@ -537,7 +624,7 @@ def _a_tree(files: dict[str, str]) -> str:
     return root
 
 
-def _git(root: str, *args: str, **env) -> subprocess.CompletedProcess:
+def _git(root: str, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", "-C", root, *args],
         capture_output=True,
@@ -603,16 +690,23 @@ class _Stated:
     configuration this module accepts is one the reader does.
     """
 
-    def __init__(self, root: str, *, facet=None, deploy=None, reversals=()):
+    def __init__(
+        self,
+        root: str,
+        *,
+        facet: config.Block | None = None,
+        deploy: list[config.Value] | None = None,
+        reversals: tuple[config.Value, ...] | list[config.Value] = (),
+    ) -> None:
         self._root = root
         self._facet = facet
-        self._deploy = deploy or []
-        self._reversals = list(reversals)
+        self._deploy: list[config.Value] = deploy or []
+        self._reversals: list[config.Value] = list(reversals)
 
-    def verify(self):
+    def verify(self) -> config.Block | None:
         return dict(self._facet) if self._facet else None
 
-    def get(self, key):
+    def get(self, key: str) -> config.Value:
         if key == "deploy":
             return self._deploy
         if key == "reversals":
@@ -626,26 +720,26 @@ class _Stated:
     # against a real configuration is what found it**, not an arm here, which is
     # why one of the arms below now drives the reader's own seams.
     @property
-    def code_root(self):
+    def code_root(self) -> str:
         return self._root
 
-    def root(self, name):
+    def root(self, name: str) -> _Stated:
         return self
 
-    def unavailable(self):
+    def unavailable(self) -> list[str]:
         return ["Nothing is judged on a deploy target (`verify.carrier: none`)."]
 
 
 def self_test() -> int:
-    failures = []
+    failures: list[str] = []
 
-    def check(label: str, held: bool, detail: str = "") -> None:
+    def check(label: str, held: object, detail: str = "") -> None:
         print(f"  {'ok  ' if held else 'FAIL'}  {label}" + (
             "" if held else f": {detail}"))
         if not held:
             failures.append(label)
 
-    def refused(call) -> str | None:
+    def refused(call: Callable[[], object]) -> str | None:
         try:
             call()
         except CannotAnswer as answer:
@@ -662,7 +756,7 @@ def self_test() -> int:
     # than cautious: planting back the accessor defect this suite was extended
     # for raised a `TypeError` at the first green-side call and killed the run
     # there, so the plant reddened and said nothing about the arm written for it.
-    def produced(label: str, call):
+    def produced(label: str, call: Callable[[], _T]) -> _T | None:
         try:
             return call()
         except Exception as answer:
@@ -682,8 +776,8 @@ def self_test() -> int:
         print(f"  --    this suite needs a repository it can make: {broken}")
         return 1
 
-    def a_facet(**overrides):
-        facet = {
+    def a_facet(**overrides: config.Value) -> config.Block:
+        facet: config.Block = {
             "identity": {"a-target": f"echo {commit}"},
             "baseline": {"ref": "a-ref", "harness": "/a/durable/path"},
             "breakpoints": [640],
@@ -691,7 +785,7 @@ def self_test() -> int:
         facet.update(overrides)
         return facet
 
-    def a_project(**overrides):
+    def a_project(**overrides: config.Value) -> _Stated:
         return _Stated(
             root,
             facet=a_facet(**overrides),
@@ -699,8 +793,8 @@ def self_test() -> int:
             reversals=[{"trigger": REJECTED, "to_role": "ready", "writer": ORDERER}],
         )
 
-    def a_criterion(**overrides):
-        row = {
+    def a_criterion(**overrides: config.Value) -> config.Block:
+        row: config.Block = {
             "criterion": "the page carries the component",
             "bucket": "on_target",
             "reading": "the served fragment's digest matches the reference",
@@ -711,8 +805,8 @@ def self_test() -> int:
         row.update(overrides)
         return row
 
-    def some_readings(**overrides):
-        readings = {
+    def some_readings(**overrides: config.Value) -> config.Block:
+        readings: config.Block = {
             "criteria": [a_criterion()],
             "parity": {"baseline": 7, "subject": 7},
         }
@@ -791,7 +885,7 @@ def self_test() -> int:
         # record rendered with one of them blank is what a release is then let
         # through on.
         for key in MEASURED:
-            said = refused(lambda key=key: record(
+            said = refused(lambda: record(
                 a_project(), "a-target", "1",
                 some_readings(criteria=[{
                     field: value for field, value in a_criterion().items()
@@ -894,7 +988,7 @@ def self_test() -> int:
         clean = record(a_project(), "a-target", "1", some_readings(
             provisioned={"before": "aaa", "after": "aaa", "left": 0}))
         check("a provisioning run reports its checksum pair and holds nothing",
-              clean["holds"] and clean["provisioned"]["before"] == "aaa",
+              clean["holds"] and config.as_block(clean["provisioned"])["before"] == "aaa",
               f"answered {clean['provisioned']!r}")
         left = record(a_project(), "a-target", "1", some_readings(
             provisioned={"before": "aaa", "after": "bbb", "left": 2}))
@@ -928,14 +1022,17 @@ def self_test() -> int:
             check("the port is importable, so the writer arms have a subject", False,
                   str(broken))
         else:
-            statuses = [
+            statuses: list[config.Value] = [
                 {"name": "open", "role": "initial", "writer": "procedure"},
                 {"name": "accepted", "role": ACCEPTED_ROLE, "writer": ORDERER},
             ]
 
-            class _Config:
-                def get(self, key):
-                    return statuses if key == "statuses" else None
+            class _Config(config.Config):
+                def __init__(self) -> None:
+                    pass
+
+                def get(self, path: str, default: config.Value = None) -> config.Value:
+                    return statuses if path == "statuses" else None
 
             spec = the_port.port_spec()
             asking = the_port.Port(
@@ -994,7 +1091,7 @@ def self_test() -> int:
         # ⚠️ The arm that keeps the stand-in honest: a facet this module accepts has
         # to be one the reader accepts too, which is where every rule the reader
         # performs is asserted rather than bypassed.
-        loaded = None
+        loaded: config.Config | None = None
         try:
             with open(config.SURFACE, encoding="utf-8") as handle:
                 facts = config.surface_facts(handle.read())
@@ -1002,7 +1099,7 @@ def self_test() -> int:
                 with open(path, encoding="utf-8") as handle:
                     data = config._load_yaml(handle.read(), config.CONFIG_PATH)
                 if config._get(data, "verify.carrier") == "list":
-                    loaded = config._resolve(data, config.EXAMPLES, facts, False)
+                    loaded = config._resolve(config.as_block(data), config.EXAMPLES, facts, False)
                     break
         except config.ConfigError as broken:
             check("a shipped example states the facet and loads", False, str(broken))
@@ -1033,7 +1130,7 @@ def self_test() -> int:
             # first of them. ⛔ **So this arm's own subject is the divergence that
             # does not raise**: an accessor renamed on the reader and left standing
             # on the fake, which answers here and nowhere else.
-            judged = sorted(answered["judges"])[0]
+            judged = sorted(answered["judges"] or [])[0]
             drove = produced(
                 "the plan resolves against a real configuration, not only the stand-in",
                 lambda: plan(loaded, judged),
@@ -1047,7 +1144,7 @@ def self_test() -> int:
                 # it is the **named** root's rather than a project-level answer.
                 check("and the root is the one the target's own entry names",
                       drove["code_root"] is None
-                      or drove["root"] == loaded.root(drove["code_root"]).code_root,
+                      or drove["root"] == loaded.root(config.as_text(drove["code_root"])).code_root,
                       f"resolved {drove['root']!r} for {drove['code_root']!r}")
 
         print("\nThis project's own answer, which is the absence:")
@@ -1082,9 +1179,21 @@ def self_test() -> int:
 # --- entry point -----------------------------------------------------------
 
 
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    what: str | None
+    skills_root: str | None
+    target: str | None
+    item: str | None
+    readings: str | None
+    self_test: bool
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("what", nargs="?", choices=["plan", "commit", "record"])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    whats: list[str] = ["plan", "commit", "record"]
+    parser.add_argument("what", nargs="?", choices=whats)
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--target", help="the `deploy` entry's own name")
     parser.add_argument("--item", help="the work item the readings are about")
@@ -1093,7 +1202,7 @@ def main(argv: list[str] | None = None) -> int:
         help="a file stating the criteria, the parity pair and any residue",
     )
     parser.add_argument("--self-test", action="store_true")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
 
     if args.self_test:
         print("Holding the acceptance carrier to the surface and to a repository:")
@@ -1122,30 +1231,37 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
         return 2
 
+    answer: _Plan | _Served | _Record
+    unestablished = ""
+    holds = True
     try:
         if args.what == "plan":
             answer = plan(resolved, args.target)
         elif args.what == "commit":
-            answer = served_commit(resolved, args.target)
+            served = served_commit(resolved, args.target)
+            answer = served
+            unestablished = served.get("unestablished") or ""
         else:
             if not (args.item and args.readings):
                 print("`record` wants `--item` and `--readings`.", file=sys.stderr)
                 return 2
             with open(args.readings, encoding="utf-8") as handle:
                 readings = config._load_yaml(handle.read(), args.readings)
-            answer = record(resolved, args.target, args.item, readings)
+            made = record(resolved, args.target, args.item, config.as_block(readings))
+            answer = made
+            holds = made["holds"]
     except CannotAnswer as refusal:
-        print(json.dumps({"answered": False, "because": str(refusal)},
-                         indent=2, ensure_ascii=False))
+        unanswered: dict[str, object] = {"answered": False, "because": str(refusal)}
+        print(json.dumps(unanswered, indent=2, ensure_ascii=False))
         return 1
     except config.ConfigError as broken:
         print(str(broken), file=sys.stderr)
         return 2
 
     print(json.dumps(answer, indent=2, ensure_ascii=False, default=str))
-    if args.what == "commit" and answer.get("unestablished"):
+    if args.what == "commit" and unestablished:
         return 1
-    if args.what == "record" and not answer["holds"]:
+    if args.what == "record" and not holds:
         return 1
     return 0
 

@@ -66,6 +66,7 @@ import os
 import re
 import sys
 import tempfile
+from typing import Callable, Optional, Protocol, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -117,6 +118,69 @@ ENTRY_LEVEL = "## "
 _NO_VERSION = "<no version is being cut>"
 
 
+class _Releasing(Protocol):
+    """The accessors this module reads off a configuration."""
+
+    def release(self) -> config.Block | None: ...
+
+    @property
+    def code_root(self) -> str: ...
+
+    def unavailable(self) -> list[str]: ...
+
+
+class _FileRecord(TypedDict):
+    path: str
+    kind: str
+    optional: bool
+    holds: bool
+    current: Optional[str]
+    because: Optional[str]
+
+
+class FilePlan(_FileRecord, total=False):
+    """One file's edit, as `_plan_entry` answers it."""
+
+    skipped: bool
+    matches: int
+
+
+class _PlanRecord(TypedDict):
+    version: str
+    code_root: str
+    publishes_packages: config.Value
+    changelog_ci_owned: config.Value
+    files: list[FilePlan]
+    holds: bool
+    report: list[str]
+
+
+class Plan(_PlanRecord, total=False):
+    """Every edit a release would make; `written` once it is applied."""
+
+    written: list[str]
+
+
+class FileReading(TypedDict):
+    path: str
+    kind: str
+    optional: bool
+    current: Optional[str]
+    readable: bool
+    because: Optional[str]
+
+
+class ReleaseReading(TypedDict):
+    publishes_packages: config.Value
+    changelog_ci_owned: config.Value
+    files: list[FileReading]
+
+
+class Report(TypedDict):
+    release: Optional[ReleaseReading]
+    report: list[str]
+
+
 def _entry_heading(version: str) -> str:
     return f"{ENTRY_LEVEL}{version}"
 
@@ -135,7 +199,7 @@ def _read(path: str) -> str | None:
         return handle.read()
 
 
-def _plan_entry(root: str, entry: dict, version: str, reading: bool = False) -> dict:
+def _plan_entry(root: str, entry: config.Block, version: str, reading: bool = False) -> FilePlan:
     """What one file's edit would do, with nothing written.
 
     ⛔ Every field of the answer is stated whether or not the edit can be made,
@@ -154,15 +218,16 @@ def _plan_entry(root: str, entry: dict, version: str, reading: bool = False) -> 
     back as unreadable.
     """
     optional = bool(entry.get("optional", False))
-    answer = {
-        "path": entry["path"],
-        "kind": entry["kind"],
+    path = config.as_text(entry["path"])
+    answer: FilePlan = {
+        "path": path,
+        "kind": config.as_text(entry["kind"]),
         "optional": optional,
         "holds": False,
         "current": None,
         "because": None,
     }
-    full = os.path.join(root, entry["path"])
+    full = os.path.join(root, path)
     text = _read(full)
     if text is None:
         # ⛔ The flag's whole purpose, and the direction § 34 states: a file
@@ -193,7 +258,7 @@ def _plan_entry(root: str, entry: dict, version: str, reading: bool = False) -> 
     # ⚠️ Compiled here rather than carried from the load: the reader has already
     # refused a pattern that will not compile, so this is the same expression
     # read again rather than a second rule about it.
-    pattern = re.compile(entry["pattern"])
+    pattern = re.compile(config.as_text(entry["pattern"]))
     found = list(pattern.finditer(text))
     if not found:
         answer["because"] = (
@@ -205,7 +270,7 @@ def _plan_entry(root: str, entry: dict, version: str, reading: bool = False) -> 
     # carrying two different versions is a file this module cannot say the
     # current version of, and picking the first would report a version the file
     # does not have.
-    carried = sorted({match.group(VERSION_CAPTURE) for match in found})
+    carried: list[str] = sorted({match.group(VERSION_CAPTURE) for match in found})
     if len(carried) > 1:
         answer["because"] = (
             f"carries {', '.join(carried)} in {len(found)} places, so there is no "
@@ -229,7 +294,7 @@ def _newest_entry(text: str) -> str | None:
     return None
 
 
-def _applied(entry: dict, text: str, version: str) -> str:
+def _applied(entry: config.Block, text: str, version: str) -> str:
     """One file's new text. Only ever called for an entry whose plan holds."""
     if entry["kind"] == "changelog":
         heading = _entry_heading(version)
@@ -255,16 +320,19 @@ def _applied(entry: dict, text: str, version: str) -> str:
         # inserted above an entry that is already there, the heading would
         # otherwise run into it.
         return "".join(before + [f"{heading}\n\n"] + lines[at:])
-    pattern = re.compile(entry["pattern"])
-    replacement = entry["replace"].replace(PLACEHOLDER, version)
+    pattern = re.compile(config.as_text(entry["pattern"]))
+    replacement = config.as_text(entry["replace"]).replace(PLACEHOLDER, version)
     # ⛔ A plain string and never a template: `re.sub` reads a backslash in its
     # replacement as a group reference, and a project's own replacement may
     # legitimately carry one. Measured on the surface's own example, whose
     # replacement is `version = "{version}"` and whose pattern carries two.
-    return pattern.sub(lambda _match: replacement, text)
+    def literal(_match: re.Match[str]) -> str:
+        return replacement
+
+    return pattern.sub(literal, text)
 
 
-def plan(configuration: config.Config, version: str) -> dict | None:
+def plan(configuration: _Releasing, version: str) -> Plan | None:
     """Every edit this release would make, with nothing written, or `None`.
 
     `None` is the project's stated absence (§ 34) and never an empty plan: no
@@ -275,8 +343,8 @@ def plan(configuration: config.Config, version: str) -> dict | None:
     if stated is None:
         return None
     root = configuration.code_root
-    files = [_plan_entry(root, entry, version) for entry in stated["files"]]
-    report = []
+    files = [_plan_entry(root, entry, version) for entry in config.as_blocks(stated["files"])]
+    report: list[str] = []
     # ⛔ Said rather than skipped, which § 34 makes the rule rather than a
     # courtesy: a release whose report does not mention the changelog reads as a
     # release that wrote one.
@@ -309,7 +377,7 @@ def plan(configuration: config.Config, version: str) -> dict | None:
     }
 
 
-def apply(configuration: config.Config, version: str) -> dict | None:
+def apply(configuration: _Releasing, version: str) -> Plan | None:
     """The plan, performed together. `None` where no file carries a version.
 
     ⛔ **Nothing is written unless every edit holds**, and the ordering is the
@@ -335,8 +403,11 @@ def apply(configuration: config.Config, version: str) -> dict | None:
         )
         return answer
     root = answer["code_root"]
-    stated = {entry["path"]: entry for entry in configuration.release()["files"]}
-    composed = []
+    stated = {
+        config.as_text(entry["path"]): entry
+        for entry in config.as_blocks((configuration.release() or {})["files"])
+    }
+    composed: list[tuple[str, str]] = []
     for entry in answer["files"]:
         if entry.get("skipped"):
             continue
@@ -353,14 +424,15 @@ def apply(configuration: config.Config, version: str) -> dict | None:
             )
             return answer
         composed.append((full, _applied(stated[entry["path"]], text, version)))
+    written = answer["written"]
     for full, text in composed:
         with open(full, "w", encoding="utf-8") as handle:
             handle.write(text)
-        answer["written"].append(os.path.relpath(full, root))
+        written.append(os.path.relpath(full, root))
     return answer
 
 
-def _report(configuration: config.Config) -> dict:
+def _report(configuration: _Releasing) -> Report:
     """What this project states, and what each of its files carries now.
 
     ⚠️ The version read out is every file's own rather than the project's: a
@@ -382,8 +454,8 @@ def _report(configuration: config.Config) -> dict:
             ],
         }
     root = configuration.code_root
-    files = []
-    for entry in stated["files"]:
+    files: list[FileReading] = []
+    for entry in config.as_blocks(stated["files"]):
         # ⚠️ The same walk the plan takes, in its reading mode: a second reader
         # of the same patterns would be a second rule about them. ⛔ The mode is
         # what keeps the version handed in from becoming a finding -- there is no
@@ -434,26 +506,26 @@ class _Stated:
     and drives `plan` and `apply` against a configuration the reader resolved.
     """
 
-    def __init__(self, root: str, **facet):
+    def __init__(self, root: str, **facet: config.Value) -> None:
         self._root = root
-        self._facet = facet
+        self._facet: config.Block = facet
 
-    def release(self):
+    def release(self) -> config.Block | None:
         return dict(self._facet) if self._facet else None
 
     # ⛔ A property, because the reader's is one: a fake answering a call where
     # the reader answers an attribute let every arm here pass while `plan` and
     # `apply` raised on the first real configuration they were given.
     @property
-    def code_root(self):
+    def code_root(self) -> str:
         return self._root
 
-    def unavailable(self):
+    def unavailable(self) -> list[str]:
         return []
 
 
 def self_test() -> int:
-    failures = []
+    failures: list[str] = []
 
     def check(label: str, held: bool, detail: str = "") -> None:
         print(f"  {'ok  ' if held else 'FAIL'}  {label}" + (
@@ -461,8 +533,20 @@ def self_test() -> int:
         if not held:
             failures.append(label)
 
-    def a_facet(**overrides):
-        facet = {
+    def planned(configuration: _Releasing, version: str) -> Plan:
+        answered = plan(configuration, version)
+        if answered is None:
+            raise AssertionError("no plan came back for a stated facet")
+        return answered
+
+    def applied_to(configuration: _Releasing, version: str) -> Plan:
+        answered = apply(configuration, version)
+        if answered is None:
+            raise AssertionError("no plan came back for a stated facet")
+        return answered
+
+    def a_facet(**overrides: config.Value) -> config.Block:
+        facet: config.Block = {
             "files": [{
                 "path": "build.txt",
                 "kind": "regex",
@@ -477,7 +561,7 @@ def self_test() -> int:
 
     print("What a version is read out of, and the one thing this module learns:")
     root = _a_tree({"build.txt": 'name = "a"\nversion = "1.2.3"\n'})
-    answer = plan(_Stated(root, **a_facet()), "1.3.0")
+    answer = planned(_Stated(root, **a_facet()), "1.3.0")
     check("the plan holds for a file the pattern matches", answer["holds"],
           f"reported {answer['report']!r}")
     check("and it reads the version the file carries now",
@@ -487,7 +571,7 @@ def self_test() -> int:
           _read(os.path.join(root, "build.txt")) == 'name = "a"\nversion = "1.2.3"\n',
           "the plan wrote the file")
 
-    applied = apply(_Stated(root, **a_facet()), "1.3.0")
+    applied = applied_to(_Stated(root, **a_facet()), "1.3.0")
     check("applying it writes the version handed in", applied["holds"]
           and _read(os.path.join(root, "build.txt")) == 'name = "a"\nversion = "1.3.0"\n',
           f"left {_read(os.path.join(root, 'build.txt'))!r}")
@@ -499,7 +583,7 @@ def self_test() -> int:
     # format call reads the first as a field, and `re.sub` reads the second as a
     # group reference.
     root = _a_tree({"build.txt": 'v = "1.0.0"\n'})
-    applied = apply(_Stated(root, **a_facet(files=[{
+    applied = applied_to(_Stated(root, **a_facet(files=[{
         "path": "build.txt",
         "kind": "regex",
         "pattern": f'v = "(?P<{VERSION_CAPTURE}>[0-9.]+)"',
@@ -511,29 +595,31 @@ def self_test() -> int:
 
     print("\nThe file marked optional, which is the arm the flag exists for:")
     root = _a_tree({"build.txt": 'version = "1.0.0"\n'})
-    facet = a_facet(files=a_facet()["files"] + [
+    optional_file: list[config.Value] = [
         {"path": "README.md", "kind": "regex",
          "pattern": f"v(?P<{VERSION_CAPTURE}>[0-9.]+)",
          "replace": "v{version}", "optional": True},
-    ])
-    answer = plan(_Stated(root, **facet), "1.1.0")
+    ]
+    facet = a_facet(files=config.as_list(a_facet()["files"]) + optional_file)
+    answer = planned(_Stated(root, **facet), "1.1.0")
     check("a file marked optional and missing does not stop the plan",
           answer["holds"], f"reported {answer['report']!r}")
     check("and it is reported as skipped rather than as written",
           answer["files"][1].get("skipped") is True,
           f"reported {answer['files'][1]!r}")
-    applied = apply(_Stated(root, **facet), "1.1.0")
+    applied = applied_to(_Stated(root, **facet), "1.1.0")
     check("applying writes the files that are there and no others",
           applied["written"] == ["build.txt"], f"named {applied['written']!r}")
 
     # ⛔ The other direction, which is what makes the flag a decision rather than
     # a tolerance: a file that is not marked and is not there is a stop.
     root = _a_tree({"build.txt": 'version = "1.0.0"\n'})
-    strict = a_facet(files=a_facet()["files"] + [
+    unmarked_file: list[config.Value] = [
         {"path": "README.md", "kind": "regex",
          "pattern": f"v(?P<{VERSION_CAPTURE}>[0-9.]+)", "replace": "v{version}"},
-    ])
-    answer = plan(_Stated(root, **strict), "1.1.0")
+    ]
+    strict = a_facet(files=config.as_list(a_facet()["files"]) + unmarked_file)
+    answer = planned(_Stated(root, **strict), "1.1.0")
     check("a file not marked optional and missing stops the plan",
           not answer["holds"], "the plan held")
     check("and the refusal names the file rather than the facet",
@@ -543,7 +629,7 @@ def self_test() -> int:
     print("\nNothing is written unless every edit holds:")
     root = _a_tree({"build.txt": 'version = "1.0.0"\n'})
     before = _read(os.path.join(root, "build.txt"))
-    applied = apply(_Stated(root, **strict), "1.1.0")
+    applied = applied_to(_Stated(root, **strict), "1.1.0")
     check("a plan that does not hold writes no file at all",
           _read(os.path.join(root, "build.txt")) == before,
           f"left {_read(os.path.join(root, 'build.txt'))!r}")
@@ -555,7 +641,7 @@ def self_test() -> int:
     # which is the ordering a loop that wrote as it went would get wrong in the
     # other direction.
     root = _a_tree({"second.txt": 'version = "1.0.0"\n'})
-    answer = apply(_Stated(root, **a_facet(files=[
+    answer = applied_to(_Stated(root, **a_facet(files=[
         {"path": "first.txt", "kind": "regex",
          "pattern": f"v(?P<{VERSION_CAPTURE}>[0-9.]+)", "replace": "v{version}"},
         {"path": "second.txt", "kind": "regex",
@@ -568,26 +654,26 @@ def self_test() -> int:
 
     print("\nA pattern that does not answer, in each of the two ways:")
     root = _a_tree({"build.txt": "nothing like a version here\n"})
-    answer = plan(_Stated(root, **a_facet()), "1.1.0")
+    answer = planned(_Stated(root, **a_facet()), "1.1.0")
     check("a pattern matching nothing stops the plan", not answer["holds"],
           "the plan held")
     check("and says the pattern matched nothing rather than the file was missing",
-          "matches nothing" in answer["files"][0]["because"],
+          "matches nothing" in (answer["files"][0]["because"] or ""),
           f"said {answer['files'][0]['because']!r}")
 
     root = _a_tree({"build.txt": 'version = "1.0.0"\nversion = "2.0.0"\n'})
-    answer = plan(_Stated(root, **a_facet()), "3.0.0")
+    answer = planned(_Stated(root, **a_facet()), "3.0.0")
     check("one file carrying two different versions stops the plan",
           not answer["holds"], "the plan held")
     check("and the refusal names both, there being no one version to replace",
-          "1.0.0" in answer["files"][0]["because"]
-          and "2.0.0" in answer["files"][0]["because"],
+          "1.0.0" in (answer["files"][0]["because"] or "")
+          and "2.0.0" in (answer["files"][0]["because"] or ""),
           f"said {answer['files'][0]['because']!r}")
 
     # ⚠️ Two spans carrying the *same* version is the green side of that arm, and
     # it has to load: a build file naming its own version twice is ordinary.
     root = _a_tree({"build.txt": 'version = "1.0.0"\nversion = "1.0.0"\n'})
-    applied = apply(_Stated(root, **a_facet()), "1.1.0")
+    applied = applied_to(_Stated(root, **a_facet()), "1.1.0")
     check("one version written twice is one version, and both spans move",
           _read(os.path.join(root, "build.txt"))
           == 'version = "1.1.0"\nversion = "1.1.0"\n',
@@ -596,7 +682,7 @@ def self_test() -> int:
     print("\nThe changelog, and the project whose CI owns it:")
     root = _a_tree({"CHANGELOG.md": "# Changelog\n\n## 1.0.0\n\nthe first one\n"})
     log = a_facet(files=[{"path": "CHANGELOG.md", "kind": "changelog"}])
-    answer = plan(_Stated(root, **log), "1.1.0")
+    answer = planned(_Stated(root, **log), "1.1.0")
     check("a changelog plan holds and reads the newest entry it carries",
           answer["holds"] and answer["files"][0]["current"] == "1.0.0",
           f"read {answer['files'][0]!r}")
@@ -643,18 +729,18 @@ def self_test() -> int:
           f"left {_read(os.path.join(root, 'CHANGELOG.md'))!r}")
 
     root = _a_tree({"CHANGELOG.md": "# Changelog\n\n## 1.1.0\n\nalready here\n"})
-    answer = plan(_Stated(root, **log), "1.1.0")
+    answer = planned(_Stated(root, **log), "1.1.0")
     check("a changelog already carrying this version stops rather than merging",
           not answer["holds"], "the plan held")
     check("and says a release was started rather than that the file was wrong",
-          "somebody started" in answer["files"][0]["because"],
+          "somebody started" in (answer["files"][0]["because"] or ""),
           f"said {answer['files'][0]['because']!r}")
 
     # ⛔ The inversion: where CI owns the changelog the role writes none, and the
     # report **says so**. A run whose report did not mention it would read as a
     # run that wrote one.
     root = _a_tree({"build.txt": 'version = "1.0.0"\n'})
-    answer = plan(_Stated(root, **a_facet(changelog_ci_owned=True)), "1.1.0")
+    answer = planned(_Stated(root, **a_facet(changelog_ci_owned=True)), "1.1.0")
     check("a project whose CI owns the changelog is told so in the report",
           any("CI owns the changelog" in line for line in answer["report"]),
           f"said {answer['report']!r}")
@@ -671,22 +757,23 @@ def self_test() -> int:
     root = _a_tree({
         "CHANGELOG.md": f"# Changelog\n\n{_entry_heading(_NO_VERSION)}\n\nodd but legal\n",
     })
-    answer = _report(_Stated(root, **log))
+    read_back = _report(_Stated(root, **log))["release"]
+    first = read_back["files"][0] if read_back is not None else None
     check("a changelog carrying the report's own stand-in still reads back",
-          answer["release"]["files"][0]["readable"],
-          f"read {answer['release']['files'][0]!r}")
+          first is not None and first["readable"],
+          f"read {first!r}")
     check("and the version it reads back is the entry the file carries",
-          answer["release"]["files"][0]["current"] == _NO_VERSION,
-          f"read {answer['release']['files'][0]['current']!r}")
+          first is not None and first["current"] == _NO_VERSION,
+          f"read {first['current'] if first is not None else None!r}")
     # ⚠️ The other direction, which is what keeps the mode from being a blanket
     # exemption: a *plan* against a version the changelog already carries is
     # still the stop it was.
     check("while a plan against a version already there is still refused",
-          not plan(_Stated(root, **log), _NO_VERSION)["holds"], "the plan held")
+          not planned(_Stated(root, **log), _NO_VERSION)["holds"], "the plan held")
 
     print("\nWhat a publishing project is told, and what the facet's absence is:")
     root = _a_tree({"build.txt": 'version = "1.0.0"\n'})
-    answer = plan(_Stated(root, **a_facet(publishes_packages=True)), "1.1.0")
+    answer = planned(_Stated(root, **a_facet(publishes_packages=True)), "1.1.0")
     check("a publishing project is told the go is the person's, for this release",
           any("spent for ever" in line for line in answer["report"]),
           f"said {answer['report']!r}")
@@ -738,23 +825,28 @@ def self_test() -> int:
         resolved = config.load_text(text, config.EXAMPLES, check_paths=False)
         if resolved.release() is None:
             continue
-        for label, act in (("plan", plan), ("apply", apply)):
+        acts: tuple[tuple[str, Callable[[_Releasing, str], Optional[Plan]]], ...] = (
+            ("plan", plan), ("apply", apply),
+        )
+        for label, act in acts:
+            acted: Plan | None
+            raised: str | None
             try:
-                answer, raised = act(resolved, "9.9.9"), None
+                acted, raised = act(resolved, "9.9.9"), None
             except Exception as exc:  # noqa: BLE001 -- the arm reports any raise
-                answer, raised = None, f"{type(exc).__name__}: {exc}"
+                acted, raised = None, f"{type(exc).__name__}: {exc}"
             check(f"{name}: `{label}` runs against the reader's configuration",
-                  raised is None and answer is not None, f"raised {raised!r}")
-            if answer is not None:
+                  raised is None and acted is not None, f"raised {raised!r}")
+            if acted is not None:
                 check(f"{name}: `{label}` reads the code root the reader states",
-                      answer["code_root"] == resolved.code_root,
-                      f"read {answer['code_root']!r}")
+                      acted["code_root"] == resolved.code_root,
+                      f"read {acted['code_root']!r}")
                 # ⚠️ The example's paths are placeholders, so its files are
                 # absent: what is asserted is that the plan was read rather than
                 # raised, and that it refuses to write rather than writing half.
                 check(f"{name}: `{label}` holds nothing for files that are not there",
-                      not answer["holds"] and not answer.get("written"),
-                      f"answered {answer!r}")
+                      not acted["holds"] and not acted.get("written"),
+                      f"answered {acted!r}")
         break
     else:
         check("a shipped example states a file that carries a version", False,
@@ -769,11 +861,11 @@ def self_test() -> int:
     except (config.ConfigError, OSError) as exc:
         check("this project's configuration loads", False, str(exc))
     else:
-        answer = _report(configuration)
+        own = _report(configuration)
         check("this project states whether any file carries a version",
-              answer["release"] is not None or bool(answer["report"]),
-              f"answered {answer!r}")
-        for line in answer["report"]:
+              own["release"] is not None or bool(own["report"]),
+              f"answered {own!r}")
+        for line in own["report"]:
             print(f"        {line}")
 
     print()
@@ -784,7 +876,7 @@ def self_test() -> int:
     return 0
 
 
-def _a_configuration_stating(facet: dict) -> str:
+def _a_configuration_stating(facet: config.Block) -> str:
     """An example's text with its `release` block replaced by this facet.
 
     ⛔ Composed off a shipped example rather than written here, for the reason
@@ -799,10 +891,14 @@ def _a_configuration_stating(facet: dict) -> str:
         if not name.endswith((".yaml", ".yml")):
             continue
         with open(os.path.join(config.EXAMPLES, name), encoding="utf-8") as handle:
-            data = yaml.safe_load(handle.read())
-        if (data.get("release") or {}).get("carrier") == "list":
-            data["release"] = {"carrier": "list", **facet}
-            return yaml.safe_dump(data, allow_unicode=True)
+            loaded: object = yaml.safe_load(handle.read())
+        data = config.as_block(config.as_value(loaded))
+        if config.as_block(data.get("release")).get("carrier") == "list":
+            placed: config.Block = {"carrier": "list"}
+            placed.update(facet)
+            data["release"] = placed
+            written: str = yaml.safe_dump(data, allow_unicode=True)
+            return written
     raise config.ConfigError(
         "release.carrier",
         "no example states a file that carries a version, so this suite has no "
@@ -810,20 +906,29 @@ def _a_configuration_stating(facet: dict) -> str:
     )
 
 
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    what: str | None
+    skills_root: str | None
+    version: str | None
+    self_test: bool
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("what", nargs="?", choices=["plan", "apply"])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("what", nargs="?", choices=("plan", "apply"))
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--version", dest="version")
     parser.add_argument("--self-test", action="store_true")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
 
     if args.self_test:
         return self_test()
 
     root = args.skills_root or os.getcwd()
     if not config.configured(root):
-        print(json.dumps({
+        unconfigured: Report = {
             "release": None,
             "report": [
                 "This project states no configuration, so nothing is known about "
@@ -831,7 +936,8 @@ def main(argv: list[str] | None = None) -> int:
                 "`.claude/mjolnir.yaml`; the keys are stated in the configuration "
                 "surface shipped with the toolkit."
             ],
-        }, indent=2, ensure_ascii=False))
+        }
+        print(json.dumps(unconfigured, indent=2, ensure_ascii=False))
         return NO_FILES
 
     try:
@@ -841,9 +947,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if args.what is None:
-        answer = _report(configuration)
-        print(json.dumps(answer, indent=2, ensure_ascii=False))
-        return 0 if answer["release"] is not None else NO_FILES
+        reported = _report(configuration)
+        print(json.dumps(reported, indent=2, ensure_ascii=False))
+        return 0 if reported["release"] is not None else NO_FILES
 
     if not args.version:
         parser.error(f"`{args.what}` needs the version to cut: --version X.Y.Z")

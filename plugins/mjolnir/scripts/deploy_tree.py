@@ -36,12 +36,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from typing import Callable, Optional, Protocol, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config  # noqa: E402 -- the one reader of the surface
+from config import Block, Value, as_blocks, as_list, as_text  # noqa: E402
 
 NO_CONDITION = 3
 ADVANCE_HELD = 4
@@ -51,6 +53,38 @@ ADVANCE_HELD = 4
 # each member for the two answers this module gives.
 STOPS_DEPLOY = {"deploy", "both"}
 STOPS_ADVANCE = {"advance", "both"}
+
+# One condition's reading: met (`None` where it could not be read) and what the
+# tree held.
+Reading = Callable[[str, Block, Optional[str]], "tuple[Optional[bool], str]"]
+
+
+class Condition(TypedDict, total=False):
+    """One stated condition as `read` answers it."""
+
+    condition: str
+    branch: str
+    holds: str
+    met: Optional[bool]
+    held: str
+    stops: list[str]
+
+
+class Answer(TypedDict):
+    """Every condition a target states, read against its tree."""
+
+    target: str
+    directory: Value
+    conditions: list[Condition]
+    deploy_held: bool
+    advance_held: bool
+    report: list[str]
+
+
+class Targets(Protocol):
+    """What `read` asks of a configuration: one § 33 target, resolved."""
+
+    def deploy_target(self, target: str) -> Block: ...
 
 
 def _git(directory: str, *args: str) -> tuple[int, str]:
@@ -77,7 +111,7 @@ def _head(directory: str) -> tuple[str | None, str]:
     return out, ""
 
 
-def _clean(directory: str, _stated: dict, _at_commit) -> tuple[bool | None, str]:
+def _clean(directory: str, _stated: Block, _at_commit: str | None) -> tuple[bool | None, str]:
     code, out = _git(directory, "status", "--porcelain", "--untracked-files=all")
     if code != 0:
         return None, f"the tree's status could not be read: {out}"
@@ -88,7 +122,7 @@ def _clean(directory: str, _stated: dict, _at_commit) -> tuple[bool | None, str]
     return False, f"{len(changed)} change(s): {shown}"
 
 
-def _on_branch(directory: str, stated: dict, _at_commit) -> tuple[bool | None, str]:
+def _on_branch(directory: str, stated: Block, _at_commit: str | None) -> tuple[bool | None, str]:
     code, out = _git(directory, "symbolic-ref", "--quiet", "--short", "HEAD")
     if code != 0:
         head, why = _head(directory)
@@ -98,7 +132,7 @@ def _on_branch(directory: str, stated: dict, _at_commit) -> tuple[bool | None, s
     return False, f"on {out}, where {stated['branch']} is required"
 
 
-def _at_remote_tip(directory: str, _stated: dict, _at_commit) -> tuple[bool | None, str]:
+def _at_remote_tip(directory: str, _stated: Block, _at_commit: str | None) -> tuple[bool | None, str]:
     head, why = _head(directory)
     if head is None:
         return None, why
@@ -115,7 +149,7 @@ def _at_remote_tip(directory: str, _stated: dict, _at_commit) -> tuple[bool | No
     return False, f"at {head}, where {upstream} as last fetched is {tip}"
 
 
-def _primary_checkout(directory: str, _stated: dict, _at_commit) -> tuple[bool | None, str]:
+def _primary_checkout(directory: str, _stated: Block, _at_commit: str | None) -> tuple[bool | None, str]:
     code, own = _git(directory, "rev-parse", "--git-dir")
     code_common, common = _git(directory, "rev-parse", "--git-common-dir")
     if code != 0 or code_common != 0:
@@ -127,7 +161,7 @@ def _primary_checkout(directory: str, _stated: dict, _at_commit) -> tuple[bool |
     return False, f"a linked tree of the checkout whose repository is {common}"
 
 
-def _at_commit(directory: str, _stated: dict, at_commit) -> tuple[bool | None, str]:
+def _at_commit(directory: str, _stated: Block, at_commit: str | None) -> tuple[bool | None, str]:
     if not at_commit:
         return False, "the invocation named no commit for the tree to be at"
     head, why = _head(directory)
@@ -144,7 +178,7 @@ def _at_commit(directory: str, _stated: dict, at_commit) -> tuple[bool | None, s
 # One reading per member of § 33's `condition` alternation. ⛔ The self-test holds
 # this table to the surface in both directions, so a member added there without a
 # reading here reddens rather than reading as met.
-READINGS = {
+READINGS: dict[str, Reading] = {
     "clean": _clean,
     "on_branch": _on_branch,
     "at_remote_tip": _at_remote_tip,
@@ -153,11 +187,11 @@ READINGS = {
 }
 
 
-def read(configuration, target: str, at_commit: str | None = None) -> dict:
+def read(configuration: Targets, target: str, at_commit: str | None = None) -> Answer:
     """Every condition `target` states, read against the tree its command runs in."""
     resolved = configuration.deploy_target(target)
-    conditions = resolved.get("tree") or []
-    answer = {
+    conditions = as_blocks(resolved.get("tree"))
+    answer: Answer = {
         "target": target,
         "directory": resolved.get("runs_at"),
         "conditions": [],
@@ -175,14 +209,15 @@ def read(configuration, target: str, at_commit: str | None = None) -> dict:
     reachable = (
         resolved.get("reached_by") == "command"
         and resolved.get("reachable") is True
-        and isinstance(directory, str)
     )
+    runs_in = directory if reachable and isinstance(directory, str) else None
     for stated in conditions:
-        if reachable:
-            met, held = READINGS[stated["condition"]](directory, stated, at_commit)
+        met: bool | None
+        if runs_in is not None:
+            met, held = READINGS[as_text(stated["condition"])](runs_in, stated, at_commit)
         else:
             met, held = None, f"the directory the command runs in, {directory!r}, could not be read"
-        stops = []
+        stops: list[str] = []
         if met is not True:
             if stated["holds"] in STOPS_DEPLOY:
                 stops.append("deploy")
@@ -190,15 +225,15 @@ def read(configuration, target: str, at_commit: str | None = None) -> dict:
             if stated["holds"] in STOPS_ADVANCE:
                 stops.append("advance")
                 answer["advance_held"] = True
-        answer["conditions"].append({
-            "condition": stated["condition"],
-            **({"branch": stated["branch"]} if "branch" in stated else {}),
-            "holds": stated["holds"],
-            # ⛔ Three-valued, and `None` is never read as met: § 11.
-            "met": met,
-            "held": held,
-            "stops": stops,
-        })
+        entry: Condition = {"condition": as_text(stated["condition"])}
+        if "branch" in stated:
+            entry["branch"] = as_text(stated["branch"])
+        entry["holds"] = as_text(stated["holds"])
+        # ⛔ Three-valued, and `None` is never read as met: § 11.
+        entry["met"] = met
+        entry["held"] = held
+        entry["stops"] = stops
+        answer["conditions"].append(entry)
     if any(one["condition"] == "at_remote_tip" for one in answer["conditions"]):
         answer["report"].append(
             "The remote tip is read as last fetched: nothing here fetches, and bringing "
@@ -211,7 +246,7 @@ def read(configuration, target: str, at_commit: str | None = None) -> dict:
     return answer
 
 
-def _status(answer: dict) -> int:
+def _status(answer: Answer) -> int:
     if not answer["conditions"]:
         return NO_CONDITION
     if answer["deploy_held"]:
@@ -232,19 +267,23 @@ class _Stated:
     reader's suite, where the refusals are.
     """
 
-    def __init__(self, tree, directory, *, reached_by="command", reachable=True):
+    def __init__(
+        self, tree: list[Block], directory: str, *, reached_by: str = "command",
+        reachable: bool = True,
+    ) -> None:
         self._tree = tree
         self._directory = directory
         self._reached_by = reached_by
         self._reachable = reachable
 
-    def deploy_target(self, target):
+    def deploy_target(self, target: str) -> Block:
+        tree: list[Value] = [dict(one) for one in self._tree]
         return {
             "target": target,
             "reached_by": self._reached_by,
             "runs_at": self._directory,
             "reachable": self._reachable,
-            "tree": [dict(one) for one in self._tree],
+            "tree": tree,
         }
 
 
@@ -275,14 +314,14 @@ def _a_repository() -> tuple[str, str]:
     return scratch, tree
 
 
-def _one(condition: str, holds: str = "deploy", **more) -> dict:
+def _one(condition: str, holds: str = "deploy", **more: str) -> Block:
     return {"condition": condition, "holds": holds, **more}
 
 
 def self_test() -> int:
     failures = 0
 
-    def check(label: str, held: bool, saw: str = "") -> None:
+    def check(label: str, held: object, saw: str = "") -> None:
         nonlocal failures
         if held:
             print(f"  ok    {label}")
@@ -290,7 +329,7 @@ def self_test() -> int:
             failures += 1
             print(f"  FAIL  {label}: {saw}")
 
-    def first(answer: dict) -> dict:
+    def first(answer: Answer) -> Condition:
         return answer["conditions"][0] if answer["conditions"] else {}
 
     print("The readings, one per condition the surface states:")
@@ -349,13 +388,13 @@ def self_test() -> int:
         # ⛔ The write the reading may not make, asserted on the index itself: a
         # status that saw a tracked file's stat change would rewrite it.
         index = os.path.join(tree, ".git", "index")
-        with open(index, "rb") as handle:
-            before = handle.read()
+        with open(index, "rb") as index_handle:
+            before = index_handle.read()
         stamp = os.stat(index).st_mtime_ns
         os.utime(os.path.join(tree, "a-file"), ns=(stamp + 10**9, stamp + 10**9))
         read(_Stated([_one("clean")], tree), "a-target")
-        with open(index, "rb") as handle:
-            after = handle.read()
+        with open(index, "rb") as index_handle:
+            after = index_handle.read()
         check(
             "reading the status leaves the index as it was",
             before == after and os.stat(index).st_mtime_ns == stamp,
@@ -420,14 +459,14 @@ def self_test() -> int:
         dirty = os.path.join(tree, "dirty")
         with open(dirty, "w", encoding="utf-8") as handle:
             handle.write("x\n")
-        for holds, deploy, advance, status in (
+        for holding, deploy, advance, status in (
             ("deploy", True, False, 1),
             ("advance", False, True, ADVANCE_HELD),
             ("both", True, True, 1),
         ):
-            got = read(_Stated([_one("clean", holds)], tree), "a-target")
+            got = read(_Stated([_one("clean", holding)], tree), "a-target")
             check(
-                f"`holds: {holds}` holds the deploy {deploy} and the advance {advance}",
+                f"`holds: {holding}` holds the deploy {deploy} and the advance {advance}",
                 got["deploy_held"] is deploy and got["advance_held"] is advance
                 and _status(got) == status,
                 f"answered {got!r}",
@@ -468,7 +507,7 @@ def self_test() -> int:
     print("\nAnd this project's own configuration:")
     try:
         resolved = config.load(config.REPO_ROOT)
-        targets = resolved.get("deploy") or []
+        targets = as_list(resolved.get("deploy"))
         check(
             "this project states no deploy target, so it states no tree condition",
             not targets, f"states {len(targets)} target(s)",
@@ -479,6 +518,15 @@ def self_test() -> int:
 
     print("\n" + ("All green." if not failures else f"{failures} failure(s)."))
     return 1 if failures else 0
+
+
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    target: str | None
+    at_commit: str | None
+    skills_root: str | None
+    self_test: bool
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -492,7 +540,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--self-test", action="store_true")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
 
     if args.self_test:
         return self_test()
@@ -502,7 +550,8 @@ def main(argv: list[str] | None = None) -> int:
         resolved = config.load(args.skills_root or os.getcwd())
         answer = read(resolved, args.target, args.at_commit)
     except config.ConfigError as error:
-        print(json.dumps({"error": str(error)}, indent=2, ensure_ascii=False))
+        failed: dict[str, str] = {"error": str(error)}
+        print(json.dumps(failed, indent=2, ensure_ascii=False))
         return 2
     print(json.dumps(answer, indent=2, ensure_ascii=False))
     return _status(answer)

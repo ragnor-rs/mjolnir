@@ -39,6 +39,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from typing import Optional, Protocol, TypedDict, Union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -50,9 +51,53 @@ UNREAD = reader.ADVANCE_UNREPORTED
 PASSED = reader.ADVANCE_RELEASES
 FAILED = reader.ADVANCE_DEFAULT_HOLDS
 
+Value = reader.Value
+Block = reader.Block
+
+
+class Figure(TypedDict):
+    """One figure as `judge` reports it."""
+
+    check: str
+    figure: str
+    value: float | None
+    unread_because: str | None
+    bound: Block | None
+    decides: bool
+
+
+class Verdict(TypedDict):
+    """§ 33's verdict over one target's figures, as `judge` hands it back."""
+
+    target: Value
+    figures: list[Figure]
+    readings: dict[str, str]
+    report: list[str]
+
+
+class _Rooted(Protocol):
+    """One root's reading of a loaded configuration."""
+
+    @property
+    def code_root(self) -> str: ...
+
+
+class _Configured(Protocol):
+    """The readings `read` takes of a loaded configuration."""
+
+    @property
+    def code_root(self) -> str: ...
+
+    def get(self, path: str, default: Value = None) -> Value: ...
+
+    def root(self, key: str) -> _Rooted: ...
+
 
 class Unreadable(Exception):
     """A command's figures could not be read, with the reason."""
+
+
+Printed = dict[str, Union[dict[str, float], Unreadable]]
 
 
 def run_command(command: str, root: str) -> str:
@@ -110,33 +155,42 @@ def parse(output: str) -> dict[str, float]:
     return figures
 
 
-def outside(value: float, bound: dict) -> bool:
+def _limit(bound: Block, key: str) -> Optional[float]:
+    """A bound's `min` or `max` where it states a number there."""
+    stated = bound.get(key)
+    return stated if isinstance(stated, (int, float)) else None
+
+
+def outside(value: float, bound: Block) -> bool:
     """Whether a value falls outside a bound's `min` and `max`, both inclusive."""
-    return ("min" in bound and value < bound["min"]) or (
-        "max" in bound and value > bound["max"]
+    low, high = _limit(bound, "min"), _limit(bound, "max")
+    return (low is not None and value < low) or (
+        high is not None and value > high
     )
 
 
-def judge(entry: dict, readings: dict[str, str], printed: dict) -> dict:
+def judge(entry: Block, readings: dict[str, str], printed: Printed) -> Verdict:
     """§ 33's verdict over one target's figures.
 
     `printed` maps each `figures` entry's check to what its command printed,
     or to the `Unreadable` it raised. ⛔ **A bound only ever lowers an outcome**,
     and a check handed no outcome is handed none still.
     """
-    figures = []
+    figures: list[Figure] = []
     out = dict(readings)
-    report = []
-    for block in entry.get(reader.FIGURES) or ():
-        check = block["check"]
+    report: list[str] = []
+    for block in reader.as_blocks(entry.get(reader.FIGURES)):
+        check = reader.as_text(block["check"])
         got = printed[check]
         failure = str(got) if isinstance(got, Unreadable) else None
-        values = {} if failure else got
+        values: dict[str, float] = {} if isinstance(got, Unreadable) else got
         bounds = {
-            bound["figure"]: bound for bound in block.get(reader.FIGURE_BOUNDS) or ()
+            reader.as_text(bound["figure"]): bound
+            for bound in reader.as_blocks(block.get(reader.FIGURE_BOUNDS))
         }
-        lowered_to = None
-        for name in block["names"]:
+        names = reader.as_texts(block["names"])
+        lowered_to: str | None = None
+        for name in names:
             value = values.get(name)
             bound = bounds.get(name)
             if value is None:
@@ -160,7 +214,7 @@ def judge(entry: dict, readings: dict[str, str], printed: dict) -> dict:
             elif state == UNREAD and lowered_to is None:
                 lowered_to = UNREAD
         for name, value in values.items():
-            if name not in block["names"]:
+            if name not in names:
                 figures.append({
                     "check": check, "figure": name, "value": value,
                     "unread_because": None, "bound": None, "decides": False,
@@ -196,15 +250,15 @@ def judge(entry: dict, readings: dict[str, str], printed: dict) -> dict:
 
 
 def read(
-    config, target: str, readings: dict[str, str], grouping: str | None = None
-) -> dict:
+    config: _Configured, target: str, readings: dict[str, str], grouping: str | None = None
+) -> Verdict:
     """Run the target's figure commands at its code root and judge them.
 
     `grouping` is the grouping value the go named, placed where a `reads` states
     `{deploy:grouping}` and refused by the reader's own rule (§ 33).
     """
     stated = [
-        e for e in config.get("deploy") or ()
+        e for e in reader.as_list(config.get("deploy"))
         if isinstance(e, dict) and e.get("name") == target
     ]
     if not stated:
@@ -220,19 +274,20 @@ def read(
                 f"{' | '.join(reader.ADVANCE_OUTCOMES)}.",
             )
     root = (
-        config.root(entry["code_root"]).code_root
+        config.root(reader.as_text(entry["code_root"])).code_root
         if entry.get("code_root") else config.code_root
     )
     value = reader._grouping_word(target, entry, grouping)
-    printed = {}
-    for block in entry.get(reader.FIGURES) or ():
+    printed: Printed = {}
+    for block in reader.as_blocks(entry.get(reader.FIGURES)):
+        check = reader.as_text(block["check"])
         command = reader._place_grouping(
-            block["reads"], value, f"deploy[{target}].{reader.FIGURES}.{block['check']}"
+            reader.as_text(block["reads"]), value, f"deploy[{target}].{reader.FIGURES}.{block['check']}"
         )
         try:
-            printed[block["check"]] = parse(run_command(command, root))
+            printed[check] = parse(run_command(command, root))
         except Unreadable as exc:
-            printed[block["check"]] = exc
+            printed[check] = exc
     return judge(entry, readings, printed)
 
 
@@ -242,15 +297,15 @@ def read(
 
 
 def _self_test() -> int:
-    failures = []
+    failures: list[str] = []
 
     def check(name: str, ok: bool, detail: str = "") -> None:
         print(f"  {'ok  ' if ok else 'FAIL'}  {name}")
         if not ok:
             failures.append(f"{name}: {detail}")
 
-    def entry(**block) -> dict:
-        base = {"check": "smoke", "reads": "unused", "names": ["cases", "score"]}
+    def entry(**block: Value) -> Block:
+        base: Block = {"check": "smoke", "reads": "unused", "names": ["cases", "score"]}
         base.update(block)
         return {"name": "staging", reader.FIGURES: [base]}
 
@@ -292,15 +347,15 @@ def _self_test() -> int:
     missing = judge(entry(), {"smoke": "passed"}, {"smoke": {"cases": 4}})
     unread = [f for f in missing["figures"] if f["value"] is None]
     check("a named figure the command did not print is reported unread, with why",
-          len(unread) == 1 and unread[0]["figure"] == "score"
-          and unread[0]["unread_because"], f"{missing['figures']}")
+          bool(len(unread) == 1 and unread[0]["figure"] == "score"
+               and unread[0]["unread_because"]), f"{missing['figures']}")
     extra = judge(entry(), {}, {"smoke": {"cases": 4, "score": 1, "flaky": 2}})
     check("a printed figure the entry does not name is reported and decides nothing",
           any(f["figure"] == "flaky" and not f["decides"] for f in extra["figures"]),
           f"{extra['figures']}")
     refused = judge(entry(), {"smoke": "passed"}, {"smoke": Unreadable("the command exited 2")})
     check("an unreadable command leaves every named figure unread with its reason",
-          all(f["value"] is None and "exited 2" in f["unread_because"]
+          all(f["value"] is None and "exited 2" in (f["unread_because"] or "")
               for f in refused["figures"]), f"{refused['figures']}")
 
     bounded = entry(bounds=[{"figure": "cases", "min": 10}])
@@ -356,11 +411,17 @@ def _self_test() -> int:
         else:
             check("a command exiting non-zero is unread, whatever it printed", False, "read")
 
-        class _Loaded:
-            """The two readings `read` takes of a loaded configuration."""
-            code_root = root
+        scratch = root
 
-            def get(self, path):
+        class _Loaded:
+            """The readings `read` takes of a loaded configuration; no entry
+            here states a `code_root`, so `root` answers with this one."""
+            code_root = scratch
+
+            def root(self, key: str) -> _Rooted:
+                return self
+
+            def get(self, path: str, default: Value = None) -> Value:
                 return [{"name": "staging", reader.FIGURES: [{
                     "check": "smoke", "reads": "cat report.txt",
                     "names": ["cases", "score"],
@@ -384,7 +445,7 @@ def _self_test() -> int:
             handle.write("cases 7\n")
 
         class _Grouped(_Loaded):
-            def get(self, path):
+            def get(self, path: str, default: Value = None) -> Value:
                 return [{"name": "staging", "grouping": "a-release", reader.FIGURES: [{
                     "check": "smoke", "reads": "cat report-{deploy:grouping}.txt",
                     "names": ["cases"],
@@ -412,11 +473,21 @@ def _self_test() -> int:
     return 0
 
 
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    target: str | None
+    reading: list[str]
+    grouping_value: str | None
+    skills_root: str
+    self_test: bool
+
+
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--target", help="one of § 33's deploy targets, by name")
     parser.add_argument(
-        "--reading", action="append", default=[], metavar="CHECK=OUTCOME",
+        "--reading", action="append", default=list[str](), metavar="CHECK=OUTCOME",
         help="one check's outcome as the verification reported it, repeated per check",
     )
     parser.add_argument(
@@ -426,7 +497,7 @@ def main(argv: list[str]) -> int:
     )
     parser.add_argument("--skills-root", default=".")
     parser.add_argument("--self-test", action="store_true")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return _self_test()
     if not args.target:
