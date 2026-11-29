@@ -91,7 +91,7 @@ class Stop(Exception):
 # --- what the configuration says -------------------------------------------
 
 
-def record_of(configuration) -> dict:
+def record_of(configuration: reader.Config) -> dict[str, str]:
     """§ 40's record, resolved -- or the stop a project that states none produces.
 
     ⛔ **The directory is read under both carriers**, the baseline needing a place to stand
