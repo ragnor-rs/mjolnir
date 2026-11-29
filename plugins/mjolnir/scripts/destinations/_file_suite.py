@@ -26,6 +26,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+from typing import Callable, NoReturn, Optional
 
 _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
@@ -48,7 +49,9 @@ NEXT_DAY = "2026-03-05"
 A_LATER_DAY = "2026-04-01"
 
 
-def _configuration(out_dir: str, root: str, more: dict | None = None) -> config.Config:
+def _configuration(
+    out_dir: config.Value, root: str, more: Optional[dict[str, str]] = None
+) -> config.Config:
     """A whole example, pointed at a temporary directory and a temporary root.
 
     Taken from the examples rather than written here, for the reason the
@@ -61,16 +64,20 @@ def _configuration(out_dir: str, root: str, more: dict | None = None) -> config.
     with open(os.path.join(config.EXAMPLES, name), encoding="utf-8") as handle:
         loaded = config.load_text(handle.read(), config.EXAMPLES)
     spec = port.port_spec(PORT)
-    node = loaded.data
+    node: config.Block = loaded.data
     for part in spec.prefix.split("."):
-        node = node.setdefault(part, {})
+        child = node.setdefault(part, {})
+        if not isinstance(child, dict):
+            raise TypeError(f"`{part}` is {type(child).__name__}, not a block of keys")
+        node = child
     node["kind"] = implementation.KIND
     node[implementation.OUT_DIR] = out_dir
     # ⛔ The code root is pointed somewhere real and separate, because one of the
     # refusals below is about a directory *inside* it: a fixture whose root was
     # the examples directory would make that plant depend on where this repository
     # happens to sit.
-    loaded.data["roots"] = {"code": root}
+    roots: config.Block = {"code": root}
+    loaded.data["roots"] = roots
     for view in loaded.views.values():
         view.data["roots"] = {"code": root}
     # ⛔ A **collection** of roots where one is asked for. § 1 lets a project state
@@ -79,14 +86,36 @@ def _configuration(out_dir: str, root: str, more: dict | None = None) -> config.
     # produce one root leaves that loop asserted by nothing: replacing it with the
     # single `code_root` left the whole suite green.
     for name, path in (more or {}).items():
-        loaded.data["roots"][name] = path
+        roots[name] = path
+        code_only: config.Block = {"code": path}
+        view_data: config.Block = {**loaded.data, "roots": code_only}
         loaded.views[name] = config.Config(
-            dict(loaded.data, roots={"code": path}),
+            view_data,
             loaded.skills_root,
             loaded.facts,
             root_key=name,
         )
     return loaded
+
+
+def _entry(value: object) -> dict[str, object]:
+    """An operation's answer read as the mapping it is, or a TypeError where it is not."""
+    if isinstance(value, dict):
+        pairs: dict[str, object] = value
+        return pairs
+    raise TypeError(f"expected a mapping, got {type(value).__name__}")
+
+
+def _maybe_entry(value: object) -> Optional[dict[str, object]]:
+    """`_entry`, with `None` passed through as the absence it is."""
+    return None if value is None else _entry(value)
+
+
+def _text(value: object) -> str:
+    """An operation's answer read as the text it is, or a TypeError where it is not."""
+    if isinstance(value, str):
+        return value
+    raise TypeError(f"expected text, got {type(value).__name__}")
 
 
 def _entries_for(store: str, day: str) -> list[str]:
@@ -105,7 +134,9 @@ def _entries_for(store: str, day: str) -> list[str]:
     )
 
 
-def _port(out_dir: str, root: str, more: dict | None = None) -> port.Port:
+def _port(
+    out_dir: config.Value, root: str, more: Optional[dict[str, str]] = None
+) -> port.Port:
     return port.Port(_configuration(out_dir, root, more), port.port_spec(PORT))
 
 
@@ -120,7 +151,7 @@ def self_test() -> int:
             failures += 1
             print(f"  FAIL  {label}{': ' + detail if detail else ''}")
 
-    def refused(call) -> str | None:
+    def refused(call: Callable[[], object]) -> str | None:
         """The key a call refuses on, or what it did instead.
 
         ⛔ Every exception and not only `ConfigError`. Measured while planting
@@ -139,7 +170,7 @@ def self_test() -> int:
             return f"<raised {type(error).__name__}: {error}>"
         return None
 
-    def refused_message(call) -> str:
+    def refused_message(call: Callable[[], object]) -> str:
         """What a refusal said, for the assertions that are about its wording."""
         try:
             call()
@@ -188,10 +219,10 @@ def self_test() -> int:
         check("a day is recorded", recorded.performed, str(recorded))
         check(
             "and lands at the path `locate` named",
-            os.path.exists(where.result),
+            os.path.exists(_text(where.result)),
             f"{where.result!r} is not there",
         )
-        read = here.invoke("read_day", A_DAY).result
+        read = _maybe_entry(here.invoke("read_day", A_DAY).result)
         check(
             "and reads back as the two values it was given",
             read is not None
@@ -206,7 +237,7 @@ def self_test() -> int:
         for given, expected in ((0, 0.0), (8, 8.0), (0.25, 0.25), (12.75, 12.75)):
             day = "2026-05-%02d" % (int(given) + 2)
             here.invoke("replace_day", day, given, f"Recorded as {given}.")
-            back = here.invoke("read_day", day).result
+            back = _maybe_entry(here.invoke("read_day", day).result)
             check(
                 f"hours written as {given!r} read back as {expected!r}",
                 back is not None and back["hours"] == expected,
@@ -216,10 +247,10 @@ def self_test() -> int:
         # Measured: a comma for a decimal point formatted perfectly, the write
         # reported the day recorded, and every later period read it as a day whose
         # hours could not be read -- with nothing between the two saying so.
-        for given in ("6,5", "six", -2, float("inf"), "6 h"):
-            at = refused(lambda h=given: here.invoke("append_day", "2026-06-01", h, "x"))
+        for bad_hours in ("6,5", "six", -2, float("inf"), "6 h"):
+            at = refused(lambda: here.invoke("append_day", "2026-06-01", bad_hours, "x"))
             check(
-                f"hours written as {given!r} is refused at the write, naming the operation",
+                f"hours written as {bad_hours!r} is refused at the write, naming the operation",
                 at == f"{spec.prefix}.operations.append_day",
                 f"reported {at!r}",
             )
@@ -233,7 +264,7 @@ def self_test() -> int:
         # matching line anywhere in the entry, so this is the shape where a
         # description could be read as the figure somebody is invoiced for.
         here.invoke("replace_day", A_DAY, 6.5, f"{implementation.HOURS_LABEL}: 3")
-        back = here.invoke("read_day", A_DAY).result
+        back = _entry(here.invoke("read_day", A_DAY).result)
         check(
             "a description that looks like an hours line does not become the hours",
             back["hours"] == 6.5
@@ -245,9 +276,9 @@ def self_test() -> int:
         # the description used to be *everything after* the label -- so moving the
         # hours to the end read the description as empty, which the documented redo
         # would then write back as an entry with no description at all.
-        with open(where.result, "w", encoding="utf-8") as handle:
+        with open(_text(where.result), "w", encoding="utf-8") as handle:
             handle.write(f"Wrote it by hand.\n\n{implementation.HOURS_LABEL}: 4.5\n")
-        back = here.invoke("read_day", A_DAY).result
+        back = _entry(here.invoke("read_day", A_DAY).result)
         check(
             "a hand-edited entry with its hours last keeps its description",
             back["hours"] == 4.5 and back["description"] == "Wrote it by hand.",
@@ -271,12 +302,12 @@ def self_test() -> int:
             len(_entries_for(store, A_DAY)) == 1,
             f"the store holds {_entries_for(store, A_DAY)!r} for it",
         )
-        read = here.invoke("read_day", A_DAY).result
+        read = _entry(here.invoke("read_day", A_DAY).result)
         check(
             "which carries the new values and no tail of the old",
             read["hours"] == 7.0
             and read["description"] == "Wrote it again, shorter."
-            and "Wrote the thing." not in read["text"],
+            and "Wrote the thing." not in _text(read["text"]),
             f"read {read!r}",
         )
 
@@ -297,7 +328,7 @@ def self_test() -> int:
         # A period, per day and never a total.
         here.invoke("append_day", NEXT_DAY, 3.0, "Half a day.")
         here.invoke("append_day", A_LATER_DAY, 8.0, "A month later.")
-        period = here.invoke("read_hours", A_DAY, NEXT_DAY).result
+        period = _entry(here.invoke("read_hours", A_DAY, NEXT_DAY).result)
         check(
             "a period answers per day, both ends included",
             period["hours"] == {A_DAY: 7.0, NEXT_DAY: 3.0},
@@ -305,7 +336,7 @@ def self_test() -> int:
         )
         check(
             "and a day outside it is not in the answer",
-            A_LATER_DAY not in period["hours"],
+            A_LATER_DAY not in _entry(period["hours"]),
             f"read {period['hours']!r}",
         )
         check(
@@ -328,10 +359,10 @@ def self_test() -> int:
         # sat at or after the range's start, so mutating the filter to drop its
         # `day < start` half left the suite green -- a period would have answered
         # with every day before it as well.
-        later = here.invoke("read_hours", NEXT_DAY, A_LATER_DAY).result
+        later = _entry(here.invoke("read_hours", NEXT_DAY, A_LATER_DAY).result)
         check(
             "a day before the period's first day is not in the answer",
-            A_DAY not in later["hours"] and NEXT_DAY in later["hours"],
+            A_DAY not in _entry(later["hours"]) and NEXT_DAY in _entry(later["hours"]),
             f"read {later['hours']!r}",
         )
 
@@ -341,15 +372,15 @@ def self_test() -> int:
         # a store is data rather than this adapter's own output.
         with open(os.path.join(store, f"day-report-{NEXT_DAY}.txt"), "w", encoding="utf-8") as handle:
             handle.write("three and a half hours, roughly\n\nHalf a day.\n")
-        period = here.invoke("read_hours", A_DAY, NEXT_DAY).result
+        period = _entry(here.invoke("read_hours", A_DAY, NEXT_DAY).result)
         check(
             "an entry whose hours cannot be read is named as unreadable",
-            NEXT_DAY in period["unreadable"],
+            NEXT_DAY in _entry(period["unreadable"]),
             f"reported {period['unreadable']!r}",
         )
         check(
             "and is not in the hours it answers with, as zero or otherwise",
-            NEXT_DAY not in period["hours"],
+            NEXT_DAY not in _entry(period["hours"]),
             f"read {period['hours']!r}",
         )
         check(
@@ -359,7 +390,7 @@ def self_test() -> int:
         )
         # And the same entry read on its own is an entry with no hours rather than
         # no entry: a caller that read the two the same way would append beside it.
-        edited = here.invoke("read_day", NEXT_DAY).result
+        edited = _maybe_entry(here.invoke("read_day", NEXT_DAY).result)
         check(
             "an unreadable entry read on its own is present with no hours",
             edited is not None and edited["hours"] is None,
@@ -375,10 +406,10 @@ def self_test() -> int:
         # reported rather than skipped: it may be the entry a period is missing.
         with open(os.path.join(store, "day-report-the-other-day.txt"), "w", encoding="utf-8") as handle:
             handle.write("Hours worked: 2\n\nSomething.\n")
-        period = here.invoke("read_hours", A_DAY, A_LATER_DAY).result
+        period = _entry(here.invoke("read_hours", A_DAY, A_LATER_DAY).result)
         check(
             "a file named with no readable day is reported, not swept past",
-            "day-report-the-other-day.txt" in period["unplaced"],
+            "day-report-the-other-day.txt" in _entry(period["unplaced"]),
             f"reported {period['unplaced']!r}",
         )
         # ⛔ And reported **apart from the days**, which is what lets a consumer
@@ -389,10 +420,10 @@ def self_test() -> int:
         # answer about a period it could read completely.
         check(
             "and never among the days, which are the period's own",
-            "day-report-the-other-day.txt" not in period["unreadable"],
+            "day-report-the-other-day.txt" not in _entry(period["unreadable"]),
             f"reported {period['unreadable']!r}",
         )
-        clean = here.invoke("read_hours", A_LATER_DAY, A_LATER_DAY).result
+        clean = _entry(here.invoke("read_hours", A_LATER_DAY, A_LATER_DAY).result)
         check(
             "so a period this store can read whole comes back with nothing unreadable",
             clean["hours"] == {A_LATER_DAY: 8.0} and clean["unreadable"] == {},
@@ -405,11 +436,11 @@ def self_test() -> int:
         # readable hours line -- a false reason, pointing at the wrong fix.
         with open(os.path.join(store, "day-report-20260401.txt"), "w", encoding="utf-8") as handle:
             handle.write("Hours worked: 2\n\nThe same day, written compactly.\n")
-        compact = here.invoke("read_hours", A_DAY, A_LATER_DAY).result
+        compact = _entry(here.invoke("read_hours", A_DAY, A_LATER_DAY).result)
         check(
             "a day written in a form this store never writes is unplaced, not misread",
-            "day-report-20260401.txt" in compact["unplaced"]
-            and compact["hours"].get(A_LATER_DAY) == 8.0,
+            "day-report-20260401.txt" in _entry(compact["unplaced"])
+            and _entry(compact["hours"]).get(A_LATER_DAY) == 8.0,
             f"read hours={compact['hours']!r} unplaced={compact['unplaced']!r}",
         )
 
@@ -424,10 +455,10 @@ def self_test() -> int:
         # it normalised onto the one name this store writes, which is findable. It
         # is only a *file already named* that way which cannot be placed, since
         # normalising it sends the read somewhere the file is not.
-        for given in ("2026-3-4", "yesterday", "2026-03-04T10:00"):
-            at = refused(lambda day=given: here.invoke("append_day", day, 1.0, "x"))
+        for bad_day in ("2026-3-4", "yesterday", "2026-03-04T10:00"):
+            at = refused(lambda: here.invoke("append_day", bad_day, 1.0, "x"))
             check(
-                f"a day written {given!r} is refused, naming the operation list",
+                f"a day written {bad_day!r} is refused, naming the operation list",
                 at == f"{spec.prefix}.operations",
                 f"reported {at!r}",
             )
@@ -589,20 +620,20 @@ def self_test() -> int:
         # the plant passed against the very shape it exists to refuse -- measured.
         # What discriminates is a failure that lands after an unlink would have
         # succeeded, which is what shadowing the module's `open` produces.
-        def _no_space(*args, **kwargs):
+        def _no_space(*args: object, **kwargs: object) -> NoReturn:
             raise OSError(28, "No space left on device")
 
-        implementation.open = _no_space
+        setattr(implementation, "open", _no_space)
         try:
             outcome = here.invoke("replace_day", A_DAY, 7.0, "A rebuild that cannot land.")
         finally:
-            del implementation.open
+            delattr(implementation, "open")
         check(
             "a rebuild whose write fails comes back failed",
             outcome.failed and not outcome.performed,
             f"got {str(outcome)!r}",
         )
-        standing = here.invoke("read_day", A_DAY).result
+        standing = _maybe_entry(here.invoke("read_day", A_DAY).result)
         check(
             "and the entry that was there is still there, with its own values",
             standing is not None
@@ -653,8 +684,8 @@ def self_test() -> int:
         check(
             "while a store nobody has written to yet answers with an empty period",
             empty.performed
-            and empty.result["hours"] == {}
-            and empty.result["first"] == A_DAY,
+            and _entry(empty.result)["hours"] == {}
+            and _entry(empty.result)["first"] == A_DAY,
             f"got {str(empty)!r}",
         )
 

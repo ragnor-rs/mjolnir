@@ -32,6 +32,7 @@ import os
 import re
 import sys
 import zoneinfo
+from typing import Callable, Optional, Sequence, TypeVar, Union
 
 _SUITE_SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SUITE_SCRIPTS not in sys.path:
@@ -43,6 +44,7 @@ from config import ConfigError  # noqa: E402
 from port import HostUnavailable  # noqa: E402
 
 from adapters import jira as under_test  # noqa: E402
+from adapters._policy import forbidden  # noqa: E402
 from adapters.jira import (  # noqa: E402
     ACCOUNT_VARIABLE,
     ADAPTER,
@@ -104,7 +106,7 @@ API_SHOWN = under_test.API
 # ⚠️ The display names are deliberately **not** the ids: a field is resolved per
 # site from whichever name a project states, and a fixture whose names equalled its ids
 # would let a guard that matched the caller's spelling read as correct.
-FIELDS = [
+FIELDS: list[config.Block] = [
     {"id": "summary", "name": "Summary", "schema": {"type": "string"}},
     {"id": "description", "name": "Description", "schema": {"type": "string"}},
     {"id": "duedate", "name": "Due date", "schema": {"type": "date"}},
@@ -149,7 +151,7 @@ FIELDS = [
 # values the move takes. ⚠️ Answered only where the expansion is asked for, which
 # is what the host does -- so a move asked without it reads as offering nothing.
 RESOLUTIONS = ["Done", "Won't Do"]
-MOVE_OFFERS = {
+MOVE_OFFERS: config.Block = {
     "resolution": {
         "name": "Resolution",
         "required": True,
@@ -176,7 +178,7 @@ MOVE_OFFERS = {
 # reading. ⛔ Kept out of the default catalogue and added by the case that wants
 # it: a fixture that always carried the ambiguity would make every other case
 # assert the refusal instead of the behaviour.
-TWINS = [
+TWINS: list[config.Block] = [
     {"id": "customfield_10040", "name": "Twinned", "schema": {"type": "number"}},
     {"id": "customfield_10041", "name": "Twinned", "schema": {"type": "number"}},
 ]
@@ -237,7 +239,7 @@ TEXT_FIELDS = ("summary", "description")
 # --- the fixtures ------------------------------------------------------------
 
 
-def _example_configuration():
+def _example_configuration() -> config.Config:
     """The shipped example for this kind, as the fixture.
 
     ⛔ Named from `KIND` rather than spelled: this package is the one place a
@@ -249,11 +251,11 @@ def _example_configuration():
     with open(path, encoding="utf-8") as handle:
         loaded = config.load_text(handle.read(), config.EXAMPLES)
     # The example requires a field of every filing; the cases about that state their own.
-    loaded.data["tracker"].pop("create_fields", None)
+    config.as_block(loaded.data["tracker"]).pop("create_fields", None)
     return loaded
 
 
-def _sprinted_configuration():
+def _sprinted_configuration() -> config.Config:
     """The shipped example, with its time box held in the tracker's sprint field.
 
     ⛔ The example's own text with one placeholder filled, rather than a block
@@ -263,11 +265,11 @@ def _sprinted_configuration():
     with open(path, encoding="utf-8") as handle:
         text = handle.read().replace("<the field the time box is held in>", "Sprint")
     loaded = config.load_text(text, config.EXAMPLES)
-    loaded.data["tracker"].pop("create_fields", None)
+    config.as_block(loaded.data["tracker"]).pop("create_fields", None)
     return loaded
 
 
-def _versioned_configuration(by: str = "position"):
+def _versioned_configuration(by: str = "position") -> config.Config:
     """The shipped example, its release scope in the version field and mapped by tier.
 
     ⛔ The example's own text with its placeholder filled and § 4.8's three
@@ -286,26 +288,26 @@ def _versioned_configuration(by: str = "position"):
         f"      default_by: {by}\n"
     )
     loaded = config.load_text(text.replace(anchor, anchor + added), config.EXAMPLES)
-    loaded.data["tracker"].pop("create_fields", None)
+    config.as_block(loaded.data["tracker"]).pop("create_fields", None)
     return loaded
 
 
-def _statuses(configuration) -> list[dict]:
-    return list(configuration.get("statuses") or [])
+def _statuses(configuration: config.Config) -> list[config.Block]:
+    return config.as_blocks(configuration.get("statuses") or [])
 
 
-def _status_names(configuration) -> list[str]:
+def _status_names(configuration: config.Config) -> list[str]:
     return [str(status.get("name")) for status in _statuses(configuration)]
 
 
-def _role_status(configuration, role: str) -> str | None:
+def _role_status(configuration: config.Config, role: str) -> str | None:
     for status in _statuses(configuration):
         if status.get("role") == role:
             return str(status.get("name"))
     return None
 
 
-def _category(configuration, name: str) -> str:
+def _category(configuration: config.Config, name: str) -> str:
     """The tracker's own three-way category behind a project's status word.
 
     ⛔ Derived from the roles the example maps rather than written: `status` and
@@ -319,14 +321,14 @@ def _category(configuration, name: str) -> str:
     return "indeterminate"
 
 
-def _a_type(configuration) -> str:
+def _a_type(configuration: config.Config) -> str:
     """One of the types the example states, for a filing to carry.
 
     ⛔ Read off § 4.1's own `values` rather than written here: the carrier is
     native on this tracker, so the word is the tracker's and the example is where
     this project's are stated.
     """
-    values = configuration.get("work_item.type.values") or []
+    values = config.as_list(configuration.get("work_item.type.values") or [])
     return str(values[0]) if values else "Task"
 
 
@@ -364,21 +366,21 @@ ROUTES = [
 # beside the one that does, and it holds an "open" sprint the host would never
 # answer for it -- so a read that asked it anyway would list one too many.
 SPRINT_FIELD = "customfield_10020"
-OPEN_SPRINT = {"id": 42, "name": "Sprint 42", "state": "active"}
-SECOND_SPRINT = {"id": 43, "name": "Sprint 43", "state": "active"}
-CLOSED_SPRINT = {"id": 41, "name": "Sprint 41", "state": "closed"}
-BOARDS = [
+OPEN_SPRINT: config.Block = {"id": 42, "name": "Sprint 42", "state": "active"}
+SECOND_SPRINT: config.Block = {"id": 43, "name": "Sprint 43", "state": "active"}
+CLOSED_SPRINT: config.Block = {"id": 41, "name": "Sprint 41", "state": "closed"}
+BOARDS: list[config.Block] = [
     {"id": 7, "name": "the sprint board", "type": "scrum"},
     {"id": 8, "name": "the flow board", "type": "kanban"},
 ]
-SPRINTS = {7: [CLOSED_SPRINT, OPEN_SPRINT], 8: [SECOND_SPRINT]}
+SPRINTS: dict[int, list[config.Block]] = {7: [CLOSED_SPRINT, OPEN_SPRINT], 8: [SECOND_SPRINT]}
 
 # This project's versions in the project's own order, as the listing answers them.
 # ⚠️ The open ones in that order are 2.10, 2.2, 10.0, which no sort of the names
 # gives -- so a read that sorted would place every position wrongly -- and a
 # released and an archived version sit between them.
 VERSION_FIELD_NAME = "Ships in"
-VERSIONS = [
+VERSIONS: list[config.Block] = [
     {"id": "10001", "name": "1.9", "released": True, "releaseDate": "2026-09-30",
      "archived": False},
     {"id": "10002", "name": "2.10", "released": False, "archived": False},
@@ -391,6 +393,52 @@ VERSIONS = [
 # what holds a mark to its two members is the whole-body assertion.
 SHIPPED_VERSION, OPEN_VERSION = VERSIONS[0], VERSIONS[1]
 A_RELEASE_DATE = "2026-11-27"
+
+
+T = TypeVar("T")
+
+# What one of the fake host's routes is: handed the path, the parameters and the
+# body, and answering with a body, a `(status, text)` pair, a text or nothing.
+Route = Callable[[str, config.Block, Optional[config.Block]], object]
+
+# What a case may hand the fake in place of a route's default: a route, or the
+# answer itself.
+Answer = Union[Route, "tuple[int, str]", config.Value]
+
+
+def _block(value: object) -> config.Block:
+    """`value` where it is a mapping, else an empty one -- the same object, not a copy."""
+    if isinstance(value, dict):
+        held: config.Block = value
+        return held
+    return {}
+
+
+def _dumped(value: config.Value) -> str:
+    """A host's JSON body, typed so the literal handed in is read as a value."""
+    return json.dumps(value)
+
+
+def _as_int(value: config.Value) -> int:
+    """`int(value)`, for the values `int` reads."""
+    return int(value) if isinstance(value, (int, float, str)) else int(str(value))
+
+
+def _two_empty() -> tuple[config.Block, config.Block]:
+    """Two empty answers, where a pair of reads did not come back as a pair."""
+    return {}, {}
+
+
+def _three_empty() -> tuple[config.Block, config.Block, config.Block]:
+    """Three empty answers, where three reads did not come back as three."""
+    return {}, {}, {}
+
+
+def _at(value: config.Value, *keys: str) -> config.Value:
+    """`value[key][key]...`, raising `KeyError` where a step is not there."""
+    for key in keys:
+        value = config.as_block(value)[key]
+    return value
 
 
 def route(method: str, path: str) -> str | None:
@@ -417,21 +465,34 @@ class _Host:
     the other way round, which is what makes the direction a round trip can fail.
     """
 
-    def __init__(self, configuration, answers: dict | None = None, issues=None):
+    def __init__(
+        self,
+        configuration: config.Config,
+        answers: dict[str, Answer] | None = None,
+        issues: list[config.Block] | None = None,
+        *,
+        fields: list[config.Block] | None = None,
+        boards: list[config.Block] | None = None,
+        sprints: dict[int, list[config.Block]] | None = None,
+        versions: list[config.Block] | None = None,
+        changelog: dict[str, list[config.Block]] | None = None,
+    ):
         self.configuration = configuration
-        self.answers = dict(answers or {})
-        self.issues = {
-            issue["key"]: issue
+        self.answers: dict[str, Answer] = dict(answers or {})
+        self.issues: dict[str, config.Block] = {
+            config.as_text(issue["key"]): issue
             for issue in (self._default_issues() if issues is None else issues)
         }
-        self.fields = list(self.answers.pop("<fields>", FIELDS))
-        self.boards = list(self.answers.pop("<boards>", BOARDS))
-        self.sprints = dict(self.answers.pop("<sprints>", SPRINTS))
-        self.versions = [dict(one) for one in self.answers.pop("<versions>", VERSIONS)]
-        self.changelog: dict[str, list[dict]] = dict(self.answers.pop("<changelog>", {}))
+        # The fixtures the routes answer from, each the shared one unless a case
+        # hands its own.
+        self.fields = list(FIELDS if fields is None else fields)
+        self.boards = list(BOARDS if boards is None else boards)
+        self.sprints = dict(SPRINTS if sprints is None else sprints)
+        self.versions = [dict(one) for one in (VERSIONS if versions is None else versions)]
+        self.changelog = dict({} if changelog is None else changelog)
         self.filed = 0
         self.calls: list[str] = []
-        self.sent: list[tuple[str, dict]] = []
+        self.sent: list[tuple[str, config.Block]] = []
         self.addressed: list[str] = []
         self.authorised: list[bool] = []
 
@@ -446,11 +507,11 @@ class _Host:
         summary: str,
         *,
         status: str | None = None,
-        labels=(),
+        labels: Sequence[config.Value] = (),
         assignee: str | None = None,
         body: str | None = None,
         estimate: str | None = None,
-    ) -> dict:
+    ) -> config.Block:
         names = _status_names(self.configuration)
         word = status or names[0]
         return {
@@ -480,7 +541,7 @@ class _Host:
             },
         }
 
-    def _default_issues(self) -> list[dict]:
+    def _default_issues(self) -> list[config.Block]:
         names = _status_names(self.configuration)
         return [
             self._issue(1, "a first item", labels=["alpha"]),
@@ -490,7 +551,7 @@ class _Host:
             self._issue(3, "a third item", assignee=ME, estimate="2h"),
         ]
 
-    def item(self, path: str) -> dict:
+    def item(self, path: str) -> config.Block:
         wanted = path.split("/")[2]
         if wanted not in self.issues:
             raise AssertionError(
@@ -501,39 +562,45 @@ class _Host:
 
     # -- the routes
 
-    def _answer_issue(self, path: str, params: dict, _body) -> dict:
+    def _answer_issue(
+        self, path: str, params: config.Block, _body: config.Block | None
+    ) -> config.Block:
         issue = self.item(path)
+        held = config.as_block(issue["fields"])
         # A user is written by `id` and answered as `accountId`.
-        for name, value in issue["fields"].items():
+        for name, value in held.items():
             if isinstance(value, list):
-                issue["fields"][name] = [
+                held[name] = [
                     {"accountId": one["id"]}
                     if isinstance(one, dict) and one.get("id") in (ME, SOMEBODY) else one
                     for one in value
                 ]
         wanted = {name for name in str(params.get("fields") or "").split(",") if name}
         fields = (
-            issue["fields"]
+            held
             if not wanted
             else {
-                name: value for name, value in issue["fields"].items() if name in wanted
+                name: value for name, value in held.items() if name in wanted
             }
         )
-        answer = {"id": issue["id"], "key": issue["key"], "fields": fields}
+        answer: config.Block = {"id": issue["id"], "key": issue["key"], "fields": fields}
         if "changelog" in str(params.get("expand") or ""):
             # ⚠️ Newest first, which is the one ordering this host's own
             # item-level history gives -- and the bound the operation reading it
             # states, since it is one page and not the whole log.
-            answer["changelog"] = {
-                "histories": list(self.changelog.get(issue["key"], []))
-            }
+            histories: list[config.Value] = list(
+                self.changelog.get(config.as_text(issue["key"]), [])
+            )
+            answer["changelog"] = {"histories": histories}
         return answer
 
-    def _answer_transitions(self, path: str, params, _body) -> dict:
+    def _answer_transitions(
+        self, path: str, params: config.Block | None, _body: config.Block | None
+    ) -> config.Block:
         issue = self.item(path)
         expanded = "transitions.fields" in str((params or {}).get("expand") or "")
-        here = issue["fields"]["status"]["name"]
-        offered = []
+        here = _at(issue, "fields", "status", "name")
+        offered: list[config.Value] = []
         for index, name in enumerate(_status_names(self.configuration)):
             if name == here:
                 continue
@@ -542,7 +609,7 @@ class _Host:
             # target, and a fixture whose two fields agreed would let an
             # implementation matching the wrong one read as correct.
             category = _category(self.configuration, name)
-            move = {
+            move: config.Block = {
                 "id": str(10 + index),
                 "name": f"a verb {index}",
                 "to": {"name": name, "statusCategory": {"key": category}},
@@ -554,32 +621,35 @@ class _Host:
             offered.append(move)
         return {"transitions": offered}
 
-    def _do_transition(self, path: str, _params, body) -> None:
+    def _do_transition(
+        self, path: str, _params: config.Block, body: config.Block | None
+    ) -> tuple[int, str] | None:
         issue = self.item(path)
-        wanted = str(((body or {}).get("transition") or {}).get("id"))
-        sent = (body or {}).get("fields") or {}
-        expand = {"expand": "transitions.fields"}
-        for move in self._answer_transitions(path, expand, None)["transitions"]:
+        wanted = str(config.as_block((body or {}).get("transition") or {}).get("id"))
+        sent = config.as_block((body or {}).get("fields") or {})
+        expand: config.Block = {"expand": "transitions.fields"}
+        for move in config.as_blocks(self._answer_transitions(path, expand, None)["transitions"]):
             if move["id"] == wanted:
-                unoffered = sorted(set(sent) - set(move["fields"]))
+                unoffered = sorted(set(sent) - set(config.as_block(move["fields"])))
                 if unoffered:
                     # The host's own refusal of a field the move has no screen
                     # for, which is a `400` naming it.
-                    return 400, json.dumps({"errors": {
+                    return 400, _dumped({"errors": {
                         name: "Field cannot be set." for name in unoffered
                     }})
-                issue["fields"]["status"] = {
-                    "name": move["to"]["name"],
-                    "statusCategory": move["to"]["statusCategory"],
+                held = config.as_block(issue["fields"])
+                held["status"] = {
+                    "name": _at(move, "to", "name"),
+                    "statusCategory": _at(move, "to", "statusCategory"),
                 }
-                issue["fields"].update(sent)
+                held.update(sent)
                 return None
         raise AssertionError(
             f"this suite's host was asked for transition `{wanted}`, which it did "
             "not offer -- the id written was not one read"
         )
 
-    def _sprint_held(self, value):
+    def _sprint_held(self, value: config.Value) -> list[config.Value] | None:
         """A sprint write, stored as this host stores it; `None` where it refuses.
 
         ⛔ The host takes one sprint's id and answers the field as a list of the
@@ -594,22 +664,30 @@ class _Host:
                     return [dict(sprint)]
         return None
 
-    def _do_update(self, path: str, _params, body) -> None:
+    def _do_update(
+        self, path: str, _params: config.Block, body: config.Block | None
+    ) -> tuple[int, str] | None:
         issue = self.item(path)
-        for name, value in ((body or {}).get("fields") or {}).items():
+        for name, value in config.as_block((body or {}).get("fields") or {}).items():
             if name == SPRINT_FIELD:
                 value = self._sprint_held(value)
                 if value is None:
-                    return 400, json.dumps({"errors": {name: "Number value expected"}})
-            issue["fields"][name] = value
+                    return 400, _dumped({"errors": {name: "Number value expected"}})
+            config.as_block(issue["fields"])[name] = value
         return None
 
-    def _answer_boards(self, _path, params: dict, _body) -> dict:
+    def _answer_boards(
+        self, _path: str, params: config.Block, _body: config.Block | None
+    ) -> config.Block:
         kind = params.get("type")
-        boards = [board for board in self.boards if kind in (None, board["type"])]
+        boards: list[config.Value] = [
+            board for board in self.boards if kind in (None, board["type"])
+        ]
         return {"startAt": 0, "isLast": True, "values": boards}
 
-    def _answer_versions(self, _path, params: dict, _body) -> dict:
+    def _answer_versions(
+        self, _path: str, params: config.Block, _body: config.Block | None
+    ) -> config.Block:
         """The paged version listing, in the project's order only when asked for.
 
         ⚠️ Asked for no order, it answers by id, newest first, which is an order
@@ -618,22 +696,27 @@ class _Host:
         """
         held = [dict(version) for version in self.versions]
         if params.get("orderBy") not in ("sequence", "+sequence"):
-            held.sort(key=lambda version: -int(version["id"]))
-        return {"startAt": 0, "isLast": True, "values": held}
+            held.sort(key=lambda version: -int(config.as_text(version["id"])))
+        values: list[config.Value] = list(held)
+        return {"startAt": 0, "isLast": True, "values": values}
 
-    def _answer_sprints(self, path: str, params: dict, _body) -> tuple | dict:
+    def _answer_sprints(
+        self, path: str, params: config.Block, _body: config.Block | None
+    ) -> tuple[int, str] | config.Block:
         board = int(path.split("/")[-2])
         held = next(one for one in self.boards if one["id"] == board)
         if held["type"] != "scrum":
-            return 400, json.dumps({"errorMessages": ["The board does not support sprints"]})
+            return 400, _dumped({"errorMessages": ["The board does not support sprints"]})
         state = params.get("state")
-        sprints = [
+        sprints: list[config.Value] = [
             sprint for sprint in self.sprints.get(board, [])
             if state in (None, sprint["state"])
         ]
         return {"startAt": 0, "isLast": True, "values": sprints}
 
-    def _do_version(self, path: str, _params, body) -> dict:
+    def _do_version(
+        self, path: str, _params: config.Block, body: config.Block | None
+    ) -> tuple[int, str] | config.Block:
         """A version write, stored as this host stores it: the members sent replace
         the ones held, and the whole version comes back."""
         wanted = path.split("/")[-1]
@@ -641,43 +724,52 @@ class _Host:
             if version["id"] == wanted:
                 version.update(body or {})
                 return dict(version)
-        return 404, json.dumps({"errorMessages": [f"Could not find version {wanted}"]})
+        return 404, _dumped({"errorMessages": [f"Could not find version {wanted}"]})
 
-    def _do_assignee(self, path: str, _params, body) -> None:
+    def _do_assignee(
+        self, path: str, _params: config.Block, body: config.Block | None
+    ) -> None:
         issue = self.item(path)
         account = (body or {}).get("accountId")
-        issue["fields"]["assignee"] = (
+        config.as_block(issue["fields"])["assignee"] = (
             None if account is None else {"accountId": account, "displayName": "Whoever"}
         )
         return None
 
-    def _do_create(self, _path, _params, body) -> dict:
-        fields = (body or {}).get("fields") or {}
+    def _do_create(
+        self, _path: str | None, _params: config.Block | None, body: config.Block | None
+    ) -> tuple[int, str] | config.Block:
+        fields = config.as_block((body or {}).get("fields") or {})
         self.filed += 1
         number = 100 + self.filed
         issue = self._issue(
             number,
             str(fields.get("summary") or ""),
-            labels=list(fields.get("labels") or []),
+            labels=list(config.as_list(fields.get("labels") or [])),
         )
-        issue["fields"]["description"] = fields.get("description")
-        issue["fields"][SPRINT_FIELD] = None
+        held = config.as_block(issue["fields"])
+        held["description"] = fields.get("description")
+        held[SPRINT_FIELD] = None
         for name, value in fields.items():
             if name == SPRINT_FIELD:
                 value = self._sprint_held(value)
                 if value is None:
                     self.filed -= 1
-                    return 400, json.dumps({"errors": {name: "Number value expected"}})
-                issue["fields"][name] = value
-            elif name not in issue["fields"] or issue["fields"][name] in (None, []):
+                    return 400, _dumped({"errors": {name: "Number value expected"}})
+                held[name] = value
+            elif name not in held or held[name] in (None, []):
                 # A field an item is made with empty, the version list among
                 # them, takes what the filing sent.
-                issue["fields"][name] = value
-        issue["fields"]["issuetype"] = {"name": str((fields.get("issuetype") or {}).get("name"))}
-        self.issues[issue["key"]] = issue
+                held[name] = value
+        held["issuetype"] = {
+            "name": str(config.as_block(fields.get("issuetype") or {}).get("name"))
+        }
+        self.issues[config.as_text(issue["key"])] = issue
         return {"id": issue["id"], "key": issue["key"], "self": "<the item's own address>"}
 
-    def _do_link(self, _path, _params, body) -> None:
+    def _do_link(
+        self, _path: str, _params: config.Block, body: config.Block | None
+    ) -> None:
         """One link, stored by **this host's** rule and not by the adapter's.
 
         ⛔ The entry an issue carries names the *other* side, so the outward
@@ -687,17 +779,19 @@ class _Host:
         and the read-back would name the wrong item.
         """
         body = body or {}
-        kind = (body.get("type") or {}).get("name")
-        inward = (body.get("inwardIssue") or {}).get("key")
-        outward = (body.get("outwardIssue") or {}).get("key")
+        kind = config.as_block(body.get("type") or {}).get("name")
+        inward = config.as_block(body.get("inwardIssue") or {}).get("key")
+        outward = config.as_block(body.get("outwardIssue") or {}).get("key")
         for key, side, other in ((outward, "inwardIssue", inward), (inward, "outwardIssue", outward)):
             if key not in self.issues:
                 raise AssertionError(
                     f"this suite's host was asked to link `{key}`, which it does "
                     "not hold"
                 )
-            self.issues[key]["fields"]["issuelinks"].append({
-                "id": f"link-{len(self.issues[key]['fields']['issuelinks']) + 1}",
+            links = config.as_list(_at(self.issues[config.as_text(key)], "fields", "issuelinks"))
+            beside = config.as_block(self.issues[config.as_text(other)]["fields"])
+            links.append({
+                "id": f"link-{len(links) + 1}",
                 # ⚠️ The dependency's own wording for its own type, and a
                 # wording of the type's own name for any other: which side an
                 # entry is read from is the fact under test, and a fixture
@@ -715,21 +809,24 @@ class _Host:
                 side: {
                     "key": other,
                     "fields": {
-                        "status": self.issues[other]["fields"]["status"],
-                        "summary": self.issues[other]["fields"].get("summary"),
+                        "status": beside["status"],
+                        "summary": beside.get("summary"),
                     },
                 },
             })
         return None
 
-    def _answer_search(self, _path, params: dict, _body) -> dict:
+    def _answer_search(
+        self, _path: str, params: config.Block, _body: config.Block | None
+    ) -> config.Block:
+        issues: list[config.Value] = list(self.issues.values())
         return {
-            "issues": list(self.issues.values()),
+            "issues": issues,
             "isLast": True,
             "jql": params.get("jql"),
         }
 
-    def defaults(self) -> dict:
+    def defaults(self) -> dict[str, Route]:
         return {
             "fields": lambda *_: self.fields,
             "me": lambda *_: {"accountId": ME, "displayName": "This Credential"},
@@ -770,8 +867,8 @@ class _Host:
         self,
         method: str,
         path: str,
-        params=None,
-        body=None,
+        params: config.Block | None = None,
+        body: config.Block | None = None,
         *,
         where: str = "",
         auth: str = "",
@@ -791,11 +888,11 @@ class _Host:
             )
         self.calls.append(name)
         self.sent.append((name, {"path": path, "params": dict(params or {}), "body": body}))
-        answer = self.answers.get(name, self.defaults()[name])
-        if callable(answer):
-            answer = answer(path, dict(params or {}), body)
+        found = self.answers.get(name, self.defaults()[name])
+        answer: object = found(path, dict(params or {}), body) if callable(found) else found
         if isinstance(answer, tuple):
-            return answer
+            pair: tuple[int, str] = answer
+            return pair
         if answer is None:
             # The empty answer two of this host's writes give, which is a `204`
             # and not a body nobody sent.
@@ -811,7 +908,7 @@ class _Host:
         }
         return [call for call in self.calls if call not in reads]
 
-    def sent_for(self, name: str) -> list[dict]:
+    def sent_for(self, name: str) -> list[config.Block]:
         return [what for called, what in self.sent if called == name]
 
 
@@ -821,7 +918,7 @@ class _Host:
 def self_test() -> int:
     failures = 0
 
-    def check(label: str, condition: bool, detail: str = "") -> None:
+    def check(label: str, condition: object, detail: str = "") -> None:
         nonlocal failures
         if condition:
             print(f"  ok    {label}")
@@ -834,7 +931,7 @@ def self_test() -> int:
     # that made an operation raise the other kind of exception killed the run on
     # a traceback where a verdict belongs -- the defect the port's own suite
     # records, and the reason this gate must always print a count.
-    def refused(call) -> str | None:
+    def refused(call: Callable[[], object]) -> str | None:
         try:
             call()
         except ConfigError as error:
@@ -843,7 +940,7 @@ def self_test() -> int:
             return f"<{type(error).__name__}: {error}>"
         return None
 
-    def unavailable(call) -> str | None:
+    def unavailable(call: Callable[[], object]) -> str | None:
         try:
             call()
         except HostUnavailable as error:
@@ -852,13 +949,13 @@ def self_test() -> int:
             return f"<{type(error).__name__}: {error}>"
         return None
 
-    def ran(call):
+    def ran(call: Callable[[], T]) -> T | config.Block:
         try:
             return call()
         except Exception as error:
             return {"<raised>": f"{type(error).__name__}: {error}"}
 
-    def with_host(host, call):
+    def with_host(host: under_test.Transport, call: Callable[[], T]) -> T | config.Block:
         was = under_test.TRANSPORT
         under_test.TRANSPORT = host
         try:
@@ -866,20 +963,20 @@ def self_test() -> int:
         finally:
             under_test.TRANSPORT = was
 
-    def got(answer, key, default=None):
+    def got(answer: object, key: str, default: config.Value = None) -> config.Value:
         """One key out of an operation's answer, or `default` where it failed."""
-        return answer.get(key, default) if isinstance(answer, dict) else default
+        return _block(answer).get(key, default) if isinstance(answer, dict) else default
 
-    def keys_of(answer, key) -> list:
-        return [entry.get("key") for entry in (got(answer, key) or [])]
+    def keys_of(answer: object, key: str) -> list[config.Value]:
+        return [entry.get("key") for entry in config.as_blocks(got(answer, key))]
 
-    def body_of(host, name) -> dict:
+    def body_of(host: _Host, name: str) -> config.Block:
         made = host.sent_for(name)
-        return (made[0]["body"] or {}) if made else {}
+        return config.as_block(made[0]["body"] or {}) if made else {}
 
-    def params_of(host, name) -> dict:
+    def params_of(host: _Host, name: str) -> config.Block:
         made = host.sent_for(name)
-        return made[0]["params"] if made else {}
+        return config.as_block(made[0]["params"]) if made else {}
 
     # The shell this suite runs its calls in. ⛔ Set here and restored at the
     # end: `_credentials` reads the environment, so without this every case
@@ -906,9 +1003,21 @@ def self_test() -> int:
     bind(configuration)
     _sites.clear()
 
-    def host(answers: dict | None = None, issues=None) -> _Host:
+    def host(
+        answers: dict[str, Answer] | None = None,
+        issues: list[config.Block] | None = None,
+        *,
+        fields: list[config.Block] | None = None,
+        boards: list[config.Block] | None = None,
+        sprints: dict[int, list[config.Block]] | None = None,
+        versions: list[config.Block] | None = None,
+        changelog: dict[str, list[config.Block]] | None = None,
+    ) -> _Host:
         _sites.clear()
-        return _Host(configuration, answers, issues)
+        return _Host(
+            configuration, answers, issues, fields=fields, boards=boards,
+            sprints=sprints, versions=versions, changelog=changelog,
+        )
 
     # ⛔ The status words, the project key and the type these cases use are read
     # off the example, never written here: a literal would be a second statement
@@ -950,9 +1059,10 @@ def self_test() -> int:
     # hold, and one that concatenated them would offer a word twice.
     site = _Host(configuration)
     vocabulary = with_host(site, read_vocabulary)
-    statuses = got(vocabulary, "statuses") or {}
-    types = got(vocabulary, "types") or {}
-    labels = got(vocabulary, "labels") or {}
+    statuses = _block(got(vocabulary, "statuses"))
+    status_words = config.as_list(statuses.get("values"))
+    types = _block(got(vocabulary, "types"))
+    labels = _block(got(vocabulary, "labels"))
     check(
         "the status words are every issue type's, flattened in first-appearance order",
         statuses.get("answer") == port.VOCABULARY_READ
@@ -961,7 +1071,7 @@ def self_test() -> int:
     )
     check(
         "a word two types share is stated once rather than twice",
-        (statuses.get("values") or []).count("To Do") == 1,
+        status_words.count("To Do") == 1,
         f"answered {statuses.get('values')!r}",
     )
     check(
@@ -983,7 +1093,7 @@ def self_test() -> int:
     vocabulary = with_host(down, read_vocabulary)
     check(
         "a site that did not answer leaves the statuses unestablished, not empty",
-        (got(vocabulary, "statuses") or {}).get("answer")
+        _block(got(vocabulary, "statuses")).get("answer")
         == port.VOCABULARY_UNESTABLISHED,
         f"answered {got(vocabulary, 'statuses')!r}",
     )
@@ -1057,24 +1167,24 @@ def self_test() -> int:
     }
     check(
         "the example states a writer other than the procedure for every status",
-        writers and all(writer != "procedure" for writer in writers.values()),
+        bool(writers) and all(writer != "procedure" for writer in writers.values()),
         f"states {writers!r}",
     )
-    refusals = {}
+    refusals: dict[str, port.Outcome | config.Block] = {}
     never_writing = host()
     for role in sorted(writers):
-        outcome = with_host(
-            never_writing,
-            lambda role=role: port.Port(configuration, adapter=ADAPTER, stated=stated)
-            .advance_to(role),
-        )
+
+        def advance(role: str = role) -> port.Outcome:
+            return port.Port(configuration, adapter=ADAPTER, stated=stated).advance_to(role)
+
+        outcome = with_host(never_writing, advance)
         refusals[role] = outcome
     check(
         "an advance to each of them is refused with the writer named, and none is a failure",
         all(
-            getattr(outcome, "refused", False)
-            and getattr(outcome, "writer", None) == writers[role]
-            and writers[role] in getattr(outcome, "detail", "")
+            (isinstance(outcome, port.Outcome) and outcome.refused)
+            and (outcome.writer if isinstance(outcome, port.Outcome) else None) == writers[role]
+            and writers[role] in (outcome.detail if isinstance(outcome, port.Outcome) else "")
             for role, outcome in refusals.items()
         ),
         f"got {[str(outcome) for outcome in refusals.values()]!r}",
@@ -1103,9 +1213,9 @@ def self_test() -> int:
         )
         check(
             "and an advance to it is reported, not refused and not raised",
-            not getattr(outcome, "performed", True)
-            and not getattr(outcome, "refused", True)
-            and unmapped[0] in getattr(outcome, "detail", "")
+            not (outcome.performed if isinstance(outcome, port.Outcome) else True)
+            and not (outcome.refused if isinstance(outcome, port.Outcome) else True)
+            and unmapped[0] in (outcome.detail if isinstance(outcome, port.Outcome) else "")
             and quiet.calls == [],
             f"got {str(outcome)!r} after {quiet.calls}",
         )
@@ -1134,7 +1244,7 @@ def self_test() -> int:
         item_number({"key": key(8)}) == key(8),
         f"read {ran(lambda: item_number({'key': key(8)}))!r}",
     )
-    reported = refused(lambda: item_number({"id": "10001"}))
+    reported: str | config.Block | None = refused(lambda: item_number({"id": "10001"}))
     check(
         "an item carrying no key is refused, naming the operation",
         reported == "tracker.operations.item_number",
@@ -1181,7 +1291,11 @@ def self_test() -> int:
         ("advance_on_merge", lambda: advance_on_merge(foreign(1))),
     ):
         guarded = host()
-        reported = with_host(guarded, lambda call=call: refused(call))
+
+        def refusal(call: Callable[[], object] = call) -> str | None:
+            return refused(call)
+
+        reported = with_host(guarded, refusal)
         check(
             f"`{label}` refuses another project's key before it writes anything",
             reported == "tracker.project_key" and not guarded.writes(),
@@ -1235,8 +1349,8 @@ def self_test() -> int:
     named = with_host(host(), lambda: read_item(key(1), fields=["Sprint"]))
     check(
         "a named field is answered under the name it was asked with, not the site's id",
-        list((got(named, "fields") or {})) == ["Sprint"]
-        and got(named, "fields")["Sprint"] == [{"name": "a sprint"}],
+        list(_block(got(named, "fields"))) == ["Sprint"]
+        and _block(got(named, "fields"))["Sprint"] == [{"name": "a sprint"}],
         f"read {got(named, 'fields')!r}",
     )
     rereading = host()
@@ -1248,7 +1362,7 @@ def self_test() -> int:
         reported == "tracker.operations.read_item" and rereading.calls.count("fields") == 2,
         f"reported {reported!r} after {rereading.calls}",
     )
-    twinned = host({"<fields>": FIELDS + TWINS})
+    twinned = host(fields=FIELDS + TWINS)
     reported = with_host(
         twinned, lambda: refused(lambda: read_item(key(1), fields=["Twinned"]))
     )
@@ -1260,7 +1374,7 @@ def self_test() -> int:
 
     # --- the document, both ways ----------------------------------------------
     rendered = as_document(A_BODY)
-    shapes = [node.get("type") for node in rendered["content"]]
+    shapes = [node.get("type") for node in config.as_blocks(rendered["content"])]
     check(
         "a body is rendered as the document shapes this module carries and no others",
         set(shapes) <= set(RENDERED) and set(shapes) == set(RENDERED),
@@ -1276,8 +1390,8 @@ def self_test() -> int:
     table = as_document(A_TABLE)
     check(
         "a shape this module does not render carries no node of its own",
-        all(node.get("type") == "paragraph" for node in table["content"]),
-        f"rendered {[node.get('type') for node in table['content']]!r}",
+        all(node.get("type") == "paragraph" for node in config.as_blocks(table["content"])),
+        f"rendered {[node.get('type') for node in config.as_blocks(table['content'])]!r}",
     )
     check(
         "and its text survives, so the loss is visible to whoever reads the item",
@@ -1301,7 +1415,7 @@ def self_test() -> int:
     )
     check(
         "carrying the transition's own id, read from the host rather than composed",
-        str((body_of(moved, "transition").get("transition") or {}).get("id"))
+        str(_block(body_of(moved, "transition").get("transition")).get("id"))
         == str(10 + names.index(second)),
         f"sent {moved.sent_for('transition')!r}",
     )
@@ -1372,11 +1486,11 @@ def self_test() -> int:
         and set(body_of(moved, "transition")) == {"transition"},
         f"asked {params_of(moved, 'transitions')!r}, sent {body_of(moved, 'transition')!r}",
     )
-    finished = _role_status(configuration, "terminal")
+    finished = _role_status(configuration, "terminal") or ""
 
-    def stating(entries) -> object:
+    def stating(entries: list[config.Value]) -> object:
         stated = _example_configuration()
-        stated.data["tracker"]["transitions"]["fields"] = entries
+        config.as_block(_at(stated.data, "tracker", "transitions"))["fields"] = entries
         bind(stated)
         return stated
 
@@ -1401,8 +1515,8 @@ def self_test() -> int:
     check(
         "and the item is read back with the status and every stated field",
         got(answered, "status") == finished
-        and (got(answered, "fields") or {}).get("Story points") == 3
-        and ((got(answered, "fields") or {}).get("Resolution") or {}).get("name")
+        and _block(got(answered, "fields")).get("Story points") == 3
+        and _block(_block(got(answered, "fields")).get("Resolution")).get("name")
         == RESOLUTIONS[0].lower(),
         f"read {answered!r}",
     )
@@ -1416,17 +1530,24 @@ def self_test() -> int:
     check(
         "a list, a composite and a document a move carries each read back as landed",
         got(answered, "status") == finished
-        and (got(answered, "fields") or {}).get("Time tracking") == {"originalEstimate": "2h"},
+        and _block(got(answered, "fields")).get("Time tracking") == {"originalEstimate": "2h"},
         f"read {answered!r}",
     )
-    for field, kept in (
+    alterations: tuple[tuple[str, Callable[[config.Block], config.Block]], ...] = (
         ("Parts", lambda sent: {**sent, "components": [{"name": "One"}]}),
         ("Time tracking", lambda sent: {**sent, "timetracking": {"originalEstimate": "1h"}}),
         ("Description", lambda sent: {**sent, "description": as_document("another note")}),
-    ):
-        def altering(path, _params, body, kept=kept):
+    )
+    for field, kept in alterations:
+        def altering(
+            path: str,
+            _params: config.Block,
+            body: config.Block | None,
+            kept: Callable[[config.Block], config.Block] = kept,
+        ) -> tuple[int, str] | None:
+            sent = body or {}
             return short_host._do_transition(
-                path, {}, {**body, "fields": kept(body.get("fields") or {})}
+                path, {}, {**sent, "fields": kept(config.as_block(sent.get("fields") or {}))}
             )
 
         short_host = host()
@@ -1475,9 +1596,11 @@ def self_test() -> int:
     )
     stating([{"status": finished, "field": "Resolution", "value": RESOLUTIONS[0]}])
 
-    def dropping(path, _params, body):
+    def dropping(
+        path: str, _params: config.Block, body: config.Block | None
+    ) -> tuple[int, str] | None:
         """A host that takes the move and keeps none of its fields."""
-        return carried_host._do_transition(path, {}, {"transition": body["transition"]})
+        return carried_host._do_transition(path, {}, {"transition": (body or {})["transition"]})
 
     carried_host = host()
     carried_host.answers["transition"] = dropping
@@ -1505,11 +1628,11 @@ def self_test() -> int:
         filed,
         lambda: create_item("a title", A_BODY, ["alpha", "beta"], type=_a_type(configuration)),
     )
-    sent_fields = body_of(filed, "create").get("fields") or {}
+    sent_fields = _block(body_of(filed, "create").get("fields"))
     check(
         "a filing names the project, the type and the labels in one call",
-        (sent_fields.get("project") or {}).get("key") == project
-        and (sent_fields.get("issuetype") or {}).get("name") == _a_type(configuration)
+        _block(sent_fields.get("project")).get("key") == project
+        and _block(sent_fields.get("issuetype")).get("name") == _a_type(configuration)
         and sent_fields.get("labels") == ["alpha", "beta"]
         and filed.calls.count("create") == 1,
         f"sent {sent_fields!r}",
@@ -1517,7 +1640,7 @@ def self_test() -> int:
     check(
         "with the body sent as a document rather than as a string",
         isinstance(sent_fields.get("description"), dict)
-        and sent_fields["description"].get("type") == "doc",
+        and _block(sent_fields["description"]).get("type") == "doc",
         f"sent {sent_fields.get('description')!r}",
     )
     check(
@@ -1560,7 +1683,7 @@ def self_test() -> int:
     answered = with_host(relabelled, lambda: set_labels(key(1), ["beta"]))
     check(
         "a set of labels is written whole, so what the item carried is not kept",
-        (body_of(relabelled, "update").get("fields") or {}).get("labels") == ["beta"]
+        _block(body_of(relabelled, "update").get("fields")).get("labels") == ["beta"]
         and got(answered, "labels") == ["beta"],
         f"sent {relabelled.sent_for('update')!r} and read {got(answered, 'labels')!r}",
     )
@@ -1575,7 +1698,7 @@ def self_test() -> int:
     answered = with_host(cleared, lambda: set_labels(key(1), []))
     check(
         "the empty set is one ordinary write here, where the card tracker has no form for it",
-        (body_of(cleared, "update").get("fields") or {}).get("labels") == []
+        _block(body_of(cleared, "update").get("fields")).get("labels") == []
         and cleared.calls.count("update") == 1
         and got(answered, "labels") == [],
         f"sent {cleared.sent_for('update')!r}",
@@ -1586,7 +1709,7 @@ def self_test() -> int:
     with_host(dated, lambda: set_field(key(1), "Due date", "2026-10-22"))
     check(
         "a date field is written by the site's own id, in § 4.5's own form",
-        (body_of(dated, "update").get("fields") or {}).get("duedate") == "2026-10-22",
+        _block(body_of(dated, "update").get("fields")).get("duedate") == "2026-10-22",
         f"sent {dated.sent_for('update')!r}",
     )
     loose = host()
@@ -1600,7 +1723,7 @@ def self_test() -> int:
     with_host(estimated, lambda: set_field(key(1), "Time tracking", "4h"))
     check(
         "§ 4.3's estimate is written as a member of the composite field, not as a scalar",
-        (body_of(estimated, "update").get("fields") or {}).get("timetracking")
+        _block(body_of(estimated, "update").get("fields")).get("timetracking")
         == {"originalEstimate": "4h"},
         f"sent {estimated.sent_for('update')!r}",
     )
@@ -1615,14 +1738,14 @@ def self_test() -> int:
     with_host(ranked, lambda: set_field(key(1), "Priority", "High"))
     check(
         "§ 4.6's priority is written as the named value this host takes",
-        (body_of(ranked, "update").get("fields") or {}).get("priority") == {"name": "High"},
+        _block(body_of(ranked, "update").get("fields")).get("priority") == {"name": "High"},
         f"sent {ranked.sent_for('update')!r}",
     )
     pointed = host()
     with_host(pointed, lambda: set_field(key(1), "Story points", 3))
     check(
         "a number field takes the number itself",
-        (body_of(pointed, "update").get("fields") or {}).get("customfield_10030") == 3,
+        _block(body_of(pointed, "update").get("fields")).get("customfield_10030") == 3,
         f"sent {pointed.sent_for('update')!r}",
     )
     worded = host()
@@ -1647,7 +1770,7 @@ def self_test() -> int:
         ),
     )
     # --- a field holding several values --------------------------------------
-    for name, identifier, given, wire in (
+    several: tuple[tuple[str, str, config.Value, config.Value], ...] = (
         ("Parts", "components", ["One", "Two"], [{"name": "One"}, {"name": "Two"}]),
         ("Ships in", "fixVersions", ["1.0"], [{"name": "1.0"}]),
         # ⛔ The id names the same field: § 3's one name, stated either way.
@@ -1659,24 +1782,23 @@ def self_test() -> int:
         ("Words", "customfield_10052", "a, b", ["a, b"]),
         ("Parts", "components", '["One", "Two"]', [{"name": "One"}, {"name": "Two"}]),
         ("Parts", "components", [], []),
-    ):
+    )
+    for name, identifier, given, wire in several:
         listed = host()
-        listed.issues[key(1)]["fields"][identifier] = [{"name": "held before"}]
-        answered = with_host(
-            listed, lambda name=name, given=given: set_field(key(1), name, given)
-        )
+        config.as_block(listed.issues[key(1)]["fields"])[identifier] = [{"name": "held before"}]
+        answered = with_host(listed, lambda: set_field(key(1), name, given))
         read_back = [
             {"accountId": one["id"]} if isinstance(one, dict) and "id" in one else one
-            for one in wire
+            for one in config.as_list(wire)
         ]
         check(
             f"`{name}` handed {given!r} is written as the whole list its elements take",
-            (body_of(listed, "update").get("fields") or {}).get(identifier) == wire
-            and (got(answered, "fields") or {}).get(name) == read_back,
+            _block(body_of(listed, "update").get("fields")).get(identifier) == wire
+            and _block(got(answered, "fields")).get(name) == read_back,
             f"sent {listed.sent_for('update')!r} and read {answered!r}",
         )
     recased = host({"update": lambda *_: None})
-    recased.issues[key(1)]["fields"]["components"] = [{"id": "7", "name": "ONE"}]
+    config.as_block(recased.issues[key(1)]["fields"])["components"] = [{"id": "7", "name": "ONE"}]
     check(
         "a member the host answers in its own spelling has landed",
         "<raised>" not in with_host(
@@ -1691,15 +1813,16 @@ def self_test() -> int:
         reported is not None and "`Two` in `Parts`" in reported and "`One`" not in reported,
         f"got {reported!r}",
     )
-    for label, name, given in (
+    malformed: tuple[tuple[str, str, config.Value], ...] = (
         ("a member that is not text", "Parts", ["One", 2]),
         ("an empty member", "Parts", ["One", " "]),
         ("text that opens a list and is not one", "Parts", "[One"),
         ("a list handed to a field holding one value", "Priority", ["High"]),
-    ):
+    )
+    for label, name, given in malformed:
         wrong = host()
         reported = with_host(
-            wrong, lambda name=name, given=given: refused(lambda: set_field(key(1), name, given))
+            wrong, lambda: refused(lambda: set_field(key(1), name, given))
         )
         check(
             f"{label} is refused before any write",
@@ -1710,7 +1833,7 @@ def self_test() -> int:
     # --- the fields a filing sends with the create ----------------------------
     a_type = _a_type(configuration)
     requiring = _example_configuration()
-    requiring.data["tracker"]["create_fields"] = [
+    config.as_block(requiring.data["tracker"])["create_fields"] = [
         {"field": "Parts"}, {"field": "Areas", "value": ["A"]},
     ]
     bind(requiring)
@@ -1723,23 +1846,24 @@ def self_test() -> int:
         reported == "tracker.create_fields" and unsupplied.calls == [],
         f"reported {reported!r} after {unsupplied.calls}",
     )
-    for label, given, areas in (
+    filings: tuple[tuple[str, config.Block | str, str], ...] = (
         ("the configured value is sent beside the filing's", {"Parts": ["One"]}, "A"),
         ("the filing's value wins over the configured one",
          {"Parts": ["One"], "Areas": ["B"]}, "B"),
         ("a filing states its fields as text, as the command line passes them",
          '{"Parts": ["One"]}', "A"),
-    ):
+    )
+    for label, stated_filing, areas in filings:
         supplied = host()
         answered = with_host(
-            supplied, lambda given=given: ran(lambda: create_item("t", "b", "[]", a_type, given))
+            supplied, lambda: ran(lambda: create_item("t", "b", "[]", a_type, stated_filing))
         )
-        sent = body_of(supplied, "create").get("fields") or {}
+        sent = _block(body_of(supplied, "create").get("fields"))
         check(
             label,
             sent.get("components") == [{"name": "One"}]
             and sent.get("customfield_10050") == [{"value": areas}]
-            and (got(answered, "fields") or {}).get("Parts") == [{"name": "One"}]
+            and _block(got(answered, "fields")).get("Parts") == [{"name": "One"}]
             and supplied.writes() == ["create"],
             f"sent {sent!r} and read {answered!r}",
         )
@@ -1767,7 +1891,7 @@ def self_test() -> int:
     with_host(plain, lambda: create_item("t", "b", type=a_type))
     check(
         "a project stating none sends what a filing states and reads no catalogue",
-        set(body_of(plain, "create").get("fields") or {})
+        set(_block(body_of(plain, "create").get("fields")))
         == {"project", "issuetype", "summary", "description"}
         and "fields" not in plain.calls,
         f"sent {plain.sent_for('create')!r} after {plain.calls}",
@@ -1777,7 +1901,7 @@ def self_test() -> int:
     with_host(bodied, lambda: set_field(key(1), "Description", A_BODY))
     check(
         "the body field is written as a document, which is what makes a rewrite possible",
-        isinstance((body_of(bodied, "update").get("fields") or {}).get("description"), dict),
+        isinstance(_block(body_of(bodied, "update").get("fields")).get("description"), dict),
         f"sent {bodied.sent_for('update')!r}",
     )
     # ⛔ Each field another operation owns, refused by the **id** it resolves to
@@ -1788,7 +1912,7 @@ def self_test() -> int:
     for name, identifier in owners.items():
         owned = host()
         reported = with_host(
-            owned, lambda name=name: refused(lambda: set_field(key(1), name, "x"))
+            owned, lambda: refused(lambda: set_field(key(1), name, "x"))
         )
         check(
             f"`{name}` is refused for a write, naming the operation that owns `{identifier}`",
@@ -1802,7 +1926,7 @@ def self_test() -> int:
     )
 
     # --- `read_comments` ------------------------------------------------------
-    def _said(number, **other) -> dict:
+    def _said(number: int, **other: config.Value) -> config.Block:
         return {
             "id": str(number), "author": {"displayName": "A Writer", "accountId": "a"},
             "body": as_document(f"note {number}"),
@@ -1810,12 +1934,17 @@ def self_test() -> int:
             "updated": "2026-10-01T00:00:00.000+0000", **other,
         }
 
-    def _in_pages(of, total=None):
-        def answer(_path, params, _body):
-            start = int(params["startAt"])
+    def _in_pages(
+        of: Sequence[config.Value], total: Callable[[int], int] | None = None
+    ) -> Route:
+        def answer(
+            _path: str, params: config.Block, _body: config.Block | None
+        ) -> config.Block:
+            start = _as_int(params["startAt"])
+            page: list[config.Value] = list(of[start:start + 2])
             return {
                 "total": (len(of) if total is None else total(start)),
-                "comments": of[start:start + 2],
+                "comments": page,
             }
         return answer
 
@@ -1834,7 +1963,7 @@ def self_test() -> int:
         "every page of the comments is read, with writer, time and words",
         got(answered, "key") == key(1) and [
             (c["id"], c["author"], c["created"], c["edited"], c["body"])
-            for c in got(answered, "comments") or []
+            for c in config.as_blocks(got(answered, "comments"))
         ] == [
             ("1", "A Writer", "2026-10-01T00:00:00.000+0000", None, "note 1"),
             ("2", None, "2026-10-01T00:00:00.000+0000", "2026-10-02T00:00:00.000+0000", "note 2"),
@@ -1843,7 +1972,7 @@ def self_test() -> int:
         ],
         f"answered {answered!r}",
     )
-    for label, planted in (
+    plantings: tuple[tuple[str, Route], ...] = (
         ("an answer with no list", lambda *_: {"total": 0}),
         ("an answer with no total", lambda *_: {"comments": []}),
         ("an entry that is not a comment", lambda *_: {"total": 1, "comments": ["x"]}),
@@ -1853,7 +1982,8 @@ def self_test() -> int:
         ("a comment with no text", _in_pages([_said(1, body=None)])),
         ("a comment whose text is no document", _in_pages([_said(1, body={"a": 1})])),
         ("a comment with no time", _in_pages([_said(1, created=None)])),
-    ):
+    )
+    for label, planted in plantings:
         reported = with_host(
             host({"conversation": planted}),
             lambda: unavailable(lambda: under_test.read_comments(key(1))),
@@ -1899,16 +2029,16 @@ def self_test() -> int:
     # reads back the wrong way round, and these three cases are what catches it.
     linked = host()
 
-    def _link_and_read():
+    def _link_and_read() -> tuple[config.Block, config.Block]:
         link_dependency(key(1), key(2))
         return read_item(key(1)), read_item(key(2))
 
-    answered = with_host(linked, _link_and_read)
-    blocked, blocker = answered if isinstance(answered, tuple) else ({}, {})
+    pair = with_host(linked, _link_and_read)
+    blocked, blocker = pair if isinstance(pair, tuple) else _two_empty()
     check(
         "the call puts the item that BLOCKS in the inward position",
-        (body_of(linked, "link").get("inwardIssue") or {}).get("key") == key(2)
-        and (body_of(linked, "link").get("outwardIssue") or {}).get("key") == key(1),
+        _block(body_of(linked, "link").get("inwardIssue")).get("key") == key(2)
+        and _block(body_of(linked, "link").get("outwardIssue")).get("key") == key(1),
         f"sent {linked.sent_for('link')!r}",
     )
     check(
@@ -1928,7 +2058,7 @@ def self_test() -> int:
         f"read blocks {keys_of(blocker, 'blocks')!r}",
     )
     other_link = host(issues=None)
-    other_link.issues[key(1)]["fields"]["issuelinks"] = [{
+    config.as_block(other_link.issues[key(1)]["fields"])["issuelinks"] = [{
         "id": "link-9",
         "type": {"name": "Relates", "inward": "relates to", "outward": "relates to"},
         "outwardIssue": {
@@ -1954,12 +2084,12 @@ def self_test() -> int:
     # have built it the wrong way round.
     both_ways = host()
 
-    def _link_and_read_blockers():
+    def _link_and_read_blockers() -> tuple[config.Block, config.Block]:
         link_dependency(key(1), key(2))
         return read_blockers(key(1)), read_blockers(key(2))
 
-    answered = with_host(both_ways, _link_and_read_blockers)
-    of_blocked, of_blocker = answered if isinstance(answered, tuple) else ({}, {})
+    pair = with_host(both_ways, _link_and_read_blockers)
+    of_blocked, of_blocker = pair if isinstance(pair, tuple) else _two_empty()
     check(
         "`read_blockers` answers the blocked item with the blocker and nothing else",
         keys_of(of_blocked, "blockers") == [key(2)],
@@ -1982,7 +2112,7 @@ def self_test() -> int:
     # and would rot the day that fixture is reworded.
     standing = host()
     blocker_itself = with_host(standing, lambda: read_item(key(2)))
-    entry = (got(of_blocked, "blockers") or [{}])[0]
+    entry = _block((config.as_list(got(of_blocked, "blockers")) or [{}])[0])
     check(
         "each blocker carries the project's own status word and the tracker's category",
         entry.get("status") == got(blocker_itself, "status")
@@ -2035,7 +2165,7 @@ def self_test() -> int:
     # that read the item twice and never asked for the changelog included. ⛔ So
     # the row names a parameter its own call carries and no other call on that
     # route does, which identifies the call rather than counting it.
-    for operation, call, route_name, identifying in (
+    addressing: tuple[tuple[str, Callable[[], object], str, tuple[str, str] | None], ...] = (
         ("comment", lambda: comment(f"  {key(1)}  ", "a note"), "comment", None),
         ("transitions", lambda: under_test.transitions(f"  {key(1)}  "), "transitions", None),
         ("set_state", lambda: under_test.set_state(f"  {key(1)}  ", status="<in flight>"),
@@ -2046,14 +2176,15 @@ def self_test() -> int:
         ("advance_on_merge", lambda: under_test.advance_on_merge(f"  {key(1)}  "),
          "issue", ("expand", "changelog")),
         ("link_dependency", lambda: link_dependency(f"  {key(1)}  ", key(2)), "link", None),
-    ):
+    )
+    for operation, addressed_call, route_name, identifying in addressing:
         addressed = host()
-        with_host(addressed, call)
+        with_host(addressed, addressed_call)
         own = addressed.sent_for(route_name)
         if identifying is not None:
             parameter, value = identifying
-            own = [what for what in own if what["params"].get(parameter) == value]
-        every = [what["path"] for _, what in addressed.sent] + [
+            own = [what for what in own if _block(what["params"]).get(parameter) == value]
+        every = [str(what["path"]) for _, what in addressed.sent] + [
             str(what["body"]) for _, what in addressed.sent]
         check(
             f"`{operation}` carries the key the guard read, in its `{route_name}`"
@@ -2066,14 +2197,15 @@ def self_test() -> int:
     # field being why: the one operation that answers with two keys carries
     # neither of them under `key`, so a loop reading that name alone would have
     # reported it covered.
-    for operation, call, field in (
+    keyed: tuple[tuple[str, Callable[[], config.Block], str], ...] = (
         ("read_blockers", lambda: read_blockers(f"  {key(1)}  "), "key"),
         ("comment", lambda: comment(f"  {key(1)}  ", "a note"), "key"),
         ("advance_on_merge", lambda: under_test.advance_on_merge(f"  {key(1)}  "), "key"),
         ("link_dependency", lambda: link_dependency(f"  {key(1)}  ", key(2)), "blocked"),
         ("link_dependency", lambda: link_dependency(key(2), f"  {key(1)}  "), "blocked_by"),
-    ):
-        answered_key = (with_host(host(), call) or {}).get(field)
+    )
+    for operation, keyed_call, field in keyed:
+        answered_key = (with_host(host(), keyed_call) or {}).get(field)
         check(
             f"`{operation}` answers with the item's own key, under `{field}`",
             answered_key == key(1),
@@ -2084,19 +2216,19 @@ def self_test() -> int:
     # a role prints and a person clicks, while `None` says the answer did not
     # state one.
     keyless = host()
-    keyless.issues[key(1)]["fields"]["issuelinks"] = [{
+    config.as_block(keyless.issues[key(1)]["fields"])["issuelinks"] = [{
         "id": "link-1",
         "type": {
             "name": under_test.BLOCKS,
             "inward": under_test.INWARD_READS,
             "outward": under_test.OUTWARD_READS,
         },
-        "inwardIssue": {"fields": {"status": keyless.issues[key(2)]["fields"]["status"]}},
+        "inwardIssue": {"fields": {"status": config.as_block(keyless.issues[key(2)]["fields"])["status"]}},
     }]
     without = with_host(keyless, lambda: read_blockers(key(1)))
     check(
         "a blocker the answer named no key for carries no address rather than a composed one",
-        [entry.get("url") for entry in (got(without, "blockers") or [{}])] == [None],
+        [entry.get("url") for entry in config.as_blocks(config.as_list(got(without, "blockers")) or [{}])] == [None],
         f"answered {got(without, 'blockers')!r}",
     )
     # ⛔ The call count, not just the answer: this operation is stated to make no
@@ -2130,7 +2262,7 @@ def self_test() -> int:
     # ⚠️ The read makes no call of its own here, so an unread field is the way it
     # goes wrong.
     unread = host(issues=None)
-    unread.issues[key(1)]["fields"].pop("issuelinks", None)
+    config.as_block(unread.issues[key(1)]["fields"]).pop("issuelinks", None)
     reported = with_host(unread, lambda: unavailable(lambda: read_blockers(key(1))))
     check(
         "an answer carrying no links field is a failed call, not an item with no blocker",
@@ -2145,9 +2277,14 @@ def self_test() -> int:
     # literal would be a second statement of it. What is asserted is the shape §
     # 3 states -- a name per wording, a side held from both ends, and no relation
     # ever reaching the dependency's read.
-    relations = configuration.get("tracker.relations") or {}
-    unsided = sorted(name for name, mapped in relations.items() if not mapped.get("side"))
-    sided = {mapped["side"]: name for name, mapped in relations.items() if mapped.get("side")}
+    relations = config.as_block(configuration.get("tracker.relations") or {})
+    unsided = sorted(
+        name for name, mapped in relations.items() if not config.as_block(mapped).get("side")
+    )
+    sided = {
+        str(config.as_block(mapped)["side"]): name
+        for name, mapped in relations.items() if config.as_block(mapped).get("side")
+    }
     check(
         "the example maps one relation worded the same both ways and one named per side",
         bool(unsided) and set(sided) == {"inward", "outward"},
@@ -2157,36 +2294,36 @@ def self_test() -> int:
         for first, then in (("outward", "inward"), ("inward", "outward")):
             sideways = host()
 
-            def _relate_and_read(named=sided[first]):
+            def _relate_and_read(named: str = sided[first]) -> tuple[config.Block, config.Block]:
                 link_relation(key(1), key(2), named)
                 return read_relations(key(1)), read_relations(key(2))
 
-            answered = with_host(sideways, _relate_and_read)
-            of_first, of_other = answered if isinstance(answered, tuple) else ({}, {})
+            pair = with_host(sideways, _relate_and_read)
+            of_first, of_other = pair if isinstance(pair, tuple) else _two_empty()
             check(
                 f"a relation linked as `{sided[first]}` reads back under it on the item named first",
                 [(entry.get("relation"), entry.get("key"))
-                 for entry in got(of_first, "relations") or []] == [(sided[first], key(2))],
+                 for entry in config.as_blocks(got(of_first, "relations"))] == [(sided[first], key(2))],
                 f"read {got(of_first, 'relations')!r}",
             )
             check(
                 f"and under `{sided[then]}` on the other item, the side held from both ends",
                 [(entry.get("relation"), entry.get("key"))
-                 for entry in got(of_other, "relations") or []] == [(sided[then], key(1))],
+                 for entry in config.as_blocks(got(of_other, "relations"))] == [(sided[then], key(1))],
                 f"read {got(of_other, 'relations')!r}",
             )
         both_same = host()
 
-        def _relate_unsided():
+        def _relate_unsided() -> tuple[config.Block, config.Block]:
             link_relation(key(1), key(2), unsided[0])
             return read_relations(key(1)), read_relations(key(2))
 
-        answered = with_host(both_same, _relate_unsided)
-        of_first, of_other = answered if isinstance(answered, tuple) else ({}, {})
+        pair = with_host(both_same, _relate_unsided)
+        of_first, of_other = pair if isinstance(pair, tuple) else _two_empty()
         check(
             "a relation worded the same both ways reads back under its one name from either end",
-            [entry.get("relation") for entry in got(of_first, "relations") or []] == [unsided[0]]
-            and [entry.get("relation") for entry in got(of_other, "relations") or []]
+            [entry.get("relation") for entry in config.as_blocks(got(of_first, "relations"))] == [unsided[0]]
+            and [entry.get("relation") for entry in config.as_blocks(got(of_other, "relations"))]
             == [unsided[0]],
             f"read {got(of_first, 'relations')!r} and {got(of_other, 'relations')!r}",
         )
@@ -2194,13 +2331,13 @@ def self_test() -> int:
         # so a relation read as a dependency would hold the first one back.
         held_back = host()
 
-        def _relate_then_blockers():
+        def _relate_then_blockers() -> tuple[config.Block, config.Block, config.Block]:
             link_relation(key(1), key(2), unsided[0])
             return read_blockers(key(1)), read_blockers(key(2)), read_item(key(2))
 
-        answered = with_host(held_back, _relate_then_blockers)
+        trio = with_host(held_back, _relate_then_blockers)
         of_first, of_other, other_item = (
-            answered if isinstance(answered, tuple) else ({}, {}, {})
+            trio if isinstance(trio, tuple) else _three_empty()
         )
         check(
             "a relation to an open item is a blocker of neither item",
@@ -2211,12 +2348,12 @@ def self_test() -> int:
         )
         dependency_only = host()
 
-        def _depend_then_relations():
+        def _depend_then_relations() -> tuple[config.Block, config.Block]:
             link_dependency(key(1), key(2))
             return read_relations(key(1)), read_relations(key(2))
 
-        answered = with_host(dependency_only, _depend_then_relations)
-        of_first, of_other = answered if isinstance(answered, tuple) else ({}, {})
+        pair = with_host(dependency_only, _depend_then_relations)
+        of_first, of_other = pair if isinstance(pair, tuple) else _two_empty()
         check(
             "and a dependency is a relation of neither item, named or not",
             all(got(answer, part) == [] for answer in (of_first, of_other)
@@ -2227,18 +2364,18 @@ def self_test() -> int:
     # ⛔ A name the project does not map is refused before anything is sent, and
     # so is every name where the project maps none: that is what keeps a project
     # stating no `relations` filing exactly as it did.
-    unmapped = host()
+    unmapped_host = host()
     reported = with_host(
-        unmapped, lambda: refused(lambda: link_relation(key(1), key(2), "<no such name>"))
+        unmapped_host, lambda: refused(lambda: link_relation(key(1), key(2), "<no such name>"))
     )
     check(
         "a relation name the project does not map is refused, naming it, and nothing is sent",
-        reported == "tracker.relations.<no such name>" and unmapped.writes() == [],
-        f"reported {reported!r} after {unmapped.writes()}",
+        reported == "tracker.relations.<no such name>" and unmapped_host.writes() == [],
+        f"reported {reported!r} after {unmapped_host.writes()}",
     )
-    stated = configuration.data["tracker"].pop("relations", None)
+    stated_relations = config.as_block(configuration.data["tracker"]).pop("relations", None)
     try:
-        for name in sorted(stated or {}):
+        for name in sorted(config.as_block(stated_relations or {})):
             none_mapped = host()
             reported = with_host(
                 none_mapped, lambda: refused(lambda: link_relation(key(1), key(2), name))
@@ -2249,7 +2386,7 @@ def self_test() -> int:
                 f"reported {reported!r} after {none_mapped.writes()}",
             )
         # ⛔ And the dependency's own type is never a relation, mapped or not.
-        configuration.data["tracker"]["relations"] = {"waits": {"type": BLOCKS}}
+        config.as_block(configuration.data["tracker"])["relations"] = {"waits": {"type": BLOCKS}}
         onto_blocks = host()
         reported = with_host(
             onto_blocks, lambda: refused(lambda: link_relation(key(1), key(2), "waits"))
@@ -2261,7 +2398,7 @@ def self_test() -> int:
         )
         read_through = host()
 
-        def _depend_then_read_as_mapped():
+        def _depend_then_read_as_mapped() -> config.Block:
             link_dependency(key(1), key(2))
             return read_relations(key(1))
 
@@ -2272,13 +2409,13 @@ def self_test() -> int:
             f"read {answered!r}",
         )
     finally:
-        configuration.data["tracker"].pop("relations", None)
-        if stated is not None:
-            configuration.data["tracker"]["relations"] = stated
+        config.as_block(configuration.data["tracker"]).pop("relations", None)
+        if stated_relations is not None:
+            config.as_block(configuration.data["tracker"])["relations"] = stated_relations
 
     # ⚠️ A link of a type no name maps is reported, never dropped and never named.
     unnamed_link = host(issues=None)
-    unnamed_link.issues[key(1)]["fields"]["issuelinks"] = [{
+    config.as_block(unnamed_link.issues[key(1)]["fields"])["issuelinks"] = [{
         "id": "link-9",
         "type": {"name": "<a type no name maps>", "inward": "is mirrored by",
                  "outward": "mirrors"},
@@ -2292,11 +2429,11 @@ def self_test() -> int:
         "a link of a type no name maps is reported under `unnamed` with the tracker's wording",
         got(answered, "relations") == []
         and [(entry.get("key"), entry.get("reads"))
-             for entry in got(answered, "unnamed") or []] == [(key(2), "this item mirrors it")],
+             for entry in config.as_blocks(got(answered, "unnamed"))] == [(key(2), "this item mirrors it")],
         f"read {answered!r}",
     )
     unread_relations = host(issues=None)
-    unread_relations.issues[key(1)]["fields"].pop("issuelinks", None)
+    config.as_block(unread_relations.issues[key(1)]["fields"]).pop("issuelinks", None)
     reported = with_host(
         unread_relations, lambda: unavailable(lambda: read_relations(key(1)))
     )
@@ -2339,15 +2476,14 @@ def self_test() -> int:
         and f'status = "{initial}"' in with_terms,
         f"composed {with_terms!r}",
     )
-    for what, value in (
-        ("a term", {"terms": 'a " quote'}),
-        ("a label", {"labels": ['a " quote']}),
-        ("a field value", {"fields": {"status": 'a " quote'}}),
-    ):
+    breaking: tuple[tuple[str, Callable[[], config.Block]], ...] = (
+        ("a term", lambda: search_items(terms='a " quote')),
+        ("a label", lambda: search_items(labels=['a " quote'])),
+        ("a field value", lambda: search_items(fields={"status": 'a " quote'})),
+    )
+    for what, searching in breaking:
         broken_query = host()
-        reported = with_host(
-            broken_query, lambda value=value: refused(lambda: search_items(**value))
-        )
+        reported = with_host(broken_query, lambda: refused(searching))
         check(
             f"{what} that would end its operand is refused, before any call",
             reported == "tracker.operations.search_items" and broken_query.calls == [],
@@ -2366,8 +2502,8 @@ def self_test() -> int:
     answered = with_host(searched, lambda: search_items())
     check(
         "a search answers the items the host gave, in the shape a read gives them",
-        len(got(answered, "items") or []) == 3
-        and all(entry.get("key") for entry in got(answered, "items") or []),
+        len(config.as_list(got(answered, "items"))) == 3
+        and all(entry.get("key") for entry in config.as_blocks(got(answered, "items"))),
         f"answered {answered!r}",
     )
     check(
@@ -2379,7 +2515,9 @@ def self_test() -> int:
     # answer, which is the measured defect the board implementation pays for too.
     pages = {"calls": 0}
 
-    def _two_pages(_path, params, _body):
+    def _two_pages(
+        _path: str, params: config.Block, _body: config.Block | None
+    ) -> config.Block:
         pages["calls"] += 1
         if not params.get("nextPageToken"):
             return {
@@ -2394,7 +2532,7 @@ def self_test() -> int:
     check(
         "a search that answers with a cursor is followed to the end",
         pages["calls"] == 2
-        and [entry.get("key") for entry in got(answered, "items") or []] == [key(1), key(2)]
+        and [entry.get("key") for entry in config.as_blocks(got(answered, "items"))] == [key(1), key(2)]
         and got(answered, "pages") == 2,
         f"made {pages['calls']} call(s) for {answered!r}",
     )
@@ -2402,7 +2540,7 @@ def self_test() -> int:
     answered = with_host(bounded, lambda: search_items(limit=2))
     check(
         "the caller's own bound cuts the answer and is reported as having done so",
-        len(got(answered, "items") or []) == 2 and got(answered, "at_limit") is True,
+        len(config.as_list(got(answered, "items"))) == 2 and got(answered, "at_limit") is True,
         f"answered {answered!r}",
     )
     check(
@@ -2428,7 +2566,7 @@ def self_test() -> int:
         f"answered {answered!r}",
     )
     covering = _example_configuration()
-    covering.data["tracker"]["search"] = {
+    config.as_block(covering.data["tracker"])["search"] = {
         "texts": ["title", "body"], "fields": ["Parts", "Areas", "Readers", "Words"],
     }
     bind(covering)
@@ -2441,7 +2579,7 @@ def self_test() -> int:
         f"answered {answered!r}",
     )
     for name, clause in (("Parts", 'component = "core"'), ("Areas", 'cf[10050] = "core"')):
-        answered = with_host(host(), lambda name=name: search_items(fields={name: "core"}))
+        answered = with_host(host(), lambda: search_items(fields={name: "core"}))
         check(
             f"a listed list-valued field `{name}` filters by the clause the catalogue states",
             clause in str(got(answered, "jql")),
@@ -2454,10 +2592,10 @@ def self_test() -> int:
         ("Story points", "tracker.operations.search_items.Story points", "is not listed"),
     ):
         if name == "Absent":
-            covering.data["tracker"]["search"]["fields"].append("Absent")
+            config.as_list(_at(covering.data, "tracker", "search", "fields")).append("Absent")
         asked = host()
         reported = with_host(
-            asked, lambda name=name: refused(lambda: search_items(fields={name: "x"})))
+            asked, lambda: refused(lambda: search_items(fields={name: "x"})))
         check(
             f"a field that {why} is refused naming `{refused_on}`, never answered as no match",
             reported == refused_on and not any("search" in call for call in asked.calls),
@@ -2488,7 +2626,7 @@ def self_test() -> int:
     if scope is not None:
         # ⚠️ The example's field is a placeholder no catalogue answers to, so the
         # field is one this site holds; the rest of the block is the example's.
-        in_a_field = {**scope, "name": "release_scope", "field": "Ships in"}
+        in_a_field: config.Block = {**scope, "name": "release_scope", "field": "Ships in"}
         grouped = host()
         answered = with_host(
             grouped, lambda: under_test.grouping_items(A_RELEASE, grouping=in_a_field)
@@ -2503,7 +2641,7 @@ def self_test() -> int:
         # which neither of them is.
         # ⚠️ And a clause spelling a project already states keeps reaching the
         # query, which took the configured name as written before any of this.
-        for stated, clause in (
+        for stated_field, clause in (
             ("fixVersions", "fixVersion"),
             ("Sprint", "sprint"),
             ("customfield_10020", "sprint"),
@@ -2513,12 +2651,12 @@ def self_test() -> int:
             either = host()
             named = with_host(
                 either,
-                lambda stated=stated: under_test.grouping_items(
-                    A_RELEASE, grouping={**in_a_field, "field": stated}
+                lambda: under_test.grouping_items(
+                    A_RELEASE, grouping={**in_a_field, "field": stated_field}
                 ),
             )
             check(
-                f"a grouping field named `{stated}` is queried by the clause `{clause}`",
+                f"a grouping field named `{stated_field}` is queried by the clause `{clause}`",
                 got(named, "jql") == as_query(project, None, [], {clause: A_RELEASE}),
                 f"sent {got(named, 'jql')!r}",
             )
@@ -2526,7 +2664,7 @@ def self_test() -> int:
         # stated it -- in the collection form, the entry's own path -- and no query
         # is sent under it.
         stated_at = f"{config.grouping_at('release_scope')}.field"
-        for stated, why in (
+        for stated_field, why in (
             ("Fix versions", "matches nothing on this site"),
             ("Words", "is marked unsearchable"),
             ("Time tracking", "states no clause"),
@@ -2534,9 +2672,9 @@ def self_test() -> int:
             unnamed = host()
             reported = with_host(
                 unnamed,
-                lambda stated=stated: refused(
+                lambda: refused(
                     lambda: under_test.grouping_items(
-                        A_RELEASE, grouping={**in_a_field, "field": stated}
+                        A_RELEASE, grouping={**in_a_field, "field": stated_field}
                     )
                 ),
             )
@@ -2549,10 +2687,10 @@ def self_test() -> int:
             )
         # ⛔ A name that is one field's id and another's display name is two fields,
         # refused as a display name two fields carry is.
-        twice = host({"<fields>": FIELDS + [
+        twice = host(fields=FIELDS + [
             {"id": "customfield_10070", "name": "fixVersions",
              "schema": {"type": "string"}, "searchable": True, "clauseNames": ["cf[10070]"]},
-        ]})
+        ])
         reported = with_host(
             twice,
             lambda: refused(
@@ -2589,8 +2727,8 @@ def self_test() -> int:
             "and it carries no status clause, the set being every state the "
             "tracker holds",
             "status" not in str(got(answered, "jql"))
-            and len(got(answered, "items") or []) == 3,
-            f"sent {got(answered, 'jql')!r} for {len(got(answered, 'items') or [])} item(s)",
+            and len(config.as_list(got(answered, "items"))) == 3,
+            f"sent {got(answered, 'jql')!r} for {len(config.as_list(got(answered, 'items')))} item(s)",
         )
         # ⛔ The project bound is there whatever else the clause carries: an
         # unbounded query is refused by this host outright, so a grouping read
@@ -2623,7 +2761,9 @@ def self_test() -> int:
         # which is the half a release's set cannot survive being wrong about.
         grouped_pages = {"calls": 0}
 
-        def _two_grouped_pages(_path, params, _body):
+        def _two_grouped_pages(
+            _path: str, params: config.Block, _body: config.Block | None
+        ) -> config.Block:
             grouped_pages["calls"] += 1
             if not params.get("nextPageToken"):
                 return {
@@ -2641,14 +2781,14 @@ def self_test() -> int:
         check(
             "a grouping read that answers with a cursor is followed to the end",
             grouped_pages["calls"] == 2
-            and [entry.get("key") for entry in got(answered, "items") or []]
+            and [entry.get("key") for entry in config.as_blocks(got(answered, "items"))]
             == [key(1), key(2)]
             and got(answered, "at_limit") is False,
             f"made {grouped_pages['calls']} call(s) for {answered!r}",
         )
 
     # --- the sprint: the open one read, and its id written ---------------------
-    in_sprints = {
+    in_sprints: config.Block = {
         "name": "time_box", "carrier": "field", "field": "Sprint",
         "current": "discoverable",
     }
@@ -2664,30 +2804,30 @@ def self_test() -> int:
     )
     check(
         "and a board that carries no sprints is not asked for any",
-        not any("/board/8/" in what["path"] for what in sprinted.sent_for("sprints"))
+        not any("/board/8/" in str(what["path"]) for what in sprinted.sent_for("sprints"))
         and params_of(sprinted, "boards").get("projectKeyOrId") == project,
         f"sent {sprinted.sent_for('sprints')!r} and {sprinted.sent_for('boards')!r}",
     )
-    two_open = host({"<sprints>": {7: [OPEN_SPRINT, SECOND_SPRINT], 8: []}})
+    two_open = host(sprints={7: [OPEN_SPRINT, SECOND_SPRINT], 8: []})
     answered = with_host(two_open, lambda: read_current_grouping(grouping=in_sprints))
     check(
         "two open sprints answer no value, list both, and say the role asks",
         got(answered, "value") is None
-        and [entry["value"] for entry in got(answered, "current") or []] == [42, 43]
+        and [entry["value"] for entry in config.as_blocks(got(answered, "current"))] == [42, 43]
         and "2 sprints" in str(got(answered, "ask")),
         f"answered {answered!r}",
     )
-    shared = host({
-        "<boards>": [BOARDS[0], {"id": 9, "name": "a second sprint board", "type": "scrum"}],
-        "<sprints>": {7: [OPEN_SPRINT], 9: [OPEN_SPRINT]},
-    })
+    shared = host(
+        boards=[BOARDS[0], {"id": 9, "name": "a second sprint board", "type": "scrum"}],
+        sprints={7: [OPEN_SPRINT], 9: [OPEN_SPRINT]},
+    )
     answered = with_host(shared, lambda: read_current_grouping(grouping=in_sprints))
     check(
         "a sprint two boards share is one open sprint, not two",
-        got(answered, "value") == 42 and len(got(answered, "current") or []) == 1,
+        got(answered, "value") == 42 and len(config.as_list(got(answered, "current"))) == 1,
         f"answered {answered!r}",
     )
-    none_open = host({"<sprints>": {7: [CLOSED_SPRINT], 8: []}})
+    none_open = host(sprints={7: [CLOSED_SPRINT], 8: []})
     answered = with_host(none_open, lambda: read_current_grouping(grouping=in_sprints))
     check(
         "no open sprint answers no value and says why, rather than a closed one",
@@ -2716,8 +2856,8 @@ def self_test() -> int:
     answered = with_host(written, lambda: set_field(key(1), "Sprint", 42))
     check(
         "the sprint is written by its id alone",
-        (body_of(written, "update").get("fields") or {}).get(SPRINT_FIELD) == 42
-        and [entry.get("id") for entry in (got(answered, "fields") or {}).get("Sprint") or []]
+        _block(body_of(written, "update").get("fields")).get(SPRINT_FIELD) == 42
+        and [entry.get("id") for entry in config.as_blocks(_block(got(answered, "fields")).get("Sprint"))]
         == [42],
         f"sent {written.sent_for('update')!r}, answered {answered!r}",
     )
@@ -2725,13 +2865,14 @@ def self_test() -> int:
     with_host(worded_id, lambda: set_field(key(1), "Sprint", "43"))
     check(
         "and an id handed as text, as the command line hands it, is the same number",
-        (body_of(worded_id, "update").get("fields") or {}).get(SPRINT_FIELD) == 43,
+        _block(body_of(worded_id, "update").get("fields")).get(SPRINT_FIELD) == 43,
         f"sent {worded_id.sent_for('update')!r}",
     )
-    for given in ("Sprint 42", ["42"], True, 0):
+    sprint_values: tuple[config.Value, ...] = ("Sprint 42", ["42"], True, 0)
+    for given in sprint_values:
         named_sprint = host()
         reported = with_host(
-            named_sprint, lambda given=given: refused(lambda: set_field(key(1), "Sprint", given))
+            named_sprint, lambda: refused(lambda: set_field(key(1), "Sprint", given))
         )
         check(
             f"a sprint handed as {given!r} is refused rather than looked up or sent",
@@ -2749,27 +2890,27 @@ def self_test() -> int:
     # the item read back in it -- which is what `in_grouping` reads.
     filing = host()
 
-    def _filed_into_the_open_sprint():
+    def _filed_into_the_open_sprint() -> config.Block:
         current = read_current_grouping(grouping=in_sprints)
         made = create_item(
             "a filed item", "a body", type=_a_type(configuration),
             fields={"Sprint": current["value"]},
         )
-        return read_item(made["key"], fields=["Sprint"])
+        return read_item(str(made["key"]), fields=["Sprint"])
 
-    filed = with_host(filing, _filed_into_the_open_sprint)
+    filed_item = with_host(filing, _filed_into_the_open_sprint)
     check(
         "a filing into the open sprint sends its id and the item reads back in it",
-        (body_of(filing, "create").get("fields") or {}).get(SPRINT_FIELD) == 42
-        and [entry.get("name") for entry in (got(filed, "fields") or {}).get("Sprint") or []]
+        _block(body_of(filing, "create").get("fields")).get(SPRINT_FIELD) == 42
+        and [entry.get("name") for entry in config.as_blocks(_block(got(filed_item, "fields")).get("Sprint"))]
         == [OPEN_SPRINT["name"]],
-        f"sent {filing.sent_for('create')!r}, read {filed!r}",
+        f"sent {filing.sent_for('create')!r}, read {filed_item!r}",
     )
     short_filing = host({"create": lambda _p, _q, body: filing_without_sprint(body)})
 
-    def filing_without_sprint(body):
+    def filing_without_sprint(body: config.Block | None) -> tuple[int, str] | config.Block:
         body = {"fields": {
-            name: value for name, value in (body or {}).get("fields", {}).items()
+            name: value for name, value in config.as_block((body or {}).get("fields", {})).items()
             if name != SPRINT_FIELD
         }}
         return short_filing._do_create(None, None, body)
@@ -2789,9 +2930,9 @@ def self_test() -> int:
     outcome = with_host(sprint_host, lambda: sprint_port.current_in("time_box"))
     check(
         "the port hands the grouping's own block to the read under `discoverable`",
-        getattr(outcome, "performed", False)
-        and (getattr(outcome, "result", None) or {}).get("value") == 42
-        and getattr(outcome, "grouping", None) == "time_box",
+        (outcome.performed if isinstance(outcome, port.Outcome) else False)
+        and _block(outcome.result if isinstance(outcome, port.Outcome) else None).get("value") == 42
+        and (outcome.grouping if isinstance(outcome, port.Outcome) else None) == "time_box",
         f"answered {outcome!r}",
     )
     reported = refused(lambda: sprint_port.current_in("release_scope"))
@@ -2807,13 +2948,13 @@ def self_test() -> int:
     # write that carried the name, the description or the start date back -- a
     # read-modify-write of the version -- reddens here rather than passing as a
     # mark that happened to set the right flag.
-    in_versions = {"name": "release_scope", "carrier": "field", "field": "Ships in"}
+    in_versions: config.Block = {"name": "release_scope", "carrier": "field", "field": "Ships in"}
     was_released_on = under_test._released_on
-    under_test._released_on = lambda: A_RELEASE_DATE
+    setattr(under_test, "_released_on", lambda: A_RELEASE_DATE)
     try:
         releasing = host()
         answered = with_host(releasing, lambda: under_test.mark_grouping_released(
-            OPEN_VERSION["name"], grouping=in_versions
+            str(OPEN_VERSION["name"]), grouping=in_versions
         ))
         check(
             "publishing a grouping writes `released` and `releaseDate`, and nothing "
@@ -2832,7 +2973,7 @@ def self_test() -> int:
         )
         again = host()
         answered = with_host(again, lambda: under_test.mark_grouping_released(
-            SHIPPED_VERSION["name"], grouping=in_versions
+            str(SHIPPED_VERSION["name"]), grouping=in_versions
         ))
         check(
             "a version already released is reported and left alone",
@@ -2855,7 +2996,7 @@ def self_test() -> int:
         # ⛔ Another shape of grouping is a configuration the surface allows, so it
         # is the operation absent for that shape -- never a refusal, which would
         # stop a deploy that § 3's fallback lets carry on.
-        def absent_for_shape(call) -> str | None:
+        def absent_for_shape(call: Callable[[], object]) -> str | None:
             try:
                 call()
             except port.AbsentForShape as error:
@@ -2867,7 +3008,7 @@ def self_test() -> int:
         sprint_field = host()
         reported = with_host(sprint_field, lambda: absent_for_shape(
             lambda: under_test.mark_grouping_released(
-                OPEN_VERSION["name"], grouping={**in_versions, "field": "Sprint"}
+                str(OPEN_VERSION["name"]), grouping={**in_versions, "field": "Sprint"}
             )
         ))
         check(
@@ -2880,7 +3021,7 @@ def self_test() -> int:
         labelled = host()
         reported = with_host(labelled, lambda: absent_for_shape(
             lambda: under_test.mark_grouping_released(
-                OPEN_VERSION["name"], grouping={**in_versions, "carrier": "label"}
+                str(OPEN_VERSION["name"]), grouping={**in_versions, "carrier": "label"}
             )
         ))
         check(
@@ -2893,7 +3034,7 @@ def self_test() -> int:
         unmarked = host({"version": lambda *_: dict(OPEN_VERSION)})
         failed = with_host(unmarked, lambda: unavailable(
             lambda: under_test.mark_grouping_released(
-                OPEN_VERSION["name"], grouping=in_versions
+                str(OPEN_VERSION["name"]), grouping=in_versions
             )
         ))
         check(
@@ -2906,63 +3047,65 @@ def self_test() -> int:
         # ⛔ Through the port, with the example's own release scope: who closes it
         # is § 4.8's `closed_by`, read before the adapter is reached, so a project
         # naming a person there gets the close reported and no version written.
-        def _releasing_configuration(closed_by: str, field: str = "Ships in"):
+        def _releasing_configuration(closed_by: str, field: str = "Ships in") -> port.Port:
             path = os.path.join(config.EXAMPLES, f"{KIND}.yaml")
             with open(path, encoding="utf-8") as handle:
                 text = handle.read().replace(
                     "<the field the release scope is held in>", field
                 )
             loaded = config.load_text(text, config.EXAMPLES)
-            loaded.data["tracker"].pop("create_fields", None)
-            loaded.data["work_item"]["grouping"]["release_scope"]["closed_by"] = closed_by
+            config.as_block(loaded.data["tracker"]).pop("create_fields", None)
+            config.as_block(
+                _at(loaded.data, "work_item", "grouping", "release_scope")
+            )["closed_by"] = closed_by
             return port.Port(loaded, adapter=ADAPTER, stated=port.surface_operations())
 
         by_a_person = host()
         outcome = with_host(by_a_person, lambda: _releasing_configuration("orderer")
-                            .mark_released("release_scope", OPEN_VERSION["name"],
+                            .mark_released("release_scope", str(OPEN_VERSION["name"]),
                                            as_writer="deploy"))
         check(
             "where `closed_by` names a person the close is refused for that writer, "
             "and no version is written",
-            not getattr(outcome, "performed", True)
-            and getattr(outcome, "refused", False)
-            and getattr(outcome, "writer", None) == "orderer"
+            not (outcome.performed if isinstance(outcome, port.Outcome) else True)
+            and (outcome.refused if isinstance(outcome, port.Outcome) else False)
+            and (outcome.writer if isinstance(outcome, port.Outcome) else None) == "orderer"
             and by_a_person.sent_for("version") == [],
             f"answered {outcome!r} after {by_a_person.calls}",
         )
         by_the_procedure = host()
         outcome = with_host(by_the_procedure, lambda: _releasing_configuration("procedure")
-                            .mark_released("release_scope", OPEN_VERSION["name"],
+                            .mark_released("release_scope", str(OPEN_VERSION["name"]),
                                            as_writer="procedure"))
         check(
             "and where the procedure may close it, the port reaches the mark",
-            getattr(outcome, "performed", False)
-            and (getattr(outcome, "result", None) or {}).get("marked") is True
+            (outcome.performed if isinstance(outcome, port.Outcome) else False)
+            and _block(outcome.result if isinstance(outcome, port.Outcome) else None).get("marked") is True
             and len(by_the_procedure.sent_for("version")) == 1,
             f"answered {outcome!r} after {by_the_procedure.calls}",
         )
         in_a_sprint = host()
         outcome = with_host(in_a_sprint, lambda: _releasing_configuration(
             "procedure", field="Sprint"
-        ).mark_released("release_scope", OPEN_VERSION["name"], as_writer="procedure"))
+        ).mark_released("release_scope", str(OPEN_VERSION["name"]), as_writer="procedure"))
         check(
             "a release scope held in a field with no version takes § 3's fallback "
             "through the port -- not performed, not failed, nothing raised",
-            getattr(outcome, "performed", True) is False
-            and getattr(outcome, "failed", True) is False
-            and str(getattr(outcome, "detail", "")).startswith(
+            (outcome.performed if isinstance(outcome, port.Outcome) else True) is False
+            and (outcome.failed if isinstance(outcome, port.Outcome) else True) is False
+            and str((outcome.detail if isinstance(outcome, port.Outcome) else "")).startswith(
                 port.surface_operations()["mark_grouping_released"]
             )
             and "versions" not in in_a_sprint.calls,
             f"answered {outcome!r} after {in_a_sprint.calls}",
         )
     finally:
-        under_test._released_on = was_released_on
+        setattr(under_test, "_released_on", was_released_on)
 
     # ⛔ The date is the day in the zone the credential's account states, read off
     # the site's own payload. Two zones 26 hours apart answer different days at
     # every instant, so a date taken from this machine's clock reddens one of them.
-    def _day_in(zone: str):
+    def _day_in(zone: str) -> str | config.Block:
         zoned = host({"me": lambda *_: {"accountId": ME, "timeZone": zone}})
         return with_host(zoned, under_test._released_on)
 
@@ -2983,13 +3126,16 @@ def self_test() -> int:
 
     # --- `open_groupings` and § 4.8's positional default ----------------------
     versioned = _versioned_configuration()
-    version_port = port.Port(versioned, adapter=ADAPTER, stated=port.surface_operations())
+    version_port = port.Port(
+        versioned, adapter=ADAPTER, stated=port.surface_operations()
+    )
     scope = versioned.grouping("release_scope")
-    listed = with_host(host(), lambda: under_test.open_groupings(grouping=scope))
+    open_listed = with_host(host(), lambda: under_test.open_groupings(grouping=scope))
     check(
         "the open versions come back in the project's own order, released and archived left out",
-        [one["value"] for one in got(listed, "open", [])] == ["2.10", "2.2", "10.0"],
-        f"answered {listed!r}",
+        [one["value"] for one in config.as_blocks(got(open_listed, "open", []))]
+        == ["2.10", "2.2", "10.0"],
+        f"answered {open_listed!r}",
     )
     reported = with_host(host(), lambda: refused(
         lambda: under_test.open_groupings(grouping={**scope, "field": "Sprint"})
@@ -3003,14 +3149,18 @@ def self_test() -> int:
     filing_host = host()
     for tier, expected in (("High", "2.10"), ("Medium", "2.2"), ("Low", "10.0")):
         answer = with_host(
-            filing_host, lambda tier=tier: version_port.default_in("release_scope", from_value=tier)
+            filing_host, lambda: version_port.default_in("release_scope", from_value=tier)
         )
-        filed = with_host(filing_host, lambda answer=answer: create_item(
+        filed_tier = with_host(filing_host, lambda: create_item(
             f"a {tier} item", "a body", type=_a_type(versioned),
             fields={VERSION_FIELD_NAME: [got(answer, "value")]},
         ))
-        held = filing_host.issues.get(got(filed, "key"), {}).get("fields", {})
-        landed[tier] = [one.get("name") for one in held.get("fixVersions") or []]
+        tier_fields = _block(
+            filing_host.issues.get(str(got(filed_tier, "key")), {}).get("fields", {})
+        )
+        landed[tier] = [
+            one.get("name") for one in config.as_blocks(tier_fields.get("fixVersions") or [])
+        ]
         check(
             f"a {tier} filing under the positional map lands in version {expected}",
             got(answer, "value") == expected and got(answer, "fallback") is None
@@ -3018,9 +3168,9 @@ def self_test() -> int:
             f"answered {answer!r}, filed into {landed[tier]!r}",
         )
     one_open = [VERSIONS[0], VERSIONS[3]]
-    lone = host({"<versions>": one_open})
+    lone = host(versions=one_open)
     answers = {
-        tier: with_host(lone, lambda tier=tier: version_port.default_in(
+        tier: with_host(lone, lambda: version_port.default_in(
             "release_scope", from_value=tier))
         for tier in ("High", "Medium", "Low")
     }
@@ -3037,15 +3187,17 @@ def self_test() -> int:
         and got(answers["High"], "fallback") is None,
         f"answered {answers['Medium']!r}",
     )
-    none_open = with_host(host({"<versions>": [VERSIONS[0]]}), lambda: version_port.default_in(
+    no_open_answer = with_host(host(versions=[VERSIONS[0]]), lambda: version_port.default_in(
         "release_scope", from_value="High"))
     check(
         "with no open version nothing is written and the answer says to create one",
-        (got(none_open, "source"), got(none_open, "value")) == ("none_open", None)
-        and "created first" in str(got(none_open, "report")),
-        f"answered {none_open!r}",
+        (got(no_open_answer, "source"), got(no_open_answer, "value")) == ("none_open", None)
+        and "created first" in str(got(no_open_answer, "report")),
+        f"answered {no_open_answer!r}",
     )
-    blind_port = port.Port(versioned, adapter=port.Adapter(), stated=port.surface_operations())
+    blind_port = port.Port(
+        versioned, adapter=port.Adapter(), stated=port.surface_operations()
+    )
     blind = blind_port.default_in("release_scope", from_value="High")
     check(
         "with the read absent the positional map asks, saying the groupings went unread",
@@ -3067,22 +3219,22 @@ def self_test() -> int:
     )
 
     # --- `advance_on_merge`: the tracker's half of the question ---------------
-    def _history(account: str) -> dict:
+    def _history(account: str) -> dict[str, list[config.Block]]:
         return {key(1): [{
             "created": "2026-10-03T00:00:00.000+0000",
             "author": {"accountId": account},
             "items": [{"field": "status", "fromString": initial, "toString": second}],
         }]}
 
-    somebody = host({"<changelog>": _history(SOMEBODY)})
+    somebody = host(changelog=_history(SOMEBODY))
     answered = with_host(somebody, lambda: advance_on_merge(key(1)))
     check(
         "a status change by something other than this credential reads as advanced",
         got(answered, "advanced") is True
-        and (got(answered, "moved") or {}).get("to") == second,
+        and _block(got(answered, "moved")).get("to") == second,
         f"got {answered!r}",
     )
-    mine = host({"<changelog>": _history(ME)})
+    mine = host(changelog=_history(ME))
     answered = with_host(mine, lambda: advance_on_merge(key(1)))
     check(
         "a change this credential made does not, which is the procedure's own write",
@@ -3110,9 +3262,9 @@ def self_test() -> int:
         ("<site>", "a value that is not an address"),
         ("", "no site at all"),
     ):
-        elsewhere = _example_configuration()
-        elsewhere.data["tracker"]["site"] = value
-        bind(elsewhere)
+        elsewhere_site = _example_configuration()
+        config.as_block(elsewhere_site.data["tracker"])["site"] = value
+        bind(elsewhere_site)
         addressed = host()
         reported = with_host(addressed, lambda: refused(lambda: read_item(key(1))))
         check(
@@ -3196,23 +3348,24 @@ def self_test() -> int:
     # an unreachable guard reads exactly like one that works.
     barring = _example_configuration()
     classes = sorted(PLANTS)
-    barring.data["tracker"]["policy"] = {"forbid_on_item": classes}
+    barred: list[config.Value] = list(classes)
+    config.as_block(barring.data["tracker"])["policy"] = {"forbid_on_item": barred}
     bind(barring)
     prefixes = [
         str(value)
-        for value in (barring.get("work_item.type_branch_prefix") or {}).values()
+        for value in _block(barring.get("work_item.type_branch_prefix")).values()
     ]
-    for name, planted in PLANTS.items():
+    for name, planted_text in PLANTS.items():
         found = [
             finding
-            for finding in under_test.forbidden(planted, classes, prefixes)
+            for finding in forbidden(planted_text, classes, prefixes)
             if finding.startswith(f"`{name}`")
         ]
         check(f"the guard reddens on a planted `{name}`", bool(found), f"found {found!r}")
     check(
         "and stays green on a body that carries none of them",
-        under_test.forbidden(STAYS_GREEN, classes, prefixes) == [],
-        f"found {under_test.forbidden(STAYS_GREEN, classes, prefixes)!r}",
+        forbidden(STAYS_GREEN, classes, prefixes) == [],
+        f"found {forbidden(STAYS_GREEN, classes, prefixes)!r}",
     )
     for label, call in (
         ("create_item", lambda: create_item(
@@ -3227,7 +3380,11 @@ def self_test() -> int:
         )),
     ):
         guarded = host()
-        reported = with_host(guarded, lambda call=call: refused(call))
+
+        def refusal(call: Callable[[], object] = call) -> str | None:
+            return refused(call)
+
+        reported = with_host(guarded, refusal)
         check(
             f"`{label}` refuses a barred span, naming the key that bars it",
             reported == "tracker.policy.forbid_on_item" and not guarded.writes(),
@@ -3244,19 +3401,21 @@ def self_test() -> int:
         set_labels(key(1), ["beta"]),
         assign(key(1)),
     ))
-    carried = []
-    for name, what in sweeping.sent:
-        fields = ((what.get("body") or {}).get("fields") or {})
-        for field, value in list(fields.items()) + [("body", (what.get("body") or {}).get("body"))]:
-            if field not in TEXT_FIELDS + ("body",) or value is None:
+    carried_text: list[tuple[str, str, str]] = []
+    for name, sent_call in sweeping.sent:
+        sent_to_item = _block(_block(sent_call.get("body")).get("fields"))
+        for field, held_value in (
+            list(sent_to_item.items()) + [("body", _block(sent_call.get("body")).get("body"))]
+        ):
+            if field not in (*TEXT_FIELDS, "body") or held_value is None:
                 continue
-            text = as_text(value) if isinstance(value, dict) else str(value)
-            if under_test.forbidden(text, classes, prefixes):
-                carried.append((name, field, text))
+            text = as_text(held_value) if isinstance(held_value, dict) else str(held_value)
+            if forbidden(text, classes, prefixes):
+                carried_text.append((name, field, text))
     check(
         "a pass of every write sends nothing barred in the text that reaches the item",
-        not carried,
-        f"sent {carried!r}",
+        not carried_text,
+        f"sent {carried_text!r}",
     )
     check(
         "and that pass did reach the host, so the sweep is over calls that were made",
@@ -3279,7 +3438,8 @@ def self_test() -> int:
     check(
         "and a call to a route the fake does not name is an error rather than an answer",
         isinstance(
-            ran(lambda: _Host(configuration)("GET", "/nowhere", {}, None)).get("<raised>"), str
+            _block(ran(lambda: _Host(configuration)("GET", "/nowhere", {}, None))).get("<raised>"),
+            str,
         ),
     )
 
@@ -3290,11 +3450,11 @@ def self_test() -> int:
     # first call, and a credential-shaped value in the environment.
     bind(None)
     _sites.clear()
-    for name, value in was_environment.items():
-        if value is None:
+    for name, was_value in was_environment.items():
+        if was_value is None:
             os.environ.pop(name, None)
         else:
-            os.environ[name] = value
+            os.environ[name] = was_value
 
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")

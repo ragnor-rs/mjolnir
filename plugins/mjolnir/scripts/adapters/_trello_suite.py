@@ -24,6 +24,7 @@ import json
 import os
 import re
 import sys
+from typing import Callable, TypeVar, Union
 
 _SUITE_SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SUITE_SCRIPTS not in sys.path:
@@ -31,7 +32,7 @@ if _SUITE_SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import port  # noqa: E402
-from config import ConfigError  # noqa: E402
+from config import Block, ConfigError, Value  # noqa: E402
 from port import HostUnavailable  # noqa: E402
 
 from adapters import trello as under_test  # noqa: E402
@@ -82,11 +83,19 @@ A_TOKEN = "TOKEN-VALUE-THAT-MUST-NOT-APPEAR"
 # assertion sweeping paths would redden on every call this module makes.
 TEXT_PARAMETERS = ("name", "desc", "text")
 
+T = TypeVar("T")
+
+# What one call hands the transport, and what a route answers with: a body, a
+# status with a body, a payload to serialise, or one computed from the call.
+Params = dict[str, object]
+Reply = Union[str, tuple[int, str], Block, list[Block]]
+Answer = Union[Reply, Callable[[str, Params], Reply]]
+
 
 # --- the fixtures ------------------------------------------------------------
 
 
-def _example_configuration():
+def _example_configuration() -> config.Config:
     """The shipped example for this kind, as the fixture.
 
     ⛔ Named from `KIND` rather than spelled: this package is the one place a
@@ -99,18 +108,22 @@ def _example_configuration():
         return config.load_text(handle.read(), config.EXAMPLES)
 
 
-def _status_names(configuration) -> list[str]:
-    return [str(status.get("name")) for status in configuration.get("statuses") or []]
+def _statuses(configuration: config.Config) -> list[Block]:
+    return config.as_blocks(configuration.get("statuses") or [])
 
 
-def _role_status(configuration, role: str) -> str | None:
-    for status in configuration.get("statuses") or []:
+def _status_names(configuration: config.Config) -> list[str]:
+    return [str(status.get("name")) for status in _statuses(configuration)]
+
+
+def _role_status(configuration: config.Config, role: str) -> str | None:
+    for status in _statuses(configuration):
         if status.get("role") == role:
             return str(status.get("name"))
     return None
 
 
-def _lists_for(configuration) -> list[dict]:
+def _lists_for(configuration: config.Config) -> list[Block]:
     """The board's lists, named from the example's own `statuses`.
 
     ⛔ Derived rather than written: a state here **is** a list, so the fixture's
@@ -124,13 +137,13 @@ def _lists_for(configuration) -> list[dict]:
     ]
 
 
-LABELS = [
+LABELS: list[Block] = [
     {"id": "label-alpha", "name": "alpha", "color": "green"},
     {"id": "label-beta", "name": "beta", "color": "blue"},
     {"id": "label-gamma", "name": "gamma", "color": "red"},
 ]
 
-MEMBERS = [{"id": "member-me", "username": "whoever", "fullName": "Who Ever"}]
+MEMBERS: list[Block] = [{"id": "member-me", "username": "whoever", "fullName": "Who Ever"}]
 
 
 def _card(
@@ -142,7 +155,7 @@ def _card(
     members: list[str] | None = None,
     closed: bool = False,
     short: bool = True,
-) -> dict:
+) -> Block:
     """One card as the host answers it in a collection.
 
     ⛔ Carries the whole production shape rather than only what the code reads.
@@ -159,7 +172,7 @@ def _card(
     What the cases are about is the **shape** `/c/<link>/<number>-<slug>`, which
     survives the host being changed.
     """
-    card = {
+    card: Block = {
         "id": f"card-{number}",
         "name": name,
         "desc": f"what card {number} is",
@@ -177,12 +190,13 @@ def _card(
     return card
 
 
-CHECK_ITEMS = [
+CHECK_ITEMS: list[Value] = [
     {"id": "item-1", "name": "the first thing", "state": "incomplete", "pos": 1},
     {"id": "item-2", "name": "the second thing", "state": "complete", "pos": 2},
 ]
 
-CHECKLISTS = [
+CHECKLISTS: list[Block] = [
+
     {"id": "checklist-1", "name": "acceptance", "pos": 1, "checkItems": CHECK_ITEMS}
 ]
 
@@ -238,13 +252,15 @@ class _Host:
     called* dies before it can report and the case reads as green.
     """
 
-    def __init__(self, configuration, answers: dict | None = None):
+    def __init__(
+        self, configuration: config.Config, answers: dict[str, Answer] | None = None
+    ) -> None:
         self.configuration = configuration
         self.answers = dict(answers or {})
         self.calls: list[str] = []
-        self.sent: list[tuple[str, dict]] = []
+        self.sent: list[tuple[str, Params]] = []
 
-    def index(self) -> list[dict]:
+    def index(self) -> list[Block]:
         """The cards the board answers with, whether a case overrode them or not.
 
         ⛔ Read by the single-card route as well, so the two always agree. ⚠️
@@ -253,13 +269,14 @@ class _Host:
         back open and the assertion about it was green against the fake rather
         than against the module.
         """
-        return self.answers.get("cards", [
+        cards = self.answers.get("cards", [
             _card(1, "a first card", labels=["label-beta"]),
             _card(2, "a second card", in_list="list-1"),
             _card(3, "an archived card", closed=True),
         ])
+        return cards if isinstance(cards, list) else []
 
-    def _one_card(self, path: str, _params: dict) -> dict:
+    def _one_card(self, path: str, _params: Params) -> Block:
         wanted = path.split("/")[2]
         for card in self.index():
             if card["id"] == wanted:
@@ -269,7 +286,7 @@ class _Host:
             "not hold -- the fake's two answers about one card disagree"
         )
 
-    def defaults(self) -> dict:
+    def defaults(self) -> dict[str, Answer]:
         return {
             "lists": _lists_for(self.configuration),
             "labels": LABELS,
@@ -290,7 +307,7 @@ class _Host:
             "delete item": {"_value": {}},
         }
 
-    def __call__(self, method: str, path: str, params: dict) -> tuple[int, str]:
+    def __call__(self, method: str, path: str, params: Params) -> tuple[int, str]:
         name = route(method, path)
         if name is None:
             raise AssertionError(
@@ -301,16 +318,19 @@ class _Host:
         self.calls.append(name)
         self.sent.append((name, dict(params)))
         answer = self.answers.get(name, self.defaults()[name])
+        reply: Reply
         if callable(answer):
-            answer = answer(path, params)
-        if isinstance(answer, tuple):
-            return answer
-        if isinstance(answer, str):
-            return 200, answer
-        return 200, json.dumps(self._narrowed(answer, params))
+            reply = answer(path, params)
+        else:
+            reply = answer
+        if isinstance(reply, tuple):
+            return reply
+        if isinstance(reply, str):
+            return 200, reply
+        return 200, json.dumps(self._narrowed(reply, params))
 
     @staticmethod
-    def _narrowed(answer, params: dict):
+    def _narrowed(answer: object, params: Params) -> object:
         """The answer cut to the fields the call asked for, as the host cuts it.
 
         ⛔ Not fidelity for its own sake: `fields=` is load-bearing here, because
@@ -322,25 +342,29 @@ class _Host:
         `checkItems` is kept where the call asked for it: it is a nested
         collection of its own rather than one of `fields`.
         """
-        wanted = str(params.get("fields") or "").split(",")
-        wanted = {name for name in wanted if name}
+        asked = str(params.get("fields") or "").split(",")
+        wanted = {name for name in asked if name}
         if not wanted:
             return answer
         if params.get("checkItems"):
             wanted.add("checkItems")
 
-        def cut(node):
+        def cut(node: object) -> object:
             if not isinstance(node, dict):
                 return node
-            return {key: value for key, value in node.items() if key in wanted}
+            pairs: dict[str, object] = node
+            return {key: value for key, value in pairs.items() if key in wanted}
 
-        return [cut(node) for node in answer] if isinstance(answer, list) else cut(answer)
+        if isinstance(answer, list):
+            nodes: list[object] = answer
+            return [cut(node) for node in nodes]
+        return cut(answer)
 
     def writes(self) -> list[str]:
         reads = {"lists", "labels", "members", "cards", "card", "checklists", "me", "conversation"}
         return [call for call in self.calls if call not in reads]
 
-    def params_for(self, name: str) -> list[dict]:
+    def params_for(self, name: str) -> list[Params]:
         return [params for called, params in self.sent if called == name]
 
 
@@ -398,7 +422,7 @@ STAYS_GREEN = (
 def self_test() -> int:
     failures = 0
 
-    def check(label: str, condition: bool, detail: str = "") -> None:
+    def check(label: str, condition: object, detail: str = "") -> None:
         nonlocal failures
         if condition:
             print(f"  ok    {label}")
@@ -411,7 +435,7 @@ def self_test() -> int:
     # that made an operation raise the other kind of exception killed the run on
     # a traceback where a verdict belongs -- the defect the port's own suite
     # records, and the reason this gate must always print a count.
-    def refused(call) -> str | None:
+    def refused(call: Callable[[], object]) -> str | None:
         try:
             call()
         except ConfigError as error:
@@ -420,7 +444,7 @@ def self_test() -> int:
             return f"<{type(error).__name__}: {error}>"
         return None
 
-    def unavailable(call) -> str | None:
+    def unavailable(call: Callable[[], object]) -> str | None:
         try:
             call()
         except HostUnavailable as error:
@@ -429,13 +453,13 @@ def self_test() -> int:
             return f"<{type(error).__name__}: {error}>"
         return None
 
-    def ran(call):
+    def ran(call: Callable[[], T]) -> T | Block:
         try:
             return call()
         except Exception as error:
             return {"<raised>": f"{type(error).__name__}: {error}"}
 
-    def with_host(host, call):
+    def with_host(host: _Host, call: Callable[[], T]) -> T | Block:
         was = under_test.TRANSPORT
         under_test.TRANSPORT = host
         try:
@@ -452,21 +476,24 @@ def self_test() -> int:
     # having printed no failure at all, which is the one shape this gate must
     # never take.
 
-    def number(item):
+    def number(item: object) -> int | str:
         """`item_number`'s answer, with a refusal reported as a value."""
         try:
             return item_number(item)
         except Exception as error:
             return f"<{type(error).__name__}: {error}>"
 
-    def got(answer, key, default=None):
+    def got(answer: object, key: str, default: Value = None) -> Value:
         """One key out of an operation's answer, or `default` where it failed."""
-        return answer.get(key, default) if isinstance(answer, dict) else default
+        if not isinstance(answer, dict):
+            return default
+        block: Block = answer
+        return block.get(key, default)
 
-    def entries(answer) -> list:
-        return got(answer, "items") or []
+    def entries(answer: object) -> list[Block]:
+        return config.as_blocks(got(answer, "items") or [])
 
-    def sent(host, name) -> dict:
+    def sent(host: _Host, name: str) -> Params:
         """The parameters of the first call to a route, or `{}` where none was made."""
         made = host.params_for(name)
         return made[0] if made else {}
@@ -479,6 +506,8 @@ def self_test() -> int:
     }
     os.environ[KEY_VARIABLE], os.environ[TOKEN_VARIABLE] = A_KEY, A_TOKEN
 
+    configuration: config.Config | None
+    broken: str | None
     try:
         configuration = _example_configuration()
         broken = None
@@ -496,7 +525,7 @@ def self_test() -> int:
     bind(configuration)
     _boards.clear()
 
-    def host(answers: dict | None = None) -> _Host:
+    def host(answers: dict[str, Answer] | None = None) -> _Host:
         _boards.clear()
         return _Host(configuration, answers)
 
@@ -506,7 +535,8 @@ def self_test() -> int:
     # would rot the day the example is reworded.
     board_lists = _lists_for(configuration)
     initial = _role_status(configuration, "initial")
-    second = board_lists[1]["name"] if len(board_lists) > 1 else None
+    second_name = board_lists[1]["name"] if len(board_lists) > 1 else None
+    second = second_name if isinstance(second_name, str) else None
     check(
         "the example states an `initial` role and a second list to advance into",
         bool(initial) and bool(second) and initial != second,
@@ -531,18 +561,19 @@ def self_test() -> int:
     })
     _boards.clear()
     vocabulary = with_host(archived_and_nameless, read_vocabulary)
-    statuses = (vocabulary.get("statuses") or {}) if isinstance(vocabulary, dict) else {}
-    labels = (vocabulary.get("labels") or {}) if isinstance(vocabulary, dict) else {}
-    types = (vocabulary.get("types") or {}) if isinstance(vocabulary, dict) else {}
+    statuses = config.as_block(vocabulary.get("statuses") or {}) if isinstance(vocabulary, dict) else {}
+    labels = config.as_block(vocabulary.get("labels") or {}) if isinstance(vocabulary, dict) else {}
+    types = config.as_block(vocabulary.get("types") or {}) if isinstance(vocabulary, dict) else {}
     check(
         "a state here is a list, and the open ones are the status vocabulary",
         statuses.get("answer") == port.VOCABULARY_READ
         and statuses.get("values") == [one["name"] for one in board_lists],
         f"answered {statuses!r}",
     )
+    offered = statuses.get("values") or []
     check(
         "an archived list is not offered as a word a card can be moved into",
-        "an archived list" not in (statuses.get("values") or []),
+        isinstance(offered, (list, str)) and "an archived list" not in offered,
         f"offered {statuses.get('values')!r}",
     )
     check(
@@ -571,16 +602,16 @@ def self_test() -> int:
     check(
         "a board that could not be read leaves its vocabularies unestablished",
         isinstance(vocabulary, dict)
-        and (vocabulary.get("statuses") or {}).get("answer")
+        and config.as_block(vocabulary.get("statuses") or {}).get("answer")
         == port.VOCABULARY_UNESTABLISHED
-        and (vocabulary.get("labels") or {}).get("answer")
+        and config.as_block(vocabulary.get("labels") or {}).get("answer")
         == port.VOCABULARY_UNESTABLISHED,
         f"answered {vocabulary!r}",
     )
     check(
         "while the one that does not depend on the board still answers",
         isinstance(vocabulary, dict)
-        and (vocabulary.get("types") or {}).get("answer") == port.VOCABULARY_NONE,
+        and config.as_block(vocabulary.get("types") or {}).get("answer") == port.VOCABULARY_NONE,
         f"answered {vocabulary!r}",
     )
     _boards.clear()
@@ -609,6 +640,8 @@ def self_test() -> int:
     # scratch file left in `adapters/` killed every assertion after this line
     # and the run reported no failures at all, which is the one shape every
     # check in this repository is written against.
+    discovered: port.Adapter | None
+    unresolved: str | None
     try:
         discovered, unresolved = port.Port(configuration).adapter, None
     except ConfigError as error:
@@ -689,7 +722,7 @@ def self_test() -> int:
         number(link_only) == 8,
         f"read {number(link_only)!r}",
     )
-    reported = refused(lambda: item_number({"id": "card-1"}))
+    reported: str | Block | None = refused(lambda: item_number({"id": "card-1"}))
     check(
         "a card carrying neither is refused, naming the operation",
         reported == "tracker.operations.item_number",
@@ -715,7 +748,7 @@ def self_test() -> int:
     # excluded reached the lookup -- the same failure, made reachable by the
     # guard added to prevent it. ⚠️ The bool is here because it is an `int`.
     shapes = {
-        label: refused(lambda handed=handed: item_number(handed))
+        label: refused(lambda: item_number(handed))
         for label, handed in (
             ("a bool", True),
             ("a float", 3.0),
@@ -781,7 +814,7 @@ def self_test() -> int:
     )
     check(
         "a label the card carries is resolved to its name from the board's own answer",
-        [label.get("name") for label in (got(item, "labels") or [])] == ["beta"],
+        [label.get("name") for label in config.as_blocks(got(item, "labels") or [])] == ["beta"],
         f"read {item['labels']!r}",
     )
     stale = host({"cards": [_card(1, "a first card", labels=["label-gone"])]})
@@ -789,7 +822,7 @@ def self_test() -> int:
     check(
         "a label id the board's list does not carry is kept and named unresolved",
         (got(item, "labels") or []) == [{"id": "label-beta", "name": "beta", "color": "blue"}]
-        or (got(item, "labels") or [])[0].get("unresolved") is True,
+        or config.as_blocks(got(item, "labels") or [])[0].get("unresolved") is True,
         f"read {item['labels']!r}",
     )
     twice = host()
@@ -844,7 +877,7 @@ def self_test() -> int:
     # them out was this module's own first draft: they are what resolves an
     # assignee's name, so a short answer reads as *assigned to nobody by that
     # name* rather than as a list the host cut.
-    for what, answers in (
+    ceilings: list[tuple[str, dict[str, Answer]]] = [
         ("lists", {"lists": [
             {"id": f"list-{n}", "name": f"list {n}", "closed": False, "pos": n}
             for n in range(COLLECTION_CEILING)
@@ -857,7 +890,8 @@ def self_test() -> int:
             {"id": f"member-{n}", "username": f"who{n}", "fullName": f"Who {n}"}
             for n in range(COLLECTION_CEILING)
         ]}),
-    ):
+    ]
+    for what, answers in ceilings:
         filled = host(answers)
         reported = with_host(filled, lambda: unavailable(lambda: read_item(1)))
         check(
@@ -913,7 +947,7 @@ def self_test() -> int:
         ("text that is no number", "not-a-number"),
     ):
         guarded = host()
-        reported = with_host(guarded, lambda handed=handed: refused(lambda: read_item(handed)))
+        reported = with_host(guarded, lambda: refused(lambda: read_item(handed)))
         check(
             f"{label} is refused as a card number, before the board is read",
             reported == "tracker.operations.read_item" and guarded.calls == [],
@@ -921,7 +955,7 @@ def self_test() -> int:
         )
     # ⚠️ And the shapes a number does arrive in are still read, the port passing
     # every value from an invocation as text.
-    accepted = [got(with_host(host(), lambda handed=handed: read_item(handed)), "number")
+    accepted = [got(with_host(host(), lambda: read_item(handed)), "number")
                 for handed in (1, "1", "  1  ")]
     check(
         "while an integer, a string of digits and a padded one are read",
@@ -974,7 +1008,7 @@ def self_test() -> int:
     check(
         "a card created with three labels comes back carrying three labels",
         isinstance(created, dict)
-        and sorted(label["name"] for label in (got(created, "labels") or [])) == ["alpha", "beta", "gamma"],
+        and sorted(str(label["name"]) for label in config.as_blocks(got(created, "labels") or [])) == ["alpha", "beta", "gamma"],
         f"read {created!r}",
     )
     check(
@@ -1015,9 +1049,10 @@ def self_test() -> int:
         f"called {short_lived.calls}",
     )
     no_initial = _example_configuration()
-    no_initial.data["statuses"] = [
-        status for status in no_initial.data["statuses"] if status.get("role") != "initial"
+    kept: list[Value] = [
+        status for status in config.as_blocks(no_initial.data["statuses"]) if status.get("role") != "initial"
     ]
+    no_initial.data["statuses"] = kept
     bind(no_initial)
     stateless = host()
     reported = with_host(stateless, lambda: refused(lambda: create_item("a title", "a body")))
@@ -1118,7 +1153,7 @@ def self_test() -> int:
         f"sent {ok_flag.params_for('update')!r}",
     )
     for field, owner in OWNED_ELSEWHERE.items():
-        reported = with_host(host(), lambda field=field: refused(lambda: set_field(1, field, "x")))
+        reported = with_host(host(), lambda: refused(lambda: set_field(1, field, "x")))
         check(
             f"`{field}` is refused for a write, naming what owns it",
             reported == f"tracker.fields.{field}",
@@ -1137,17 +1172,17 @@ def self_test() -> int:
     )
 
     # --- `read_comments` -----------------------------------------------------
-    def _said(identifier, **other) -> dict:
+    def _said(identifier: str, **other: Value) -> Block:
         return {
             "id": identifier, "date": f"2026-10-01T00:00:0{identifier}.000Z",
             "memberCreator": {"username": "a-writer"},
             "data": {"text": f"note {identifier}"}, **other,
         }
 
-    def _in_pages(of):
+    def _in_pages(of: list[Block]) -> Callable[[str, Params], Reply]:
         """The host's own order and cursor: newest first, strictly before an id."""
-        def answer(_path, params):
-            ids = [one["id"] for one in of]
+        def answer(_path: str, params: Params) -> Reply:
+            ids: list[object] = [one["id"] for one in of]
             start = ids.index(params["before"]) + 1 if params.get("before") else 0
             return 200, json.dumps(of[start:start + 2])
         return answer
@@ -1162,7 +1197,7 @@ def self_test() -> int:
     check(
         "every page of the comments is read, oldest first, with writer and time",
         [(c["id"], c["author"], c["created"], c["edited"], c["body"])
-         for c in answered.get("comments") or []] == [
+         for c in config.as_blocks(answered.get("comments") or [])] == [
             ("1", "a-writer", "2026-10-01T00:00:01.000Z", None, "note 1"),
             ("2", "a-writer", "2026-10-01T00:00:02.000Z", "2026-10-09T00:00:00.000Z", "note 2"),
             ("3", None, "2026-10-01T00:00:03.000Z", None, "note 3"),
@@ -1174,15 +1209,17 @@ def self_test() -> int:
         {p.get("filter") for p in conversing.params_for("conversation")}
         == {"commentCard,copyCommentCard"},
     )
-    for label, planted in (
+    one_page: list[Block] = [_said("1")]
+    planted_routes: list[tuple[str, Callable[[str, Params], Reply]]] = [
         ("an answer that is not a list", lambda *_: (200, '{"a": 1}')),
         ("an entry that is not a comment", lambda *_: (200, '["x"]')),
-        ("a cursor that repeats a page", lambda *_: (200, json.dumps([_said("1")]))),
+        ("a cursor that repeats a page", lambda *_: (200, json.dumps(one_page))),
         ("a comment with no text", _in_pages([_said("1", data={})])),
         ("a comment with no time", _in_pages([_said("1", date=None)])),
-    ):
+    ]
+    for label, planted_route in planted_routes:
         reported = with_host(
-            host({"conversation": planted}),
+            host({"conversation": planted_route}),
             lambda: unavailable(lambda: under_test.read_comments(1)),
         )
         check(f"{label} is a failed read and never a shorter list",
@@ -1218,8 +1255,8 @@ def self_test() -> int:
     listed = with_host(host(), lambda: checklist_read(1))
     read_items = [
         (item["name"], item["checked"])
-        for checklist in (got(listed, "checklists") or [])
-        for item in checklist["items"]
+        for checklist in config.as_blocks(got(listed, "checklists") or [])
+        for item in config.as_blocks(checklist["items"])
     ]
     check(
         "the check items come back with which of them are ticked",
@@ -1324,25 +1361,25 @@ def self_test() -> int:
     check(
         "every term is a substring of the title, in any order and whatever the case",
         [entry["number"] for entry in entries(terms)] == [1],
-        f"matched {[entry['number'] for entry in terms['items']]}",
+        f"matched {[entry['number'] for entry in config.as_blocks(terms['items'])]}",
     )
     by_list = with_host(host(), lambda: search_items(fields={"status": second}))
     check(
         "a field's value with no terms at all is a query of its own",
         [entry["number"] for entry in entries(by_list)] == [2],
-        f"matched {[entry['number'] for entry in by_list['items']]}",
+        f"matched {[entry['number'] for entry in config.as_blocks(by_list['items'])]}",
     )
     by_label = with_host(host(), lambda: search_items(labels=["beta"]))
     check(
         "and a label is matched by the name the board gives it",
         [entry["number"] for entry in entries(by_label)] == [1],
-        f"matched {[entry['number'] for entry in by_label['items']]}",
+        f"matched {[entry['number'] for entry in config.as_blocks(by_label['items'])]}",
     )
     empty = with_host(host(), lambda: search_items(labels=["gamma"]))
     check(
         "a label nothing carries answers empty, which is what makes the matching bite",
         entries(empty) == [] and got(empty, "scanned") == 3,
-        f"matched {len(empty['items'])} of {empty['scanned']}",
+        f"matched {len(config.as_list(empty['items']))} of {empty['scanned']}",
     )
     reported = with_host(host(), lambda: refused(lambda: search_items(labels=["no such label"])))
     check(
@@ -1362,7 +1399,7 @@ def self_test() -> int:
     #
     # ⛔ A term the title lacks and the description carries: found only where the
     # body is searched, and the descriptions read only then.
-    def description_reads(asked) -> list:
+    def description_reads(asked: _Host) -> list[Params]:
         return [params for name, params in asked.sent
                 if name == "cards" and "desc" in str(params.get("fields"))]
 
@@ -1375,7 +1412,7 @@ def self_test() -> int:
         f"answered {answered!r}",
     )
     covering = _example_configuration()
-    covering.data["tracker"]["search"] = {"texts": ["title", "body"], "fields": ["Area"]}
+    config.as_block(covering.data["tracker"])["search"] = {"texts": ["title", "body"], "fields": ["Area"]}
     bind(covering)
     asked = host()
     answered = with_host(asked, lambda: search_items(terms="what card 2"))
@@ -1399,7 +1436,7 @@ def self_test() -> int:
     check(
         "the bound is about the matches and is exact, the board having been read whole",
         got(answered, "at_limit") is True and len(entries(answered)) == 2 and got(answered, "scanned") == 5,
-        f"answered {answered['at_limit']!r} with {len(answered['items'])} of {answered['scanned']}",
+        f"answered {answered['at_limit']!r} with {len(config.as_list(answered['items']))} of {answered['scanned']}",
     )
     # ⛔ A field that was not read is **absent from the answer**, not `None`. The
     # index is read without descriptions -- one body per card for every card on
@@ -1437,7 +1474,7 @@ def self_test() -> int:
     # name added to the list with nothing reading it reddens here instead of
     # answering every query with the cards that do not match.
     found = entries(with_host(host(), lambda: search_items()))
-    one = found[0] if found else {}
+    one: Block = found[0] if found else {}
     check(
         "every field this module says it answers a query on is one the matcher reads",
         all(matches(one, [], [], {name: one.get(name)}) for name in QUERYABLE),
@@ -1458,7 +1495,7 @@ def self_test() -> int:
         ("some/board", "an id carrying a separator"),
     ):
         elsewhere = _example_configuration()
-        elsewhere.data["tracker"]["board"] = value
+        config.as_block(elsewhere.data["tracker"])["board"] = value
         bind(elsewhere)
         addressed = host()
         reported = with_host(addressed, lambda: refused(lambda: read_item(1)))
@@ -1471,7 +1508,7 @@ def self_test() -> int:
     for value in ("somebody/else", "../members/somebody"):
         addressed = host()
         reported = with_host(
-            addressed, lambda value=value: refused(lambda: assign(1, value))
+            addressed, lambda: refused(lambda: assign(1, value))
         )
         check(
             f"an assignee handle of `{value}` is refused, naming the operation",
@@ -1528,7 +1565,7 @@ def self_test() -> int:
     )
     prefixes = [
         str(value)
-        for value in (configuration.get("work_item.type_branch_prefix") or {}).values()
+        for value in config.as_block(configuration.get("work_item.type_branch_prefix") or {}).values()
     ]
     for name, planted in PLANTS.items():
         check(
@@ -1550,12 +1587,12 @@ def self_test() -> int:
     # ⛔ Each form of a path separately. One plant per class let a grammar that
     # caught two of the three read as holding the class.
     for what, planted in PATH_FORMS:
-        found = [
+        found_paths = [
             finding
             for finding in forbidden(planted, ["file_paths"], prefixes)
             if finding.startswith("`file_paths`")
         ]
-        check(f"the guard reddens on {what}", bool(found), f"found {found!r}")
+        check(f"the guard reddens on {what}", bool(found_paths), f"found {found_paths!r}")
     for text in NOT_PATHS:
         check(
             f"and stays green on `{text.split()[-3] if len(text.split()) > 3 else text}`",
@@ -1583,7 +1620,7 @@ def self_test() -> int:
         ("checklist_write", lambda: checklist_write(1, planted)),
     ):
         guarded = host()
-        reported = with_host(guarded, lambda call=call: refused(call))
+        reported = with_host(guarded, lambda: refused(call))
         check(
             f"`{label}` refuses a barred span, naming the key that bars it",
             reported == "tracker.policy.forbid_on_item" and not guarded.writes(),
@@ -1600,7 +1637,7 @@ def self_test() -> int:
         "checklists": [],
         "cards": [
             _card(1, "a first card", labels=["label-beta"]),
-            _card(2, "a second card", in_list=board_lists[1]["id"]),
+            _card(2, "a second card", in_list=str(board_lists[1]["id"])),
             _card(4, "a filed card", labels=["label-alpha"]),
         ],
     })
@@ -1640,11 +1677,10 @@ def self_test() -> int:
         and route("GET", "/cards/card-1") == "card",
         f"routed {route('PUT', '/cards/card-1/checkItem/item-1')!r}",
     )
+    nowhere = ran(lambda: _Host(configuration)("GET", "/nowhere", {}))
     check(
         "and a call to a route the fake does not name is an error rather than an answer",
-        isinstance(
-            ran(lambda: _Host(configuration)("GET", "/nowhere", {})).get("<raised>"), str
-        ),
+        isinstance(nowhere, dict) and isinstance(nowhere.get("<raised>"), str),
     )
 
     # ⛔ The module and the shell left as they were found. This suite binds a
@@ -1654,11 +1690,13 @@ def self_test() -> int:
     # role's first call, and a credential-shaped value in the environment.
     bind(None)
     _boards.clear()
-    for name, value in was_environment.items():
-        if value is None:
-            os.environ.pop(name, None)
+    for variable, was_value in was_environment.items():
+        if was_value is None:
+            os.environ.pop(variable, None)
         else:
-            os.environ[name] = value
+            os.environ[variable] = was_value
+
+
 
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")

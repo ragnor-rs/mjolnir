@@ -85,6 +85,7 @@ import os
 import re
 import subprocess
 import sys
+from typing import Callable, Protocol
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `adapters.github_projects`, so the contract beside it is not otherwise on
@@ -129,10 +130,16 @@ WRITABLE = (TEXT, NUMBER, DATE, SINGLE_SELECT)
 NOT_FOUND = "(HTTP 404)"
 
 
+class _Bound(Protocol):
+    """What this module reads off a bound configuration: one value by its dotted path."""
+
+    def get(self, path: str, default: config.Value = None) -> config.Value: ...
+
+
 # The configuration the port last handed down, and the only place one comes from.
 # ⛔ Never resolved here and never from the working directory, for § 3's reason:
 # a process serving more than one project must address each one's own board.
-_bound = None
+_bound: _Bound | None = None
 
 # Resolved boards, keyed by the **address** they were resolved from. Keyed rather
 # than process-wide: two projects in one process have two boards, and an earlier
@@ -140,10 +147,10 @@ _bound = None
 # project to the first one's repository. ⚠️ A board resolved here can go stale
 # within a run -- a column added seconds ago is absent from it -- so a name that
 # does not resolve re-reads the board once before refusing.
-_boards: dict[tuple[str, int], dict] = {}
+_boards: dict[tuple[str, int], config.Block] = {}
 
 
-def bind(configuration) -> None:
+def bind(configuration: _Bound | None) -> None:
     """Take the configuration for the operation about to run.
 
     `Port.invoke` calls this before every operation, so it is per call rather
@@ -219,7 +226,7 @@ def _address() -> tuple[str, int]:
 # --- the host, through one named seam ---------------------------------------
 
 
-def _subprocess_gh(args: list[str], parse: bool):
+def _subprocess_gh(args: list[str], parse: bool) -> config.Value:
     """One host call. Every failure comes back as the contract's own exception.
 
     ⛔ `port.HostUnavailable` rather than a class of this module's: the port turns
@@ -255,7 +262,7 @@ def _subprocess_gh(args: list[str], parse: bool):
         ) from None
 
 
-def _subprocess_probe(args: list[str]):
+def _subprocess_probe(args: list[str]) -> tuple[int, str, str]:
     """One host call whose **failure** is the answer, as its three parts.
 
     ⛔ Separate from `_subprocess_gh` because that one turns every non-zero exit
@@ -279,15 +286,15 @@ def _subprocess_probe(args: list[str]):
 # a body -- a path that went straight to the client would reach the live host
 # from a suite that believes it reaches nothing. Rebound for the length of a case
 # and restored, never for a process.
-TRANSPORT = _subprocess_gh
-PROBE = _subprocess_probe
+TRANSPORT: Callable[[list[str], bool], config.Value] = _subprocess_gh
+PROBE: Callable[[list[str]], tuple[int, str, str]] = _subprocess_probe
 
 
 def _gh(args: list[str], *, parse: bool = True):
     return TRANSPORT(args, parse)
 
 
-def _graphql(query: str, **variables):
+def _graphql(query: str, **variables: config.Value) -> config.Value:
     """One GraphQL request, with its variables typed as the host's client wants.
 
     ⚠️ A variable whose value is `None` is **left off** rather than sent empty: an
@@ -335,7 +342,7 @@ def _graphql(query: str, **variables):
 # --- reading a list whole, or refusing it -----------------------------------
 
 
-def _whole(connection: dict, what: str) -> list:
+def _whole(connection: config.Block, what: str) -> list[config.Value]:
     """Every node of a connection this module asks for in one page.
 
     ⛔ A connection that claims another page is **refused**, because there is no
@@ -361,7 +368,9 @@ def _whole(connection: dict, what: str) -> list:
     return nodes
 
 
-def _paged(fetch, what: str, first: dict | None = None) -> list:
+def _paged(
+    fetch: Callable[[str | None], config.Block], what: str, first: config.Block | None = None
+) -> list[config.Value]:
     """Every node of a paged connection, following its cursor to the end.
 
     `fetch(cursor)` asks the host for one page and returns the connection, and
@@ -474,7 +483,7 @@ def _board_payload(owner: str, number: int, cursor):
     return board
 
 
-def index_fields(nodes: list) -> dict[str, dict]:
+def index_fields(nodes: list[config.Value]) -> dict[str, config.Block]:
     """`field name -> the field's own facts`, as the host stated them.
 
     ⛔ Every id in the answer is the host's. Nothing here composes one, and the
@@ -521,7 +530,7 @@ def _resolve_board(owner: str, number: int) -> dict:
     }
 
 
-def _board(*, again: bool = False) -> dict:
+def _board(*, again: bool = False) -> config.Block:
     """The configured board, resolved once per address.
 
     `again=True` re-reads it, which is the one answer to a name that does not
@@ -552,7 +561,7 @@ def _field(name: str, *, key: str) -> dict:
     return board["fields"][name]
 
 
-def _status_field() -> dict:
+def _status_field() -> config.Block:
     """The field a status lives in, named by the configuration.
 
     ⛔ Not defaulted. § 3 states `status_field` is deliberately not required --
@@ -600,7 +609,7 @@ def _option_id(field: dict, word: str, *, key: str) -> str:
     )
 
 
-def _as_number(value, *, key: str) -> float:
+def _as_number(value: config.Value, *, key: str) -> float:
     """A value a number column can hold, or a refusal naming the column.
 
     ⛔ Both refusals are stated here rather than at the write: the value is
@@ -633,7 +642,7 @@ def _as_number(value, *, key: str) -> float:
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def _as_date(value, *, key: str) -> str:
+def _as_date(value: config.Value, *, key: str) -> str:
     if not ISO_DATE.match(str(value)):
         raise ConfigError(
             key,
@@ -724,7 +733,7 @@ VALUE_KEYS = {
 }
 
 
-def values_by_field(nodes: list) -> dict[str, object]:
+def values_by_field(nodes: list[config.Value]) -> config.Block:
     """`field name -> the value on this card`, every field from one read.
 
     ⛔ This is the answer to the host's refusal of two by-name field reads in one
@@ -765,7 +774,7 @@ def _card(item: dict, number: int) -> dict | None:
     return None
 
 
-def read_item(number: int) -> dict:
+def read_item(number: int | str) -> config.Block:
     """The item's own facts and its card's, in one call.
 
     ⛔ **Guarded against a pull request number**, by the host's own typename
@@ -865,7 +874,7 @@ def read_item(number: int) -> dict:
     return item
 
 
-def item_number(item: dict | int | str, *, operation: str = "item_number") -> int:
+def item_number(item: object, *, operation: str = "item_number") -> int:
     """The identifier the branch name and the pull request carry.
 
     ⚠️ Makes **no host call**, so the pull-request guard does not apply: an `int`
@@ -992,11 +1001,11 @@ def card_entry(node: dict, status_field: str | None) -> dict:
 
 
 def matches(
-    entry: dict,
+    entry: config.Block,
     words: list[str],
     labels: list[str],
-    fields: dict,
-    texts: list[str] | tuple = ("title",),
+    fields: config.Block,
+    texts: list[str] | tuple[str, ...] = ("title",),
 ) -> bool:
     """Whether one card answers the query.
 
@@ -1030,9 +1039,9 @@ def search_items(
     terms: str | None = None,
     *,
     labels: list[str] | None = None,
-    fields: dict | None = None,
+    fields: config.Block | None = None,
     limit: int = 100,
-) -> dict:
+) -> config.Block:
     """The cards a query matches, across every state the board holds.
 
     **Terms, or a field's value with no terms at all, or both** -- which on this
@@ -1250,7 +1259,7 @@ def _write_value(card: str, field: dict, value) -> None:
 
 def create_item(
     title: str, body: str, labels: list[str] | None = None, *, type: str | None = None
-) -> dict:
+) -> config.Block:
     """A new item: the issue, then its card on the board.
 
     ⚠️ **Two writes, and the first one is what makes the item exist.** A card that
@@ -1298,7 +1307,7 @@ def _require_card(item: dict) -> str:
     return item["card"]["id"]
 
 
-def set_state(number: int, *, status: str) -> dict:
+def set_state(number: int | str, *, status: str) -> config.Block:
     """Move the card to a column, by name.
 
     ⚠️ `status` is the **status word the port resolved from the role it was asked
@@ -1322,7 +1331,7 @@ def set_state(number: int, *, status: str) -> dict:
     return read_item(number)
 
 
-def set_field(number: int, field: str, value) -> dict:
+def set_field(number: int | str, field: str, value: config.Value) -> config.Block:
     """A value written onto the card, where a facet states the column.
 
     The operation § 4.3's estimate and § 4.5's date reach a board through. ⛔ The
@@ -1363,7 +1372,7 @@ def set_field(number: int, field: str, value) -> dict:
     return read_item(number)
 
 
-def comment(number: int, body: str) -> dict:
+def comment(number: int | str, body: str) -> config.Block:
     """A note on the item -- a gate result being the measured case.
 
     Read first, so the pull-request guard covers this too: a comment is a write,
@@ -1378,7 +1387,7 @@ def comment(number: int, body: str) -> dict:
     return {"number": item["number"], "url": item["url"], "commented": True}
 
 
-def read_comments(number: int) -> dict:
+def read_comments(number: int | str) -> config.Block:
     """The item's comments, every page of them, each with its writer and time.
 
     Read through `read_item` first: the path is the issues one and answers for a
@@ -1395,7 +1404,7 @@ def read_comments(number: int) -> dict:
     }
 
 
-def set_labels(number: int, labels: list[str]) -> dict:
+def set_labels(number: int | str, labels: list[str]) -> config.Block:
     """Every label in one call, so there is no partial set to report.
 
     ⛔ **Set, not add**, and both verbs in one call: the host's are `--add-label`
@@ -1417,7 +1426,7 @@ def set_labels(number: int, labels: list[str]) -> dict:
     return read_item(number)
 
 
-def assign(number: int, who: str = "@me") -> dict:
+def assign(number: int | str, who: str = "@me") -> config.Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
@@ -1432,7 +1441,7 @@ def assign(number: int, who: str = "@me") -> dict:
     return read_item(item["number"])
 
 
-def link_dependency(blocked: int, blocked_by: int) -> dict:
+def link_dependency(blocked: int | str, blocked_by: int | str) -> config.Block:
     """One item recorded as blocked by another, as a relation.
 
     The board holds no relation of its own: a dependency here is a fact about the
@@ -1472,7 +1481,7 @@ def link_dependency(blocked: int, blocked_by: int) -> dict:
     }
 
 
-def read_blockers(number: int) -> dict:
+def read_blockers(number: object) -> config.Block:
     """The items this one is recorded as blocked by, each with its own state.
 
     The read half of `link_dependency`, on the same endpoint and the same object:
@@ -1507,7 +1516,7 @@ def read_blockers(number: int) -> dict:
     }
 
 
-def link_for_close(number: int) -> str:
+def link_for_close(number: int | str) -> str:
     """The reference that closes the item when the branch lands.
 
     Declarative: the text goes in the pull request body and the host does the rest
@@ -1542,7 +1551,7 @@ query ClosedBy($owner:String!, $name:String!, $number:Int!) {
 """
 
 
-def advance_on_merge(number: int) -> dict:
+def advance_on_merge(number: int | str) -> config.Block:
     """What the host's and the board's own automation did off the merge.
 
     A confirmation and not an assertion. Two automations can move an item here and
@@ -1654,7 +1663,7 @@ def read_closing_change(number: int) -> dict:
     }
 
 
-def read_closing_list(change: int, *landing: str) -> dict:
+def read_closing_list(change: int | str, *landing: str) -> config.Block:
     """What merging one change closes, read before it is merged.
 
     ⚠️ **Keyed on the change and not on an item**, so the guard that refuses a
@@ -1786,7 +1795,7 @@ def _repository_milestones() -> list:
     )
 
 
-def open_groupings(*, grouping: dict) -> dict:
+def open_groupings(*, grouping: config.Block) -> config.Block:
     """The open milestones of the board's repository, by due date (§ 3).
 
     ⛔ **Only for a grouping held in the milestone**, whose order is the host's
@@ -1900,7 +1909,7 @@ def _milestone_items(value: str, grouping: dict) -> dict:
     }
 
 
-def grouping_items(value: str, *, grouping: dict) -> dict:
+def grouping_items(value: str, *, grouping: config.Block) -> config.Block:
     """The items this board holds in one grouping, read whole.
 
     A milestone is the issue's rather than the card's, so it is read off the
@@ -1963,7 +1972,7 @@ def grouping_items(value: str, *, grouping: dict) -> dict:
     }
 
 
-def read_vocabulary() -> dict:
+def read_vocabulary() -> config.Block:
     """What this board states its own words are, before a configuration exists.
 
     ⛔ **The statuses are *unestablished* here, and that is the board's shape

@@ -25,8 +25,10 @@ Usage:
 
 from __future__ import annotations
 
+import functools
 import os
 import sys
+from collections.abc import Callable, Sized
 
 _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
@@ -93,18 +95,20 @@ class _Host:
 
     def __init__(
         self,
-        answers: dict | None = None,
+        answers: dict[str, config.Value] | None = None,
         *,
         fail_on: str | None = None,
-        exit_on: dict | None = None,
-    ):
+        exit_on: dict[str, int] | None = None,
+    ) -> None:
         self.answers = answers or {}
         self.fail_on = fail_on
         # `{what the call contains: the status the client exits with}`.
         self.exit_on = exit_on or {}
         self.calls: list[tuple[str, bool, int]] = []
 
-    def __call__(self, args, *, parse, timeout, tolerate_exit, writes):
+    def __call__(
+        self, args: list[str], *, parse: bool, timeout: int, tolerate_exit: bool, writes: bool
+    ) -> object:
         shown = " ".join(args)
         self.calls.append((shown, writes, timeout))
         if self.fail_on and self.fail_on in shown:
@@ -140,7 +144,19 @@ class _Host:
         return None
 
 
-def _configuration(more: dict | None = None) -> config.Config:
+def _child(node: config.Block, part: str) -> config.Block:
+    """`node.setdefault(part, {})`, narrowed to the mapping every walk below needs.
+
+    ⚠️ A member that is not a mapping raises what the next `setdefault` on it
+    would have raised, so the walk fails where it always did.
+    """
+    child = node.setdefault(part, {})
+    if not isinstance(child, dict):
+        raise AttributeError(f"'{type(child).__name__}' object has no attribute 'setdefault'")
+    return child
+
+
+def _configuration(more: config.Block | None = None) -> config.Config:
     """A whole example, with this kind written onto the port it answers for.
 
     Taken from the examples rather than written here, for the reason the
@@ -159,41 +175,57 @@ def _configuration(more: dict | None = None) -> config.Config:
     spec = port.port_spec(PORT)
     node = loaded.data
     for part in spec.prefix.split("."):
-        node = node.setdefault(part, {})
+        node = _child(node, part)
     node["kind"] = implementation.KIND
     for path, value in (more or {}).items():
         node = loaded.data
         parts = path.split(".")
         for part in parts[:-1]:
-            node = node.setdefault(part, {})
+            node = _child(node, part)
         node[parts[-1]] = value
     return loaded
 
 
-def _port(host: _Host, more: dict | None = None) -> port.Port:
+def _port(host: _Host, more: config.Block | None = None) -> port.Port:
     implementation.TRANSPORT = host
     return port.Port(_configuration(more), port.port_spec(PORT))
 
 
-def _run_record(**over) -> dict:
-    record = {
-        "id": int(A_RUN),
-        "name": A_WORKFLOW,
-        "head_sha": A_COMMIT,
-        "workflow_id": A_WORKFLOW_ID,
-        "created_at": "2026-03-04T10:00:00Z",
-        "conclusion": PASSED,
-        "run_attempt": 1,
+def _run_record(
+    *,
+    id: int | None = int(A_RUN),  # noqa: A002 -- the host's own member name
+    name: str = A_WORKFLOW,
+    head_sha: str = A_COMMIT,
+    workflow_id: int = A_WORKFLOW_ID,
+    created_at: str = "2026-03-04T10:00:00Z",
+    conclusion: str | None = PASSED,
+    run_attempt: int = 1,
+) -> config.Block:
+    """A run record as the host answers one, each member a keyword of its own.
+
+    ⛔ Keywords rather than `**over`, so an override naming a member the host
+    never states is a type error rather than a fixture that quietly grew a key.
+    """
+    return {
+        "id": id,
+        "name": name,
+        "head_sha": head_sha,
+        "workflow_id": workflow_id,
+        "created_at": created_at,
+        "conclusion": conclusion,
+        "run_attempt": run_attempt,
     }
-    record.update(over)
-    return record
 
 
-def _jobs(*steps: list[dict]) -> dict:
-    return {"jobs": [{"steps": list(each)} for each in steps]}
+def _jobs(*steps: list[config.Block]) -> config.Block:
+    jobs: list[config.Value] = []
+    for each in steps:
+        listed: list[config.Value] = list(each)
+        jobs.append({"steps": listed})
+    return {"jobs": jobs}
 
 
-def _step(conclusion: str | None, status: str | None = None) -> dict:
+def _step(conclusion: str | None, status: str | None = None) -> config.Block:
     return {"conclusion": conclusion, "status": status}
 
 
@@ -204,7 +236,7 @@ def _step(conclusion: str | None, status: str | None = None) -> dict:
 WORKFLOW_RUNS = f"actions/workflows/{A_WORKFLOW_ID}/runs"
 
 
-def _pages(path: str, *bodies: dict) -> dict:
+def _pages(path: str, *bodies: config.Block) -> config.Block:
     """One answer per page of a listing, keyed as the walk asks for each.
 
     ⛔ **Keyed on the page the call carries and never on the path alone.** A
@@ -224,7 +256,7 @@ def _pages(path: str, *bodies: dict) -> dict:
     return {f"{key}{number}": body for number, body in enumerate(bodies, start=1)}
 
 
-def _a_full_page(start: int) -> list[dict]:
+def _a_full_page(start: int) -> list[config.Value]:
     """A page of exactly the host's cap, each entry named and numbered.
 
     ⛔ Distinct ids and names: the listing refuses an entry the host numbered or
@@ -236,28 +268,32 @@ def _a_full_page(start: int) -> list[dict]:
     ]
 
 
-def _answers(**over) -> dict:
+def _answers(over: config.Block | None = None) -> dict[str, config.Value]:
     """An answer for each endpoint a read makes, keyed by what identifies it.
 
     ⛔ Ordered longest key first where two overlap: the jobs endpoint's path
     contains the run endpoint's, so a shorter key would answer both and the step
     count would come back from the run record.
     """
-    answers = {
+    answers: dict[str, config.Value] = {
         f"actions/runs/{A_RUN}/jobs": _jobs([_step(PASSED)]),
         f"actions/runs/{A_RUN}": _run_record(),
         f"actions/runs?head_sha={A_COMMIT}": {"workflow_runs": [_run_record()]},
         WORKFLOW_RUNS: {"workflow_runs": [_run_record()]},
     }
-    answers.update(over)
-    return dict(sorted(answers.items(), key=lambda pair: -len(pair[0])))
+    answers.update(over or {})
+    return dict(sorted(answers.items(), key=_longest_first))
+
+
+def _longest_first(pair: tuple[str, config.Value]) -> int:
+    return -len(pair[0])
 
 
 # A runner block stating a supersession group, and one stating none. ⛔ Both are
 # fixtures of their own: the arm for *stated but no group* was unasserted, and the
 # arm for *no block at all* was created by the example rather than by a plant.
-def _runner(**over) -> dict:
-    block = {
+def _runner(**over: config.Value) -> config.Block:
+    block: config.Block = {
         "label": "<a label>",
         "concurrent_jobs": 1,
         "budget_minutes": 30,
@@ -268,6 +304,48 @@ def _runner(**over) -> dict:
     # as: written blank the reader refuses it, so a fixture meaning *no group*
     # would have refused the configuration instead of exercising the arm.
     return {"host.runner": {k: v for k, v in block.items() if v is not None}}
+
+
+def _invoking(on: port.Port, operation: str, *args: object) -> Callable[[], object]:
+    """An invocation not yet made, for a helper that makes it inside its own guard."""
+    return lambda: on.invoke(operation, *args)
+
+
+def _within(item: str, container: object) -> bool:
+    """`item in container`, for an answer's member read as `object`.
+
+    ⚠️ A member that is no container raises the `TypeError` the bare `in` would
+    have, so an arm fails the way it always did.
+    """
+    if isinstance(container, str):
+        return item in container
+    if isinstance(container, (list, tuple, set, frozenset, dict)):
+        members: list[object] = list(container)
+        return item in members
+    raise TypeError(f"argument of type '{type(container).__name__}' is not iterable")
+
+
+def _count(container: object) -> int:
+    """`len(container)`, for an answer's member read as `object`."""
+    if isinstance(container, Sized):
+        return len(container)
+    raise TypeError(f"object of type '{type(container).__name__}' has no len()")
+
+
+def _member(container: object, key: str | int) -> object:
+    """`container[key]`, for an answer's member read as `object`.
+
+    ⚠️ Each refusal is the one the bare subscript would have raised.
+    """
+    if isinstance(container, dict):
+        mapping: dict[object, object] = container
+        return mapping[key]
+    if isinstance(container, list):
+        items: list[object] = container
+        if isinstance(key, int):
+            return items[key]
+        raise TypeError(f"list indices must be integers or slices, not {type(key).__name__}")
+    raise TypeError(f"'{type(container).__name__}' object is not subscriptable")
 
 
 def self_test() -> int:
@@ -281,7 +359,7 @@ def self_test() -> int:
             failures += 1
             print(f"  FAIL  {label}{': ' + detail if detail else ''}")
 
-    def refused(call) -> str | None:
+    def refused(call: Callable[[], object]) -> str | None:
         """The key a call refuses on, or what it did instead.
 
         ⛔ Every exception and not only `ConfigError`: a guard removed while
@@ -296,14 +374,14 @@ def self_test() -> int:
             return f"<raised {type(error).__name__}: {error}>"
         return None
 
-    def message(call) -> str:
+    def message(call: Callable[[], object]) -> str:
         try:
             call()
         except Exception as error:  # noqa: BLE001 -- a message, whatever it was
             return str(error)
         return ""
 
-    def answer(outcome) -> dict:
+    def answer(outcome: port.Outcome) -> dict[str, object]:
         """What an operation answered, as a mapping whatever it did.
 
         ⛔ Every read of a result goes through this. A `.result[...]` on an
@@ -312,8 +390,11 @@ def self_test() -> int:
         reddening a line -- measured, with thirty-odd assertions never reached and
         no count printed. The empty mapping fails a comparison; it does not raise.
         """
-        result = getattr(outcome, "result", None)
-        return result if isinstance(result, dict) else {}
+        result: object = getattr(outcome, "result", None)
+        if isinstance(result, dict):
+            mapping: dict[str, object] = result
+            return mapping
+        return {}
 
     def position(calls: list[str], fragment: str) -> int:
         """Where a call sits in what was asked, or -1 where it was never asked.
@@ -364,13 +445,13 @@ def self_test() -> int:
         for given in (A_BRANCH, A_COMMIT[:7], "", "HEAD"):
             check(
                 f"a listing keyed on {given!r} is refused, naming the operation",
-                refused(lambda value=given: here.invoke("runs_for_ref", value))
+                refused(_invoking(here, "runs_for_ref", given))
                 == f"{operations}.runs_for_ref",
-                f"reported {refused(lambda value=given: here.invoke('runs_for_ref', value))!r}",
+                f"reported {refused(_invoking(here, 'runs_for_ref', given))!r}",
             )
         # An empty listing is an answer: the capability is present, and what it
         # means is the caller's reading.
-        empty = _Host(_answers(**{f"actions/runs?head_sha={A_COMMIT}": {"workflow_runs": []}}))
+        empty = _Host(_answers({f"actions/runs?head_sha={A_COMMIT}": {"workflow_runs": []}}))
         quiet = _port(empty).invoke("runs_for_ref", A_COMMIT)
         check(
             "a commit with no run comes back as an empty list, not a failure",
@@ -381,7 +462,7 @@ def self_test() -> int:
         # The two are one key apart and read identically if they are not held
         # apart: a host that answered something else about this commit would
         # otherwise report precondition 2 unmet.
-        shapeless = _Host(_answers(**{f"actions/runs?head_sha={A_COMMIT}": {"total": 0}}))
+        shapeless = _Host(_answers({f"actions/runs?head_sha={A_COMMIT}": {"total": 0}}))
         broken = _port(shapeless).invoke("runs_for_ref", A_COMMIT)
         check(
             "a listing with no run list in it is a failed call and not an empty answer",
@@ -397,7 +478,7 @@ def self_test() -> int:
         # operation beside it carries both. Measured on this port: a commit the
         # host stated 137 runs for came back as 100, which reports § 2's
         # precondition 2 unmet for a run that exists.
-        paged = _Host(_answers(**_pages(
+        paged = _Host(_answers(_pages(
             f"actions/runs?head_sha={A_COMMIT}",
             {"total_count": 137, "workflow_runs": _a_full_page(9000)},
             {"total_count": 137, "workflow_runs": _a_full_page(9100)[:37]},
@@ -405,8 +486,8 @@ def self_test() -> int:
         whole = _port(paged).invoke("runs_for_ref", A_COMMIT)
         check(
             "a listing longer than one page comes back whole",
-            whole.performed and len(answer(whole).get("runs", [])) == 137,
-            f"got {len(answer(whole).get('runs', []))} of 137",
+            whole.performed and _count(answer(whole).get("runs", [])) == 137,
+            f"got {_count(answer(whole).get('runs', []))} of 137",
         )
         check(
             "and the page after the first one was asked for",
@@ -417,7 +498,7 @@ def self_test() -> int:
         # listing — reported as a failed call, never as the pages that did come
         # back. A cap of its own reported quietly would reinstate the defect
         # above one page count further out.
-        endless = _Host(_answers(**{
+        endless = _Host(_answers({
             f"actions/runs?head_sha={A_COMMIT}": {"workflow_runs": _a_full_page(9000)},
         }))
         forever = _port(endless).invoke("runs_for_ref", A_COMMIT)
@@ -450,7 +531,7 @@ def self_test() -> int:
             PASSED not in str(answer(read)),
             f"read {answer(read)!r}",
         )
-        failed = _port(_Host(_answers(**{
+        failed = _port(_Host(_answers({
             f"actions/runs/{A_RUN}": _run_record(conclusion="failure"),
         }))).invoke("conclusion", A_RUN)
         check(
@@ -461,7 +542,7 @@ def self_test() -> int:
         # ⛔ Zero **executed** steps, with a step list the host did state: skipped
         # steps ran nothing, so this is the never-started reading rather than a
         # count the host withheld.
-        skipped = _port(_Host(_answers(**{
+        skipped = _port(_Host(_answers({
             f"actions/runs/{A_RUN}/jobs": _jobs([_step(SKIPPED), _step(None)]),
             f"actions/runs/{A_RUN}": _run_record(conclusion="cancelled"),
         }))).invoke("conclusion", A_RUN)
@@ -474,17 +555,18 @@ def self_test() -> int:
         # withholding the reading and naming precondition 3. Read as zero, each
         # would report the queue about a run that may have executed everything it
         # has -- the measured defect this arm exists for.
+        no_job_list: config.Block = {"jobs": []}
         for label, jobs in (
-            ("no job list", {"jobs": []}),
+            ("no job list", no_job_list),
             ("a job with no step list", _jobs([])),
         ):
-            withheld = _port(_Host(_answers(**{
+            withheld = _port(_Host(_answers({
                 f"actions/runs/{A_RUN}/jobs": jobs,
             }))).invoke("conclusion", A_RUN)
             check(
                 f"{label} withholds the reading and names precondition 3",
                 answer(withheld)["reading"] is None
-                and "precondition 3" in answer(withheld)["unanswered"],
+                and _within("precondition 3", answer(withheld)["unanswered"]),
                 f"read {answer(withheld)!r}",
             )
             check(
@@ -494,14 +576,14 @@ def self_test() -> int:
             )
 
         # A run the host has not concluded: precondition 4, and no watch unasked.
-        unconcluded = _Host(_answers(**{
+        unconcluded = _Host(_answers({
             f"actions/runs/{A_RUN}": _run_record(conclusion=None),
         }))
         waiting = _port(unconcluded).invoke("conclusion", A_RUN)
         check(
             "an unconcluded run withholds the reading and names precondition 4",
             answer(waiting)["reading"] is None
-            and "precondition 4" in answer(waiting)["unanswered"],
+            and _within("precondition 4", answer(waiting)["unanswered"]),
             f"read {answer(waiting)!r}",
         )
         check(
@@ -512,7 +594,7 @@ def self_test() -> int:
         # ⛔ Asked to wait, the host's own blocking client is what runs -- never a
         # sleep and never a poll (§ 2). ⚠️ And its exit status is not read: the
         # client exits non-zero for a run that failed, which is an answer.
-        watched = _Host(_answers(**{
+        watched = _Host(_answers({
             f"actions/runs/{A_RUN}": _run_record(conclusion="failure"),
         }))
         waited = _port(watched).invoke("conclusion", A_RUN, "yes")
@@ -544,7 +626,7 @@ def self_test() -> int:
         # retiring another, so nothing is looked up. ⛔ Asserted on the **call**
         # and not only on the reading: a lookup made and discarded would be this
         # module asking a question the project already answered.
-        no_group = _Host(_answers(**{
+        no_group = _Host(_answers({
             f"actions/runs/{A_RUN}": _run_record(conclusion="cancelled"),
             f"actions/runs/{A_RUN}/jobs": _jobs([_step(PASSED)]),
         }))
@@ -556,7 +638,7 @@ def self_test() -> int:
         )
         # Stated, a newer run of the same workflow for the same commit is the
         # successor, and the reading sends the reader to it.
-        grouped = {
+        grouped: config.Block = {
             "host.runner": {
                 "label": "<a label>",
                 "concurrent_jobs": 1,
@@ -565,7 +647,7 @@ def self_test() -> int:
             }
         }
         superseded = _port(
-            _Host(_answers(**{
+            _Host(_answers({
                 f"actions/runs/{A_RUN}": _run_record(conclusion="cancelled"),
                 WORKFLOW_RUNS: {"workflow_runs": [
                     _run_record(),
@@ -583,7 +665,7 @@ def self_test() -> int:
         # And an older run is not a successor: the comparison is on when, not on
         # there being another run at all.
         older = _port(
-            _Host(_answers(**{
+            _Host(_answers({
                 f"actions/runs/{A_RUN}": _run_record(conclusion="failure"),
                 WORKFLOW_RUNS: {"workflow_runs": [
                     _run_record(id=6000, created_at="2026-03-04T09:00:00Z"),
@@ -620,10 +702,10 @@ def self_test() -> int:
             answer(whole)["lines"] == 10 and answer(whole)["of"] == 10,
             f"read {answer(whole)!r}",
         )
-        for given in (0, -1, "some"):
+        for lines_given in (0, -1, "some"):
             check(
-                f"a log of {given!r} lines is refused, naming the operation",
-                refused(lambda value=given: here.invoke("log", A_RUN, value))
+                f"a log of {lines_given!r} lines is refused, naming the operation",
+                refused(_invoking(here, "log", A_RUN, lines_given))
                 == f"{operations}.log",
             )
         check(
@@ -636,7 +718,7 @@ def self_test() -> int:
         # ⛔ Asserted as a relation over every read this suite made: § 29 states
         # the property and this is where it can fail. A call that started writing
         # would redden here rather than in whatever it wrote.
-        reading_only = _Host(_answers(**{"run view": printed}))
+        reading_only = _Host(_answers({"run view": printed}))
         only = _port(reading_only)
         only.invoke("runs_for_ref", A_COMMIT)
         only.invoke("conclusion", A_RUN)
@@ -678,14 +760,14 @@ def self_test() -> int:
         check(
             "and the answer names how to find the run rather than inventing its id",
             answer(started)["find_it_with"] == "runs_for_ref"
-            and "run" not in started.result,
+            and not _within("run", started.result),
             f"answered {answer(started)!r}",
         )
 
         # ⛔ Every refusal below happens **before** the write. A rail that refused
         # after dispatching would be a rail that reported a refusal and started a
         # run, which is the one outcome worse than no rail at all.
-        for label, call in (
+        dispatches: tuple[tuple[str, Callable[[_Host], tuple[str, ...]]], ...] = (
             ("no go at all", lambda h: (A_WORKFLOW, A_BRANCH, "")),
             ("a go naming another ref", lambda h: (
                 A_WORKFLOW, A_BRANCH, f"approved: {A_WORKFLOW} against release/last-week"
@@ -725,10 +807,11 @@ def self_test() -> int:
                 A_WORKFLOW, A_BRANCH, f"approved: {A_WORKFLOW} against {A_BRANCH}", "production"
             )),
             ("no workflow at all", lambda h: ("", A_BRANCH, "approved")),
-        ):
+        )
+        for label, call in dispatches:
             attempted = _Host({"workflow run": ""})
             at = _port(attempted)
-            reported = refused(lambda p=at, h=attempted: p.invoke("dispatch", *call(h)))
+            reported = refused(_invoking(at, "dispatch", *call(attempted)))
             check(
                 f"a dispatch with {label} is refused, naming the operation",
                 reported == f"{operations}.dispatch",
@@ -832,7 +915,7 @@ def self_test() -> int:
         # envelope was guarded and its members were not. A traceback is the one
         # thing this package may not hand a role, and `Port.invoke` converts only
         # `HostUnavailable`.
-        for label, operation, args, answers in (
+        bodies: tuple[tuple[str, str, tuple[str, ...], config.Block], ...] = (
             ("a run record that is not an object", "conclusion", (A_RUN,),
              {f"actions/runs/{A_RUN}": ["not", "an", "object"]}),
             ("a run listing that is not an object", "runs_for_ref", (A_COMMIT,),
@@ -847,12 +930,13 @@ def self_test() -> int:
              {f"actions/runs/{A_RUN}/jobs": {"jobs": ["queued"]}}),
             ("a step list that is not a list", "conclusion", (A_RUN,),
              {f"actions/runs/{A_RUN}/jobs": {"jobs": [{"steps": "none"}]}}),
-        ):
-            shapeless = _port(_Host(_answers(**answers))).invoke(operation, *args)
+        )
+        for label, operation, args, answers in bodies:
+            unwalked = _port(_Host(_answers(answers))).invoke(operation, *args)
             check(
                 f"{label} is a failed call rather than a traceback",
-                not shapeless.performed and shapeless.failed,
-                f"got {str(shapeless)!r}",
+                not unwalked.performed and unwalked.failed,
+                f"got {str(unwalked)!r}",
             )
 
         # --- the watch's own two decisions -----------------------------------
@@ -861,7 +945,7 @@ def self_test() -> int:
         # is what makes them assertable at all: with the status dropped, forcing
         # `tolerate_exit` to `False` everywhere left this suite green.
         exiting = _Host(
-            _answers(**{f"actions/runs/{A_RUN}": _run_record(conclusion=FAILED)}),
+            _answers({f"actions/runs/{A_RUN}": _run_record(conclusion=FAILED)}),
             exit_on={"run watch": 1},
         )
         tolerated = _port(exiting).invoke("conclusion", A_RUN, "yes")
@@ -882,7 +966,7 @@ def self_test() -> int:
         # **failed call**: the watch did not follow the run to its end. Reported
         # as precondition 4 it told the caller to ask for the wait they just
         # asked for, which is a loop for a role and nonsense for a person.
-        unfollowed = _port(_Host(_answers(**{
+        unfollowed = _port(_Host(_answers({
             f"actions/runs/{A_RUN}": _run_record(conclusion=None),
         }))).invoke("conclusion", A_RUN, "yes")
         check(
@@ -901,7 +985,7 @@ def self_test() -> int:
         # ⛔ A step that **started** counts. Reading the conclusion alone counted
         # a run cut off mid-step as having executed nothing, which is the
         # never-started reading about a run that reached a runner and ran.
-        running = _port(_Host(_answers(**{
+        running = _port(_Host(_answers({
             f"actions/runs/{A_RUN}/jobs": _jobs([_step(None, RUNNING), _step(None, QUEUED)]),
             f"actions/runs/{A_RUN}": _run_record(conclusion=CANCELLED),
         }))).invoke("conclusion", A_RUN)
@@ -913,7 +997,7 @@ def self_test() -> int:
         )
         # And a step still queued does not, which is what keeps the arm above
         # from counting everything.
-        queued = _port(_Host(_answers(**{
+        queued = _port(_Host(_answers({
             f"actions/runs/{A_RUN}/jobs": _jobs([_step(None, QUEUED)]),
             f"actions/runs/{A_RUN}": _run_record(conclusion=CANCELLED),
         }))).invoke("conclusion", A_RUN)
@@ -930,11 +1014,11 @@ def self_test() -> int:
         # the one direction `_steps` keeps `None` to avoid. ⚠️ And it is the
         # reachable half: a matrix expands to a job per combination, so one
         # workflow passes the cap without the repository being large.
-        across = _port(_Host(_answers(**_pages(
+        across = _port(_Host(_answers({**_pages(
             f"actions/runs/{A_RUN}/jobs",
             _jobs(*([_step(PASSED)] for _ in range(implementation.PAGE))),
             _jobs(*([_step(PASSED)] for _ in range(50))),
-        ), **{f"actions/runs/{A_RUN}": _run_record()}))).invoke("conclusion", A_RUN)
+        ), f"actions/runs/{A_RUN}": _run_record()}))).invoke("conclusion", A_RUN)
         check(
             "the step count is over every job and not over the first page of them",
             answer(across)["steps"] == implementation.PAGE + 50,
@@ -948,7 +1032,7 @@ def self_test() -> int:
         # reads as `failed`, the one of § 2's four that is about the change, so a
         # reviewer spends a fix cycle on a run a successor already retired.
         same_second = _port(
-            _Host(_answers(**{
+            _Host(_answers({
                 f"actions/runs/{A_RUN}": _run_record(conclusion=CANCELLED),
                 WORKFLOW_RUNS: {"workflow_runs": [
                     _run_record(),
@@ -967,7 +1051,7 @@ def self_test() -> int:
         # named: composing one anyway sent a reader to a run called `None`, whose
         # string is truthy and passes the blank-successor refusal one module over.
         unnumbered = _port(
-            _Host(_answers(**{
+            _Host(_answers({
                 f"actions/runs/{A_RUN}": _run_record(conclusion=FAILED),
                 WORKFLOW_RUNS: {"workflow_runs": [
                     _run_record(id=None, created_at="2026-03-04T11:00:00Z"),
@@ -987,7 +1071,7 @@ def self_test() -> int:
         # run a newer one already replaced, and a workflow re-run often enough for
         # one commit is exactly the case a supersession group is configured for.
         later_page = _port(
-            _Host(_answers(**_pages(
+            _Host(_answers({**_pages(
                 f"actions/workflows/{A_WORKFLOW_ID}/runs?head_sha={A_COMMIT}",
                 {"workflow_runs": [
                     _run_record(id=6000 + n, created_at="2026-03-04T09:00:00Z")
@@ -996,7 +1080,7 @@ def self_test() -> int:
                 {"workflow_runs": [
                     _run_record(id=int(A_SUCCESSOR), created_at="2026-03-04T11:00:00Z"),
                 ]},
-            ), **{
+            ),
                 f"actions/runs/{A_RUN}": _run_record(conclusion=FAILED),
             })),
             _runner(),
@@ -1010,7 +1094,7 @@ def self_test() -> int:
         # ⛔ A runner block stating no group looks nothing up either, which is the
         # arm between *no block* and *a group*: § 2 makes the omission of
         # `supersedes` the statement that no run of this project's retires another.
-        ungrouped = _Host(_answers(**{
+        ungrouped = _Host(_answers({
             f"actions/runs/{A_RUN}": _run_record(conclusion=CANCELLED),
         }))
         _port(ungrouped, _runner(supersedes=None)).invoke("conclusion", A_RUN)
@@ -1026,15 +1110,16 @@ def self_test() -> int:
         # the command: a `run rerun` and an `api --method DELETE` added to a read
         # were recorded as reads, and the assertion stayed green. Both directions
         # of the disagreement are refused now.
-        for label, args, declared in (
+        declarations: tuple[tuple[str, list[str], bool], ...] = (
             ("a writing call declared as a read", ["run", "rerun", A_RUN], False),
             ("a destructive endpoint declared as a read",
              ["api", "--method", "DELETE", f"repos/o/r/actions/runs/{A_RUN}"], False),
             ("a read declared as a write", ["api", f"repos/o/r/actions/runs/{A_RUN}"], True),
-        ):
+        )
+        for label, call_args, declared in declarations:
             _port(_Host(_answers()))
             reported = refused(
-                lambda a=args, d=declared: implementation._host(a, writes=d, parse=False)
+                functools.partial(implementation._host, call_args, writes=declared, parse=False)
             )
             check(
                 f"{label} is refused, naming the operation list",
@@ -1045,8 +1130,10 @@ def self_test() -> int:
         # refusal above is not simply refusing everything.
         check(
             "the dispatch's own call reads as a write off the command itself",
-            implementation._writes(["workflow", "run", A_WORKFLOW])
-            and not implementation._writes(["api", "repos/o/r/actions/runs"]),
+            bool(
+                implementation._writes(["workflow", "run", A_WORKFLOW])
+                and not implementation._writes(["api", "repos/o/r/actions/runs"])
+            ),
         )
         # ⛔ And the one call this derivation cannot place is refused rather than
         # assumed harmless: a mutation and a query reach the query interface the
@@ -1080,7 +1167,7 @@ def self_test() -> int:
         listing = answer(_port(_Host(_answers())).invoke("runs_for_ref", A_COMMIT))
         check(
             "a run's identifier comes back as text, as every other answer carries it",
-            listing["runs"] and isinstance(listing["runs"][0]["run"], str),
+            bool(listing["runs"] and isinstance(_member(_member(listing["runs"], 0), "run"), str)),
             f"listed {listing!r}",
         )
     finally:

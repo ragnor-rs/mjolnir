@@ -37,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Callable, Optional
 
 _SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS not in sys.path:
@@ -194,7 +195,7 @@ INJECTED = [
 
 # This project's own retired command names, as the configuration carries them --
 # a command and, where it injected one, its body title.
-RETIRED = [
+RETIRED: list[config.Value] = [
     {"command": "deliverables", "title": "Generate Monthly Deliverables Report"},
     {"command": "ship", "title": None},
 ]
@@ -247,7 +248,7 @@ class Suite:
 # --------------------------------------------------------------------------------------------
 
 
-def _yaml(**day_log_keys) -> str:
+def _yaml(**day_log_keys: config.Value) -> str:
     """A whole configuration, taken from the examples with `day_log` rewritten.
 
     ⛔ Taken from the directory rather than named, for the reason the sibling
@@ -261,7 +262,21 @@ def _yaml(**day_log_keys) -> str:
         return handle.read()
 
 
-def _privately(path: str, attribute: str, value, *, written: bool = True) -> object:
+def _descend(node: config.Block, part: str) -> config.Block:
+    """The block under `part`, created where absent, as `setdefault` gives it."""
+    child = node.setdefault(part, {})
+    if not isinstance(child, dict):
+        raise TypeError(f"{part!r} holds {type(child).__name__}, not a block")
+    return child
+
+
+def _privately(
+    path: str,
+    read: Callable[[day_log.Settings], object],
+    value: config.Value,
+    *,
+    written: bool = True,
+) -> object:
     """What this script reads for `path` when § 28's layer is what answers it.
 
     ⛔ The whole consumer path and not the reader alone: the acceptance this
@@ -273,11 +288,11 @@ def _privately(path: str, attribute: str, value, *, written: bool = True) -> obj
     The layer is written into a directory of its own and the configuration is
     resolved against it, the pointer being relative to the skills root (§ 1).
     """
-    parser = config._yaml()  # noqa: SLF001 -- the dependency the reader states
-    document = parser.safe_load(_yaml())
+    # The dependency the reader states, through its own typed parse and dump.
+    document = config.as_block(config._load_yaml(_yaml(), "fixture"))  # noqa: SLF001
     node, parts = document, path.split(".")
     for part in parts[:-1]:
-        node = node.setdefault(part, {})
+        node = _descend(node, part)
     node[parts[-1]] = None
     document["private"] = {
         "carrier": "file",
@@ -287,18 +302,20 @@ def _privately(path: str, attribute: str, value, *, written: bool = True) -> obj
     with tempfile.TemporaryDirectory() as root:
         if written:
             with open(os.path.join(root, "a-private-layer.yaml"), "w", encoding="utf-8") as handle:
-                handle.write(parser.safe_dump({path: value}, allow_unicode=True))
-        configuration = config.load_text(parser.safe_dump(document), root)
-        return getattr(day_log.Settings(configuration), attribute)
+                handle.write(
+                    config._dump_yaml({path: value}, allow_unicode=True)  # noqa: SLF001
+                )
+        configuration = config.load_text(config._dump_yaml(document), root)  # noqa: SLF001
+        return read(day_log.Settings(configuration))
 
 
-def _settings(**overrides) -> day_log.Settings:
+def _settings(**overrides: config.Value) -> day_log.Settings:
     """Settings over a real example, with the keys this assertion is about set."""
     configuration = config.load_text(_yaml(), config.EXAMPLES)
     for path, value in overrides.items():
         node, parts = configuration.data, path.replace("__", ".").split(".")
         for part in parts[:-1]:
-            node = node.setdefault(part, {})
+            node = _descend(node, part)
         node[parts[-1]] = value
     return day_log.Settings(configuration)
 
@@ -311,7 +328,7 @@ def _git(root: str, *arguments: str) -> None:
 
 
 def _record(when: dt.datetime, session: str, text: str | None, kind: str = "user") -> str:
-    record = {
+    record: config.Block = {
         "timestamp": when.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
         "sessionId": session,
         "type": kind,
@@ -400,12 +417,12 @@ class World:
         os.makedirs(path)
         return path
 
-    def settings(self, **overrides) -> day_log.Settings:
+    def settings(self, **overrides: config.Value) -> day_log.Settings:
         configuration = config.load_text(_yaml(), config.EXAMPLES)
         configuration.data["roots"] = {"code": os.path.relpath(self.root, config.EXAMPLES)}
-        node = configuration.data.setdefault("day_log", {})
+        node = _descend(configuration.data, "day_log")
         node["streams"] = ["sessions", "commits"]
-        node.setdefault("evidence", {})["chat"] = {"kind": "none"}
+        _descend(node, "evidence")["chat"] = {"kind": "none"}
         for path, value in overrides.items():
             node[path] = value
         settings = day_log.Settings(configuration)
@@ -740,16 +757,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             )
             marked = world.settings(attribute_to="somebody-else")
             marked.roots = [("code", world.root, None)]
-            rows = day_log.commits(marked, span)
+            commit_rows = day_log.commits(marked, span)
             suite.ok(
                 "the fixture's commit is in the window at all, so the marks mean something",
-                len(rows) == 1,
-                f"{rows}",
+                len(commit_rows) == 1,
+                f"{commit_rows}",
             )
             suite.ok(
                 "a commit by anyone else is marked rather than dropped",
-                bool(rows) and all(not owned for *_h, owned, _s in rows),
-                f"{rows}",
+                bool(commit_rows) and all(not owned for *_h, owned, _s in commit_rows),
+                f"{commit_rows}",
             )
             # ⛔ The green side of the same scope: the configured author must also
             # be *recognised*, or every line carries the mark and the mark says
@@ -945,16 +962,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     # § 28, through the whole consumer path: a project whose evidence values
     # cannot be committed runs this role with every other key in its tracked
     # file, and these are the keys that would otherwise arrive empty.
-    patterns = _privately(
-        "day_log.evidence.chat.patterns", "chat_patterns", ["A Private Group%"]
+    private_patterns = _privately(
+        "day_log.evidence.chat.patterns", _chat_patterns, ["A Private Group%"]
     )
     suite.ok(
         "a chat pattern resolved from a private layer arrives here, not an empty list",
-        patterns == ["A Private Group%"],
-        f"{patterns!r}",
+        private_patterns == ["A Private Group%"],
+        f"{private_patterns!r}",
     )
     attributed = _privately(
-        "day_log.attribute_to", "attribute_to", "a-committer-no-repository-here-names"
+        "day_log.attribute_to", _attribute_to, "a-committer-no-repository-here-names"
     )
     suite.ok(
         "⛔ and so does the person the commits are attributed to",
@@ -965,7 +982,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         "⛔ while a layer that is missing is a stop naming the pointer, not a day measured"
         " from nothing",
         "private.source" in _refusal(lambda: _privately(
-            "day_log.evidence.chat.patterns", "chat_patterns", ["A Private Group%"],
+            "day_log.evidence.chat.patterns", _chat_patterns, ["A Private Group%"],
             written=False)),
     )
 
@@ -1045,7 +1062,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     )
     suite.ok(
         "the session store is the sibling's own derivation, not a second reading here",
-        day_log.store_root() == str(load.harness_dir() / load.SESSIONS_UNDER),
+        day_log.store_root() == str(_harness_dir() / load.SESSIONS_UNDER),
         f"{day_log.store_root()}",
     )
     suite.ok(
@@ -1124,7 +1141,23 @@ def _store_refuses_with_no_home() -> bool:
                 os.environ[name] = value
 
 
-def _refusal(call) -> str:
+def _chat_patterns(settings: day_log.Settings) -> object:
+    return settings.chat_patterns
+
+
+def _attribute_to(settings: day_log.Settings) -> object:
+    return settings.attribute_to
+
+
+def _harness_dir() -> Path:
+    """`load.harness_dir()`, refused as `/` refuses a missing one where it is `None`."""
+    found = load.harness_dir()
+    if found is None:
+        raise TypeError("unsupported operand type(s) for /: 'NoneType' and 'str'")
+    return found
+
+
+def _refusal(call: Callable[[], object]) -> str:
     """The refusal's own text, or `answered` where the call answered.
 
     ⛔ Beside `_refuses` rather than instead of it: that one asks whether a call
@@ -1139,7 +1172,9 @@ def _refusal(call) -> str:
     return "answered"
 
 
-def _refuses(call, error=None) -> bool:
+def _refuses(
+    call: Callable[[], object], error: Optional[type[BaseException]] = None
+) -> bool:
     """Whether a call refuses rather than answering."""
     try:
         call()
@@ -1150,7 +1185,7 @@ def _refuses(call, error=None) -> bool:
     return False
 
 
-def port_names() -> set:
+def port_names() -> set[str]:
     import port as ports
 
     return set(ports.surface_ports())

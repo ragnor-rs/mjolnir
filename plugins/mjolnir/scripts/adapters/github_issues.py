@@ -72,6 +72,7 @@ import os
 import re
 import subprocess
 import sys
+from typing import Callable
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `adapters.github_issues`, so the contract beside it is not otherwise on the
@@ -80,6 +81,7 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
+import config  # noqa: E402
 import port  # noqa: E402
 
 from adapters import _code_host_closing as closing_reading  # noqa: E402
@@ -157,7 +159,7 @@ LABEL_LIMIT = 500
 _bound = None
 
 
-def bind(configuration) -> None:
+def bind(configuration: config.Config | config.Block) -> None:
     """Take the configuration for the operation about to run.
 
     `Port.invoke` calls this before every operation, so it is per call rather
@@ -244,10 +246,10 @@ def _subprocess_gh(args: list[str], parse: bool):
 # they were, and the reason is the suite beside this module: the refusals above
 # are this function's own, and a suite that substitutes `_gh` replaces the thing
 # that raises them. With the seam, they are reachable.
-TRANSPORT = _subprocess_gh
+TRANSPORT: Callable[[list[str], bool], config.Value] = _subprocess_gh
 
 
-def _gh(args: list[str], *, parse: bool = True):
+def _gh(args: list[str], *, parse: bool = True) -> config.Value:
     return TRANSPORT(args, parse)
 
 
@@ -257,7 +259,7 @@ def _gh(args: list[str], *, parse: bool = True):
 # None of them reads a capability: being here *is* the declaration (§ 3).
 
 
-def read_item(number: int) -> dict:
+def read_item(number: int | str) -> config.Block:
     """The item's own facts, in one call.
 
     ⛔ **Guarded against a pull request number.** Issues and pull requests share
@@ -372,9 +374,9 @@ def search_items(
     terms: str | None = None,
     *,
     labels: list[str] | None = None,
-    fields: dict | None = None,
+    fields: config.Block | None = None,
     limit: int = 100,
-) -> dict:
+) -> config.Block:
     """The items a query matches, in both shapes § 3 states, across both states.
 
     **Terms, or a field's value with no terms at all, or both.** Plain issues
@@ -501,7 +503,7 @@ def search_items(
 
 def create_item(
     title: str, body: str, labels: list[str] | None = None, *, type: str | None = None
-) -> dict:
+) -> config.Block:
     """A new item, from the body the filing role wrote.
 
     Labels go on at creation -- one call, unlike the tracker that cannot set them
@@ -528,7 +530,7 @@ def create_item(
     return native_type.hold(read_item(int(tail)), type)
 
 
-def item_number(item: dict | int | str, *, operation: str = "item_number") -> int:
+def item_number(item: object, *, operation: str = "item_number") -> int:
     """The identifier the branch name and the pull request carry.
 
     ⚠️ Makes **no host call**, so the pull-request guard does not apply: an
@@ -565,7 +567,7 @@ def item_number(item: dict | int | str, *, operation: str = "item_number") -> in
     )
 
 
-def set_state(number: int, *, status: str) -> dict:
+def set_state(number: int | str, *, status: str) -> config.Block:
     """Write one of the host's two states.
 
     ⚠️ `status` is the **status word the port resolved from the role it was
@@ -598,7 +600,7 @@ def set_state(number: int, *, status: str) -> dict:
     return read_item(item["number"])
 
 
-def comment(number: int, body: str) -> dict:
+def comment(number: int | str, body: str) -> config.Block:
     """A note on the item -- a gate result being the measured case.
 
     Read first, so the pull-request guard covers this too: a comment is a write,
@@ -613,7 +615,7 @@ def comment(number: int, body: str) -> dict:
     return {"number": item["number"], "url": item["url"], "commented": True}
 
 
-def read_comments(number: int) -> dict:
+def read_comments(number: int | str) -> config.Block:
     """The item's comments, every page of them, each with its writer and time.
 
     Read through `read_item` first: the path is the issues one and answers for a
@@ -630,7 +632,7 @@ def read_comments(number: int) -> dict:
     }
 
 
-def set_labels(number: int, labels: list[str]) -> dict:
+def set_labels(number: int | str, labels: list[str]) -> config.Block:
     """Every label in one call, so there is no partial set to report.
 
     ⛔ **Set, not add.** The host's verbs are `--add-label` and
@@ -655,7 +657,7 @@ def set_labels(number: int, labels: list[str]) -> dict:
     return read_item(item["number"])
 
 
-def assign(number: int, who: str = "@me") -> dict:
+def assign(number: int | str, who: str = "@me") -> config.Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
@@ -677,7 +679,7 @@ def assign(number: int, who: str = "@me") -> dict:
     return read_item(item["number"])
 
 
-def link_dependency(blocked: int, blocked_by: int) -> dict:
+def link_dependency(blocked: int | str, blocked_by: int | str) -> config.Block:
     """One item recorded as blocked by another, as a relation.
 
     Two measured properties, both easy to get backwards:
@@ -719,7 +721,7 @@ def link_dependency(blocked: int, blocked_by: int) -> dict:
     }
 
 
-def read_blockers(number: int) -> dict:
+def read_blockers(number: object) -> config.Block:
     """The items this one is recorded as blocked by, each with its own state.
 
     The read half of `link_dependency`, on the same endpoint and the same object:
@@ -759,7 +761,7 @@ def read_blockers(number: int) -> dict:
     }
 
 
-def link_for_close(number: int) -> str:
+def link_for_close(number: int | str) -> str:
     """The reference that closes the item when the branch lands.
 
     Declarative: the text goes in the pull request body and the host does the
@@ -799,7 +801,7 @@ query($owner:String!, $name:String!, $number:Int!) {
 """
 
 
-def advance_on_merge(number: int) -> dict:
+def advance_on_merge(number: int | str) -> config.Block:
     """Whether the host's own automation moved the item off a merge.
 
     A confirmation and not an assertion: the capability being present means the
@@ -849,7 +851,7 @@ def advance_on_merge(number: int) -> dict:
     }
 
 
-def read_closing_change(number: int) -> dict:
+def read_closing_change(number: int | str) -> config.Block:
     """The change that closed this item, and the commit it landed as.
 
     `link_for_close`'s own read, after the fact: that operation composes the
@@ -928,7 +930,7 @@ def read_closing_change(number: int) -> dict:
     }
 
 
-def read_closing_list(change: int, *landing: str) -> dict:
+def read_closing_list(change: int | str, *landing: str) -> config.Block:
     """What merging one change closes, read before it is merged.
 
     ⚠️ **Keyed on the change and not on an item**, so the guard that refuses a
@@ -948,7 +950,7 @@ def read_closing_list(change: int, *landing: str) -> dict:
     )
 
 
-def create_grouping(value: str, *, grouping: dict) -> dict:
+def create_grouping(value: str, *, grouping: config.Block) -> config.Block:
     """The milestone this grouping names, brought into existence.
 
     ⛔ **Idempotent, by reading before writing**, which is
@@ -1056,7 +1058,7 @@ def _native_milestone(grouping: dict, operation: str) -> None:
         )
 
 
-def grouping_items(value: str, *, grouping: dict) -> dict:
+def grouping_items(value: str, *, grouping: config.Block) -> config.Block:
     """The items this repository holds in one milestone, across both states.
 
     ⛔ **Both states, as `search_items` is**: § 33 reads this set to hold it to a
@@ -1095,7 +1097,7 @@ def grouping_items(value: str, *, grouping: dict) -> dict:
     }
 
 
-def mark_grouping_released(value: str, *, grouping: dict) -> dict:
+def mark_grouping_released(value: str, *, grouping: config.Block) -> config.Block:
     """Close the milestone this grouping names, which is the release's own mark.
 
     ⛔ **Idempotent, by reading before writing**, which is `set_state`'s rule at
@@ -1132,7 +1134,7 @@ def mark_grouping_released(value: str, *, grouping: dict) -> dict:
     }
 
 
-def open_groupings(*, grouping: dict) -> dict:
+def open_groupings(*, grouping: config.Block) -> config.Block:
     """The open milestones, in the order of their due dates (§ 3).
 
     ⛔ The order and the unplaced ones are `_code_host_milestone`'s, shared with
@@ -1164,7 +1166,7 @@ def self_test() -> int:
     return suite.self_test()
 
 
-def read_vocabulary() -> dict:
+def read_vocabulary() -> config.Block:
     """What this tracker states its own words are, before a configuration exists.
 
     ⛔ **Three readings, each answering for itself.** A vocabulary read, one the

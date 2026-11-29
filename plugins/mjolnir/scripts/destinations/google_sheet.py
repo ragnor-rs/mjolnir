@@ -66,6 +66,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from typing import Protocol
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `destinations.google_sheet`, so the contract beside it is not otherwise on
@@ -74,6 +75,7 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
+import config  # noqa: E402
 import port  # noqa: E402
 
 KIND = "google-sheet"
@@ -408,7 +410,22 @@ def _urlopen_request(
 # host's answers, and every one of those is unreachable from a suite that cannot
 # answer as the host. Rebound for the length of a case and restored, never for a
 # process.
-TRANSPORT = _urlopen_request
+class Transport(Protocol):
+    """The seam's shape: what `_urlopen_request` takes and answers."""
+
+    def __call__(
+        self,
+        method: str,
+        path: str,
+        params: config.Block | None = None,
+        body: config.Block | None = None,
+        *,
+        sheet: str = "",
+        auth: str = "",
+    ) -> tuple[int, str]: ...
+
+
+TRANSPORT: Transport = _urlopen_request
 
 
 def _call(method: str, path: str, *, params: dict | None = None, body: dict | None = None):

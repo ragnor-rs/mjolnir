@@ -102,6 +102,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from typing import Callable
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `adapters.trello`, so the contract beside it is not otherwise on the path,
@@ -110,8 +111,9 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
+import config  # noqa: E402
 import port  # noqa: E402
-from adapters._policy import forbidden  # noqa: E402
+from adapters._policy import forbidden as forbidden  # noqa: E402
 from adapters import _comments  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
 from port import ConfigError, HostUnavailable  # noqa: E402
@@ -244,10 +246,10 @@ _bound = None
 # process have two boards. ⚠️ A board resolved here goes stale within a run -- a
 # list added or a card filed seconds ago is absent from it -- so a name or a
 # number that does not resolve re-reads the board once before refusing.
-_boards: dict[str, dict] = {}
+_boards: dict[str, config.Block] = {}
 
 
-def bind(configuration) -> None:
+def bind(configuration: config.Config | None) -> None:
     """Take the configuration for the operation about to run.
 
     `Port.invoke` calls this before every operation, so it is per call rather
@@ -387,7 +389,7 @@ def _urlopen_request(method: str, path: str, params: dict) -> tuple[int, str]:
 # answers, and every one of those is unreachable from a suite that cannot answer
 # as the host. Rebound for the length of a case and restored, never for a
 # process.
-TRANSPORT = _urlopen_request
+TRANSPORT: Callable[[str, str, dict[str, object]], tuple[int, str]] = _urlopen_request
 
 
 def _call(method: str, path: str, *, parse: bool = True, **params):
@@ -767,7 +769,7 @@ def _shaped(card: dict, board: dict, *, checklists: list | None = None) -> dict:
     return shaped
 
 
-def read_item(number: int) -> dict:
+def read_item(number: object) -> config.Block:
     """The item's own facts, and its checklists in a call of its own.
 
     ⚠️ **Two calls, and the second one is deliberate.** This tracker will nest a
@@ -796,7 +798,7 @@ def read_item(number: int) -> dict:
     return _shaped(card, board, checklists=_checklists(index["id"]))
 
 
-def item_number(item: dict | int | str) -> int:
+def item_number(item: object) -> int:
     """The identifier the branch name and the pull request carry.
 
     ⚠️ Makes **no host call**, so an `int` is returned as given.
@@ -872,7 +874,7 @@ def _checklists(card_id: str) -> list[dict]:
     ]
 
 
-def checklist_read(number: int) -> dict:
+def checklist_read(number: int) -> config.Block:
     """The item's check items, and which of them are ticked.
 
     Present here, and ⛔ **this is the first implementation where it is**: both
@@ -907,11 +909,11 @@ SEARCHED_BEFORE = ("title",)
 
 
 def matches(
-    entry: dict,
+    entry: config.Block,
     words: list[str],
     labels: list[str],
-    fields: dict,
-    texts: list[str] | tuple = ("title",),
+    fields: config.Block,
+    texts: list[str] | tuple[str, ...] = ("title",),
 ) -> bool:
     """Whether one card answers the query.
 
@@ -939,9 +941,9 @@ def search_items(
     terms: str | None = None,
     *,
     labels: list[str] | None = None,
-    fields: dict | None = None,
+    fields: config.Block | None = None,
     limit: int = 100,
-) -> dict:
+) -> config.Block:
     """The cards a query matches, across every state the board holds.
 
     **Terms, or a field's value with no terms at all, or both** -- which on this
@@ -1066,7 +1068,7 @@ def _initial_list() -> dict:
     return _list_named(str(statuses[0].get("name")))
 
 
-def create_item(title: str, body: str, labels: list[str] | None = None) -> dict:
+def create_item(title: str, body: str, labels: list[str] | None = None) -> config.Block:
     """A new card, from the body the filing role wrote.
 
     ⚠️ **The labels go on at creation, and that is the reference's answer rather
@@ -1102,7 +1104,7 @@ def create_item(title: str, body: str, labels: list[str] | None = None) -> dict:
     return item
 
 
-def set_state(number: int, *, status: str) -> dict:
+def set_state(number: int, *, status: str) -> config.Block:
     """Move the card to a list, by name.
 
     ⚠️ `status` is the **status word the port resolved from the role it was asked
@@ -1129,7 +1131,7 @@ def set_state(number: int, *, status: str) -> dict:
     return read_item(number)
 
 
-def set_field(number: int, field: str, value) -> dict:
+def set_field(number: int, field: str, value: object) -> config.Block:
     """A value written onto the card, where a facet states the field.
 
     The operation § 4.3's estimate and § 4.5's date reach this tracker through.
@@ -1186,7 +1188,7 @@ def set_field(number: int, field: str, value) -> dict:
     return read_item(number)
 
 
-def comment(number: int, body: str) -> dict:
+def comment(number: int, body: str) -> config.Block:
     """A note on the item -- a gate result being the measured case.
 
     ⚠️ **Present, against the survey's own row for this tracker.** That row
@@ -1202,7 +1204,7 @@ def comment(number: int, body: str) -> dict:
     return {"number": item_number(card), "url": card.get("url"), "commented": True}
 
 
-def read_comments(number: int) -> dict:
+def read_comments(number: int) -> config.Block:
     """The item's comments, every page of them, each with its writer and time.
 
     This tracker holds a comment as an action on the card and answers actions
@@ -1257,7 +1259,7 @@ def read_comments(number: int) -> dict:
     return {"number": item_number(card), "comments": found}
 
 
-def set_labels(number: int, labels: list[str]) -> dict:
+def set_labels(number: int, labels: list[str]) -> config.Block:
     """Every label set in one call, so there is no partial set to report.
 
     ⛔ **Set, not add.** The whole array is written, so a card labelled `b` asked
@@ -1316,7 +1318,7 @@ def set_labels(number: int, labels: list[str]) -> dict:
     return item
 
 
-def assign(number: int, who: str = "@me") -> dict:
+def assign(number: int, who: str = "@me") -> config.Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
@@ -1424,7 +1426,7 @@ def _item_named(checklists: list[dict], name: str, within: str | None) -> tuple[
 
 def checklist_write(
     number: int, item: str, *, checked: bool | None = None, checklist: str | None = None
-) -> dict:
+) -> config.Block:
     """A check item added, or ticked.
 
     Both halves of § 3's row, decided by whether the card already carries an item
@@ -1478,7 +1480,7 @@ def checklist_write(
     }
 
 
-def checklist_item_delete(number: int, item: str, *, checklist: str | None = None) -> dict:
+def checklist_item_delete(number: int, item: str, *, checklist: str | None = None) -> config.Block:
     """A check item removed.
 
     ⚠️ **The one operation here the reference and the survey disagree about.**
@@ -1513,7 +1515,7 @@ def checklist_item_delete(number: int, item: str, *, checklist: str | None = Non
     }
 
 
-def read_vocabulary() -> dict:
+def read_vocabulary() -> config.Block:
     """What this board states its own words are, before a configuration exists.
 
     ⛔ **A state here is a list**, which is what `lists: { resolve: by_name }`

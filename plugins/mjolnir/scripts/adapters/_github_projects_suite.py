@@ -19,9 +19,12 @@ module imported would leave the implementation calling its own.
 
 from __future__ import annotations
 
+import functools
 import os
 import re
+import subprocess
 import sys
+from typing import Callable, Optional, Sequence, TypeVar, Union
 
 _SUITE_SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SUITE_SCRIPTS not in sys.path:
@@ -29,7 +32,7 @@ if _SUITE_SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import port  # noqa: E402
-from config import ConfigError  # noqa: E402
+from config import Block, ConfigError, Value  # noqa: E402
 from port import HostUnavailable  # noqa: E402
 
 # ⚠️ Not `board`: a case below names a resolved board that, so the module alias
@@ -96,6 +99,30 @@ ID_SHAPES = (
     re.compile(r"(?<![0-9a-zA-Z])[0-9a-f]{8}(?![0-9a-zA-Z])"),  # an option id
 )
 
+# What the fake host answers a name with: a payload, or a function of the call
+# that builds one. ⚠️ `Union` rather than `|`: an alias is evaluated at runtime.
+Answer = Union[Value, Callable[[list[str]], Value]]
+# A paged document's answer, built from the cursor it was asked after.
+Page = Callable[[Optional[str]], Value]
+Returned = TypeVar("Returned")
+
+
+def _block_at(block: Block, *keys: str) -> Block:
+    """The mapping nested under `keys`, itself and not a copy, for a case to edit.
+
+    A step that is not a mapping raises, which is what the subscript it stands for
+    did.
+    """
+    found: Value = block
+    for key in keys:
+        if not isinstance(found, dict):
+            raise TypeError(f"`{key}` is asked of {found!r}, which is not a mapping")
+        found = found[key]
+    if not isinstance(found, dict):
+        raise TypeError(f"{found!r} is not a mapping")
+    return found
+
+
 # --- self-test --------------------------------------------------------------
 #
 # The work item's acceptance check, run as code, and nothing that needs the live
@@ -105,7 +132,7 @@ ID_SHAPES = (
 # payload, which is the live run the work item's record carries.
 
 
-def _example_configuration():
+def _example_configuration() -> config.Config:
     """The shipped example for this kind, as the fixture.
 
     ⛔ Named from `KIND` rather than spelled: this module is the one place a
@@ -122,7 +149,7 @@ def _example_configuration():
 # -- the host-managed columns included, because a fixture holding only what the
 # code reads is a fixture testing itself. The ids are this suite's own and
 # resolve nowhere; what matters is that every id the code uses comes from here.
-FIELD_NODES = [
+FIELD_NODES: list[Value] = [
     {"__typename": "ProjectV2Field", "id": "PVTF_title", "name": "Title", "dataType": "TITLE"},
     {
         "__typename": "ProjectV2Field",
@@ -161,9 +188,9 @@ FIELD_NODES = [
 ]
 
 
-def _value_nodes(status: str | None = "Todo") -> list:
+def _value_nodes(status: str | None = "Todo") -> list[Value]:
     """A card's field values, one of each type this module maps."""
-    nodes = [
+    nodes: list[Value] = [
         {
             "__typename": "ProjectV2ItemFieldTextValue",
             "text": "a card",
@@ -203,7 +230,7 @@ def _value_nodes(status: str | None = "Todo") -> list:
     return nodes
 
 
-def _page_of(nodes: list, *, more: bool = False, cursor: str | None = None) -> dict:
+def _page_of(nodes: list[Value], *, more: bool = False, cursor: str | None = None) -> Block:
     return {
         "totalCount": len(nodes),
         "pageInfo": {"hasNextPage": more, "endCursor": cursor},
@@ -218,7 +245,7 @@ def _issue_payload(
     status: str | None = "Todo",
     on_board: bool = True,
     project_number: int = 0,
-) -> dict:
+) -> Block:
     """What `ITEM_QUERY` answers, in the shape the host answers it.
 
     ⛔ A pull request answers in the **same** shape with a different typename, and
@@ -228,7 +255,7 @@ def _issue_payload(
     carry, so four assertions about a write being refused were green against a
     missing fixture rather than against the guard.
     """
-    cards = []
+    cards: list[Value] = []
     if on_board:
         cards.append({
             "id": "PVTI_card",
@@ -254,7 +281,7 @@ def _issue_payload(
     }
 
 
-def _board_payload_for(fields_page: dict) -> dict:
+def _board_payload_for(fields_page: Block) -> Block:
     return {
         "repositoryOwner": {
             "__typename": "User",
@@ -263,8 +290,8 @@ def _board_payload_for(fields_page: dict) -> dict:
     }
 
 
-def _item_card(number: int, title: str, status: str = "Todo", kind: str = "Issue") -> dict:
-    content = {"__typename": kind, "title": title}
+def _item_card(number: int, title: str, status: str = "Todo", kind: str = "Issue") -> Block:
+    content: Block = {"__typename": kind, "title": title}
     if kind != "DraftIssue":
         content.update({
             "number": number,
@@ -282,7 +309,7 @@ def _item_card(number: int, title: str, status: str = "Todo", kind: str = "Issue
     }
 
 
-def _dependencies_page(entries: list[tuple[int, str, str, str | None]]) -> list[dict]:
+def _dependencies_page(entries: list[tuple[int, str, str, str | None]]) -> list[Value]:
     """The host's own answer for the dependencies endpoint: plain issue objects.
 
     ⚠️ A different shape from everything else this fake answers, and that is the
@@ -328,7 +355,7 @@ def _asked_for(args: list[str], default: int = 7) -> int:
     return default
 
 
-def _default_answers() -> dict:
+def _default_answers() -> dict[str, Answer]:
     """An answer for every call this module can make.
 
     ⛔ **A fake answers everything the host would**, and a case states only what
@@ -395,14 +422,14 @@ class _Host:
     host answering normally.
     """
 
-    def __init__(self, answers: dict, *, pages: dict | None = None):
+    def __init__(self, answers: dict[str, Answer], *, pages: dict[str, Page] | None = None) -> None:
         self.answers = answers
         self.pages = pages or {}
         self.defaults = _default_answers()
         self.calls: list[str] = []
         self.sent: list[list[str]] = []
 
-    def _answer_for(self, name: str):
+    def _answer_for(self, name: str) -> Answer:
         # ⛔ Every exact match first, across both tables, and only then a prefix
         # one. ⚠️ Measured on this fake rather than on the module: the document
         # names are `Item` and `Items`, so a case overriding `Item` had its
@@ -434,7 +461,7 @@ class _Host:
             return found.group("name")
         return " ".join(args[:2])
 
-    def __call__(self, args: list[str], parse: bool = True):
+    def __call__(self, args: list[str], parse: bool = True) -> Value:
         name = self._name(args)
         self.calls.append(name)
         # ⚠️ The whole call beside the name it answers by. The name is
@@ -453,7 +480,7 @@ class _Host:
         return self._envelope(answer(args) if callable(answer) else answer)
 
     @staticmethod
-    def _envelope(answer):
+    def _envelope(answer: Value) -> Value:
         """The host's own wrapper around a GraphQL answer.
 
         ⚠️ Added here rather than written into every fixture: the client hands
@@ -478,7 +505,7 @@ def _carrier_texts() -> list[str]:
     `tools/` already reads carrier roots with.
     """
     root = os.path.dirname(os.path.dirname(os.path.dirname(_SCRIPTS)))
-    found = []
+    found: list[str] = []
     for base, directories, names in os.walk(root):
         if ".git" in base.split(os.sep):
             directories[:] = [name for name in directories if name != ".git"]
@@ -513,7 +540,7 @@ def self_test() -> int:
     # operation raise the other kind of exception killed the run on a traceback
     # where a verdict belongs -- the same defect the port's own suite records one
     # file over, and the reason this gate must always print a count.
-    def refused(call) -> str | None:
+    def refused(call: Callable[[], object]) -> str | None:
         """The key a call refuses on, or None where it returns instead."""
         try:
             call()
@@ -523,7 +550,7 @@ def self_test() -> int:
             return f"<{type(error).__name__}: {error}>"
         return None
 
-    def unavailable(call) -> str | None:
+    def unavailable(call: Callable[[], object]) -> str | None:
         """The host failure a call reports, or None where it returns instead."""
         try:
             call()
@@ -533,7 +560,7 @@ def self_test() -> int:
             return f"<{type(error).__name__}: {error}>"
         return None
 
-    def at(mapping, *keys):
+    def at(mapping: Value, *keys: str) -> Value:
         """One nested value out of an answer, or None where any step is absent.
 
         ⛔ **Because a subscript inside an assertion raises where the comparison
@@ -550,7 +577,7 @@ def self_test() -> int:
             found = found.get(key)
         return found
 
-    def ran(call):
+    def ran(call: Callable[[], Returned]) -> Returned | Block:
         """A call expected to go through, with any exception reported as a value.
 
         The cases below assert on *what was called*; an operation that raised
@@ -560,9 +587,12 @@ def self_test() -> int:
         try:
             return call()
         except Exception as error:
-            return {"<raised>": f"{type(error).__name__}: {error}"}
+            raised: Block = {"<raised>": f"{type(error).__name__}: {error}"}
+            return raised
 
-    def with_host(host, call):
+    def with_host(
+        host: Callable[[list[str], bool], Value], call: Callable[[], Returned]
+    ) -> Returned | Block:
         """Run one call against a substituted transport, restoring it after.
 
         ⛔ Through `ran`, so a case whose operation raises reports in the
@@ -577,7 +607,9 @@ def self_test() -> int:
         finally:
             under_test.TRANSPORT = was
 
-    def with_client(answered, call):
+    def with_client(
+        answered: str | type[BaseException], call: Callable[[], Returned]
+    ) -> Returned:
         """One level deeper than `with_host`, for the client's own refusals.
 
         ⛔ **Because the seam's depth decides what it can test.** `with_host`
@@ -589,7 +621,9 @@ def self_test() -> int:
 
         `answered` is what the client prints, or an exception class to raise.
         """
-        was = under_test.subprocess
+        # ⚠️ This suite's own `subprocess`, which is the module object the
+        # implementation imported: an attribute it does not export is not typed.
+        was = subprocess
 
         class _Answered:
             stdout = answered if isinstance(answered, str) else ""
@@ -601,7 +635,7 @@ def self_test() -> int:
             CalledProcessError = was.CalledProcessError
 
             @staticmethod
-            def run(*arguments, **keywords):
+            def run(*arguments: object, **keywords: object) -> _Answered:
                 if isinstance(answered, str):
                     return _Answered()
                 if answered is was.TimeoutExpired:
@@ -611,11 +645,12 @@ def self_test() -> int:
                         returncode=1, cmd="gh", stderr="a reason the host gave")
                 raise answered()
 
-        under_test.subprocess = _Client
+        # ⚠️ Through `setattr`: a class standing in for a module is not that module.
+        setattr(under_test, "subprocess", _Client)
         try:
             return call()
         finally:
-            under_test.subprocess = was
+            setattr(under_test, "subprocess", was)
 
     # The fixture configuration, and the registry entry this module is.
     try:
@@ -655,8 +690,9 @@ def self_test() -> int:
     )
     check(
         "the closing list is the host's, with every text that closes beside it",
-        closing["listed"] == ["34"]
-        and [(one["item"], one["where"]) for one in closing["mentions"]]
+        at(closing, "listed") == ["34"]
+        and [(at(one, "item"), at(one, "where"))
+             for one in config.as_list(at(closing, "mentions"))]
         == [("34", "body"), ("35", "commit"), ("36", "landing")],
         f"answered {closing!r}",
     )
@@ -669,14 +705,14 @@ def self_test() -> int:
     # reading that picked one would write a column nobody named into a
     # configuration, and every move after it would land somewhere else.
     _boards.clear()
-    vocabulary = with_host(_Host({}), read_vocabulary) or {}
-    columns = vocabulary.get("status_fields") or {}
-    statuses = vocabulary.get("statuses") or {}
+    vocabulary = config.as_block(with_host(_Host({}), read_vocabulary))
+    columns = config.as_block(vocabulary.get("status_fields"))
+    statuses = config.as_block(vocabulary.get("statuses"))
     check(
         "every single-select column is published, with its own options",
         columns.get("answer") == port.VOCABULARY_READ
         and columns.get("values") == ["Status"]
-        and (columns.get("options") or {}).get("Status")
+        and config.as_block(columns.get("options")).get("Status")
         == ["Done", "In Progress", "Merged", "Todo"],
         f"answered {columns!r}",
     )
@@ -688,7 +724,7 @@ def self_test() -> int:
     )
     check(
         "and the labels are unestablished too, a board spanning repositories",
-        (vocabulary.get("labels") or {}).get("answer")
+        config.as_block(vocabulary.get("labels")).get("answer")
         == port.VOCABULARY_UNESTABLISHED,
         f"answered {vocabulary.get('labels')!r}",
     )
@@ -698,14 +734,14 @@ def self_test() -> int:
     # it arrives as a payload and is subscripted rather than raised. Measured
     # here -- the first form of this case reported a `TypeError` where it wanted
     # an unreachable host.
-    def unreachable(_args, parse: bool = True):
+    def unreachable(_args: list[str], parse: bool = True) -> Value:
         raise HostUnavailable("the host did not answer")
 
-    vocabulary = with_host(unreachable, read_vocabulary) or {}
+    vocabulary = config.as_block(with_host(unreachable, read_vocabulary))
     check(
         "a board that could not be read leaves every vocabulary unestablished",
         all(
-            (vocabulary.get(name) or {}).get("answer")
+            config.as_block(vocabulary.get(name)).get("answer")
             == port.VOCABULARY_UNESTABLISHED
             for name in ("statuses", "status_fields", "labels", "types")
         ),
@@ -739,7 +775,8 @@ def self_test() -> int:
     )
 
     # --- ids resolved by name, in one place ---------------------------------
-    fields = index_fields(FIELD_NODES)
+    # ⚠️ Held as a plain mapping of values, which a field's block is one of.
+    fields: Block = dict(index_fields(FIELD_NODES))
     check(
         "a field's id is the one the board answered, resolved by its name",
         at(fields, "Status", "id") == "PVTSSF_status"
@@ -799,16 +836,16 @@ def self_test() -> int:
     # and the empty body never happened. Each is asserted to arrive as the
     # contract's own exception carrying the command, which is what makes a failed
     # call reproducible by hand rather than a traceback.
-    for label, answered, expected in (
+    for label, printed, expected in (
         ("`gh` is not on PATH", FileNotFoundError, "not on PATH"),
-        ("the call timed out", under_test.subprocess.TimeoutExpired, "timed out"),
-        ("the host answered non-zero", under_test.subprocess.CalledProcessError,
+        ("the call timed out", subprocess.TimeoutExpired, "timed out"),
+        ("the host answered non-zero", subprocess.CalledProcessError,
          "a reason the host gave"),
         ("an empty body where one was expected", "", "answered with nothing"),
         ("a body that is not one JSON document", "not a document", "not one JSON document"),
     ):
-        reported = with_client(
-            answered,
+        reported: str | Block | None = with_client(
+            printed,
             lambda: unavailable(lambda: under_test.TRANSPORT(["api", "x"], True)),
         )
         check(
@@ -859,9 +896,9 @@ def self_test() -> int:
     # ⚠️ A cursor that is new every time, not one derived from the last: a
     # derived one repeated itself and this case reddened on the repeat guard
     # above instead of on the bound, which is a case believed and unexercised.
-    forever = {"n": 0}
+    forever: dict[str, int] = {"n": 0}
 
-    def _never_ends(cursor, forever=forever):
+    def _never_ends(cursor: str | None, forever: dict[str, int] = forever) -> Block:
         forever["n"] += 1
         return _page_of([{"name": "one"}], more=True, cursor=f"c{forever['n']}")
 
@@ -881,7 +918,7 @@ def self_test() -> int:
     )
 
     # The board read as an operation does it, across two pages, through the seam.
-    board_pages = {
+    board_pages: dict[str, Page] = {
         "Board": lambda after: _board_payload_for(
             _page_of(FIELD_NODES[:4], more=True, cursor="page-2")
             if after is None
@@ -893,8 +930,8 @@ def self_test() -> int:
     board = with_host(counting, lambda: _board())
     check(
         "the board's own fields are read across pages and keyed by name",
-        set(board["fields"]) == {node["name"] for node in FIELD_NODES},
-        f"read {sorted(board['fields'])}",
+        set(config.as_block(board["fields"])) == {at(node, "name") for node in FIELD_NODES},
+        f"read {sorted(config.as_block(board['fields']))}",
     )
     check(
         "and page one is asked for once, not again to get at the fields inside it",
@@ -958,8 +995,8 @@ def self_test() -> int:
     shadowing = _Host({"Item": {"marker": "the override"}})
     check(
         "an override for one document does not answer a call for another it prefixes",
-        shadowing._answer_for("Items") is not at(shadowing.answers, "Item")
-        and shadowing._answer_for("Item") is at(shadowing.answers, "Item"),
+        shadowing._answer_for("Items") is not shadowing.answers.get("Item")
+        and shadowing._answer_for("Item") is shadowing.answers.get("Item"),
         f"answered {shadowing._answer_for('Items')!r}",
     )
     check(
@@ -983,7 +1020,7 @@ def self_test() -> int:
     # refusal names the column, which the write itself could not.
     for value, what in ((float("inf"), "a value that is not finite"), ("three", "a word")):
         reported = refused(
-            lambda value=value: under_test._as_number(value, key="tracker.project.field.Estimate")
+            functools.partial(under_test._as_number, value, key="tracker.project.field.Estimate")
         )
         check(
             f"{what} handed to a number column is refused, naming the column",
@@ -1095,7 +1132,7 @@ def self_test() -> int:
     # ⚠️ And the two a host counting from one cannot mean, for the sibling kind's
     # reason: `0` and a negative name no item, and either shaped into this item's
     # identifier reaches every path and every write composed from it.
-    for label, planted in (
+    for label, planted_number in (
         ("carrying no number", None),
         ("answering `true` for one", True),
         ("answering zero", 0),
@@ -1103,10 +1140,10 @@ def self_test() -> int:
     ):
         _boards.clear()
         numberless = _issue_payload(7)
-        if planted is None:
-            del numberless["repository"]["issueOrPullRequest"]["number"]
+        if planted_number is None:
+            del _block_at(numberless, "repository", "issueOrPullRequest")["number"]
         else:
-            numberless["repository"]["issueOrPullRequest"]["number"] = planted
+            _block_at(numberless, "repository", "issueOrPullRequest")["number"] = planted_number
         reported = with_host(
             _Host({"Board": _board_payload_for(_page_of(FIELD_NODES)), "Item": numberless}),
             lambda: unavailable(lambda: read_item(7)),
@@ -1121,7 +1158,7 @@ def self_test() -> int:
     # decimal digit is the one `isdecimal` admits and the host does not resolve,
     # so normalising is what makes the reference below one the host can read.
     read_shapes = [
-        ran(lambda handed=handed: item_number(handed))
+        ran(functools.partial(item_number, handed))
         for handed in (12, "12", "  12  ", "١١", {"number": 13})
     ]
     check(
@@ -1132,7 +1169,7 @@ def self_test() -> int:
     # ⛔ One per shape that carries no number this can read, the arm each falls
     # out of being its own, for the reason the sibling kind's suite states.
     refusals = {
-        label: refused(lambda handed=handed: item_number(handed))
+        label: refused(functools.partial(item_number, handed))
         for label, handed in (
             ("text that is no number", "not-a-number"),
             ("a mapping with no `number`", {}),
@@ -1150,7 +1187,7 @@ def self_test() -> int:
         set(refusals.values()) == {"tracker.operations.item_number"},
         f"reported {refusals!r}",
     )
-    composed = [ran(lambda handed=handed: link_for_close(handed))
+    composed = [ran(functools.partial(link_for_close, handed))
                 for handed in (14, "١١")]
     check(
         "the closing reference carries a number the host can resolve, not the argument",
@@ -1177,11 +1214,11 @@ def self_test() -> int:
     # than off the names, because the posted path sits behind a flag.
     _boards.clear()
     own_repo = str(configuration.get("host.repo") or "")
-    written = _Host({})
-    with_host(written, lambda: link_dependency(11, 12))
-    posted = [args for args in written.sent if args[:1] == ["api"] and "--method" in args]
+    relating = _Host({})
+    with_host(relating, lambda: link_dependency(11, 12))
+    posted = [args for args in relating.sent if args[:1] == ["api"] and "--method" in args]
     looked_up = [
-        args for args in written.sent if args[:1] == ["api"] and "--jq" in args
+        args for args in relating.sent if args[:1] == ["api"] and "--jq" in args
     ]
     check(
         "the relation is posted on the blocked item and the id read off the blocker",
@@ -1202,7 +1239,7 @@ def self_test() -> int:
     check(
         "this kind's own read of the comments reaches the shared shaping, every page",
         answered.get("number") == 11
-        and [(c["author"], c["body"]) for c in answered.get("comments") or []]
+        and [(at(c, "author"), at(c, "body")) for c in config.as_list(answered.get("comments"))]
         == [("a-writer", "a decision")]
         and conversing.sent[-1]
         == ["api", "--paginate", f"repos/{own_repo}/issues/11/comments?per_page=100"],
@@ -1237,8 +1274,8 @@ def self_test() -> int:
     # `KeyError` where a verdict belongs, which is the shape the suite beside this
     # one records -- an assertion about a missing field cannot be the thing that
     # cannot survive it.
-    def field(name: str) -> list:
-        return [entry.get(name) for entry in blockers or [{}]]
+    def field(name: str) -> list[Value]:
+        return [config.as_block(entry).get(name) for entry in config.as_list(blockers) or [{}]]
 
     # ⛔ **What the shaping makes of a blocker is asserted once, and not here.**
     # The state word, the reason beside it and the repository each blocker is in
@@ -1267,11 +1304,12 @@ def self_test() -> int:
         "and nothing beyond the fields the operation states, at either level",
         set(answered or {}) == {"number", "blockers"}
         and all(
-            set(entry) == {"number", "state", "state_reason", "title", "url", "repo"}
-            for entry in blockers or [{}]
+            set(config.as_block(entry))
+            == {"number", "state", "state_reason", "title", "url", "repo"}
+            for entry in config.as_list(blockers) or [{}]
         ),
         f"answered {sorted(answered or {})!r} over "
-        f"{sorted((blockers or [{}])[0])!r}",
+        f"{sorted(config.as_block((config.as_list(blockers) or [{}])[0]))!r}",
     )
     # ⛔ The paging flag is asserted on the **call**, not inferred from the answer:
     # the fake merges nothing, so an implementation reading one page would pass
@@ -1291,21 +1329,23 @@ def self_test() -> int:
     # sibling kind shares this helper and states the literal in its own suite, so
     # a rename reddens in both: one assertion per kind, which is what the shared
     # helper cannot give.
-    read = [args for args in recorded.sent if args[:2] == ["api", "--paginate"]]
+    endpoint_reads = [args for args in recorded.sent if args[:2] == ["api", "--paginate"]]
     check(
         "at the endpoint this host keeps the relation on, written out here once",
-        read == [["api", "--paginate", f"repos/{own_repo}/issues/11/dependencies/blocked_by"]],
-        f"called {read!r}",
+        endpoint_reads
+        == [["api", "--paginate", f"repos/{own_repo}/issues/11/dependencies/blocked_by"]],
+        f"called {endpoint_reads!r}",
     )
     # ⛔ An answer the shared grammar cannot read is a failed outcome and not a
     # traceback, which is the contract § 3 states. Two shapes, because the client's
     # own help says each page is a separate array and an outer wrapper is opt-in --
     # so both are shapes its merging could become.
-    for label, planted in (
+    planted_answers: list[tuple[str, Value]] = [
         ("an object where an array belongs", {"total_count": 1}),
         ("an array whose entry is not an item", ["#13"]),
-    ):
-        malformed = _Host({"api --paginate": planted})
+    ]
+    for label, planted_answer in planted_answers:
+        malformed = _Host({"api --paginate": planted_answer})
         reported = with_host(malformed, lambda: unavailable(lambda: read_blockers(11)))
         check(
             f"and {label} is a failed call naming the call that made it",
@@ -1341,7 +1381,7 @@ def self_test() -> int:
     for handed in ("not-a-number", True, 1.9, " 11 ", "²", 0, -13, "0", "-13"):
         shapeless = _Host({})
         reported = with_host(
-            shapeless, lambda handed=handed: refused(lambda: read_blockers(handed))
+            shapeless, functools.partial(refused, functools.partial(read_blockers, handed))
         )
         check(
             f"{handed!r} is refused as an item number, before any call",
@@ -1352,7 +1392,7 @@ def self_test() -> int:
         "while the two shapes a number does arrive in are accepted",
         all(
             isinstance(
-                (with_host(_Host({}), lambda handed=handed: read_blockers(handed))
+                (with_host(_Host({}), functools.partial(read_blockers, handed))
                  or {}).get("number"),
                 int,
             )
@@ -1386,7 +1426,7 @@ def self_test() -> int:
     # --- `set_state`: the column, by name, read before written --------------
     #
     # A write is recognised by the document it goes through, one per value kind.
-    def writes(host) -> list[str]:
+    def writes(host: _Host) -> list[str]:
         return [call for call in host.calls if call.startswith("Set")]
 
     _boards.clear()
@@ -1394,7 +1434,7 @@ def self_test() -> int:
     with_host(moved, lambda: set_state(7, status="In Progress"))
     check(
         "an advance reads the item before it writes the column",
-        writes(moved) and moved.calls.index("Item") < moved.calls.index(writes(moved)[0]),
+        bool(writes(moved)) and moved.calls.index("Item") < moved.calls.index(writes(moved)[0]),
         f"called {moved.calls}",
     )
     check("and writes it once", len(writes(moved)) == 1, f"called {moved.calls}")
@@ -1449,13 +1489,13 @@ def self_test() -> int:
     # A card on another board is not this board's card, which is the one thing
     # `projectItems` cannot be trusted to answer by itself.
     _boards.clear()
-    elsewhere = _Host(
+    other_board = _Host(
         {
             "Board": _board_payload_for(_page_of(FIELD_NODES)),
             "Item": _issue_payload(7, project_number=99),
         }
     )
-    item = with_host(elsewhere, lambda: read_item(7))
+    item = with_host(other_board, lambda: read_item(7))
     check(
         "a card on a different board is not read as this board's",
         item["on_board"] is False and item["status"] is None,
@@ -1464,7 +1504,7 @@ def self_test() -> int:
 
     # --- the status field, and the key that has to be stated ----------------
     no_field = _example_configuration()
-    no_field.data["tracker"].pop("status_field", None)
+    _block_at(no_field.data, "tracker").pop("status_field", None)
     bind(no_field)
     _boards.clear()
     reported = refused(lambda: _status_field())
@@ -1481,14 +1521,15 @@ def self_test() -> int:
     # on a value this suite rebuilt: the measured defect was a value sent as one
     # string where the host wants a typed input, and a case reading the string
     # back would have called that correct.
-    for column, value, document, variable, sent_as in (
+    columns_written: list[tuple[str, Value, str, str, str | None]] = [
         # ⚠️ The number carries no variable at all, so what this case reads is the
         # document the host was handed: that is where the value is.
         ("Estimate", 3, "SetNumber", "number:3.0", None),
         ("Due", "2026-10-22", "SetDate", "date", "2026-10-22"),
         ("Notes", "a note", "SetText", "text", "a note"),
         ("Status", "Done", "SetOption", "option", "aaaaaaa4"),
-    ):
+    ]
+    for column, column_value, document, variable, sent_as in columns_written:
         _boards.clear()
         host = _Host({"Item": _issue_payload(7)})
         sent: list[str] = []
@@ -1499,9 +1540,10 @@ def self_test() -> int:
         # `number=` on two reads -- so the case read three values where one was
         # sent and reported a defect that was its own.
         def transport(
-            args, parse=True, recording=recording, sent=sent,
-            variable=variable, document=document, sent_as=sent_as,
-        ):
+            args: list[str], parse: bool = True,
+            recording: Callable[[list[str], bool], Value] = recording, sent: list[str] = sent,
+            variable: str = variable, document: str = document, sent_as: str | None = sent_as,
+        ) -> Value:
             if any(document in part for part in args):
                 sent.extend(
                     part for part in args
@@ -1510,7 +1552,7 @@ def self_test() -> int:
                 )
             return recording(args, parse)
 
-        with_host(transport, lambda column=column, value=value: set_field(7, column, value))
+        with_host(transport, functools.partial(set_field, 7, column, column_value))
         carried = f"{variable}={sent_as}" if sent_as is not None else variable
         check(
             f"a `{column}` column goes through `{document}`, carrying `{carried}`",
@@ -1559,9 +1601,9 @@ def self_test() -> int:
 
     # --- searching the board ------------------------------------------------
     _boards.clear()
-    cards = [_item_card(index, f"item number {index}") for index in range(1, 151)]
+    cards: list[Value] = [_item_card(index, f"item number {index}") for index in range(1, 151)]
     cards.append(_item_card(151, "a draft saying the same thing", kind="DraftIssue"))
-    search_pages = {
+    search_pages: dict[str, Page] = {
         "Board": lambda after: _board_payload_for(_page_of(FIELD_NODES)),
         "Items": lambda after: {
             "repositoryOwner": {
@@ -1577,7 +1619,7 @@ def self_test() -> int:
     check(
         "a board past one page is searched whole, not to the first page's ceiling",
         at(answer, "scanned") == len(cards)
-        and len(at(answer, "items") or []) == 100,
+        and len(config.as_list(at(answer, "items"))) == 100,
         f"scanned {at(answer, 'scanned')!r}",
     )
     check(
@@ -1588,10 +1630,10 @@ def self_test() -> int:
     check(
         "a draft card is carried with its kind and no number, rather than dropped",
         any(at(entry, "kind") == "draft" and at(entry, "number") is None
-            for entry in at(answer, "items") or [])
+            for entry in config.as_list(at(answer, "items")))
         or any(at(entry, "kind") == "draft" for entry in
-               at(with_host(_Host({}, pages=search_pages),
-                            lambda: search_items(terms="draft")), "items") or []),
+               config.as_list(at(with_host(_Host({}, pages=search_pages),
+                                           lambda: search_items(terms="draft")), "items"))),
     )
     terms = with_host(
         _Host({}, pages=search_pages), lambda: search_items(terms="42 number")
@@ -1599,16 +1641,16 @@ def self_test() -> int:
     check(
         "every term is a substring of the title, in any order -- the recall a "
         "duplicate check wants",
-        [at(entry, "number") for entry in at(terms, "items") or []] == [42, 142],
-        f"matched {[at(entry, 'number') for entry in at(terms, 'items') or []]}",
+        [at(entry, "number") for entry in config.as_list(at(terms, "items"))] == [42, 142],
+        f"matched {[at(entry, 'number') for entry in config.as_list(at(terms, 'items'))]}",
     )
     upper = with_host(
         _Host({}, pages=search_pages), lambda: search_items(terms="NUMBER 42")
     )
     check(
         "and the case of neither side decides it",
-        [at(entry, "number") for entry in at(upper, "items") or []] == [42, 142],
-        f"matched {[at(entry, 'number') for entry in at(upper, 'items') or []]}",
+        [at(entry, "number") for entry in config.as_list(at(upper, "items"))] == [42, 142],
+        f"matched {[at(entry, 'number') for entry in config.as_list(at(upper, 'items'))]}",
     )
     nothing = with_host(
         _Host({}, pages=search_pages), lambda: search_items(terms="number 999")
@@ -1616,7 +1658,7 @@ def self_test() -> int:
     check(
         "a term nothing carries answers empty, which is what makes the matching bite",
         at(nothing, "items") == [] and at(nothing, "scanned") == len(cards),
-        f"matched {len(at(nothing, 'items') or [])} of {at(nothing, 'scanned')!r}",
+        f"matched {len(config.as_list(at(nothing, 'items')))} of {at(nothing, 'scanned')!r}",
     )
     by_field = with_host(
         _Host({}, pages=search_pages), lambda: search_items(fields={"Status": "Todo"})
@@ -1624,8 +1666,8 @@ def self_test() -> int:
     check(
         "a field's value with no terms at all is a query of its own",
         at(by_field, "scanned") == len(cards)
-        and len(at(by_field, "items") or []) == 100,
-        f"matched {len(at(by_field, 'items') or [])}",
+        and len(config.as_list(at(by_field, "items"))) == 100,
+        f"matched {len(config.as_list(at(by_field, 'items')))}",
     )
     none_match = with_host(
         _Host({}, pages=search_pages), lambda: search_items(fields={"Status": "Merged"})
@@ -1633,7 +1675,7 @@ def self_test() -> int:
     check(
         "and a column nothing is in answers empty rather than matching everything",
         at(none_match, "items") == [],
-        f"matched {len(at(none_match, 'items') or [])}",
+        f"matched {len(config.as_list(at(none_match, 'items')))}",
     )
     _boards.clear()
     reported = with_host(
@@ -1650,20 +1692,20 @@ def self_test() -> int:
     #
     # ⛔ The texts a term is matched in are the project's. A body is asked of the
     # board read only where the body is searched, and the answer names both lists.
-    def bodied(number: int, title: str, body: str) -> dict:
+    def bodied(number: int, title: str, body: str) -> Block:
         card = _item_card(number, title)
-        card["content"]["body"] = body
+        _block_at(card, "content")["body"] = body
         return card
 
-    bodied_cards = [bodied(1, "an unrelated title", "the duplicate is in the body"),
+    bodied_cards: list[Value] = [bodied(1, "an unrelated title", "the duplicate is in the body"),
                     bodied(2, "the duplicate title", "nothing here")]
-    bodied_pages = {
+    bodied_pages: dict[str, Page] = {
         "Board": lambda after: _board_payload_for(_page_of(FIELD_NODES)),
         "Items": lambda after: {
             "repositoryOwner": {"projectV2": {"items": _page_of(bodied_cards)}}},
     }
 
-    def read_with(host) -> list[str]:
+    def read_with(host: _Host) -> list[str]:
         return [" ".join(args) for args in host.sent if "query Items" in " ".join(args)]
 
     _boards.clear()
@@ -1671,21 +1713,21 @@ def self_test() -> int:
     answer = with_host(plain, lambda: search_items(terms="duplicate"))
     check(
         "a project stating no texts matches the title alone, as before, and says so",
-        [at(entry, "number") for entry in at(answer, "items") or []] == [2]
+        [at(entry, "number") for entry in config.as_list(at(answer, "items"))] == [2]
         and at(answer, "texts_searched") == ["title"]
         and at(answer, "texts_not_searched") == []
         and not any(" body" in document for document in read_with(plain)),
         f"answered {answer!r}",
     )
     covering = _example_configuration()
-    covering.data["tracker"]["search"] = {"texts": ["title", "body"], "fields": ["Area"]}
+    _block_at(covering.data, "tracker")["search"] = {"texts": ["title", "body"], "fields": ["Area"]}
     bind(covering)
     _boards.clear()
     asked = _Host({}, pages=bodied_pages)
     answer = with_host(asked, lambda: search_items(terms="duplicate"))
     check(
         "stated texts match a term in the body too, the body asked of the board read",
-        [at(entry, "number") for entry in at(answer, "items") or []] == [1, 2]
+        [at(entry, "number") for entry in config.as_list(at(answer, "items"))] == [1, 2]
         and at(answer, "texts_searched") == ["title", "body"]
         and any(" body" in document for document in read_with(asked)),
         f"answered {answer!r}",
@@ -1717,7 +1759,7 @@ def self_test() -> int:
     # match it. ⚠️ The value comes off the fixture's own iteration field, which is
     # the shape § 4.8's `carrier: field` describes here.
     _boards.clear()
-    IN_A_FIELD = {"carrier": "field", "field": "Sprint", "name": "grouping"}
+    IN_A_FIELD: Block = {"carrier": "field", "field": "Sprint", "name": "grouping"}
     in_grouping = with_host(
         _Host({}, pages=search_pages),
         lambda: under_test.grouping_items("Sprint 1", grouping=IN_A_FIELD),
@@ -1725,9 +1767,9 @@ def self_test() -> int:
     check(
         "a grouping held in a field is read off the whole board, every page of it",
         at(in_grouping, "scanned") == len(cards)
-        and len(at(in_grouping, "items") or []) == len(cards),
+        and len(config.as_list(at(in_grouping, "items"))) == len(cards),
         f"scanned {at(in_grouping, 'scanned')!r}, matched "
-        f"{len(at(in_grouping, 'items') or [])}",
+        f"{len(config.as_list(at(in_grouping, 'items')))}",
     )
     check(
         "and the set carries no bound of its own, a release's set never being cut",
@@ -1743,7 +1785,7 @@ def self_test() -> int:
         "a grouping value nothing carries answers empty, which is what makes the "
         "filter bite",
         at(other_grouping, "items") == [] and at(other_grouping, "scanned") == len(cards),
-        f"matched {len(at(other_grouping, 'items') or [])} of "
+        f"matched {len(config.as_list(at(other_grouping, 'items')))} of "
         f"{at(other_grouping, 'scanned')!r}",
     )
     _boards.clear()
@@ -1779,11 +1821,14 @@ def self_test() -> int:
 
     # A milestone, which is the repository's and not the board's: the set is the
     # milestone's issues, and what the board holds that it cannot is named.
-    IN_A_MILESTONE = {"carrier": "native_milestone", "name": "grouping"}
+    IN_A_MILESTONE: Block = {"carrier": "native_milestone", "name": "grouping"}
     repo = _example_configuration().get("host.repo")
 
-    def planned(number, *, state="OPEN", status="Todo", board="PVT_board"):
-        carded = [] if board is None else [{
+    def planned(
+        number: int, *, state: str = "OPEN", status: str | None = "Todo",
+        board: str | None = "PVT_board",
+    ) -> Block:
+        carded: list[Value] = [] if board is None else [{
             "id": f"PVTI_{number}",
             "isArchived": False,
             "project": {"id": board},
@@ -1798,13 +1843,16 @@ def self_test() -> int:
             "projectItems": _page_of(carded),
         }
 
-    def board_card(number, address):
+    def board_card(number: int, address: Value) -> Block:
         node = _item_card(number, f"item {number}")
-        node["content"]["url"] = f"https://example.invalid/{address}/issues/{number}"
+        _block_at(node, "content")["url"] = f"https://example.invalid/{address}/issues/{number}"
         return node
 
-    def milestone_pages(first, second=(), titles=("a release",)):
-        held = [
+    def milestone_pages(
+        first: Sequence[Value], second: Sequence[Value] = (),
+        titles: Sequence[str] = ("a release",),
+    ) -> dict[str, Page]:
+        held: list[Value] = [
             {"number": 30 + index, "title": title, "state": "CLOSED"}
             for index, title in enumerate(titles)
         ]
@@ -1842,7 +1890,7 @@ def self_test() -> int:
     in_milestone = with_host(
         asking, lambda: under_test.grouping_items("a release", grouping=IN_A_MILESTONE)
     )
-    held_items = at(in_milestone, "items") or []
+    held_items = config.as_blocks(at(in_milestone, "items"))
     check(
         "a milestone's items are read whole, each with its state and its board status",
         [(one["number"], one["state"], one["status"]) for one in held_items]
@@ -1859,7 +1907,7 @@ def self_test() -> int:
     check(
         "an item with no card here, and one carded on another board, are named as "
         "off the board and stay in the set",
-        [one["number"] for one in at(in_milestone, "off_board") or []] == [3, 4],
+        [one["number"] for one in config.as_blocks(at(in_milestone, "off_board"))] == [3, 4],
         f"named {at(in_milestone, 'off_board')!r}",
     )
     check(
@@ -1868,12 +1916,13 @@ def self_test() -> int:
         == [None, None, "off the board", "off the board", "no `Status` on its card"],
         f"read {[one.get('unplaced') for one in held_items]!r}",
     )
-    outside = at(in_milestone, "outside") or {}
+    outside = config.as_block(at(in_milestone, "outside"))
     check(
         "drafts, another repository's cards, the milestone's pull requests and a "
         "card this credential cannot see are reported as outside the set",
-        [one["title"] for one in outside.get("drafts") or []] == ["a draft"]
-        and [one["title"] for one in outside.get("other_repositories") or []] == ["item 8"]
+        [at(one, "title") for one in config.as_list(outside.get("drafts"))] == ["a draft"]
+        and [at(one, "title") for one in config.as_list(outside.get("other_repositories"))]
+        == ["item 8"]
         and outside.get("pull_requests") == 2
         and outside.get("unreadable") == 1,
         f"reported {outside!r}",
@@ -1921,8 +1970,8 @@ def self_test() -> int:
     check(
         "the open milestones are read over every page and come back by due date, "
         "the undated one apart",
-        [one["value"] for one in at(dated, "open") or []] == ["z sooner", "b later"]
-        and [one["value"] for one in at(dated, "unplaced") or []] == ["c someday"],
+        [one["value"] for one in config.as_blocks(at(dated, "open"))] == ["z sooner", "b later"]
+        and [one["value"] for one in config.as_blocks(at(dated, "unplaced"))] == ["c someday"],
         f"answered {dated!r}",
     )
     check(
@@ -1953,7 +2002,7 @@ def self_test() -> int:
     # The label guard, through the second seam -- the one path that reads a
     # failure rather than a body. ⚠️ Each of the three answers is a different
     # fact, and the empty one is the only reading that lies.
-    def with_probe(answer, call):
+    def with_probe(answer: tuple[int, str, str], call: Callable[[], Returned]) -> Returned:
         was = under_test.PROBE
         under_test.PROBE = lambda args: answer
         try:
@@ -2014,7 +2063,7 @@ def self_test() -> int:
 
     # --- `advance_on_merge`: three facts, one judgement ---------------------
     _boards.clear()
-    merged_answer = {
+    merged_answer: Block = {
         "repository": {
             "issue": {
                 "state": "CLOSED",
@@ -2037,7 +2086,7 @@ def self_test() -> int:
         and answered["merged_by"] == [{"pull_request": 20, "commit": "abc123"}],
         f"answered {answered!r}",
     )
-    by_hand = dict(merged_answer["repository"]["issue"])
+    by_hand = dict(_block_at(merged_answer, "repository", "issue"))
     by_hand["closedByPullRequestsReferences"] = _page_of(
         [{"number": 21, "merged": False, "mergeCommit": None}]
     )
@@ -2073,17 +2122,17 @@ def self_test() -> int:
     # query variable built from the argument's text would be sent as an untyped
     # one against an `Int!` and refused by the host. ⚠️ Asserted on the flag and
     # not on the rendered value, which is identical either way.
-    sent = [args for args in host.sent if "ClosedBy" in " ".join(args)]
-    typed = [
+    closing_sent = [args for args in host.sent if "ClosedBy" in " ".join(args)]
+    typed_flags = [
         args[index - 1]
-        for args in sent
+        for args in closing_sent
         for index, part in enumerate(args)
         if part.startswith("number=")
     ]
     check(
         "and the query variable for it is sent typed rather than as text",
-        typed == ["-F"],
-        f"sent {typed!r} out of {sent!r}",
+        typed_flags == ["-F"],
+        f"sent {typed_flags!r} out of {closing_sent!r}",
     )
     # ⛔ A repository the credential cannot see answers `repository: null`, and a
     # null is not an absent key -- so a default on the lookup does not apply to it
@@ -2104,9 +2153,9 @@ def self_test() -> int:
 
     # --- `create_item`: the issue, then the card ----------------------------
     _boards.clear()
-    filed = {"n": 0}
+    filed: dict[str, int] = {"n": 0}
 
-    def _filed_item(args, filed=filed):
+    def _filed_item(args: list[str], filed: dict[str, int] = filed) -> Value:
         filed["n"] += 1
         return _issue_payload(31, on_board=filed["n"] > 1)
 
@@ -2139,15 +2188,22 @@ def self_test() -> int:
     )
 
     class _Native:
-        def get(self, key, default=None):
-            return "native" if key == "work_item.type.carrier" \
-                else labelled.get(key, default)
+        def get(self, key: str, default: Value = None) -> Value:
+            if key == "work_item.type.carrier":
+                return "native"
+            # ⚠️ What the attribute read on nothing raised, stated, so the read
+            # below is of a configuration.
+            if labelled is None:
+                raise AttributeError("'NoneType' object has no attribute 'get'")
+            return labelled.get(key, default)
 
-    def typed(landed, wanted, bound):
+    def typed(
+        landed: str | None, wanted: str, bound: under_test._Bound | None
+    ) -> tuple[_Host, Block | ConfigError | HostUnavailable]:
         _boards.clear()
-        seen = {"n": 0}
+        seen: dict[str, int] = {"n": 0}
 
-        def item(_args):
+        def item(_args: list[str]) -> Value:
             seen["n"] += 1
             return _issue_payload(31, on_board=seen["n"] > 1)
 
@@ -2161,7 +2217,7 @@ def self_test() -> int:
         })
         bind(bound)
 
-        def call():
+        def call() -> Block | ConfigError | HostUnavailable:
             try:
                 return create_item("a title", "a body", ["port"], type=wanted)
             except (ConfigError, HostUnavailable) as error:
@@ -2172,13 +2228,14 @@ def self_test() -> int:
             bind(labelled)
 
     host, made = typed("Bug", "Bug", _Native())
-    sent = [args for args in host.sent if args[:2] == ["issue", "create"]]
+    filed_sent = [args for args in host.sent if args[:2] == ["issue", "create"]]
     check(
         "a filed item carries the type the filing states, and comes back with it",
         isinstance(made, dict) and made.get("type") == "Bug"
         and made.get("on_board") is True
-        and len(sent) == 1 and sent[0][-4:] == ["--type", "Bug", "--label", "port"],
-        f"answered {made!r} after {sent!r}",
+        and len(filed_sent) == 1
+        and filed_sent[0][-4:] == ["--type", "Bug", "--label", "port"],
+        f"answered {made!r} after {filed_sent!r}",
     )
     host, made = typed(None, "Bug", _Native())
     check(
@@ -2210,8 +2267,8 @@ def self_test() -> int:
     }), read_vocabulary)
     check(
         "the types are read even where the board is not",
-        (reading.get("types") or {}).get("values") == ["Bug"]
-        and (reading.get("status_fields") or {}).get("answer")
+        config.as_block(reading.get("types")).get("values") == ["Bug"]
+        and config.as_block(reading.get("status_fields")).get("answer")
         == port.VOCABULARY_UNESTABLISHED,
         f"answered {reading!r}",
     )
@@ -2222,7 +2279,7 @@ def self_test() -> int:
     # ⚠️ The shapes are the ones this guard holds and `int()` would not: a
     # superscript answers `isdigit` and then raises, and `0` names no item on a
     # host counting from one -- a decimal test alone admits both.
-    for label, answered in (
+    for label, address in (
         ("a segment that is no number", "https://example.invalid/issues/not-a-number"),
         ("a superscript segment", "https://example.invalid/issues/²"),
         ("a segment numbered zero", "https://example.invalid/issues/0"),
@@ -2232,7 +2289,7 @@ def self_test() -> int:
         _boards.clear()
         shapeless = _Host({
             "Board": _board_payload_for(_page_of(FIELD_NODES)),
-            "issue create": answered,
+            "issue create": address,
             "Item": _issue_payload(31),
             "AddCard": {"addProjectV2ItemById": {"item": {"id": "PVTI_card"}}},
         })

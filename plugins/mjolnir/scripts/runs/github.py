@@ -84,6 +84,7 @@ import os
 import re
 import subprocess
 import sys
+from typing import Protocol
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `runs.github`, so the contract beside it is not otherwise on the path, and
@@ -168,11 +169,20 @@ YES = ("yes", "true", "1", "wait")
 # one project would otherwise pin every later call to the first one's repository.
 _bound = None
 
+
+class _Transport(Protocol):
+    """The shape of the seam: `_client`'s own signature, which a stand-in matches."""
+
+    def __call__(
+        self, args: list[str], *, parse: bool, timeout: int, tolerate_exit: bool, writes: bool
+    ) -> object: ...
+
+
 # The transport, as a name this module's own suite can replace. ⛔ A seam rather
 # than a convenience: every operation here makes a host call, so a suite that
 # could not stand in for one would either assert nothing or dispatch a real run
 # against whatever this repository configures.
-TRANSPORT = None
+TRANSPORT: _Transport | None = None
 
 
 def bind(configuration) -> None:
@@ -367,7 +377,7 @@ def _host(
     parse: bool = True,
     timeout: int = CALL_SECONDS,
     tolerate_exit: bool = False,
-):
+) -> object:
     """One host call, holding what it writes to what the call itself says.
 
     ⛔ `writes` is what makes § 29's read-only property checkable rather than
@@ -462,7 +472,7 @@ def _paged(path: str, key: str, what: str, unestablished: str) -> list | None:
 # None of them reads a capability: being here *is* the declaration (§ 3).
 
 
-def runs_for_ref(ref: str) -> dict:
+def runs_for_ref(ref: str) -> dict[str, object]:
     """Every run the host made for one commit.
 
     ⛔ Keyed on the commit and never on a branch (§ 29): a branch names whatever

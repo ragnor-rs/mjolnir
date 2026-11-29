@@ -24,6 +24,7 @@ import json
 import os
 import sys
 import tempfile
+from typing import Iterable, Optional, Protocol, TypedDict
 
 _SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS not in sys.path:
@@ -58,15 +59,41 @@ def _an_example_stating(carrier: str) -> str:
     raise AssertionError(f"no shipped example states `{close_out.CARRIER}: {carrier}`")
 
 
-def _configuration(carrier: str, directory: str, **more) -> config.Config:
+def _descend(node: config.Block, part: str) -> config.Block:
+    """The block under `part`, created where absent, as `setdefault` gives it."""
+    child = node.setdefault(part, {})
+    if not isinstance(child, dict):
+        raise TypeError(f"{part!r} holds {type(child).__name__}, not a block")
+    return child
+
+
+def _configuration(carrier: str, directory: str, **more: config.Value) -> config.Config:
     name = _an_example_stating(carrier)
     with open(os.path.join(config.EXAMPLES, name), encoding="utf-8") as handle:
         loaded = config.load_text(handle.read(), config.EXAMPLES)
-    record = loaded.data.setdefault("ordering", {}).setdefault("record", {})
+    record = _descend(_descend(loaded.data, "ordering"), "record")
     record["dir"] = directory
     for key, value in more.items():
         record[key] = value
     return loaded
+
+
+class _Label(TypedDict):
+    name: str
+
+
+class _Item(TypedDict):
+    """One backlog item as the fake's reads hand it back."""
+
+    number: int
+    title: str
+    state: config.Value
+    labels: list[_Label]
+    url: str
+
+
+class _ItemFactory(Protocol):
+    def __call__(self, number: int, *, landed: bool = False, tier: str | None = None) -> _Item: ...
 
 
 class _Tracker:
@@ -76,16 +103,23 @@ class _Tracker:
     fallback is reached without building a second adapter.
     """
 
-    def __init__(self, items, blockers=None, closing=None, held=None, absent=()):
+    def __init__(
+        self,
+        items: Iterable[_Item],
+        blockers: Optional[dict[int, list[int]]] = None,
+        closing: Optional[dict[int, dict[str, object]]] = None,
+        held: Optional[list[int]] = None,
+        absent: Iterable[str] = (),
+    ) -> None:
         self.items = list(items)
         self.blockers = dict(blockers or {})
         self.closing = dict(closing or {})
         self.held = list(held or [])
         self.absent = set(absent)
-        self.asked: list[tuple] = []
-        self.wrote: list[tuple] = []
+        self.asked: list[tuple[object, ...]] = []
+        self.wrote: list[tuple[object, ...]] = []
 
-    def _operations(self) -> dict:
+    def _operations(self) -> dict[str, object]:
         every = {
             "search_items": self._search,
             "read_blockers": self._read_blockers,
@@ -97,50 +131,54 @@ class _Tracker:
         }
         return {name: call for name, call in every.items() if name not in self.absent}
 
-    def port(self, configuration) -> port.Port:
+    def port(self, configuration: config.Config) -> port.Port:
         return port.Port(configuration, port.port_spec(), adapter=port.Adapter(self._operations()))
 
     # -- the reads
 
-    def _search(self, terms=None, *, labels=None, limit=100):
+    def _search(
+        self, terms: object = None, *, labels: Optional[list[str]] = None, limit: int = 100
+    ) -> dict[str, object]:
         self.asked.append(("search_items", limit))
         return {"terms": terms, "labels": labels or [], "limit": limit,
                 "at_limit": len(self.items) >= limit, "items": self.items}
 
-    def _read_blockers(self, number):
+    def _read_blockers(self, number: int | str) -> dict[str, object]:
         self.asked.append(("read_blockers", int(number)))
         return {"number": int(number),
                 "blockers": [{"number": one, "state": "open"}
                              for one in self.blockers.get(int(number), [])]}
 
-    def _closing(self, number):
+    def _closing(self, number: int | str) -> dict[str, object]:
         self.asked.append(("read_closing_change", int(number)))
         answer = self.closing.get(int(number)) or {}
         return {"number": int(number), "state": "closed",
                 "change": answer.get("change"), "commit": answer.get("commit"),
                 "merged": answer.get("change") is not None, "references": []}
 
-    def _grouping_items(self, value, *, grouping):
+    def _grouping_items(
+        self, value: str, *, grouping: Optional[dict[str, object]]
+    ) -> dict[str, object]:
         self.asked.append(("grouping_items", value))
         return {"grouping": (grouping or {}).get("name"), "value": value,
                 "items": [one for one in self.items if one["number"] in self.held]}
 
     # -- the writes, recorded so a pass that makes one can be caught
 
-    def _create_grouping(self, value, *, grouping):
+    def _create_grouping(self, value: str, *, grouping: object) -> dict[str, object]:
         self.wrote.append(("create_grouping", value))
         return {"value": value, "created": True, "already": False}
 
-    def _set_labels(self, number, labels):
+    def _set_labels(self, number: int | str, labels: Iterable[str]) -> dict[str, object]:
         self.wrote.append(("set_labels", int(number), list(labels)))
         return {"number": int(number)}
 
-    def _set_field(self, number, **kwargs):
+    def _set_field(self, number: int | str, **kwargs: object) -> dict[str, object]:
         self.wrote.append(("set_field", int(number), kwargs))
         return {"number": int(number)}
 
 
-def _items_of(configuration):
+def _items_of(configuration: config.Config) -> _ItemFactory:
     """An item factory carrying *this example's* own status words (§ 4.2).
 
     ⛔ **Derived and never written here**, and that is a measured requirement rather than
@@ -149,11 +187,11 @@ def _items_of(configuration):
     then passes over nothing. ⚠️ Measured exactly that way -- the two carriers are shown by two
     examples whose status vocabularies differ, and a literal that fitted one emptied the other.
     """
-    statuses = [one for one in (configuration.get("statuses") or []) if isinstance(one, dict)]
+    statuses = config.as_blocks(configuration.get("statuses"))
     live_word = next(one["name"] for one in statuses if one.get("role") == "initial")
     landed_word = next(one["name"] for one in statuses if one.get("role") == "terminal")
 
-    def item(number: int, *, landed: bool = False, tier: str | None = None):
+    def item(number: int, *, landed: bool = False, tier: str | None = None) -> _Item:
         return {
             "number": number,
             "title": f"an item, #{number}",
@@ -179,7 +217,7 @@ def _a_record(path: str, rows: list[tuple[str, str]]) -> None:
         handle.write("\n".join(lines) + "\n")
 
 
-def _ran(configuration, tracker, argv: list[str]) -> tuple[int, str]:
+def _ran(configuration: config.Config, tracker: _Tracker, argv: list[str]) -> tuple[int, str]:
     """One run of the role's own entry point, with what it printed.
 
     ⛔ **The streams that were there are what get put back, never `sys.__stdout__`** -- which is the
@@ -190,17 +228,35 @@ def _ran(configuration, tracker, argv: list[str]) -> tuple[int, str]:
     """
     held, errors = io.StringIO(), io.StringIO()
     opened = tracker.port(configuration)
-    real_load, real_port = close_out.reader.load, close_out.ports.Port
+    # ⚠️ `close_out.reader` and `close_out.ports` are these very modules, imported under other
+    # names, so the seams are set on them here and put back with `setattr` -- a stand-in for a
+    # function or a class is not that function or that class.
+    real_load, real_port = config.load, port.Port
     standing_out, standing_err = sys.stdout, sys.stderr
-    close_out.reader.load = lambda *a, **k: configuration
-    close_out.ports.Port = lambda *a, **k: opened
+
+    def loads(*_a: object, **_k: object) -> config.Config:
+        return configuration
+
+    def opens(*_a: object, **_k: object) -> port.Port:
+        return opened
+
+    setattr(config, "load", loads)
+    setattr(port, "Port", opens)
     try:
         sys.stdout, sys.stderr = held, errors
         code = close_out.main(argv)
     finally:
         sys.stdout, sys.stderr = standing_out, standing_err
-        close_out.reader.load, close_out.ports.Port = real_load, real_port
+        setattr(config, "load", real_load)
+        setattr(port, "Port", real_port)
     return code, held.getvalue() + errors.getvalue()
+
+
+def _first(values: config.Value) -> config.Value:
+    """`values[0]`, refused as indexing refuses it where `values` holds no first."""
+    if isinstance(values, (list, str)):
+        return values[0]
+    raise TypeError(f"{type(values).__name__!r} object is not subscriptable")
 
 
 def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
@@ -265,7 +321,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         )
 
         tier = str(configuration.get("work_item.priority.label_prefix")) + str(
-            (configuration.get("work_item.priority.values") or ["top"])[0])
+            _first(configuration.get("work_item.priority.values") or ["top"]))
         an_item = _items_of(configuration)
         live = [an_item(FIRST, tier=tier), an_item(SECOND),
                 an_item(THIRD, tier=f"{configuration.get('work_item.priority.label_prefix')}invented")]
@@ -378,11 +434,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         tracker = _Tracker([*live], blockers={SECOND: [FIRST]})
         _code, _said = _ran(configuration, tracker, ["--stamp"])
         check("--stamp writes the baseline", os.path.exists(baseline))
-        stamped = json.load(open(baseline, encoding="utf-8"))
+        loaded: object = json.load(open(baseline, encoding="utf-8"))
+        stamped = config.as_block(config.as_value(loaded))
         check(
             "the baseline holds the live set and the edges, which is what drift is read from",
             stamped.get("live") == sorted([FIRST, SECOND, THIRD])
-            and [FIRST, SECOND] in [list(one) for one in stamped.get("edges") or []],
+            and [FIRST, SECOND] in [list(config.as_list(one))
+                                    for one in config.as_list(stamped.get("edges") or [])],
             json.dumps(stamped),
         )
         # An edge added and an edge removed between two passes, with no item's own modification

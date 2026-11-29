@@ -1762,7 +1762,7 @@ class Port:
         *,
         from_value: str | None = None,
         given: str | None = None,
-    ) -> dict:
+    ) -> config.Block:
         """§ 4.8's value for one item's grouping, a positional map counted here.
 
         ⛔ **The order of decision is the reader's**, `Config.grouping_default`:

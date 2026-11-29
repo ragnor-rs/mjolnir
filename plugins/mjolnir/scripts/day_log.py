@@ -310,7 +310,7 @@ class Settings:
         """
         return self.reads("chat") and self.chat_kind not in (None, "none")
 
-    def chat_reader(self):
+    def chat_reader(self) -> TelegramExport:
         """The implementation that reads this project's chat archive.
 
         ⛔ A kind the surface allows and this script has not built is a refusal
@@ -405,7 +405,7 @@ class Settings:
         return max(landed, 1) * self.round_to
 
 
-def _patterns(retired: list) -> list[re.Pattern]:
+def _patterns(retired: list[config.Value]) -> list[re.Pattern[str]]:
     """Every ritual pattern, with this project's retired names folded in.
 
     ⛔ The configuration supplies **names**, never expressions. A key taking a
@@ -437,7 +437,7 @@ def _patterns(retired: list) -> list[re.Pattern]:
 LOCAL = dt.datetime.now().astimezone().tzinfo
 
 
-def is_ritual(text: str, patterns: list[re.Pattern]) -> bool:
+def is_ritual(text: str, patterns: list[re.Pattern[str]]) -> bool:
     return any(pattern.search(text.strip()) for pattern in patterns)
 
 
@@ -500,7 +500,7 @@ def _unresolving(root: str) -> list[tuple[str, str]]:
 
 
 @functools.lru_cache(maxsize=None)
-def working_copies(root: str) -> frozenset:
+def working_copies(root: str) -> frozenset[str]:
     """Every live checkout of one repository -- the main one and its worktrees.
 
     ⛔ **Each one in every spelling the project's own root reveals**, because git
@@ -551,7 +551,7 @@ def sift(candidates: list[str], working: frozenset) -> tuple[list[str], list[str
 
 
 @functools.lru_cache(maxsize=None)
-def session_stores(roots: tuple) -> tuple[tuple[str, ...], tuple[str, ...]]:
+def session_stores(roots: tuple[str, ...]) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Every session store this project may read, and the ones it refused.
 
     ⛔ **The candidates are globbed from every working copy and not from the
@@ -634,7 +634,13 @@ def _records(path: str):
 
 
 @functools.lru_cache(maxsize=None)
-def _parsed(stores: tuple, ritual: tuple):
+def _parsed(
+    stores: tuple[str, ...], ritual: tuple[re.Pattern[str], ...]
+) -> tuple[
+    list[tuple[dt.datetime, str, bool]],
+    dict[str, list[tuple[dt.datetime, str, bool]]],
+    list[dt.datetime],
+]:
     """Every session event, parsed once. `(events, prompts)`.
 
     An event is `(when, session, ritual)`; a prompt is `(when, text, ritual)`
@@ -882,7 +888,9 @@ CHAT_KINDS = {TelegramExport.KIND: TelegramExport}
 # --------------------------------------------------------------------------------------------
 
 
-def commits(settings: Settings, span: tuple) -> list[tuple]:
+def commits(
+    settings: Settings, span: tuple[dt.datetime, dt.datetime]
+) -> list[tuple[str, str, str, str, bool, str]]:
     """Commits in the window, each flagged with whether it is the log owner's.
 
     ⛔ `%cd` and not `%ad`, because `--since`/`--until` filter on the committer
@@ -917,7 +925,7 @@ def commits(settings: Settings, span: tuple) -> list[tuple]:
 # today, and a listing per day per root is that many `git log` invocations -- 915
 # of them measured on one project, which is the same range the chat archive's
 # widening cache exists for.
-_COMMITS: dict = {}
+_COMMITS: dict[str, tuple[dt.datetime, dt.datetime, list[tuple[str, ...]]]] = {}
 
 
 def _commits_in(root: str, start: dt.datetime, end: dt.datetime) -> list[tuple]:
@@ -989,7 +997,9 @@ def commit_events(settings: Settings, span: tuple) -> list[tuple]:
 
 # Fetched once per process and filtered locally: `--check` walks a day at a time
 # and a call per day would be both slow and rate-limited.
-_HOST: dict = {"since": None, "rows": [], "error": None}
+_HOST: dict[str, dt.datetime | list[tuple[dt.datetime, str, str]] | str | None] = {
+    "since": None, "rows": [], "error": None,
+}
 
 
 def _fetch_host(repos: list[str], since: dt.datetime) -> tuple[list, str | None]:
@@ -1082,7 +1092,9 @@ def host_activity(settings: Settings, span: tuple) -> tuple[list, list, str | No
 # --------------------------------------------------------------------------------------------
 
 
-def meeting_events(settings: Settings, day: dt.date, spans: list) -> list[tuple]:
+def meeting_events(
+    settings: Settings, day: dt.date, spans: list[str]
+) -> list[tuple[dt.datetime, str]]:
     """A meeting given as `HH:MM-HH:MM`, counted as solid.
 
     It lands on `day`, or on the morning after where it starts before
@@ -1106,7 +1118,9 @@ def meeting_events(settings: Settings, day: dt.date, spans: list) -> list[tuple]
     return events
 
 
-def blocks(events: list, idle: int) -> list[list]:
+def blocks(
+    events: list[tuple[dt.datetime, str]], idle: int
+) -> list[list[dt.datetime | set[str] | str]]:
     """Active blocks as `[start, end, sources, edges]`.
 
     `edges` names the ends whose clock is set by a **mixed** chat message alone
@@ -1146,6 +1160,17 @@ def span_of(found: list) -> dt.timedelta:
 
 class Day:
     """One working day's measured evidence."""
+
+    day: dt.date
+    span: tuple[dt.datetime, dt.datetime]
+    blocks: list[list[dt.datetime | set[str] | str]]
+    total: dt.timedelta
+    prompts: dict[str, list[tuple[dt.datetime, str, bool]]]
+    chat_rows: list[tuple[str, ...]]
+    horizon: dt.datetime | None
+    host_rows: list[tuple[dt.datetime, str, str]]
+    host_error: str | None
+    dropped: dt.timedelta
 
     def __init__(self, **fields) -> None:
         self.__dict__.update(fields)
@@ -1238,7 +1263,7 @@ def straddling(settings: Settings, first: dt.date, last: dt.date, idle: int) -> 
 # --------------------------------------------------------------------------------------------
 
 
-def recorded(settings: Settings, first: dt.date, last: dt.date) -> dict:
+def recorded(settings: Settings, first: dt.date, last: dt.date) -> dict[str, object]:
     """Every entry's stated hours across a range, read through the port.
 
     ⛔ **Through the port and never off a path composed here.** § 9's own

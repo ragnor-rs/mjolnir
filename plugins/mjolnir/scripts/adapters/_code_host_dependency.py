@@ -37,6 +37,7 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
+import config  # noqa: E402
 import port  # noqa: E402
 
 # A repository's own address, as this host writes it in an answer: a base, the
@@ -88,7 +89,7 @@ def issue_path(repo: str, number: int | str) -> str:
     return f"repos/{repo}/issues/{number}"
 
 
-def blocker(entry: dict) -> dict:
+def blocker(entry: config.Block) -> config.Block:
     """One recorded blocker, in the shape a readiness check can read.
 
     ⛔ **The repository is carried per blocker and never assumed to be the

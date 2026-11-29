@@ -33,6 +33,7 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
+import config  # noqa: E402
 import port  # noqa: E402
 
 # ⛔ The whole `message` and never the host's headline, which it truncates: a
@@ -75,7 +76,7 @@ def item_in(repo: str, owner: str | None, number) -> str:
     return f"{owner}#{int(number)}"
 
 
-def mentions(repo: str, text: str, where: str, source: str | None = None) -> list[dict]:
+def mentions(repo: str, text: str, where: str, source: str | None = None) -> list[config.Block]:
     """Every closing phrase in one text, with the line it stands on."""
     found = []
     for match in CLOSES.finditer(text):

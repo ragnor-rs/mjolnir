@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import os
 import sys
+from typing import Protocol, runtime_checkable
 
 _SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS not in sys.path:
@@ -55,6 +56,13 @@ if _SCRIPTS not in sys.path:
 
 import port  # noqa: E402
 from config import ConfigError  # noqa: E402
+
+
+@runtime_checkable
+class _Suite(Protocol):
+    """What a module's `self_test` is called as: no argument, an exit status back."""
+
+    def __call__(self) -> int: ...
 
 
 def installed_suites() -> dict[tuple[str, str], object]:
@@ -83,9 +91,10 @@ def installed_suites() -> dict[tuple[str, str], object]:
             # would be run twice while the count read one too many.
             if module_name.rpartition(".")[2].startswith("_"):
                 continue
-            kind = getattr(module, "KIND", None)
+            kind: object = getattr(module, "KIND", None)
             if kind:
-                suites[(name, kind)] = getattr(module, "self_test", None)
+                self_test: object = getattr(module, "self_test", None)
+                suites[(name, str(kind))] = self_test
     return suites
 
 
@@ -112,7 +121,9 @@ def main(argv: list[str]) -> int:
     # package holds nothing leaves this runner covering the other one and
     # reporting green -- which is a whole port's implementations held by nothing
     # while the count below looks healthy.
-    failed, without, missing = [], [], []
+    failed: list[str] = []
+    without: list[str] = []
+    missing: list[str] = []
     for name in sorted(port.surface_ports()):
         if not any(at == name for at, _kind in suites):
             missing.append(name)
@@ -124,6 +135,8 @@ def main(argv: list[str]) -> int:
             continue
         label = f"{at} / {kind}"
         print(f"\n--- the `{label}` implementation " + "-" * max(0, 40 - len(label)))
+        if not isinstance(suite, _Suite):
+            raise TypeError(f"'{type(suite).__name__}' object is not callable")
         if suite() != 0:
             failed.append(label)
 
