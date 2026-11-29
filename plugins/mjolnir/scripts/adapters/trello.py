@@ -426,10 +426,11 @@ def _call(method: str, path: str, *, parse: bool = True, **params: Param) -> Val
     turns it into a `failed` outcome, and a role must be able to tell a broken
     call from a missing capability without knowing which tracker answered.
     """
-    return _request(method, path, dict(params), parse=parse)
+    return _request(method, path, params, parse=parse)
 
 
-def _request(method: str, path: str, params: dict[str, Param], *, parse: bool = True) -> Value:
+def _request(method: str, path: str, asked: dict[str, Param], *, parse: bool = True) -> Value:
+    params = dict(asked)
     params.update(_credentials())
     shown = _shown(method, path, params)
     status, body = TRANSPORT(method, path, params)

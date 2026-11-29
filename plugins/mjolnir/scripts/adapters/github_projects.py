@@ -388,7 +388,6 @@ def _graphql(query: str, **variables: object) -> Value:
     return _at(answer, "data")
 
 
-
 # --- reading a list whole, or refusing it -----------------------------------
 
 
