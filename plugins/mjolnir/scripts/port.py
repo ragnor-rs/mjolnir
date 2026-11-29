@@ -90,6 +90,7 @@ import os
 import re
 import subprocess
 import sys
+from typing import Callable, Mapping, Protocol, Sequence
 
 import config
 from config import ConfigError
@@ -266,7 +267,8 @@ def _row(line: str) -> list[str]:
         stripped = stripped[1:]
     if stripped.endswith("|") and not stripped.endswith(r"\|"):
         stripped = stripped[:-1]
-    return [cell.strip().replace(r"\|", "|") for cell in CELL_SPLIT.split(stripped)]
+    cells: list[str] = CELL_SPLIT.split(stripped)
+    return [cell.strip().replace(r"\|", "|") for cell in cells]
 
 
 # ⛔ Level two exactly, and not any heading from level two down. A port's `kind`
@@ -348,7 +350,8 @@ def section_body(surface_text: str, section: str) -> str:
         if not titled:
             continue
         if start is None:
-            if titled.group("title").strip() == section:
+            title: str = titled.group("title")
+            if title.strip() == section:
                 start = index
             continue
         return "".join(lines[start:index])
@@ -526,7 +529,7 @@ def surface_ports(surface_text: str | None = None) -> dict[str, PortSpec]:
     for facet, taken in (("section", "section"), ("directory", "package")):
         seen: dict[str, str] = {}
         for name in sorted(specs):
-            value = getattr(specs[name], taken)
+            value: str = specs[name].section if taken == "section" else specs[name].package
             if value in seen:
                 raise ConfigError(
                     os.path.relpath(config.SURFACE, config.PLUGIN_ROOT),
@@ -581,7 +584,7 @@ def _takes_a_list(parameter: inspect.Parameter) -> bool:
     the annotation as text, since the implementations defer their annotations,
     and an optional list (`list[str] | None`) takes a list as much as a bare one.
     """
-    annotation = parameter.annotation
+    annotation: object = parameter.annotation
     if annotation is parameter.empty:
         return False
     text = "list" if annotation is list else str(annotation).replace("typing.", "")
@@ -602,14 +605,19 @@ class Adapter:
     operation that no role could portably call.
     """
 
-    def __init__(self, operations: dict[str, object] | None = None, *, binder=None):
-        self.operations = dict(operations or {})
+    def __init__(
+        self,
+        operations: dict[str, object] | None = None,
+        *,
+        binder: Callable[[config.Config], object] | None = None,
+    ):
+        self.operations: dict[str, object] = dict(operations or {})
         self._binder = binder
 
     def implements(self, operation: str) -> bool:
         return operation in self.operations
 
-    def bind(self, configuration) -> None:
+    def bind(self, configuration: config.Config) -> None:
         """Hand the implementation the configuration it is answering for.
 
         ⛔ Called by `Port.invoke` before every operation, so an implementation
@@ -755,7 +763,11 @@ def load_adapters(spec: PortSpec | None = None) -> dict[str, Adapter]:
             continue
         try:
             module = importlib.import_module(f"{spec.package}.{entry[:-3]}")
-            kind, adapter = module.KIND, module.ADAPTER
+            stated_kind: object = getattr(module, "KIND")
+            adapter: object = getattr(module, "ADAPTER")
+            if not isinstance(stated_kind, str) or not isinstance(adapter, Adapter):
+                raise TypeError("`KIND` is not a string or `ADAPTER` is not an `Adapter`")
+            kind = stated_kind
         except ConfigError:
             raise
         except Exception as error:
@@ -787,19 +799,65 @@ UNPLACED = "unplaced"
 EDGES = ("off_board", "outside")
 
 
-def _edges(outcome: "Outcome") -> dict:
+def _mapping(value: object) -> dict[str, object] | None:
+    """`value` where it is a mapping, else `None` -- an answer read past the adapter."""
+    if isinstance(value, dict):
+        mapping: dict[str, object] = value
+        return mapping
+    return None
+
+
+def _members(value: object) -> list[object] | None:
+    """`value` where it is a list, else `None` -- an answer read past the adapter."""
+    if isinstance(value, list):
+        members: list[object] = value
+        return members
+    return None
+
+
+def _record(value: object) -> dict[str, object]:
+    """`value` where it is a mapping; an answer of any other shape is a TypeError."""
+    mapping = _mapping(value)
+    if mapping is None:
+        raise TypeError(f"expected a mapping, got {type(value).__name__}")
+    return mapping
+
+
+def _listed(value: object) -> list[object]:
+    """The members of a list or tuple, as a new list; any other shape is a TypeError."""
+    if isinstance(value, (list, tuple)):
+        members: list[object] = list(value)
+        return members
+    raise TypeError(f"expected a list, got {type(value).__name__}")
+
+
+def _text(value: object) -> str:
+    """`value` where it is text; an answer of any other shape is a TypeError."""
+    if isinstance(value, str):
+        return value
+    raise TypeError(f"expected text, got {type(value).__name__}")
+
+
+def _word(value: object) -> str | None:
+    """`value` where it is text, else `None` -- a configured name read as one."""
+    return value if isinstance(value, str) else None
+
+
+def _edges(outcome: "Outcome") -> dict[str, object]:
     """What a read set says lies on its edge, and nothing where it says nothing.
 
     ⛔ Carried into the report beside the set: the report drops the rest of the
     result, and an omission an implementation named would be dropped with it.
     """
-    result = outcome.result if outcome.performed else None
-    if not isinstance(result, dict):
+    result = _mapping(outcome.result if outcome.performed else None)
+    if result is None:
         return {}
     return {key: result[key] for key in EDGES if key in result}
 
 
-def set_report(name: str, read_grouping, held: list, answer) -> dict:
+def set_report(
+    name: str, read_grouping: "Outcome | None", held: list[object], answer: object
+) -> dict[str, object]:
     """What a publishing ask prints: the set, its edges, and the bar's answer.
 
     ⛔ The set is reported by **identity** and never whole, for `_item_name`'s
@@ -827,7 +885,7 @@ def set_report(name: str, read_grouping, held: list, answer) -> dict:
     }
 
 
-def _set_from(outcome: "Outcome") -> list:
+def _set_from(outcome: "Outcome") -> list[object]:
     """The items an answered `grouping_items` carried, or an empty set.
 
     ⛔ **Empty where the operation did not perform, and the caller is told
@@ -844,13 +902,15 @@ def _set_from(outcome: "Outcome") -> list:
     if not outcome.performed:
         return []
     result = outcome.result
-    if isinstance(result, dict):
-        items = result.get("items")
-        return list(items) if isinstance(items, list) else []
-    return list(result) if isinstance(result, list) else []
+    mapping = _mapping(result)
+    if mapping is not None:
+        items = _members(mapping.get("items"))
+        return list(items) if items is not None else []
+    members = _members(result)
+    return list(members) if members is not None else []
 
 
-def _item_name(item: object) -> dict:
+def _item_name(item: object) -> dict[str, object]:
     """What identifies one item in a report, and nothing else about it.
 
     ⛔ **Compact by rule and not for tidiness.** § 33's precondition has to name
@@ -866,20 +926,22 @@ def _item_name(item: object) -> dict:
     the trackers, and an unnamed item in a refusal is the first one somebody
     cannot go and look at.
     """
-    if not isinstance(item, dict):
+    mapping = _mapping(item)
+    if mapping is None:
         return {"item": item}
-    named = {}
+    named: dict[str, object] = {}
     for key in ("number", "key", "id", "unread"):
-        if item.get(key) not in (None, ""):
-            named["item"] = item[key]
+        if mapping.get(key) not in (None, ""):
+            named["item"] = mapping[key]
             break
     else:
         named["item"] = None
     for key in ("title", "name", "url"):
-        if isinstance(item.get(key), str) and item[key].strip():
-            named[key] = item[key]
-    if item.get(UNPLACED):
-        named[UNPLACED] = item[UNPLACED]
+        text = mapping.get(key)
+        if isinstance(text, str) and text.strip():
+            named[key] = text
+    if mapping.get(UNPLACED):
+        named[UNPLACED] = mapping[UNPLACED]
     return named
 
 
@@ -897,15 +959,16 @@ def _item_word(item: object) -> str | None:
     is unanswered, and a release held by one of those reads exactly like a
     release held by nothing unless the two are kept apart.
     """
-    if not isinstance(item, dict):
+    mapping = _mapping(item)
+    if mapping is None:
         return item if isinstance(item, str) and item.strip() else None
     # ⛔ An implementation that says an item has no status word to read is believed
     # before the coarse state is: a column named as that state is would otherwise
     # place an item no column holds.
-    if item.get(UNPLACED):
+    if mapping.get(UNPLACED):
         return None
     for key in ("status", "state"):
-        word = item.get(key)
+        word = mapping.get(key)
         if isinstance(word, str) and word.strip():
             return word
     return None
@@ -918,10 +981,12 @@ def _named_words(value: object) -> list[str]:
     names** (§ 3): one tracker answers a label as its bare word and another as
     a record carrying `name`, and a type the same way.
     """
-    members = value if isinstance(value, list) else [value]
-    words = []
+    listed = _members(value)
+    members = listed if listed is not None else [value]
+    words: list[str] = []
     for member in members:
-        word = member.get("name") if isinstance(member, dict) else member
+        record = _mapping(member)
+        word = record.get("name") if record is not None else member
         if isinstance(word, str) and word.strip():
             words.append(word)
     return words
@@ -934,7 +999,7 @@ TYPE_UNREAD = "its type, which this target's `excludes` names types by, was not 
 
 def left_out_by(
     item: object,
-    excludes: dict | None,
+    excludes: config.Block | None,
     *,
     type_carrier: str = "native",
     type_prefix: str = "",
@@ -952,13 +1017,14 @@ def left_out_by(
     kept: kept, it would be held against the bar and advanced by a deploy the
     target said leaves it out.
     """
-    if not excludes or not isinstance(item, dict):
+    mapping = _mapping(item)
+    if not excludes or mapping is None:
         return None
-    carried = set(_named_words(item.get("labels")))
-    for label in excludes.get("labels") or []:
+    carried = set(_named_words(mapping.get("labels")))
+    for label in config.as_list(excludes.get("labels") or []):
         if label in carried:
             return f"the label `{label}`"
-    kinds = excludes.get("types") or []
+    kinds = config.as_list(excludes.get("types") or [])
     if not kinds:
         return None
     if type_carrier == "label":
@@ -966,9 +1032,9 @@ def left_out_by(
             if f"{type_prefix}{kind}" in carried:
                 return f"the type `{kind}`"
         return None
-    if "type" not in item:
+    if "type" not in mapping:
         return TYPE_UNREAD
-    typed = set(_named_words(item.get("type")))
+    typed = set(_named_words(mapping.get("type")))
     for kind in kinds:
         if kind in typed:
             return f"the type `{kind}`"
@@ -1095,8 +1161,8 @@ class Port:
         return self.spec.name
 
     @property
-    def kind(self) -> str:
-        return self.config.get(self.name)
+    def kind(self) -> str | None:
+        return _word(self.config.get(self.name))
 
     @property
     def configured(self) -> bool:
@@ -1126,11 +1192,12 @@ class Port:
         """
         if self._given is not None:
             return self._given
-        if not self.configured:
+        kind = self.kind
+        if not self.configured or kind is None:
             return UNCONFIGURED
         if self._installed is not None:
-            return self._installed.get(self.kind)
-        return load_adapters(self.spec).get(self.kind)
+            return self._installed.get(kind)
+        return load_adapters(self.spec).get(kind)
 
     # -- the capability query. Never assumed, never read from a configuration.
 
@@ -1152,7 +1219,7 @@ class Port:
                 f"is closed and holds: {', '.join(sorted(self.stated))}.",
             ) from None
 
-    def from_command_line(self, operation: str, values: list[str]) -> list:
+    def from_command_line(self, operation: str, values: list[str]) -> list[object]:
         """The `--argument` values, each read as the parameter it lands on takes.
 
         A command line carries text alone, so a parameter that takes a list is
@@ -1167,27 +1234,29 @@ class Port:
         adapter = self.adapter
         if adapter is None or not adapter.implements(operation):
             return list(values)
+        performs = adapter.operations[operation]
+        if not callable(performs):
+            raise TypeError(f"{performs!r} is not a callable object")
         positional = [
             parameter
-            for parameter in inspect.signature(
-                adapter.operations[operation]
-            ).parameters.values()
+            for parameter in inspect.signature(performs).parameters.values()
             if parameter.kind
             in (parameter.POSITIONAL_ONLY, parameter.POSITIONAL_OR_KEYWORD)
         ]
-        read = []
+        read: list[object] = []
         for index, value in enumerate(values):
             if index >= len(positional) or not _takes_a_list(positional[index]):
                 read.append(value)
                 continue
             name = positional[index].name
             try:
-                decoded = json.loads(value)
+                decoded: object = json.loads(value)
             except ValueError:
                 decoded = None
+            entries = _members(decoded)
             if not (
-                isinstance(decoded, list)
-                and all(isinstance(entry, str) for entry in decoded)
+                entries is not None
+                and all(isinstance(entry, str) for entry in entries)
             ):
                 raise ConfigError(
                     f"{self.spec.prefix}.operations.{operation}",
@@ -1196,10 +1265,10 @@ class Port:
                     "line a list is written as one, e.g. "
                     "`--argument '[\"a\", \"b\"]'`; text is never split into one.",
                 )
-            read.append(decoded)
+            read.append(entries)
         return read
 
-    def invoke(self, operation: str, *args, **kwargs) -> Outcome:
+    def invoke(self, operation: str, *args: object, **kwargs: object) -> Outcome:
         """Perform an operation, or come back with the fallback stated for it.
 
         Three answers, never a traceback: the fallback where the capability is
@@ -1218,10 +1287,11 @@ class Port:
         adapter = self.adapter
         if adapter is None or not adapter.implements(operation):
             return Outcome(operation, performed=False, detail=fallback)
+        performs = adapter.operations[operation]
         try:
-            bound = inspect.signature(adapter.operations[operation]).bind(
-                *args, **kwargs
-            )
+            if not callable(performs):
+                raise TypeError(f"{performs!r} is not a callable object")
+            bound = inspect.signature(performs).bind(*args, **kwargs)
         except TypeError as error:
             raise ConfigError(
                 f"{self.spec.prefix}.operations.{operation}",
@@ -1233,7 +1303,8 @@ class Port:
         # ⛔ Text where the operation takes a list is refused by name, never
         # handed on: an implementation iterating it writes one value per
         # character, which is how `role` reached the host as `r`, `o`, `l`, `e`.
-        for name, value in bound.arguments.items():
+        arguments: dict[str, object] = bound.arguments
+        for name, value in arguments.items():
             if isinstance(value, str) and _takes_a_list(
                 bound.signature.parameters[name]
             ):
@@ -1251,8 +1322,10 @@ class Port:
         # forbids for exactly this reason -- and a `Port` built over one project
         # would then address whichever project the process happened to stand in.
         adapter.bind(self.config)
+        if not callable(performs):
+            raise TypeError(f"{performs!r} is not a callable object")
         try:
-            result = adapter.operations[operation](*args, **kwargs)
+            result: object = performs(*args, **kwargs)
         except AbsentForShape as error:
             return Outcome(
                 operation,
@@ -1280,7 +1353,7 @@ class Port:
 
     # -- the one operation the surface guards with more than a capability
 
-    def _mapped_status(self, role: str) -> dict | None:
+    def _mapped_status(self, role: str | None) -> config.Block | None:
         """The one status this project maps to a role, or `None` where it maps none.
 
         ⛔ **One reader of `statuses`, shared by both directions.** § 4.2 puts the
@@ -1295,7 +1368,7 @@ class Port:
         """
         statuses = [
             status
-            for status in (self.config.get("statuses") or [])
+            for status in config.as_blocks(self.config.get("statuses") or [])
             if status.get("role") == role
         ]
         if not statuses:
@@ -1320,7 +1393,10 @@ class Port:
         move: str,
         asked_as: str = ASKED_AS,
         operation: str = WROTE_A_STATUS,
-        **about,
+        *,
+        to_role: str | None = None,
+        trigger: str | None = None,
+        grouping: str | None = None,
     ) -> Outcome | None:
         """§ 4.2's writer guard, in one statement for both directions.
 
@@ -1367,7 +1443,9 @@ class Port:
                 f"be made as is {' and '.join(f'`{word}`' for word in ASKABLE_AS)}"
                 "; the rest of that set names parties this procedure is not, so "
                 "naming one would be claiming to be somebody rather than asking.",
-                **about,
+                to_role=to_role,
+                trigger=trigger,
+                grouping=grouping,
             )
         if writer == NEVER:
             return Outcome(
@@ -1380,7 +1458,9 @@ class Port:
                 "and reports instead. There is no other writer to hand the move "
                 "to -- the credential acts as a person's own account, and every "
                 "write would read as that person speaking.",
-                **about,
+                to_role=to_role,
+                trigger=trigger,
+                grouping=grouping,
             )
         if writer != asked_as:
             asker = (
@@ -1394,12 +1474,14 @@ class Port:
                 detail=f"Refused: {move} is "
                 f"written by `{writer}` here, not by {asker}. The move is "
                 "reported for that writer to make rather than made.",
-                **about,
+                to_role=to_role,
+                trigger=trigger,
+                grouping=grouping,
             )
         return None
 
     def _writer_for(
-        self, status: dict, paths, as_writer: str, role: str
+        self, status: config.Block, paths: Sequence[str], as_writer: str, role: str
     ) -> tuple[str | None, Outcome | None]:
         """The one writer this item's move belongs to, or why there is not one (§ 4.2).
 
@@ -1412,11 +1494,11 @@ class Port:
         let any writer of the status move an item in another writer's class.
         """
         if config.STATUS_WRITERS not in status or as_writer not in ASKABLE_AS:
-            return status.get("writer"), None
+            return _word(status.get("writer")), None
         stated = config.writers_of(status)
-        found = config.classed_writers(status, paths)
+        found = config.classed_writers(status, list(paths))
         if len(found) == 1:
-            return found[0], None
+            return _word(found[0]), None
         named = ", ".join(f"`{writer}`" for writer in stated)
         if not paths:
             why = "no changed path was handed over, so its class is unread"
@@ -1439,7 +1521,12 @@ class Port:
         )
 
     def advance_to(
-        self, role: str, *args, as_writer: str = ASKED_AS, paths=(), **kwargs
+        self,
+        role: str,
+        *args: object,
+        as_writer: str = ASKED_AS,
+        paths: Sequence[str] = (),
+        **kwargs: object,
     ) -> Outcome:
         """Ask for an advance to a status **role**, never to a status word.
 
@@ -1516,7 +1603,9 @@ class Port:
         outcome.to_role = role
         return outcome
 
-    def revert_to(self, trigger: str, *args, as_writer: str = ASKED_AS, **kwargs) -> Outcome:
+    def revert_to(
+        self, trigger: str, *args: object, as_writer: str = ASKED_AS, **kwargs: object
+    ) -> Outcome:
         """Step an item **back**, on a trigger this project rules (§ 32).
 
         ⛔ **The target role is the configuration's and never the caller's.** A
@@ -1551,7 +1640,7 @@ class Port:
         self._stated("set_state")
         entries = [
             entry
-            for entry in (self.config.get(REVERSALS) or [])
+            for entry in config.as_list(self.config.get(REVERSALS) or [])
             if isinstance(entry, dict) and entry.get("trigger") == trigger
         ]
         if not entries:
@@ -1585,7 +1674,7 @@ class Port:
                 "for this ask, and the first entry is not one.",
             )
         entry = entries[0]
-        role = entry.get("to_role")
+        role = _word(entry.get("to_role"))
         status = self._mapped_status(role)
         if status is None:
             # ⚠️ The reader refuses this at load too, and this report does not
@@ -1602,7 +1691,7 @@ class Port:
                 "the configuration reader refuses at load.",
             )
         refusal = self._refused_by_writer(
-            entry.get("writer"),
+            _word(entry.get("writer")),
             f"the step back to the `{role}` status (`{status.get('name')}`) on "
             f"`{trigger}`",
             asked_as=as_writer,
@@ -1622,7 +1711,7 @@ class Port:
 
     # -- § 33's publishing half: the grouping, and the bar its items are held to
 
-    def _valued(self, block: dict, given: tuple, operation: str) -> None:
+    def _valued(self, block: config.Block, given: tuple[object, ...], operation: str) -> None:
         """Refuse a publishing ask that handed over no value for the grouping.
 
         ⛔ **Keyed on § 4.8's `current`, which is the key that is actually
@@ -1656,7 +1745,11 @@ class Port:
         )
 
     def mark_released(
-        self, grouping: str | None = None, *args, as_writer: str = ASKED_AS, **kwargs
+        self,
+        grouping: str | None = None,
+        *args: object,
+        as_writer: str = ASKED_AS,
+        **kwargs: object,
     ) -> Outcome:
         """Mark one of § 4.8's groupings released, as a writer (§ 33).
 
@@ -1687,9 +1780,9 @@ class Port:
         # it report a close against an operation that no longer exists.
         self._stated(MARK_RELEASED)
         block = self.config.grouping(grouping)
-        name = block.get("name")
+        name = _word(block.get("name"))
         refusal = self._refused_by_writer(
-            block.get(CLOSED_BY),
+            _word(block.get(CLOSED_BY)),
             f"the `{name}` grouping (`{CLOSED_BY}`)",
             asked_as=as_writer,
             operation=MARK_RELEASED,
@@ -1707,7 +1800,9 @@ class Port:
         outcome.grouping = name
         return outcome
 
-    def items_in(self, grouping: str | None = None, *args, **kwargs) -> Outcome:
+    def items_in(
+        self, grouping: str | None = None, *args: object, **kwargs: object
+    ) -> Outcome:
         """The items the tracker holds in one of § 4.8's groupings (§ 33).
 
         ⛔ **A read, so no writer is consulted** -- which is why this is a method
@@ -1726,7 +1821,7 @@ class Port:
         block = self.config.grouping(grouping)
         self._valued(block, args, GROUPING_ITEMS)
         outcome = self.invoke(GROUPING_ITEMS, *args, grouping=block, **kwargs)
-        outcome.grouping = block.get("name")
+        outcome.grouping = _word(block.get("name"))
         return outcome
 
     def current_in(self, grouping: str | None = None) -> Outcome:
@@ -1753,7 +1848,7 @@ class Port:
                 "that needs it, or from the project's own default map.",
             )
         outcome = self.invoke(READ_CURRENT, grouping=block)
-        outcome.grouping = block.get("name")
+        outcome.grouping = _word(block.get("name"))
         return outcome
 
     def default_in(
@@ -1777,7 +1872,7 @@ class Port:
         """
         answer = self.config.grouping_default(grouping, from_value=from_value, given=given)
         if answer.get("source") != config.BY_POSITION:
-            return answer
+            return dict(answer)
         self._stated(OPEN_GROUPINGS)
         block = self.config.grouping(grouping)
         outcome = self.invoke(OPEN_GROUPINGS, grouping=block)
@@ -1785,9 +1880,12 @@ class Port:
             return {**answer, "source": "ask", "failed": outcome.failed,
                     "report": f"{answer['report']}; the open groupings went unread "
                     f"({outcome.detail}), so the grouping is asked for (§ 3, § 4.8)"}
-        return {**answer, **placed(answer["position"], outcome.result or {})}
+        counted = placed(_text(answer["position"]), _record(outcome.result or {}))
+        return config.as_block(config.as_value({**answer, **counted}))
 
-    def create_in(self, grouping: str | None = None, *args, **kwargs) -> Outcome:
+    def create_in(
+        self, grouping: str | None = None, *args: object, **kwargs: object
+    ) -> Outcome:
         """One of § 4.8's groupings brought into existence (§ 40).
 
         ⛔ **A method rather than a bare `invoke`, for `items_in`'s reason**: what
@@ -1810,7 +1908,7 @@ class Port:
         block = self.config.grouping(grouping)
         self._valued(block, args, CREATE_GROUPING)
         outcome = self.invoke(CREATE_GROUPING, *args, grouping=block, **kwargs)
-        outcome.grouping = block.get("name")
+        outcome.grouping = _word(block.get("name"))
         return outcome
 
     def roles(self) -> list[str]:
@@ -1821,9 +1919,11 @@ class Port:
         than reading the list a second time.
         """
         return [
-            status.get("role")
-            for status in (self.config.get("statuses") or [])
-            if isinstance(status, dict) and status.get("role")
+            role
+            for status in config.as_list(self.config.get("statuses") or [])
+            if isinstance(status, dict)
+            for role in (status.get("role"),)
+            if isinstance(role, str) and role
         ]
 
     def roles_before(self, role: str) -> list[str]:
@@ -1838,15 +1938,15 @@ class Port:
         ladder = self.roles()
         return ladder[: ladder.index(role)] if role in ladder else []
 
-    def excludes_of(self, target: str) -> dict:
+    def excludes_of(self, target: str) -> config.Block:
         """One § 33 target's `excludes`, or an empty block where it states none.
 
         ⛔ Read off the target by its name, so the items a deploy leaves out are
         the configuration's and never the caller's list.
         """
-        for entry in self.config.get("deploy") or []:
+        for entry in config.as_list(self.config.get("deploy") or []):
             if isinstance(entry, dict) and entry.get("name") == target:
-                return dict(entry.get("excludes") or {})
+                return dict(config.as_block(entry.get("excludes") or {}))
         raise ConfigError(
             "deploy",
             f"names no target {target!r}, so there is no `excludes` to read for it "
@@ -1887,15 +1987,24 @@ class Port:
         ⚠️ **No verdict about the target.** What may be invoked is § 33's and the
         role's; what this answers is which items are where.
         """
+        return config.as_block(config.as_value(self._short_of(role, list(items), excludes)))
+
+    def _short_of(
+        self, role: str, items: list[object], excludes: config.Block | None
+    ) -> dict[str, object]:
         self._stated(WROTE_A_STATUS)
-        typing = ((self.config.get("work_item") or {}).get("type") or {})
-        excluded, kept, type_unread = [], [], []
+        typing = config.as_block(
+            config.as_block(self.config.get("work_item") or {}).get("type") or {}
+        )
+        excluded: list[dict[str, object]] = []
+        kept: list[object] = []
+        type_unread: list[dict[str, object]] = []
         for item in items:
             by = left_out_by(
                 item,
                 excludes,
-                type_carrier=typing.get("carrier") or "native",
-                type_prefix=typing.get("label_prefix") or "",
+                type_carrier=config.as_text(typing.get("carrier")) or "native",
+                type_prefix=config.as_text(typing.get("label_prefix")) or "",
             )
             if by is None:
                 kept.append(item)
@@ -1908,7 +2017,7 @@ class Port:
         items = kept
         ladder = [
             status
-            for status in (self.config.get("statuses") or [])
+            for status in config.as_list(self.config.get("statuses") or [])
             if isinstance(status, dict) and status.get("role")
         ]
         status = self._mapped_status(role)
@@ -1929,19 +2038,23 @@ class Port:
                 "be placed against it and none is reported as having reached it. "
                 "The configuration reader refuses that bar where it is written.",
             }
-        order = {entry["name"]: index for index, entry in enumerate(ladder)}
-        folded: dict[str, list[str]] = {}
-        for word in order:
-            folded.setdefault(str(word).casefold(), []).append(word)
+        order: dict[config.Value, int] = {
+            entry["name"]: index for index, entry in enumerate(ladder)
+        }
+        folded: dict[str, list[config.Value]] = {}
+        for stated in order:
+            folded.setdefault(str(stated).casefold(), []).append(stated)
         bar = order[status["name"]]
-        placed, short, unanswered = [], [], list(type_unread)
+        placed: list[dict[str, object]] = []
+        short: list[dict[str, object]] = []
+        unanswered = list(type_unread)
         for item in items:
             word = _item_word(item)
             # ⛔ Exact first, then case-insensitively, which is what every
             # implementation's own `set_state` already does with the word this
             # layer hands it -- and a fold matching two of this project's status
             # words is **unanswered** rather than either of them.
-            matched = word if word in order else None
+            matched: config.Value = word if word in order else None
             if matched is None and word is not None:
                 candidates = folded.get(str(word).casefold(), [])
                 matched = candidates[0] if len(candidates) == 1 else None
@@ -1973,7 +2086,9 @@ class Port:
             ),
         }
 
-    def closing_against(self, change, intended: list, landing: tuple = ()) -> dict:
+    def closing_against(
+        self, change: object, intended: Sequence[object], landing: tuple[object, ...] = ()
+    ) -> dict[str, object]:
         """Whether what a merge closes is what was meant (§ 3 -> What a merge closes).
 
         ⛔ **Three answers**: `matches` is true, false, or `None` for a list that
@@ -1991,25 +2106,28 @@ class Port:
                 "change": change, "matches": None, "failed": outcome.failed,
                 "extra": [], "missing": [], "detail": outcome.detail,
             }
-        read = outcome.result
+        read = _record(outcome.result)
         meant = {str(one).strip().lstrip("#").casefold() for one in intended}
-        listed, said = read["listed"], read["mentions"]
+        listed = [_text(one) for one in _listed(read["listed"])]
+        said = [_record(one) for one in _listed(read["mentions"])]
         kept = (
             ("landing",)
             if self.config.get("host.landing.method") == "squash"
             else ("landing", "commit")
         )
-        certain, possible = [], []
+        certain: list[str] = []
+        possible: list[str] = []
         if read["closes_on_merge"]:
-            certain = listed + [m["item"] for m in said if m["where"] in kept]
-            possible = listed + [m["item"] for m in said if m["where"] != "body"]
+            certain = listed + [_text(m["item"]) for m in said if m["where"] in kept]
+            possible = listed + [_text(m["item"]) for m in said if m["where"] != "body"]
 
-        def responsible(item: str) -> list[dict]:
-            return [m for m in said if m["item"].casefold() == item.casefold()]
+        def responsible(item: str) -> list[dict[str, object]]:
+            return [m for m in said if _text(m["item"]).casefold() == item.casefold()]
 
         firm = {one.casefold() for one in certain}
-        extra = []
-        for item in dict.fromkeys(possible):
+        extra: list[dict[str, object]] = []
+        unique: dict[str, None] = dict.fromkeys(possible)
+        for item in unique:
             if item.casefold() not in meant:
                 extra.append({
                     "item": item,
@@ -2019,7 +2137,7 @@ class Port:
                     else "the host lists it and no text here names it, so it is "
                     "linked on the change itself",
                 })
-        missing = []
+        missing: list[dict[str, object]] = []
         for item in sorted(meant - firm):
             if not read["closes_on_merge"]:
                 why = (f"the base is {read['base']!r} and a reference closes nothing "
@@ -2074,7 +2192,7 @@ class Port:
                 out.append(f"`{operation}` is unavailable: {self.fallback(operation)}")
         return out
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, object]:
         # Three states, not a boolean: `installed: true` read as an adapter for
         # this kind where the answer was the one that implements nothing, which is
         # the distinction § 3 asks the port to keep.
@@ -2108,7 +2226,7 @@ def _ordinal(index: int) -> str:
     return f"position {index + 1}"
 
 
-def placed(position: str, reading: dict) -> dict:
+def placed(position: str, reading: dict[str, object]) -> dict[str, object]:
     """One position of § 4.8's positional default, counted over `open_groupings`.
 
     ⛔ **Counted in the order the tracker answered and never re-sorted**: that
@@ -2120,15 +2238,17 @@ def placed(position: str, reading: dict) -> dict:
     position past the end takes the last open value, and `fallback` names both
     positions -- the rule § 4.8 states once.
     """
-    ordered = list(reading.get("open") or [])
-    unplaced = list(reading.get("unplaced") or [])
-    listed = {"open": ordered, "unplaced": unplaced, "order": reading.get("order")}
+    ordered = _listed(reading.get("open") or [])
+    unplaced = _listed(reading.get("unplaced") or [])
+    listed: dict[str, object] = {
+        "open": ordered, "unplaced": unplaced, "order": reading.get("order")
+    }
     if reading.get("at_limit"):
         return {**listed, "value": None, "source": "ask",
                 "report": "the open groupings reached the listing's page bound, so "
                 "the list is not whole and no position in it is an answer (§ 4.8)"}
     if unplaced:
-        names = ", ".join(repr(one.get("name")) for one in unplaced)
+        names = ", ".join(repr(_record(one).get("name")) for one in unplaced)
         return {**listed, "value": None, "source": "ask",
                 "report": f"{len(unplaced)} open grouping(s) have no place in the "
                 f"tracker's order ({names}), so no position is countable and the "
@@ -2140,11 +2260,11 @@ def placed(position: str, reading: dict) -> dict:
     index = len(ordered) - 1 if position == config.LAST_POSITION else (
         config.POSITIONS.index(position)
     )
-    fallback = None
+    fallback: dict[str, str] | None = None
     if index >= len(ordered):
         index = len(ordered) - 1
         fallback = {"asked": position, "took": _ordinal(index)}
-    chosen = ordered[index]
+    chosen = _record(ordered[index])
     report = (
         f"the {position} of {len(ordered)} open grouping(s) in the tracker's order "
         f"is {chosen.get('name')!r} (§ 4.8)"
@@ -2160,7 +2280,7 @@ def placed(position: str, reading: dict) -> dict:
             "fallback": fallback, "report": report}
 
 
-def invocation_report(name: str, operation: str, outcome: "Outcome") -> dict:
+def invocation_report(name: str, operation: str, outcome: "Outcome") -> dict[str, object]:
     """What performing one operation comes back as, for a role to read.
 
     ⛔ Every one of `Outcome`'s three answers is a field, and `performed` is not
@@ -2191,7 +2311,7 @@ def invocation_report(name: str, operation: str, outcome: "Outcome") -> dict:
     }
 
 
-def refusal_report(name: str, operation: str, error: ConfigError) -> dict:
+def refusal_report(name: str, operation: str, error: ConfigError) -> dict[str, object]:
     """What a refusal comes back as, in the same shape an outcome does.
 
     ⛔ The same keys, so a role reads one thing. A refusal reported in a shape of
@@ -2219,7 +2339,11 @@ def refusal_report(name: str, operation: str, error: ConfigError) -> dict:
 
 
 def load(
-    skills_root: str = ".", name: str = TRACKER, *, root: str | None = None, **kwargs: bool
+    skills_root: str = ".",
+    name: str = TRACKER,
+    *,
+    root: str | None = None,
+    check_paths: bool = True,
 ) -> Port:
     """One port over the configuration at `skills_root`, read through #1's reader.
 
@@ -2234,20 +2358,20 @@ def load(
     surface invites to state it that way. ⚠️ A tracker is one per project and its
     port takes no root, which is why this is a parameter rather than a rule.
     """
-    configuration = config.load(skills_root, **kwargs)
+    configuration = config.load(skills_root, check_paths=check_paths)
     return Port(
         configuration if root is None else configuration.root(root), port_spec(name)
     )
 
 
-def load_every(skills_root: str = ".", **kwargs) -> dict[str, Port]:
+def load_every(skills_root: str = ".", *, check_paths: bool = True) -> dict[str, Port]:
     """Every port the surface declares, over one configuration.
 
     ⛔ One read of the configuration for all of them. A per-port load would
     resolve the project once per port, and § 1 has a role state the project it
     addresses -- which it cannot do about a resolution it made more than once.
     """
-    configuration = config.load(skills_root, **kwargs)
+    configuration = config.load(skills_root, check_paths=check_paths)
     return {
         name: Port(configuration, spec) for name, spec in sorted(surface_ports().items())
     }
@@ -2314,13 +2438,16 @@ def _needing_two_arguments() -> str:
         # parameter carries a default binds with one argument and goes out to the
         # host, so an arm built on *declared* count asserted a failed call
         # instead of a refusal -- measured, on the first spelling of this helper.
-        required = [
-            parameter
-            for parameter in inspect.signature(adapter.operations[name]).parameters.values()
-            if parameter.default is inspect.Parameter.empty
-            and parameter.kind
-            in (parameter.POSITIONAL_ONLY, parameter.POSITIONAL_OR_KEYWORD)
-        ]
+        performs = adapter.operations[name]
+        if not callable(performs):
+            raise TypeError(f"{performs!r} is not a callable object")
+        required = []
+        for parameter in inspect.signature(performs).parameters.values():
+            default: object = parameter.default
+            if default is parameter.empty and parameter.kind in (
+                parameter.POSITIONAL_ONLY, parameter.POSITIONAL_OR_KEYWORD
+            ):
+                required.append(parameter)
         if len(required) > 1:
             return name
     raise ConfigError(
@@ -2331,13 +2458,15 @@ def _needing_two_arguments() -> str:
     )
 
 
-def _with_statuses(statuses: list[dict]) -> config.Config:
+def _with_statuses(statuses: list[config.Value]) -> config.Config:
     configuration = _any_example()
     configuration.data["statuses"] = statuses
     return configuration
 
 
-def _with_reversals(statuses: list[dict], reversals: list[dict]) -> config.Config:
+def _with_reversals(
+    statuses: list[config.Value], reversals: list[config.Value]
+) -> config.Config:
     """A configuration carrying both halves § 32 is read across.
 
     Both at once because neither half answers alone: a reverse edge names a role
@@ -2349,7 +2478,9 @@ def _with_reversals(statuses: list[dict], reversals: list[dict]) -> config.Confi
     return configuration
 
 
-def _with_grouping(statuses: list[dict], groupings: dict[str, dict]) -> config.Config:
+def _with_grouping(
+    statuses: list[config.Value], groupings: dict[str, config.Block]
+) -> config.Config:
     """A configuration carrying both halves § 33's publishing act is read across.
 
     Both at once because neither answers alone: the grouping carries the writer
@@ -2366,7 +2497,7 @@ def _with_grouping(statuses: list[dict], groupings: dict[str, dict]) -> config.C
     return configuration
 
 
-def _refused(call) -> str | None:
+def _refused(call: Callable[[], object]) -> str | None:
     """The key a call refuses on, or None where it returns instead."""
     try:
         call()
@@ -2417,7 +2548,7 @@ def _real_tracker_kinds() -> list[str]:
     ]
 
 
-def _set(configuration: config.Config, path: str, value) -> config.Config:
+def _set(configuration: config.Config, path: str, value: config.Value) -> config.Config:
     """One dotted key written into a fixture's own data.
 
     ⛔ Written rather than defaulted, and on a configuration loaded from the
@@ -2426,9 +2557,8 @@ def _set(configuration: config.Config, path: str, value) -> config.Config:
     an example to happen to carry it, which is the discipline `installed={}`
     already has one assertion over.
     """
-    node, parts = configuration.data, path.split(".")
-    for part in parts[:-1]:
-        node = node.setdefault(part, {})
+    parts = path.split(".")
+    node = config._block_under(configuration.data, *parts[:-1])
     node[parts[-1]] = value
     return configuration
 
@@ -2443,7 +2573,37 @@ def _stated_kinds(spec: PortSpec) -> list[str]:
     return [kind for kind in config.facts_for(spec.name) if kind != NONE]
 
 
-def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
+def _echo_status(*_args: object, **kwargs: object) -> object:
+    """A `set_state` double answering with the status word it was handed."""
+    return kwargs.get("status", "<no status>")
+
+
+def _answering_with(value: str) -> object:
+    """A double answering with `value` whatever it is handed."""
+
+    def operation(*_args: object, **_kwargs: object) -> str:
+        return value
+
+    return operation
+
+
+def _keywords(*_args: object, **kwargs: object) -> list[str]:
+    """A double answering with the names of the keywords it was handed."""
+    return sorted(kwargs)
+
+
+def _records_at(answer: Mapping[str, object], key: str) -> list[dict[str, object]]:
+    """The mappings an answer lists under `key`; any other shape is a TypeError."""
+    return [_record(one) for one in _listed(answer[key])]
+
+
+class _Check(Protocol):
+    """The suite's one assertion: a label, the condition, and what to say if it fails."""
+
+    def __call__(self, label: str, condition: object, detail: str = "") -> None: ...
+
+
+def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
     """Every assertion the contract makes, against one of the surface's ports.
 
     ⛔ Takes the port rather than finding one: `self_test` runs this over every
@@ -2552,10 +2712,10 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
             ),
         ]
     for label, planted, key in plants:
-        reported = _refused(
-            lambda text=planted: operations(text, spec.section, spec.prefix)
+        refused_on = _refused(
+            lambda: operations(planted, spec.section, spec.prefix)
         )
-        check(f"{label} is refused, naming {key}", reported == key, f"reported {reported!r}")
+        check(f"{label} is refused, naming {key}", refused_on == key, f"reported {refused_on!r}")
 
     # A pipe inside a cell is written `\|` and must stay inside it. Planted on
     # the fallback the module exists to carry, because getting this wrong hands
@@ -2563,13 +2723,13 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     if row and body:
         cells = _row(row)
         escaped = "| " + " | ".join(cells[:-1] + [r"wait \| then report"]) + " |"
-        planted = operations(
+        read_escaped = operations(
             with_body(body.replace(row, escaped, 1)), spec.section, spec.prefix
         )
         check(
             "a pipe escaped inside a fallback stays inside it",
-            planted[first] == "wait | then report",
-            f"read {planted[first]!r}",
+            read_escaped[first] == "wait | then report",
+            f"read {read_escaped[first]!r}",
         )
 
         # A fenced block ends the table above it, so an unrelated table below one
@@ -2599,7 +2759,10 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     # § 4.8's positional default, counted over what `open_groupings` answered: the
     # order handed over is kept, a position past the end takes the last, and a
     # listing that is cut or holds an unplaced value is never counted.
-    three = {"open": [{"value": v, "name": v} for v in ("z", "a", "m")], "unplaced": []}
+    three: dict[str, object] = {
+        "open": [{"value": v, "name": v} for v in ("z", "a", "m")], "unplaced": []
+    }
+    no_open: dict[str, object] = {"open": [], "unplaced": []}
     for label, position, reading, expected in (
         ("the first position is the first in the order handed over, not by name",
          "first", three, ("position", "z", None)),
@@ -2610,7 +2773,7 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
          "first", {**three, "unplaced": [{"value": "u", "name": "u"}]}, ("ask", None, None)),
         ("a listing cut by a page bound is never counted",
          "first", {**three, "at_limit": True}, ("ask", None, None)),
-        ("no open value is a stop", "last", {"open": [], "unplaced": []},
+        ("no open value is a stop", "last", no_open,
          ("none_open", None, None)),
     ):
         answer = placed(position, reading)
@@ -2671,23 +2834,29 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     # parameter nothing reads. ⛔ The operation is taken from this port's own list
     # rather than named, which is what makes this one assertion rather than one
     # per port.
-    seam = Adapter({first: lambda *a, **k: "seam"})
+    def _seam(*_args: object, **_kwargs: object) -> str:
+        return "seam"
+
+    seam = Adapter({first: _seam})
     stocked = Port(
         configured[0],
         spec,
         stated=stated,
-        installed={configured[0].get(spec.name): seam},
+        installed={_text(configured[0].get(spec.name)): seam},
     )
     check(
         "a stated registry carrying the kind answers from it",
         stocked.adapter is seam and stocked.invoke(first).result == "seam",
     )
 
+    def _done(*_args: object, **_kwargs: object) -> str:
+        return "done"
+
     half = sorted(stated)[: max(1, len(stated) // 2)]
     performed = Port(
         _any_example(),
         spec,
-        adapter=Adapter({name: lambda *a, **k: "done" for name in half}),
+        adapter=Adapter({name: _done for name in half}),
         stated=stated,
     )
     check(
@@ -2699,7 +2868,7 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     # not go through. ⛔ Held apart from an absence, because the two share
     # `performed: false` and a role that read a broken call as a missing feature
     # would take the fallback -- acting on a decision nobody made.
-    def _unreachable(*_args, **_kwargs):
+    def _unreachable(*_args: object, **_kwargs: object) -> object:
         raise HostUnavailable("`gh issue view 1` timed out after 30s")
 
     one = sorted(stated)[0]
@@ -2725,7 +2894,7 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     # An operation the tracker performs on one shape of a facet and not on the
     # one this configuration states. ⛔ The fallback, as for an absence, and
     # never `failed`: the call did not break, there was nothing to do it to.
-    def _not_this_shape(*_args, **_kwargs):
+    def _not_this_shape(*_args: object, **_kwargs: object) -> object:
         raise AbsentForShape("the grouping is held in a field with no such object")
 
     shaped = Port(
@@ -2752,10 +2921,10 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     # one label reached the host as one label per character.
     if {"set_labels", "comment"} <= set(stated):
 
-        def _labels(number: str, labels: list[str]) -> list:
+        def _labels(number: str, labels: list[str]) -> list[object]:
             return [number, labels]
 
-        def _comment(number: str, body: str) -> list:
+        def _comment(number: str, body: str) -> list[object]:
             return [number, body]
 
         listing = Port(
@@ -2780,7 +2949,7 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
         check(
             "and from the command line a list that is not a JSON array is refused",
             all(
-                _refused(lambda v=value: listing.from_command_line("set_labels", ["5", v]))
+                _refused(lambda: listing.from_command_line("set_labels", ["5", value]))
                 == prefix
                 for value in ("role", '"role"', "[1]", '{"a": 1}')
             ),
@@ -2801,16 +2970,19 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
             and listing.invoke("comment", "5", '["x"]').result == ["5", '["x"]'],
         )
 
-    def _annotated(annotation) -> inspect.Parameter:
-        return inspect.Parameter(
-            "p", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=annotation
-        )
+    def _template(p: object) -> None:
+        return None
 
-    read_as = {
+    template = inspect.signature(_template).parameters["p"]
+
+    def _annotated(annotation: object) -> inspect.Parameter:
+        return template.replace(annotation=annotation)
+
+    read_as: dict[object, bool] = {
         annotation: _takes_a_list(_annotated(annotation))
         for annotation in (
             "list[str]", "None | list[str]", "Optional[list[str]]", list,
-            "str", "dict | int | str", "listing", inspect.Parameter.empty,
+            "str", "dict | int | str", "listing", template.empty,
         )
     }
     check(
@@ -2826,7 +2998,10 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
         for name in ("set_labels", "create_item"):
             if not implementation.implements(name):
                 continue
-            parameters = inspect.signature(implementation.operations[name]).parameters
+            performs = implementation.operations[name]
+            if not callable(performs):
+                raise TypeError(f"{performs!r} is not a callable object")
+            parameters = inspect.signature(performs).parameters
             check(
                 f"`{kind}`'s `{name}` is read as taking its labels as a list",
                 "labels" in parameters and _takes_a_list(parameters["labels"]),
@@ -2877,11 +3052,11 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
         "against it every operation is unavailable",
         not any(unconfigured.implements(operation) for operation in stated),
     )
-    reported = unconfigured.report()
+    none_lines = unconfigured.report()
     check(
         "and it reports a configuration rather than a broken install",
-        len(reported) == len(stated) + 1 and f"{spec.name}: {NONE}" in reported[0],
-        f"reported {reported!r}",
+        len(none_lines) == len(stated) + 1 and f"{spec.name}: {NONE}" in none_lines[0],
+        f"reported {none_lines!r}",
     )
 
     # A configured kind with no implementation installed: the same unavailability,
@@ -2892,8 +3067,8 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     check(
         "a kind whose implementation is not installed reports that, not a configured none",
         uninstalled.adapter is None
-        and uninstalled.kind in uninstalled.report()[0]
-        and uninstalled.report()[0] != reported[0],
+        and _text(uninstalled.kind) in uninstalled.report()[0]
+        and uninstalled.report()[0] != none_lines[0],
         f"reported {uninstalled.report()[:1]!r}",
     )
 
@@ -2909,8 +3084,8 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
         STATE_ABSENT: uninstalled,
         STATE_REGISTERED: stocked,
     }
-    for word, answering in states.items():
-        described = answering.to_dict()
+    for word, described_port in states.items():
+        described = described_port.to_dict()
         check(
             f"`to_dict` reports the `{word}` state as exactly that word",
             described["adapter"] == word,
@@ -2929,8 +3104,11 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     # contract nobody can keep, which is why that path exists at all; it shipped
     # with nothing holding its shape, which is how the state words above shipped
     # wrong one field over.
+    def _answers_none(*_args: object, **_kwargs: object) -> None:
+        return None
+
     done = Port(
-        _any_example(), spec, adapter=Adapter({first: lambda *a, **k: None}), stated=stated
+        _any_example(), spec, adapter=Adapter({first: _answers_none}), stated=stated
     ).invoke(first)
     reported = invocation_report(spec.name, first, done)
     check(
@@ -2998,7 +3176,7 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     through = Port(
         _with_statuses([{"name": "a status", "role": a_role, "writer": PROCEDURE}]),
         spec,
-        adapter=Adapter({"set_state": lambda *a, **k: k.get("status", "<no status>")}),
+        adapter=Adapter({"set_state": _echo_status}),
         stated=stated,
     )
     advanced = through.advance_to(a_role)
@@ -3030,7 +3208,7 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
             _with_statuses([{"name": "a status", "role": a_role, "writer": writer}]),
             spec,
             adapter=Adapter(
-                {"set_state": lambda *a, **k: k.get("status", "<no status>")}
+                {"set_state": _echo_status}
             ),
             stated=stated,
         ).advance_to(a_role, as_writer=as_writer)
@@ -3069,21 +3247,21 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
         )
     # § 4.2's classed form. ⛔ Both writers are askable, so what separates the arms
     # is the item's class alone.
-    def _classed_ask(paths, as_writer, *writers) -> Outcome:
+    def _classed_ask(paths: list[str], as_writer: str, *writers: config.Value) -> Outcome:
         return Port(
             _with_statuses(
                 [{"name": "a status", "role": a_role, "writers": list(writers)}]
             ),
             spec,
             adapter=Adapter(
-                {"set_state": lambda *a, **k: k.get("status", "<no status>")}
+                {"set_state": _echo_status}
             ),
             stated=stated,
         ).advance_to(a_role, as_writer=as_writer, paths=paths)
 
-    built = {"writer": PROCEDURE, "paths": ["ci/*"]}
-    shipped = {"writer": DEPLOY, "paths": ["app/*"]}
-    the_rest = {"writer": DEPLOY, "rest": True}
+    built: config.Block = {"writer": PROCEDURE, "paths": ["ci/*"]}
+    shipped: config.Block = {"writer": DEPLOY, "paths": ["app/*"]}
+    the_rest: config.Block = {"writer": DEPLOY, "rest": True}
     for label, paths, writers, belongs_to in (
         ("in one class", ["ci/a"], (built, shipped), PROCEDURE),
         ("in the other class", ["app/a"], (built, shipped), DEPLOY),
@@ -3094,64 +3272,66 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
          (built, the_rest), PROCEDURE),
     ):
         for asker in ASKABLE_AS:
-            answer = _classed_ask(paths, asker, *writers)
+            classed = _classed_ask(paths, asker, *writers)
             check(
                 f"an item {label}, asked for as `{asker}`, is moved by `{belongs_to}` alone",
-                answer.performed and answer.result == "a status"
+                classed.performed and classed.result == "a status"
                 if asker == belongs_to
-                else answer.refused and answer.writer == belongs_to,
-                f"got {str(answer)!r}",
+                else classed.refused and classed.writer == belongs_to,
+                f"got {str(classed)!r}",
             )
+    in_app: config.Block = {"writer": DEPLOY, "paths": ["*/app"]}
     for label, paths, writers, says in (
         ("in no class", ["other/a"], (built, shipped), "'other/a'"),
         ("split between two classes", ["ci/a", "app/a"], (built, shipped), "no class"),
         ("in two classes", ["ci/app"],
-         (built, {"writer": DEPLOY, "paths": ["*/app"]}), "each of"),
+         (built, in_app), "each of"),
         ("whose paths were not handed over", [], (built, the_rest), "unread"),
     ):
         for asker in ASKABLE_AS:
-            answer = _classed_ask(paths, asker, *writers)
+            classed = _classed_ask(paths, asker, *writers)
             check(
                 f"an item {label} is refused an ask made as `{asker}`, and the reason named",
-                answer.refused
-                and not answer.performed
-                and answer.writer is None
-                and answer.to_role == a_role
-                and says in answer.detail,
-                f"got {str(answer)!r}",
+                classed.refused
+                and not classed.performed
+                and classed.writer is None
+                and classed.to_role == a_role
+                and says in classed.detail,
+                f"got {str(classed)!r}",
             )
     for asker in [w for w in config.facts_for("writer") if w not in ASKABLE_AS]:
-        answer = _classed_ask(
+        classed = _classed_ask(
             ["ci/a"], asker, {"writer": asker, "paths": ["ci/*"]}, the_rest
         )
         check(
             f"a classed status refuses an ask made as `{asker}`, as a claim to be it",
-            answer.refused and "claiming to be somebody" in answer.detail,
-            f"got {str(answer)!r}",
+            classed.refused and "claiming to be somebody" in classed.detail,
+            f"got {str(classed)!r}",
         )
         # ⛔ And on an item in no class, where a class read first would answer the
         # claim with which paths it lacks.
-        answer = _classed_ask(
+        classed = _classed_ask(
             [], asker, {"writer": asker, "paths": ["ci/*"]}, the_rest
         )
         check(
             f"and refuses the ask made as `{asker}` as a claim before any class is read",
-            answer.refused and "claiming to be somebody" in answer.detail,
-            f"got {str(answer)!r}",
+            classed.refused and "claiming to be somebody" in classed.detail,
+            f"got {str(classed)!r}",
         )
+    refused_as: object
     for bad in ("../ci/a", "/ci/a", "  ", "ci/../app/a", "./ci/a"):
         try:
-            answer = _classed_ask([bad], PROCEDURE, built, the_rest)
+            refused_as = _classed_ask([bad], PROCEDURE, built, the_rest)
         except ConfigError as error:
-            answer = error.key
+            refused_as = error.key
         check(
             f"a changed path written {bad!r} is refused rather than classed",
-            answer == f"statuses.{config.STATUS_WRITERS}",
-            f"got {str(answer)!r}",
+            refused_as == f"statuses.{config.STATUS_WRITERS}",
+            f"got {str(refused_as)!r}",
         )
     unread = _with_statuses([{"name": "a status", "role": a_role, "writer": PROCEDURE}])
     same = Port(
-        unread, spec, adapter=Adapter({"set_state": lambda *a, **k: sorted(k)}),
+        unread, spec, adapter=Adapter({"set_state": _keywords}),
         stated=stated,
     ).advance_to(a_role, paths=["anything"])
     check(
@@ -3247,12 +3427,12 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
         f"states {triggers!r}",
     )
     a_trigger, another_trigger = (triggers + triggers)[0], (triggers + triggers)[1]
-    a_status = {"name": "a status", "role": a_role, "writer": PROCEDURE}
+    a_status: config.Block = {"name": "a status", "role": a_role, "writer": PROCEDURE}
     # ⛔ The first arm, and the one the facet exists for: a project that rules no
     # reverse edge refuses the ask rather than performing it. A `set_state` double
     # that answers is what makes this falsifiable -- if the refusal were dropped,
     # the move would go through and the result would be the status word.
-    answering = Adapter({"set_state": lambda *a, **k: k.get("status", "<no status>")})
+    answering = Adapter({"set_state": _echo_status})
     unruled = Port(
         _with_reversals([a_status], []), spec, adapter=answering, stated=stated
     ).revert_to(a_trigger)
@@ -3400,14 +3580,14 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     # is that they were never reached rather than that they were absent.
     touched: list[str] = []
 
-    def _noting(name):
-        def operation(*args, **kwargs):
+    def _noting(name: str) -> object:
+        def operation(*args: object, **kwargs: object) -> object:
             touched.append(name)
             return kwargs.get("status", name)
 
         return operation
 
-    writes = {
+    writes: dict[str, object] = {
         operation: _noting(operation)
         for operation in ("set_state", "comment", "set_labels")
         if operation in stated
@@ -3497,7 +3677,11 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
         stated=without,
     )
     for direction, argument in (("revert_to", a_trigger), ("advance_to", a_role)):
-        gone = _refused(lambda: getattr(renamed, direction)(argument))
+        gone = _refused(
+            lambda: renamed.revert_to(argument)
+            if direction == "revert_to"
+            else renamed.advance_to(argument)
+        )
         check(
             f"`{direction}` names the operation before it reports anything, and stops without it",
             gone == f"{spec.prefix}.operations.set_state",
@@ -3525,9 +3709,13 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     # to. ⚠️ Every word here comes off the surface's own sets for the reason the
     # two blocks above take theirs there.
     a_grouping = "a-grouping"
-    marking = Adapter(
-        {MARK_RELEASED: lambda *a, **k: (k.get("grouping") or {}).get("name")}
-    )
+    def _marks(*_args: object, **kwargs: object) -> object:
+        return _record(kwargs.get("grouping") or {}).get("name")
+
+    def _marked(*_args: object, **_kwargs: object) -> str:
+        return "marked"
+
+    marking = Adapter({MARK_RELEASED: _marks})
     # ⛔ The writer read is § 4.8's `closed_by` and never the status's, and this is
     # the arm that proves it: the status below is one the deploy may write, so a
     # close reading *its* writer would go through every refusal in this loop.
@@ -3575,8 +3763,8 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
         spec,
         adapter=Adapter(
             {
-                MARK_RELEASED: lambda *a, **k: "marked",
-                "set_state": lambda *a, **k: k.get("status", "<no status>"),
+                MARK_RELEASED: _marked,
+                "set_state": _echo_status,
             }
         ),
         stated=stated,
@@ -3661,7 +3849,7 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     a_current = currents[0] if currents else None
     for current in currents:
         valueless = _refused(
-            lambda current=current: Port(
+            lambda: Port(
                 _with_grouping(
                     [{"name": "a status", "role": a_role, "writer": DEPLOY}],
                     {a_grouping: {CLOSED_BY: DEPLOY, CURRENT: current}},
@@ -3703,15 +3891,17 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
         [{"name": "a status", "role": a_role, "writer": DEPLOY}], {}
     )
     for direction in ("mark_released", "items_in"):
-        nothing = _refused(
-            lambda: getattr(
-                Port(none_planned, spec, adapter=marking, stated=stated), direction
-            )(a_grouping)
+        unplanned = _refused(
+            lambda: Port(none_planned, spec, adapter=marking, stated=stated).mark_released(
+                a_grouping
+            )
+            if direction == "mark_released"
+            else Port(none_planned, spec, adapter=marking, stated=stated).items_in(a_grouping)
         )
         check(
             f"`{direction}` on a project planning in no grouping is refused, naming the key",
-            nothing == f"{config.GROUPING_KEY}.carrier",
-            f"reported {nothing!r}",
+            unplanned == f"{config.GROUPING_KEY}.carrier",
+            f"reported {unplanned!r}",
         )
     # ⛔ An unread grouping is not an empty one, which is the distinction the
     # precondition rests on: the set comes back empty either way and the outcome
@@ -3726,13 +3916,16 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
         adapter=Adapter(),
         stated=stated,
     ).items_in(a_grouping, "a value")
+    def _holds_nothing(*_args: object, **_kwargs: object) -> object:
+        return {"items": []}
+
     readable = Port(
         _with_grouping(
             [{"name": "a status", "role": a_role, "writer": DEPLOY}],
             {a_grouping: {CLOSED_BY: DEPLOY}},
         ),
         spec,
-        adapter=Adapter({GROUPING_ITEMS: lambda *a, **k: {"items": []}}),
+        adapter=Adapter({GROUPING_ITEMS: _holds_nothing}),
         stated=stated,
     ).items_in(a_grouping, "a value")
     check(
@@ -3744,17 +3937,20 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
         f"unread {str(unreadable)!r}, empty {str(readable)!r}",
     )
 
+    def _holds_edges(*_args: object, **_kwargs: object) -> object:
+        return {
+            "items": [],
+            "off_board": [{"number": 9}],
+            "outside": {"drafts": ["a draft"]},
+        }
+
     edged = Port(
         _with_grouping(
             [{"name": "a status", "role": a_role, "writer": DEPLOY}],
             {a_grouping: {CLOSED_BY: DEPLOY}},
         ),
         spec,
-        adapter=Adapter({GROUPING_ITEMS: lambda *a, **k: {
-            "items": [],
-            "off_board": [{"number": 9}],
-            "outside": {"drafts": ["a draft"]},
-        }}),
+        adapter=Adapter({GROUPING_ITEMS: _holds_edges}),
         stated=stated,
     ).items_in(a_grouping, "a value")
     check(
@@ -3787,7 +3983,7 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     )
 
     # § 33's precondition, which is the one answer here that is not an `Outcome`.
-    ladder = [
+    ladder: list[config.Value] = [
         {"name": "first", "role": a_role, "writer": PROCEDURE},
         {"name": "second", "role": another_role, "writer": DEPLOY},
     ]
@@ -3807,12 +4003,12 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     # them all, the answer a person needs being what the release waits on.
     check(
         "the precondition names every item short of the role, not the first",
-        [entry.get("item") for entry in verdict["short"]] == [1, 3],
+        [entry.get("item") for entry in _records_at(verdict, "short")] == [1, 3],
         f"named {verdict['short']!r}",
     )
     check(
         "an item already at or past the role is not short of it",
-        all(entry.get("item") != 2 for entry in verdict["short"]),
+        all(entry.get("item") != 2 for entry in _records_at(verdict, "short")),
         f"named {verdict['short']!r}",
     )
     # ⛔ Three answers and never two: a word no status maps, and an item carrying
@@ -3821,7 +4017,7 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     # held by nothing.
     check(
         "an item whose word no status maps is unanswered, never short and never clear",
-        sorted(str(entry.get("item")) for entry in verdict["unanswered"])
+        sorted(str(entry.get("item")) for entry in _records_at(verdict, "unanswered"))
         == ["4", "5", "6"],
         f"named {verdict['unanswered']!r}",
     )
@@ -3829,7 +4025,7 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
         "and the placement is case-insensitive, as every implementation's own write is",
         any(
             entry.get("item") == 3 and entry.get("status") == "first"
-            for entry in verdict["placed"]
+            for entry in _records_at(verdict, "placed")
         ),
         f"placed {verdict['placed']!r}",
     )
@@ -3843,7 +4039,7 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
         barless["status"] is None
         and not barless["short"]
         and not barless["placed"]
-        and len(barless["unanswered"]) == 1,
+        and len(_records_at(barless, "unanswered")) == 1,
         f"answered {barless!r}",
     )
 
@@ -3851,9 +4047,9 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     # grouping whose only short item carries the stated label passes and names it,
     # a short item without it still holds, and a target stating nothing reads
     # exactly as before.
-    tracking = {"number": 7, "status": "first", "labels": [{"name": "release"}]}
-    product = {"number": 8, "status": "first", "labels": ["release-notes"]}
-    typed = {"number": 9, "status": "first", "type": "Chore"}
+    tracking: config.Block = {"number": 7, "status": "first", "labels": [{"name": "release"}]}
+    product: config.Block = {"number": 8, "status": "first", "labels": ["release-notes"]}
+    typed: config.Block = {"number": 9, "status": "first", "type": "Chore"}
     cleared = placing.short_of(another_role, [tracking], {"labels": ["release"]})
     check(
         "a set whose only short item carries an excluded label clears the bar",
@@ -3870,7 +4066,7 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     )
     check(
         "a short item without the label still holds the bar, matched whole and not by part",
-        [entry.get("item") for entry in held["short"]] == [8],
+        [entry.get("item") for entry in _records_at(held, "short")] == [8],
         f"answered {held!r}",
     )
     check(
@@ -3901,14 +4097,14 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     )
     natively = _with_statuses(ladder)
     natively.data["work_item"] = {
-        **natively.data.get("work_item", {}), "type": {"carrier": "native"}
+        **config.as_block(natively.data.get("work_item", {})), "type": {"carrier": "native"}
     }
     unread_type = Port(natively, spec, adapter=Adapter(), stated=stated).short_of(
         another_role, [{"number": 10, "status": "first"}], {"types": ["Chore"]}
     )
     check(
         "an item whose type was not read is unanswered, so it neither clears nor is placed",
-        [entry.get("item") for entry in unread_type["unanswered"]] == [10]
+        [entry.get("item") for entry in _records_at(unread_type, "unanswered")] == [10]
         and not unread_type["placed"]
         and not unread_type["excluded"],
         f"answered {unread_type!r}",
@@ -3916,16 +4112,23 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     unchanged = placing.short_of(another_role, [tracking])
     check(
         "a target stating no `excludes` reads the same set it always did",
-        [entry.get("item") for entry in unchanged["short"]] == [7]
+        [entry.get("item") for entry in _records_at(unchanged, "short")] == [7]
         and unchanged["excluded"] == [],
         f"answered {unchanged!r}",
     )
 
     # § 3's comparison before a merge. Every reading is derived from the item's
     # own acceptance statement: an extra, a missing one, a commit, no answer.
-    def comparing(method: str, intended: list, *, closes=True, listed=(), said=()):
+    def comparing(
+        method: str,
+        intended: list[object],
+        *,
+        closes: bool = True,
+        listed: Sequence[str] = (),
+        said: Sequence[tuple[str, str, str]] = (),
+    ) -> dict[str, object]:
         configuration = _set(_any_example(), "host.landing.method", method)
-        answer = {
+        answer: dict[str, object] = {
             "change": 9, "base": "a-base", "default_branch": "a-default",
             "closes_on_merge": closes, "listed": list(listed),
             "mentions": [
@@ -3933,9 +4136,12 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
                 for item, where, text in said
             ],
         }
+        def _answers(change: object, *landing: object) -> object:
+            return answer
+
         return Port(
             configuration, spec, stated=stated,
-            adapter=Adapter({CLOSING_LIST: lambda change, *landing: answer}),
+            adapter=Adapter({CLOSING_LIST: _answers}),
         ).closing_against(9, intended)
 
     negated = ("34", "body", "does not close #34")
@@ -3945,8 +4151,9 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     check(
         "an item the host will close and nobody meant stops, with the negated text",
         stopped["matches"] is False
-        and [one["item"] for one in stopped["extra"]] == ["34"]
-        and stopped["extra"][0]["text"][0]["text"] == "does not close #34"
+        and [one["item"] for one in _records_at(stopped, "extra")] == ["34"]
+        and _records_at(_records_at(stopped, "extra")[0], "text")[0]["text"]
+        == "does not close #34"
         and not stopped["missing"],
         f"answered {stopped!r}",
     )
@@ -3960,15 +4167,16 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     check(
         "an intended item the host will not close stops, and says what is absent",
         lacking["matches"] is False
-        and [one["item"] for one in lacking["missing"]] == ["22"]
-        and "no closing phrase" in lacking["missing"][0]["why"],
+        and [one["item"] for one in _records_at(lacking, "missing")] == ["22"]
+        and "no closing phrase" in _text(_records_at(lacking, "missing")[0]["why"]),
         f"answered {lacking!r}",
     )
     check(
         "a commit message that closes an item is an extra under every method",
         all(
-            [one["item"] for one in
-             comparing(method, ["21"], listed=["21"], said=[wanted, stray])["extra"]]
+            [one["item"] for one in _records_at(
+                comparing(method, ["21"], listed=["21"], said=[wanted, stray]), "extra"
+            )]
             == ["35"]
             for method in ("squash", "merge_commit", "rebase")
         ),
@@ -3987,18 +4195,20 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     unnamed = comparing("squash", [], listed=["34"])
     check(
         "an extra no text names is reported as linked on the change",
-        unnamed["extra"] and "linked on the change" in unnamed["extra"][0]["why"],
+        unnamed["extra"]
+        and "linked on the change" in _text(_records_at(unnamed, "extra")[0]["why"]),
         f"answered {unnamed!r}",
     )
     elsewhere = comparing("squash", ["21"], closes=False, said=[wanted, stray])
     check(
         "a base that closes nothing has no extra, and says why an item is missing",
         not elsewhere["extra"]
-        and ["a-base" in one["why"] for one in elsewhere["missing"]] == [True],
+        and ["a-base" in _text(one["why"]) for one in _records_at(elsewhere, "missing")]
+        == [True],
         f"answered {elsewhere!r}",
     )
 
-    def _silent(*_args):
+    def _silent(*_args: object) -> object:
         raise HostUnavailable("a reason the host gave")
 
     unreadable_list = [
@@ -4014,7 +4224,7 @@ def _hold_port(check, surface_text: str, spec: PortSpec) -> None:
     )
 
 
-def _hold_registration(check, spec: PortSpec) -> None:
+def _hold_registration(check: _Check, spec: PortSpec) -> None:
     """Registration and discovery, against one port's own package.
 
     ⛔ Separate from `_hold_port` because these touch the live registry and the
@@ -4023,6 +4233,7 @@ def _hold_registration(check, spec: PortSpec) -> None:
     same reason everything above is: the flags and the registry are keyed by
     package, so a port swept once proves nothing about the other.
     """
+    global SCRIPTS_DIR
     stated = spec.operations()
     first = sorted(stated)[0]
 
@@ -4053,9 +4264,12 @@ def _hold_registration(check, spec: PortSpec) -> None:
         f"`{derived}` is either stated by the surface or already installed, so "
         "registering a double against it would evict or shadow a real one",
     )
-    if free:
+    def _reads(*_args: object, **_kwargs: object) -> str:
+        return "read"
+
+    if free and derived is not None:
         kind = derived
-        register(spec, kind, Adapter({first: lambda *a, **k: "read"}))
+        register(spec, kind, Adapter({first: _reads}))
         registered = _set(_any_example(), spec.name, kind)
         port = Port(registered, spec, stated=stated)
         check(
@@ -4143,7 +4357,7 @@ def _hold_registration(check, spec: PortSpec) -> None:
         sys.modules[f"{package}.probe"] = types.ModuleType("probe")
         was_root = SCRIPTS_DIR
         try:
-            globals()["SCRIPTS_DIR"] = planted
+            SCRIPTS_DIR = planted
             broken_spec = PortSpec(spec.name, spec.section, package)
             check(
                 "an implementation that cannot be installed is refused, naming the module",
@@ -4182,14 +4396,14 @@ def _hold_registration(check, spec: PortSpec) -> None:
             # port's own directory does not even exist at this moment. Both are
             # put back for the duration, or the assertion holds the memo rather
             # than the sweep.
-            globals()["SCRIPTS_DIR"] = was_root
+            SCRIPTS_DIR = was_root
             _discovered.discard(spec.package)
             try:
                 live, live_refused = load_adapters(spec), None
             except ConfigError as error:
                 live, live_refused = {}, str(error)
             finally:
-                globals()["SCRIPTS_DIR"] = planted
+                SCRIPTS_DIR = planted
             check(
                 "a broken package leaves the live one's implementations installed",
                 bool(live),
@@ -4197,7 +4411,7 @@ def _hold_registration(check, spec: PortSpec) -> None:
                 or "the live sweep came back empty after a sibling package failed",
             )
         finally:
-            globals()["SCRIPTS_DIR"] = was_root
+            SCRIPTS_DIR = was_root
             sys.modules.pop(f"{package}.probe", None)
             _discovery_failed.pop(package, None)
             _discovered.discard(package)
@@ -4209,7 +4423,7 @@ def _hold_registration(check, spec: PortSpec) -> None:
                 sys.path.remove(planted)
 
 
-def _hold_own_configuration(check, spec: PortSpec) -> None:
+def _hold_own_configuration(check: _Check, spec: PortSpec) -> None:
     """This repository's own configuration, through one port.
 
     Held for the reason `config.py` holds the same file: the one configuration the
@@ -4271,7 +4485,7 @@ def _hold_own_configuration(check, spec: PortSpec) -> None:
 def self_test() -> int:
     failures = 0
 
-    def check(label: str, condition: bool, detail: str = "") -> None:
+    def check(label: str, condition: object, detail: str = "") -> None:
         nonlocal failures
         if condition:
             print(f"  ok    {label}")
@@ -4400,13 +4614,14 @@ def self_test() -> int:
     if len(specs) > 1:
         two = [specs[name] for name in sorted(specs)][:2]
         shared = "a-kind-more-than-one-port-states"
-        answered, refused_at = {}, None
+        answered: dict[str, str] = {}
+        refused_at: str | None = None
         try:
             for spec in two:
                 own = sorted(spec.operations())[0]
                 answered[spec.name] = own
                 register(
-                    spec, shared, Adapter({own: lambda *a, _own=own, **k: _own})
+                    spec, shared, Adapter({own: _answering_with(own)})
                 )
             check(
                 "two ports may state one kind word, each resolving its own adapter",
@@ -4573,7 +4788,7 @@ def self_test() -> int:
             # and a traceback both exit non-zero, so the status cannot tell them
             # apart and asserting on it would have passed before the fix.
             try:
-                reported = json.loads(run.stdout)
+                reported: object = json.loads(run.stdout)
             except ValueError:
                 reported = None
             # ⛔ The traceback arm holds whatever the child answered, because it
@@ -4584,7 +4799,8 @@ def self_test() -> int:
                 "Traceback (most recent call last)" not in run.stderr,
                 f"stderr carried {run.stderr.strip()[:200]!r}",
             )
-            if isinstance(reported, dict) and reported.get("failed") is True:
+            child_answer = _mapping(reported)
+            if child_answer is not None and child_answer.get("failed") is True:
                 check(
                     "and a call that could not go out came back as a failed outcome",
                     True,
@@ -4607,7 +4823,7 @@ def self_test() -> int:
         # reaches the implementation around it**. ⚠️ The refusal is the arm that
         # matters -- without it the flag beside it is a second route rather than
         # the only one, and both would read green.
-        def _ran(*flags: str) -> subprocess.CompletedProcess:
+        def _ran(*flags: str) -> subprocess.CompletedProcess[str]:
             return subprocess.run(
                 [
                     sys.executable, os.path.abspath(__file__),
@@ -4629,23 +4845,27 @@ def self_test() -> int:
                 misplaced.returncode == 2 and "--path" in misplaced.stderr,
                 f"exited {misplaced.returncode} saying {misplaced.stderr.strip()[:160]!r}",
             )
-            handed: list = []
+            handed: list[object] = []
 
             class _Records:
                 name = "tracker.kind"
 
-                def advance_to(self, role, *args, **kwargs):
+                def advance_to(self, role: str, *args: object, **kwargs: object) -> Outcome:
                     handed.append(kwargs.get("paths"))
                     return Outcome("set_state", performed=False, detail="recorded")
 
-            kept_load = globals()["load"]
-            globals()["load"] = lambda *a, **k: _Records()
+            def _loads_records(*_args: object, **_kwargs: object) -> _Records:
+                return _Records()
+
+            this_module = sys.modules[__name__]
+            kept_load: object = getattr(this_module, "load")
+            setattr(this_module, "load", _loads_records)
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
                     main(["--advance-to", "initial", "--argument", "1",
                           "--path", "ci/a", "--path", "app/b"])
             finally:
-                globals()["load"] = kept_load
+                setattr(this_module, "load", kept_load)
             check(
                 "and the advance is handed every path the invocation carried",
                 handed == [["ci/a", "app/b"]],
@@ -4697,12 +4917,13 @@ def self_test() -> int:
             # depend on. What is held is that the flag reaches the guarded route
             # and comes back as an outcome.
             try:
-                moved = json.loads(by_role.stdout)
+                moved: object = json.loads(by_role.stdout)
             except ValueError:
                 moved = None
+            moved_answer = _mapping(moved)
             check(
                 "asking by role reaches the guarded route and answers as an outcome",
-                isinstance(moved, dict) and moved.get("operation") == "set_state",
+                moved_answer is not None and moved_answer.get("operation") == "set_state",
                 f"answered {by_role.stdout.strip()[:160]!r}",
             )
             check(
@@ -4711,13 +4932,14 @@ def self_test() -> int:
                 f"stderr carried {by_role.stderr.strip()[:160]!r}",
             )
             try:
-                reverted = json.loads(by_trigger.stdout)
+                reverted: object = json.loads(by_trigger.stdout)
             except ValueError:
                 reverted = None
+            reverted_answer = _mapping(reverted)
             check(
                 "asking by trigger reaches the reverse route and answers as an outcome",
-                isinstance(reverted, dict)
-                and reverted.get("operation") == "set_state",
+                reverted_answer is not None
+                and reverted_answer.get("operation") == "set_state",
                 f"answered {by_trigger.stdout.strip()[:160]!r}",
             )
             check(
@@ -4761,6 +4983,11 @@ def self_test() -> int:
 # --- entry point -----------------------------------------------------------
 
 
+def _none_yet() -> list[str]:
+    """An empty list for a repeated flag's default, one per flag."""
+    return []
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="A port: what is available here, and what each absence does.",
@@ -4800,7 +5027,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument(
         "--argument",
         action="append",
-        default=[],
+        default=_none_yet(),
         metavar="VALUE",
         help="one argument for `--invoke`, repeated in the order the operation "
         "takes them. Passed as text, except where the operation takes a list "
@@ -4917,7 +5144,7 @@ def main(argv: list[str]) -> int:
         "--intend",
         metavar="ITEM",
         action="append",
-        default=[],
+        default=_none_yet(),
         help="one item the change is meant to close, for `--closing-of`; repeated, "
         "and left off where it is meant to close none",
     )
@@ -4925,7 +5152,7 @@ def main(argv: list[str]) -> int:
         "--landing-text",
         metavar="TEXT",
         action="append",
-        default=[],
+        default=_none_yet(),
         help="text the merge call itself will supply, for `--closing-of`: a "
         "squash subject is the case",
     )
@@ -4939,7 +5166,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument(
         "--path",
         action="append",
-        default=[],
+        default=_none_yet(),
         metavar="PATH",
         help="one repository-relative path the item's change touched, for "
         "`--advance-to`; repeated. Read only where § 4.2's status states several "
@@ -4956,12 +5183,36 @@ def main(argv: list[str]) -> int:
         help="hold the contract to the surface and the examples",
     )
     args = parser.parse_args(argv)
+    skills_root: str = args.skills_root
+    port_name: str = args.port
+    every_port: bool = args.ports
+    root: str | None = args.root
+    invoked: str | None = args.invoke
+    arguments: list[str] = args.argument
+    filed_type: str | None = args.type
+    advance_to: str | None = args.advance_to
+    revert_on: str | None = args.revert_on
+    mark_released: str | None = args.mark_released
+    default_of: str | None = args.default_of
+    from_value: str | None = args.from_value
+    given_value: str | None = args.given
+    current_of: str | None = args.current_of
+    in_grouping: str | None = args.in_grouping
+    short_of: str | None = args.short_of
+    excluding_for: str | None = args.excluding_for
+    closing_of: str | None = args.closing_of
+    intend: list[str] = args.intend
+    landing_text: list[str] = args.landing_text
+    as_writer: str = args.as_writer
+    paths: list[str] = args.path
+    no_check_paths: bool = args.no_check_paths
+    self_test_asked: bool = args.self_test
 
-    if args.self_test:
+    if self_test_asked:
         print("Holding the port contract to the surface and the examples:")
         return self_test()
 
-    if args.type is not None and not args.invoke:
+    if filed_type is not None and not invoked:
         print(
             "Refused: `--type` is what a filing states, so it is asked for with "
             "`--invoke create_item` and nothing else reads it.",
@@ -4987,7 +5238,7 @@ def main(argv: list[str]) -> int:
     # refusal that cleared only on `--advance-to` would leave the step back
     # reachable through the operation alone -- the guard avoidable in the one
     # direction whose writer is most often a person.
-    if args.invoke == "set_state" and not (args.advance_to or args.revert_on):
+    if invoked == "set_state" and not (advance_to or revert_on):
         print(
             "Refused: `set_state` is reached through `--advance-to <role>` or "
             "`--revert-on <trigger>`, which resolve § 4.2's role and § 32's edge "
@@ -5000,7 +5251,7 @@ def main(argv: list[str]) -> int:
     # ⛔ Neither direction at once. The two name different things -- a role to
     # advance into and a trigger to step back on -- and a call stating both has
     # asked for two moves on one item with nothing saying which happens first.
-    if args.advance_to and args.revert_on:
+    if advance_to and revert_on:
         print(
             "Refused: `--advance-to` and `--revert-on` are two moves on one item "
             "and the order between them is stated nowhere. Ask for one.",
@@ -5009,7 +5260,7 @@ def main(argv: list[str]) -> int:
         return 2
     # ⛔ A path on any other route is a class nothing would read: § 32's reverse
     # edge carries a writer of its own and no class.
-    if args.path and not args.advance_to:
+    if paths and not advance_to:
         print(
             "Refused: `--path` says which of § 4.2's classes an item is in, which "
             "only `--advance-to` reads.",
@@ -5022,7 +5273,7 @@ def main(argv: list[str]) -> int:
     # surface states for it. ⚠️ Independent of the status guard above rather than
     # folded into it -- the two read different keys about different objects, and a
     # single refusal would have had to pick one of them to name.
-    if args.invoke == MARK_RELEASED and args.mark_released is None:
+    if invoked == MARK_RELEASED and mark_released is None:
         print(
             f"Refused: `{MARK_RELEASED}` is reached through `--mark-released "
             "[<grouping>]`, which reads § 4.8's `closed_by` for that grouping and "
@@ -5032,7 +5283,7 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
-    if args.invoke == READ_CURRENT and args.current_of is None:
+    if invoked == READ_CURRENT and current_of is None:
         print(
             f"Refused: `{READ_CURRENT}` is reached through `--current-of "
             "[<grouping>]`, which hands the implementation § 4.8's block for that "
@@ -5040,7 +5291,7 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
-    if args.invoke == OPEN_GROUPINGS:
+    if invoked == OPEN_GROUPINGS:
         print(
             f"Refused: `{OPEN_GROUPINGS}` is reached through `--default-of "
             "[<grouping>]`, which hands the implementation § 4.8's block for that "
@@ -5048,15 +5299,15 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
-    if (args.from_value is not None or args.given is not None) and args.default_of is None:
+    if (from_value is not None or given_value is not None) and default_of is None:
         print(
             "Refused: `--from-value` and `--given` are `--default-of`'s inputs, and "
             "asked without it they answer nothing (§ 4.8).",
             file=sys.stderr,
         )
         return 2
-    if args.default_of is not None:
-        if args.ports:
+    if default_of is not None:
+        if every_port:
             print(
                 "Refused: `--default-of` reads one grouping on one port, so it is "
                 "not asked of every port at once.",
@@ -5065,18 +5316,18 @@ def main(argv: list[str]) -> int:
             return 2
         try:
             answering = load(
-                args.skills_root,
-                args.port,
-                root=args.root,
-                check_paths=not args.no_check_paths,
+                skills_root,
+                port_name,
+                root=root,
+                check_paths=not no_check_paths,
             )
             answer = answering.default_in(
-                args.default_of or None, from_value=args.from_value, given=args.given
+                default_of or None, from_value=from_value, given=given_value
             )
         except ConfigError as error:
             print(
                 json.dumps(
-                    refusal_report(args.port, OPEN_GROUPINGS, error),
+                    refusal_report(port_name, OPEN_GROUPINGS, error),
                     indent=2,
                     ensure_ascii=False,
                 )
@@ -5084,8 +5335,8 @@ def main(argv: list[str]) -> int:
             return 1
         print(json.dumps(answer, indent=2, ensure_ascii=False, default=str))
         return 1 if answer.get("source") == "none_open" else 0
-    if args.current_of is not None:
-        if args.ports:
+    if current_of is not None:
+        if every_port:
             print(
                 "Refused: `--current-of` reads one grouping on one port, so it is "
                 "not asked of every port at once.",
@@ -5094,16 +5345,16 @@ def main(argv: list[str]) -> int:
             return 2
         try:
             answering = load(
-                args.skills_root,
-                args.port,
-                root=args.root,
-                check_paths=not args.no_check_paths,
+                skills_root,
+                port_name,
+                root=root,
+                check_paths=not no_check_paths,
             )
-            outcome = answering.current_in(args.current_of or None)
+            outcome = answering.current_in(current_of or None)
         except ConfigError as error:
             print(
                 json.dumps(
-                    refusal_report(args.port, READ_CURRENT, error),
+                    refusal_report(port_name, READ_CURRENT, error),
                     indent=2,
                     ensure_ascii=False,
                 )
@@ -5118,8 +5369,8 @@ def main(argv: list[str]) -> int:
             )
         )
         return 0 if outcome.performed else 1
-    if args.mark_released is not None:
-        if args.ports:
+    if mark_released is not None:
+        if every_port:
             print(
                 "Refused: `--mark-released` marks one grouping on one port, so it "
                 "is not asked of every port at once.",
@@ -5128,20 +5379,20 @@ def main(argv: list[str]) -> int:
             return 2
         try:
             answering = load(
-                args.skills_root,
-                args.port,
-                root=args.root,
-                check_paths=not args.no_check_paths,
+                skills_root,
+                port_name,
+                root=root,
+                check_paths=not no_check_paths,
             )
             outcome = answering.mark_released(
-                args.mark_released or None,
-                *args.argument,
-                as_writer=args.as_writer,
+                mark_released or None,
+                *arguments,
+                as_writer=as_writer,
             )
         except ConfigError as error:
             print(
                 json.dumps(
-                    refusal_report(args.port, MARK_RELEASED, error),
+                    refusal_report(port_name, MARK_RELEASED, error),
                     indent=2,
                     ensure_ascii=False,
                 )
@@ -5157,15 +5408,15 @@ def main(argv: list[str]) -> int:
         )
         return 0 if outcome.performed else 1
 
-    if (args.intend or args.landing_text) and args.closing_of is None:
+    if (intend or landing_text) and closing_of is None:
         print(
             "Refused: `--intend` and `--landing-text` say what one change is "
             "compared with, and `--closing-of` names no change.",
             file=sys.stderr,
         )
         return 2
-    if args.closing_of is not None:
-        if args.ports:
+    if closing_of is not None:
+        if every_port:
             print(
                 "Refused: what a merge closes is one port's answer, so it is not "
                 "asked of every port at once.",
@@ -5174,18 +5425,18 @@ def main(argv: list[str]) -> int:
             return 2
         try:
             answering = load(
-                args.skills_root,
-                args.port,
-                root=args.root,
-                check_paths=not args.no_check_paths,
+                skills_root,
+                port_name,
+                root=root,
+                check_paths=not no_check_paths,
             )
             verdict = answering.closing_against(
-                args.closing_of, args.intend, tuple(args.landing_text)
+                closing_of, intend, tuple(landing_text)
             )
         except ConfigError as error:
             print(
                 json.dumps(
-                    refusal_report(args.port, CLOSING_LIST, error),
+                    refusal_report(port_name, CLOSING_LIST, error),
                     indent=2,
                     ensure_ascii=False,
                 )
@@ -5194,17 +5445,18 @@ def main(argv: list[str]) -> int:
             # that closes the wrong items.
             return 2
         print(json.dumps(verdict, indent=2, ensure_ascii=False))
-        return {True: 0, False: 1, None: 3}[verdict["matches"]]
+        exits: dict[object, int] = {True: 0, False: 1, None: 3}
+        return exits[verdict["matches"]]
 
-    if args.excluding_for and not args.short_of:
+    if excluding_for and not short_of:
         print(
             "Refused: `--excluding-for` narrows the set `--short-of` places, so "
             "it is asked with that flag and never alone.",
             file=sys.stderr,
         )
         return 2
-    if args.in_grouping is not None or args.short_of:
-        if args.ports:
+    if in_grouping is not None or short_of:
+        if every_port:
             print(
                 "Refused: the publishing set and the bar it is held to are one "
                 "project's on one port, so neither is asked of every port at once.",
@@ -5213,15 +5465,16 @@ def main(argv: list[str]) -> int:
             return 2
         try:
             answering = load(
-                args.skills_root,
-                args.port,
-                root=args.root,
-                check_paths=not args.no_check_paths,
+                skills_root,
+                port_name,
+                root=root,
+                check_paths=not no_check_paths,
             )
-            read_grouping = None
-            if args.in_grouping is not None:
+            read_grouping: Outcome | None = None
+            held: list[object]
+            if in_grouping is not None:
                 read_grouping = answering.items_in(
-                    args.in_grouping or None, *args.argument
+                    in_grouping or None, *arguments
                 )
                 # ⛔ An unread grouping is not an empty one. The capability's own
                 # fallback says what happens instead, and the exit status below
@@ -5235,25 +5488,25 @@ def main(argv: list[str]) -> int:
                 # reports what it could not place, and an item quietly left out
                 # would make a held release read as a clear one.
                 held = []
-                for given in args.argument:
+                for given in arguments:
                     read = answering.invoke("read_item", given)
                     held.append(read.result if read.performed else {"unread": given})
             excludes = (
-                answering.excludes_of(args.excluding_for)
-                if args.excluding_for
+                answering.excludes_of(excluding_for)
+                if excluding_for
                 else None
             )
-            answer = (
-                answering.short_of(args.short_of, held, excludes)
-                if args.short_of
+            bar = (
+                answering.short_of(short_of, [config.as_value(one) for one in held], excludes)
+                if short_of
                 else None
             )
         except ConfigError as error:
             print(
                 json.dumps(
                     refusal_report(
-                        args.port,
-                        WROTE_A_STATUS if args.short_of else GROUPING_ITEMS,
+                        port_name,
+                        WROTE_A_STATUS if short_of else GROUPING_ITEMS,
                         error,
                     ),
                     indent=2,
@@ -5261,18 +5514,18 @@ def main(argv: list[str]) -> int:
                 )
             )
             return 1
-        reported = set_report(answering.name, read_grouping, held, answer)
+        reported = set_report(answering.name, read_grouping, held, bar)
         print(json.dumps(reported, indent=2, ensure_ascii=False, default=str))
         # ⛔ Nonzero where the grouping could not be read, or where anything is
         # short **or unanswered**: each of the three is a precondition a target
         # has not cleared, and a set nobody could place is not a clear one.
         if read_grouping is not None and not read_grouping.performed:
             return 1
-        if answer is None:
+        if bar is None:
             return 0
-        return 0 if not (answer["short"] or answer["unanswered"]) else 1
-    if args.advance_to or args.revert_on:
-        if args.ports:
+        return 0 if not (bar["short"] or bar["unanswered"]) else 1
+    if advance_to or revert_on:
+        if every_port:
             print(
                 "Refused: a status move touches one item on one port, so it is "
                 "not asked of every port at once.",
@@ -5281,10 +5534,10 @@ def main(argv: list[str]) -> int:
             return 2
         try:
             answering = load(
-                args.skills_root,
-                args.port,
-                root=args.root,
-                check_paths=not args.no_check_paths,
+                skills_root,
+                port_name,
+                root=root,
+                check_paths=not no_check_paths,
             )
             # ⛔ One shared branch for the two directions, which is § 32's rule
             # read as code: the reports, the exit status and the refusal handling
@@ -5292,20 +5545,20 @@ def main(argv: list[str]) -> int:
             # forward one is a move a reader weighs differently.
             outcome = (
                 answering.revert_to(
-                    args.revert_on, *args.argument, as_writer=args.as_writer
+                    revert_on, *arguments, as_writer=as_writer
                 )
-                if args.revert_on
+                if revert_on
                 else answering.advance_to(
-                    args.advance_to,
-                    *args.argument,
-                    as_writer=args.as_writer,
-                    paths=args.path,
+                    advance_to or "",
+                    *arguments,
+                    as_writer=as_writer,
+                    paths=paths,
                 )
             )
         except ConfigError as error:
             print(
                 json.dumps(
-                    refusal_report(args.port, "set_state", error),
+                    refusal_report(port_name, "set_state", error),
                     indent=2,
                     ensure_ascii=False,
                 )
@@ -5321,8 +5574,8 @@ def main(argv: list[str]) -> int:
         )
         return 0 if outcome.performed else 1
 
-    if args.invoke:
-        if args.ports:
+    if invoked:
+        if every_port:
             print(
                 "Refused: `--invoke` performs one port's operation, so it is not "
                 "asked of every port at once.",
@@ -5331,15 +5584,15 @@ def main(argv: list[str]) -> int:
             return 2
         try:
             answering = load(
-                args.skills_root,
-                args.port,
-                root=args.root,
-                check_paths=not args.no_check_paths,
+                skills_root,
+                port_name,
+                root=root,
+                check_paths=not no_check_paths,
             )
-            stated = {} if args.type is None else {"type": args.type}
+            stated: dict[str, object] = {} if filed_type is None else {"type": filed_type}
             outcome = answering.invoke(
-                args.invoke,
-                *answering.from_command_line(args.invoke, args.argument),
+                invoked,
+                *answering.from_command_line(invoked, arguments),
                 **stated,
             )
         except ConfigError as error:
@@ -5350,7 +5603,7 @@ def main(argv: list[str]) -> int:
             # had been told the absence would be reported to it.
             print(
                 json.dumps(
-                    refusal_report(args.port, args.invoke, error),
+                    refusal_report(port_name, invoked, error),
                     indent=2,
                     ensure_ascii=False,
                 )
@@ -5358,7 +5611,7 @@ def main(argv: list[str]) -> int:
             return 1
         print(
             json.dumps(
-                invocation_report(answering.name, args.invoke, outcome),
+                invocation_report(answering.name, invoked, outcome),
                 indent=2,
                 ensure_ascii=False,
                 default=str,
@@ -5369,16 +5622,17 @@ def main(argv: list[str]) -> int:
     # ⛔ One port by default and never all of them. A role reads this output for
     # the fallbacks it must take, and a report carrying a second port's fallbacks
     # is a role being handed decisions about a store it is not writing to.
+    out: dict[str, object]
     try:
-        if args.ports:
-            every = load_every(args.skills_root, check_paths=not args.no_check_paths)
+        if every_port:
+            every = load_every(skills_root, check_paths=not no_check_paths)
             out = {"ports": {name: port.to_dict() for name, port in every.items()}}
         else:
             out = load(
-                args.skills_root,
-                args.port,
-                root=args.root,
-                check_paths=not args.no_check_paths,
+                skills_root,
+                port_name,
+                root=root,
+                check_paths=not no_check_paths,
             ).to_dict()
     except ConfigError as error:
         print(str(error), file=sys.stderr)

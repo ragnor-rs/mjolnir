@@ -3,19 +3,3 @@
 # module that now passes, and on an entry naming no tracked file, so a module that comes off it
 # stays held. What the gate holds is stated in docs/single-source-of-truth.md.
 
-plugins/mjolnir/scripts/adapters/_code_host_closing.py
-plugins/mjolnir/scripts/adapters/_code_host_comments.py
-plugins/mjolnir/scripts/adapters/_code_host_dependency.py
-plugins/mjolnir/scripts/adapters/_code_host_milestone.py
-plugins/mjolnir/scripts/adapters/_code_host_type.py
-plugins/mjolnir/scripts/adapters/_comments.py
-plugins/mjolnir/scripts/adapters/_policy.py
-plugins/mjolnir/scripts/adapters/_search.py
-plugins/mjolnir/scripts/adapters/github_issues.py
-plugins/mjolnir/scripts/adapters/github_projects.py
-plugins/mjolnir/scripts/adapters/jira.py
-plugins/mjolnir/scripts/adapters/trello.py
-plugins/mjolnir/scripts/destinations/file.py
-plugins/mjolnir/scripts/destinations/google_sheet.py
-plugins/mjolnir/scripts/port.py
-plugins/mjolnir/scripts/runs/github.py
