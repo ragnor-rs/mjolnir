@@ -112,10 +112,101 @@ import argparse
 import json
 import os
 import sys
+from typing import Callable, Optional, Protocol, TypedDict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import config  # noqa: E402 -- the one reader, not a second parser
+from config import Block, Value  # noqa: E402 -- the reader's own vocabulary
+
+
+class Third(TypedDict):
+    """One third this project runs, as `thirds` hands it back."""
+
+    part: str
+    reads: str
+    available: bool
+    placed: bool
+
+
+class Field(TypedDict):
+    """One field of a form, and what it carries."""
+
+    field: str
+    carries: str
+
+
+class Form(TypedDict):
+    """The save artifact's form, as `form` hands it back."""
+
+    fields: list[Field]
+    boundary: list[str]
+    shape: str
+
+
+class EntryForm(TypedDict):
+    """The memory entry's form, as `entry_form` hands it back."""
+
+    fields: list[Field]
+    provenance: list[str]
+    shape: str
+    admission: str
+
+
+class Recalled(TypedDict):
+    """What `recalled` hands back about one entry."""
+
+    shape: str
+    holds: bool
+    problems: list[str]
+    read: Optional[Block]
+    unstated: Optional[list[str]]
+    reads_as: Optional[str]
+    standing: Optional[str]
+    report: list[str]
+
+
+class Memory(TypedDict, total=False):
+    """What `memory` hands back; which keys are present depends on the carrier."""
+
+    carried: bool
+    carrier: Value
+    write_from: Value
+    standing_in: str
+    in_a_tree: Optional[bool]
+    main_checkout: Optional[str]
+    may_write: Optional[bool]
+    store: Optional[str]
+    index: Optional[str]
+    unclosed: list[str]
+    report: list[str]
+    form: EntryForm
+
+
+class Remembered(TypedDict, total=False):
+    """What `remember` hands back; a write carries more keys than a refusal."""
+
+    wrote: bool
+    problems: list[str]
+    where: Memory
+    store: str
+    index: str
+    fact: str
+    read: Optional[Block]
+    unclosed: list[str]
+
+
+class _Reads(Protocol):
+    """What `thirds` and `memory` read of a configuration."""
+
+    skills_root: str
+
+    def get(self, path: str, default: Value = None) -> Value: ...
+
+    def harness_derived_directories(self) -> dict[str, str]: ...
+
+
+Closed = dict[str, tuple[list[str], str]]
 
 # --- the thirds ------------------------------------------------------------
 #
@@ -154,7 +245,7 @@ MEMORY_THIRD = "memory"
 MEMORY_KEY = "memory"
 
 
-def _place(stated: list, carried=lambda name: True) -> list[dict]:
+def _place(stated: list[str], carried: Callable[[str], bool] = lambda name: True) -> list[Third]:
     """The stated thirds in the procedure's order, whatever order they arrived in.
 
     ⛔ A seam of its own, so the ordering is asserted against a list written
@@ -178,7 +269,7 @@ def _place(stated: list, carried=lambda name: True) -> list[dict]:
     ]
 
 
-def thirds(configuration: config.Config) -> list[dict]:
+def thirds(configuration: _Reads) -> list[Third]:
     """Which thirds run here, in the procedure's order, each with its state."""
     stated = configuration.get("session.parts")
 
@@ -197,7 +288,7 @@ def thirds(configuration: config.Config) -> list[dict]:
     # normalisation is still written: a string handed to `_place` is iterated
     # character by character, so the one shape that would read as a list of
     # thirds and be none is the one left out rather than guessed at.
-    return _place(list(stated) if isinstance(stated, list) else [], carried)
+    return _place(config.as_texts(stated), carried)
 
 
 # --- the form --------------------------------------------------------------
@@ -245,7 +336,7 @@ BOUNDARIES = ["handoff", "compaction", "session_end", "asked"]
 # form: a closed set is a property of a field rather than of a form, and a
 # function taking one set for one named field would hold the other form's by
 # nothing.
-CLOSED = {
+CLOSED: Closed = {
     "boundary": (
         BOUNDARIES,
         "A boundary a reader cannot place is a save it cannot tell mid-item from "
@@ -254,7 +345,7 @@ CLOSED = {
 }
 
 
-def form() -> dict:
+def form() -> Form:
     """The fields a save artifact carries, and the boundary vocabulary."""
     return {
         "fields": [{"field": name, "carries": what} for name, what in FIELDS],
@@ -267,8 +358,8 @@ def form() -> dict:
 
 
 def _held(
-    text: str, fields: list, closed: dict, what: str
-) -> tuple[dict | None, list[str]]:
+    text: str, fields: list[tuple[str, str]], closed: Closed, what: str
+) -> tuple[Block | None, list[str]]:
     """(the fields a reader recovers, the problems holding the text to the form).
 
     ⛔ Parsed through the one reader's YAML rather than a grammar of its own: a
@@ -303,7 +394,7 @@ def _held(
             "can be read out of it"
         ]
 
-    problems = []
+    problems: list[str] = []
     known = {name for name, _ in fields}
     for name, carries in fields:
         if name not in document:
@@ -356,7 +447,7 @@ def _held(
     return recovered, problems
 
 
-def read(text: str) -> tuple[dict | None, list[str]]:
+def read(text: str) -> tuple[Block | None, list[str]]:
     """(the fields a resuming pass reads, the problems holding it to the form)."""
     return _held(text, FIELDS, CLOSED, "the save artifact")
 
@@ -401,7 +492,7 @@ ENTRY_FIELDS = [
     ("premise", "what would have to change for it to stop being true"),
 ]
 
-ENTRY_CLOSED = {
+ENTRY_CLOSED: Closed = {
     "provenance": (
         PROVENANCE,
         "A fact whose provenance a reader cannot place is a fact that becomes "
@@ -410,7 +501,7 @@ ENTRY_CLOSED = {
 }
 
 
-def entry_form() -> dict:
+def entry_form() -> EntryForm:
     """The fields a memory entry carries, and the provenance vocabulary."""
     return {
         "fields": [{"field": name, "carries": what} for name, what in ENTRY_FIELDS],
@@ -427,7 +518,7 @@ def entry_form() -> dict:
     }
 
 
-def read_entry(text: str) -> tuple[dict | None, list[str]]:
+def read_entry(text: str) -> tuple[Block | None, list[str]]:
     """(what a reader recovers from an entry, the problems holding it to the form)."""
     return _held(text, ENTRY_FIELDS, ENTRY_CLOSED, "the memory entry")
 
@@ -508,7 +599,7 @@ def _is_blank(text: str) -> bool:
     )
 
 
-def _fenced(text: str) -> tuple[dict | None, str] | None:
+def _fenced(text: str) -> tuple[Block | None, str] | None:
     """(the leading document's keys, the prose after it), or None if unfenced.
 
     ⛔ **One foreign shape and not any shape**, which is § 25's rule read exactly:
@@ -529,6 +620,7 @@ def _fenced(text: str) -> tuple[dict | None, str] | None:
     for at in range(1, len(lines)):
         if lines[at].strip() == FENCE:
             head = "\n".join(lines[1:at])
+            keys: Value
             try:
                 keys = config._load_yaml(head, "the entry's leading document")
             except config.ConfigError:
@@ -538,7 +630,9 @@ def _fenced(text: str) -> tuple[dict | None, str] | None:
     return None
 
 
-def _no_reading(shape: str, problems: list, recovered, report: list) -> tuple[int, dict]:
+def _no_reading(
+    shape: str, problems: list[str], recovered: Block | None, report: list[str]
+) -> tuple[int, Recalled]:
     """A refusal, and ⛔ with no reading manufactured beside it.
 
     ⛔ **The three reading fields are null rather than defaulted**, which is the
@@ -562,7 +656,7 @@ def _no_reading(shape: str, problems: list, recovered, report: list) -> tuple[in
     }
 
 
-def recalled(text: str, premise: str = "unchecked") -> tuple[int, dict]:
+def recalled(text: str, premise: str = "unchecked") -> tuple[int, Recalled]:
     """(status, what a reader gets from one entry) -- § 25's read-time half.
 
     ⛔ **Two answers and not one**: what the entry *states*, and what it *reads
@@ -609,9 +703,10 @@ def recalled(text: str, premise: str = "unchecked") -> tuple[int, dict]:
             )
         keys, body = fenced
         shape = "the store's own"
-        recovered = {name: None for name, _ in ENTRY_FIELDS}
-        recovered["fact"] = None if _is_blank(body) else body.strip()
-        unstated = sorted(name for name, _ in ENTRY_FIELDS if recovered[name] is None)
+        lenient: Block = {name: None for name, _ in ENTRY_FIELDS}
+        lenient["fact"] = None if _is_blank(body) else body.strip()
+        recovered = lenient
+        unstated = sorted(name for name, _ in ENTRY_FIELDS if lenient[name] is None)
         problems = []
         report.append(
             f"This entry is in the store's own shape rather than the entry form, "
@@ -634,7 +729,7 @@ def recalled(text: str, premise: str = "unchecked") -> tuple[int, dict]:
         # ⛔ A fact is the one thing a reading cannot do without, so an entry in
         # this shape with nothing under its fence is refused rather than handed
         # back as a fact that is empty.
-        if recovered["fact"] is None:
+        if lenient["fact"] is None:
             return _no_reading(
                 shape,
                 [
@@ -646,8 +741,8 @@ def recalled(text: str, premise: str = "unchecked") -> tuple[int, dict]:
             )
 
     stated = (recovered or {}).get("provenance")
-    reads_as = stated if stated in PROVENANCE else UNSTATED_READS_AS
-    if stated not in PROVENANCE:
+    reads_as = stated if isinstance(stated, str) and stated in PROVENANCE else UNSTATED_READS_AS
+    if not (isinstance(stated, str) and stated in PROVENANCE):
         report.append(
             f"`provenance` is unstated, so this fact reads as **{UNSTATED_READS_AS}** "
             f"rather than as measured: ⛔ `measured` is a value an entry has to "
@@ -779,7 +874,7 @@ def standing_in_a_tree(where: str) -> tuple[bool | None, str | None]:
     return os.path.normpath(own) != os.path.normpath(shared), checkout
 
 
-def memory(configuration: config.Config, standing_in: str) -> dict:
+def memory(configuration: _Reads, standing_in: str) -> Memory:
     """§ 25's store, the write decision for one working directory, and what is open.
 
     ⛔ The decision is three-valued and never two: write, refuse, and *could not
@@ -830,7 +925,9 @@ def memory(configuration: config.Config, standing_in: str) -> dict:
     write_from = configuration.get(f"{MEMORY_KEY}.write_from")
     in_a_tree, checkout = standing_in_a_tree(standing_in)
 
-    out = {
+    report: list[str] = []
+    unclosed: list[str] = []
+    out: Memory = {
         "carried": True,
         "carrier": carrier,
         "write_from": write_from,
@@ -839,8 +936,8 @@ def memory(configuration: config.Config, standing_in: str) -> dict:
         "main_checkout": checkout,
         "store": None,
         "index": None,
-        "unclosed": [],
-        "report": [],
+        "unclosed": unclosed,
+        "report": report,
     }
 
     if carrier == "path":
@@ -857,7 +954,7 @@ def memory(configuration: config.Config, standing_in: str) -> dict:
         # predates these keys (§ 1) -- would have had its store composed as a
         # directory named after a Python literal, and written to. Found by review.
         if not isinstance(stated, str) or not isinstance(named, str):
-            out["report"].append(
+            report.append(
                 "`memory.carrier: path` with no `store` and `index` to resolve, so "
                 "where the store is could not be established and this pass "
                 "composes no path (§ 25). ⛔ Reported unanswered rather than "
@@ -870,12 +967,13 @@ def memory(configuration: config.Config, standing_in: str) -> dict:
         resolved = os.path.expanduser(os.path.expandvars(stated))
         if not os.path.isabs(resolved):
             resolved = os.path.join(os.path.abspath(configuration.skills_root), resolved)
-        out["store"] = os.path.normpath(resolved)
-        out["index"] = os.path.join(out["store"], named)
+        store = os.path.normpath(resolved)
+        out["store"] = store
+        out["index"] = os.path.join(store, named)
         stale = configuration.harness_derived_directories().get(f"{MEMORY_KEY}.store")
         if stale:
-            out["report"].append(stale)
-        out["unclosed"].append(
+            report.append(stale)
+        unclosed.append(
             "The store the project pinned is the store the procedure writes, and "
             "nothing here holds it to being the store the harness writes: two of "
             "them held apart by nobody is the same defect one level out (§ 25)."
@@ -889,8 +987,8 @@ def memory(configuration: config.Config, standing_in: str) -> dict:
         # form kept the copy and added a suite arm comparing the two subject by
         # subject, which is synchronising a restated enumeration rather than
         # deleting it. The arm went with the copy.
-        out["unclosed"] += [f"{line} (§ 25)." for line in config.DERIVED_LEAVES_OPEN]
-        out["report"].append(
+        unclosed += [f"{line} (§ 25)." for line in config.DERIVED_LEAVES_OPEN]
+        report.append(
             "The store is the harness's own (`memory.carrier: derived`), so this "
             "pass composes no path to it and the third is run through whatever "
             "the harness hands the session (§ 25)."
@@ -902,7 +1000,7 @@ def memory(configuration: config.Config, standing_in: str) -> dict:
     # marker predates this key -- would have had the decision reported under a
     # value the project never stated. Found by review on this change.
     if write_from not in ("main_tree", "any_tree"):
-        out["report"].append(
+        report.append(
             f"`memory.write_from` is {write_from!r} rather than one of the two "
             "words § 25 states, so which working directory may refresh memory "
             "could not be established. ⛔ Reported unanswered rather than read as "
@@ -912,7 +1010,7 @@ def memory(configuration: config.Config, standing_in: str) -> dict:
         return out
     if write_from == "any_tree":
         out["may_write"] = True
-        out["report"].append(
+        report.append(
             "`memory.write_from: any_tree`, so the memory third runs from this "
             "working directory and writes the configured store rather than the "
             "one the directory would derive (§ 25)."
@@ -921,7 +1019,7 @@ def memory(configuration: config.Config, standing_in: str) -> dict:
         # ⛔ Unanswered, and never read as the checkout. The permissive reading
         # here is the one that writes a tree's own store and reports success.
         out["may_write"] = None
-        out["report"].append(
+        report.append(
             "`memory.write_from: main_tree`, and whether this working directory "
             "is a linked tree or the checkout could not be established -- git "
             "answered neither `--git-dir` nor `--git-common-dir`. ⛔ Reported "
@@ -930,14 +1028,14 @@ def memory(configuration: config.Config, standing_in: str) -> dict:
         )
     elif in_a_tree:
         out["may_write"] = False
-        out["report"].append(
+        report.append(
             "`memory.write_from: main_tree` and this working directory is a "
             "linked tree, so the memory third **refuses** here and the refusal is "
             f"named: the checkout it would run from is {checkout!r} (§ 25)."
         )
     else:
         out["may_write"] = True
-        out["report"].append(
+        report.append(
             "`memory.write_from: main_tree` and this working directory is the "
             "checkout, so the memory third runs here (§ 25)."
         )
@@ -972,7 +1070,7 @@ def remember(
     entry: str,
     name: str,
     line: str,
-) -> tuple[int, dict]:
+) -> tuple[int, Remembered]:
     """Admit one entry, place it in the store, and append its index line under a lock.
 
     ⛔ **The admission runs before anything is written**, which is § 25's whole
@@ -989,13 +1087,13 @@ def remember(
     two concurrent rewrites of it lose each other.
     """
     where = memory(configuration, standing_in)
-    if where["may_write"] is not True:
+    if where.get("may_write") is not True:
         return 1, {
             "wrote": False,
-            "problems": where["report"],
+            "problems": where.get("report", []),
             "where": where,
         }
-    if where["carrier"] != "path":
+    if where.get("carrier") != "path":
         return 1, {
             "wrote": False,
             "problems": [
@@ -1026,7 +1124,11 @@ def remember(
             ],
             "where": where,
         }
-    placed = os.path.join(where["store"], name)
+    store, index = where.get("store"), where.get("index")
+    # ⚠️ Both are composed wherever a pinned store may be written, which is the
+    # only state that reaches this line.
+    assert store is not None and index is not None
+    placed = os.path.join(store, name)
     # ⛔ The fact's file first and the index line second, which is ordering rather
     # than arrangement: an index line pointing at a file that is not there yet is
     # a store a concurrent reader finds broken, while a file no line points at is
@@ -1040,7 +1142,7 @@ def remember(
     # name the problem. ⚠️ The index is untouched on either, so a refusal leaves
     # no line pointing at a fact nobody wrote. Found by review on this change.
     try:
-        os.makedirs(where["store"], exist_ok=True)
+        os.makedirs(store, exist_ok=True)
         with open(placed, "w", encoding="utf-8") as handle:
             handle.write(text)
     except OSError as exc:
@@ -1053,16 +1155,25 @@ def remember(
             ],
             "where": where,
         }
-    _append_under_lock(where["index"], line.rstrip("\n") + "\n")
+    _append_under_lock(index, line.rstrip("\n") + "\n")
     return 0, {
         "wrote": True,
-        "store": where["store"],
-        "index": where["index"],
+        "store": store,
+        "index": index,
         "fact": placed,
         "read": recovered,
-        "unclosed": where["unclosed"],
+        "unclosed": where.get("unclosed", []),
         "where": where,
     }
+
+
+def _locking() -> tuple[Callable[[int, int], None], int, int] | None:
+    """(`fcntl.flock`, its exclusive operation, its release), or None without `fcntl`."""
+    try:
+        import fcntl  # noqa: PLC0415 -- POSIX only, and the fallback is the append
+    except ImportError:
+        return None
+    return fcntl.flock, fcntl.LOCK_EX, fcntl.LOCK_UN
 
 
 def _append_under_lock(path: str, line: str) -> None:
@@ -1075,29 +1186,26 @@ def _append_under_lock(path: str, line: str) -> None:
     `fcntl` the append still happens and the lock does not, which is stated here
     rather than discovered: every runner this is held on is POSIX.
     """
-    try:
-        import fcntl  # noqa: PLC0415 -- POSIX only, and the fallback is the append
-    except ImportError:
-        fcntl = None
+    lock = _locking()
     handle = open(path, "a", encoding="utf-8")
     try:
-        if fcntl is not None:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        if lock is not None:
+            lock[0](handle.fileno(), lock[1])
         handle.write(line)
         handle.flush()
         os.fsync(handle.fileno())
     finally:
-        if fcntl is not None:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        if lock is not None:
+            lock[0](handle.fileno(), lock[2])
         handle.close()
 
 
 # --- the self-test ---------------------------------------------------------
 
 
-def _an_artifact(**overrides) -> str:
+def _an_artifact(**overrides: Value) -> str:
     """A complete artifact, to break in a stated way."""
-    written = {name: f"what {name} carries" for name, _ in FIELDS}
+    written: dict[str, Value] = {name: f"what {name} carries" for name, _ in FIELDS}
     written["boundary"] = "compaction"
     written.update(overrides)
     return "\n".join(
@@ -1124,16 +1232,23 @@ class _AConfigurationStating:
     runs a third with no store, which is what makes the arm worth an object.
     """
 
-    def __init__(self, **values):
+    # ⚠️ Carried for `_Reads` and read by no arm: every state this object stands
+    # for returns before a store is composed.
+    skills_root = "."
+
+    def __init__(self, **values: Value) -> None:
         self.values = values
 
-    def get(self, path, default=None):
+    def get(self, path: str, default: Value = None) -> Value:
         return self.values.get(path, default)
 
+    def harness_derived_directories(self) -> dict[str, str]:
+        return {}
 
-def _an_entry(**overrides) -> str:
+
+def _an_entry(**overrides: Value) -> str:
     """A complete memory entry, to break in a stated way."""
-    written = {name: f"what {name} carries" for name, _ in ENTRY_FIELDS}
+    written: dict[str, Value] = {name: f"what {name} carries" for name, _ in ENTRY_FIELDS}
     written["provenance"] = "measured"
     written.update(overrides)
     return "\n".join(
@@ -1185,7 +1300,9 @@ def _a_stored_entry(body: str = A_STORED_FACT, head: str = "") -> str:
 # the admission, and the provenance arms are the ones § 25 spends the rule on: a
 # fact admitted with no provenance is the one a later pass turns into a measured
 # one by reading it twice.
-ENTRY_PLANTED = [
+Planted = list[tuple[str, Callable[[], str], str]]
+
+ENTRY_PLANTED: Planted = [
     ("a fact with no provenance", lambda: _an_entry_without("provenance"),
      "`provenance` is missing"),
     ("a fact with nothing it was established from",
@@ -1207,7 +1324,7 @@ ENTRY_PLANTED = [
 
 
 # (label, how to write it, a fragment the refusal has to name)
-PLANTED = [
+PLANTED: Planted = [
     ("a field left out", lambda: _without("acceptance"), "`acceptance` is missing"),
     ("the boundary left out", lambda: _without("boundary"), "`boundary` is missing"),
     ("a field written empty", lambda: _an_artifact(committed='""'), "`committed` is written and empty"),
@@ -1249,23 +1366,23 @@ def _an_example_file_whose_carrier_is(carrier: str) -> str | None:
         path = os.path.join(config.EXAMPLES, name)
         with open(path, encoding="utf-8") as handle:
             data = config._load_yaml(handle.read(), config.CONFIG_PATH)
-        if isinstance(data, dict) and (data.get(MEMORY_KEY) or {}).get(
+        if isinstance(data, dict) and config.as_block(data.get(MEMORY_KEY)).get(
             "carrier"
         ) == carrier:
             return path
     return None
 
 
-def _an_example_whose_carrier_is(carrier: str) -> dict | None:
+def _an_example_whose_carrier_is(carrier: str) -> Block | None:
     """The same example, as a parsed block of keys."""
     path = _an_example_file_whose_carrier_is(carrier)
     if path is None:
         return None
     with open(path, encoding="utf-8") as handle:
-        return config._load_yaml(handle.read(), config.CONFIG_PATH)
+        return config.as_block(config._load_yaml(handle.read(), config.CONFIG_PATH))
 
 
-def _resolved(data: dict) -> config.Config:
+def _resolved(data: Block) -> config.Config:
     with open(config.SURFACE, encoding="utf-8") as handle:
         facts = config.surface_facts(handle.read())
     return config._resolve(data, config.EXAMPLES, facts, False)
@@ -1284,25 +1401,37 @@ def _a_checkout_and_a_tree(root: str) -> tuple[str, str]:
 
     checkout = os.path.join(root, "checkout")
     os.makedirs(checkout)
-    quiet = {"cwd": checkout, "check": True, "capture_output": True}
-    subprocess.run(["git", "init", "-q", "-b", "main"], **quiet)
+    def quiet(command: list[str]) -> None:
+        subprocess.run(command, cwd=checkout, check=True, capture_output=True)
+
+    quiet(["git", "init", "-q", "-b", "main"])
     # ⚠️ An identity with no address in it, which git accepts and the names sweep
     # requires: an address identifies a person or an account on a service, and
     # this repository carries none anywhere. Found by that gate on this change.
-    subprocess.run(["git", "config", "user.email", "a-planted-identity"], **quiet)
-    subprocess.run(["git", "config", "user.name", "A Planted Author"], **quiet)
+    quiet(["git", "config", "user.email", "a-planted-identity"])
+    quiet(["git", "config", "user.name", "A Planted Author"])
     with open(os.path.join(checkout, "a-file"), "w", encoding="utf-8") as handle:
         handle.write("a tracked file, so there is a commit to branch from\n")
-    subprocess.run(["git", "add", "a-file"], **quiet)
-    subprocess.run(["git", "commit", "-q", "-m", "a planted commit"], **quiet)
+    quiet(["git", "add", "a-file"])
+    quiet(["git", "commit", "-q", "-m", "a planted commit"])
     tree = os.path.join(root, "a-tree")
-    subprocess.run(
-        ["git", "worktree", "add", "-q", "-b", "a-planted-branch", tree], **quiet
-    )
+    quiet(["git", "worktree", "add", "-q", "-b", "a-planted-branch", tree])
     return checkout, tree
 
 
-def _memory_arms(check) -> None:
+def _parts() -> Value:
+    """Every third this module places, as the value a configuration states."""
+    parts: list[Value] = list(ORDER)
+    return parts
+
+
+class _Check(Protocol):
+    """The suite's one assertion, as `self_test` hands it to its arms."""
+
+    def __call__(self, label: str, condition: bool, detail: str = "") -> None: ...
+
+
+def _memory_arms(check: _Check) -> None:
     """§ 25's half of this module, asserted over real directories and real files."""
     import subprocess  # noqa: PLC0415 -- the concurrency and the git arms
     import tempfile  # noqa: PLC0415
@@ -1414,15 +1543,15 @@ def _memory_arms(check) -> None:
     # ⚠️ Found by review on this change: the arm above reaches only a mapping
     # keyed on the subject label, so a reader keyed on a top-level `provenance:`
     # would have passed it.
-    _status, named = recalled(
+    _status, mined = recalled(
         _a_stored_entry(head="provenance: measured\nsource: a command somebody ran\n")
     )
     check(
         "nor one carrying the form's own field names in that document",
-        (named["read"] or {}).get("provenance") is None
-        and (named["read"] or {}).get("source") is None
-        and named["reads_as"] == UNSTATED_READS_AS,
-        f"recovered {named['read']!r} reading as {named['reads_as']!r} -- a "
+        (mined["read"] or {}).get("provenance") is None
+        and (mined["read"] or {}).get("source") is None
+        and mined["reads_as"] == UNSTATED_READS_AS,
+        f"recovered {mined['read']!r} reading as {mined['reads_as']!r} -- a "
         "document that happens to carry the form's fields is still read as "
         "stating none, which is the safe direction",
     )
@@ -1676,6 +1805,7 @@ def _memory_arms(check) -> None:
         check(
             "and both answers name the same checkout to run from",
             from_checkout is not None
+            and from_tree is not None
             and os.path.realpath(from_checkout) == os.path.realpath(from_tree),
             f"came back {from_checkout!r} and {from_tree!r}",
         )
@@ -1704,8 +1834,9 @@ def _memory_arms(check) -> None:
             return
 
         store = os.path.join(root, "a-store")
-        pinned_data[MEMORY_KEY]["store"] = store
-        pinned_data[MEMORY_KEY]["index"] = "the-index.md"
+        pinned_memory = config.as_block(pinned_data[MEMORY_KEY])
+        pinned_memory["store"] = store
+        pinned_memory["index"] = "the-index.md"
         pinned_any = _resolved(pinned_data)
         placed = memory(pinned_any, tree)
         check(
@@ -1728,7 +1859,7 @@ def _memory_arms(check) -> None:
         # written. A relative one resolved against the working directory instead
         # of the skills root would land in whichever tree asked, which is the
         # hazard this facet exists to close arriving through its own carrier.
-        relative = {**pinned_data, MEMORY_KEY: {**pinned_data[MEMORY_KEY],
+        relative: Block = {**pinned_data, MEMORY_KEY: {**pinned_memory,
                                                 "store": "a-relative-store"}}
         against_root = memory(_resolved(relative), tree)
         check(
@@ -1737,7 +1868,7 @@ def _memory_arms(check) -> None:
             == os.path.join(os.path.abspath(config.EXAMPLES), "a-relative-store"),
             f"resolved {against_root['store']!r}",
         )
-        tilde = {**pinned_data, MEMORY_KEY: {**pinned_data[MEMORY_KEY],
+        tilde: Block = {**pinned_data, MEMORY_KEY: {**pinned_memory,
                                              "store": os.path.join("~", "a-store")}}
         check(
             "and a `~`-relative one is expanded rather than taken literally",
@@ -1746,8 +1877,8 @@ def _memory_arms(check) -> None:
             f"resolved {memory(_resolved(tilde), tree)['store']!r}",
         )
 
-        derived_store = {**pinned_data, MEMORY_KEY: {
-            **pinned_data[MEMORY_KEY], "store": "/h/a/.claude/projects/-h-a-checkout"}}
+        derived_store: Block = {**pinned_data, MEMORY_KEY: {
+            **pinned_memory, "store": "/h/a/.claude/projects/-h-a-checkout"}}
         for stated, reported in ((derived_store, True), (tilde, False)):
             lines = memory(_resolved(stated), tree)["report"]
             check(
@@ -1759,7 +1890,7 @@ def _memory_arms(check) -> None:
         # ⛔ The same configuration with the one key changed, so the decision is
         # asserted against the key that makes it rather than against a second
         # fixture that differs in more than one way.
-        strict = {**pinned_data, MEMORY_KEY: {**pinned_data[MEMORY_KEY],
+        strict: Block = {**pinned_data, MEMORY_KEY: {**pinned_memory,
                                               "write_from": "main_tree"}}
         strict_config = _resolved(strict)
         refused = memory(strict_config, tree)
@@ -1810,7 +1941,7 @@ def _memory_arms(check) -> None:
             "reports left out while the carrier was already leaving it open",
         )
         absent = memory(
-            _AConfigurationStating(**{"session.parts": list(ORDER)}), checkout
+            _AConfigurationStating(**{"session.parts": _parts()}), checkout
         )
         check(
             "a project carrying no block is told so rather than given a path",
@@ -1871,6 +2002,8 @@ def _memory_arms(check) -> None:
         )
 
         # --- the admission, at the point of writing ----------------------
+        placed_store, placed_index = placed.get("store"), placed.get("index")
+        assert placed_store is not None and placed_index is not None
         entry_path = os.path.join(root, "an-entry.yaml")
         with open(entry_path, "w", encoding="utf-8") as handle:
             handle.write(complete)
@@ -1878,14 +2011,14 @@ def _memory_arms(check) -> None:
         with open(bad_path, "w", encoding="utf-8") as handle:
             handle.write(_an_entry_without("provenance"))
 
-        status, answer = remember(pinned_any, tree, bad_path, "a-fact.md", "- a line")
+        status, given = remember(pinned_any, tree, bad_path, "a-fact.md", "- a line")
         check(
             "an entry with no provenance is refused before anything is written",
             status == 1
-            and answer["wrote"] is False
-            and not os.path.exists(placed["index"]),
-            f"exited {status} with {answer!r}, and the index "
-            f"{'exists' if os.path.exists(placed['index']) else 'does not'}",
+            and given["wrote"] is False
+            and not os.path.exists(placed_index),
+            f"exited {status} with {given!r}, and the index "
+            f"{'exists' if os.path.exists(placed_index) else 'does not'}",
         )
         # ⛔ Read leniently, admitted strictly, and the two halves are held apart
         # here: the shape `recalled` above reads rather than refuses is still
@@ -1895,51 +2028,51 @@ def _memory_arms(check) -> None:
         stored_path = os.path.join(root, "a-stored-entry.md")
         with open(stored_path, "w", encoding="utf-8") as handle:
             handle.write(_a_stored_entry())
-        status, answer = remember(pinned_any, tree, stored_path, "a-fact.md", "- a line")
+        status, given = remember(pinned_any, tree, stored_path, "a-fact.md", "- a line")
         check(
             "an entry in the store's own shape is refused at write time, read or not",
-            status == 1 and answer["wrote"] is False,
-            f"exited {status} with {answer!r} -- the lenient reading is for a store "
+            status == 1 and given["wrote"] is False,
+            f"exited {status} with {given!r} -- the lenient reading is for a store "
             "whose entries are already there, never a second way into one",
         )
-        status, answer = remember(strict_config, tree, entry_path, "a-fact.md", "- a line")
+        status, given = remember(strict_config, tree, entry_path, "a-fact.md", "- a line")
         check(
             "a complete entry is still refused from a tree under `main_tree`",
-            status == 1 and answer["wrote"] is False,
-            f"exited {status} with {answer!r}",
+            status == 1 and given["wrote"] is False,
+            f"exited {status} with {given!r}",
         )
-        status, answer = remember(pinned_any, tree, entry_path, "a-fact.md", "   ")
+        status, given = remember(pinned_any, tree, entry_path, "a-fact.md", "   ")
         check(
             "an entry with a blank index line is refused, being reachable by nothing",
-            status == 1 and answer["wrote"] is False,
-            f"exited {status} with {answer!r}",
+            status == 1 and given["wrote"] is False,
+            f"exited {status} with {given!r}",
         )
-        status, answer = remember(
+        status, given = remember(
             _resolved(derived_data), checkout, entry_path, "a-fact.md", "- a line"
         )
         check(
             "a derived store has no index for this command to write, and says so",
-            status == 1 and any("derived" in line for line in answer["problems"]),
-            f"exited {status} with {answer!r}",
+            status == 1 and any("derived" in line for line in given["problems"]),
+            f"exited {status} with {given!r}",
         )
-        status, answer = remember(
+        status, given = remember(
             pinned_any, tree, os.path.join(root, "no-such-entry.yaml"), "a-fact.md",
             "- a line",
         )
         check(
             "an entry whose file cannot be read exits two, not one",
             status == 2,
-            f"exited {status} with {answer!r}",
+            f"exited {status} with {given!r}",
         )
-        status, answer = remember(
+        status, given = remember(
             pinned_any, tree, entry_path, "a-fact.md", "- the first line"
         )
         check(
             "a complete entry under a pinned store is written, and the index with it",
-            status == 0 and answer["wrote"] is True,
-            f"exited {status} with {answer!r}",
+            status == 0 and given["wrote"] is True,
+            f"exited {status} with {given!r}",
         )
-        with open(placed["index"], encoding="utf-8") as handle:
+        with open(placed_index, encoding="utf-8") as handle:
             check(
                 "and the index carries the line it was handed",
                 handle.read() == "- the first line\n",
@@ -1947,11 +2080,11 @@ def _memory_arms(check) -> None:
             )
         check(
             "and the fact itself is placed in the store under the name handed over",
-            answer.get("fact") == os.path.join(placed["store"], "a-fact.md")
-            and os.path.isfile(answer["fact"]),
-            f"placed {answer.get('fact')!r}",
+            given.get("fact") == os.path.join(placed_store, "a-fact.md")
+            and os.path.isfile(given["fact"]),
+            f"placed {given.get('fact')!r}",
         )
-        with open(answer["fact"], encoding="utf-8") as handle:
+        with open(given["fact"], encoding="utf-8") as handle:
             check(
                 "with the entry's own text in it, unchanged",
                 handle.read() == complete,
@@ -1960,21 +2093,21 @@ def _memory_arms(check) -> None:
         # ⛔ Both ways a name reaches out of the store, and ⚠️ the index asserted
         # untouched after each: a refusal that had already appended the line
         # would leave an index pointing at a fact nobody wrote.
-        before = open(placed["index"], encoding="utf-8").read()
+        before = open(placed_index, encoding="utf-8").read()
         # ⛔ A store that will not take the fact, reported rather than raised out
         # of the one function whose contract is to name the problem. Planted by
         # making the name an existing directory, which is the cheapest real
         # instance of it. Found by review on this change.
-        os.makedirs(os.path.join(placed["store"], "a-directory.md"), exist_ok=True)
-        status, answer = remember(
+        os.makedirs(os.path.join(placed_store, "a-directory.md"), exist_ok=True)
+        status, given = remember(
             pinned_any, tree, entry_path, "a-directory.md", "- a line"
         )
         check(
             "a store that will not take the fact is reported, not raised",
             status == 1
-            and answer["wrote"] is False
-            and any("would not take" in line for line in answer["problems"]),
-            f"exited {status} with {answer!r}",
+            and given["wrote"] is False
+            and any("would not take" in line for line in given["problems"]),
+            f"exited {status} with {given!r}",
         )
         for label, named in (
             ("a name that is a path", "elsewhere/a-fact.md"),
@@ -1982,15 +2115,15 @@ def _memory_arms(check) -> None:
             ("a name that is absolute", "/tmp/a-fact.md"),
             ("a name that is blank", "   "),
         ):
-            status, answer = remember(
+            status, given = remember(
                 pinned_any, tree, entry_path, named, "- a line"
             )
             check(
                 f"{label} is refused, and the index is left alone",
                 status == 1
-                and answer["wrote"] is False
-                and open(placed["index"], encoding="utf-8").read() == before,
-                f"exited {status} with {answer!r}",
+                and given["wrote"] is False
+                and open(placed_index, encoding="utf-8").read() == before,
+                f"exited {status} with {given!r}",
             )
 
         # --- the index, which is the one file two sessions contend on -----
@@ -2009,7 +2142,7 @@ def _memory_arms(check) -> None:
             "save._append_under_lock(sys.argv[2], sys.argv[3])",
             os.path.dirname(os.path.abspath(__file__)),
         ]
-        index = placed["index"]
+        index = placed_index
         writers = [
             subprocess.Popen([*child, index, f"- line {n}\n"]) for n in range(12)
         ]
@@ -2024,20 +2157,17 @@ def _memory_arms(check) -> None:
             f"the index holds {len(written)} lines: {written!r}",
         )
 
-        try:
-            import fcntl  # noqa: PLC0415
-        except ImportError:
-            fcntl = None
+        lock = _locking()
         check(
             "this platform has the lock, so the exclusion below is asserted",
-            fcntl is not None,
+            lock is not None,
             "without `fcntl` the append happens and the lock does not, which is "
             "stated in `_append_under_lock` and is not what this runs on",
         )
-        if fcntl is not None:
+        if lock is not None:
             holder = open(index, "a", encoding="utf-8")
             try:
-                fcntl.flock(holder.fileno(), fcntl.LOCK_EX)
+                lock[0](holder.fileno(), lock[1])
                 blocked = True
                 try:
                     subprocess.run(
@@ -2056,7 +2186,7 @@ def _memory_arms(check) -> None:
                     "goes",
                 )
             finally:
-                fcntl.flock(holder.fileno(), fcntl.LOCK_UN)
+                lock[0](holder.fileno(), lock[2])
                 holder.close()
 
 
@@ -2118,7 +2248,7 @@ def self_test() -> int:
     placed = [entry["part"] for entry in thirds(live)]
     check(
         "this project's own thirds come back in the procedure's order",
-        placed == [name for name in ORDER if name in (live.get("session.parts") or [])],
+        placed == [name for name in ORDER if name in config.as_list(live.get("session.parts"))],
         f"came back {placed!r}",
     )
     # ⛔ A third the surface states and this module places nowhere is reported as
@@ -2153,7 +2283,7 @@ def self_test() -> int:
         all(entry["available"] for entry in live_memory),
         f"came back {live_memory!r}",
     )
-    older = thirds(_AConfigurationStating(**{"session.parts": list(ORDER)}))
+    older = thirds(_AConfigurationStating(**{"session.parts": _parts()}))
     check(
         "a third whose block is absent is reported unavailable rather than dropped",
         [entry["part"] for entry in older] == list(ORDER)
@@ -2327,7 +2457,7 @@ def self_test() -> int:
         # read a stated decision as a fault. Found by review on this change.
         source = _an_example_file_whose_carrier_is("none")
         keeps_none = _an_example_whose_carrier_is("none") or {}
-        one_root = keeps_none.get("roots", {}).get("code") == "."
+        one_root = config.as_block(keeps_none.get("roots")).get("code") == "."
         check(
             "an example keeps no memory and states one code root, so the status "
             "below is asked",
@@ -2373,6 +2503,20 @@ def self_test() -> int:
 NOTHING_TO_ANSWER = 3
 
 
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    skills_root: str
+    self_test: bool
+    what: str | None
+    file: str
+    premise: str
+    standing_in: str
+    entry: str
+    name: str
+    line: str
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="The bookkeeping role's thirds, and the form of its artifact.",
@@ -2399,8 +2543,9 @@ def main(argv: list[str] | None = None) -> int:
     # claims nothing: a default of `holds` would make *current* the value a
     # caller gets by not answering, which is the restatement § 24 refuses written
     # as a flag nobody passes.
+    premises: list[str] = sorted(PREMISE_ANSWERS)
     recalling.add_argument(
-        "--premise", choices=sorted(PREMISE_ANSWERS), default="unchecked",
+        "--premise", choices=premises, default="unchecked",
         help="what the reader found when they read the premise against the tree",
     )
 
@@ -2423,7 +2568,7 @@ def main(argv: list[str] | None = None) -> int:
     writing.add_argument("--name", required=True)
     writing.add_argument("--line", required=True)
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
 
@@ -2450,26 +2595,29 @@ def main(argv: list[str] | None = None) -> int:
         # paths. What `recalled` adds over the form is where it says so -- the
         # standing, and what an entry stating no provenance reads as.
         if args.what == "recall":
-            status, answer = recalled(text, args.premise)
-            print(json.dumps(answer, indent=2, ensure_ascii=False))
+            status, reading_back = recalled(text, args.premise)
+            print(json.dumps(reading_back, indent=2, ensure_ascii=False))
             return status
         recovered, problems = read(text)
-        answer = {"holds": not problems, "problems": problems, "read": recovered}
-        print(json.dumps(answer, indent=2, ensure_ascii=False))
+        held: dict[str, object] = {
+            "holds": not problems, "problems": problems, "read": recovered,
+        }
+        print(json.dumps(held, indent=2, ensure_ascii=False))
         return 0 if not problems else 1
 
     # ⛔ Asked before the configuration is loaded and answered rather than
     # refused, per § 7: whoever invoked this by name is owed the answer that the
     # project states nothing.
     if not config.configured(args.skills_root):
-        print(json.dumps({
+        unconfigured: dict[str, list[str]] = {
             "parts": [],
             "report": [
                 "This project states no configuration, so nothing is known about "
                 "its bookkeeping role. Write `.claude/mjolnir.yaml`; the keys are "
                 "stated in the configuration surface shipped with the toolkit."
             ],
-        }, indent=2, ensure_ascii=False))
+        }
+        print(json.dumps(unconfigured, indent=2, ensure_ascii=False))
         return NOTHING_TO_ANSWER
 
     try:
@@ -2486,7 +2634,7 @@ def main(argv: list[str] | None = None) -> int:
         # answered: a refusal to write from this directory is this command
         # working, and a caller reading a non-zero status as a broken run would
         # go looking for a fault instead of moving to the checkout.
-        if answer["may_write"] is not None:
+        if answer.get("may_write") is not None:
             return 0
         # ⛔ And the two remaining cases are apart, for the reason this module's
         # own exit statuses are apart at all: a project that states it keeps no
@@ -2498,10 +2646,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.what == "remember":
-        status, answer = remember(
+        status, written = remember(
             configuration, args.standing_in, args.entry, args.name, args.line
         )
-        print(json.dumps(answer, indent=2, ensure_ascii=False))
+        print(json.dumps(written, indent=2, ensure_ascii=False))
         return status
 
     running = thirds(configuration)
@@ -2537,16 +2685,16 @@ def main(argv: list[str] | None = None) -> int:
     # standing in, so a role that read it later -- after the tracker third, say,
     # or at the point of writing -- would have run two thirds before learning the
     # middle one refuses here.
-    located = None
+    decided: Memory | None = None
     if any(entry["part"] == MEMORY_THIRD for entry in running):
-        located = memory(configuration, ".")
-        report += located["report"]
-        report += located["unclosed"]
-    print(json.dumps(
-        {"parts": running, "store": configuration.get("context.artifacts.carrier"),
-         "memory": located, "report": report},
-        indent=2, ensure_ascii=False,
-    ))
+        decided = memory(configuration, ".")
+        report += decided.get("report", [])
+        report += decided.get("unclosed", [])
+    summary: dict[str, object] = {
+        "parts": running, "store": configuration.get("context.artifacts.carrier"),
+        "memory": decided, "report": report,
+    }
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0 if running else NOTHING_TO_ANSWER
 
 

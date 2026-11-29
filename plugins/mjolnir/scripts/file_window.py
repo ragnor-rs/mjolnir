@@ -36,6 +36,7 @@ import os
 import re
 import sys
 import tempfile
+from typing import Callable, Optional, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -63,22 +64,43 @@ class Stop(Exception):
     """A stop this module names, rather than a traceback a caller reads."""
 
 
-def identifier(item: dict) -> str:
+class Reading(TypedDict):
+    """One reading of the backlog, as `read` takes it and a file keeps it."""
+
+    at: str
+    count: int
+    highest: Optional[str]
+    at_limit: bool
+    items: list[str]
+
+
+class Comparison(TypedDict):
+    """What changed between two readings, as `compare` answers it."""
+
+    moved: bool
+    appeared: list[str]
+    gone: list[str]
+    lines: list[str]
+
+
+def identifier(item: config.Value) -> str:
     """What names one item, in whichever shape its implementation answered with.
 
     ⛔ An item with no identifier is a stop: dropped, it is an item whose arrival no comparison
     can see.
     """
+    if not isinstance(item, dict):
+        raise Stop(f"an item of the listing carries no identifier -- {item!r}")
     for held in (item.get("number"), item.get("key"), item.get("id"),
-                 (item.get("card") or {}).get("id"), item.get("url")):
-        if held not in (None, ""):
+                 config.as_block(item.get("card") or {}).get("id"), item.get("url")):
+        if held is not None and held != "":
             return str(held)
     raise Stop(f"an item of the listing carries no identifier -- {item.get('title')!r}")
 
 
 def highest(identifiers: list[str]) -> str | None:
     """The highest identifier, or None where they are opaque and have no order."""
-    numbered = []
+    numbered: list[tuple[int, str]] = []
     for one in identifiers:
         found = re.fullmatch(r"(?:[A-Za-z][A-Za-z0-9_]*-)?(\d+)", one)
         if found:
@@ -90,15 +112,15 @@ def _now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
-def read(tracker) -> dict | None:
+def read(tracker: port.Port) -> Reading | None:
     """One reading of the backlog, or None where this tracker cannot be searched."""
     outcome = tracker.invoke("search_items", limit=LIMIT)
     if outcome.failed:
         raise Stop(f"the backlog could not be read -- {outcome.detail}")
     if not outcome.performed:
         return None
-    answer = outcome.result or {}
-    items = sorted({identifier(one) for one in answer.get("items") or []})
+    answer = config.as_block(config.as_value(outcome.result or {}))
+    items = sorted({identifier(one) for one in config.as_list(answer.get("items") or [])})
     return {
         "at": _now(),
         "count": len(items),
@@ -108,14 +130,14 @@ def read(tracker) -> dict | None:
     }
 
 
-def line(which: str, reading: dict) -> str:
+def line(which: str, reading: Reading) -> str:
     """One reading as the reply carries it."""
     bound = " (at the bound)" if reading["at_limit"] else ""
     return (f"Backlog reading, {which}: {reading['count']} items{bound}, "
             f"highest {reading['highest'] or 'none'}, at {reading['at']}")
 
 
-def compare(first: dict, now: dict) -> dict:
+def compare(first: Reading, now: Reading) -> Comparison:
     """What changed between two readings."""
     before, after = set(first["items"]), set(now["items"])
     return {
@@ -126,6 +148,12 @@ def compare(first: dict, now: dict) -> dict:
     }
 
 
+def _group(found: re.Match[str], name: str) -> str:
+    """One named group of a match, which `LINE` always fills."""
+    held: str = found.group(name)
+    return held
+
+
 def holds(reply: str) -> tuple[bool, str]:
     """Whether a reply carries both readings, and why not where it does not.
 
@@ -133,7 +161,8 @@ def holds(reply: str) -> tuple[bool, str]:
     two. ⚠️ A reply over several items carries a pair per item, so the two are read as pairs in
     the order they stand rather than as the presence of one of each.
     """
-    found = [(one["which"], datetime.datetime.fromisoformat(one["at"].replace("Z", "+00:00")))
+    found = [(_group(one, "which"),
+              datetime.datetime.fromisoformat(_group(one, "at").replace("Z", "+00:00")))
              for one in LINE.finditer(reply)]
     if NOT_MEASURED in reply:
         if found:
@@ -151,25 +180,39 @@ def holds(reply: str) -> tuple[bool, str]:
     return True, "both readings are carried"
 
 
-def _load(path: str) -> dict:
+def _load(path: str) -> Reading:
     try:
         with open(path, encoding="utf-8") as handle:
-            held = json.load(handle)
+            loaded: object = json.load(handle)
+        held = config.as_value(loaded)
     except (OSError, ValueError) as exc:
         raise Stop(f"{path}: the reading could not be read -- {exc}") from exc
     if not isinstance(held, dict) or not {"at", "count", "highest", "at_limit", "items"} <= set(held):
         raise Stop(f"{path}: is not a reading this module wrote")
-    return held
+    at, count, top, at_limit, items = (held["at"], held["count"], held["highest"],
+                                       held["at_limit"], held["items"])
+    if (not isinstance(at, str) or not isinstance(count, int) or not isinstance(at_limit, bool)
+            or not (top is None or isinstance(top, str)) or not isinstance(items, list)):
+        raise Stop(f"{path}: is not a reading this module wrote")
+    return {"at": at, "count": count, "highest": top, "at_limit": at_limit,
+            "items": config.as_texts(items)}
 
 
-def run(args, tracker) -> int:
+def run(args: argparse.Namespace, tracker: port.Port) -> int:
     """`read` and `compare`, over whichever tracker they were handed."""
-    first = _load(args.first) if args.what == "compare" else None
+    what: object = args.what
+    first_path: object = None
+    if what == "compare":
+        first_path = args.first
+    out: object = args.out
+    if not isinstance(out, str):
+        raise Stop("no file was named to keep the reading in")
+    first = _load(first_path) if isinstance(first_path, str) else None
     now = read(tracker)
     if now is None:
         print(NOT_MEASURED)
         return UNMEASURED
-    with open(args.out, "w", encoding="utf-8") as handle:
+    with open(out, "w", encoding="utf-8") as handle:
         json.dump(now, handle)
     if first is None:
         print(line(FIRST, now))
@@ -192,23 +235,33 @@ def main(argv: list[str] | None = None) -> int:
     checking = sub.add_parser("check")
     checking.add_argument("--reply", required=True)
     args = parser.parse_args(argv)
-    if args.self_test:
+    self_testing: object = args.self_test
+    if self_testing:
         return self_test()
+    what: object = args.what
     try:
-        if args.what == "check":
-            with open(args.reply, encoding="utf-8") as handle:
+        if what == "check":
+            reply: object = args.reply
+            with open(str(reply), encoding="utf-8") as handle:
                 held, why = holds(handle.read())
             print(why)
             return UNMOVED if held else MOVED
-        if args.what is None:
+        if what is None:
             parser.error("one of read, compare and check is needed")
-        return run(args, port.load(args.skills_root))
+        skills_root: object = args.skills_root
+        return run(args, port.load(str(skills_root)))
     except (Stop, config.ConfigError, OSError, ValueError) as exc:
         print(exc, file=sys.stderr)
         return UNREADABLE
 
 
 # --- the suite -------------------------------------------------------------
+
+def _printed(text: str) -> config.Block:
+    """The JSON a run printed, as a mapping."""
+    loaded: object = json.loads(text)
+    return config.as_block(config.as_value(loaded))
+
 
 def self_test() -> int:
     from contextlib import redirect_stdout
@@ -231,16 +284,26 @@ def self_test() -> int:
 
     asked: list[int] = []
 
-    def tracker(items=None, *, failing=False, at_limit=False):
-        def search(terms=None, *, labels=None, limit=100):
+    def tracker(items: list[config.Block] | None = None, *, failing: bool = False,
+                at_limit: bool = False) -> port.Port:
+        def search(terms: object = None, *, labels: object = None,
+                   limit: int = 100) -> config.Block:
             asked.append(limit)
             if failing:
                 raise port.HostUnavailable("planted")
-            return {"items": items, "at_limit": at_limit, "limit": limit}
+            listed: list[config.Value] = []
+            listed.extend(items or [])
+            return {"items": listed, "at_limit": at_limit, "limit": limit}
         return port.Port(configuration, port.port_spec(), adapter=port.Adapter(
             {} if items is None and not failing else {"search_items": search}))
 
-    def stopped(call) -> bool:
+    def taken(subject: port.Port) -> Reading:
+        """A reading the suite expects to be taken."""
+        got = read(subject)
+        assert got is not None, "no reading was taken"
+        return got
+
+    def stopped(call: Callable[[], object]) -> bool:
         try:
             call()
         except Stop:
@@ -248,15 +311,15 @@ def self_test() -> int:
         return False
 
     print("The two readings:")
-    one = read(tracker([{"number": 9}, {"number": 10}]))
+    one = taken(tracker([{"number": 9}, {"number": 10}]))
     check("a reading carries the count and the highest, compared as numbers",
           (one["count"], one["highest"]) == (2, "10"), one)
     check("the bound is this module's own", asked == [LIMIT], asked)
     # ⛔ Composed rather than written: a whole key as a literal reads as somebody's item.
     lower, upper = (f"KEY-{number}" for number in (9, 10))
-    keyed = read(tracker([{"key": lower}, {"key": upper}]))
+    keyed = taken(tracker([{"key": lower}, {"key": upper}]))
     check("a keyed identifier is ordered by its number", keyed["highest"] == upper, keyed)
-    opaque = read(tracker([{"number": None, "card": {"id": "x9"}}]))
+    opaque = taken(tracker([{"number": None, "card": {"id": "x9"}}]))
     check("an opaque identifier is counted and has no highest",
           (opaque["count"], opaque["highest"], opaque["items"]) == (1, None, ["x9"]), opaque)
     check("an item with no identifier is a stop",
@@ -265,25 +328,25 @@ def self_test() -> int:
           stopped(lambda: read(tracker(failing=True))))
     check("an absent search is no reading", read(tracker()) is None)
     check("a listing at its bound says so",
-          "(at the bound)" in line(FIRST, read(tracker([{"number": 1}], at_limit=True))))
+          "(at the bound)" in line(FIRST, taken(tracker([{"number": 1}], at_limit=True))))
 
     print("The comparison:")
-    same = compare(one, read(tracker([{"number": 10}, {"number": 9}])))
+    same = compare(one, taken(tracker([{"number": 10}, {"number": 9}])))
     check("the same backlog is unmoved", not same["moved"], same)
-    swapped = compare(one, read(tracker([{"number": 10}, {"number": 8}])))
+    swapped = compare(one, taken(tracker([{"number": 10}, {"number": 8}])))
     check("a swap under one count and one highest is still a move",
           (swapped["moved"], swapped["appeared"], swapped["gone"]) == (True, ["8"], ["9"]), swapped)
 
     print("The reply:")
-    later = read(tracker([{"number": 9}, {"number": 10}, {"number": 11}]))
+    later = taken(tracker([{"number": 9}, {"number": 10}, {"number": 11}]))
     opening, closing = compare(one, later)["lines"]
     for label, reply, expected in (
         ("both readings hold", f"- {opening}\n- {closing}\n", True),
         ("a pair per item holds", "\n".join([opening, closing] * 2), True),
         ("an opaque tracker's pair holds",
-         f"{line(FIRST, opaque)}\n{line(BEFORE_THE_WRITE, read(tracker([])))}", True),
+         f"{line(FIRST, opaque)}\n{line(BEFORE_THE_WRITE, taken(tracker([])))}", True),
         ("a bounded pair holds", "\n".join(
-            line(w, dict(r, at_limit=True))
+            line(w, {**r, "at_limit": True})
             for w, r in ((FIRST, one), (BEFORE_THE_WRITE, later))), True),
         ("a reply with no reading does not", "Nothing found.", False),
         ("the first reading alone does not", opening, False),
@@ -303,7 +366,7 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as directory:
         first, now, reply = (os.path.join(directory, n) for n in ("first", "now", "reply"))
 
-        def ran(what, subject):
+        def ran(what: str, subject: port.Port) -> tuple[int, str]:
             args = argparse.Namespace(what=what, first=first, out=first if what == "read" else now)
             printed = io.StringIO()
             with redirect_stdout(printed):
@@ -317,9 +380,9 @@ def self_test() -> int:
               ran("compare", tracker([{"number": 1}]))[0] == UNMOVED)
         status, printed = ran("compare", tracker([{"number": 1}, {"number": 2}]))
         check("a moved one does not, and names what appeared",
-              status == MOVED and json.loads(printed)["appeared"] == ["2"], printed)
+              status == MOVED and _printed(printed).get("appeared") == ["2"], printed)
         with open(reply, "w", encoding="utf-8") as handle:
-            handle.write("\n".join(json.loads(printed)["lines"]))
+            handle.write("\n".join(config.as_texts(_printed(printed).get("lines"))))
         with redirect_stdout(io.StringIO()):
             answered = main(["check", "--reply", reply])
         check("the lines a comparison prints are the lines a reply is held to",

@@ -32,6 +32,7 @@ import json
 import os
 import subprocess
 import sys
+from typing import Callable, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -55,12 +56,31 @@ class Stop(Exception):
     """A stop this module names, rather than a traceback a caller reads."""
 
 
+class Backlog(TypedDict):
+    """The backlog as `backlog` read it: each item placed, unplaced or left out."""
+
+    at_limit: bool
+    excluded: list[config.Block]
+    placed: list[config.Block]
+    unplaced: list[config.Block]
+
+
+# A project's own command run whole: the command, the directory, what is on its input -- and
+# its exit status, what it printed and what it said.
+Runner = Callable[[str, str, str], "tuple[int, str, str]"]
+
+
 def _key(word: str) -> str:
     """One identifier as two answers compare it: `#12` and `12` are one item."""
     return word.strip().lstrip("#").casefold()
 
 
-def backlog(tracker, excludes: dict | None = None) -> dict | None:
+def _item(entry: config.Block) -> str:
+    """The identifier `backlog` wrote on one entry."""
+    return config.as_text(entry.get("item"))
+
+
+def backlog(tracker: port.Port, excludes: config.Block | None = None) -> Backlog | None:
     """Every item the tracker holds, placed against `statuses`, or None where it cannot be read.
 
     ⛔ **None is the absent capability and never an empty backlog.** A search that failed is a
@@ -75,8 +95,8 @@ def backlog(tracker, excludes: dict | None = None) -> dict | None:
         raise Stop(f"the backlog could not be read -- {outcome.detail}")
     if not outcome.performed:
         return None
-    answer = outcome.result or {}
-    items = list(answer.get("items") or [])
+    answer = config.as_block(config.as_value(outcome.result or {}))
+    items = list(config.as_list(answer.get("items") or []))
     ladder = tracker.roles()
     # ⚠️ Any role places every item: what is read off the answer is each item's own
     # role, and the bar the first role sets is one nothing here reads.
@@ -85,26 +105,26 @@ def backlog(tracker, excludes: dict | None = None) -> dict | None:
         "at_limit": bool(answer.get("at_limit")),
         "excluded": [
             {"item": str(one.get("item")), "title": one.get("title"), "by": one["by"]}
-            for one in placed.get("excluded") or []
+            for one in config.as_blocks(placed.get("excluded") or [])
         ],
         "placed": [
             {"item": str(one["item"]), "title": one.get("title"), "role": one["role"]}
-            for one in placed.get("placed") or []
+            for one in config.as_blocks(placed.get("placed") or [])
             if one.get("item") is not None
         ],
         "unplaced": [
             {"item": str(one.get("item")), "title": one.get("title"), "word": one.get("word")}
-            for one in placed.get("unanswered") or []
+            for one in config.as_blocks(placed.get("unanswered") or [])
         ],
     }
 
 
-def handed_roles(tracker, resolved: dict, purpose: str) -> list[str]:
+def handed_roles(tracker: port.Port, resolved: config.Block, purpose: str) -> list[str]:
     """The roles § 33 hands the command for one purpose."""
     if purpose == config.ADVANCE:
-        return tracker.roles_before(resolved["advances"])[-1:]
+        return tracker.roles_before(config.as_text(resolved["advances"]))[-1:]
     if purpose == config.PRECONDITION:
-        return tracker.roles_before(resolved["requires_role"])
+        return tracker.roles_before(config.as_text(resolved["requires_role"]))
     return []
 
 
@@ -117,9 +137,11 @@ def _ran(command: str, where: str, given: str) -> tuple[int, str, str]:
     return done.returncode, done.stdout, done.stderr
 
 
-def answer(tracker, resolved: dict, read: dict | None, run=_ran) -> dict:
+def answer(tracker: port.Port, resolved: config.Block, read: Backlog | None,
+           run: Runner = _ran) -> config.Block:
     """Every purpose run and matched, over a backlog already read."""
-    out = {
+    rows: list[config.Block] = []
+    out: config.Block = {
         "target": resolved["target"],
         "commit": resolved["commit"],
         "choices": resolved["choices"],
@@ -131,21 +153,22 @@ def answer(tracker, resolved: dict, read: dict | None, run=_ran) -> dict:
             else ("read, at its bound, so the handed set may be short" if read["at_limit"]
                   else "read whole")
         ),
-        "excluded": None if read is None else read["excluded"],
+        "excluded": None if read is None else [*read["excluded"]],
         "purposes": [],
     }
-    for one in resolved["purposes"]:
-        purpose = one["purpose"]
+    for one in config.as_blocks(resolved["purposes"]):
+        purpose = config.as_text(one["purpose"])
         roles = handed_roles(tracker, resolved, purpose)
         handed = (
             None if read is None
             else [entry for entry in read["placed"] if entry["role"] in roles]
         )
         given = "".join(f"{entry['item']}\n" for entry in handed or [])
+        command, runs_at = config.as_text(one["command"]), config.as_text(one["runs_at"])
         if one.get("reachable") is False:
             raise Stop(f"the batch command's directory {one['runs_at']!r} is not there")
         try:
-            status, printed, said = run(one["command"], one["runs_at"], given)
+            status, printed, said = run(command, runs_at, given)
         except (OSError, subprocess.SubprocessError) as broken:
             raise Stop(f"the batch command could not be run for the {purpose}: {broken}") from None
         if status != 0:
@@ -153,42 +176,55 @@ def answer(tracker, resolved: dict, read: dict | None, run=_ran) -> dict:
                 f"the batch command exited {status} for the {purpose}, so what it carries is "
                 f"unread rather than nothing: {said.strip() or 'no stderr'}"
             )
-        returned = list(dict.fromkeys(line.strip() for line in printed.splitlines() if line.strip()))
+        returned = list(dict.fromkeys(
+            (line.strip() for line in printed.splitlines() if line.strip()), True))
         got = {_key(word) for word in returned}
-        row = {
+        row: config.Block = {
             "purpose": purpose,
             "command": one["command"],
             "runs_at": one["runs_at"],
-            "handed_roles": roles,
-            "returned": returned,
+            "handed_roles": [*roles],
+            "returned": [*returned],
         }
-        if handed is None:
-            row["carried"] = returned
+        if handed is None or read is None:
+            row["carried"] = [*returned]
             row["not_returned"] = None
             row["not_handed"] = None
         else:
-            held = {_key(entry["item"]) for entry in handed}
+            held = {_key(_item(entry)) for entry in handed}
             row["handed"] = [entry["item"] for entry in handed]
             row["carried"] = [word for word in returned if _key(word) in held]
-            row["not_returned"] = [entry for entry in handed if _key(entry["item"]) not in got]
+            row["not_returned"] = [entry for entry in handed if _key(_item(entry)) not in got]
             row["not_handed"] = [word for word in returned if _key(word) not in held]
             row["unplaced_returned"] = [
-                entry for entry in read["unplaced"] if _key(entry["item"]) in got
+                entry for entry in read["unplaced"] if _key(_item(entry)) in got
             ]
-        out["purposes"].append(row)
+        rows.append(row)
+        out["purposes"] = [*rows]
     return out
 
 
-def run(args, tracker, resolved_by=None, ran=_ran) -> int:
+def _named(args: argparse.Namespace, name: str) -> str | None:
+    """One optional text argument of the command line, None where it was not given."""
+    given: object = getattr(args, name, None)
+    return given if isinstance(given, str) else None
+
+
+def run(args: argparse.Namespace, tracker: port.Port, resolved_by: config.Config | None = None,
+        ran: Runner = _ran) -> int:
     """`run`, over whichever tracker and reader it was handed."""
-    resolved = (resolved_by or config.load(args.skills_root)).deploy_batch(
-        args.target, args.choose, args.commit, getattr(args, "grouping_value", None)
+    chosen: object = args.choose
+    target = _named(args, "target") or ""
+    resolved = (resolved_by or config.load(_named(args, "skills_root") or ".")).deploy_batch(
+        target, config.as_texts(config.as_value(chosen)) if chosen is not None else None,
+        _named(args, "commit"), _named(args, "grouping_value"),
     )
     if resolved["batch"] is None:
-        print(f"The target {args.target!r} carries no batch (§ 33), so nothing is handed "
+        print(f"The target {target!r} carries no batch (§ 33), so nothing is handed "
               "and nothing is matched.")
         return NO_BATCH
-    read = backlog(tracker, resolved.get("excludes"))
+    excludes = resolved.get("excludes")
+    read = backlog(tracker, excludes if isinstance(excludes, dict) else None)
     print(json.dumps(answer(tracker, resolved, read, ran), indent=2, ensure_ascii=False))
     return ANSWERED
 
@@ -207,12 +243,14 @@ def main(argv: list[str] | None = None) -> int:
                          help="the grouping's own value the go names, for a command "
                          "placing {deploy:grouping}")
     args = parser.parse_args(argv)
-    if args.self_test:
+    self_testing: object = args.self_test
+    if self_testing:
         return self_test()
-    if args.what is None:
+    what: object = args.what
+    if what is None:
         parser.error("`run` is needed")
     try:
-        return run(args, port.load(args.skills_root))
+        return run(args, port.load(_named(args, "skills_root") or "."))
     except (Stop, config.ConfigError, OSError, ValueError) as exc:
         print(exc, file=sys.stderr)
         return UNREADABLE
@@ -222,8 +260,6 @@ def main(argv: list[str] | None = None) -> int:
 
 def self_test() -> int:
     from contextlib import redirect_stdout
-
-    import yaml
 
     failures = 0
 
@@ -235,52 +271,67 @@ def self_test() -> int:
 
     # ⛔ The one shipped example whose code root is the directory it sits in, so a command run
     # here runs somewhere real; its own ladder is what every role below is read off.
-    with open(os.path.join(config.EXAMPLES, "github-projects.yaml"), encoding="utf-8") as handle:
-        shipped = yaml.safe_load(handle)
-    ladder = [status["role"] for status in shipped["statuses"]]
-    words = {status["role"]: status["name"] for status in shipped["statuses"]}
+    shipped_at = os.path.join(config.EXAMPLES, "github-projects.yaml")
+    with open(shipped_at, encoding="utf-8") as handle:
+        shipped = config.as_block(config._load_yaml(handle.read(), shipped_at))
+    statuses = config.as_blocks(shipped["statuses"])
+    ladder = [config.as_text(status["role"]) for status in statuses]
+    words = {config.as_text(status["role"]): status["name"] for status in statuses}
     first, early, landed, last = ladder[0], ladder[1], ladder[-2], ladder[-1]
 
-    def reader(**target):
+    def reader(**target: config.Value) -> config.Config:
         data = dict(shipped)
-        entry = {
+        entry: config.Block = {
             "name": "a-target", "not_live": True, "invoke": "command", "command": "a-command",
             "advances": last, "grouping": "none", "requires_role": "none", "publishes": False,
             "batch": "a-batch {deploy:purpose}", **target,
         }
         data["deploy"] = [{key: value for key, value in entry.items() if value is not None}]
-        return config.load_text(yaml.safe_dump(data), config.EXAMPLES)
+        return config.load_text(config._dump_yaml(data), config.EXAMPLES)
 
-    asked: list = []
+    asked: list[int] = []
 
-    def tracker(configuration, items=None, *, failing=False, at_limit=False):
-        def search(terms=None, *, labels=None, fields=None, limit=100):
+    def tracker(configuration: config.Config, items: list[config.Block] | None = None, *,
+                failing: bool = False, at_limit: bool = False) -> port.Port:
+        def search(terms: object = None, *, labels: object = None, fields: object = None,
+                   limit: int = 100) -> config.Block:
             asked.append(limit)
             if failing:
                 raise port.HostUnavailable("planted")
-            return {"items": items, "at_limit": at_limit, "limit": limit}
+            listed: list[config.Value] = []
+            listed.extend(items or [])
+            return {"items": listed, "at_limit": at_limit, "limit": limit}
         return port.Port(configuration, port.port_spec(), adapter=port.Adapter(
             {} if items is None and not failing else {"search_items": search}))
 
-    def item(number, role):
+    def item(number: int, role: str) -> config.Block:
         return {"number": number, "title": f"item {number}", "status": words[role]}
 
-    backlog_items = [item(1, first), item(2, early), item(3, landed), item(4, landed),
-                     item(5, last), {"number": 6, "title": "unplaced", "status": "no-such"}]
-    runs: list = []
+    backlog_items: list[config.Block] = [
+        item(1, first), item(2, early), item(3, landed), item(4, landed),
+        item(5, last), {"number": 6, "title": "unplaced", "status": "no-such"}]
+    runs: list[tuple[str, str, str]] = []
 
-    def printing(*lines, status=0):
-        def ran(command, where, given):
+    def printing(*lines: str, status: int = 0) -> Runner:
+        def ran(command: str, where: str, given: str) -> tuple[int, str, str]:
             runs.append((command, where, given))
             return status, "".join(f"{line}\n" for line in lines), "planted stderr"
         return ran
 
-    def answered(configuration, ran, items=backlog_items, commit=None, choose=None, **kw):
+    def answered(configuration: config.Config, ran: Runner,
+                 items: list[config.Block] | None = backlog_items, commit: str | None = None,
+                 choose: list[str] | None = None, failing: bool = False,
+                 at_limit: bool = False) -> config.Block:
         resolved = configuration.deploy_batch("a-target", choose, commit)
-        subject = tracker(configuration, items, **kw)
-        return answer(subject, resolved, backlog(subject, resolved["excludes"]), ran)
+        subject = tracker(configuration, items, failing=failing, at_limit=at_limit)
+        return answer(subject, resolved,
+                      backlog(subject, config.as_block(resolved["excludes"])), ran)
 
-    def stopped(call) -> bool:
+    def rows(got: config.Block) -> list[config.Block]:
+        """The rows of an answer, one per purpose."""
+        return config.as_blocks(got["purposes"])
+
+    def stopped(call: Callable[[], object]) -> bool:
         try:
             call()
         except Stop:
@@ -290,7 +341,7 @@ def self_test() -> int:
     print("What the command is handed:")
     runs.clear()
     got = answered(reader(), printing("3", "#5", "9"))
-    advance = got["purposes"][0]
+    advance = rows(got)[0]
     check("the bound is this module's own", asked[-1] == LIMIT, asked)
     check("an advance hands the items in the role immediately before the one it advances to",
           advance["handed_roles"] == [landed] and advance["handed"] == ["3", "4"], advance)
@@ -308,18 +359,19 @@ def self_test() -> int:
     check("an identifier it returned and was not handed is named",
           advance["not_handed"] == ["#5", "9"], advance)
     check("a returned identifier is matched whether or not it carries a `#`",
-          answered(reader(), printing("#3"))["purposes"][0]["carried"] == ["#3"])
+          rows(answered(reader(), printing("#3")))[0]["carried"] == ["#3"])
     got = answered(reader(), printing("6"))
     check("a returned item the port could not place is named as unplaced",
-          [one["item"] for one in got["purposes"][0]["unplaced_returned"]] == ["6"], got)
+          [one["item"] for one in config.as_blocks(rows(got)[0]["unplaced_returned"])] == ["6"],
+          got)
 
     print("The precondition:")
     runs.clear()
     got = answered(reader(requires_role=landed), printing("1", "3"))
-    purposes = {row["purpose"]: row for row in got["purposes"]}
+    purposes = {config.as_text(row["purpose"]): row for row in rows(got)}
     check("a bar over no grouping runs the command a second time, for the precondition",
           list(purposes) == ["advance", "precondition"], got)
-    bar = purposes.get("precondition", {})
+    bar: config.Block = purposes.get("precondition", {})
     check("it hands every item short of the bar, never only the ones the advance draws from",
           bar.get("handed_roles") == [first, early] and bar.get("handed") == ["1", "2"], bar)
     check("and what it returns of those is what holds the target",
@@ -328,15 +380,15 @@ def self_test() -> int:
           [one[0] for one in runs] == ["a-batch advance", "a-batch precondition"], runs)
 
     print("What the target leaves out:")
-    tracking = {**item(4, landed), "labels": [{"name": "release"}]}
+    tracking: config.Block = {**item(4, landed), "labels": [{"name": "release"}]}
     # ⚠️ The shipped example carries its type as a `type:` label (§ 4.1), so that is
     # where the excluded type is read.
-    chore = {**item(2, early), "labels": ["type:task"]}
+    chore: config.Block = {**item(2, early), "labels": ["type:task"]}
     leaving = reader(requires_role=landed, excludes={"labels": ["release"], "types": ["task"]})
     runs.clear()
     got = answered(leaving, printing("1", "3"),
                    items=[item(1, first), chore, item(3, landed), tracking, item(5, last)])
-    purposes = {row["purpose"]: row for row in got["purposes"]}
+    purposes = {config.as_text(row["purpose"]): row for row in rows(got)}
     check("an item carrying an excluded label is not handed for the advance",
           purposes["advance"].get("handed") == ["3"], purposes["advance"])
     check("and one of an excluded type is not handed for the precondition",
@@ -348,7 +400,7 @@ def self_test() -> int:
           ], got["excluded"])
     got = answered(reader(), printing("3"))
     check("a target stating no `excludes` hands what it always did and leaves nothing out",
-          got["purposes"][0]["handed"] == ["3", "4"] and got["excluded"] == [], got)
+          rows(got)[0]["handed"] == ["3", "4"] and got["excluded"] == [], got)
 
     print("The run's own inputs:")
     runs.clear()
@@ -368,31 +420,33 @@ def self_test() -> int:
 
     print("What the backlog read cannot answer:")
     got = answered(reader(), printing("3", "9"), items=None)
-    row = got["purposes"][0]
+    row = rows(got)[0]
     check("a tracker with no search hands nothing and carries what the command returned",
           row["carried"] == ["3", "9"] and row["not_returned"] is None
-          and got["backlog"].startswith("unread"), got)
+          and config.as_text(got["backlog"]).startswith("unread"), got)
     check("a search that failed is a stop",
           stopped(lambda: answered(reader(), printing(), failing=True)))
     got = answered(reader(), printing(), at_limit=True)
     check("a backlog read at its bound says the handed set may be short",
-          "may be short" in got["backlog"], got)
+          "may be short" in config.as_text(got["backlog"]), got)
     check("a command that failed is a stop, never an empty batch",
           stopped(lambda: answered(reader(), printing("3", status=1))))
 
     print("A real command:")
     got = answered(reader(batch="cat"), _ran)
     check("a command echoing its input carries exactly the handed set",
-          got["purposes"][0]["carried"] == ["3", "4"]
-          and got["purposes"][0]["not_returned"] == [], got)
+          rows(got)[0]["carried"] == ["3", "4"]
+          and rows(got)[0]["not_returned"] == [], got)
 
     print("The command line:")
     printed = io.StringIO()
     args = argparse.Namespace(target="a-target", choose=None, commit=None, skills_root=".")
     with redirect_stdout(printed):
         status = run(args, tracker(reader(), backlog_items), reader(), printing("3"))
+    shown: object = json.loads(printed.getvalue())
     check("an answer exits zero and prints the match",
-          status == ANSWERED and json.loads(printed.getvalue())["purposes"][0]["carried"] == ["3"],
+          status == ANSWERED
+          and rows(config.as_block(config.as_value(shown)))[0]["carried"] == ["3"],
           printed.getvalue())
     unbatched = reader(advances="none", batch=None)
     with redirect_stdout(io.StringIO()):

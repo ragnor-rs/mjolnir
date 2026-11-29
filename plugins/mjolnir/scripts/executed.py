@@ -115,6 +115,12 @@ def _count(digits: str, what: str) -> int:
         ) from exc
 
 
+def _wanted(found: re.Match[str]) -> str:
+    """What a matched skip line says its cases wanted, blank where it says nothing."""
+    wanted: str | None = found.group("wanted")
+    return (wanted or "").strip()
+
+
 def report(text: str) -> tuple[int, list[tuple[int, str]]]:
     """What a run executed, and what it skipped, in the form § 16 states.
 
@@ -148,7 +154,7 @@ def report(text: str) -> tuple[int, list[tuple[int, str]]]:
             skips.append(
                 (
                     _count(found.group("count"), "a skip line of the report"),
-                    (found.group("wanted") or "").strip(),
+                    _wanted(found),
                 )
             )
             continue
@@ -179,7 +185,7 @@ class Subject:
 
     def __init__(
         self,
-        facet: dict,
+        facet: reader.Block,
         declared: int,
         executed: int,
         skips: list[tuple[int, str]] | None = None,
@@ -201,12 +207,15 @@ class Subject:
         )
 
     @property
-    def floor(self):
-        return self.facet.get("min")
+    def floor(self) -> int | None:
+        # The reader holds `min` to an integer or nothing, so any other value is
+        # one no validated configuration carries.
+        value = self.facet.get("min")
+        return value if isinstance(value, int) else None
 
     @property
     def requires(self) -> list[str]:
-        return list(self.facet.get("requires") or [])
+        return reader.as_texts(self.facet.get("requires") or [])
 
     @property
     def skipped(self) -> int:
@@ -280,9 +289,9 @@ def read_command(command: str, root: str, what: str) -> str:
     return done.stdout
 
 
-def read_subject(root: str, facet: dict) -> Subject:
-    declared = declaration(read_command(facet["declares"], root, "declaration"))
-    executed, skips = report(read_command(facet["reports"], root, "report"))
+def read_subject(root: str, facet: reader.Block) -> Subject:
+    declared = declaration(read_command(reader.as_text(facet["declares"]), root, "declaration"))
+    executed, skips = report(read_command(reader.as_text(facet["reports"]), root, "report"))
     return Subject(
         facet=facet, declared=declared, executed=executed, skips=skips, where=root
     )
@@ -350,7 +359,7 @@ CHECKS = [
 
 
 def reported(subject: Subject) -> list[str]:
-    out = []
+    out: list[str] = []
     # ⛔ Which tree answered, and with which commands, first.
     # [§ 10](../config/schema.md#which-tree-a-verdict-belongs-to) requires a run
     # to state the tree its verdict belongs to, and this is the first carrier
@@ -436,7 +445,7 @@ def _a_subject() -> Subject:
     red below prove nothing, and one carrying no floor would make the rule's own
     plant pass for the wrong reason.
     """
-    facet = {
+    facet: reader.Block = {
         "carrier": "command",
         "declares": "a-command-printing-a-count",
         "reports": "a-command-printing-a-run",
@@ -609,7 +618,7 @@ UNREADABLE_REPORTS = [
 # --- the suite --------------------------------------------------------------
 
 
-def _two_commands(where: str) -> tuple[str, dict]:
+def _two_commands(where: str) -> tuple[str, reader.Block]:
     """A directory holding a declaration and a report, as real commands.
 
     ⚠️ The half the in-memory plants cannot reach: a configured command is a
@@ -639,7 +648,7 @@ def _two_commands(where: str) -> tuple[str, dict]:
         handle.write("#!/bin/sh\necho 'executed 3'\necho 'skipped 1 a reader nothing has'\n")
     for name in ("declare", "report"):
         os.chmod(os.path.join(root, name), 0o755)
-    facet = {
+    facet: reader.Block = {
         "carrier": "command",
         "declares": "./declare",
         "reports": "./report | cat",
@@ -742,8 +751,8 @@ def self_test() -> int:
             print(f"  refused                a declaration of {label}")
     for label, text in UNREADABLE_REPORTS:
         try:
-            got = report(text)
-            check(f"a report with {label} is refused", False, f"read {got!r}")
+            got_report = report(text)
+            check(f"a report with {label} is refused", False, f"read {got_report!r}")
         except Unreadable:
             print(f"  refused                a report with {label}")
 
@@ -824,6 +833,13 @@ def self_test() -> int:
 # --- entry point ------------------------------------------------------------
 
 
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    skills_root: str
+    self_test: bool
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="Hold a tier's run to the count the tree declares.",
@@ -839,7 +855,7 @@ def main(argv: list[str]) -> int:
         help="assert each check reddens on its planted violations, stays green on each "
         "planted exemption, and reads real commands, then stop",
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
 
     if args.self_test:
         print(
@@ -855,7 +871,7 @@ def main(argv: list[str]) -> int:
         print(str(error), file=sys.stderr)
         return 1
 
-    facet = config.get(FACET) or {}
+    facet = reader.as_block(config.get(FACET) or {})
     if facet.get("carrier") != "command":
         # ⛔ Not a verdict, and ⛔ not a count of zero. A project with no tier
         # whose dependency a run stands up has no subject here, and § 16 states

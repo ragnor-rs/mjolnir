@@ -37,6 +37,7 @@ import os
 import re
 import subprocess
 import sys
+from typing import Callable, Optional, Union
 
 # --- the grammar of a line that cannot be broken ---------------------------
 #
@@ -65,7 +66,7 @@ def collapse(line: str) -> str:
 
 def overruns(text: str, width: int) -> list[tuple[int, int, str]]:
     """(line number, length, line) for every line the rule holds and finds long."""
-    found = []
+    found: list[tuple[int, int, str]] = []
     lines = text.splitlines()
     # Frontmatter is the file's own metadata and its fields are single-line by
     # the harness's grammar: a skill's `description` is one line however long.
@@ -118,8 +119,8 @@ class Tree:
 
     def __init__(self, root: str):
         self.root = root
-        self.width = self._width()
-        self.text = {path: self._read(path) for path in self._tracked()}
+        self.width: Optional[int] = self._width()
+        self.text: dict[str, Union[str, Exception]] = {path: self._read(path) for path in self._tracked()}
 
     def _tracked(self) -> list[str]:
         out = subprocess.run(
@@ -128,7 +129,7 @@ class Tree:
         )
         return sorted(p for p in out.stdout.split("\n") if p)
 
-    def _read(self, relative: str):
+    def _read(self, relative: str) -> Union[str, Exception]:
         """The file's text, or the reason it could not be read.
 
         ⛔ A tracked file missing from the working tree, or one that is not
@@ -142,7 +143,7 @@ class Tree:
         except (OSError, UnicodeDecodeError) as exc:
             return exc
 
-    def _width(self):
+    def _width(self) -> Optional[int]:
         """The width this project states, through the one reader (§ 8)."""
         sys.path.insert(0, os.path.join(self.root, "plugins", "mjolnir", "scripts"))
         try:
@@ -150,9 +151,10 @@ class Tree:
         except ImportError:
             return None
         try:
-            return reader.load(self.root).get(WIDTH_KEY)
+            width = reader.load(self.root).get(WIDTH_KEY)
         except Exception:  # the reader names the key it refused; this check only needs the width
             return None
+        return width if isinstance(width, int) else None
 
     def copy(self) -> "Tree":
         clone = Tree.__new__(Tree)
@@ -176,7 +178,7 @@ def check_prose_fits_the_configured_width(tree: Tree) -> list[str]:
             "no tracked markdown was found, so this check holds nothing. The file list "
             "comes from `git ls-files`, so a document is held only once it is indexed."
         ]
-    problems = []
+    problems: list[str] = []
     for path in sorted(tree.text):
         text = tree.text[path]
         if isinstance(text, Exception):
@@ -194,7 +196,7 @@ def check_prose_fits_the_configured_width(tree: Tree) -> list[str]:
     return problems
 
 
-CHECKS = [("prose fits the configured width", check_prose_fits_the_configured_width)]
+CHECKS: list[tuple[str, Callable[[Tree], list[str]]]] = [("prose fits the configured width", check_prose_fits_the_configured_width)]
 
 
 # --- the planted violations -------------------------------------------------
@@ -213,10 +215,12 @@ def _a_document(tree: Tree) -> str:
     return "planted.md"
 
 
-def _plant(line: str):
+def _plant(line: str) -> Callable[[Tree], Tree]:
     def apply(tree: Tree) -> Tree:
         path = _a_document(tree)
-        tree.text[path] = tree.text[path] + f"\n{line}\n"
+        text = tree.text[path]
+        assert isinstance(text, str)  # _a_document names a readable file
+        tree.text[path] = text + f"\n{line}\n"
         return tree
 
     return apply
@@ -258,7 +262,7 @@ def _plant_unclosed_frontmatter(tree: Tree) -> Tree:
     return tree
 
 
-VIOLATIONS = [
+VIOLATIONS: list[tuple[str, str, Callable[[Tree], Tree]]] = [
     ("prose fits the configured width", "an overlong paragraph", _plant_overlong_prose),
     ("prose fits the configured width", "an overlong continuation line",
      _plant_overlong_indented_prose),
@@ -314,7 +318,7 @@ def _plant_long_frontmatter(tree: Tree) -> Tree:
     return tree
 
 
-EXEMPTIONS = [
+EXEMPTIONS: list[tuple[str, Callable[[Tree], Tree]]] = [
     ("a table row, which has no legal break", _plant_long_table_row),
     ("a fenced code line", _plant_long_fenced_line),
     ("an indented code line", _plant_long_indented_code),

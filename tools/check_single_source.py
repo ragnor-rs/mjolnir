@@ -37,10 +37,10 @@ from __future__ import annotations
 import fnmatch
 import glob
 import os
-import functools
 import re
 import sys
 import textwrap
+from typing import Callable, Iterator, Optional, Sequence, TypeVar, Union
 
 # --- what plays which role -------------------------------------------------
 #
@@ -193,7 +193,25 @@ FENCE_DELIMITER = re.compile(r"^[ \t]*(?P<delim>`{3,}|~{3,})(?P<info>[^\n]*)$")
 # per citation. ⚠️ Cached because it was measured: uncached, one gate's run walked
 # the same documents often enough to take ten times as long as the scan itself
 # costs, which reads as a slow machine rather than as a reading repeated.
-_cache = functools.lru_cache(maxsize=None)
+_Read = TypeVar("_Read")
+
+
+def _named(match: re.Match[str], group: Union[str, int]) -> str:
+    """The text a group the pattern always fills matched."""
+    found: str = match.group(group)
+    return found
+
+
+def _cache(reader: Callable[[str], _Read]) -> Callable[[str], _Read]:
+    """`reader`, remembering its answer for each text it has been asked about."""
+    memo: dict[str, _Read] = {}
+
+    def cached(text: str) -> _Read:
+        if text not in memo:
+            memo[text] = reader(text)
+        return memo[text]
+
+    return cached
 
 
 @_cache
@@ -222,7 +240,8 @@ def fences(text: str) -> tuple[tuple[int, int | None], ...]:
         match = FENCE_DELIMITER.match(line)
         if not match:
             continue
-        delim, info = match.group("delim"), match.group("info")
+        delim: str = match.group("delim")
+        info: str = match.group("info")
         if opened is None:
             # ⚠️ A backtick fence's info string may not carry a backtick, which
             # is what makes ```` ```` ```` an opener and not an info string.
@@ -271,11 +290,13 @@ def outline(text: str) -> tuple[tuple[int, int, str, str], ...]:
         match = re.match(r"^(#{1,6})\s+(.*)", line)
         if not match:
             continue
-        title = match.group(2).strip()
+        title_text: str = match.group(2)
+        hashes: str = match.group(1)
+        title = title_text.strip()
         base = anchor(title)
         nth = seen.get(base, 0)
         seen[base] = nth + 1
-        out.append((index, len(match.group(1)), title, base if nth == 0 else f"{base}-{nth}"))
+        out.append((index, len(hashes), title, base if nth == 0 else f"{base}-{nth}"))
     return tuple(out)
 
 
@@ -380,7 +401,8 @@ def shown_lines(text: str) -> frozenset[int]:
 
 def split_row(line: str) -> list[str]:
     """Split a table row on its unescaped pipes."""
-    return [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+    cells: list[str] = re.split(r"(?<!\\)\|", line.strip().strip("|"))
+    return [cell.strip() for cell in cells]
 
 
 class Tree:
@@ -422,7 +444,7 @@ class Tree:
 
     # --- what the surface itself says ------------------------------------
 
-    def headings(self, level: int | None = None) -> list[tuple[int, str, str]]:
+    def headings(self, level: int | None = None) -> Sequence[tuple[int, str, str]]:
         found = headings(self.text[SURFACE])
         return found if level is None else [h for h in found if h[0] == level]
 
@@ -470,7 +492,7 @@ class Tree:
                 out[slug] = current
         return out
 
-    def outline(self) -> list[tuple[int, int, str, str]]:
+    def outline(self) -> Sequence[tuple[int, int, str, str]]:
         return outline(self.text[SURFACE])
 
     def section_shape(self) -> dict[str, tuple[str, list[str]]]:
@@ -500,11 +522,12 @@ class Tree:
 
     def declared_keys(self) -> set[str]:
         keys = set()
-        for block in re.findall(r"```yaml\n(.*?)```", self.text[SURFACE], re.S):
+        blocks: list[str] = re.findall(r"```yaml\n(.*?)```", self.text[SURFACE], re.S)
+        for block in blocks:
             for line in block.splitlines():
                 match = re.match(r"^([a-z_][a-z0-9_]*):", line)
                 if match:
-                    keys.add(match.group(1))
+                    keys.add(_named(match, 1))
         return keys
 
     def citations(self) -> list[tuple[str, str, str]]:
@@ -531,7 +554,7 @@ class Tree:
                 out.append((path, target, match.group("anchor")))
         return out
 
-    def _document_citations(self):
+    def _document_citations(self) -> Iterator[tuple[str, str, str, re.Match[str]]]:
         """(citing document, target, anchor, the match) for every one it holds.
 
         ⛔ The match is carried so a plant mutates the citation this reader
@@ -849,7 +872,8 @@ def check_binding_statements_cite_the_surface(tree: Tree) -> list[str]:
         # this very check. ⚠️ Read by line, because a statement is a line.
         shown = shown_lines(text)
         offset = 0
-        for block in re.split(r"(\n\s*\n)", text):
+        blocks: list[str] = re.split(r"(\n\s*\n)", text)
+        for block in blocks:
             at = text.count("\n", 0, offset)
             offset += len(block)
             if block.strip() == "" and "\n" in block:
@@ -869,7 +893,7 @@ def check_binding_statements_cite_the_surface(tree: Tree) -> list[str]:
                 continue
             cited = [
                 os.path.normpath(
-                    os.path.join(os.path.dirname(path), m.group("path"))
+                    os.path.join(os.path.dirname(path), _named(m, "path"))
                 ).replace(os.sep, "/")
                 for m in CITATION.finditer(block)
             ]
@@ -890,7 +914,8 @@ def check_configurations_match_the_surface(tree: Tree) -> list[str]:
     if not declared:
         problems.append(f"{SURFACE}: declares no top-level key, so this check holds nothing.")
     for path in tree.configs:
-        present = set(re.findall(r"^([a-z_][a-z0-9_]*):", tree.text[path], re.M))
+        top_keys: list[str] = re.findall(r"^([a-z_][a-z0-9_]*):", tree.text[path], re.M)
+        present = set(top_keys)
         for key in sorted(present - declared):
             problems.append(
                 f"{path}: carries top-level key `{key}`, which the surface does not declare."
@@ -940,9 +965,15 @@ def coarse_citations(tree: Tree) -> list[tuple[str, list[str], list[tuple[str, i
         if subs and own:
             by_anchor.setdefault(cited, {})
             by_anchor[cited][path] = by_anchor[cited].get(path, 0) + 1
+    def by_count(entry: tuple[str, int]) -> tuple[int, str]:
+        return -entry[1], entry[0]
+
+    def by_total(entry: tuple[str, dict[str, int]]) -> tuple[int, str]:
+        return -sum(entry[1].values()), entry[0]
+
     return [
-        (cited, shape[cited][1], sorted(docs.items(), key=lambda d: (-d[1], d[0])))
-        for cited, docs in sorted(by_anchor.items(), key=lambda a: (-sum(a[1].values()), a[0]))
+        (cited, shape[cited][1], sorted(docs.items(), key=by_count))
+        for cited, docs in sorted(by_anchor.items(), key=by_total)
     ]
 
 
@@ -1062,7 +1093,7 @@ def check_the_footprint_covers_what_is_walked(tree: Tree) -> list[str]:
     nothing, which is check 0's argument one column over — and the same reason
     a glob matching no file is a problem here rather than a quiet pass.
     """
-    measured = {path for path, *_ in footprint(tree)}
+    measured = {row[0] for row in footprint(tree)}
     problems = [
         f"{path}: is read by the checks and carries no footprint, so what it costs a reader "
         "is reported by nothing."
@@ -1110,8 +1141,10 @@ def check_the_front_page_names_every_carrier(tree: Tree) -> list[str]:
     for index, line in enumerate(text.splitlines()):
         if index in fenced:
             continue
-        commands.update(FRONT_PAGE_COMMAND.findall(line))
-        inventory.update(FRONT_PAGE_INVENTORY.findall(line))
+        named_commands: list[str] = FRONT_PAGE_COMMAND.findall(line)
+        listed: list[str] = FRONT_PAGE_INVENTORY.findall(line)
+        commands.update(named_commands)
+        inventory.update(listed)
     problems = [
         f"{READER}: `{name}` ships and the page names no `/mjolnir:{name}`, so a role an "
         "adopter can type is one the page does not offer."
@@ -1218,7 +1251,7 @@ CHECKS = [
 # check by the wrong route proves nothing about the branch it was written for.
 
 
-def _plant(path: str, mutate):
+def _plant(path: str, mutate: Callable[[str], str]) -> Callable[[Tree], Tree]:
     def apply(tree: Tree) -> Tree:
         tree.text[path] = mutate(tree.text[path])
         return tree
@@ -1258,15 +1291,20 @@ def _plant_a_rule_that_classifies_nothing(tree: Tree) -> Tree:
 
 
 def _plant_broken_anchor(tree: Tree) -> Tree:
+    def broken(m: re.Match[str]) -> str:
+        return f"]({_named(m, 'path')}#planted-anchor-that-does-not-exist)"
+
     tree.text[READER] = CITATION.sub(
-        lambda m: f"]({m.group('path')}#planted-anchor-that-does-not-exist)",
+        broken,
         tree.text[READER],
         count=1,
     )
     return tree
 
 
-def _break_the_citation(tree: Tree, wanted) -> Tree:
+def _break_the_citation(
+    tree: Tree, wanted: Callable[[str, str, str, re.Match[str]], object]
+) -> Tree:
     """Point the first citation `wanted` accepts at a heading nothing has.
 
     ⛔ By the match's own span, and ⛔ **refusing rather than passing where the
@@ -1573,8 +1611,11 @@ def _plant_a_line_range_into_the_surface(tree: Tree) -> Tree:
 
 
 def _plant_broken_path(tree: Tree) -> Tree:
+    def broken(m: re.Match[str]) -> str:
+        return f"](planted/elsewhere/{SURFACE_NAME}#{_named(m, 'anchor')})"
+
     tree.text[READER] = CITATION.sub(
-        lambda m: f"](planted/elsewhere/{SURFACE_NAME}#{m.group('anchor')})",
+        broken,
         tree.text[READER],
         count=1,
     )
@@ -1702,7 +1743,7 @@ def _outcome_cell(row: str) -> tuple[int, int] | None:
     return bars[-2] + 1, bars[-1]
 
 
-def _plant_in_an_outcome_cell(tree: Tree, mutate) -> bool:
+def _plant_in_an_outcome_cell(tree: Tree, mutate: Callable[[str], Optional[str]]) -> bool:
     """Apply `mutate` to the first outcome cell it changes. True where one did.
 
     A callback returning the cell unchanged, or None, means the cell is not the
@@ -1792,7 +1833,7 @@ def _plant_outcome_number_against_wrong_anchor(tree: Tree) -> Tree:
 
     def mutate(cell: str) -> str | None:
         match = next(
-            (m for m in OUTCOME_IN_SURFACE.finditer(cell) if m.group("section").isdigit()),
+            (m for m in OUTCOME_IN_SURFACE.finditer(cell) if _named(m, "section").isdigit()),
             None,
         )
         if match is None:
@@ -1836,7 +1877,8 @@ def _plant_outcome_named_section_against_wrong_anchor(tree: Tree) -> Tree:
 
     def mutate(cell: str) -> str | None:
         match = next(
-            (m for m in OUTCOME_IN_SURFACE.finditer(cell) if not m.group("section").isdigit()),
+            (m for m in OUTCOME_IN_SURFACE.finditer(cell)
+             if not _named(m, "section").isdigit()),
             None,
         )
         if match is None:
@@ -1985,7 +2027,9 @@ def _plant_a_command_shown_inside_a_fence(tree: Tree) -> Tree:
     return tree
 
 
-def _renumber_a_ruling(tree: Tree, which: int, to) -> Tree:
+def _renumber_a_ruling(
+    tree: Tree, which: int, to: Callable[[list[tuple[int, str]]], Union[str, int]]
+) -> Tree:
     """Rewrite the ordinal cell of the rulings table's row `which` (0-based, negative
     from the end) to `to(rows)`, the rows read through the check's own reader.
 
@@ -2136,7 +2180,7 @@ EXEMPTIONS = [
 ]
 
 
-def _tree_state(tree: Tree) -> tuple:
+def _tree_state(tree: Tree) -> tuple[dict[str, str], list[str], list[str], list[str]]:
     """Everything a plant can mutate, so *changed nothing* is answerable.
 
     ⛔ Every field and not the documents alone: a plant that appends to the list
@@ -2161,7 +2205,7 @@ def self_test(tree: Tree) -> int:
     # both selected the first citation in reader order, so they mutated the same
     # bytes -- each reddening the check, the pair asserting one widening twice,
     # and the third left held by nothing while the run printed two red lines.
-    mutations: dict[str, list[tuple[str, dict[str, str]]]] = {}
+    mutations: dict[str, list[tuple[str, dict[str, str | None]]]] = {}
     # ⛔ Each check's answer on the tree as it stands, read once: the red side is
     # held to **differing** from it and never to being non-empty. ⚠️ Measured on
     # the exemption half and missing from this one -- once a check is red for any
@@ -2264,7 +2308,10 @@ def main(argv: list[str]) -> int:
         print(f"  {'FAIL' if found else 'ok  '}  {name}")
 
     print("\nWhat each file costs whoever opens it — lines, characters, ⛔/⚠️ markers:")
-    for path, lines, chars, marks in sorted(footprint(tree), key=lambda row: -row[2]):
+    def by_characters(row: tuple[str, int, int, int]) -> int:
+        return -row[2]
+
+    for path, lines, chars, marks in sorted(footprint(tree), key=by_characters):
         print(f"  {lines:6}  {chars:7}  {marks:4}   {path}")
 
     coarse = coarse_citations(tree)

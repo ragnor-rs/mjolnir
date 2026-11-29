@@ -47,6 +47,7 @@ Usage:
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
@@ -54,6 +55,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from typing import Callable, Mapping, Optional, TypedDict
 
 # The toolkit's own body-section grammar, imported rather than re-implemented.
 # ⚠️ The path is derived from this file's own location, so a run from a
@@ -68,6 +70,7 @@ if _PLUGIN_SCRIPTS not in sys.path:
     sys.path.insert(0, _PLUGIN_SCRIPTS)
 
 import check_body_sections as body_sections  # noqa: E402
+from config import Block, Value, as_block, as_blocks, as_text, as_value  # noqa: E402
 
 # --- the grammar -----------------------------------------------------------
 #
@@ -166,13 +169,28 @@ class Unreadable(Exception):
     """The change could not be read at all, which is not a verdict about it."""
 
 
+class Thread(TypedDict):
+    """One review thread on the change, as the checks read it."""
+
+    resolved: bool
+    outdated: bool
+    path: str
+    line: Optional[int]
+    first: str
+
+
+def _optional_text(value: Value) -> str | None:
+    """`value` where it is a string, else None."""
+    return value if isinstance(value, str) else None
+
+
 # --- the change ------------------------------------------------------------
 
 
 class Change:
     """One pull request, in memory, so a violation can be planted into it."""
 
-    def __init__(self, number: int | None, body: str | None, threads: list[dict],
+    def __init__(self, number: int | None, body: str | None, threads: list[Thread],
                  added: list[tuple[str, str]], unread: list[str] | None = None):
         self.number = number
         self.body = body
@@ -186,7 +204,7 @@ class Change:
         return Change(
             self.number,
             self.body,
-            [dict(thread) for thread in self.threads],
+            [thread.copy() for thread in self.threads],
             list(self.added),
             list(self.unread),
         )
@@ -228,7 +246,7 @@ def _token() -> str:
     return out.stdout.strip()
 
 
-def _request(url: str, token: str, payload: dict | None = None) -> tuple[dict | list, dict]:
+def _request(url: str, token: str, payload: Block | None = None) -> tuple[Value, dict[str, str]]:
     data = json.dumps(payload).encode() if payload is not None else None
     request = urllib.request.Request(
         url,
@@ -241,8 +259,13 @@ def _request(url: str, token: str, payload: dict | None = None) -> tuple[dict | 
         },
     )
     try:
-        with urllib.request.urlopen(request) as response:
-            return json.loads(response.read().decode()), dict(response.headers)
+        opened: object = urllib.request.urlopen(request)
+        if not isinstance(opened, http.client.HTTPResponse):
+            raise Unreadable(f"{url}: the host answered with no HTTP response.")
+        with opened as response:
+            loaded: object = json.loads(response.read().decode())
+            headers = {key: value for key, value in response.headers.items()}
+            return as_value(loaded), headers
     except urllib.error.HTTPError as exc:
         raise Unreadable(f"{url}: the host answered {exc.code} {exc.reason}.") from exc
     except urllib.error.URLError as exc:
@@ -260,13 +283,14 @@ def _where() -> tuple[str, str, int]:
     event = os.environ.get("GITHUB_EVENT_PATH")
     if event and os.path.exists(event):
         with open(event, encoding="utf-8") as handle:
-            payload = json.load(handle)
-        pull = payload.get("pull_request") or {}
-        repository = payload.get("repository") or {}
+            loaded: object = json.load(handle)
+        payload = as_block(as_value(loaded))
+        pull = as_block(payload.get("pull_request"))
+        repository = as_block(payload.get("repository"))
         number = pull.get("number")
-        owner = (repository.get("owner") or {}).get("login")
-        name = repository.get("name")
-        if not (number and owner and name):
+        owner = as_text(as_block(repository.get("owner")).get("login"))
+        name = as_text(repository.get("name"))
+        if not (isinstance(number, (int, str)) and number and owner and name):
             raise Unreadable(
                 "the event payload names no pull request. This gate runs on pull requests, "
                 "and a run that cannot name one has no answer about it."
@@ -281,7 +305,7 @@ def _where() -> tuple[str, str, int]:
         raise Unreadable(f"the configuration reader could not be imported: {exc}") from exc
     try:
         configuration = reader.load(root)
-        slug = configuration.get("host.repo")
+        slug = as_text(configuration.get("host.repo"))
         code_root = configuration.code_root
     except Exception as exc:  # the reader names the key it refused
         raise Unreadable(f"the configuration could not be read: {exc}") from exc
@@ -321,7 +345,7 @@ def _where() -> tuple[str, str, int]:
 
 def _threads(
     owner: str, name: str, number: int, token: str
-) -> tuple[str | None, list[dict], tuple[str | None, str | None]]:
+) -> tuple[str | None, list[Thread], tuple[str | None, str | None]]:
     """Body, every thread, and the two commits the change spans.
 
     ⚠️ A first page is a ceiling. A review that ran long is exactly the change
@@ -333,35 +357,39 @@ def _threads(
     compared, asked of git instead.
     """
     body: str | None = None
-    threads: list[dict] = []
+    threads: list[Thread] = []
     span: tuple[str | None, str | None] = (None, None)
-    after = None
+    after: str | None = None
     while True:
-        payload = {
+        payload: Block = {
             "query": THREADS_QUERY,
             "variables": {"owner": owner, "name": name, "number": number, "after": after},
         }
-        answer, _ = _request(f"{API}/graphql", token, payload)
+        answered, _ = _request(f"{API}/graphql", token, payload)
+        answer = as_block(answered)
         if answer.get("errors"):
             raise Unreadable(f"the host refused the query: {answer['errors']}")
-        pull = (((answer.get("data") or {}).get("repository") or {}).get("pullRequest"))
-        if pull is None:
+        found = as_block(as_block(answer.get("data")).get("repository")).get("pullRequest")
+        if found is None:
             raise Unreadable(f"pull request {number} was not found.")
-        body = pull.get("body")
-        span = (pull.get("baseRefOid"), pull.get("headRefOid"))
-        page = pull["reviewThreads"]
-        for node in page["nodes"]:
-            comments = (node.get("comments") or {}).get("nodes") or [{}]
+        pull = as_block(found)
+        body = _optional_text(pull.get("body"))
+        span = (_optional_text(pull.get("baseRefOid")), _optional_text(pull.get("headRefOid")))
+        page = as_block(pull["reviewThreads"])
+        for node in as_blocks(page["nodes"]):
+            comments = as_blocks(as_block(node.get("comments")).get("nodes")) or [{}]
+            line = node.get("line")
             threads.append({
                 "resolved": bool(node.get("isResolved")),
                 "outdated": bool(node.get("isOutdated")),
-                "path": node.get("path") or "the change",
-                "line": node.get("line"),
-                "first": " ".join((comments[0].get("body") or "").split()),
+                "path": as_text(node.get("path")) or "the change",
+                "line": line if isinstance(line, int) else None,
+                "first": " ".join(as_text(comments[0].get("body")).split()),
             })
-        if not page["pageInfo"]["hasNextPage"]:
+        page_info = as_block(page["pageInfo"])
+        if not page_info["hasNextPage"]:
             return body, threads, span
-        after = page["pageInfo"]["endCursor"]
+        after = _optional_text(page_info["endCursor"])
 
 
 # A bound on the one subprocess this file runs. ⚠️ A diff of one path over two
@@ -374,7 +402,7 @@ GIT_TIMEOUT = 60
 FILE_CEILING = 3000
 
 
-def _added_whole(entry: dict) -> list[tuple[str, str]] | None:
+def _added_whole(entry: Mapping[str, Value]) -> list[tuple[str, str]] | None:
     """Every line of an added file, from the checkout, or None if it is not one.
 
     ⛔ `status == "added"` is the whole of the licence. A file the host reports
@@ -385,7 +413,7 @@ def _added_whole(entry: dict) -> list[tuple[str, str]] | None:
     """
     if entry.get("status") != "added":
         return None
-    path = entry.get("filename")
+    path = as_text(entry.get("filename"))
     if not path or not os.path.isfile(path):
         return None
     try:
@@ -430,7 +458,7 @@ def _added_from_git(
     if run.returncode != 0:
         return None
     added = [
-        (path, match.group("text"))
+        (path, _added_text(match))
         for match in (DIFF_ADDED.match(line) for line in run.stdout.splitlines())
         if match
     ]
@@ -439,6 +467,12 @@ def _added_from_git(
     # producing nothing at all because it could not reach those commits, which
     # the return code above is how this tells apart.
     return added
+
+
+def _added_text(match: re.Match[str]) -> str:
+    """The added line a diff's `+` line carries."""
+    text: str = match.group("text")
+    return text
 
 
 def _added(owner: str, name: str, number: int, token: str,
@@ -466,11 +500,20 @@ def _added(owner: str, name: str, number: int, token: str,
     unread: list[str] = []
     page = 1
     while True:
-        files, _ = _request(
+        listed, _ = _request(
             f"{API}/repos/{owner}/{name}/pulls/{number}/files?per_page={PAGE}&page={page}", token
         )
+        if not isinstance(listed, list) or not all(isinstance(entry, dict) for entry in listed):
+            # ⛔ A page that is not a list of files is no answer about the change's
+            # lines: read as empty, it would end the walk and pass the gate.
+            raise Unreadable(
+                f"the host listed the change's files as something other than a list of files "
+                f"(page {page})."
+            )
+        files = as_blocks(listed)
         for entry in files:
             patch = entry.get("patch")
+            filename = as_text(entry["filename"])
             if patch is None:
                 # ⛔ Two answers before a file is reported unread, in this order:
                 # an added file is read whole from the tree, every line of it
@@ -479,16 +522,16 @@ def _added(owner: str, name: str, number: int, token: str,
                 # neither can answer does the file stay unread.
                 whole = _added_whole(entry)
                 if whole is None:
-                    whole = _added_from_git(entry["filename"], span)
+                    whole = _added_from_git(filename, span)
                 if whole is None:
-                    unread.append(entry["filename"])
+                    unread.append(filename)
                 else:
                     out.extend(whole)
                 continue
-            for line in patch.splitlines():
+            for line in as_text(patch).splitlines():
                 match = DIFF_ADDED.match(line)
                 if match:
-                    out.append((entry["filename"], match.group("text")))
+                    out.append((filename, _added_text(match)))
         if len(files) < PAGE:
             return out, unread
         if page * PAGE >= FILE_CEILING:
@@ -567,7 +610,7 @@ def check_the_body_states_its_open_items(change: Change) -> list[str]:
 
 
 def check_no_thread_is_unresolved(change: Change) -> list[str]:
-    problems = []
+    problems: list[str] = []
     for thread in change.threads:
         if thread["resolved"]:
             continue
@@ -583,7 +626,7 @@ def check_no_unticked_item_in_the_body(change: Change) -> list[str]:
     """Fenced blocks are skipped here too, and for the same reason as above:
     a body illustrating the shape this gate forbids must not be refused for
     illustrating it."""
-    problems = []
+    problems: list[str] = []
     fenced = False
     for line in (change.body or "").splitlines():
         if line.lstrip().startswith("```"):
@@ -593,8 +636,9 @@ def check_no_unticked_item_in_the_body(change: Change) -> list[str]:
             continue
         match = UNTICKED.match(line)
         if match:
+            item: str = match.group("text")
             problems.append(
-                f"the body carries an unticked item: {match.group('text').strip()[:120]}"
+                f"the body carries an unticked item: {item.strip()[:120]}"
             )
     return problems
 
@@ -621,7 +665,7 @@ def check_no_unowned_remedy_added(change: Change) -> list[str]:
     measured is not a measured gap, and a limit stated without one is the honest
     form of the same sentence.
     """
-    problems = []
+    problems: list[str] = []
     for path, line in change.added:
         if path in EXEMPT:
             continue
@@ -671,7 +715,7 @@ EXEMPT = frozenset({
 })
 
 
-CHECKS = [
+CHECKS: list[tuple[str, Callable[[Change], list[str]]]] = [
     ("the change was read", check_the_change_was_read),
     ("the body states its open items", check_the_body_states_its_open_items),
     ("no thread on the change is unresolved", check_no_thread_is_unresolved),
@@ -744,7 +788,7 @@ THE_MEASURED_SHAPE = (
 )
 
 
-def _plant_body(body: str):
+def _plant_body(body: str) -> Callable[[Change], Change]:
     def apply(change: Change) -> Change:
         change.body = body
         return change
@@ -773,7 +817,7 @@ def _plant_unresolved_outdated_thread(change: Change) -> Change:
     return change
 
 
-def _plant_marker(path: str, text: str):
+def _plant_marker(path: str, text: str) -> Callable[[Change], Change]:
     def apply(change: Change) -> Change:
         change.added.append((path, text))
         return change
@@ -786,7 +830,7 @@ def _plant_unread_file(change: Change) -> Change:
     return change
 
 
-VIOLATIONS = [
+VIOLATIONS: list[tuple[str, str, Callable[[Change], Change]]] = [
     ("the change was read", "an empty body", _plant_no_body),
     ("the body states its open items", "the measured shape: open items under another heading",
      _plant_body(THE_MEASURED_SHAPE)),
@@ -901,7 +945,7 @@ def self_test() -> int:
             quiet = {**os.environ, "GIT_AUTHOR_NAME": "s", "GIT_AUTHOR_EMAIL": "s@s",
                      "GIT_COMMITTER_NAME": "s", "GIT_COMMITTER_EMAIL": "s@s"}
 
-            def git(*words):
+            def git(*words: str) -> subprocess.CompletedProcess[str]:
                 return subprocess.run(
                     ["git", *words], capture_output=True, text=True, env=quiet, check=True,
                 )

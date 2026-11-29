@@ -43,6 +43,7 @@ import os
 import re
 import subprocess
 import sys
+from typing import Callable, Iterator, Union
 
 # The surface's own reader, imported rather than re-implemented. What the surface
 # *publishes* is stated in markers this repository already has exactly one parser
@@ -61,6 +62,7 @@ if _PLUGIN_SCRIPTS not in sys.path:
 
 import config as reader  # noqa: E402
 import yaml  # noqa: E402 -- a dependency `reader` already states and refuses without
+from config import Value  # noqa: E402
 
 # --- what plays which role -------------------------------------------------
 
@@ -583,11 +585,46 @@ SHEBANG = re.compile(r"^#!.*$", re.M)
 TRAILING_COMMENT = re.compile(r"(?<!\\)#.*$")
 
 
+def _named(match: re.Match[str], group: Union[str, int]) -> str:
+    """The text a group the pattern always fills matched."""
+    found: str = match.group(group)
+    return found
+
+
+def _found(pattern: re.Pattern[str], text: str) -> list[str]:
+    """Every match of a pattern with at most one group, as `findall` returns them."""
+    found: list[str] = pattern.findall(text)
+    return found
+
+
+WORD_RUN = re.compile(r"[A-Za-z0-9_.-]+")
+
+
+def _joined_parts(word: str) -> list[str]:
+    """The parts a hyphen or an underscore joins into one word."""
+    parts: list[str] = re.split(r"[-_]", word)
+    return parts
+
+
+def _parsed(text: str) -> Value:
+    """A YAML document as the configuration reader's own `Value`."""
+    loaded: object = yaml.safe_load(text)
+    return reader.as_value(loaded)
+
+
+def _dumped(value: Value) -> str:
+    """`value` written back as YAML."""
+    written: str = yaml.safe_dump(value)
+    return written
+
+
 def _tokens(groups: dict[str, str]) -> list[tuple[str, str]]:
     return [(token, label) for label, blob in groups.items() for token in blob.split()]
 
 
-def _leaves(node, keys: tuple[str, ...] = ()):
+def _leaves(
+    node: Value, keys: tuple[str, ...] = ()
+) -> Iterator[tuple[tuple[str, ...], Value]]:
     """Every scalar a parsed document states, with the key path it sits under.
 
     ⛔ A list's members are leaves of their own. A key whose value is a list
@@ -611,7 +648,9 @@ def _leaves(node, keys: tuple[str, ...] = ()):
         yield keys, node
 
 
-def _list_nodes(node, keys: tuple[str, ...] = ()):
+def _list_nodes(
+    node: Value, keys: tuple[str, ...] = ()
+) -> Iterator[tuple[tuple[str, ...], list[str]]]:
     """Each list a document states, with its scalar members -- for the subset test."""
     if isinstance(node, dict):
         for key, value in node.items():
@@ -622,11 +661,11 @@ def _list_nodes(node, keys: tuple[str, ...] = ()):
             yield from _list_nodes(item, keys)
 
 
-def _scalars(value) -> list[str]:
+def _scalars(value: Value) -> list[str]:
     """Each scalar inside a value the surface states, a list's members included."""
     if isinstance(value, dict):
         return [s for item in value.values() for s in _scalars(item)]
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, list):
         return [s for item in value for s in _scalars(item)]
     return [str(value)]
 
@@ -644,10 +683,13 @@ def _inline_list(rest: str) -> list[str] | None:
     if not (value.startswith("[") and value.endswith("]")):
         return None
     try:
-        members = yaml.safe_load(value)
+        members: object = yaml.safe_load(value)
     except yaml.YAMLError:
         return None
-    return [str(m) for m in members] if isinstance(members, list) else None
+    if not isinstance(members, list):
+        return None
+    listed: list[object] = members
+    return [str(m) for m in listed]
 
 
 STACK = _tokens(STACK_TOKENS)
@@ -827,7 +869,7 @@ class Tree:
             # pairs them with the ones after and a real code span stops being
             # read as one.
             flat = re.sub(r"\n\s*", " ", "\n".join(paragraph))
-            regions.extend(CODE_SPAN.findall(self._spans_out(flat, regions)))
+            regions.extend(_found(CODE_SPAN, self._spans_out(flat, regions)))
         return regions
 
     @staticmethod
@@ -857,7 +899,7 @@ class Tree:
             # delimiters do not pair, which is not a span at all.
             if index % 2 and (balanced or index != len(parts) - 1):
                 out.append(part.strip())
-                out += CODE_SPAN.findall(part)
+                out += _found(CODE_SPAN, part)
             else:
                 kept.append(part)
         return " ".join(kept)
@@ -900,12 +942,12 @@ class Tree:
             for paragraph in paragraphs:
                 flat = re.sub(r"\n\s*", " ", "\n".join(paragraph))
                 flat = self._spans_out(flat, out)
-                out += CODE_SPAN.findall(flat)
+                out += _found(CODE_SPAN, flat)
                 out += [g for match in QUOTED_ANY.finditer(flat)
                         for g in match.groups() if g is not None]
             return out
         out = [line.strip() for line in body.splitlines()]
-        out += CODE_SPAN.findall(body)
+        out += _found(CODE_SPAN, body)
         keys = {match.start() for match in JSON_KEY.finditer(body)} if path.endswith(".json") \
             else set()
         for pattern in (QUOTED_ANY, QUOTED_SINGLE):
@@ -923,7 +965,7 @@ class Tree:
 
     def own_slug(self) -> str | None:
         match = CONFIG_SLUG.search(self.text.get(OWN_CONFIG, ""))
-        return match.group("slug") if match else None
+        return _named(match, "slug") if match else None
 
     def tracker_names(self) -> set[str]:
         """The `kind` alternatives of the surface's tracker block, plus each
@@ -940,7 +982,7 @@ class Tree:
                 for match in re.finditer(
                     r"^\s*kind:\s*(?P<alts>[a-z-]+(?:\s*\|\s*[a-z-]+)*)\s*$", block, re.M
                 ):
-                    names.update(a.strip() for a in match.group("alts").split("|"))
+                    names.update(a.strip() for a in _named(match, "alts").split("|"))
         # `none` is the absent case and an ordinary English word; a procedure
         # that may not say "none" could not state an absent case.
         return {n for n in names if n != "none"}
@@ -977,11 +1019,11 @@ class Tree:
             names.update(map(str, facts["enums"].get(path, [])))
         for config_path in self.configs():
             try:
-                data = yaml.safe_load(self.text.get(config_path, "")) or {}
+                data = _parsed(self.text.get(config_path, "")) or {}
             except yaml.YAMLError:
                 continue
             for path in paths:
-                node = data
+                node: Value = data
                 for part in path.split("."):
                     node = node.get(part) if isinstance(node, dict) else None
                 if isinstance(node, str):
@@ -1090,7 +1132,7 @@ class Tree:
         found: dict[str, str] = {}
         for path in self.configs():
             try:
-                document = yaml.safe_load(self.text.get(path, "")) or {}
+                document = _parsed(self.text.get(path, "")) or {}
             except yaml.YAMLError as exc:
                 problems.append(
                     f"{path}: does not parse as a configuration, so every value it states "
@@ -1110,10 +1152,10 @@ class Tree:
                 if members and set(members) <= published_lists.get(keys[-1] if keys else "", set())
             }
             stated = 0
-            for keys, value in _leaves(document):
-                if not isinstance(value, str):
+            for keys, leaf in _leaves(document):
+                if not isinstance(leaf, str):
                     continue
-                value = value.strip()
+                value = leaf.strip()
                 if not value or value == own or value in pool or keys in closed:
                     continue
                 if len(value) < MIN_VALUE_LEN and not value.endswith(":"):
@@ -1143,7 +1185,7 @@ class Tree:
 
 def check_no_other_repository_is_named(tree: Tree) -> list[str]:
     own = tree.own_slug()
-    problems = []
+    problems: list[str] = []
     if not own:
         return [
             f"{OWN_CONFIG}: states no `host.repo`, so this check has no permitted slug to "
@@ -1151,10 +1193,11 @@ def check_no_other_repository_is_named(tree: Tree) -> list[str]:
         ]
     for path in tree.everything():
         body = tree.text[path]
-        found = [(m.group("slug"), "a code-host URL") for m in HOST_URL.finditer(body)]
-        found += [(m.group("slug"), "an install command") for m in MARKETPLACE_SLUG.finditer(body)]
+        found = [(_named(m, "slug"), "a code-host URL") for m in HOST_URL.finditer(body)]
+        found += [(_named(m, "slug"), "an install command")
+                  for m in MARKETPLACE_SLUG.finditer(body)]
         if path in tree.configs():
-            found += [(m.group("slug"), "a `repo:` value") for m in CONFIG_SLUG.finditer(body)]
+            found += [(_named(m, "slug"), "a `repo:` value") for m in CONFIG_SLUG.finditer(body)]
         for slug, form in found:
             if slug == own:
                 continue
@@ -1178,7 +1221,7 @@ def check_no_other_repository_is_named(tree: Tree) -> list[str]:
 
 
 def check_no_home_directory_is_named(tree: Tree) -> list[str]:
-    problems = []
+    problems: list[str] = []
     for path in tree.everything():
         for match in HOME_PATH.finditer(tree.text[path]):
             line = tree.text[path].count("\n", 0, match.start()) + 1
@@ -1191,7 +1234,7 @@ def check_no_home_directory_is_named(tree: Tree) -> list[str]:
 
 
 def check_no_address_is_named(tree: Tree) -> list[str]:
-    problems = []
+    problems: list[str] = []
     for path in tree.everything():
         for match in ADDRESS.finditer(tree.text[path]):
             line = tree.text[path].count("\n", 0, match.start()) + 1
@@ -1212,7 +1255,7 @@ def check_no_machine_is_named(tree: Tree) -> list[str]:
     else -- and the rest is held by where the names live rather than by a
     pattern: a sweep for a hostname is a sweep for every word.
     """
-    problems = []
+    problems: list[str] = []
     for path in tree.everything():
         for match in MACHINE_ADDRESS.finditer(tree.text[path]):
             line = tree.text[path].count("\n", 0, match.start()) + 1
@@ -1225,7 +1268,7 @@ def check_no_machine_is_named(tree: Tree) -> list[str]:
 
 
 def check_no_tracker_identifier_is_named(tree: Tree) -> list[str]:
-    problems = []
+    problems: list[str] = []
     for path in tree.everything():
         for pattern, what in TRACKER_IDS_ANYWHERE:
             for match in pattern.finditer(tree.text[path]):
@@ -1248,7 +1291,7 @@ def check_no_tracker_identifier_is_named(tree: Tree) -> list[str]:
 
 def check_no_tracker_is_named_in_the_strict_set(tree: Tree) -> list[str]:
     names = tree.tracker_names()
-    problems = []
+    problems: list[str] = []
     if not names:
         return [
             f"{SURFACE}: no `kind:` alternatives were read from a tracker block and no "
@@ -1275,7 +1318,7 @@ def check_no_store_behind_a_port_is_named_in_the_strict_set(tree: Tree) -> list[
     records as the thing review was holding on its own.
     """
     names = tree.port_kind_names()
-    problems = []
+    problems: list[str] = []
     if not names:
         return [
             f"{SURFACE}: no slug-shaped `kind:` was read from any `# port:` marker and no "
@@ -1313,19 +1356,19 @@ def carrier_name_exception(path: str, region: str, token: str) -> bool:
     match = CARRIER_MAP_KEY.match(region.strip())
     if not match:
         return False
-    key = match.group("key")
-    if token not in re.split(r"[-_]", key) and token != key:
+    key = _named(match, "key")
+    if token not in _joined_parts(key) and token != key:
         return False
     return token not in region[match.end("key"):]
 
 
 def check_no_stack_is_named_in_the_strict_set(tree: Tree) -> list[str]:
-    problems = []
+    problems: list[str] = []
     swept = 0
     for path in tree.strict():
         for region in tree.code(path):
             swept += 1
-            words = set(re.findall(r"[A-Za-z0-9_.-]+", region))
+            words = set(_found(WORD_RUN, region))
             # ⛔ And the parts of each one. A token is split on the separators a
             # name is compounded with, because the first form matched whole
             # tokens only and so read straight past a build tool named inside
@@ -1334,7 +1377,7 @@ def check_no_stack_is_named_in_the_strict_set(tree: Tree) -> list[str]:
             words |= {
                 part
                 for word in words
-                for part in re.split(r"[-_]", word)
+                for part in _joined_parts(word)
                 if part
             }
             for token, what in STACK:
@@ -1449,9 +1492,9 @@ def check_no_host_run_call_in_the_strict_set(tree: Tree) -> list[str]:
     away from every arm here, and a grammar chasing them would be reading the
     shell rather than the call.
     """
-    problems = []
+    problems: list[str] = []
 
-    def found_in(where: str, region: str, pattern, what: str) -> None:
+    def found_in(where: str, region: str, pattern: re.Pattern[str], what: str) -> None:
         found = pattern.search(region)
         if found:
             problems.append(
@@ -1501,7 +1544,7 @@ def check_no_link_type_is_named_in_the_strict_set(tree: Tree) -> list[str]:
     ⛔ **And each group is matched in its own position**, for the reason the
     grammar above states.
     """
-    problems = []
+    problems: list[str] = []
     swept = 0
 
     def named(path: str, region: str, what: str, found: str) -> None:
@@ -1546,7 +1589,7 @@ def check_no_role_is_resolved_through_the_running_user(tree: Tree) -> list[str]:
     this run and is a different act from asking who *holds* the role. A sweep that
     reddened on it would forbid the one shape § 27 permits.
     """
-    problems = []
+    problems: list[str] = []
     for path in tree.strict():
         body = tree.text[path]
         for pattern, what in WHO_AM_I:
@@ -1601,7 +1644,7 @@ def check_no_private_value_is_committed(tree: Tree) -> list[str]:
     form and not the file's, so a concrete value in an example is caught exactly
     as one in this project's own configuration is.
     """
-    problems = []
+    problems: list[str] = []
     try:
         marked = reader.surface_facts(tree.text.get(SURFACE, ""))["private"]
     except (reader.ConfigError, yaml.YAMLError) as exc:
@@ -1618,7 +1661,7 @@ def check_no_private_value_is_committed(tree: Tree) -> list[str]:
         ]
     for path in tree.configs():
         try:
-            document = yaml.safe_load(tree.text.get(path, "")) or {}
+            document = _parsed(tree.text.get(path, "")) or {}
         except yaml.YAMLError:
             continue  # reported by `configuration_values`, which parses the same file
         for keys, value in _leaves(document):
@@ -1666,7 +1709,7 @@ def check_no_private_value_is_committed(tree: Tree) -> list[str]:
         # router already reads both halves** and said so in its own comment;
         # this sweep read one, which is the asymmetry rather than a second rule.
         for key in sorted(marked):
-            node = document
+            node: Value = document
             for part in key.split("."):
                 node = node.get(part) if isinstance(node, dict) else None
             if not isinstance(node, dict):
@@ -1703,7 +1746,7 @@ def check_no_carrier_escapes(tree: Tree) -> list[str]:
     directory name is the cheap way to get there. This runs in the other
     direction and makes that residue loud.
     """
-    problems = []
+    problems: list[str] = []
     for path in tree.everything():
         if not path.startswith("plugins/"):
             continue
@@ -1719,7 +1762,7 @@ def check_no_carrier_escapes(tree: Tree) -> list[str]:
     return problems
 
 
-CHECKS = [
+CHECKS: list[tuple[str, Callable[[Tree], list[str]]]] = [
     ("no other repository is named", check_no_other_repository_is_named),
     ("no home directory is named", check_no_home_directory_is_named),
     ("no address is named", check_no_address_is_named),
@@ -1764,7 +1807,7 @@ def a_strict_file(tree: Tree) -> str:
     return planted
 
 
-def _plant_in_a_carrier(text: str):
+def _plant_in_a_carrier(text: str) -> Callable[[Tree], Tree]:
     def apply(tree: Tree) -> Tree:
         path = a_strict_file(tree)
         tree.text[path] = tree.text[path] + text
@@ -1773,7 +1816,7 @@ def _plant_in_a_carrier(text: str):
     return apply
 
 
-def _plant_in_a_carrier_implementation(text: str):
+def _plant_in_a_carrier_implementation(text: str) -> Callable[[Tree], Tree]:
     """Into a script a carrier calls, which is implementation and not swept."""
     def apply(tree: Tree) -> Tree:
         shape = STRICT_SHAPES[0]
@@ -1783,7 +1826,7 @@ def _plant_in_a_carrier_implementation(text: str):
     return apply
 
 
-def _plant_in_a_hook(text: str):
+def _plant_in_a_hook(text: str) -> Callable[[Tree], Tree]:
     def apply(tree: Tree) -> Tree:
         tree.text["hooks/planted.sh"] = "#!/usr/bin/env bash\n" + text
         return tree
@@ -1791,7 +1834,7 @@ def _plant_in_a_hook(text: str):
     return apply
 
 
-def _plant_in_a_json_carrier(text: str):
+def _plant_in_a_json_carrier(text: str) -> Callable[[Tree], Tree]:
     """Into a hook carrier written in JSON, where every key is a quoted string."""
     def apply(tree: Tree) -> Tree:
         tree.text["hooks/planted.json"] = text
@@ -1815,7 +1858,7 @@ def _a_configured(tree: Tree, *keys: str) -> str:
     stayed green: a false red reading exactly like the sweep regressing.
     Reproduced by planting `all` into this project's own labels.
     """
-    node = yaml.safe_load(tree.text.get(OWN_CONFIG, "")) or {}
+    node: Value = _parsed(tree.text.get(OWN_CONFIG, "")) or {}
     for key in keys:
         node = node.get(key) if isinstance(node, dict) else None
     members = sorted(set(_scalars(node))) if node else []
@@ -1885,8 +1928,8 @@ def _a_facet_value(tree: Tree, key: str) -> str:
     into the shared procedure, which is what `host_checks.py` exists so that no
     carrier has to do.
     """
-    document = yaml.safe_load(tree.text.get(OWN_CONFIG, "")) or {}
-    entries = (document.get("host") or {}).get("checks") or []
+    document = reader.as_block(_parsed(tree.text.get(OWN_CONFIG, "")))
+    entries = reader.as_list(reader.as_block(document.get("host")).get("checks"))
     members = sorted({
         value
         for entry in entries if isinstance(entry, dict)
@@ -1920,16 +1963,17 @@ def _plant_a_configured_path_filter(tree: Tree) -> Tree:
     one. ⚠️ The glob is a shape no path here has, so it cannot be the value of
     anything else the sweep finds.
     """
-    document = yaml.safe_load(tree.text.get(OWN_CONFIG, "")) or {}
-    entries = (document.get("host") or {}).get("checks") or []
-    if not entries or not isinstance(entries[0], dict):
+    document = reader.as_block(_parsed(tree.text.get(OWN_CONFIG, "")))
+    entries = reader.as_list(reader.as_block(document.get("host")).get("checks"))
+    first = entries[0] if entries else None
+    if not isinstance(first, dict):
         raise AssertionError(
             f"{OWN_CONFIG} states no `host.checks` entry to carry a filter, so "
             "this plant tests nothing"
         )
     glob = "a-planted-tree/**"
-    entries[0]["paths"] = [glob]
-    tree.text[OWN_CONFIG] = yaml.safe_dump(document)
+    first["paths"] = [glob]
+    tree.text[OWN_CONFIG] = _dumped(document)
     return _plant_in_a_carrier(f"\nThe run watches `{glob}`.\n")(tree)
 
 
@@ -1958,17 +2002,18 @@ def _plant_a_configured_command_root(tree: Tree) -> Tree:
     is stated in `docs/single-source-of-truth.md` rather than left to be inferred
     from this plant being the only one.
     """
-    document = yaml.safe_load(tree.text.get(OWN_CONFIG, "")) or {}
-    entries = (document.get("host") or {}).get("checks") or []
-    if not entries or not isinstance(entries[0], dict):
+    document = reader.as_block(_parsed(tree.text.get(OWN_CONFIG, "")))
+    entries = reader.as_list(reader.as_block(document.get("host")).get("checks"))
+    first = entries[0] if entries else None
+    if not isinstance(first, dict):
         raise AssertionError(
             f"{OWN_CONFIG} states no `host.checks` entry to name a command root, "
             "so this plant tests nothing"
         )
     named = "a-planted-package-root"
     document["command_roots"] = {named: {"path": "a-planted-tree"}}
-    entries[0]["command_root"] = named
-    tree.text[OWN_CONFIG] = yaml.safe_dump(document)
+    first["command_root"] = named
+    tree.text[OWN_CONFIG] = _dumped(document)
     return _plant_in_a_carrier(f"\nRun the check in `{named}` first.\n")(tree)
 
 
@@ -1995,7 +2040,7 @@ def _plant_strict_files_with_no_code(tree: Tree) -> Tree:
     return tree
 
 
-def _plant_in_a_named_root(roots: list[str], text: str):
+def _plant_in_a_named_root(roots: list[str], text: str) -> Callable[[Tree], Tree]:
     """Into a strict file inside one of the roots given, synthesised if none.
 
     The counterpart of `a_strict_file` for an exemption whose entry names the
@@ -2037,7 +2082,7 @@ def _a_tracked_script(tree: Tree) -> str:
 def _a_published_alternation_member(tree: Tree) -> str:
     """A value this project configures that the surface publishes as an alternation."""
     pool, _lists, _problems = tree.published_vocabulary()
-    document = yaml.safe_load(tree.text.get(OWN_CONFIG, "")) or {}
+    document = _parsed(tree.text.get(OWN_CONFIG, "")) or {}
     for _keys, value in _leaves(document):
         if isinstance(value, str) and value.strip() in pool and len(value.strip()) >= MIN_VALUE_LEN:
             return value.strip()
@@ -2050,7 +2095,7 @@ def _a_published_alternation_member(tree: Tree) -> str:
 def _a_published_list_member(tree: Tree) -> str:
     """A member of a closed list the surface publishes, as this project chose it."""
     _pool, lists, _problems = tree.published_vocabulary()
-    document = yaml.safe_load(tree.text.get(OWN_CONFIG, "")) or {}
+    document = _parsed(tree.text.get(OWN_CONFIG, "")) or {}
     for keys, members in _list_nodes(document):
         published = lists.get(keys[-1] if keys else "", set())
         if members and set(members) <= published:
@@ -2072,7 +2117,7 @@ def _a_declared_key_path(tree: Tree) -> str:
     """
     marked = reader.surface_facts(tree.text.get(SURFACE, ""))["private"]
     for path in tree.configs():
-        document = yaml.safe_load(tree.text.get(path, "")) or {}
+        document = _parsed(tree.text.get(path, "")) or {}
         for _keys, value in _leaves(document):
             if isinstance(value, str) and value.strip() in marked:
                 return value.strip()
@@ -2215,7 +2260,7 @@ def _plant_configurations_with_no_concrete_value(tree: Tree) -> Tree:
     leaf, so a plant that blanked a list of named keys would leave the rest of the
     document stating values and assert nothing.
     """
-    def blanked(node):
+    def blanked(node: Value) -> Value:
         if isinstance(node, dict):
             return {key: blanked(value) for key, value in node.items()}
         if isinstance(node, list):
@@ -2223,7 +2268,7 @@ def _plant_configurations_with_no_concrete_value(tree: Tree) -> Tree:
         return "<placeholder>"
 
     for path in tree.configs():
-        tree.text[path] = yaml.safe_dump(blanked(yaml.safe_load(tree.text.get(path, "")) or {}))
+        tree.text[path] = _dumped(blanked(_parsed(tree.text.get(path, "")) or {}))
     return tree
 
 
@@ -2443,7 +2488,7 @@ def _plant_a_surface_marking_nothing_private(tree: Tree) -> Tree:
     return tree
 
 
-VIOLATIONS = [
+VIOLATIONS: list[tuple[str, str, Callable[[Tree], Tree]]] = [
     ("no other repository is named", "a foreign slug in a URL", _plant_foreign_slug_as_url),
     ("no other repository is named", "a foreign slug in the install command", _plant_foreign_slug_in_install_command),
     ("no other repository is named", "a foreign slug as a config value", _plant_foreign_slug_as_config_value),
@@ -2772,7 +2817,7 @@ VIOLATIONS = [
 # cannot fail, and the only thing that catches a scope widening is asserting the
 # green side of it. Each entry names the exemption it holds, so tightening one
 # makes a named assertion fail rather than silently sweeping more of the tree.
-EXEMPTIONS: list[tuple[str, str, object]] = [
+EXEMPTIONS: list[tuple[str, str, Callable[[Tree], Tree]]] = [
     ("no value is carried in the strict set", "a status word in a script a carrier calls",
      _plant_in_a_carrier_implementation("STATES = ('open', 'closed')\n")),
     ("no stack is named in the strict set", "a build tool a script a carrier calls invokes",

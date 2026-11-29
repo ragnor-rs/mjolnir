@@ -48,6 +48,7 @@ import json
 import os
 import re
 import sys
+from typing import IO, Callable, Optional, TypedDict
 
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLUGIN_ROOT = os.path.dirname(os.path.dirname(SKILL_DIR))
@@ -112,10 +113,92 @@ class CannotEstablish(Exception):
     """Something this check reads did not have the shape it reads for."""
 
 
+class Target(TypedDict):
+    """One project named on the invocation."""
+
+    name: str
+    dir: str
+    kind: Optional[str]
+
+
+class Shipped(TypedDict):
+    """What this toolkit ships, split by each carrier's own word."""
+
+    roles: dict[str, list[str]]
+    classes: dict[str, list[str]]
+    problems: list[str]
+
+
+class Carried(TypedDict):
+    """What a target carries, split by the invocation's map."""
+
+    roles: dict[str, list[str]]
+    classes: dict[str, list[str]]
+    unclassified: list[str]
+    ambiguous: dict[str, list[str]]
+    partial: dict[str, str]
+
+
+class Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    projects: list[str]
+    carriers: Optional[str]
+    adapter_item: list[str]
+    migration_items: str
+    candidate: list[str]
+    no_host: bool
+    self_test: bool
+
+
+def json_value(handle: IO[str]) -> config.Value:
+    """A JSON document read off `handle`, typed as a configuration value."""
+    loaded: object = json.load(handle)
+    return config.as_value(loaded)
+
+
+def yaml_value(handle: IO[str]) -> config.Value:
+    """A YAML document read off `handle`, typed as a configuration value."""
+    loaded: object = yaml.safe_load(handle)
+    return config.as_value(loaded)
+
+
+def mapping(value: object) -> dict[str, object]:
+    """`value` where it is a mapping, else an empty one -- for a port's untyped answer."""
+    if isinstance(value, dict):
+        pairs: dict[str, object] = value
+        return pairs
+    return {}
+
+
+def listed(value: object) -> list[object]:
+    """`value` where it is a list, else an empty one -- for a port's untyped answer."""
+    if isinstance(value, list):
+        items: list[object] = value
+        return items
+    return []
+
+
+def words_of(value: config.Value) -> list[str]:
+    """The words a vocabulary entry names: a mapping's keys, or a list's strings."""
+    if isinstance(value, dict):
+        return list(value)
+    return config.as_texts(value)
+
+
+def readings_of(value: config.Value) -> list[str]:
+    """The readings an `ambiguous:` entry lists, each as text."""
+    if isinstance(value, str):
+        return list(value)
+    if isinstance(value, dict):
+        return list(value)
+    return [str(one) for one in config.as_list(value)]
+
+
 # --- the invocation, which is where every project value comes from ----------
 
 
-def parse_project(argument: str) -> dict:
+def parse_project(argument: str) -> Target:
     """One target from one argument: `<path>` or `<path>:<kind>`.
 
     The name is the directory's own basename rather than a label somebody chose, so nothing has
@@ -123,13 +206,14 @@ def parse_project(argument: str) -> dict:
     the tail carries no separator -- a path with a colon in it is a path, and a project that has
     written its own configuration needs no kind here at all, since the reader supplies it.
     """
-    path, kind = argument, None
+    path = argument
+    kind_word: Optional[str] = None
     if ":" in argument:
         head, tail = argument.rsplit(":", 1)
         if head and os.sep not in tail:
-            path, kind = head, tail or None
+            path, kind_word = head, tail or None
     path = os.path.abspath(os.path.expanduser(path))
-    return {"name": os.path.basename(path.rstrip(os.sep)), "dir": path, "kind": kind}
+    return {"name": os.path.basename(path.rstrip(os.sep)), "dir": path, "kind": kind_word}
 
 
 def parse_pair(argument: str, what: str) -> tuple[str, str]:
@@ -140,7 +224,7 @@ def parse_pair(argument: str, what: str) -> tuple[str, str]:
     return key.strip(), value.strip()
 
 
-def read_carrier_map(path: str | None) -> dict:
+def read_carrier_map(path: str | None) -> config.Block:
     """The map that says what a carrier on a *target's* disk is, which arrives on the invocation.
 
     ⛔ Absent is not empty. With no map passed, nothing can say what any carrier a project holds
@@ -153,7 +237,7 @@ def read_carrier_map(path: str | None) -> dict:
     if not os.path.isfile(path):
         raise SystemExit(f"--carriers names `{path}`, which is not a file")
     with open(path, encoding="utf-8") as handle:
-        declared = yaml.safe_load(handle) or {}
+        declared = config.as_block(yaml_value(handle))
     carriers = declared.get("carriers")
     if not isinstance(carriers, dict):
         raise SystemExit(
@@ -208,7 +292,7 @@ def shipped_carriers(plugin_root: str = PLUGIN_ROOT) -> list[tuple[str, str]]:
     carrier, and a list that repeated it named the same thing five times in the report and
     classified it five times over.
     """
-    found = []
+    found: list[tuple[str, str]] = []
     skills = os.path.join(plugin_root, SKILLS_DIR)
     if os.path.isdir(skills):
         for name in sorted(os.listdir(skills)):
@@ -224,21 +308,21 @@ def shipped_carriers(plugin_root: str = PLUGIN_ROOT) -> list[tuple[str, str]]:
     hooks = os.path.join(plugin_root, HOOKS_DIR, "hooks.json")
     if os.path.isfile(hooks):
         with open(hooks, encoding="utf-8") as handle:
-            declared = json.load(handle)
-        for event, matchers in (declared.get("hooks") or {}).items():
-            for matcher in matchers:
-                for entry in matcher.get("hooks") or []:
+            declared = config.as_block(json_value(handle))
+        for event, matchers in config.as_block(declared.get("hooks")).items():
+            for matcher in config.as_blocks(matchers):
+                for entry in config.as_blocks(matcher.get("hooks")):
                     found.append(("hook", hook_stem(entry, event)))
     return sorted(set(found))
 
 
-def hook_stem(entry: dict, event: str) -> str:
+def hook_stem(entry: config.Block, event: str) -> str:
     """What a hook entry is named by, which is the script it runs and not the interpreter.
 
     ⚠️ The carrier is the script, and the script can sit in `args` rather than in `command` --
     reading `command` alone names every hook after whatever runs it.
     """
-    tokens = [entry.get("command", "")] + list(entry.get("args") or [])
+    tokens = [config.as_text(entry.get("command"))] + config.as_texts(entry.get("args"))
     for token in reversed([t for t in tokens if t]):
         base = os.path.basename(token)
         if "/" in token and "." in base:
@@ -298,7 +382,7 @@ def shipped_word(kind: str, name: str, plugin_root: str = PLUGIN_ROOT) -> str:
 
 
 def classify_shipped(carriers: list[tuple[str, str]], roles: list[str], classes: set[str],
-                     plugin_root: str = PLUGIN_ROOT) -> dict:
+                     plugin_root: str = PLUGIN_ROOT) -> Shipped:
     """Split what this toolkit ships into roles and non-role classes, by each carrier's own word.
 
     ⛔ There is no map here and no fallback. Every carrier answers for itself or is reported, and
@@ -333,7 +417,7 @@ def classify_shipped(carriers: list[tuple[str, str]], roles: list[str], classes:
 
 def project_carriers(claude_dir: str) -> list[tuple[str, str]]:
     """Every carrier a project carries today, across all three carrier kinds."""
-    found = []
+    found: list[tuple[str, str]] = []
     skills = os.path.join(claude_dir, SKILLS_DIR)
     if os.path.isdir(skills):
         for name in sorted(os.listdir(skills)):
@@ -372,7 +456,7 @@ def registered_hook_matchers(claude_dir: str) -> int:
             continue
         try:
             with open(path, encoding="utf-8") as handle:
-                data = json.load(handle) or {}
+                data = config.as_block(json_value(handle))
         except (json.JSONDecodeError, OSError):
             continue
         hooks = data.get("hooks")
@@ -381,7 +465,7 @@ def registered_hook_matchers(claude_dir: str) -> int:
     return total
 
 
-def classify_carried(carriers: list[tuple[str, str]], carrier_map: dict) -> dict:
+def classify_carried(carriers: list[tuple[str, str]], carrier_map: config.Block) -> Carried:
     """Split a target's carrier list into roles, non-role classes, and what nothing classifies.
 
     ⛔ An `ambiguous:` entry lands in neither of the first two. A basename covering several roles
@@ -402,8 +486,8 @@ def classify_carried(carriers: list[tuple[str, str]], carrier_map: dict) -> dict
         label = f"{name} ({kind})"
         if entry is None:
             unclassified.append(label)
-        elif not isinstance(entry, dict) or not (
-                entry.keys() & {"role", "class", "ambiguous"}):
+        elif not isinstance(entry, dict) or not any(
+                key in entry for key in ("role", "class", "ambiguous")):
             # ⛔ An entry that states none of the three is counted as no classification at all,
             # which is the same answer as no entry. ⚠️ Found by review on this change, reproduced:
             # the `else` arm read `entry["class"]` unconditionally, so a half-written entry --
@@ -413,13 +497,14 @@ def classify_carried(carriers: list[tuple[str, str]], carrier_map: dict) -> dict
             # half-written entry is the ordinary shape of its mistakes rather than an exotic one.
             unclassified.append(label)
         elif "ambiguous" in entry:
-            ambiguous[label] = list(entry["ambiguous"])
+            ambiguous[label] = readings_of(entry["ambiguous"])
         elif "role" in entry:
-            roles.setdefault(entry["role"], []).append(label)
+            role = str(entry["role"])
+            roles.setdefault(role, []).append(label)
             if entry.get("partial"):
-                partial[entry["role"]] = entry["partial"]
+                partial[role] = str(entry["partial"])
         else:
-            classes.setdefault(entry["class"], []).append(label)
+            classes.setdefault(str(entry["class"]), []).append(label)
     return {
         "roles": roles,
         "classes": classes,
@@ -429,7 +514,7 @@ def classify_carried(carriers: list[tuple[str, str]], carrier_map: dict) -> dict
     }
 
 
-def hold_carrier_map(carrier_map: dict, roles: list[str], classes: set[str]) -> list[str]:
+def hold_carrier_map(carrier_map: config.Block, roles: list[str], classes: set[str]) -> list[str]:
     """Every word the invocation's map uses, against the two sets the surface closes.
 
     ⛔ Held because nothing else does. A misspelled `role:` was accepted silently, classified a
@@ -447,8 +532,9 @@ def hold_carrier_map(carrier_map: dict, roles: list[str], classes: set[str]) -> 
     it would print a role the loop does not have as one of the readings a carrier may be, and
     nothing downstream would ever ask about it.
     """
-    problems = []
-    for name, entry in sorted(carrier_map.items()):
+    problems: list[str] = []
+    for name in sorted(carrier_map):
+        entry = carrier_map[name]
         if not isinstance(entry, dict):
             problems.append(
                 f"the carrier map entry for `{name}` is not a mapping, so it states neither a "
@@ -458,7 +544,13 @@ def hold_carrier_map(carrier_map: dict, roles: list[str], classes: set[str]) -> 
             value = entry.get(key)
             if value is None:
                 continue
-            for role in [value] if isinstance(value, str) else value:
+            if not isinstance(value, (str, list, dict)):
+                problems.append(
+                    f"the carrier map gives `{name}` the value `{value}` in `{key}:`, which is "
+                    "neither a role nor a list of roles."
+                )
+                continue
+            for role in [value] if isinstance(value, str) else readings_of(value):
                 if role in roles:
                     continue
                 problems.append(
@@ -488,19 +580,20 @@ def resolution(claude_dir: str) -> tuple[bool, str]:
     cfg = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(
         os.path.expanduser("~"), ".claude")
     marketplaces = os.path.join(cfg, "plugins", "known_marketplaces.json")
-    served = None
+    served: config.Value = None
     if os.path.isfile(marketplaces):
         with open(marketplaces, encoding="utf-8") as handle:
-            entry = (json.load(handle) or {}).get("mjolnir") or {}
+            entry = config.as_block(config.as_block(json_value(handle)).get("mjolnir"))
         served = entry.get("installLocation")
     if not served:
         return False, "no `mjolnir` marketplace is registered on this machine"
 
-    enabled = None
+    enabled: config.Value = None
     user_settings = os.path.join(cfg, "settings.json")
     if os.path.isfile(user_settings):
         with open(user_settings, encoding="utf-8") as handle:
-            enabled = ((json.load(handle) or {}).get("enabledPlugins") or {}).get(PLUGIN_ID)
+            enabled = config.as_block(
+                config.as_block(json_value(handle)).get("enabledPlugins")).get(PLUGIN_ID)
     if enabled is not True:
         return False, f"`{PLUGIN_ID}` is not enabled at user scope"
 
@@ -510,7 +603,8 @@ def resolution(claude_dir: str) -> tuple[bool, str]:
             continue
         try:
             with open(path, encoding="utf-8") as handle:
-                local = ((json.load(handle) or {}).get("enabledPlugins") or {}).get(PLUGIN_ID)
+                local = config.as_block(
+                    config.as_block(json_value(handle)).get("enabledPlugins")).get(PLUGIN_ID)
         except (json.JSONDecodeError, OSError):
             continue
         if local is False:
@@ -549,16 +643,17 @@ def tracker_evidence(claude_dir: str) -> str:
                         counts[kind] = counts.get(kind, 0) + hits
     if not counts:
         return "no tracker named in any carrier"
+    by_count: Callable[[tuple[str, int]], int] = lambda kv: -kv[1]
     return ", ".join(
-        f"{kind} ×{n}" for kind, n in sorted(counts.items(), key=lambda kv: -kv[1])
+        f"{kind} ×{n}" for kind, n in sorted(counts.items(), key=by_count)
     )
 
 
 # --- the configuration, and the port over it --------------------------------
 
 
-def configuration(target: dict, project_dir: str,
-                  candidate: str | None) -> tuple[object, bool, str, str | None]:
+def configuration(target: Target, project_dir: str,
+                  candidate: str | None) -> tuple[config.Config | None, bool, str, str | None]:
     """Resolve the configuration this project's roles would read, and say where it came from.
 
     Four sources, in the order that answers the question most truthfully first: the project's own
@@ -624,12 +719,14 @@ def configuration(target: dict, project_dir: str,
     )
 
 
-def tracker(loaded) -> tuple[str, int, int, str]:
+def tracker(loaded: config.Config) -> tuple[str, int, int, str]:
     """Ask the port what this configuration's tracker can do. Three states, never a boolean."""
     over = port.Port(loaded)
-    described = over.to_dict()
-    operations = described["operations"]
-    available = sum(1 for entry in operations.values() if entry["available"])
+    answered: object = over.to_dict()
+    described = mapping(answered)
+    operations = mapping(described["operations"])
+    available = sum(1 for entry in operations.values() if mapping(entry)["available"])
+    state = str(described["adapter"])
     # ⛔ Keyed on the port's own names for its three states and never on copies of
     # the words. ⚠️ Measured: this dict held `trackerless` as a literal, the port
     # renamed that state to `unconfigured`, and every configuration with no tracker
@@ -640,8 +737,8 @@ def tracker(loaded) -> tuple[str, int, int, str]:
         port.STATE_UNCONFIGURED: "the adapter that implements nothing — a stated "
         "configuration, not a gap",
         port.STATE_ABSENT: f"no adapter built yet for `{described['kind']}`",
-    }[described["adapter"]]
-    return described["adapter"], available, len(operations), detail
+    }[state]
+    return state, available, len(operations), detail
 
 
 # --- the migration's critical path, through the tracker port ----------------
@@ -660,12 +757,12 @@ def tracker(loaded) -> tuple[str, int, int, str]:
 # rather than a silent failure to read anything.
 
 
-def tracker_over(loaded) -> object:
+def tracker_over(loaded: config.Config) -> port.Port:
     """The tracker port over this project's configuration, built once per run."""
     return port.Port(loaded)
 
 
-def blocked_by_closure(over, roots: list[int]) -> tuple[dict[int, str], list[str]]:
+def blocked_by_closure(over: port.Port, roots: list[int]) -> tuple[dict[int, str], list[str]]:
     """Walk `read_blockers` transitively. Relations, never a line in a body."""
     open_blockers: dict[int, str] = {}
     # ⛔ Asked-and-answered is tracked apart from found-as-a-blocker. Folding the two into one
@@ -689,11 +786,12 @@ def blocked_by_closure(over, roots: list[int]) -> tuple[dict[int, str], list[str
                     f"the tracker port cannot read blockers here: {outcome.detail}"]
             notes.append(f"#{number}: the tracker did not answer — {outcome.detail}")
             continue
-        for blocker in (outcome.result or {}).get("blockers") or []:
+        for one in listed(mapping(outcome.result).get("blockers")):
+            blocker = mapping(one)
             if str(blocker.get("state", "")).lower() != "open":
                 continue
-            found = int(blocker["number"])
-            open_blockers.setdefault(found, blocker.get("title") or "")
+            found = whole(blocker["number"])
+            open_blockers.setdefault(found, str(blocker.get("title") or ""))
             frontier.append(found)
     # The roots are the migration itself; two of them block each other, and naming them as
     # their own blockers says nothing the header has not already said.
@@ -702,16 +800,23 @@ def blocked_by_closure(over, roots: list[int]) -> tuple[dict[int, str], list[str
     return open_blockers, notes
 
 
-def issue(over, number: int) -> tuple[str, str] | None:
+def issue(over: port.Port, number: int) -> tuple[str, str] | None:
     """One work item's state and title, read through the port rather than written down here."""
     outcome = over.invoke("read_item", str(number))
     if outcome.refused or not outcome.performed or not outcome.result:
         return None
-    item = outcome.result
+    item = mapping(outcome.result)
     state, title = item.get("state"), item.get("title")
     if state is None or title is None:
         return None
     return str(state).lower(), str(title)
+
+
+def whole(value: object) -> int:
+    """A work item number out of a port's untyped answer, read as `int()` reads it."""
+    if isinstance(value, (int, float, str)):
+        return int(value)
+    raise TypeError(f"a work item number of type {type(value).__name__}")
 
 
 # --- the report -------------------------------------------------------------
@@ -721,8 +826,13 @@ def line(label: str, value: str) -> str:
     return f"  {label:<26}{value}"
 
 
+def no_items() -> list[str]:
+    """An empty default for a repeatable argument."""
+    return []
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("projects", nargs="*", metavar="PATH[:KIND]",
                         help="a target's checkout, and its tracker kind where the project has "
                              "no configuration of its own to read one from")
@@ -730,11 +840,11 @@ def build_parser() -> argparse.ArgumentParser:
                         help="the map saying what a carrier on a target's disk is, keyed by "
                              "basename; a target's facts, so it arrives here and is kept outside "
                              "this repository")
-    parser.add_argument("--adapter-item", action="append", default=[], metavar="KIND=N",
+    parser.add_argument("--adapter-item", action="append", default=no_items(), metavar="KIND=N",
                         help="the work item that builds that kind's adapter; repeatable")
     parser.add_argument("--migration-items", default="", metavar="N,N",
                         help="the work items whose blocker closure is the critical path")
-    parser.add_argument("--candidate", action="append", default=[], metavar="NAME=FILE",
+    parser.add_argument("--candidate", action="append", default=no_items(), metavar="NAME=FILE",
                         help="a configuration drafted for that target, validated against its "
                              "own skills root and written nowhere; repeatable")
     parser.add_argument("--no-host", action="store_true",
@@ -745,31 +855,32 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str]) -> int:
-    args = build_parser().parse_args(argv)
+    args = build_parser().parse_args(argv, namespace=Arguments())
     if args.self_test:
         return self_test()
 
     targets = [parse_project(argument) for argument in args.projects]
-    adapter_items = {}
+    adapter_items: dict[str, int] = {}
     for argument in args.adapter_item:
         kind_key, number = parse_pair(argument, "--adapter-item")
         if not number.isdigit():
             raise SystemExit(f"--adapter-item wants a work item number, and `{number}` is not one")
         adapter_items[kind_key] = int(number)
     candidates = dict(parse_pair(c, "--candidate") for c in args.candidate)
-    migration_items = [int(n) for n in re.findall(r"\d+", args.migration_items)]
+    numerals: list[str] = re.findall(r"\d+", args.migration_items)
+    migration_items = [int(n) for n in numerals]
     carrier_map = read_carrier_map(args.carriers)
 
     with open(VOCABULARY, encoding="utf-8") as handle:
-        declared = yaml.safe_load(handle)
+        declared = config.as_block(yaml_value(handle))
 
     with open(os.path.join(PLUGIN_ROOT, "config", "schema.md"), encoding="utf-8") as handle:
         surface_text = handle.read()
 
     unestablished: list[str] = []
 
-    role_keys = declared["roles"]
-    class_words = set(declared["classes"])
+    role_keys = words_of(declared["roles"])
+    class_words = set(words_of(declared["classes"]))
 
     # ⛔ The two sets are asserted disjoint rather than assumed so. One word meaning both a role
     # and a class would make every carrier's declaration ambiguous, and the reader resolves roles
@@ -826,7 +937,8 @@ def main(argv: list[str]) -> int:
     # ⚠️ Ordered by what is printed. Sorting by the port's dotted name while
     # printing its package put these lines in an order keyed on something the
     # reader cannot see.
-    for spec in sorted(port.surface_ports().values(), key=lambda one: one.package):
+    by_package: Callable[[port.PortSpec], str] = lambda one: one.package
+    for spec in sorted(port.surface_ports().values(), key=by_package):
         installed = ", ".join(sorted(port.load_adapters(spec))) or "none"
         print(line(f"{spec.package} installed", installed))
 
@@ -860,7 +972,10 @@ def main(argv: list[str]) -> int:
     # reported against the closure rather than beside it. ⚠️ `repo` is read for the report alone
     # and is never what addresses a call: which repository or project the items live in is the
     # port's own business, read out of the same configuration it was built from.
-    over, repo, closure, closure_notes = None, None, {}, []
+    over: port.Port | None = None
+    repo: config.Value = None
+    closure: dict[int, str] = {}
+    closure_notes: list[str] = []
     if not args.no_host:
         try:
             here = config.load(SKILLS_ROOT, check_paths=True)
@@ -902,11 +1017,11 @@ def main(argv: list[str]) -> int:
         resolves, why = resolution(claude_dir)
         print(line("resolution", ("yes — " if resolves else "NO — ") + why))
 
-        loaded, own_config, source, error = configuration(
+        loaded, own_config, source, refusal = configuration(
             target, project_dir, candidates.get(name))
         print(line("configuration", source))
-        if error:
-            print(line("", f"⛔ {error.splitlines()[0]}"))
+        if refusal:
+            print(line("", f"⛔ {refusal.splitlines()[0]}"))
 
         # The kind the invocation passed, or — where the project wrote its own file — the kind
         # the reader found in it, which is the stronger of the two and is never overwritten by
@@ -924,7 +1039,7 @@ def main(argv: list[str]) -> int:
             print(line("tracker kind", "none passed, and the project wrote no file"))
         print(line("tracker in carriers", tracker_evidence(claude_dir)))
 
-        adapter = None
+        adapter: str | None = None
         if loaded is not None:
             adapter, available, total, detail = tracker(loaded)
             print(line("tracker port", f"{detail} — {available} of {total} operations available"))
@@ -932,25 +1047,25 @@ def main(argv: list[str]) -> int:
         # ⚠️ Four cases kept apart, because three of them are absences and an absence reported as
         # the wrong one is a false statement: no kind to look an item up by, no item passed for
         # the kind, an item nobody read the host for, and an item read.
-        item = adapter_items.get(kind) if kind else None
+        adapter_item = adapter_items.get(kind) if kind else None
         if not kind:
             pass                         # the line above already said why there is nothing to say
-        elif item is None:
+        elif adapter_item is None:
             print(line("adapter work item", f"none passed for `{kind}`"))
         elif over is None:
-            print(line("adapter work item", f"#{item} — the tracker was not read"))
+            print(line("adapter work item", f"#{adapter_item} — the tracker was not read"))
         else:
-            found = issue(over, item)
+            found = issue(over, adapter_item)
             if found is None:
-                print(line("adapter work item", f"#{item} — the tracker did not answer"))
-                unestablished.append(f"{name}: #{item}'s state was not read")
+                print(line("adapter work item", f"#{adapter_item} — the tracker did not answer"))
+                unestablished.append(f"{name}: #{adapter_item}'s state was not read")
             else:
                 state, title = found
                 flag = ""
-                if state == "open" and item not in closure:
+                if state == "open" and adapter_item not in closure:
                     flag = ("  ⚠️ open, and no migration item depends on it" if closure
                             else "  ⚠️ open; no closure was read to say what depends on it")
-                print(line("adapter work item", f"#{item} {state} — {title}{flag}"))
+                print(line("adapter work item", f"#{adapter_item} {state} — {title}{flag}"))
 
         carried = classify_carried(project_carriers(claude_dir), carrier_map)
         matchers = registered_hook_matchers(claude_dir)
@@ -1010,7 +1125,7 @@ def main(argv: list[str]) -> int:
         elif not resolves:
             verdict = "NOT READY — the plugin does not resolve here"
         elif missing or adapter == "absent" or loaded is None or not own_config:
-            parts = []
+            parts: list[str] = []
             if loaded is None:
                 parts.append("no configuration can be validated")
             elif not own_config:
@@ -1043,8 +1158,8 @@ def main(argv: list[str]) -> int:
         # is what this project's tracker is keyed on and nothing where it states none.
         where = f" in {repo}" if repo else ""
         print(line("from", f"{', '.join(f'#{n}' for n in migration_items)}{where}"))
-        for number, title in sorted(closure.items()):
-            print(line("", f"#{number}  {title}"))
+        for blocker_number, blocker_title in sorted(closure.items()):
+            print(line("", f"#{blocker_number}  {blocker_title}"))
         if not closure:
             print(line("", "nothing open blocks them"))
         for note in closure_notes:
@@ -1085,7 +1200,7 @@ def self_test() -> int:
         if not ok:
             problems.append(what)
 
-    def answers(what: str, how, expected) -> None:
+    def answers(what: str, how: Callable[[], object], expected: object) -> None:
         """An arm whose subject may *raise* rather than answer wrong.
 
         ⛔ A raise is reported as this arm failing and the suite continues. ⚠️ Found by review on
@@ -1103,9 +1218,9 @@ def self_test() -> int:
         check(what, produced == expected)
 
     with open(VOCABULARY, encoding="utf-8") as handle:
-        declared = yaml.safe_load(handle)
-    role_keys = declared["roles"]
-    class_words = set(declared["classes"])
+        declared = config.as_block(yaml_value(handle))
+    role_keys = words_of(declared["roles"])
+    class_words = set(words_of(declared["classes"]))
 
     # --- the two closed sets, and the surface they are held to ---------------
     check("the role keys and the class words are disjoint",
@@ -1127,7 +1242,7 @@ def self_test() -> int:
     # only statement of the loop's size left: a heading this check cannot find, and a list whose
     # roles are no longer separated. ⚠️ Each is read for the sentence it refuses with, because the
     # two say different things to whoever has to fix them.
-    for what, mutate, wanted in (
+    plants: list[tuple[str, Callable[[str], str], str]] = [
         ("a heading this check cannot find is a refusal, not a loop of nothing",
          lambda text: text.replace("\n## The loop\n", "\n## The loop of roles\n", 1),
          "no longer carries a `## The loop` heading"),
@@ -1137,7 +1252,8 @@ def self_test() -> int:
         ("a list with no separators left is a refusal, not a loop of one",
          lambda text: text.replace("·", ","),
          "separates no roles with `·`"),
-    ):
+    ]
+    for what, mutate, wanted in plants:
         # ⛔ Every exception caught and not only the refusal, so the arm survives the defect it
         # tests: with the refusal removed the reading raises on the state it no longer rejects,
         # and an arm that let that out would kill the suite at this line and take every arm
@@ -1223,12 +1339,15 @@ def self_test() -> int:
     # and exited 1 -- which every caller keying on the status reads as *not ready*. The map is a
     # file a person maintains outside this repository, so this is the ordinary shape of its
     # mistakes.
-    for shape in ({}, {"partial": "only a note"}, "not a mapping at all"):
+    def classifying(one: config.Value) -> Callable[[], object]:
+        return lambda: classify_carried([("skill", "half-written")], {"half-written": one})
+
+    shapes: list[config.Value] = [{}, {"partial": "only a note"}, "not a mapping at all"]
+    for shape in shapes:
         answers(
             f"a map entry stating none of the three is unclassified, not a traceback "
             f"({shape if shape else 'empty'})",
-            lambda one=shape: classify_carried(
-                [("skill", "half-written")], {"half-written": one}),
+            classifying(shape),
             {"roles": {}, "classes": {}, "unclassified": ["half-written (skill)"],
              "ambiguous": {}, "partial": {}},
         )
@@ -1274,7 +1393,8 @@ def self_test() -> int:
         # ⛔ Hooks counted from settings and not from the directory: one target registers five
         # matchers and keeps no hooks directory at all, so the listing is not the population.
         with open(os.path.join(claude, "settings.json"), "w", encoding="utf-8") as handle:
-            json.dump({"hooks": {"PreToolUse": [{}, {}], "Stop": [{}]}}, handle)
+            hook_settings: config.Block = {"hooks": {"PreToolUse": [{}, {}], "Stop": [{}]}}
+            json.dump(hook_settings, handle)
         check("registered hooks are counted from settings, not from the directory",
               registered_hook_matchers(claude) == 3 and len(
                   [one for one in found if one[0] == "hook"]) == 1)
@@ -1285,11 +1405,12 @@ def self_test() -> int:
     probe = tempfile.mkdtemp(prefix="adoption-probe-")
     try:
         os.makedirs(os.path.join(probe, ".claude"))
-        loaded, own, source, error = configuration(
+        loaded, own, source, probe_error = configuration(
             {"name": os.path.basename(probe), "dir": probe, "kind": "github-issues"},
             probe, None)
         check("a probed configuration is never flagged as the project's own",
-              loaded is not None and own is False and "port probed" in source and error is None)
+              loaded is not None and own is False and "port probed" in source
+              and probe_error is None)
         _, no_kind_own, _, no_kind_error = configuration(
             {"name": "x", "dir": probe, "kind": None}, probe, None)
         check("no file and no kind is a third answer, not a guess",
@@ -1305,9 +1426,11 @@ def self_test() -> int:
         os.makedirs(os.path.join(cfg, "plugins"))
         with open(os.path.join(cfg, "plugins", "known_marketplaces.json"), "w",
                   encoding="utf-8") as handle:
-            json.dump({"mjolnir": {"installLocation": PLUGIN_TREE}}, handle)
+            marketplace: config.Block = {"mjolnir": {"installLocation": PLUGIN_TREE}}
+            json.dump(marketplace, handle)
         with open(os.path.join(cfg, "settings.json"), "w", encoding="utf-8") as handle:
-            json.dump({"enabledPlugins": {PLUGIN_ID: True}}, handle)
+            user_scope: config.Block = {"enabledPlugins": {PLUGIN_ID: True}}
+            json.dump(user_scope, handle)
         os.environ["CLAUDE_CONFIG_DIR"] = cfg
 
         example = os.path.join(PLUGIN_ROOT, "config", "examples", "github-issues.yaml")
@@ -1367,11 +1490,12 @@ def self_test() -> int:
             return [(kind, name) for kind, name in real_carriers(plugin_root)
                     if shipped_word(kind, name, plugin_root) != "session_summary"]
 
-        globals()["shipped_carriers"] = withholding
+        this_module = sys.modules[__name__]
+        setattr(this_module, "shipped_carriers", withholding)
         try:
             code, text = run([f"{short}:github-issues", "--carriers", carriers_file, "--no-host"])
         finally:
-            globals()["shipped_carriers"] = real_carriers
+            setattr(this_module, "shipped_carriers", real_carriers)
         check("a project it cannot serve is NOT READY and every gap is named",
               code == 1 and "NOT READY" in text
               and "no configuration written" in text and "1 role(s) unshipped" in text
