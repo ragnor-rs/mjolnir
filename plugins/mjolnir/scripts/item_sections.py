@@ -68,6 +68,7 @@ import json
 import os
 import re
 import sys
+from typing import TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -89,9 +90,38 @@ CITED = re.compile(r"`([^`\s]+)`")
 LINE_REFERENCE = re.compile(r":\d+(?:-\d+)?$")
 
 
-def declared(configuration: config.Config) -> list[dict]:
+def _group(match: re.Match[str], group: int) -> str:
+    """The text a numbered group of `match` caught."""
+    caught: str = match.group(group)
+    return caught
+
+
+def _findall(pattern: re.Pattern[str], text: str) -> list[str]:
+    """Every match of a pattern with at most one group, as the text it caught."""
+    caught: list[str] = pattern.findall(text)
+    return caught
+
+
+class Problem(TypedDict):
+    """One problem `hold` finds, naming the declared section it is about."""
+
+    section: str
+    heading: str
+    problem: str
+
+
+class Finding(TypedDict):
+    """One code, path or identifier `register_findings` finds in a governed line."""
+
+    section: str
+    line: int
+    carries: str
+    text: str
+
+
+def declared(configuration: config.Config) -> list[config.Block]:
     """The sections this project declares, `[]` being its stated absence."""
-    return list(configuration.get(config.DECLARED) or [])
+    return config.as_blocks(configuration.get(config.DECLARED))
 
 
 def sections_of(body: str) -> dict[str, list[str]]:
@@ -107,13 +137,13 @@ def sections_of(body: str) -> dict[str, list[str]]:
     for line in body.splitlines():
         fence = FENCE.match(line)
         if fence:
-            marker = fence.group(1)[0]
+            marker = _group(fence, 1)[0]
             fenced = None if fenced == marker else (fenced or marker)
         heading = None if fenced or fence else HEADING.match(line)
         if heading:
-            level = len(heading.group(1))
+            level = len(_group(heading, 1))
             open_sections = [(lvl, key) for lvl, key in open_sections if lvl < level]
-            key = heading.group(2).strip().casefold()
+            key = _group(heading, 2).strip().casefold()
             found.setdefault(key, [])
             open_sections.append((level, key))
             continue
@@ -134,7 +164,7 @@ def cited_files(lines: list[str]) -> list[str]:
     """
     files: list[str] = []
     for line in lines:
-        for token in CITED.findall(line):
+        for token in _findall(CITED, line):
             path = LINE_REFERENCE.sub("", token)
             if ("/" in path or re.search(r"\.\w+$", path)) and path not in files:
                 files.append(path)
@@ -145,17 +175,18 @@ def _outside(path: str) -> bool:
     return os.path.isabs(path) or ".." in path.replace("\\", "/").split("/")
 
 
-def hold(configuration: config.Config, body: str, code_root: str | None = None) -> list[dict]:
+def hold(configuration: config.Config, body: str,
+         code_root: str | None = None) -> list[Problem]:
     """Every problem a body has against the declared sections; `[]` where it holds."""
     found = sections_of(body)
-    problems: list[dict] = []
+    problems: list[Problem] = []
 
-    def problem(entry: dict, what: str) -> None:
-        problems.append({"section": entry["name"], "heading": entry["heading"],
-                         "problem": what})
+    def problem(entry: config.Block, what: str) -> None:
+        problems.append({"section": config.as_text(entry["name"]),
+                         "heading": config.as_text(entry["heading"]), "problem": what})
 
     for entry in declared(configuration):
-        key = entry["heading"].strip().casefold()
+        key = config.as_text(entry["heading"]).strip().casefold()
         if key not in found:
             if entry["required"]:
                 problem(entry, "required, and the body does not carry it")
@@ -202,12 +233,12 @@ def _level(body: str) -> int:
     for line in body.splitlines():
         fence = FENCE.match(line)
         if fence:
-            marker = fence.group(1)[0]
+            marker = _group(fence, 1)[0]
             fenced = None if fenced == marker else (fenced or marker)
             continue
         heading = None if fenced else HEADING.match(line)
         if heading:
-            return len(heading.group(1))
+            return len(_group(heading, 1))
     return 2
 
 
@@ -227,8 +258,8 @@ def _dated(configuration: config.Config, line: str) -> str | None:
     before, after = addendum_heading(configuration).split(config.DATE_SLOT)
     pattern = (re.escape(_spaced(before).lstrip()) + r"(\d{4}-\d{2}-\d{2})"
                + re.escape(_spaced(after).rstrip()))
-    found = re.fullmatch(pattern, _spaced(heading.group(2).strip()), re.IGNORECASE)
-    return found.group(1) if found else None
+    found = re.fullmatch(pattern, _spaced(_group(heading, 2).strip()), re.IGNORECASE)
+    return _group(found, 1) if found else None
 
 
 def compose(configuration: config.Config, before: str, material: str, date: str) -> str:
@@ -262,6 +293,8 @@ def hold_appended(configuration: config.Config, before: str, after: str) -> list
                         "filing adds one")
     for index in dated[:1]:
         stamp = _dated(configuration, lines[index])
+        if stamp is None:
+            continue
         try:
             datetime.date.fromisoformat(stamp)
         except ValueError:
@@ -289,7 +322,7 @@ IDENTIFIERS = (
 )
 
 
-def audience(configuration: config.Config) -> dict | None:
+def audience(configuration: config.Config) -> config.Block | None:
     """§ 8's item triple, or None where the project states no reader for an item."""
     triple = configuration.get(config.ITEM_AUDIENCE)
     return dict(triple) if isinstance(triple, dict) else None
@@ -297,9 +330,9 @@ def audience(configuration: config.Config) -> dict | None:
 
 def exempt_headings(configuration: config.Config) -> set[str]:
     """The headings, folded, of the sections the triple does not govern."""
-    triple = audience(configuration) or {}
+    triple: config.Block = audience(configuration) or {}
     headings = config.item_section_headings(configuration.data)
-    return {headings[name.strip()].casefold() for name in (triple.get("exempt") or [])
+    return {headings[name.strip()].casefold() for name in config.as_texts(triple.get("exempt"))
             if headings.get(name.strip())}
 
 
@@ -323,13 +356,13 @@ def governed_lines(body: str, exempt: set[str]) -> list[tuple[str, int, str, str
         fence = FENCE.match(line)
         heading = None if fenced or fence else HEADING.match(line)
         if heading:
-            level = len(heading.group(1))
+            level = len(_group(heading, 1))
             open_sections = [(lvl, text) for lvl, text in open_sections if lvl < level]
-            open_sections.append((level, heading.group(2).strip()))
+            open_sections.append((level, _group(heading, 2).strip()))
             continue
         state = FENCED if fenced else PROSE
         if fence:
-            marker = fence.group(1)[0]
+            marker = _group(fence, 1)[0]
             if fenced is None:
                 fenced, state = marker, OPENS
             elif fenced == marker:
@@ -341,9 +374,9 @@ def governed_lines(body: str, exempt: set[str]) -> list[tuple[str, int, str, str
     return lines
 
 
-def register_findings(configuration: config.Config, body: str) -> list[dict]:
+def register_findings(configuration: config.Config, body: str) -> list[Finding]:
     """Every code, path or identifier a governed section carries; `[]` where none."""
-    findings: list[dict] = []
+    findings: list[Finding] = []
 
     def finding(section: str, number: int, what: str, text: str) -> None:
         findings.append({"section": section, "line": number, "carries": what, "text": text})
@@ -354,14 +387,14 @@ def register_findings(configuration: config.Config, body: str) -> list[dict]:
             finding(section, number, "a fenced block", line.strip())
         if state != PROSE:
             continue
-        for span in INLINE_CODE.findall(line):
+        for span in _findall(INLINE_CODE, line):
             finding(section, number, "a span in backticks", span)
         prose = URL.sub(" ", INLINE_CODE.sub(" ", line))
-        for path in PATH.findall(prose):
+        for path in _findall(PATH, prose):
             finding(section, number, "a path", path)
         prose = PATH.sub(" ", prose)
         for what, pattern in IDENTIFIERS:
-            for match in pattern.findall(prose):
+            for match in _findall(pattern, prose):
                 finding(section, number, f"an identifier: {what}", match)
     return findings
 
@@ -369,43 +402,54 @@ def register_findings(configuration: config.Config, body: str) -> list[dict]:
 # --- the suite -------------------------------------------------------------
 
 
-def _a_project(tmp: str, entries=None, addendum=None, triple=None) -> config.Config:
+def _child(block: config.Block, key: str) -> config.Block:
+    """The mapping under `key`, set to an empty one where none is there yet."""
+    child = block.get(key)
+    if not isinstance(child, dict):
+        child = {}
+        block[key] = child
+    return child
+
+
+def _a_project(tmp: str, entries: list[config.Value] | None = None,
+               addendum: str | None = None,
+               triple: config.Block | None = None) -> config.Config:
     """A loadable configuration in a tree of its own, declaring `entries` or nothing.
 
     Built from an example rather than written here, for the reason the sibling
     consumers' fixtures are: a configuration the shared reader would refuse makes
     every answer below an answer about nothing.
     """
-    import yaml
-
-    with open(os.path.join(config.EXAMPLES, "github-issues.yaml"), encoding="utf-8") as handle:
-        data = yaml.safe_load(handle)
+    example = os.path.join(config.EXAMPLES, "github-issues.yaml")
+    with open(example, encoding="utf-8") as handle:
+        data = config.as_block(config._load_yaml(handle.read(), example))
     data["roots"] = {"code": "."}
-    template = data.setdefault("work_item", {}).setdefault("template", {})
+    template = _child(_child(data, "work_item"), "template")
     if entries is None:
         template.pop("declared", None)
     else:
         template["declared"] = entries
     if addendum is not None:
-        data.setdefault("tracker", {})["duplicate"] = "append"
-        template.setdefault("sections", {})["addendum"] = addendum
+        _child(data, "tracker")["duplicate"] = "append"
+        _child(template, "sections")["addendum"] = addendum
     if triple is not None:
-        data["language"].setdefault("artifacts", {})["work_item"] = {
-            "language": data["language"]["work_item"], **triple}
+        language = config.as_block(data["language"])
+        _child(language, "artifacts")["work_item"] = {
+            "language": language["work_item"], **triple}
     os.makedirs(os.path.join(tmp, ".claude"), exist_ok=True)
     with open(os.path.join(tmp, config.CONFIG_PATH), "w", encoding="utf-8") as handle:
-        handle.write(yaml.safe_dump(data, allow_unicode=True))
+        handle.write(config._dump_yaml(data, allow_unicode=True))
     return config.load(tmp)
 
 
-A_PLAN = {
+A_PLAN: config.Block = {
     "name": "plan",
     "heading": "Implementation plan",
     "fills": "the steps the work takes, read off a scan of the code",
     "source": "code",
     "required": True,
 }
-A_NOTE = {
+A_NOTE: config.Block = {
     "name": "notes",
     "heading": "Notes from the requester",
     "fills": "anything the person added that is not the outcome",
@@ -443,7 +487,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         if not condition:
             failures.append(label)
 
-    def problems_of(project, body, root=None) -> list[str]:
+    def problems_of(project: config.Config, body: str, root: str | None = None) -> list[str]:
         return [each["problem"] for each in hold(project, body, root)]
 
     print("the facts this module reads rather than carries")
@@ -654,11 +698,11 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
                         "--after", after_file]) == NOTHING_DECLARED)
         print()
         print("who the governed sections are written for (§ 8)")
-        reader = {"register": "business", "audience": "whoever ordered the work"}
+        reader: config.Block = {"register": "business", "audience": "whoever ordered the work"}
         held = _a_project(os.path.join(tmp, "audience"), [A_PLAN],
                           triple={**reader, "exempt": ["plan"]})
 
-        def carried(project, body) -> list[tuple[str, str]]:
+        def carried(project: config.Config, body: str) -> list[tuple[str, str]]:
             return [(each["section"], each["carries"])
                     for each in register_findings(project, body)]
 
@@ -765,6 +809,11 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
 # --- the command line ------------------------------------------------------
 
 
+def _dump(report: dict[str, object]) -> str:
+    """A report as the JSON every command here prints."""
+    return json.dumps(report, indent=2, ensure_ascii=False)
+
+
 def _read(path: str) -> str | None:
     try:
         with open(path, encoding="utf-8", newline="") as handle:
@@ -774,16 +823,16 @@ def _read(path: str) -> str | None:
         return None
 
 
-def _append_command(configuration: config.Config, args) -> int:
+def _append_command(configuration: config.Config, args: _Arguments) -> int:
     """`addendum` and `appended`: § 3's append mode at a command line."""
     mode = duplicate_mode(configuration)
     if mode != APPEND:
-        print(json.dumps({
+        print(_dump({
             "mode": mode, "holds": None, "problems": [],
             "report": [f"This project states `tracker.duplicate: {mode}`, so a confirmed "
                        "duplicate is rewritten and gains no dated section to compose or "
                        "hold (§ 3)."],
-        }, indent=2, ensure_ascii=False))
+        }))
         return NOTHING_DECLARED
     before = _read(args.before)
     if before is None:
@@ -812,20 +861,19 @@ def _append_command(configuration: config.Config, args) -> int:
     if after is None:
         return 2
     problems = hold_appended(configuration, before, after)
-    print(json.dumps({"mode": mode, "holds": not problems, "problems": problems},
-                     indent=2, ensure_ascii=False))
+    print(_dump({"mode": mode, "holds": not problems, "problems": problems}))
     return 1 if problems else 0
 
 
 def _register(configuration: config.Config, body_file: str) -> int:
     triple = audience(configuration)
     if triple is None:
-        print(json.dumps({
+        print(_dump({
             "audience": None, "findings": [],
             "report": ["No item audience is configured (`language.artifacts.work_item` is "
                        "absent), so no section is held to a reader and the item is filed "
                        "as it was before the key existed (§ 8)."],
-        }, indent=2, ensure_ascii=False))
+        }))
         return NO_AUDIENCE
     try:
         with open(body_file, encoding="utf-8") as handle:
@@ -834,16 +882,29 @@ def _register(configuration: config.Config, body_file: str) -> int:
         print(f"the body could not be read: {exc}", file=sys.stderr)
         return 2
     findings = register_findings(configuration, body)
-    print(json.dumps({
+    print(_dump({
         "audience": {key: triple.get(key) for key in ("register", "audience")},
-        "exempt": list(triple.get("exempt") or []),
+        "exempt": config.as_list(triple.get("exempt")),
         "findings": findings,
         "report": ["⚠️ A finding is for the filing role to judge, not a refusal: a product "
                    "name can read as an identifier, and a detail written in plain words "
                    "reads as nothing (§ 8)."],
-    }, indent=2, ensure_ascii=False))
+    }))
     return 1 if findings else 0
 
+
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    skills_root: str
+    self_test: bool
+    what: str | None
+    body_file: str
+    code_root: str | None
+    before: str
+    material: str
+    date: str | None
+    after: str
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -872,7 +933,7 @@ def main(argv: list[str] | None = None) -> int:
     register.add_argument("--skills-root", default=".")
     register.add_argument("--body-file", required=True)
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
 
@@ -889,16 +950,16 @@ def main(argv: list[str] | None = None) -> int:
 
     entries = declared(configuration)
     if args.what != "check":
-        print(json.dumps({"declared": entries}, indent=2, ensure_ascii=False))
+        print(_dump({"declared": entries}))
         return 0 if entries else NOTHING_DECLARED
 
     if not entries:
-        print(json.dumps({
+        print(_dump({
             "holds": None, "problems": [],
             "report": ["This project declares no section beyond the procedure's "
                        "(`work_item.template.declared: []`), so a body is held to "
                        "nothing here and files as it did before the key existed (§ 4.4)."],
-        }, indent=2, ensure_ascii=False))
+        }))
         return NOTHING_DECLARED
     try:
         with open(args.body_file, encoding="utf-8") as handle:
@@ -907,8 +968,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"the body could not be read: {exc}", file=sys.stderr)
         return 2
     problems = hold(configuration, body, args.code_root)
-    print(json.dumps({"holds": not problems, "problems": problems},
-                     indent=2, ensure_ascii=False))
+    print(_dump({"holds": not problems, "problems": problems}))
     return 1 if problems else 0
 
 
