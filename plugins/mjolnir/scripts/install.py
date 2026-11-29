@@ -83,7 +83,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from typing import NamedTuple
+from typing import Callable, Iterable, NamedTuple, Protocol, Sequence, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -91,6 +91,7 @@ if HERE not in sys.path:
 
 import config  # noqa: E402 -- the one reader of the surface
 from config import ConfigError  # noqa: E402
+from config import Block, Value, as_block, as_blocks, as_list, as_text, as_texts, as_value  # noqa: E402
 
 # ⛔ Imported for one fact and not for its checks: where a host kind keeps its
 # workflow definitions. That module declares it as the only host fact it
@@ -247,14 +248,16 @@ CANNOT_RUN = "cannot run from a checkout"
 # run reporting zero is reporting a gate that is not there.
 INCOMPLETE = (WAITING, OCCUPIED, UNSTATABLE, NO_PLACE, UNDETERMINED, CANNOT_RUN)
 
-_ABSENT = object()
-
 # What an artifact's `mode` says when it states none: take the kind's. ⛔ A
 # sentinel rather than `None`, because `None` is itself a mode answer -- *leave
 # whatever the file system gave it* -- and collapsing the two would make a
 # workflow's deliberate absence of a mode indistinguishable from an artifact
 # that never said.
-_BY_KIND = object()
+class _ByKind:
+    """The type of `_BY_KIND`, which no other value has."""
+
+
+_BY_KIND = _ByKind()
 
 
 class Artifact:
@@ -272,14 +275,14 @@ class Artifact:
         leaf: str,
         *,
         needs: tuple[str, ...] = (),
-        wanted=None,
-        body=None,
-        entry=None,
+        wanted: Callable[[config.Config], bool] | None = None,
+        body: Callable[[config.Config], str] | None = None,
+        entry: Callable[[config.Config], Block | None] | None = None,
         registers_as: str | None = None,
         comment: str = HASH,
-        mode: int | None = _BY_KIND,
-        cannot_run=None,
-    ):
+        mode: int | None | _ByKind = _BY_KIND,
+        cannot_run: Callable[[config.Config], str | None] | None = None,
+    ) -> None:
         # ⛔ Refused at construction and not reported per run. `leaf` is the one
         # field that decides *where* a file lands, the registry is code in this
         # repository, and `place()` joins it onto a directory it read from the
@@ -298,7 +301,7 @@ class Artifact:
         self.name = name
         self.kind = kind
         self.leaf = leaf
-        self.mode = MODES.get(kind) if mode is _BY_KIND else mode
+        self.mode: int | None = MODES.get(kind) if isinstance(mode, _ByKind) else mode
         self.needs = needs
         # Absent, an artifact is wanted wherever its values are stated, which
         # `needs` already answers. A gate whose presence turns on a facet of
@@ -337,17 +340,16 @@ class Artifact:
         """
         return [
             path for path in self.needs
-            if configuration.get(path, _ABSENT) is _ABSENT
-            or configuration.get(path) is None
+            if configuration.get(path) is None
         ]
 
     def body(self, configuration: config.Config) -> str:
         return "" if self._body is None else self._body(configuration)
 
-    def entry(self, configuration: config.Config):
+    def entry(self, configuration: config.Config) -> Block | None:
         return None if self._entry is None else self._entry(configuration)
 
-    def standing_entry(self, configuration: config.Config):
+    def standing_entry(self, configuration: config.Config) -> Block | None:
         """The entry this configuration already states for this artifact, or None.
 
         ⛔ Found by the workflow name § 2 keys the facet on, and never
@@ -407,6 +409,14 @@ class Template(NamedTuple):
 TEMPLATES = {"github": Template("ubuntu-latest", "actions/checkout@v4")}
 
 
+class Runner(TypedDict):
+    """What a generated job carries about where it runs (`runner_of`)."""
+
+    label: Value
+    budget: Value
+    group: Value
+
+
 def permission_lines(checks_out: bool) -> list[str]:
     """The `permissions` block a generated workflow carries, from whether its job checks out.
 
@@ -431,7 +441,7 @@ def permission_lines(checks_out: bool) -> list[str]:
             "permissions: {}"]
 
 
-def runner_of(configuration: config.Config) -> dict:
+def runner_of(configuration: config.Config) -> Runner:
     """The label, the budget and the supersession group a generated job carries.
 
     ⛔ **Nothing is chosen here.** Where the project states a runner, all three
@@ -455,10 +465,10 @@ def runner_of(configuration: config.Config) -> dict:
             "keeps that default off the configuration surface -- so there is "
             "nothing to write a generated job's `runs-on` from."
         )
-    return {"label": TEMPLATES[kind].default_label, "budget": None, "group": None}
+    return {"label": TEMPLATES[as_text(kind)].default_label, "budget": None, "group": None}
 
 
-def _scalar(value) -> str:
+def _scalar(value: Value) -> str:
     """One YAML scalar, quoted by the emitter rather than by hand.
 
     ⛔ Every value a generated workflow carries goes through this. ⚠️ The one
@@ -473,10 +483,11 @@ def _scalar(value) -> str:
     # lines, and the second one landed at the emitter's own indent rather than
     # inside the block this scalar is written into — valid to one parser, and a
     # workflow the host may refuse to load, for a value nobody can see is long.
-    dumped = yaml.safe_dump(
-        [value], default_flow_style=True, allow_unicode=True, width=10 ** 6,
-    ).strip()
-    one_line = dumped[1:-1].strip()
+    wrapped: list[Value] = [value]
+    dumped: str = yaml.safe_dump(
+        wrapped, default_flow_style=True, allow_unicode=True, width=10 ** 6,
+    )
+    one_line = dumped.strip()[1:-1].strip()
     if "\n" in one_line:
         raise ValueError(
             f"a generated file's scalar came back on more than one line: {one_line!r}"
@@ -503,7 +514,7 @@ TITLE_GATE_TYPES = ("opened", "edited", "synchronize", "reopened", "ready_for_re
 
 def _title_gate(configuration: config.Config) -> str:
     """The workflow file that refuses a title not opening with this project's form."""
-    form = title_form.form(configuration)
+    form = as_block(title_form.form(configuration))
     where = runner_of(configuration)
     lines = [
         f"name: {_scalar(TITLE_GATE_WORKFLOW)}",
@@ -520,9 +531,9 @@ def _title_gate(configuration: config.Config) -> str:
     # written as a filter matching everything: § 2 reads an omitted filter as
     # *the run covers every change*, and a `branches:` list spelling that out
     # would be a filter the facet then has to describe.
-    if list(form["into"]) != [config.ANY_REF]:
+    if as_list(form["into"]) != [config.ANY_REF]:
         lines.append("    branches:")
-        lines += [f"      - {_scalar(ref)}" for ref in form["into"]]
+        lines += [f"      - {_scalar(ref)}" for ref in as_list(form["into"])]
     lines += ["", *permission_lines(checks_out=False)]
     if where["group"] is not None:
         lines += [
@@ -657,7 +668,7 @@ def body_gate_workflow(configuration: config.Config) -> str:
     is the same commit it always was -- so reading the body from the event is
     what makes `edited` worth triggering on at all.
     """
-    template = TEMPLATES[configuration.get("host.kind")]
+    template = TEMPLATES[as_text(configuration.get("host.kind"))]
     runner = configuration.runner()
     label = template.default_label if runner is None else runner["label"]
     lines = [
@@ -705,7 +716,7 @@ def body_gate_workflow(configuration: config.Config) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _title_gate_entry(configuration: config.Config) -> dict | None:
+def _title_gate_entry(configuration: config.Config) -> Block | None:
     """The `host.checks` entry the title gate registers, or None where there is none.
 
     ⛔ **No `mirrors`, and that is the entry's whole shape rather than a key left
@@ -724,11 +735,11 @@ def _title_gate_entry(configuration: config.Config) -> dict | None:
     types = ", ".join(TITLE_GATE_TYPES)
     return {
         "workflow": TITLE_GATE_WORKFLOW,
-        "triggers": [f"pull_request({types}) -> {ref}" for ref in form["into"]],
+        "triggers": [f"pull_request({types}) -> {ref}" for ref in as_list(form["into"])],
     }
 
 
-def body_gate_entry(configuration: config.Config) -> dict:
+def body_gate_entry(configuration: config.Config) -> Block:
     """§ 2's entry for the run this gate makes.
 
     ⛔ It states a `mirrors`, and that is § 20's own distinction from a gate
@@ -800,17 +811,27 @@ def _ignored(path: str) -> bool:
 # entry that registers the run.
 
 
+class Carrier(Protocol):
+    """What a facet gate reads off its carrier module."""
+
+    __file__: str | None
+
+    def from_config(self, configuration: config.Config) -> Value: ...
+
+    def render(self, stated: Value) -> str: ...
+
+
 class FacetGate(NamedTuple):
     """One facet's gate, stated once and read by every function below."""
 
     facet: str
     carried: str           # the `carrier` value that means the facet is carried
-    module: object         # the carrier, which renders its own vendored half
+    module: Carrier        # the carrier, which renders its own vendored half
     workflow: str
     leaf: str
     job: str
     step: str
-    says: tuple            # the workflow's own head comment
+    says: tuple[str, ...]  # the workflow's own head comment
     full_history: bool     # whether the run reads a merge base
 
 
@@ -844,7 +865,7 @@ FACET_GATE_TRIGGER = "pull_request -> *"
 
 
 def _script_leaf(gate: FacetGate) -> str:
-    return os.path.basename(gate.module.__file__)
+    return os.path.basename(gate.module.__file__ or "")
 
 
 def _command(gate: FacetGate) -> str:
@@ -852,15 +873,15 @@ def _command(gate: FacetGate) -> str:
     return f"python3 {TOOLKIT_DIRECTORY}/{_script_leaf(gate)}"
 
 
-def _carried(gate: FacetGate):
-    return lambda c: (c.get(gate.facet) or {}).get("carrier") == gate.carried
+def _carried(gate: FacetGate) -> Callable[[config.Config], bool]:
+    return lambda c: as_block(c.get(gate.facet)).get("carrier") == gate.carried
 
 
-def _stated(gate: FacetGate, configuration: config.Config):
+def _stated(gate: FacetGate, configuration: config.Config) -> Value:
     return gate.module.from_config(configuration)
 
 
-def _cannot_run(gate: FacetGate):
+def _cannot_run(gate: FacetGate) -> Callable[[config.Config], str | None]:
     def answer(configuration: config.Config) -> str | None:
         refused = withheld(configuration, (gate.facet,))
         if refused:
@@ -872,13 +893,13 @@ def _cannot_run(gate: FacetGate):
     return answer
 
 
-def _checker(gate: FacetGate):
+def _checker(gate: FacetGate) -> Callable[[config.Config], str]:
     return lambda c: gate.module.render(_stated(gate, c))
 
 
-def _workflow(gate: FacetGate):
+def _workflow(gate: FacetGate) -> Callable[[config.Config], str]:
     def body(configuration: config.Config) -> str:
-        template = TEMPLATES[configuration.get("host.kind")]
+        template = TEMPLATES[as_text(configuration.get("host.kind"))]
         where = runner_of(configuration)
         lines = [f"name: {_scalar(gate.workflow)}", "", *gate.says, "",
                  "on:", "  pull_request:", "", *permission_lines(checks_out=True)]
@@ -900,12 +921,12 @@ def _workflow(gate: FacetGate):
     return body
 
 
-def _entry(gate: FacetGate):
+def _entry(gate: FacetGate) -> Callable[[config.Config], Block | None]:
     return lambda _c: {"workflow": gate.workflow, "mirrors": _command(gate),
                        "triggers": FACET_GATE_TRIGGER}
 
 
-def _facet_artifacts(gate: FacetGate) -> tuple:
+def _facet_artifacts(gate: FacetGate) -> tuple[Artifact, Artifact]:
     """The checker and the workflow for one facet, in install order."""
     wanted, blocked = _carried(gate), _cannot_run(gate)
     return (
@@ -980,7 +1001,7 @@ def workflow_directory(configuration: config.Config) -> str | None:
     which § 2 makes an answer rather than a gap -- so there is nowhere to write
     and this step says so instead of guessing a path.
     """
-    where = check_host_checks.DEFINITIONS.get(configuration.get("host.kind"))
+    where = check_host_checks.DEFINITIONS.get(as_text(configuration.get("host.kind")))
     return None if where is None else where.directory
 
 
@@ -1120,7 +1141,8 @@ def place(configuration: config.Config, artifact: Artifact) -> str | None:
 # --- the `host.checks` entry an artifact registers -------------------------
 
 
-def refuses_entry(configuration: config.Config, entry: dict, replacing=None) -> str | None:
+def refuses_entry(configuration: config.Config, entry: Block,
+                  replacing: Block | None = None) -> str | None:
     """Why the surface cannot state this entry, or None where it can.
 
     ⛔ Asked of the **reader** rather than answered here. Every refusal § 2
@@ -1163,11 +1185,11 @@ def refuses_entry(configuration: config.Config, entry: dict, replacing=None) -> 
     """
     data = copy.deepcopy(configuration.data)
     layer = {path: _taken_out(data, path) for path in configuration.private_blocks}
-    data.setdefault("host", {})
+    host = as_block(data.setdefault("host", {}))
     # ⚠️ `stated` and not `standing`: one entry is what `one()` calls the
     # standing entry, and the same word for the whole list beside it is the
     # reading this module is written against.
-    stated = list(data["host"].get("checks") or [])
+    stated = list(as_list(host.get("checks")))
     if replacing is not None:
         # ⛔ The first copy and not every equal one: a facet legitimately states
         # one entry, so dropping all matches would be this step deciding what a
@@ -1178,7 +1200,7 @@ def refuses_entry(configuration: config.Config, entry: dict, replacing=None) -> 
             if existing == replacing:
                 del stated[index]
                 break
-    data["host"]["checks"] = stated + [entry]
+    host["checks"] = [*stated, entry]
     # ⛔ Every failure is an answer with the entry named, which is what this step
     # promises. ⚠️ Caught as `ConfigError` alone, an entry the reader cannot even
     # be *shown* — one carrying a value no safe dump represents — left this
@@ -1186,8 +1208,8 @@ def refuses_entry(configuration: config.Config, entry: dict, replacing=None) -> 
     # stated a refusal. Nothing is left behind either way, the pre-check running
     # before any write, but a traceback is not the named answer.
     try:
-        config.load_text(yaml.safe_dump(data, allow_unicode=True), ".", check_paths=False,
-                         private_layer=layer or None)
+        dumped: str = yaml.safe_dump(data, allow_unicode=True)
+        config.load_text(dumped, ".", check_paths=False, private_layer=layer or None)
     except ConfigError as exc:
         return str(exc)
     except Exception as exc:                     # noqa: BLE001 - naming it is the point
@@ -1197,7 +1219,7 @@ def refuses_entry(configuration: config.Config, entry: dict, replacing=None) -> 
     return None
 
 
-def _taken_out(data: dict, path: str):
+def _taken_out(data: Block, path: str) -> Value:
     """Remove the value at a dotted path from `data` and return it.
 
     An emptied mapping above it is removed too, so the copy reads as a tracked
@@ -1206,7 +1228,7 @@ def _taken_out(data: dict, path: str):
     *parents, leaf = path.split(".")
     trail = [data]
     for part in parents:
-        trail.append(trail[-1][part])
+        trail.append(as_block(trail[-1][part]))
     value = trail[-1].pop(leaf)
     for node, part in zip(reversed(trail[:-1]), reversed(parents)):
         if node[part]:
@@ -1215,7 +1237,7 @@ def _taken_out(data: dict, path: str):
     return value
 
 
-def already_registered(configuration: config.Config, entry: dict) -> bool:
+def already_registered(configuration: config.Config, entry: Block) -> bool:
     """Whether this exact entry is already stated, content and all.
 
     ⛔ Full equality and not the workflow name, which is the stricter of the two
@@ -1224,11 +1246,11 @@ def already_registered(configuration: config.Config, entry: dict) -> bool:
     registered while the facet described a run the file no longer makes.
     """
     return any(
-        existing == entry for existing in (configuration.get("host.checks") or [])
+        existing == entry for existing in as_list(configuration.get("host.checks"))
     )
 
 
-def registered_as(configuration: config.Config, workflow: str) -> dict | None:
+def registered_as(configuration: config.Config, workflow: str) -> Block | None:
     """The entry this configuration states under `workflow`, or None.
 
     ⛔ The complement of the test above, and keyed on the one name § 2 keys the
@@ -1236,7 +1258,7 @@ def registered_as(configuration: config.Config, workflow: str) -> dict | None:
     artifact write — where full equality cannot, the content being gone with the
     facet that composed it.
     """
-    for existing in (configuration.get("host.checks") or []):
+    for existing in as_list(configuration.get("host.checks")):
         if isinstance(existing, dict) and existing.get("workflow") == workflow:
             return existing
     return None
@@ -1291,8 +1313,8 @@ def _members(lines: list[str]) -> tuple[int, str, list[tuple[int, int]]] | str:
     parse against a list written the other way.
     """
     host = next(
-        (i for i, line in enumerate(lines) if HOST.match(line)
-         and _value(HOST.match(line).group("rest")) == ""),
+        (i for i, line in enumerate(lines)
+         if (opened := HOST.match(line)) and _value(opened.group("rest")) == ""),
         None,
     )
     if host is None:
@@ -1306,7 +1328,8 @@ def _members(lines: list[str]) -> tuple[int, str, list[tuple[int, int]]] | str:
         found = CHECKS.match(line)
         if not found:
             continue
-        indent, rest = found.group("indent"), _value(found.group("rest"))
+        indent: str = found.group("indent")
+        rest = _value(found.group("rest"))
         if rest == "[]":
             return index, indent + "  ", []
         if rest != "":
@@ -1315,7 +1338,8 @@ def _members(lines: list[str]) -> tuple[int, str, list[tuple[int, int]]] | str:
                 "into. A block list, or an empty list written `[]`, are the two shapes "
                 "it reads."
             )
-        member, spans = None, []
+        member: str | None = None
+        spans: list[tuple[int, int]] = []
         for after in range(index + 1, len(lines)):
             following = lines[after]
             if _blank(following):
@@ -1364,19 +1388,21 @@ def _insertion(lines: list[str]) -> tuple[int, str, bool] | str:
         # ⚠️ Either `checks: []`, which is replaced, or a key with nothing under
         # it — which the reader refuses as a facet, so the only file in that
         # shape is one this step is about to make loadable.
-        return index, member, _value(CHECKS.match(lines[index]).group("rest")) == "[]"
+        key = CHECKS.match(lines[index])
+        return index, member, key is not None and _value(key.group("rest")) == "[]"
     return spans[-1][1], member, False
 
 
-def rendered_entry(entry: dict, indent: str) -> list[str]:
+def rendered_entry(entry: Block, indent: str) -> list[str]:
     """One `host.checks` member as lines, at the stated indent."""
-    dumped = yaml.safe_dump(
-        [entry], default_flow_style=False, sort_keys=False, allow_unicode=True,
+    wrapped: list[Value] = [entry]
+    dumped: str = yaml.safe_dump(
+        wrapped, default_flow_style=False, sort_keys=False, allow_unicode=True,
     )
     return [indent + line if line.strip() else line for line in dumped.splitlines()]
 
 
-def register(configuration: config.Config, entry: dict) -> str | None:
+def register(configuration: config.Config, entry: Block) -> str | None:
     """Write one entry into this project's own configuration file.
 
     Returns None on success, or a sentence naming why not. ⛔ The write is
@@ -1412,7 +1438,7 @@ def register(configuration: config.Config, entry: dict) -> str | None:
     return _written_back(configuration, path, before, text, entry, present=True)
 
 
-def unregister(configuration: config.Config, entry: dict) -> str | None:
+def unregister(configuration: config.Config, entry: Block) -> str | None:
     """Take one entry back out of this project's own configuration file.
 
     ⛔ The inverse half of `register`, and it exists because without it removal
@@ -1440,8 +1466,9 @@ def unregister(configuration: config.Config, entry: dict) -> str | None:
     for start, end in spans:
         block = "\n".join(line[len(_member):] for line in lines[start:end + 1])
         try:
-            read = yaml.safe_load("- " + block.lstrip("- ").lstrip())
-        except yaml.YAMLError:
+            loaded: object = yaml.safe_load("- " + block.lstrip("- ").lstrip())
+            read = as_value(loaded)
+        except (yaml.YAMLError, ValueError):
             continue
         if not (isinstance(read, list) and read and read[0] == entry):
             continue
@@ -1463,7 +1490,7 @@ def _written_back(
     path: str,
     before: str,
     text: str,
-    entry: dict,
+    entry: Block,
     *,
     present: bool,
 ) -> str | None:
@@ -1510,13 +1537,21 @@ def _written_back(
 # --- the step --------------------------------------------------------------
 
 
-def _state(artifact: Artifact, answer: str, path: str | None, **rest) -> dict:
+class Report(TypedDict):
+    """What a run, a removal or a facet reading answers."""
+
+    artifacts: list[Block]
+    wrote: bool
+    report: list[str]
+
+
+def _state(artifact: Artifact, answer: str, path: str | None, **rest: Value) -> Block:
     return {"artifact": artifact.name, "kind": artifact.kind,
             "path": path, "answer": answer, **rest}
 
 
 def _with_clone_answer(configuration: config.Config, artifact: Artifact,
-                       state: dict) -> dict:
+                       state: Block) -> Block:
     """`state` carrying what a fresh clone would have at this artifact's place.
 
     ⛔ **On every answer and not only on the ones that wrote something.** A
@@ -1541,7 +1576,7 @@ def _with_clone_answer(configuration: config.Config, artifact: Artifact,
     return {**state, "after_a_clone": after_a_clone(route)}
 
 
-def one(configuration: config.Config, artifact: Artifact, *, write: bool) -> dict:
+def one(configuration: config.Config, artifact: Artifact, *, write: bool) -> Block:
     """Bring one artifact to the state this configuration asks for.
 
     ⛔ The order of the tests is the rule rather than a convenience. The entry
@@ -1560,7 +1595,7 @@ def one(configuration: config.Config, artifact: Artifact, *, write: bool) -> dic
         configuration, artifact, _one(configuration, artifact, write=write))
 
 
-def _one(configuration: config.Config, artifact: Artifact, *, write: bool) -> dict:
+def _one(configuration: config.Config, artifact: Artifact, *, write: bool) -> Block:
     """The answer itself, before the clone reading its caller attaches."""
     asked = artifact.wanted(configuration)
     path = place(configuration, artifact)
@@ -1581,7 +1616,7 @@ def _one(configuration: config.Config, artifact: Artifact, *, write: bool) -> di
             "says they are called from outside this repository",
         )
 
-    here = None
+    here: str | None = None
     if os.path.exists(path):
         with open(path, encoding="utf-8") as handle:
             here = handle.read()
@@ -1613,7 +1648,7 @@ def _one(configuration: config.Config, artifact: Artifact, *, write: bool) -> di
 
     absent = artifact.absent_values(configuration)
     if absent:
-        return _state(artifact, WAITING, path, values=absent,
+        return _state(artifact, WAITING, path, values=[*absent],
                       standing=here is not None,
                       because="the configuration asks for this artifact and states no "
                               "value for what it would say, so it is not written")
@@ -1654,7 +1689,7 @@ def _one(configuration: config.Config, artifact: Artifact, *, write: bool) -> di
 
     made = _place_it(path, wanted_text, artifact)
 
-    if needs_entry:
+    if needs_entry and entry is not None:
         # ⛔ An earlier entry of this artifact's comes out before the new one goes
         # in, and in that order: two entries under one workflow name are the one
         # shape § 2's key cannot be read through, so a run that appended first
@@ -1767,10 +1802,10 @@ def _put_back(path: str, here: str | None, made: str | None) -> None:
 
 def run(
     configuration: config.Config,
-    artifacts: tuple[Artifact, ...] = None,
+    artifacts: tuple[Artifact, ...] | None = None,
     *,
     write: bool,
-) -> dict:
+) -> Report:
     """Every artifact brought to the state this configuration asks for.
 
     ⛔ The configuration is **re-read after any artifact that registered**, and
@@ -1791,13 +1826,14 @@ def run(
     schedule.
     """
     members = ARTIFACTS if artifacts is None else artifacts
-    wanted, unwanted = [], []
+    wanted: list[tuple[int, Artifact]] = []
+    unwanted: list[tuple[int, Artifact]] = []
     for index, artifact in enumerate(members):
         (wanted if artifact.wanted(configuration) else unwanted).append((index, artifact))
     # ⛔ Keyed by position and never by name: two members may legitimately carry
     # one name -- a fixture list does -- and a name-keyed answer would report
     # one artifact's state twice while losing the other's.
-    by_position = {}
+    by_position: dict[int, Block] = {}
     for index, artifact in list(reversed(unwanted)) + wanted:
         state = one(configuration, artifact, write=write)
         by_position[index] = state
@@ -1810,7 +1846,7 @@ def run(
                 # the configuration as it stands rather than guessing.
                 pass
     states = [by_position[index] for index in range(len(members))]
-    report = []
+    report: list[str] = []
     if not members:
         report.append(
             "No artifact is registered, so this step wrote nothing and holds nothing. "
@@ -1826,10 +1862,10 @@ def run(
 
 def removal(
     configuration: config.Config,
-    artifacts: tuple[Artifact, ...] = None,
+    artifacts: tuple[Artifact, ...] | None = None,
     *,
     write: bool,
-) -> dict:
+) -> Report:
     """Take out every artifact carrying the marker, and its entry, and nothing else.
 
     ⛔ **Two things installing wrote, so two things removal takes out.** ⚠️
@@ -1848,9 +1884,9 @@ def removal(
     in registry order, as it is there.
     """
     members = ARTIFACTS if artifacts is None else artifacts
-    by_position: dict[int, dict] = {}
+    by_position: dict[int, Block] = {}
 
-    def answered(index: int, state: dict) -> None:
+    def answered(index: int, state: Block) -> None:
         # ⛔ The same one exit `one` above routes its answers through, so the
         # removal path carries the clone reading too: an adopter asking what a
         # fresh clone has is asking it most often while taking the toolkit out.
@@ -1908,7 +1944,7 @@ def removal(
 
 
 def facet(configuration: config.Config,
-          artifacts: tuple[Artifact, ...] = None) -> dict:
+          artifacts: tuple[Artifact, ...] | None = None) -> Report:
     """What each artifact's state is, writing nothing."""
     return run(configuration, artifacts, write=False)
 
@@ -1916,7 +1952,7 @@ def facet(configuration: config.Config,
 # --- the self-test ---------------------------------------------------------
 
 
-A_TITLE_FORM = {
+A_TITLE_FORM: Block = {
     "reference": f"[A-KEY-{config.PLACEHOLDER}]",
     "repeated": True,
     "into": ["release/*"],
@@ -1924,9 +1960,9 @@ A_TITLE_FORM = {
 
 # The same facet with `into` stating every pull request, which is the arm where a
 # generated gate carries no `branches:` filter at all.
-EVERY_PULL_REQUEST = {**A_TITLE_FORM, "into": [config.ANY_REF]}
+EVERY_PULL_REQUEST: Block = {**A_TITLE_FORM, "into": [config.ANY_REF]}
 
-A_RUNNER = {
+A_RUNNER: Block = {
     "label": "a-runner-label",
     "concurrent_jobs": 1,
     "budget_minutes": 45,
@@ -1934,7 +1970,8 @@ A_RUNNER = {
 }
 
 
-def _a_project(tmp: str, checks=None, title=None, runner=None, facets=None) -> config.Config:
+def _a_project(tmp: str, checks: Sequence[Value] | None = None, title: Block | None = None,
+               runner: Block | None = None, facets: Block | None = None) -> config.Config:
     """A loadable configuration in a tree of its own.
 
     Built from an example rather than written here, for the reason the sibling
@@ -1950,18 +1987,20 @@ def _a_project(tmp: str, checks=None, title=None, runner=None, facets=None) -> c
     stating why.
     """
     with open(os.path.join(config.EXAMPLES, "github-issues.yaml"), encoding="utf-8") as handle:
-        data = yaml.safe_load(handle)
+        loaded: object = yaml.safe_load(handle)
+    data = as_block(as_value(loaded))
     data["roots"] = {"code": "."}
-    data.setdefault("host", {})["kind"] = "github"
-    data["host"]["checks"] = [] if checks is None else checks
+    host = as_block(data.setdefault("host", {}))
+    host["kind"] = "github"
+    host["checks"] = [] if checks is None else list(checks)
     # ⚠️ Each is popped rather than left as the example wrote it, so an arm asking
     # for the absent case gets one whichever example this fixture is built from.
-    data["host"].pop("pull_request_title", None)
-    data["host"].pop("runner", None)
+    host.pop("pull_request_title", None)
+    host.pop("runner", None)
     if title is not None:
-        data["host"]["pull_request_title"] = title
+        host["pull_request_title"] = title
     if runner is not None:
-        data["host"]["runner"] = runner
+        host["runner"] = runner
     # § 17 refuses a local check the host already runs, and a fixture colliding
     # with one would be refused by the reader rather than answered here.
     data["checks_local"] = []
@@ -1973,7 +2012,7 @@ def _a_project(tmp: str, checks=None, title=None, runner=None, facets=None) -> c
     data.update(facets or {})
     os.makedirs(os.path.join(tmp, ".claude"), exist_ok=True)
     with open(os.path.join(tmp, config.CONFIG_PATH), "w", encoding="utf-8") as handle:
-        handle.write(yaml.safe_dump(data, allow_unicode=True))
+        handle.write(_dumped(data))
     _a_repository(tmp)
     return config.load(tmp)
 
@@ -1981,7 +2020,8 @@ def _a_project(tmp: str, checks=None, title=None, runner=None, facets=None) -> c
 # Each facet gate's fixture facet, and a string only that facet carries. ⛔ Taken
 # from the carriers' own fixtures rather than written here, so the rendered copy
 # an arm runs in a bare checkout is held to the tree that carrier's suite builds.
-_A_FACET = {
+_E2E_FACET: object = check_e2e_register._a_subject().facet
+_A_FACET: Block = {
     "documents": {
         "carrier": "list",
         "files": ["*.md", "docs/**/*.md"],
@@ -1993,18 +2033,18 @@ _A_FACET = {
         "forbidden": [],
         "quoted": [],
     },
-    "e2e_register": dict(check_e2e_register._a_subject().facet),
+    "e2e_register": as_block(as_value(_E2E_FACET)),
 }
 _A_FACET_MARK = {
     "documents": "docs/a-document.md",
-    "e2e_register": str(_A_FACET["e2e_register"]["register"]),
+    "e2e_register": str(as_block(_A_FACET["e2e_register"])["register"]),
 }
 
 
 def _imports_of(text: str) -> set[str]:
     """Every top-level module this source imports, by name."""
     import ast
-    found = set()
+    found: set[str] = set()
     for node in ast.walk(ast.parse(text)):
         if isinstance(node, ast.Import):
             found.update(alias.name.split(".")[0] for alias in node.names)
@@ -2013,7 +2053,7 @@ def _imports_of(text: str) -> set[str]:
     return found
 
 
-def _isolated(script: str, extra: dict | None = None) -> subprocess.CompletedProcess:
+def _isolated(script: str, extra: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     """Run a rendered copy as a host would: isolated, from elsewhere, with a bare env.
 
     ⛔ `-I` keeps the script's own directory and every user path off `sys.path`,
@@ -2027,32 +2067,31 @@ def _isolated(script: str, extra: dict | None = None) -> subprocess.CompletedPro
                           env=env, capture_output=True, text=True, check=False)
 
 
-def _a_gate(**rest) -> Artifact:
+def _a_gate(
+    *,
+    name: str = "a-fixture-gate",
+    leaf: str = "a-fixture-gate.yml",
+    needs: tuple[str, ...] = (),
+    wanted: Callable[[config.Config], bool] | None = None,
+    entry: Callable[[config.Config], Block | None] | None = None,
+    registers_as: str | None = None,
+) -> Artifact:
     """A fixture artifact of the workflow kind.
 
     ⚠️ Fixture data and not a gate this module knows about: the gates are their
     own work items, and the registry above is empty for exactly that reason.
     """
-    defaults = dict(
-        name="a-fixture-gate",
-        kind=WORKFLOW,
-        leaf="a-fixture-gate.yml",
+    return Artifact(
+        name, WORKFLOW, leaf, needs=needs, wanted=wanted, entry=entry,
+        registers_as=registers_as,
         body=lambda _c: "name: A fixture gate\non:\n  pull_request:\n",
     )
-    defaults.update(rest)
-    return Artifact(**defaults)
 
 
-def _a_rail(**rest) -> Artifact:
+def _a_rail() -> Artifact:
     """A fixture artifact of the hook kind, with a shebang."""
-    defaults = dict(
-        name="a-fixture-rail",
-        kind=HOOK,
-        leaf="a-fixture-rail",
-        body=lambda _c: "#!/bin/sh\nexit 0\n",
-    )
-    defaults.update(rest)
-    return Artifact(**defaults)
+    return Artifact("a-fixture-rail", HOOK, "a-fixture-rail",
+                    body=lambda _c: "#!/bin/sh\nexit 0\n")
 
 
 def _registered(name: str) -> Artifact:
@@ -2072,12 +2111,12 @@ def _registered(name: str) -> Artifact:
     )
 
 
-def _answers_of(report: dict) -> dict:
+def _answers_of(report: Report) -> dict[str, Block]:
     """A report's artifact states, keyed by the name each was registered under."""
-    return {state["artifact"]: state for state in report["artifacts"]}
+    return {as_text(state["artifact"]): state for state in report["artifacts"]}
 
 
-def _answer_of(answers: dict, name: str):
+def _answer_of(answers: dict[str, Block], name: str) -> Value:
     """One artifact's answer out of those, by name and tolerantly.
 
     ⛔ Tolerant because an arm reading a name nothing registered has to
@@ -2108,7 +2147,7 @@ def _a_repository(root: str) -> bool:
     return done.returncode == 0
 
 
-AN_ENTRY = {
+AN_ENTRY: Block = {
     "workflow": "A fixture gate",
     "mirrors": "a-fixture-command",
     "triggers": "pull_request -> *",
@@ -2116,7 +2155,7 @@ AN_ENTRY = {
 
 # A shape § 2 refuses: `mirrors` beside `jobs`. ⛔ Refused by the reader and not
 # by anything here, which is what the plant using it asserts.
-A_REFUSED_ENTRY = {
+A_REFUSED_ENTRY: Block = {
     "workflow": "A fixture gate",
     "mirrors": "a-fixture-command",
     "jobs": [{"job": "a-job", "mirrors": "another-fixture-command"}],
@@ -2133,6 +2172,43 @@ SURFACE_BLOCK = config.SURFACE
 def _read(path: str) -> str:
     with open(path, encoding="utf-8") as handle:
         return handle.read()
+
+
+def _file(configuration: config.Config) -> str:
+    """The file a fixture configuration was read from; every fixture has one."""
+    return configuration.config_path or ""
+
+
+def _checks(configuration: config.Config) -> list[Value]:
+    """The `host.checks` this configuration states, as a list."""
+    return as_list(configuration.get("host.checks"))
+
+
+def _loaded(text: str) -> Value:
+    """A YAML text parsed into a `Value`."""
+    loaded: object = yaml.safe_load(text)
+    return as_value(loaded)
+
+
+def _parsed(text: str) -> Block:
+    """A YAML mapping parsed into a `Block`; anything else reads as an empty one."""
+    return as_block(_loaded(text))
+
+
+def _dumped(value: Value) -> str:
+    """`value` written as YAML, the way every fixture here writes a configuration."""
+    written: str = yaml.safe_dump(value, allow_unicode=True)
+    return written
+
+
+def _on(document: Block) -> Block:
+    """A workflow's event block, under the key YAML reads `on:` as or under `on` itself.
+
+    ⛔ A bare `on:` is read as the boolean true, so the key is matched by how it
+    prints: a mapping's keys are typed as text here, and a boolean key is not.
+    """
+    keyed = {str(key): value for key, value in document.items()}
+    return as_block(keyed["True"] if "True" in keyed else keyed.get("on"))
 
 
 # What reading from whoever is running the step looks like, as names rather
@@ -2154,12 +2230,12 @@ def _asks(source: str) -> list[str]:
     """
     import ast
 
-    found = []
+    found: list[str] = []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
                 and node.func.id in ASKING:
             found.append(node.func.id)
-        if isinstance(node, ast.Attribute) and node.attr in A_STREAM + ASKING:
+        if isinstance(node, ast.Attribute) and node.attr in (*A_STREAM, *ASKING):
             found.append(node.attr)
     return sorted(set(found))
 
@@ -2183,7 +2259,7 @@ def _reads_definitions(source: str) -> bool:
     return False
 
 
-def _spells_in_source(source: str, values) -> list[str]:
+def _spells_in_source(source: str, values: Iterable[str]) -> list[str]:
     """Any of `values` this source writes into a string literal of its own.
 
     ⛔ Read as a tree rather than matched in the text, for the reason `_spells`
@@ -2203,7 +2279,7 @@ def _spells_in_source(source: str, values) -> list[str]:
     })
 
 
-def _as_the_host_would(document: dict, job: str, title: str):
+def _as_the_host_would(document: Value, job: str, title: str) -> int | None:
     """Run a generated job's one step as a shell, with the title in the environment.
 
     ⛔ The step's own script and its own `env`, read out of the file rather than
@@ -2216,14 +2292,14 @@ def _as_the_host_would(document: dict, job: str, title: str):
     Returns the exit status, or None where the shell did not answer, which is
     this suite's second unchecked precondition after git.
     """
-    step = document["jobs"][job]["steps"][0]
+    step = as_blocks(as_block(as_block(as_block(document)["jobs"])[job])["steps"])[0]
     environment = {
         key: title if "${{" in str(value) else str(value)
-        for key, value in step["env"].items()
+        for key, value in as_block(step["env"]).items()
     }
     try:
         done = subprocess.run(
-            ["sh", "-c", step["run"]],
+            ["sh", "-c", as_text(step["run"])],
             env={**os.environ, **environment},
             capture_output=True, text=True, check=False,
         )
@@ -2232,25 +2308,29 @@ def _as_the_host_would(document: dict, job: str, title: str):
     return done.returncode
 
 
-def _restate(configuration: config.Config, title) -> config.Config:
+def _restate(configuration: config.Config, title: Block | None) -> config.Config:
     """This fixture's own file with its title facet changed, the rest left alone.
 
     ⚠️ Not `_a_project` again: that writes the file from an example, which would
     take out the entry the install just registered — and the arms below are about
     what happens to that entry when the facet it was composed from moves.
     """
-    with open(configuration.config_path, encoding="utf-8") as handle:
-        data = yaml.safe_load(handle)
+    path = configuration.config_path
+    assert path is not None, "a fixture configuration is read from a file"
+    with open(path, encoding="utf-8") as handle:
+        loaded: object = yaml.safe_load(handle)
+    data = as_block(as_value(loaded))
+    host = as_block(data["host"])
     if title is None:
-        data["host"].pop("pull_request_title", None)
+        host.pop("pull_request_title", None)
     else:
-        data["host"]["pull_request_title"] = title
-    with open(configuration.config_path, "w", encoding="utf-8") as handle:
-        handle.write(yaml.safe_dump(data, allow_unicode=True))
+        host["pull_request_title"] = title
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(_dumped(data))
     return config.load(configuration.skills_root)
 
 
-def _spells(source: str, directories) -> list[str]:
+def _spells(source: str, directories: Iterable[str]) -> list[str]:
     """Any host directory this source writes down itself, whole or in parts.
 
     ⛔ By **component** and not by the whole path. ⚠️ Measured: an arm matching
@@ -2265,7 +2345,7 @@ def _spells(source: str, directories) -> list[str]:
         node.value for node in ast.walk(ast.parse(source))
         if isinstance(node, ast.Constant) and isinstance(node.value, str)
     }
-    found = []
+    found: list[str] = []
     for directory in directories:
         parts = [part for part in directory.replace("\\", "/").split("/") if part]
         if directory in literals or any(part in literals for part in parts):
@@ -2339,7 +2419,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         project = _a_project(tmp)
         gate = _a_gate()
         first = one(project, gate, write=True)
-        path = first["path"]
+        path = as_text(first["path"])
         check("a wanted artifact is written", first["answer"] == WRITTEN, str(first))
         check(
             "it lands where this host kind keeps its definitions",
@@ -2399,18 +2479,18 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         rail = _a_rail()
         state = one(project, rail, write=True)
         check("a hook-kind artifact is written", state["answer"] == WRITTEN, str(state))
-        text = _read(state["path"]) if state["path"] else ""
+        text = _read(as_text(state["path"])) if as_text(state["path"]) else ""
         check("the shebang is still the first line", text.startswith("#!/bin/sh\n"),
               repr(text[:40]))
         check("the marker is on the second", _marked(text), repr(text[:120]))
         check(
             "git's own answer is what placed it, so a worktree resolves too",
-            os.path.dirname(state["path"] or "") == hook_directory(project.code_root),
+            os.path.dirname(as_text(state["path"]) or "") == hook_directory(project.code_root),
             str(state["path"]),
         )
         check("a second run leaves it byte-identical",
               one(project, rail, write=True)["answer"] == UNCHANGED
-              and _read(state["path"]) == text)
+              and _read(as_text(state["path"])) == text)
         stated = os.path.join(project.code_root, "a-tracked-hooks-directory")
         subprocess.run(
             ["git", "-C", project.code_root, "config", "core.hooksPath",
@@ -2431,21 +2511,21 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         _a_repository(project.code_root)
         rail = _a_rail()
         state = one(project, rail, write=True)
-        mode = stat.S_IMODE(os.stat(state["path"]).st_mode)
+        mode = stat.S_IMODE(os.stat(as_text(state["path"])).st_mode)
         check("the file carries the mode its kind states", mode == MODES[HOOK], oct(mode))
         check("and is executable, which is what git tests",
-              os.access(state["path"], os.X_OK),
+              os.access(as_text(state["path"]), os.X_OK),
               "git treats a non-executable hook as absent, so a rail installed "
               "without the bit is a rail that is not installed")
-        os.chmod(state["path"], 0o644)
+        os.chmod(as_text(state["path"]), 0o644)
         again = one(project, rail, write=True)
         check("a file whose bytes match and whose mode does not is not unchanged",
               again["answer"] == WRITTEN, str(again))
         check("and the mode is put back",
-              os.access(state["path"], os.X_OK))
-        gate = one(project, _a_gate(), write=True)
+              os.access(as_text(state["path"]), os.X_OK))
+        gate_state = one(project, _a_gate(), write=True)
         check("a workflow file is left whatever mode the file system gave it",
-              _a_gate().mode is None and gate["answer"] == WRITTEN)
+              _a_gate().mode is None and gate_state["answer"] == WRITTEN)
 
     print()
     print("the authorship rail: the one artifact no configured value decides")
@@ -2461,18 +2541,18 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check("it is written", state["answer"] == WRITTEN, str(state))
         # ⛔ The name git looks for, asserted as the name and not as the constant:
         # an arm comparing `RAIL_LEAF` to itself would pass on any spelling.
-        check("under the name git calls", os.path.basename(state["path"]) == "commit-msg",
+        check("under the name git calls", os.path.basename(as_text(state["path"])) == "commit-msg",
               str(state["path"]))
         check("in the directory git answered with",
-              os.path.dirname(state["path"]) == hook_directory(bare.code_root),
+              os.path.dirname(as_text(state["path"])) == hook_directory(bare.code_root),
               str(state["path"]))
-        text = _read(state["path"])
+        text = _read(as_text(state["path"]))
         check("the shebang keeps the first line", text.startswith("#!"), repr(text[:30]))
         check("and the marker takes the second", _marked(text), repr(text[:120]))
-        check("it is executable", os.access(state["path"], os.X_OK))
+        check("it is executable", os.access(as_text(state["path"]), os.X_OK))
         check("a second run leaves it byte-identical",
               one(bare, rail, write=True)["answer"] == UNCHANGED
-              and _read(state["path"]) == text)
+              and _read(as_text(state["path"])) == text)
         check("it registers no host.checks entry",
               rail.entry(bare) is None and rail.registers_as is None,
               "git calls this on a commit and the host makes no run of it, so an "
@@ -2485,7 +2565,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
               and "after_a_clone" in one(bare, rail, write=True),
               str(state))
         check("which for git's own answer says there is no rail at all",
-              "no rail at all" in state["after_a_clone"], state["after_a_clone"])
+              "no rail at all" in as_text(state["after_a_clone"]), as_text(state["after_a_clone"]))
 
         # ⛔ The end-to-end arm, and the one the other arms cannot reach: git
         # calling the installed file on a real commit. ⚠️ Everything above holds
@@ -2613,12 +2693,12 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         )
         state = one(tracked, _registered("attribution-rail"), write=True)
         check("the rail lands in the directory the repository stated",
-              state["answer"] == WRITTEN and os.path.dirname(state["path"]) == where,
+              state["answer"] == WRITTEN and os.path.dirname(as_text(state["path"])) == where,
               str(state))
         check("and the clone reading names that route's own gap",
-              "core.hooksPath" in state["after_a_clone"], state["after_a_clone"])
+              "core.hooksPath" in as_text(state["after_a_clone"]), as_text(state["after_a_clone"]))
         check("rather than the other one's",
-              "no rail at all" not in state["after_a_clone"], state["after_a_clone"])
+              "no rail at all" not in as_text(state["after_a_clone"]), as_text(state["after_a_clone"]))
 
     print()
     print("the artifact is placed atomically, so a half-written file is never its own")
@@ -2626,7 +2706,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         project = _a_project(tmp)
         gate = _a_gate()
         state = one(project, gate, write=True)
-        directory = os.path.dirname(state["path"])
+        directory = os.path.dirname(as_text(state["path"]))
         check("no temporary sibling is left behind",
               [n for n in os.listdir(directory)] == [gate.leaf],
               str(os.listdir(directory)))
@@ -2638,9 +2718,9 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         # arm passed with the clean-up switched off. The route that creates one
         # is the post-write rollback — a `host.checks` the reader accepts and
         # the textual walk refuses.
-        with tempfile.TemporaryDirectory() as second:
-            other = _a_project(second)
-            path = other.config_path
+        with tempfile.TemporaryDirectory() as second_tmp:
+            other = _a_project(second_tmp)
+            path = _file(other)
             with open(path, encoding="utf-8") as handle:
                 flow = handle.read().replace(
                     "checks: []",
@@ -2649,14 +2729,14 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
                 )
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(flow)
-            other = config.load(second)
+            other = config.load(second_tmp)
             refused = one(other, _a_gate(entry=lambda _c: AN_ENTRY), write=True)
             check("the post-write route is the one taken", refused["answer"] == UNSTATABLE,
                   str(refused))
-            check("a refused install leaves no artifact", not os.path.exists(refused["path"]))
+            check("a refused install leaves no artifact", not os.path.exists(as_text(refused["path"])))
             check("and no directory it created",
-                  not os.path.isdir(os.path.dirname(refused["path"])),
-                  str(os.path.dirname(refused["path"])))
+                  not os.path.isdir(os.path.dirname(as_text(refused["path"]))),
+                  str(os.path.dirname(as_text(refused["path"]))))
 
     print()
     print("git's own answer, and the two ways of reading it wrongly")
@@ -2707,7 +2787,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         machine_wide = os.path.join(tmp, "a-machine-wide-gitconfig")
         with open(machine_wide, "w", encoding="utf-8") as handle:
             handle.write("[core]\n\thooksPath = " + os.path.join(tmp, "elsewhere") + "\n")
-        was = os.environ.get("GIT_CONFIG_GLOBAL")
+        global_was = os.environ.get("GIT_CONFIG_GLOBAL")
         try:
             os.environ["GIT_CONFIG_GLOBAL"] = machine_wide
             elsewhere = _git(project.code_root, "config", "--get", "core.hooksPath")
@@ -2732,10 +2812,10 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
                 str(hook_directory(project.code_root)),
             )
         finally:
-            if was is None:
+            if global_was is None:
                 os.environ.pop("GIT_CONFIG_GLOBAL", None)
             else:
-                os.environ["GIT_CONFIG_GLOBAL"] = was
+                os.environ["GIT_CONFIG_GLOBAL"] = global_was
 
     print()
     print("an artifact the configuration no longer asks for is removed")
@@ -2744,7 +2824,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         one(project, _a_gate(), write=True)
         gone = one(project, _a_gate(wanted=lambda _c: False), write=True)
         check("it is removed rather than orphaned", gone["answer"] == REMOVED, str(gone))
-        check("and the file is gone", not os.path.exists(gone["path"]))
+        check("and the file is gone", not os.path.exists(as_text(gone["path"])))
         again = one(project, _a_gate(wanted=lambda _c: False), write=True)
         check("asking again is not wanted rather than removed again",
               again["answer"] == NOT_WANTED, str(again))
@@ -2754,7 +2834,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     with tempfile.TemporaryDirectory() as tmp:
         project = _a_project(tmp)
         gate = _a_gate()
-        path = place(project, gate)
+        path = as_text(place(project, gate))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         theirs = "name: The project's own workflow\n"
         with open(path, "w", encoding="utf-8") as handle:
@@ -2792,7 +2872,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check("it is waiting rather than written", state["answer"] == WAITING, str(state))
         check("the absent value is named",
               state["values"] == ["host.a_value_no_project_states"], str(state))
-        check("and nothing was written", not os.path.exists(state["path"]))
+        check("and nothing was written", not os.path.exists(as_text(state["path"])))
         check("waiting counts as an incomplete install", WAITING in INCOMPLETE)
         check("and the run says so rather than reporting nothing",
               bool(run(project, (gate,), write=False)["report"]))
@@ -2801,7 +2881,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         again = one(project, gate, write=True)
         check("an artifact already installed is left standing and reported",
               again["answer"] == WAITING and again["standing"] is True, str(again))
-        check("its file is still there", os.path.exists(again["path"]))
+        check("its file is still there", os.path.exists(as_text(again["path"])))
 
     print()
     print("a stated absence is not a missing value, and both shapes of one are held")
@@ -2822,12 +2902,12 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         # against a shape the reader does not currently permit.
         absent = Artifact("a-fixture", WORKFLOW, "a-fixture.yml",
                           needs=("host.a_value_stated_null",))
-        stated = _a_project(tmp)
-        stated.data.setdefault("host", {})["a_value_stated_null"] = None
+        stated_null = _a_project(tmp)
+        as_block(stated_null.data.setdefault("host", {}))["a_value_stated_null"] = None
         check(
             "a value stated as an explicit absence is a missing one to `needs`",
-            absent.absent_values(stated) == ["host.a_value_stated_null"],
-            str(absent.absent_values(stated)),
+            absent.absent_values(stated_null) == ["host.a_value_stated_null"],
+            str(absent.absent_values(stated_null)),
         )
 
     print()
@@ -2835,12 +2915,12 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     with tempfile.TemporaryDirectory() as tmp:
         project = _a_project(tmp)
         gate = _a_gate(entry=lambda _c: A_REFUSED_ENTRY)
-        before = _read(project.config_path)
+        before = _read(_file(project))
         state = one(project, gate, write=True)
         check("the install is refused", state["answer"] == UNSTATABLE, str(state))
         check("the entry it could not write is named", state["entry"] == A_REFUSED_ENTRY)
-        check("no artifact was written", not os.path.exists(state["path"]))
-        check("and the configuration is untouched", _read(project.config_path) == before)
+        check("no artifact was written", not os.path.exists(as_text(state["path"])))
+        check("and the configuration is untouched", _read(_file(project)) == before)
         # ⛔ The arm that makes the refusal happen **before** the write rather
         # than being undone after it. Bypassing the check leaves the write and
         # the rollback reaching the same three answers above — measured, all
@@ -2860,12 +2940,12 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check("the artifact is written", state["answer"] == WRITTEN, str(state))
         check("and its entry is registered", state.get("registered") == AN_ENTRY, str(state))
         reloaded = config.load(tmp)
-        check("the file still loads through the reader", AN_ENTRY in reloaded.get("host.checks"),
-              str(reloaded.get("host.checks")))
-        bytes_now = _read(project.config_path)
+        check("the file still loads through the reader", AN_ENTRY in _checks(reloaded),
+              str(_checks(reloaded)))
+        bytes_now = _read(_file(project))
         again = one(reloaded, gate, write=True)
         check("a second run changes nothing", again["answer"] == UNCHANGED, str(again))
-        check("and does not register it twice", _read(project.config_path) == bytes_now)
+        check("and does not register it twice", _read(_file(project)) == bytes_now)
 
     print()
     print("an entry is inserted into a block list without reformatting the file")
@@ -2875,7 +2955,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
             "mirrors": "the-project-s-own-command",
             "triggers": "push -> main",
         }])
-        path = project.config_path
+        path = _file(project)
         with open(path, encoding="utf-8") as handle:
             kept = handle.read()
         commented = kept.replace("host:\n", "host:\n  # a comment the project wrote\n")
@@ -2888,8 +2968,8 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check("the project's own comment survives it",
               "# a comment the project wrote" in after)
         check("both entries are there",
-              len(config.load(tmp).get("host.checks")) == 2,
-              str(config.load(tmp).get("host.checks")))
+              len(_checks(config.load(tmp))) == 2,
+              str(_checks(config.load(tmp))))
 
     print()
     print("and into this repository's own file, which is the shape an adopter has")
@@ -2904,17 +2984,17 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         with open(os.path.join(tmp, config.CONFIG_PATH), "w", encoding="utf-8") as handle:
             handle.write(theirs)
         project = config.load(tmp)
-        was = len(project.get("host.checks"))
+        was = len(_checks(project))
         refusal = register(project, AN_ENTRY)
         check("the insertion succeeds", refusal is None, str(refusal))
-        after = _read(project.config_path)
+        after = _read(_file(project))
         reloaded = config.load(tmp)
         check("the entry is the list's last member",
-              reloaded.get("host.checks")[-1] == AN_ENTRY,
-              str(reloaded.get("host.checks")[-1]))
+              _checks(reloaded)[-1] == AN_ENTRY,
+              str(_checks(reloaded)[-1]))
         check("every entry that was there is still there",
-              len(reloaded.get("host.checks")) == was + 1,
-              f"{was} before, {len(reloaded.get('host.checks'))} after")
+              len(_checks(reloaded)) == was + 1,
+              f"{was} before, {len(_checks(reloaded))} after")
         check("every line the project wrote survives it",
               all(line in after.splitlines() for line in theirs.splitlines()),
               "a line the project wrote is gone, which is what a round trip costs")
@@ -2928,33 +3008,33 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         project = _a_project(tmp)
         gate = _a_gate()
         written = one(project, gate, write=True)
-        dry = removal(project, (gate,), write=False)
-        check("a dry run reports the removal", dry["artifacts"][0]["answer"] == REMOVED,
-              str(dry))
-        check("and writes nothing", os.path.exists(written["path"]))
+        dry_removal = removal(project, (gate,), write=False)
+        check("a dry run reports the removal",
+              dry_removal["artifacts"][0]["answer"] == REMOVED, str(dry_removal))
+        check("and writes nothing", os.path.exists(as_text(written["path"])))
         taken = removal(project, (gate,), write=True)
         check("the removal takes it out", taken["artifacts"][0]["answer"] == REMOVED,
               str(taken))
-        check("and the file is gone", not os.path.exists(written["path"]))
+        check("and the file is gone", not os.path.exists(as_text(written["path"])))
 
     print()
     print("a dry run of the install reports and writes nothing")
     with tempfile.TemporaryDirectory() as tmp:
         project = _a_project(tmp)
         gate = _a_gate(entry=lambda _c: AN_ENTRY)
-        before = _read(project.config_path)
+        before = _read(_file(project))
         dry = one(project, gate, write=False)
-        check("it says what it would write", dry["answer"] == WRITTEN and dry["dry_run"],
-              str(dry))
+        check("it says what it would write",
+              dry["answer"] == WRITTEN and bool(dry["dry_run"]), str(dry))
         check("the entry it would register is named", dry["registers"] == AN_ENTRY)
-        check("no artifact exists", not os.path.exists(dry["path"]))
-        check("and the configuration is untouched", _read(project.config_path) == before)
+        check("no artifact exists", not os.path.exists(as_text(dry["path"])))
+        check("and the configuration is untouched", _read(_file(project)) == before)
 
     print()
     print("the terminator and the trailing newline a project's file already used")
     with tempfile.TemporaryDirectory() as tmp:
         project = _a_project(tmp)
-        path = project.config_path
+        path = _file(project)
         body = _read(path)
         with open(path, "w", encoding="utf-8", newline="") as handle:
             handle.write(body.replace("\n", "\r\n"))
@@ -2971,7 +3051,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         )
     with tempfile.TemporaryDirectory() as tmp:
         project = _a_project(tmp)
-        path = project.config_path
+        path = _file(project)
         # ⛔ Read before the open that truncates. The first form of this read
         # the file inside the write call's own argument list, so it read the
         # file the `w` mode had already emptied and planted nothing at all.
@@ -2988,10 +3068,10 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     for planted in ("../escaped.yml", "a/escaped.yml", "a\\escaped.yml", "", ".", ".."):
         try:
             _a_gate(leaf=planted)
-            refused = False
+            leaf_refused = False
         except ValueError:
-            refused = True
-        check(f"a leaf of {planted!r} is refused", refused,
+            leaf_refused = True
+        check(f"a leaf of {planted!r} is refused", leaf_refused,
               "place() would join it onto the directory the host's fact stated "
               "and write outside it")
     check(
@@ -3012,11 +3092,12 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check("the first is written", states[0]["answer"] == WRITTEN, str(states[0]))
         check("the second is refused", states[1]["answer"] == UNSTATABLE, str(states[1]))
         check("the collision is named, with the workflow name in it",
-              repr(AN_ENTRY["workflow"]) in states[1].get("because", ""),
-              states[1].get("because", ""))
-        names = [e["workflow"] for e in config.load(tmp).get("host.checks")]
-        check("and the file carries the name once", len(names) == len(set(names)), str(names))
-        check("the second artifact was not written", not os.path.exists(states[1]["path"]))
+              repr(AN_ENTRY["workflow"]) in as_text(states[1].get("because")),
+              as_text(states[1].get("because")))
+        workflow_names = [as_text(e["workflow"]) for e in as_blocks(_checks(config.load(tmp)))]
+        check("and the file carries the name once",
+              len(workflow_names) == len(set(workflow_names)), str(workflow_names))
+        check("the second artifact was not written", not os.path.exists(as_text(states[1]["path"])))
     # ⛔ Where that refusal comes from, asserted rather than assumed: it is the
     # shared reader's, which is why this module carries no guard of its own on a
     # repeated workflow name. ⚠️ The fixture builder *loads* what it writes, so
@@ -3047,16 +3128,16 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         project = _a_project(tmp)
         first = dict(AN_ENTRY)
         second = dict(AN_ENTRY, mirrors="a-rewritten-fixture-command")
-        gate = _a_gate(entry=lambda _c: first, registers_as=AN_ENTRY["workflow"])
+        gate = _a_gate(entry=lambda _c: first, registers_as=as_text(AN_ENTRY["workflow"]))
         one(project, gate, write=True)
         project = config.load(tmp)
         check("the first run registered the entry",
-              first in project.get("host.checks"), str(project.get("host.checks")))
+              first in _checks(project), str(_checks(project)))
         again = one(project, _a_gate(entry=lambda _c: second,
-                                     registers_as=AN_ENTRY["workflow"]), write=True)
+                                     registers_as=as_text(AN_ENTRY["workflow"])), write=True)
         check("the second run is not refused over its own standing entry",
               again["answer"] == WRITTEN, str(again))
-        left = config.load(tmp).get("host.checks")
+        left = _checks(config.load(tmp))
         check("the rewritten entry replaced it rather than joining it",
               left == [second], str(left))
 
@@ -3067,15 +3148,15 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         gate = _a_gate(entry=lambda _c: AN_ENTRY)
         one(project, gate, write=True)
         check("the entry is there after the install",
-              AN_ENTRY in config.load(tmp).get("host.checks"))
+              AN_ENTRY in _checks(config.load(tmp)))
         taken = removal(config.load(tmp), (gate,), write=True)
         check("the removal reports the entry it took out",
               taken["artifacts"][0].get("unregistered") == AN_ENTRY,
               str(taken["artifacts"][0]))
-        left = config.load(tmp).get("host.checks")
+        left = _checks(config.load(tmp))
         check("and the entry is gone", AN_ENTRY not in left, str(left))
         check("the emptied list is written `[]` rather than left bare",
-              left == [] and "checks: []" in _read(project.config_path),
+              left == [] and "checks: []" in _read(_file(project)),
               repr(left))
     with tempfile.TemporaryDirectory() as tmp:
         project = _a_project(tmp)
@@ -3086,7 +3167,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check("turning a gate off takes its entry out too",
               off.get("unregistered") == AN_ENTRY, str(off))
         check("and the facet no longer states it",
-              AN_ENTRY not in config.load(tmp).get("host.checks"))
+              AN_ENTRY not in _checks(config.load(tmp)))
     with tempfile.TemporaryDirectory() as tmp:
         project = _a_project(tmp, checks=[{
             "workflow": "The project's own run",
@@ -3096,9 +3177,10 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         gate = _a_gate(entry=lambda _c: AN_ENTRY)
         one(project, gate, write=True)
         removal(config.load(tmp), (gate,), write=True)
-        kept = config.load(tmp).get("host.checks")
+        kept_checks = _checks(config.load(tmp))
         check("a project's own entry beside it is untouched",
-              [e["workflow"] for e in kept] == ["The project's own run"], str(kept))
+              [e["workflow"] for e in as_blocks(kept_checks)] == ["The project's own run"],
+              str(kept_checks))
 
     print()
     print("a place that cannot be resolved is not nothing being there")
@@ -3117,10 +3199,10 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
             # does not want must not be an incompleteness merely because this
             # step cannot locate it — it reports what it could not establish,
             # and `wanted` is asked before the place is resolved.
-            unwanted = run(project, (_a_gate(wanted=lambda _c: False),), write=True)
+            unwanted_run = run(project, (_a_gate(wanted=lambda _c: False),), write=True)
             check("an unwanted artifact is not reported as having nowhere to go",
-                  unwanted["artifacts"][0]["answer"] != NO_PLACE,
-                  str(unwanted["artifacts"][0]))
+                  unwanted_run["artifacts"][0]["answer"] != NO_PLACE,
+                  str(unwanted_run["artifacts"][0]))
         finally:
             check_host_checks.DEFINITIONS.update(kinds)
 
@@ -3133,7 +3215,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         # anything was taken back out. This route is a `host.checks` the reader
         # accepts and the textual walk refuses — a non-empty flow sequence.
         project = _a_project(tmp)
-        path = project.config_path
+        path = _file(project)
         flow = _read(path).replace(
             "checks: []",
             "checks: [{workflow: A run, mirrors: one, triggers: 'pull_request -> *'}]",
@@ -3142,7 +3224,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
             handle.write(flow)
         project = config.load(tmp)
         check("the configuration loads in that shape",
-              len(project.get("host.checks")) == 1)
+              len(_checks(project)) == 1)
         gate = _a_gate(entry=lambda _c: AN_ENTRY)
         check("the reader does not refuse the entry, so the pre-check passes it",
               refuses_entry(project, AN_ENTRY) is None)
@@ -3150,7 +3232,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check("the install is refused after the write", state["answer"] == UNSTATABLE,
               str(state))
         check("and the artifact was taken back out",
-              not os.path.exists(state["path"]),
+              not os.path.exists(as_text(state["path"])),
               "every artifact whose entry cannot be inserted would otherwise be "
               "orphaned in the adopter's tree")
         check("and the configuration is untouched", _read(path) == flow)
@@ -3164,7 +3246,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         # `already_registered` stayed false for ever, and every later run
         # appended another copy to the project's own file.
         project = _a_project(tmp)
-        path = project.config_path
+        path = _file(project)
         doubled = _read(path).replace(
             "host:", "host:\n  checks: []\nhost:", 1)
         with open(path, "w", encoding="utf-8") as handle:
@@ -3186,9 +3268,12 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     with tempfile.TemporaryDirectory() as tmp:
         project = _a_project(tmp)
 
-        class Unrepresentable:
+        # A text by type and nothing the safe emitter will represent: the
+        # emitter matches a text's exact type, and a subclass of it is none.
+        class Unrepresentable(str):
             pass
 
+        raised: Exception | None
         try:
             answered = refuses_entry(
                 project, {"workflow": "A run", "mirrors": Unrepresentable()})
@@ -3212,36 +3297,37 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         documents_gate = next(g for g in FACET_GATES if g.facet == "documents")
         _a_project(tmp, facets={"documents": _A_FACET["documents"]})
         path = os.path.join(tmp, config.CONFIG_PATH)
-        tracked = yaml.safe_load(_read(path))
-        block = tracked.pop("day_log")
-        tracked["private"] = {
+        tracked_file = _parsed(_read(path))
+        day_log_block = tracked_file.pop("day_log")
+        tracked_file["private"] = {
             "carrier": "file",
             "source": ".claude/mjolnir.private.yaml",
             "keys": [],
             "blocks": [{"block": "day_log", "reason": "A fixture's tooling, kept out."}],
         }
         with open(path, "w", encoding="utf-8") as handle:
-            handle.write(yaml.safe_dump(tracked, allow_unicode=True))
+            handle.write(_dumped(tracked_file))
         private_path = os.path.join(tmp, ".claude", "mjolnir.private.yaml")
         with open(private_path, "w", encoding="utf-8") as handle:
-            handle.write(yaml.safe_dump({"day_log": block}, allow_unicode=True))
+            handle.write(_dumped({"day_log": day_log_block}))
         private_before = _read(private_path)
         project = config.load(tmp)
         check("the fixture names the block, and the private file supplies it",
-              project.private_blocks == ["day_log"] and project.get("day_log") == block,
+              project.private_blocks == ["day_log"]
+              and project.get("day_log") == day_log_block,
               str(project.private_blocks))
         done = _answers_of(run(project, write=True))
         names = ("documents-checker", "documents-gate")
         check("the gate's checker and workflow are written",
               [_answer_of(done, name) for name in names] == [WRITTEN, WRITTEN],
               str({name: done.get(name) for name in names}))
-        registered = yaml.safe_load(_read(path))
+        registered = _parsed(_read(path))
         check("and its entry is registered in the tracked file",
               any(e.get("workflow") == documents_gate.workflow
-                  for e in registered["host"]["checks"]),
-              str(registered["host"]["checks"]))
+                  for e in as_blocks(as_block(registered["host"])["checks"])),
+              str(as_block(registered["host"])["checks"]))
         check("with no private value written into it",
-              "day_log" not in registered and registered["private"] == tracked["private"],
+              "day_log" not in registered and registered["private"] == tracked_file["private"],
               str(sorted(registered)))
         check("and the private file untouched", _read(private_path) == private_before)
 
@@ -3251,8 +3337,8 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         # The other arm of the same rule: taking the blocks out of the copy must
         # not take out a block the tracked file really states.
         project = _a_project(tmp)
-        stated = yaml.safe_load(yaml.safe_dump(project.data, allow_unicode=True))
-        stated["private"] = {
+        restated = _parsed(_dumped(project.data))
+        restated["private"] = {
             "carrier": "file",
             "source": ".claude/mjolnir.private.yaml",
             "keys": [],
@@ -3260,20 +3346,21 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         }
         with open(os.path.join(tmp, ".claude", "mjolnir.private.yaml"), "w",
                   encoding="utf-8") as handle:
-            handle.write(yaml.safe_dump({"day_log": stated["day_log"]}, allow_unicode=True))
+            handle.write(_dumped({"day_log": restated["day_log"]}))
+        reader_refused: str | None
         try:
-            config.load_text(yaml.safe_dump(stated, allow_unicode=True), tmp)
-            refused = None
+            config.load_text(_dumped(restated), tmp)
+            reader_refused = None
         except ConfigError as error:
-            refused = str(error)
+            reader_refused = str(error)
         check("the reader refuses it, naming the block",
-              refused is not None and "day_log" in refused, str(refused))
+              reader_refused is not None and "day_log" in reader_refused, str(reader_refused))
         # The configuration in hand as a reader that let the statement through
         # would leave it: the block in `data`, and no named block to hand back.
-        planted = config.load(tmp)
-        planted.data = stated
-        planted.private_blocks = []
-        answer = refuses_entry(planted, AN_ENTRY)
+        planted_config = config.load(tmp)
+        planted_config.data = restated
+        planted_config.private_blocks = []
+        answer = refuses_entry(planted_config, AN_ENTRY)
         check("and so does the pre-check, the block being the tracked file's own",
               answer is not None and "day_log" in answer, str(answer))
 
@@ -3290,7 +3377,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         # mirroring one command; measured, it does not, so that route passed the
         # pre-check *and* the read-back and reached neither.
         project = _a_project(tmp)
-        path = project.config_path
+        path = _file(project)
         colliding = "a-colliding-command"
         with open(path, encoding="utf-8") as handle:
             on_disk = handle.read()
@@ -3302,8 +3389,8 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check("the fixture's own file states a local check", moved != on_disk)
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(moved)
-        entry = {"workflow": "A run", "mirrors": colliding,
-                 "triggers": "pull_request -> *"}
+        entry: Block = {"workflow": "A run", "mirrors": colliding,
+                        "triggers": "pull_request -> *"}
         check("the pre-check passes it, the configuration in hand stating no local check",
               refuses_entry(project, entry) is None,
               str(refuses_entry(project, entry)))
@@ -3353,14 +3440,15 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     print("a shape this step cannot insert into is refused by name")
     with tempfile.TemporaryDirectory() as tmp:
         project = _a_project(tmp)
-        path = project.config_path
+        path = _file(project)
         flow = _read(path).replace("checks: []", "checks: [{workflow: A run}]")
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(flow)
-        refusal = _insertion(_read(path).splitlines())
+        shape_refusal = _insertion(_read(path).splitlines())
         check("a flow sequence is named rather than rewritten",
-              isinstance(refusal, str) and "which this step cannot insert into" in refusal,
-              str(refusal))
+              isinstance(shape_refusal, str)
+              and "which this step cannot insert into" in shape_refusal,
+              str(shape_refusal))
         without = _read(path).replace("checks: [{workflow: A run}]\n", "")
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(without)
@@ -3369,17 +3457,18 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         # walk's refusals satisfy — two of them through *cannot* — so the arm
         # asserted only that some string came back, and returning the wrong
         # reason left it green.
-        refusal = _insertion(_read(path).splitlines())
+        shape_refusal = _insertion(_read(path).splitlines())
         check("an absent `checks` key is named as that and not as something else",
-              isinstance(refusal, str) and "states no `checks` key" in refusal,
-              str(refusal))
-        refusal = _insertion(["kind: github"])
+              isinstance(shape_refusal, str) and "states no `checks` key" in shape_refusal,
+              str(shape_refusal))
+        shape_refusal = _insertion(["kind: github"])
         check("an absent `host:` block is named as that",
-              isinstance(refusal, str) and "no `host:` block" in refusal, str(refusal))
-        refusal = _insertion(["host:", "  checks:", "    workflow: A run"])
+              isinstance(shape_refusal, str) and "no `host:` block" in shape_refusal,
+              str(shape_refusal))
+        shape_refusal = _insertion(["host:", "  checks:", "    workflow: A run"])
         check("a block of keys under `checks:` is named as that",
-              isinstance(refusal, str) and "opens a block of keys" in refusal,
-              str(refusal))
+              isinstance(shape_refusal, str) and "opens a block of keys" in shape_refusal,
+              str(shape_refusal))
 
     print()
     print("a host kind whose definitions are not files has nowhere to write")
@@ -3400,7 +3489,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
                 not any(
                     name for root, _dirs, files in os.walk(project.code_root)
                     for name in files if name.endswith((".yml", ".yaml"))
-                    and os.path.join(root, name) != project.config_path
+                    and os.path.join(root, name) != _file(project)
                 ),
                 "a file was written despite there being nowhere stated to write it",
             )
@@ -3412,8 +3501,9 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     with tempfile.TemporaryDirectory() as tmp:
         check("the reader says this project configures nothing",
               not config.configured(tmp))
-        answered = main(["install", "--skills-root", tmp])
-        check("the step exits zero rather than refusing", answered == 0, str(answered))
+        unconfigured_status = main(["install", "--skills-root", tmp])
+        check("the step exits zero rather than refusing", unconfigured_status == 0,
+              str(unconfigured_status))
         # ⛔ Asked with a registry that would otherwise write, so the arm turns
         # on the invitation and not on the registry being empty. ⚠️ Measured
         # with the live registry: switching the unconfigured branch off left
@@ -3452,21 +3542,24 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         written = one(project, gate, write=True)
         check("a project stating a title form gets the gate",
               written["answer"] == WRITTEN, str(written))
-        text = _read(written["path"])
-        document = yaml.safe_load(text)
-        check("and the file the host has to parse parses", isinstance(document, dict),
+        text = _read(as_text(written["path"]))
+        title_loaded = _loaded(text)
+        check("and the file the host has to parse parses", isinstance(title_loaded, dict),
               repr(text[:200]))
-        block = document.get(True, document.get("on"))
+        document = as_block(title_loaded)
+        block = _on(document)
+        pull_request = as_block(block["pull_request"])
         check("its event block is a pull request, with the types procedure states",
-              set(block["pull_request"]["types"]) == set(TITLE_GATE_TYPES),
+              set(as_list(pull_request["types"])) == set(TITLE_GATE_TYPES),
               repr(block))
         check("and `edited` is among them, or a title fixed in place never re-runs",
-              "edited" in block["pull_request"]["types"], repr(block))
+              "edited" in as_list(pull_request["types"]), repr(block))
         check("its branch filter is what the project stated",
-              block["pull_request"]["branches"] == A_TITLE_FORM["into"], repr(block))
+              pull_request["branches"] == A_TITLE_FORM["into"], repr(block))
         check("it holds no credential at all", document["permissions"] == {},
               repr(document.get("permissions")))
-        job = document["jobs"][TITLE_GATE_JOB]
+        job = as_block(as_block(document["jobs"])[TITLE_GATE_JOB])
+        first_step = as_blocks(job["steps"])[0]
         check("and the job runs on this host kind's own default",
               job["runs-on"] == TEMPLATES["github"].default_label, repr(job))
         check("with no budget and no supersession group, the project stating none",
@@ -3477,10 +3570,10 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         # the expression appears in no literal here. ⚠️ Read as a string constant
         # of this module's source rather than matched in it — an arm that writes
         # down the expression it forbids finds its own list.
-        environment = job["steps"][0]["env"]
+        environment = as_block(first_step["env"])
         check(
             "what it enforces is the one derivation and not a pattern composed here",
-            environment["FORM"] == title_form.form(project)["expression"],
+            environment["FORM"] == as_block(title_form.form(project))["expression"],
             repr(environment),
         )
         # ⛔ Round-tripped rather than eyeballed, and on every value: the emitter
@@ -3488,7 +3581,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         # host's parser as whatever that parser made of the continuation line.
         check(
             "and every value reads back out of the file as it went in",
-            environment["SAYS"] == title_form.form(project)["says"],
+            environment["SAYS"] == as_block(title_form.form(project))["says"],
             repr(environment),
         )
         # ⛔ Each on one line of the file, which is the half a round trip through
@@ -3507,42 +3600,44 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         )
         check(
             "and that expression is in no literal of this module's",
-            not _spells_in_source(own, [environment["FORM"],
-                                        A_TITLE_FORM["reference"]]),
+            not _spells_in_source(own, [as_text(environment["FORM"]),
+                                        as_text(A_TITLE_FORM["reference"])]),
             "a literal here is free to disagree with the form the finishing role "
             "renders a title from",
         )
         check(
             "the title reaches the shell as a variable, never as text in the script",
-            "${{" in environment["TITLE"]
-            and "${{" not in job["steps"][0]["run"],
-            repr(job["steps"][0]),
+            "${{" in as_text(environment["TITLE"])
+            and "${{" not in as_text(first_step["run"]),
+            repr(first_step),
         )
-        entry = config.load(tmp).get("host.checks")
-        check("the entry is registered", entry == [gate.entry(project)], repr(entry))
+        title_checks = _checks(config.load(tmp))
+        check("the entry is registered", title_checks == [gate.entry(project)],
+              repr(title_checks))
         check(
             "and it mirrors no local command, which is the entry's whole shape",
-            "mirrors" not in entry[0] and "jobs" not in entry[0],
-            repr(entry[0]),
+            "mirrors" not in as_block(title_checks[0])
+            and "jobs" not in as_block(title_checks[0]),
+            repr(title_checks[0]),
         )
         # ⛔ The other half of that, read through the shared reader rather than by
         # eye: § 18's guard matches a *command*, so an entry mirroring none is one
         # it can never refuse a local run on.
-        standing = config.load(tmp)
+        standing_config = config.load(tmp)
         check(
             "so no mirrored command names it, and that guard matches nothing of it",
-            all(record["command"] for record in standing.mirrors())
-            and TITLE_GATE_WORKFLOW not in [r["workflow"] for r in standing.mirrors()],
-            repr(standing.mirrors()),
+            all(record["command"] for record in standing_config.mirrors())
+            and TITLE_GATE_WORKFLOW not in [r["workflow"] for r in standing_config.mirrors()],
+            repr(standing_config.mirrors()),
         )
         check(
             "while the facet still states the run, which the drift check reads",
-            TITLE_GATE_WORKFLOW in [r["workflow"] for r in standing.defined_runs()],
-            repr(standing.defined_runs()),
+            TITLE_GATE_WORKFLOW in [r["workflow"] for r in standing_config.defined_runs()],
+            repr(standing_config.defined_runs()),
         )
-        again = one(standing, gate, write=True)
+        again = one(standing_config, gate, write=True)
         check("a second run reports it unchanged", again["answer"] == UNCHANGED, str(again))
-        check("and the file is byte-identical", _read(written["path"]) == text)
+        check("and the file is byte-identical", _read(as_text(written["path"])) == text)
 
         # ⛔ The gate itself run, rather than its text read. ⚠️ Every arm above
         # holds the *file*, and a file whose expression is right and whose script
@@ -3559,10 +3654,10 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         if passing is not None:
             check("a title opening with the form passes the generated gate",
                   passing == 0, f"the step exited {passing}")
-            for refused in ("A title with no reference", "[A-KEY-x] A title",
-                            "[A-KEY-48]", " [A-KEY-48] A title"):
-                status = _as_the_host_would(document, TITLE_GATE_JOB, refused)
-                check(f"and {refused!r} is refused by it", status == 1,
+            for refused_title in ("A title with no reference", "[A-KEY-x] A title",
+                                  "[A-KEY-48]", " [A-KEY-48] A title"):
+                status = _as_the_host_would(document, TITLE_GATE_JOB, refused_title)
+                check(f"and {refused_title!r} is refused by it", status == 1,
                       f"the step exited {status}")
             # ⛔ The title's own characters are data to that script and never
             # shell, and the arm is on a title the form *refuses*: one it accepts
@@ -3581,14 +3676,14 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     with tempfile.TemporaryDirectory() as tmp:
         project = _a_project(tmp, title=EVERY_PULL_REQUEST, runner=A_RUNNER)
         state = one(project, _registered("pull-request-title"), write=True)
-        document = yaml.safe_load(_read(state["path"]))
-        block = document.get(True, document.get("on"))
+        document = _parsed(_read(as_text(state["path"])))
+        block = _on(document)
         check(
             "a project holding every pull request gets no branch filter at all",
-            "branches" not in block["pull_request"],
+            "branches" not in as_block(block["pull_request"]),
             repr(block),
         )
-        job = document["jobs"][TITLE_GATE_JOB]
+        job = as_block(as_block(document["jobs"])[TITLE_GATE_JOB])
         check("a stated runner's label is what the job asks for",
               job["runs-on"] == A_RUNNER["label"], repr(job))
         check("its budget is what the job is given",
@@ -3601,9 +3696,9 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         )
         check(
             "the trigger registered states every pull request in the ref vocabulary",
-            config.load(tmp).get("host.checks")[0]["triggers"]
+            as_block(_checks(config.load(tmp))[0])["triggers"]
             == [f"pull_request({', '.join(TITLE_GATE_TYPES)}) -> {config.ANY_REF}"],
-            repr(config.load(tmp).get("host.checks")),
+            repr(_checks(config.load(tmp))),
         )
 
     print()
@@ -3615,16 +3710,16 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         # entry replaced. ⚠️ Measured as a collision: the step's own output under
         # its own key read as a second entry, so the install refused for ever and
         # named a remedy — choose between the two — nobody could perform.
-        edited = dict(A_TITLE_FORM, into=["release/*", "main"])
+        edited: Block = {**A_TITLE_FORM, "into": ["release/*", "main"]}
         state = one(_restate(project, edited), _registered("pull-request-title"), write=True)
         check("an edited facet is written rather than refused",
               state["answer"] == WRITTEN, str(state))
-        entries = config.load(tmp).get("host.checks")
+        entries = _checks(config.load(tmp))
         check("and exactly one entry stands under the workflow name",
-              [e["workflow"] for e in entries].count(TITLE_GATE_WORKFLOW) == 1,
+              [e["workflow"] for e in as_blocks(entries)].count(TITLE_GATE_WORKFLOW) == 1,
               repr(entries))
         check("which is the edited one",
-              entries[0]["triggers"][-1].endswith("main"), repr(entries))
+              as_texts(as_block(entries[0])["triggers"])[-1].endswith("main"), repr(entries))
         # ⛔ The facet withdrawn: both things installing wrote come back out.
         # ⚠️ This is the arm the first registered artifact was needed for — an
         # entry composed from the facet deciding wantedness cannot be
@@ -3632,40 +3727,41 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         # file and left the entry.
         gone = one(_restate(project, None), _registered("pull-request-title"), write=True)
         check("withdrawing the facet removes the gate", gone["answer"] == REMOVED, str(gone))
-        check("and the file is gone", not os.path.exists(gone["path"]))
-        left = config.load(tmp).get("host.checks")
+        check("and the file is gone", not os.path.exists(as_text(gone["path"])))
+        left = _checks(config.load(tmp))
         check("and its entry with it", left == [], repr(left))
 
     print()
     print("the green side: a project stating no title form gets no gate")
     with tempfile.TemporaryDirectory() as tmp:
         silent = _a_project(tmp, title=None)
-        answered = run(silent, write=True)
-        check("nothing is reported", answered["report"] == [], str(answered["report"]))
+        silent_run = run(silent, write=True)
+        check("nothing is reported", silent_run["report"] == [], str(silent_run["report"]))
         # ⛔ This gate's own answer, found by name. The fixture's example states
         # sections as well as a title form, so the report carries the body pair
         # beside this one -- and an arm reading the first member would be
         # answering about whichever artifact the registry happens to list first.
-        silent_answers = _answers_of(answered)
+        silent_answers = _answers_of(silent_run)
         check("and the gate's answer is a stated absence",
               _answer_of(silent_answers, "pull-request-title") == NOT_WANTED,
-              str(answered))
+              str(silent_run))
         check("nothing was written where it would have gone",
-              not os.path.exists(place(silent, _registered("pull-request-title"))))
+              not os.path.exists(as_text(place(silent, _registered("pull-request-title")))))
         # ⛔ No entry **under this gate's name**, rather than an empty facet: the
         # body pair legitimately registers one in the same fixture, and asserting
         # the facet empty would make this arm red for somebody else's artifact.
         check("and the facet states no entry for it",
               registered_as(config.load(tmp), TITLE_GATE_WORKFLOW) is None,
-              str(config.load(tmp).get("host.checks")))
+              str(_checks(config.load(tmp))))
         # ⛔ The plant verified rather than asserted: the same fixture with the
         # facet stated has to answer the other way, or this green side is green
         # about a step that writes nothing for anybody.
-        with tempfile.TemporaryDirectory() as other:
-            stated = _a_project(other, title=A_TITLE_FORM)
+        with tempfile.TemporaryDirectory() as other_tmp:
+            stated_title = _a_project(other_tmp, title=A_TITLE_FORM)
             check(
                 "while the same fixture stating one does get it, so the green side holds",
-                one(stated, _registered("pull-request-title"), write=True)["answer"] == WRITTEN,
+                one(stated_title, _registered("pull-request-title"),
+                    write=True)["answer"] == WRITTEN,
             )
 
     print()
@@ -3693,23 +3789,23 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         # here and not with the registry's other preconditions, which run after
         # these arms: a mistyped member would be named only once every arm
         # reading it had already reported about an artifact that is not there.
-        registered = {artifact.name for artifact in ARTIFACTS}
+        registered_names = {artifact.name for artifact in ARTIFACTS}
         check(
             "and both members of the pair name artifacts the registry holds",
-            set(BODY_GATE_ARTIFACTS) <= registered,
-            f"{sorted(set(BODY_GATE_ARTIFACTS) - registered)} is named by the pair "
-            f"and registered by nothing; the registry states {sorted(registered)}",
+            set(BODY_GATE_ARTIFACTS) <= registered_names,
+            f"{sorted(set(BODY_GATE_ARTIFACTS) - registered_names)} is named by the pair "
+            f"and registered by nothing; the registry states {sorted(registered_names)}",
         )
-        done = run(asking, write=True)
-        answers = _answers_of(done)
+        body_done = run(asking, write=True)
+        answers = _answers_of(body_done)
         check("both artifacts are written",
               all(_answer_of(answers, name) == WRITTEN
                   for name in BODY_GATE_ARTIFACTS),
-              str(done["artifacts"]))
-        check("and the install reports nothing incomplete", done["report"] == [],
-              str(done["report"]))
-        script = answers["body-sections-checker"]["path"]
-        flow = answers["body-sections-gate"]["path"]
+              str(body_done["artifacts"]))
+        check("and the install reports nothing incomplete", body_done["report"] == [],
+              str(body_done["report"]))
+        script = as_text(answers["body-sections-checker"]["path"])
+        flow = as_text(answers["body-sections-gate"]["path"])
         check("the checker lands under the toolkit's own directory",
               script == os.path.join(asking.code_root, TOOLKIT_DIRECTORY,
                                      BODY_GATE_SCRIPT_LEAF), script)
@@ -3718,28 +3814,28 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
                   asking.code_root,
                   check_host_checks.DEFINITIONS["github"].directory, BODY_GATE_LEAF),
               flow)
-        stated = asking.get("body_sections")
+        stated_sections = as_blocks(asking.get("body_sections"))
         check("the checker carries the headings this project stated",
-              all(entry["heading"] in _read(script) for entry in stated))
+              all(as_text(entry["heading"]) in _read(script) for entry in stated_sections))
         # ⛔ The acceptance bullet, held on the artifact rather than on the
         # renderer: the workflow is the file a reader meets first, and a
         # heading in it would be a project's vocabulary in a file this step
         # regenerates from a different source.
         check(
             "and the workflow carries none of them",
-            not any(entry["heading"] in _read(flow) for entry in stated),
+            not any(as_text(entry["heading"]) in _read(flow) for entry in stated_sections),
             "a heading literal in the generated workflow is one the gate would "
             "then enforce from two places",
         )
         check("the entry registered mirrors the command the workflow runs",
-              answers["body-sections-gate"].get("registered", {}).get("mirrors")
+              as_block(answers["body-sections-gate"].get("registered")).get("mirrors")
               == BODY_GATE_COMMAND and BODY_GATE_COMMAND in _read(flow),
               str(answers["body-sections-gate"].get("registered")))
-        again = _answers_of(run(config.load(tmp), write=True))
+        again_answers = _answers_of(run(config.load(tmp), write=True))
         check("a second run changes nothing",
-              all(_answer_of(again, name) == UNCHANGED
+              all(_answer_of(again_answers, name) == UNCHANGED
                   for name in BODY_GATE_ARTIFACTS),
-              str([again.get(name) for name in BODY_GATE_ARTIFACTS]))
+              str([again_answers.get(name) for name in BODY_GATE_ARTIFACTS]))
         # ⛔ The facet held to the file it describes, by the check that holds
         # it everywhere else. ⚠️ This is the arm that would have caught a
         # trigger written one way in the entry and another in the template --
@@ -3760,22 +3856,22 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         # avoid and which walking it forwards reproduced exactly.
         project = _a_project(tmp)
         run(project, write=True)
-        taken: list[str] = []
+        taken_out: list[str] = []
         real = os.remove
 
-        def watched(path, _real=real):
-            taken.append(os.path.basename(path))
+        def watched(path: str, _real: Callable[[str], None] = real) -> None:
+            taken_out.append(os.path.basename(path))
             _real(path)
 
-        os.remove = watched
+        setattr(os, "remove", watched)
         try:
             removal(config.load(tmp), write=True)
         finally:
             os.remove = real
         check(
             "the workflow is taken out before the checker it calls",
-            taken.index(BODY_GATE_LEAF) < taken.index(BODY_GATE_SCRIPT_LEAF),
-            str(taken),
+            taken_out.index(BODY_GATE_LEAF) < taken_out.index(BODY_GATE_SCRIPT_LEAF),
+            str(taken_out),
         )
         check(
             "and the toolkit's own directory does not outlive its last artifact",
@@ -3800,20 +3896,20 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         order: list[str] = []
         real = os.remove
 
-        def noted(path, _real=real):
+        def noted(path: str, _real: Callable[[str], None] = real) -> None:
             order.append(os.path.basename(path))
             _real(path)
 
-        os.remove = noted
+        setattr(os, "remove", noted)
         try:
             answered_off = run(turned_off, write=True)
         finally:
             os.remove = real
-        off = _answers_of(answered_off)
+        off_answers = _answers_of(answered_off)
         check("turning the gate off takes both artifacts out",
-              [_answer_of(off, name) for name in BODY_GATE_ARTIFACTS]
+              [_answer_of(off_answers, name) for name in BODY_GATE_ARTIFACTS]
               == [REMOVED, REMOVED],
-              str([off.get(name) for name in BODY_GATE_ARTIFACTS]))
+              str([off_answers.get(name) for name in BODY_GATE_ARTIFACTS]))
         check("in the same reverse order",
               order.index(BODY_GATE_LEAF) < order.index(BODY_GATE_SCRIPT_LEAF),
               str(order))
@@ -3822,24 +3918,24 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
               == [a.name for a in ARTIFACTS],
               str([s["artifact"] for s in answered_off["artifacts"]]))
         check("the entry the workflow registered is gone too",
-              not config.load(tmp).get("host.checks"),
-              str(config.load(tmp).get("host.checks")))
+              not _checks(config.load(tmp)),
+              str(_checks(config.load(tmp))))
 
     print()
     print("a project requiring no section gets no gate, and that is not an absence")
     with tempfile.TemporaryDirectory() as tmp:
-        quiet = _a_project(tmp)
-        quiet.data["body_sections"] = []
-        answered = run(quiet, write=True)
-        none_wanted = _answers_of(answered)
+        quiet_project = _a_project(tmp)
+        quiet_project.data["body_sections"] = []
+        quiet_run = run(quiet_project, write=True)
+        none_wanted = _answers_of(quiet_run)
         check("both artifacts are reported as not wanted",
               [_answer_of(none_wanted, name) for name in BODY_GATE_ARTIFACTS]
               == [NOT_WANTED, NOT_WANTED],
               str([none_wanted.get(name) for name in BODY_GATE_ARTIFACTS]))
-        check("nothing is reported incomplete", answered["report"] == [],
-              str(answered["report"]))
+        check("nothing is reported incomplete", quiet_run["report"] == [],
+              str(quiet_run["report"]))
         check("and no toolkit directory was created",
-              not os.path.isdir(os.path.join(quiet.code_root, TOOLKIT_DIRECTORY)))
+              not os.path.isdir(os.path.join(quiet_project.code_root, TOOLKIT_DIRECTORY)))
 
     print()
     print("a generated workflow grants its token what its own steps read, and nothing more")
@@ -3855,10 +3951,11 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
               all(_answer_of(done, a.name) == WRITTEN for a in flows),
               str({a.name: done.get(a.name) for a in flows}))
         action = TEMPLATES["github"].checkout.split("@")[0]
-        held = {}
+        held: dict[str, tuple[bool, Value]] = {}
         for artifact in flows:
-            document = yaml.safe_load(_read(done[artifact.name]["path"]))
-            steps = [step for job in document["jobs"].values() for step in job["steps"]]
+            document = _parsed(_read(as_text(done[artifact.name]["path"])))
+            steps = [step for each_job in as_block(document["jobs"]).values()
+                     for step in as_blocks(as_block(each_job)["steps"])]
             checks_out = any(str(step.get("uses", "")).split("@")[0] == action
                              for step in steps)
             held[artifact.name] = (checks_out, document.get("permissions"))
@@ -3873,50 +3970,50 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
 
         # ⛔ The file an install before this rule wrote: marked at its head, so
         # it is this step's own output and a re-run replaces it whole.
-        old = done["body-sections-gate"]["path"]
+        old = as_text(done["body-sections-gate"]["path"])
         before = _read(old)
         stale = re.sub(r"(?m)^permissions:\n  contents: read$", "permissions: {}", before)
         check("the planted old file is the empty-block shape",
               stale != before and _marked(stale), stale[:400])
         with open(old, "w", encoding="utf-8") as handle:
             handle.write(stale)
-        again = _answers_of(run(config.load(tmp), write=True))
+        again_answers = _answers_of(run(config.load(tmp), write=True))
         check("a re-run rewrites a file carrying the old empty block",
-              _answer_of(again, "body-sections-gate") == WRITTEN,
-              str(again.get("body-sections-gate")))
+              _answer_of(again_answers, "body-sections-gate") == WRITTEN,
+              str(again_answers.get("body-sections-gate")))
         check("and what it rewrote holds `contents: read`",
-              yaml.safe_load(_read(old)).get("permissions") == {"contents": "read"},
+              _parsed(_read(old)).get("permissions") == {"contents": "read"},
               _read(old)[:400])
 
-    for gate in FACET_GATES:
-        names = (f"{gate.facet}-checker", f"{gate.facet}-gate")
-        leaf = _script_leaf(gate)
+    for facet_gate in FACET_GATES:
+        names = (f"{facet_gate.facet}-checker", f"{facet_gate.facet}-gate")
+        leaf = _script_leaf(facet_gate)
         print()
-        print(f"the {gate.facet} gate: written where the facet is carried, and only there")
+        print(f"the {facet_gate.facet} gate: written where the facet is carried, and only there")
         with tempfile.TemporaryDirectory() as tmp:
-            carried = {gate.facet: _A_FACET[gate.facet]}
+            carried: Block = {facet_gate.facet: _A_FACET[facet_gate.facet]}
             asking = _a_project(tmp, facets=carried)
             check("the fixture project carries the facet",
-                  (asking.get(gate.facet) or {}).get("carrier") == gate.carried,
-                  str(asking.get(gate.facet)))
+                  as_block(asking.get(facet_gate.facet)).get("carrier") == facet_gate.carried,
+                  str(asking.get(facet_gate.facet)))
             check("both members name artifacts the registry holds",
                   set(names) <= {artifact.name for artifact in ARTIFACTS})
-            done = run(asking, write=True)
-            answers = _answers_of(done)
+            facet_done = run(asking, write=True)
+            answers = _answers_of(facet_done)
             check("both artifacts are written",
                   [_answer_of(answers, name) for name in names] == [WRITTEN, WRITTEN],
-                  str(done["artifacts"]))
-            check("and the install reports nothing incomplete", done["report"] == [],
-                  str(done["report"]))
-            script = answers[names[0]]["path"]
-            flow = answers[names[1]]["path"]
+                  str(facet_done["artifacts"]))
+            check("and the install reports nothing incomplete", facet_done["report"] == [],
+                  str(facet_done["report"]))
+            script = as_text(answers[names[0]]["path"])
+            flow = as_text(answers[names[1]]["path"])
             check("the checker lands under the toolkit's own directory",
                   script == os.path.join(asking.code_root, TOOLKIT_DIRECTORY, leaf), script)
             check("the workflow lands where this host kind keeps its definitions",
                   flow == os.path.join(asking.code_root,
                                        check_host_checks.DEFINITIONS["github"].directory,
-                                       gate.leaf), flow)
-            mark = _A_FACET_MARK[gate.facet]
+                                       facet_gate.leaf), flow)
+            mark = _A_FACET_MARK[facet_gate.facet]
             check("the checker carries the facet this project states",
                   mark in _read(script), "the rendered copy holds a different facet")
             check("and the workflow carries none of it", mark not in _read(flow),
@@ -3930,36 +4027,38 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
             check("the checker imports nothing of the toolkit's", not ours,
                   f"it imports {ours}, which a checkout does not hold")
             check("the entry registered mirrors the command the workflow runs",
-                  answers[names[1]].get("registered", {}).get("mirrors") == _command(gate)
-                  and _command(gate) in _read(flow),
+                  as_block(answers[names[1]].get("registered")).get("mirrors") == _command(facet_gate)
+                  and _command(facet_gate) in _read(flow),
                   str(answers[names[1]].get("registered")))
-            before = {path: open(path, "rb").read() for path in (script, flow)}
-            again = _answers_of(run(config.load(tmp), write=True))
+            before_bytes = {path: open(path, "rb").read() for path in (script, flow)}
+            again_answers = _answers_of(run(config.load(tmp), write=True))
             check("a second run changes nothing",
-                  [_answer_of(again, name) for name in names] == [UNCHANGED, UNCHANGED]
-                  and all(open(path, "rb").read() == text for path, text in before.items()),
-                  str([again.get(name) for name in names]))
+                  [_answer_of(again_answers, name) for name in names] == [UNCHANGED, UNCHANGED]
+                  and all(open(path, "rb").read() == content
+                          for path, content in before_bytes.items()),
+                  str([again_answers.get(name) for name in names]))
             drift = check_host_checks.run(check_host_checks.read_subject(tmp))
             check("the generated workflow and its entry do not drift",
                   not any(drift.values()), str({k: v for k, v in drift.items() if v}))
             # ⛔ Dropping the facet takes the gate out, file and entry both.
             dropped = config.load(tmp)
-            dropped.data[gate.facet] = {"carrier": "none", "absent_reason": "Dropped."}
-            off = _answers_of(run(dropped, write=True))
+            dropped.data[facet_gate.facet] = {"carrier": "none", "absent_reason": "Dropped."}
+            off_answers = _answers_of(run(dropped, write=True))
             check("a facet no longer carried takes both artifacts out",
-                  [_answer_of(off, name) for name in names] == [REMOVED, REMOVED],
-                  str([off.get(name) for name in names]))
+                  [_answer_of(off_answers, name) for name in names] == [REMOVED, REMOVED],
+                  str([off_answers.get(name) for name in names]))
             check("and its entry with them",
-                  not any(entry.get("workflow") == gate.workflow
-                          for entry in config.load(tmp).get("host.checks") or []),
-                  str(config.load(tmp).get("host.checks")))
+                  not any(entry.get("workflow") == facet_gate.workflow
+                          for entry in as_blocks(_checks(config.load(tmp)))),
+                  str(_checks(config.load(tmp))))
             check("and neither file is left standing",
                   not os.path.exists(script) and not os.path.exists(flow))
         with tempfile.TemporaryDirectory() as tmp:
-            absent = _answers_of(run(_a_project(tmp), write=True))
+            absent_answers = _answers_of(run(_a_project(tmp), write=True))
             check("a project that does not carry the facet gets neither",
-                  [_answer_of(absent, name) for name in names] == [NOT_WANTED, NOT_WANTED],
-                  str([absent.get(name) for name in names]))
+                  [_answer_of(absent_answers, name) for name in names]
+                  == [NOT_WANTED, NOT_WANTED],
+                  str([absent_answers.get(name) for name in names]))
 
     print()
     print("a configuration the repository ignores gets no gate rendered from it")
@@ -3968,9 +4067,9 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         with open(os.path.join(tmp, ".gitignore"), "w", encoding="utf-8") as handle:
             handle.write(".claude/mjolnir.yaml\n")
         check("the fixture's configuration is one git ignores",
-              _ignored(withholding.config_path), withholding.config_path)
-        refused = run(withholding, write=True)
-        said = _answers_of(refused)
+              _ignored(_file(withholding)), _file(withholding))
+        withheld_run = run(withholding, write=True)
+        said = _answers_of(withheld_run)
         gates = [f"{gate.facet}-{part}" for gate in FACET_GATES
                  for part in ("checker", "gate")]
         check("the arm is over every facet gate, and there are some",
@@ -3980,14 +4079,14 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
               all(_answer_of(said, name) == CANNOT_RUN for name in gates),
               str([said.get(name) for name in gates]))
         check("and the refusal says the configuration is ignored",
-              all("ignored" in said[name].get("because", "") for name in gates))
+              all("ignored" in as_text(said[name].get("because")) for name in gates))
         check("the report names each one", all(
-            any(line.startswith(f"{name}: {CANNOT_RUN}") for line in refused["report"])
-            for name in gates), str(refused["report"]))
+            any(line.startswith(f"{name}: {CANNOT_RUN}") for line in withheld_run["report"])
+            for name in gates), str(withheld_run["report"]))
         check("no file and no entry of theirs was written",
-              not any(os.path.exists(said[name]["path"]) for name in gates)
+              not any(os.path.exists(as_text(said[name]["path"])) for name in gates)
               and not any(entry.get("workflow") in {g.workflow for g in FACET_GATES}
-                          for entry in config.load(tmp).get("host.checks") or []))
+                          for entry in as_blocks(_checks(config.load(tmp)))))
         # ⛔ The item's own bound: a project stating nothing new behaves as it did,
         # so the gates registered before these keep their answer here.
         check("while the body gate keeps the answer it had before the facet gates",
@@ -4006,10 +4105,10 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         os.makedirs(os.path.join(tmp, "a-code-root"))
         above.data["roots"] = {"code": "a-code-root"}
         checker = next(a for a in ARTIFACTS if a.name == "documents-checker")
-        answered = one(above, checker, write=True)
+        above_answer = one(above, checker, write=True)
         check("a documents root above the code root is refused as one a checkout cannot run",
-              answered["answer"] == CANNOT_RUN and "outside the repository"
-              in answered.get("because", ""), str(answered))
+              above_answer["answer"] == CANNOT_RUN and "outside the repository"
+              in as_text(above_answer.get("because")), str(above_answer))
         check("and nothing is written there",
               not os.path.exists(os.path.join(tmp, "a-code-root", TOOLKIT_DIRECTORY)))
     with tempfile.TemporaryDirectory() as tmp:
@@ -4048,7 +4147,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         red = _isolated(copy, event)
         check("the register copy is red on a change nobody wrote down",
               red.returncode == 1, red.stdout + red.stderr)
-        the_register = os.path.join(root, _A_FACET["e2e_register"]["register"])
+        the_register = os.path.join(root, as_text(as_block(_A_FACET["e2e_register"])["register"]))
         with open(the_register, encoding="utf-8") as handle:
             text = handle.read()
         with open(the_register, "w", encoding="utf-8") as handle:
@@ -4058,22 +4157,22 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         green = _isolated(copy, event)
         check("and green once the change is written down", green.returncode == 0,
               green.stdout + green.stderr)
-        bare = _isolated(copy)
+        bare_run = _isolated(copy)
         check("a run stating no base is refused rather than read as nothing to hold",
-              bare.returncode == 1 and "states no base" in bare.stderr,
-              bare.stdout + bare.stderr)
+              bare_run.returncode == 1 and "states no base" in bare_run.stderr,
+              bare_run.stdout + bare_run.stderr)
 
     print()
     print("where the project states a runner, the generated file states that one")
     with tempfile.TemporaryDirectory() as tmp:
-        stated = _a_project(tmp)
-        stated.data.setdefault("host", {})["runner"] = {
+        stated_runner = _a_project(tmp)
+        as_block(stated_runner.data.setdefault("host", {}))["runner"] = {
             "label": "a-label-this-account-states",
             "concurrent_jobs": 1,
             "budget_minutes": 7,
             "supersedes": "a-group-this-project-states",
         }
-        text = body_gate_workflow(stated)
+        text = body_gate_workflow(stated_runner)
         for label, wanted in (
             ("the label", "runs-on: a-label-this-account-states"),
             ("the budget", "timeout-minutes: 7"),
@@ -4086,8 +4185,8 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
             "a literal beside a statement that disagrees with it is the drift "
             "the runner facet exists against",
         )
-        without = _a_project(tmp)
-        plain = body_gate_workflow(without)
+        without_runner = _a_project(tmp)
+        plain = body_gate_workflow(without_runner)
         check("a project stating none gets the kind's template label",
               f"runs-on: {TEMPLATES['github'].default_label}" in plain, plain)
         check("and no budget it never stated",
@@ -4101,13 +4200,13 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     # ⛔ Stated as an equivalence rather than as *the report is non-empty*, so
     # that the arm keeps holding when the registry grows: what it asserts is
     # that an empty registry is *named*, in whichever direction the registry is.
-    said = any(
+    said_empty = any(
         "No artifact is registered" in line
         for line in run(live, write=False)["report"]
     )
     check(
         "an empty registry is named rather than read as a complete install",
-        said == (not ARTIFACTS),
+        said_empty == (not ARTIFACTS),
         "a step that holds nothing and prints success is the shape every check "
         "in this tree is written against",
     )
@@ -4144,9 +4243,9 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     check(
         "every registered artifact's entry is one the surface can state",
         all(
-            refuses_entry(live, artifact.entry(live)) is None
-            for artifact in ARTIFACTS
-            if artifact.entry(live) is not None
+            refuses_entry(live, composed) is None
+            for composed in [artifact.entry(live) for artifact in ARTIFACTS]
+            if composed is not None
         ),
         "an artifact shipped with an unstatable entry refuses on every tree",
     )
@@ -4176,6 +4275,16 @@ def _live() -> config.Config:
 # --- the command line ------------------------------------------------------
 
 
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    skills_root: str
+    self_test: bool
+    what: str | None
+    # Absent where no subcommand was named, which reads as no dry run.
+    dry_run: bool = False
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="The artifacts the toolkit writes into a repository.",
@@ -4195,7 +4304,7 @@ def main(argv: list[str] | None = None) -> int:
             help="report what would happen and write nothing",
         )
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
 
@@ -4204,7 +4313,7 @@ def main(argv: list[str] | None = None) -> int:
     # gets, and this step is invoked by name, so whoever invoked it is owed the
     # answer that the project states nothing.
     if not config.configured(args.skills_root):
-        print(json.dumps({
+        unconfigured: Report = {
             "artifacts": [],
             "wrote": False,
             "report": [
@@ -4212,7 +4321,8 @@ def main(argv: list[str] | None = None) -> int:
                 "`.claude/mjolnir.yaml`; the keys are stated in the configuration "
                 "surface shipped with the toolkit."
             ],
-        }, indent=2, ensure_ascii=False))
+        }
+        print(json.dumps(unconfigured, indent=2, ensure_ascii=False))
         return 0
 
     try:
@@ -4221,7 +4331,7 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return 2
 
-    write = not getattr(args, "dry_run", False)
+    write = not args.dry_run
     if args.what == "install":
         answer = run(configuration, write=write)
     elif args.what == "remove":

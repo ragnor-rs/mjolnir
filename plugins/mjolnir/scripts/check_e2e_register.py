@@ -602,7 +602,7 @@ RENDER_TAIL = 'if __name__ == "__main__":\n    sys.exit(vendored_main(sys.argv[1
 PLACEHOLDER = "STATED = None"
 
 
-def render(stated) -> str:
+def render(stated: reader.Value) -> str:
     """This file's vendored half, with one project's facet rendered in.
 
     ⛔ The half above the sentinel and not the whole file: the suite below plants
@@ -627,7 +627,7 @@ def render(stated) -> str:
     return head.replace(PLACEHOLDER, f"STATED = {literal}", 1) + RENDER_TAIL
 
 
-def from_config(configuration) -> dict:
+def from_config(configuration: reader.Config) -> reader.Value:
     """The facet as the plain types a rendered copy's literal carries."""
     def plain(value):
         if isinstance(value, dict):

@@ -67,15 +67,98 @@ import tempfile
 import time
 from pathlib import Path
 from urllib.parse import quote
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from config import Block, Config
+from typing import TYPE_CHECKING, Callable, Mapping, Protocol, Sequence, TextIO, TypedDict, Union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import spend as position  # noqa: E402 -- the one reading of where a command is
 import live  # noqa: E402 -- § 21's one reading of who would answer a prompt
+from config import Config, as_block, as_blocks, as_list, as_text, as_texts, as_value  # noqa: E402
+
+# --- the shapes a guard reads and the readers it is handed -----------------
+#
+# A lease, a ticket, a note and every host answer are JSON, read into `Value`
+# and narrowed where they are read. The readers below are what an arm is handed
+# in place of the real host, git or shell, so a fixture is held to the shape of
+# the one it stands in for.
+
+if TYPE_CHECKING:
+    from config import Block, Value
+
+    Held = list[tuple[Path, Block]]
+    Table = dict[int, tuple[int, str, str]]
+    GitRun = Callable[[str, list[str]], tuple[int, str]]
+    HostRun = Callable[[list[str], int], tuple[int, str]]
+    HostRunIn = Callable[[list[str], str, int], tuple[int, str]]
+    Started = Callable[[int, str], str]
+    TreeRead = Callable[[str], tuple[str, bool, Union[str, None]]]
+
+
+class ShellRun(Protocol):
+    """A project's own command run whole from a root, as `_run_in_shell` runs it."""
+
+    def __call__(self, command: str, root: str | Path, timeout: float,
+                 told: dict[str, str] | None = None, /) -> tuple[int, str]: ...
+
+
+class Reading(position.Reads, Protocol):
+    """What an arm reads of a configuration: the dotted-path accessor and the skills root."""
+
+    @property
+    def skills_root(self) -> str: ...
+
+
+class Configuration(Reading, Protocol):
+    """What the already-run arm reads beside: the code root and the facet's mirror records."""
+
+    @property
+    def code_root(self) -> str: ...
+
+    def mirrors(self) -> list[Block]: ...
+
+
+class LocalMerge(TypedDict):
+    """A local merge into a held branch: the branch, where, and the refs that are changes."""
+
+    into: str | None
+    dir: str
+    changes: list[tuple[str, str]]
+
+
+class GitResult(Protocol):
+    """What the claim carrier's `git` hands back."""
+
+    @property
+    def returncode(self) -> int: ...
+
+    @property
+    def stdout(self) -> str: ...
+
+
+class ClaimCarrier(Protocol):
+    """The reads this carrier makes of the claim carrier (`claim.py`)."""
+
+    def git(self, root: str, *args: str, check: bool = True,
+            timeout: float | None = None) -> GitResult: ...
+
+    def remote_url(self, root: str, remote: str) -> str | None: ...
+
+    def base_branch(self, root: str, remote: str, branch: str,
+                    timeout: float | None = None) -> tuple[str, bool]: ...
+
+    def remote_ref_sha(self, root: str, remote: str, branch: str,
+                       timeout: float | None = None) -> str | None: ...
+
+
+if TYPE_CHECKING:
+    Loader = Callable[[], Union[ClaimCarrier, None]]
+
+
+class BehindRead(Protocol):
+    """What `behind_of` answers for a directory: § 7's answer, its figure, its words."""
+
+    def __call__(self, where: str, /, *,
+                 load: Loader | None = None) -> tuple[str | None, int | None, str]: ...
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -409,7 +492,46 @@ SHOWN = 160
 # outlived one would hold a place on something that is no longer running.
 
 
-def store_key(skills_root: str | Path, git=None) -> str:
+def _number(value: Value) -> float:
+    """`float(value or 0)`, for a figure read back from a lease or a configuration."""
+    if not value:
+        return 0.0
+    if isinstance(value, (int, float, str)):
+        return float(value)
+    raise TypeError(f"float() argument must be a string or a number, not "
+                    f"'{type(value).__name__}'")
+
+
+def _whole(value: Value, absent: int) -> int:
+    """`int(value or absent)`, for a figure read back from a lease or a configuration."""
+    if not value:
+        return absent
+    if isinstance(value, (int, float, str)):
+        return int(value)
+    raise TypeError(f"int() argument must be a string or a number, not "
+                    f"'{type(value).__name__}'")
+
+
+def _key(value: Value, key: str) -> Value:
+    """`value[key]` for a parsed mapping, raising as subscripting anything else would."""
+    if isinstance(value, dict):
+        return value[key]
+    raise TypeError(f"'{type(value).__name__}' object is not subscriptable by {key!r}")
+
+
+def _dumps(value: Value) -> str:
+    """`json.dumps`, for a value of the shape everything here reads back."""
+    return json.dumps(value)
+
+
+def _slug(config: Reading) -> str | None:
+
+    """The repository this configuration states, or None where it states none."""
+    stated = config.get("host.repo")
+    return str(stated) if stated else None
+
+
+def store_key(skills_root: str | Path, git: GitRun | None = None) -> str:
     """What one project's leases are counted under, the same from every tree of it.
 
     ⛔ **The repository and not the tree** (§ 7 → A lease on an exclusive resource):
@@ -436,7 +558,7 @@ def store_key(skills_root: str | Path, git=None) -> str:
     return f"{common.resolve()}\0{prefix}"
 
 
-def store_for(skills_root: str | Path, git=None) -> Path:
+def store_for(skills_root: str | Path, git: GitRun | None = None) -> Path:
     """Where this project's leases live.
 
     Keyed by a digest of `store_key` rather than by a path, so two projects on
@@ -458,12 +580,13 @@ def _lease_files(store: Path) -> list[Path]:
         return []
 
 
-def _read_lease(path: Path) -> dict | None:
+def _read_lease(path: Path) -> Block | None:
     try:
-        loaded = json.loads(path.read_text(encoding="utf-8"))
+        loaded: object = json.loads(path.read_text(encoding="utf-8"))
+        read = as_value(loaded)
     except (OSError, json.JSONDecodeError):
         return None
-    return loaded if isinstance(loaded, dict) else None
+    return read if isinstance(read, dict) else None
 
 
 def _ticket_files(store: Path) -> list[Path]:
@@ -473,31 +596,34 @@ def _ticket_files(store: Path) -> list[Path]:
         return []
 
 
-def live_tickets(store: Path, resource, now: float) -> list[tuple[Path, dict]]:
+def live_tickets(store: Path, resource: Value, now: float) -> Held:
     """Every place in line for one resource, first arrival first, the stale ones removed.
 
     ⛔ A ticket is kept by its waiter reading the resource again, and never by the
     call that wrote it: a wait has a hard time limit, and a ticket that died with
     its call would put its waiter at the back each time it waited again.
     """
-    found = []
+    found: Held = []
     for path in _ticket_files(store):
         ticket = _read_lease(path)
-        if ticket is None or now > float(ticket.get("until") or 0):
+        if ticket is None or now > _number(ticket.get("until")):
             path.unlink(missing_ok=True)
             continue
         if ticket.get("resource") == resource:
             found.append((path, ticket))
     # The file name breaks a tie, so every reader sees one order.
-    return sorted(found, key=lambda one: (float(one[1].get("arrived") or 0), one[0].name))
+    def arrival(one: tuple[Path, Block]) -> tuple[float, str]:
+        return _number(one[1].get("arrived")), one[0].name
+
+    return sorted(found, key=arrival)
 
 
-def _ticket_path(store: Path, resource, session: str) -> Path:
+def _ticket_path(store: Path, resource: Value, session: str | None) -> Path:
     digest = hashlib.sha256(f"{resource}\0{session}".encode("utf-8")).hexdigest()[:24]
     return store / f"{digest}.ticket"
 
 
-def _ahead(tickets: list[tuple[Path, dict]], session: str) -> int:
+def _ahead(tickets: Held, session: str | None) -> int:
     """How many in line are ahead of this session: everyone, where it holds no ticket."""
     for count, (_path, ticket) in enumerate(tickets):
         if ticket.get("session") == session:
@@ -505,7 +631,7 @@ def _ahead(tickets: list[tuple[Path, dict]], session: str) -> int:
     return len(tickets)
 
 
-def live_leases(store: Path, now: float) -> list[tuple[Path, dict]]:
+def live_leases(store: Path, now: float) -> Held:
     """Every lease still counting, with the expired ones removed on the way past.
 
     ⛔ Expiry is applied on every read rather than by anything sweeping on a
@@ -513,7 +639,7 @@ def live_leases(store: Path, now: float) -> list[tuple[Path, dict]]:
     lease that only a sweep could remove would be a place held until somebody
     happened to take the next one.
     """
-    found = []
+    found: Held = []
     for path in _lease_files(store):
         lease = _read_lease(path)
         if lease is None:
@@ -522,7 +648,7 @@ def live_leases(store: Path, now: float) -> list[tuple[Path, dict]]:
             # place against a record no release could ever match.
             path.unlink(missing_ok=True)
             continue
-        if now - float(lease.get("taken") or 0) >= float(lease.get("ttl") or 0):
+        if now - _number(lease.get("taken")) >= _number(lease.get("ttl")):
             path.unlink(missing_ok=True)
             continue
         found.append((path, lease))
@@ -548,7 +674,7 @@ def process_table() -> dict[int, tuple[int, str, str]] | None:
         )
     except (OSError, subprocess.SubprocessError):
         return None
-    table = {}
+    table: Table = {}
     for line in proc.stdout.splitlines():
         parts = line.split(None, 8)
         if len(parts) < 8 or not (parts[0].isdigit() and parts[1].isdigit()):
@@ -586,32 +712,33 @@ def _unquoted(text: str) -> str:
     return re.sub(r"[\s'\"\\]", "", text)
 
 
-def launched_process(command: str, table: dict, recorded: set, me: int,
-                     started=_started) -> list | None:
+def launched_process(command: str, table: Table, recorded: set[tuple[Value, ...]], me: int,
+                     started: Started = _started) -> list[Value] | None:
     """The process the harness started for this command, as `[pid, started]`.
 
     A child of something this process descends from, whose arguments carry the
     command. ⛔ Compared without quotes and whitespace, the harness quoting the
     command again on its way into a shell. `None` where none or several match.
     """
-    line, pid = set(), me
+    line: set[int] = set()
+    pid = me
     while pid in table and pid not in line:
         line.add(pid)
         pid = table[pid][0]
     wanted = _unquoted(command)
-    found = []
+    found: list[list[Value]] = []
     for pid, (parent, listed, arguments) in table.items():
         if pid in line or parent not in line or wanted not in _unquoted(arguments):
             continue
-        one = [pid, started(pid, listed)]
+        one: list[Value] = [pid, started(pid, listed)]
         if tuple(one) not in recorded:
             found.append(one)
     return found[0] if len(found) == 1 else None
 
 
-def record_process(stated: list[dict], store: Path, session: str, cwd: str, command: str,
-                   now: float, table=None, me: int | None = None,
-                   started=_started, launchers=()) -> list[str]:
+def record_process(stated: list[Block], store: Path, session: str, cwd: str, command: str,
+                   now: float, table: Table | None = None, me: int | None = None,
+                   started: Started = _started, launchers: Sequence[Block] = ()) -> list[str]:
     """Write which process a launched background call started onto its lease.
 
     Returns the resources whose process could not be identified.
@@ -622,12 +749,13 @@ def record_process(stated: list[dict], store: Path, session: str, cwd: str, comm
     if not mine:
         return []
     leases = live_leases(store, now)
-    recorded = {tuple(one) for _path, lease in leases for one in lease.get("processes") or []}
+    recorded = {tuple(as_list(one)) for _path, lease in leases
+                for one in as_list(lease.get("processes"))}
     read = process_table() if table is None else table
     found = None if read is None else launched_process(
         command, read, recorded, os.getpid() if me is None else me, started
     )
-    missed = []
+    missed: list[str] = []
     for entry in mine:
         key = _tree_key(cwd) if entry.get("subject") == "tree" else _call_key(session, command)
         for path, lease in leases:
@@ -640,13 +768,13 @@ def record_process(stated: list[dict], store: Path, session: str, cwd: str, comm
                 lease["unidentified"] = True
                 missed.append(str(entry.get("name")))
             else:
-                lease["processes"] = [*(lease.get("processes") or []), found]
+                lease["processes"] = [*as_list(lease.get("processes")), found]
                 lease["space"] = _process_space()
             _rewrite(path, lease)
     return missed
 
 
-def _rewrite(path: Path, lease: dict) -> None:
+def _rewrite(path: Path, lease: Block) -> None:
     beside = path.with_suffix(f".{os.getpid()}")
     try:
         beside.write_text(json.dumps(lease), encoding="utf-8")
@@ -656,30 +784,31 @@ def _rewrite(path: Path, lease: dict) -> None:
         beside.unlink(missing_ok=True)
 
 
-def _process_ended(lease: dict, table: dict | None, started) -> tuple[bool, str]:
+def _process_ended(lease: Block, table: Table | None, started: Started) -> tuple[bool, str]:
     """(whether every process recorded on this lease has ended, or why not known)."""
-    processes = lease.get("processes") or []
+    processes = as_list(lease.get("processes"))
     if lease.get("unidentified") or not processes:
         return False, "the process it started was not identified"
     if table is None:
         return False, "the processes here could not be read"
     if lease.get("space") != _process_space():
         return False, "its process was recorded from somewhere its identifier means another one"
-    for pid, began in processes:
+    for one in processes:
+        pid, began = as_list(one)
         # ⛔ The start is compared and not the identifier alone, which is handed
         # out again once its process is gone.
-        if pid in table and started(pid, table[pid][1]) == began:
+        if isinstance(pid, int) and pid in table and started(pid, table[pid][1]) == began:
             return False, ""
     return True, ""
 
 
-def _probe_ended(entry: dict, lease: dict, root, run, limit: float,
-                 now: float) -> tuple[bool, str]:
-    if now - float(lease.get("taken") or 0) <= int(entry.get("background_grace") or 0):
+def _probe_ended(entry: Block, lease: Block, root: str | Path, run: ShellRun | None,
+                 limit: float, now: float) -> tuple[bool, str]:
+    if now - _number(lease.get("taken")) <= _whole(entry.get("background_grace"), 0):
         return False, ""
     if limit <= 0:
         return False, "the time for asking had run out"
-    runner = run if run is not None else _run_in_shell
+    runner: ShellRun = run if run is not None else _run_in_shell
     told = {
         "MJOLNIR_PLACE_KEY": str(lease.get("key")),
         "MJOLNIR_PLACE_COMMAND": str(lease.get("command")),
@@ -694,9 +823,9 @@ def _probe_ended(entry: dict, lease: dict, root, run, limit: float,
     return said == "ended", ""
 
 
-def end_background(stated: list[dict], store: Path, now: float, root, *, run=None,
-                   most: float | None = None, table=None,
-                   started=_started) -> dict[Path, str]:
+def end_background(stated: list[Block], store: Path, now: float, root: str | Path, *,
+                   run: ShellRun | None = None, most: float | None = None,
+                   table: Table | None = None, started: Started = _started) -> dict[Path, str]:
     """Free every place whose background work has ended, on the way past.
 
     Returns why it is unestablished, for each lease where it is. ⛔ Those are left
@@ -732,18 +861,17 @@ def end_background(stated: list[dict], store: Path, now: float, root, *, run=Non
 # --- the resources a project states ----------------------------------------
 
 
-def resources(config) -> list[dict]:
+def resources(config: Reading) -> list[Block]:
     """`branch_model.exclusive_resources`, as the configuration states it.
 
     ⛔ Read through the shared reader and never parsed here, which is also what
     makes the empty case free: a project that states `[]` reaches this with an
     empty list and every arm below answers nothing.
     """
-    stated = config.get("branch_model.exclusive_resources") or []
-    return [entry for entry in stated if isinstance(entry, dict)]
+    return as_blocks(config.get("branch_model.exclusive_resources"))
 
 
-def claims(entry: dict, command: str, launchers=()) -> bool:
+def claims(entry: Block, command: str, launchers: Sequence[Block] = ()) -> bool:
     """Does this call put that resource at stake?
 
     The two forms of `claimed_by` are `schema.md § 10 -> Exclusive resources`'s.
@@ -752,9 +880,9 @@ def claims(entry: dict, command: str, launchers=()) -> bool:
     """
     stated = entry.get("claimed_by")
     if isinstance(stated, list):
-        spared = entry.get("never_claims") or []
+        spared = as_blocks(entry.get("never_claims"))
         return any(
-            any(position.names_the_call(called, arguments, one) for one in stated)
+            any(position.names_the_call(called, arguments, one) for one in as_blocks(stated))
             and not any(position.names_the_call(called, arguments, one) for one in spared)
             for segment in position.segments(command, launchers)
             for called, arguments in position.command_chain(segment, launchers)
@@ -772,7 +900,7 @@ def claims(entry: dict, command: str, launchers=()) -> bool:
         return False
 
 
-def probe_count(entry: dict, root: str | Path, run=None,
+def probe_count(entry: Block, root: str | Path, run: ShellRun | None = None,
                 most: float | None = None) -> tuple[int, str | None]:
     """How many of this resource are held right now, or why that is unestablished.
 
@@ -783,9 +911,9 @@ def probe_count(entry: dict, root: str | Path, run=None,
     command = entry.get("probe")
     if command is None:
         return 0, None
-    runner = run if run is not None else _run_in_shell
+    runner: ShellRun = run if run is not None else _run_in_shell
     try:
-        limit = int(entry.get("probe_timeout") or PROBE_TIMEOUT)
+        limit = _whole(entry.get("probe_timeout"), PROBE_TIMEOUT)
         code, out = runner(str(command), root, limit if most is None else min(limit, most))
     except Exception as error:  # noqa: BLE001 -- any failure is a named absence
         return 0, f"{type(error).__name__} while asking how many are held"
@@ -799,7 +927,8 @@ def probe_count(entry: dict, root: str | Path, run=None,
 
 
 def _run_in_shell(command: str, root: str | Path, timeout: float,
-                  told: dict | None = None) -> tuple[int, str]:
+                  told: dict[str, str] | None = None) -> tuple[int, str]:
+
     """Run a command the project stated, whole, from the skills root.
 
     ⚠️ Through a shell because the command is stated whole and the procedure
@@ -842,7 +971,7 @@ def _tree_key(cwd: str) -> str:
         return str(cwd or ".")
 
 
-def occupancy(entry: dict, leases: list[tuple[Path, dict]], counted: int | None,
+def occupancy(entry: Block, leases: Held, counted: int | None,
               now: float) -> tuple[int, set[str], set[str]]:
     """What is compared against `cap`: the resource's own count plus the young leases.
 
@@ -863,21 +992,22 @@ def occupancy(entry: dict, leases: list[tuple[Path, dict]], counted: int | None,
     """
     grace = entry.get("grace")
     asked = entry.get("probe") is not None and counted is not None
-    keys, added = set(), set()
+    keys: set[str] = set()
+    added: set[str] = set()
     for _path, lease in leases:
         if lease.get("resource") != entry.get("name"):
             continue
         key = str(lease.get("key"))
         keys.add(key)
-        age = now - float(lease.get("taken") or 0)
+        age = now - _number(lease.get("taken"))
         # ⛔ A place a wait handed over always counts: nothing is running under it
         # yet, so no count the resource reports can have seen it.
-        if lease.get("handed") or not asked or grace is None or age <= int(grace):
+        if lease.get("handed") or not asked or grace is None or age <= _whole(grace, 0):
             added.add(key)
     return (counted or 0) + len(added), keys, added
 
 
-def take(entry: dict, store: Path, key: str, session: str, command: str,
+def take(entry: Block, store: Path, key: str, session: str, command: str,
          background: bool, counted: int, now: float) -> tuple[Path | None, bool, int, int]:
     """Take a place, or report that there is none.
 
@@ -896,7 +1026,7 @@ def take(entry: dict, store: Path, key: str, session: str, command: str,
     session counts against the cap: a call that never waited does not take the
     place somebody is waiting for.
     """
-    cap = int(entry.get("cap") or 1)
+    cap = _whole(entry.get("cap"), 1)
     held = live_leases(store, now)
     queued = entry.get("wait_holds_for") is not None
     if queued:
@@ -905,7 +1035,7 @@ def take(entry: dict, store: Path, key: str, session: str, command: str,
                     and lease.get("session") == session):
                 lease.pop("handed", None)
                 lease.update(key=key, command=command[:SHOWN], background=bool(background),
-                             taken=now, ttl=int(entry.get("ttl") or 1))
+                             taken=now, ttl=_whole(entry.get("ttl"), 1))
                 _rewrite(path, lease)
                 _ticket_path(store, entry.get("name"), session).unlink(missing_ok=True)
                 standing, _keys, _added = occupancy(entry, live_leases(store, now), counted, now)
@@ -927,7 +1057,7 @@ def take(entry: dict, store: Path, key: str, session: str, command: str,
         "command": command[:SHOWN],
         "background": bool(background),
         "taken": now,
-        "ttl": int(entry.get("ttl") or 1),
+        "ttl": _whole(entry.get("ttl"), 1),
     }
     path = store / f"{hashlib.sha256(json.dumps(lease, sort_keys=True).encode()).hexdigest()[:24]}.json"
     try:
@@ -950,14 +1080,14 @@ def take(entry: dict, store: Path, key: str, session: str, command: str,
     return path, True, standing, cap
 
 
-def release(store: Path, session: str, scope: str, command: str, now: float) -> list[dict]:
+def release(store: Path, session: str, scope: str, command: str, now: float) -> list[Block]:
     """Give back what this session holds, and report what was given back.
 
     ⛔ A backgrounded call's place is skipped deliberately, by the surface's own
     table: the call itself finishes at launch, so a sweep that released it would
     hand the place back while the work ran. `end_background` is what frees one.
     """
-    given = []
+    given: list[Block] = []
     for path, lease in live_leases(store, now):
         if lease.get("session") != session:
             continue
@@ -970,7 +1100,7 @@ def release(store: Path, session: str, scope: str, command: str, now: float) -> 
     return given
 
 
-def release_tree(store: Path, tree: str | Path, now: float) -> list[dict]:
+def release_tree(store: Path, tree: str | Path, now: float) -> list[Block]:
     """Give back every `subject: tree` place held by `tree` or a directory below it.
 
     The rule is schema § 10 → *The resource a merged change's tree holds*. ⛔ Whichever session
@@ -982,7 +1112,7 @@ def release_tree(store: Path, tree: str | Path, now: float) -> list[dict]:
         held = os.path.realpath(str(tree))
     except OSError:
         return []
-    given = []
+    given: list[Block] = []
     for path, lease in live_leases(store, now):
         if lease.get("subject") != "tree":
             continue
@@ -1023,7 +1153,7 @@ def record_body(question: str, given: str, by: str, at: str, head: str = "",
     ])
 
 
-def answers_in(text: str) -> list[dict]:
+def answers_in(text: str) -> list[dict[str, str]]:
     """Every recorded answer in one comment body.
 
     ⛔ The marker is required. A table of a few columns is an ordinary shape in a
@@ -1032,15 +1162,13 @@ def answers_in(text: str) -> list[dict]:
     """
     if RECORD_MARKER not in text:
         return []
-    found = []
+    found: list[dict[str, str]] = []
     columns: list[str] = []
     for line in text.splitlines():
         if not line.strip().startswith(PIPE):
             continue
-        cells = [
-            cell.strip().replace(PIPE_ESCAPED, PIPE)
-            for cell in re.split(r"(?<!\\)\|", line.strip().strip(PIPE))
-        ]
+        split: list[str] = re.split(r"(?<!\\)\|", line.strip().strip(PIPE))
+        cells = [cell.strip().replace(PIPE_ESCAPED, PIPE) for cell in split]
         named = [name for name in RECORD_COLUMNS
                  if name in cells or name not in OPTIONAL_COLUMNS]
         if cells == named:
@@ -1058,7 +1186,7 @@ def answers_in(text: str) -> list[dict]:
     return found
 
 
-def recorded_answer(comments: list[str], question: str) -> dict | None:
+def recorded_answer(comments: list[str], question: str) -> dict[str, str] | None:
     """The last answer recorded for this question, or None.
 
     ⛔ The last and not the first: an answer recorded twice is a question asked
@@ -1078,7 +1206,8 @@ def recorded_answer(comments: list[str], question: str) -> dict | None:
     return recorded[-1]
 
 
-def host_comments(slug: str, number: str, run=None) -> tuple[list[str], str | None]:
+def host_comments(slug: str, number: str,
+                  run: HostRun | None = None) -> tuple[list[str], str | None]:
     """Every comment on a change, or why they could not be read."""
     runner = run if run is not None else _run_host
     try:
@@ -1089,33 +1218,42 @@ def host_comments(slug: str, number: str, run=None) -> tuple[list[str], str | No
         return [], f"{type(error).__name__} while reading the change's own comments"
     if code != 0:
         return [], "the host did not answer for this change's comments"
-    bodies = []
+    bodies: list[str] = []
     # ⚠️ A paginated read prints one array per page, so the text is read as a
     # stream of values rather than as one document.
     decoder = json.JSONDecoder()
     index, text = 0, out.strip()
     while index < len(text):
         try:
-            value, index = decoder.raw_decode(text, index)
+            decoded: tuple[object, int] = decoder.raw_decode(text, index)
         except json.JSONDecodeError:
             return [], "the host's answer about this change's comments did not parse"
+        parsed, index = decoded
+        value = as_value(parsed)
         while index < len(text) and text[index] in " \t\r\n":
             index += 1
         for item in value if isinstance(value, list) else []:
-            if isinstance(item, dict) and isinstance(item.get("body"), str):
-                bodies.append(item["body"])
+            if isinstance(item, dict):
+                body = item.get("body")
+                if isinstance(body, str):
+                    bodies.append(body)
     return bodies, None
 
 
-def change_head(slug: str, number: str, run=None) -> tuple[str, str, str | None]:
+def change_head(slug: str, number: str,
+                run: HostRun | None = None) -> tuple[str, str, str | None]:
     """(the change's head commit, the ref it lands on, or why they are unknown)."""
     runner = run if run is not None else _run_host
     try:
         code, out = runner(["api", f"repos/{slug}/pulls/{number}"], HOST_TIMEOUT)
-        loaded = json.loads(out) if code == 0 else None
+        parsed: object = None
+        if code == 0:
+            parsed = json.loads(out)
+        loaded = as_value(parsed)
         if loaded is None:
             return "", "", "the host did not say what this change's head commit is"
-        head, base = str(loaded["head"]["sha"]), str(loaded["base"]["ref"])
+        head = str(_key(_key(loaded, "head"), "sha"))
+        base = str(_key(_key(loaded, "base"), "ref"))
     except Exception as error:  # noqa: BLE001 -- any failure is a named absence
         return "", "", f"{type(error).__name__} while reading this change's head commit"
     if not COMMIT.match(head) or not base:
@@ -1153,10 +1291,11 @@ def patch_lines(diff: str) -> list[str] | None:
     return kept
 
 
-def same_content(slug: str, base: str, approved: str, head: str, run=None) -> tuple[bool, str]:
+def same_content(slug: str, base: str, approved: str, head: str,
+                 run: HostRun | None = None) -> tuple[bool, str]:
     """(whether both commits carry one change against the base, why not where not)."""
     runner = run if run is not None else _run_host
-    read = []
+    read: list[list[str]] = []
     for commit in (approved, head):
         try:
             code, out = runner(
@@ -1179,14 +1318,19 @@ def same_content(slug: str, base: str, approved: str, head: str, run=None) -> tu
     return True, ""
 
 
-def _landing(config, slug: str, key: str, narrow: str) -> str:
+def _views(config: Reading) -> list[Config]:
+    """§ 1's roots of a configuration, or none for a stand-in that carries no roots."""
+    return list(config.views.values()) if isinstance(config, Config) else []
+
+
+def _landing(config: Reading, slug: str, key: str, narrow: str) -> str:
     """One of § 2's landing keys for the repository a change is in.
 
     ⛔ Read from the root whose repository the change is in, and the narrow value
     where there is none: a repository the project states nothing about has not
     widened anything.
     """
-    for view in [*(getattr(config, "views", None) or {}).values(), config]:
+    for view in [*_views(config), config]:
         try:
             if view.get("host.repo") == slug:
                 return str(view.get(key) or narrow)
@@ -1195,12 +1339,12 @@ def _landing(config, slug: str, key: str, narrow: str) -> str:
     return narrow
 
 
-def approval_covers(config, slug: str) -> str:
+def approval_covers(config: Reading, slug: str) -> str:
     """What an approval covers in this repository, by § 2's key."""
     return _landing(config, slug, APPROVAL_COVERS, COVERS_COMMIT)
 
 
-def unrecorded_merge(config, slug: str) -> str:
+def unrecorded_merge(config: Reading, slug: str) -> str:
     """What a merge no approval covers gets in this repository, by § 2's key."""
     return _landing(config, slug, UNRECORDED_MERGE, UNRECORDED_DENY)
 
@@ -1219,7 +1363,8 @@ def _words(command: str) -> list[str]:
     try:
         return shlex.split(command, comments=True)
     except ValueError:
-        return re.findall(r"[^\s;&|()]+", command)
+        found: list[str] = re.findall(r"[^\s;&|()]+", command)
+        return found
 
 
 def _flag_value(words: list[str], *names: str) -> str | None:
@@ -1338,7 +1483,7 @@ def _run_git(directory: str, args: list[str]) -> tuple[int, str]:
     return proc.returncode, proc.stdout.strip()
 
 
-def _held_branches(directory: str, protected, git,
+def _held_branches(directory: str, protected: Value, git: GitRun,
                    switched: str | None = None) -> tuple[str | None, set[str], bool]:
     """(the branch checked out, the remotes, whether that branch is held).
 
@@ -1354,7 +1499,7 @@ def _held_branches(directory: str, protected, git,
         return None, set(), False
     code, listed = git(directory, ["remote"])
     remotes = set(listed.split()) if code == 0 else set()
-    defaults = set()
+    defaults: set[str] = set()
     for remote in remotes:
         code, name = git(directory, ["symbolic-ref", "--short", "-q",
                                      f"refs/remotes/{remote}/HEAD"])
@@ -1368,7 +1513,8 @@ def _held_branches(directory: str, protected, git,
     return branch, remotes, held
 
 
-def local_merge(command: str, cwd: str, protected, git=None) -> dict | None:
+def local_merge(command: str, cwd: str, protected: Value,
+                git: GitRun | None = None) -> LocalMerge | None:
     """The local merge this call makes into a held branch, else None.
 
     What comes back names the branch merged into, the directory, and the refs it
@@ -1413,10 +1559,10 @@ def local_merge(command: str, cwd: str, protected, git=None) -> dict | None:
             # ⚠️ A lone dash is the branch checked out before this one, which no
             # change is resolved from, so it stays a ref and is refused as one.
             named = _positionals(rest, LOCAL_VALUE_FLAGS) + (["-"] if "-" in rest else [])
-            remote = None
+            remote: str | None = None
             if verb == "pull":
                 remote, named = (named[0], named[1:]) if named else (None, [])
-            changes = []
+            changes: list[tuple[str, str]] = []
             for ref in named:
                 plain = ref.removeprefix("refs/heads/").removeprefix("refs/remotes/")
                 head, _, tail = plain.partition("/")
@@ -1430,7 +1576,8 @@ def local_merge(command: str, cwd: str, protected, git=None) -> dict | None:
     return None
 
 
-def change_on_this_branch(slug: str, run=None) -> tuple[str | None, str | None]:
+def change_on_this_branch(slug: str,
+                          run: HostRun | None = None) -> tuple[str | None, str | None]:
     """The number of the change the current branch has open, or why it is unknown."""
     runner = run if run is not None else _run_host
     try:
@@ -1440,10 +1587,10 @@ def change_on_this_branch(slug: str, run=None) -> tuple[str | None, str | None]:
     if code != 0:
         return None, "the host did not say which change this branch has open"
     try:
-        loaded = json.loads(out or "{}")
+        parsed: object = json.loads(out or "{}")
     except json.JSONDecodeError:
         return None, "the host's answer about this branch's change did not parse"
-    number = (loaded or {}).get("number")
+    number = as_block(as_value(parsed)).get("number")
     if not isinstance(number, int):
         return None, "the host's answer named no change number"
     return str(number), None
@@ -1452,7 +1599,7 @@ def change_on_this_branch(slug: str, run=None) -> tuple[str | None, str | None]:
 # --- the guard -------------------------------------------------------------
 
 
-def _deny(reason: str) -> dict:
+def _deny(reason: str) -> Block:
     return {
         "hookSpecificOutput": {
             "hookEventName": GUARD_EVENT,
@@ -1462,8 +1609,9 @@ def _deny(reason: str) -> dict:
     }
 
 
-def merge_guard(config, command: str, *, host=None, cwd: str = ".", git=None,
-                mode: str = "", asked: dict | None = None) -> dict:
+def merge_guard(config: Reading, command: str, *, host: HostRun | None = None, cwd: str = ".",
+                git: GitRun | None = None, mode: str = "",
+                asked: dict[str, str] | None = None) -> Block:
     """Refuse a merge unless the merge ask's last record approves this commit.
 
     ⛔ Refused rather than waved through where the record could not be read at
@@ -1475,7 +1623,7 @@ def merge_guard(config, command: str, *, host=None, cwd: str = ".", git=None,
     person answers: `asked` is then filled with the change and the commit the
     question is about, which is what the record written afterwards states.
     """
-    target = merge_target(command, config.get("host.repo"))
+    target = merge_target(command, _slug(config))
     if target is None:
         return local_merge_guard(config, command, cwd, host=host, git=git, mode=mode,
                                  asked=asked)
@@ -1515,8 +1663,9 @@ def merge_guard(config, command: str, *, host=None, cwd: str = ".", git=None,
     return held_to_record(config, slug, number, host=host, mode=mode, asked=asked)
 
 
-def local_merge_guard(config, command: str, cwd: str, *, host=None, git=None,
-                      mode: str = "", asked: dict | None = None) -> dict:
+def local_merge_guard(config: Reading, command: str, cwd: str, *, host: HostRun | None = None,
+                      git: GitRun | None = None, mode: str = "",
+                      asked: dict[str, str] | None = None) -> Block:
     """Hold a local merge into a held branch to the record of the change it lands.
 
     ⛔ The change is the open one whose head branch is the ref merged, and the
@@ -1534,20 +1683,24 @@ def local_merge_guard(config, command: str, cwd: str, *, host=None, git=None,
             "change at a time."
         )
     ref, branch = merging["changes"][0]
-    slug = config.get("host.repo")
+    slug = _slug(config)
     if not slug:
         return _deny(
             f"This command merges `{ref}` into `{into}`, and the configuration states no "
             f"repository to resolve the change in ({RECORD_CITATION})."
         )
     runner = host if host is not None else _run_host
+    listed: Value = None
     try:
         code, out = runner(["pr", "list", "--repo", slug, "--head", branch, "--state", "open",
                             "--json", "number"], HOST_TIMEOUT)
-        listed = json.loads(out or "[]") if code == 0 else None
+        parsed: object = None
+        if code == 0:
+            parsed = json.loads(out or "[]")
+        listed = as_value(parsed)
     except Exception:  # noqa: BLE001 -- any failure is a named absence
         listed = None
-    numbers = [str(entry.get("number")) for entry in listed or [] if isinstance(entry, dict)]
+    numbers = [str(entry.get("number")) for entry in as_blocks(listed)]
     if listed is None or len(numbers) != 1:
         why = ("the host did not say which change has it as its head" if listed is None
                else f"{len(numbers)} open changes have `{branch}` as their head")
@@ -1563,9 +1716,9 @@ def local_merge_guard(config, command: str, cwd: str, *, host=None, git=None,
                           landing=local if code == 0 and local else "no commit")
 
 
-def held_to_record(config, slug: str, number: str, *, host=None,
+def held_to_record(config: Reading, slug: str, number: str, *, host: HostRun | None = None,
                    landing: str | None = None, mode: str = "",
-                   asked: dict | None = None) -> dict:
+                   asked: dict[str, str] | None = None) -> Block:
     """The refusal for {slug}#{number} unless its last merge record approves its head.
 
     `landing` is the commit a local merge would land, where one is merging; it
@@ -1650,8 +1803,8 @@ def held_to_record(config, slug: str, number: str, *, host=None,
     )
 
 
-def _unapproved(config, slug: str, number: str, head: str, mode: str,
-                asked: dict | None, reason: str) -> dict:
+def _unapproved(config: Reading, slug: str, number: str, head: str, mode: str,
+                asked: dict[str, str] | None, reason: str) -> Block:
     """The answer for a merge whose record was read and approves nothing it carries.
 
     ⛔ The one arm `prompt` reaches. A record that could not be established is
@@ -1684,7 +1837,8 @@ def _unapproved(config, slug: str, number: str, head: str, mode: str,
     }
 
 
-def unread_merge_guard(command: str, stop: str, cwd: str = ".", git=None) -> dict:
+def unread_merge_guard(command: str, stop: str, cwd: str = ".",
+                       git: GitRun | None = None) -> Block:
     """Refuse a merge where the project's configuration does not resolve.
 
     ⛔ The grammar is `merge_target`'s and `local_merge`'s and no third one, so
@@ -1712,7 +1866,7 @@ def unread_merge_guard(command: str, stop: str, cwd: str = ".", git=None) -> dic
 # facet cannot hold, each of them about one commit.
 
 
-def in_command_position(call: str, wanted: str, launchers=()) -> bool:
+def in_command_position(call: str, wanted: str, launchers: Sequence[Block] = ()) -> bool:
     """Does this call run `wanted`, as a command rather than as text?
 
     ⛔ **The measured defect this exists for**: a predicate matching the raw
@@ -1758,7 +1912,8 @@ def _outermost(segment: list[str]) -> list[str]:
     return [chain[0][0], *chain[0][1]] if chain else []
 
 
-def _sets(call: str, names, forms, launchers=()) -> str | None:
+def _sets(call: str, names: list[str], forms: list[str],
+          launchers: Sequence[Block] = ()) -> str | None:
     """The first of `names` this call sets for a command in `forms`, or `None` (§ 18).
 
     ⛔ **What the call sets for the mirrored command, and nothing else.** Two
@@ -1793,7 +1948,7 @@ def _sets(call: str, names, forms, launchers=()) -> str | None:
     return None
 
 
-def _held_nothing(why: str, answer: str = UNESTABLISHED) -> dict:
+def _held_nothing(why: str, answer: str = UNESTABLISHED) -> Block:
     """The proceeding answer, naming which of § 18's values it is.
 
     ⛔ Never silent. A guard that proceeds without saying so is a guard nobody
@@ -1827,7 +1982,8 @@ def _this_code(root: str) -> tuple[str, bool, str | None]:
     return head.stdout.strip(), bool(status.stdout.strip()), None
 
 
-def runs_for_commit(slug: str, head: str, root: str, run=None) -> tuple[list[dict], str | None]:
+def runs_for_commit(slug: str, head: str, root: str,
+                    run: HostRunIn | None = None) -> tuple[list[Block], str | None]:
     """Every run the host made for this commit, or why they could not be read.
 
     ⛔ **The client's exit status is not read as the answer anywhere here.** The
@@ -1852,13 +2008,14 @@ def runs_for_commit(slug: str, head: str, root: str, run=None) -> tuple[list[dic
     if code != 0:
         return [], "the host did not say which runs exist for this commit"
     try:
-        loaded = json.loads(out or "[]")
+        parsed: object = json.loads(out or "[]")
     except json.JSONDecodeError:
         return [], "the host's answer about this commit's runs did not parse"
-    return [r for r in loaded if isinstance(r, dict)], None
+    return as_blocks(as_value(parsed)), None
 
 
-def change_is_conflicted(slug: str, root: str, run=None) -> tuple[bool, str | None]:
+def change_is_conflicted(slug: str, root: str,
+                         run: HostRunIn | None = None) -> tuple[bool, str | None]:
     """Whether this change is one the host can run nothing for.
 
     ⚠️ Asked only where no run was found, which is the one state the two answers
@@ -1878,19 +2035,19 @@ def change_is_conflicted(slug: str, root: str, run=None) -> tuple[bool, str | No
         # conditions rather than a failure to establish one.
         return False, None
     try:
-        loaded = json.loads(out or "{}")
+        parsed: object = json.loads(out or "{}")
     except json.JSONDecodeError:
         return False, "the host's answer about this change did not parse"
-    return str((loaded or {}).get("mergeable") or "").upper() == "CONFLICTING", None
+    return str(as_block(as_value(parsed)).get("mergeable") or "").upper() == "CONFLICTING", None
 
 
-def _in_flight(entity: dict) -> bool:
+def _in_flight(entity: Block) -> bool:
     """Is the host still working on this run or job?"""
     return str(entity.get("status") or "") in IN_FLIGHT
 
 
-def _how_the_run_stands(found: dict, record: dict, slug: str, root: str,
-                        run=None) -> tuple[str | None, str | None]:
+def _how_the_run_stands(found: Block, record: Block, slug: str, root: str,
+                        run: HostRunIn | None = None) -> tuple[str | None, str | None]:
     """(why this run is not one to be refused on, or None — then why that is unknown).
 
     ⛔ **Where the facet names a job, the job is what this is read on**, by § 2: a
@@ -1929,10 +2086,10 @@ def _how_the_run_stands(found: dict, record: dict, slug: str, root: str,
     if code != 0:
         return None, "the host did not say which jobs this commit's run executed"
     try:
-        loaded = json.loads(out or "{}")
+        parsed: object = json.loads(out or "{}")
     except json.JSONDecodeError:
         return None, "the host's answer about this run's jobs did not parse"
-    jobs = [j for j in (loaded or {}).get("jobs") or [] if isinstance(j, dict)]
+    jobs = as_blocks(as_block(as_value(parsed)).get("jobs"))
     if record.get("job"):
         mine = [j for j in jobs if j.get("name") == record["job"]]
         if not mine:
@@ -1958,7 +2115,7 @@ def _how_the_run_stands(found: dict, record: dict, slug: str, root: str,
     return None, None
 
 
-def _answering(entity: dict) -> bool:
+def _answering(entity: Block) -> bool:
     """Is this run or job something to refuse a local run on?
 
     ⛔ **In flight, or it executed a step.** § 2's third precondition stands apart
@@ -1969,7 +2126,8 @@ def _answering(entity: dict) -> bool:
     return _in_flight(entity) or bool(entity.get("steps"))
 
 
-def _operational(config, found: dict, root: str, run=None) -> tuple[bool, str]:
+def _operational(config: Reading, found: Block, root: str,
+                 run: ShellRun | None = None) -> tuple[bool, str]:
     """§ 18's one condition a project may answer in place of the host.
 
     ⛔ Anything but the stated word proceeds, the probe's own failure included: a
@@ -1981,7 +2139,7 @@ def _operational(config, found: dict, root: str, run=None) -> tuple[bool, str]:
         # here means nothing it reported was a startup failure or an awaited
         # action, which is the whole of what this condition asks.
         return True, ""
-    runner = run if run is not None else _run_in_shell
+    runner: ShellRun = run if run is not None else _run_in_shell
     try:
         code, out = runner(str(stated), root, PROBE_TIMEOUT)
     except Exception as error:  # noqa: BLE001 -- any failure is a named absence
@@ -2010,7 +2168,7 @@ def _run_host_in(args: list[str], root: str, timeout: int) -> tuple[int, str]:
     return proc.returncode, proc.stdout
 
 
-def _call_is_in_the_root(config, record: dict, cwd: str | None) -> bool:
+def _call_is_in_the_root(config: Configuration, record: Block, cwd: str | None) -> bool:
     """Whether this call was made in the command root the record mirrors (§ 1).
 
     ⛔ The arm the facet exists for, on this side of it: two command roots'
@@ -2044,8 +2202,10 @@ def _call_is_in_the_root(config, record: dict, cwd: str | None) -> bool:
     return here == root or root in here.parents
 
 
-def already_run_guard(config, command: str, *, host=None, probe=None,
-                      environment=None, code=None, cwd: str | None = None) -> dict:
+def already_run_guard(config: Configuration, command: str, *, host: HostRunIn | None = None,
+                      probe: ShellRun | None = None,
+                      environment: Mapping[str, str] | None = None,
+                      code: TreeRead | None = None, cwd: str | None = None) -> Block:
     """Refuse a local run of a command the host's own runs have already made.
 
     ⛔ **Nothing is read here that the facet already states.** Which run mirrors
@@ -2076,8 +2236,7 @@ def already_run_guard(config, command: str, *, host=None, probe=None,
     records = [
         record for record in config.mirrors()
         if record.get("runs_normalised")
-        and any(in_command_position(command, form, launchers)
-                for form in [record["runs_normalised"], *record.get("parts_run", [])])
+        and any(in_command_position(command, form, launchers) for form in _forms(record))
         and _call_is_in_the_root(config, record, cwd)
     ]
     if not records:
@@ -2094,9 +2253,9 @@ def already_run_guard(config, command: str, *, host=None, probe=None,
     # ⚠️ On the string that was **matched**, which is the command as its root
     # runs it: sorted on the written form, a form-resolved record would be
     # ordered by a string this call never contained.
-    records.sort(key=lambda r: -len(r["runs_normalised"]))
+    records.sort(key=lambda r: -len(as_text(r["runs_normalised"])))
     exempt = next(
-        (entry for entry in stated
+        (entry for entry in as_list(stated)
          if isinstance(entry, str) and in_command_position(command, entry, launchers)),
         None,
     )
@@ -2106,9 +2265,8 @@ def already_run_guard(config, command: str, *, host=None, probe=None,
             f"this call was not held to them ({GUARDED_CITATION})."
         )}
     setting = _sets(
-        command, config.get("already_run.unguarded_when_set") or [],
-        [form for record in records
-         for form in [record["runs_normalised"], *record.get("parts_run", [])]],
+        command, as_texts(config.get("already_run.unguarded_when_set")),
+        [form for record in records for form in _forms(record)],
         launchers,
     )
     if setting is not None:
@@ -2131,7 +2289,7 @@ def already_run_guard(config, command: str, *, host=None, probe=None,
             return {"systemMessage": (
                 f"{REPORT_PREFIX}: stood down by `{escape}` — {why} ({GUARDED_CITATION})."
             )}
-    slug = config.get("host.repo")
+    slug = _slug(config)
     if not slug:
         return _held_nothing(
             "this project's configuration names no repository, so the host cannot be asked "
@@ -2183,9 +2341,9 @@ def already_run_guard(config, command: str, *, host=None, probe=None,
         # ⚠️ Where the call is one of the command's § 2 parts, the part is what
         # would run and is named, with the command whose run answers for it: the
         # whole command is a string this call never contained.
-        ran = record["runs"]
-        if not in_command_position(command, record["runs_normalised"], launchers):
-            part = next((p for p in record.get("parts_run", [])
+        ran = str(record["runs"])
+        if not in_command_position(command, as_text(record["runs_normalised"]), launchers):
+            part = next((p for p in as_texts(record.get("parts_run"))
                          if in_command_position(command, p, launchers)), None)
             if part is not None:
                 ran = f"{part}`, a part of `{record['runs']}"
@@ -2223,8 +2381,14 @@ def already_run_guard(config, command: str, *, host=None, probe=None,
     )
 
 
-def _record_answer(record: dict, runs: list[dict], slug: str, root: str, config,
-                   host=None, probe=None) -> tuple[str, str]:
+def _forms(record: Block) -> list[str]:
+    """The command a mirror record answers for as its root runs it, then each of its parts."""
+    return [as_text(record["runs_normalised"]), *as_texts(record.get("parts_run"))]
+
+
+def _record_answer(record: Block, runs: list[Block], slug: str, root: str, config: Reading,
+                   host: HostRunIn | None = None,
+                   probe: ShellRun | None = None) -> tuple[str, str]:
     """§ 18's answer for one record of the facet, and what decided it.
 
     ⚠️ **The workflow's name and never a job's**, which is § 2's keying rule: two
@@ -2250,8 +2414,9 @@ def _record_answer(record: dict, runs: list[dict], slug: str, root: str, config,
     return ALREADY_RUN, f"{record['mirrored_by']} reports {state} for this commit"
 
 
-def capacity_guard(config, command: str, session: str, cwd: str, background: bool,
-                   *, now: float, store: Path | None = None, probe=None) -> dict:
+def capacity_guard(config: Reading, command: str, session: str, cwd: str, background: bool,
+                   *, now: float, store: Path | None = None,
+                   probe: ShellRun | None = None) -> Block:
     """Hold a place on whatever this call puts at stake, or refuse the call.
 
     ⛔ Every refusal the arm above can make has already been made, which is the
@@ -2264,7 +2429,10 @@ def capacity_guard(config, command: str, session: str, cwd: str, background: boo
         return {}
     where = store if store is not None else store_for(config.skills_root)
     launchers = position.launchers_of(config)
-    refusals, notes, written, waits = [], [], [], []
+    refusals: list[str] = []
+    notes: list[str] = []
+    written: list[Path] = []
+    waits: list[str] = []
     unknown = end_background(
         [entry for entry in stated if claims(entry, command, launchers)], where, now,
         config.skills_root, run=probe,
@@ -2326,30 +2494,33 @@ def capacity_guard(config, command: str, session: str, cwd: str, background: boo
     return {}
 
 
-def guard_answer(payload: Block, *, config: Config | None = None, now: float | None = None,
-                 store: Path | None = None, probe=None, host=None, runs=None,
-                 code=None, git=None) -> Block:
+def guard_answer(payload: Block, *, config: Configuration | None = None,
+                 now: float | None = None, store: Path | None = None,
+                 probe: ShellRun | None = None, host: HostRun | None = None,
+                 runs: HostRunIn | None = None, code: TreeRead | None = None,
+                 git: GitRun | None = None) -> Block:
     """The `PreToolUse` answer for one call."""
     if payload.get("tool_name") != GUARDED_TOOL:
         return {}
-    tool_input = payload.get("tool_input") or {}
+    tool_input = as_block(payload.get("tool_input"))
     command = str(tool_input.get("command") or "")
     if not command.strip():
         return {}
-    if config is None and not _states_a_configuration(payload.get("cwd")):
+    if config is None and not _states_a_configuration(_cwd(payload)):
         # ⛔ Silence, and not a report: this arm fires on every command in every
         # project the install reaches, and a project that states no configuration
         # has agreed to no rule this guard could hold. Separate from the branch
         # below, which is a configuration that *is* stated and does not resolve.
         return {}
-    loaded, stop = (config, "") if config is not None else _read(payload.get("cwd"))
+    loaded: Configuration | None
+    loaded, stop = (config, "") if config is not None else _read(_cwd(payload))
     if loaded is not None:
         # § 1's root this call addresses, before any arm reads a per-root fact:
         # one root answers for itself, and several answer by where the call
         # stands. ⛔ A call standing in none of several is the reader's stop, and
         # it goes down the unresolved path below rather than into an arm that
         # would raise on its first per-root read with no cause named.
-        loaded, stop = _standing_in(loaded, payload.get("cwd"))
+        loaded, stop = _standing_in(loaded, _cwd(payload))
     if loaded is None:
         # ⛔ A merge is recognised from the call alone, so it is refused here;
         # § 7 states why, and the arm below is every other call.
@@ -2382,7 +2553,13 @@ def guard_answer(payload: Block, *, config: Config | None = None, now: float | N
         return refused or _inert(str(payload.get("session_id") or ""), stop)
 
 
-def _standing_in(loaded, cwd: str | None):
+def _cwd(payload: Block) -> str | None:
+    """The directory a hook payload names, or None where it names none."""
+    cwd = payload.get("cwd")
+    return cwd if isinstance(cwd, str) else None
+
+
+def _standing_in(loaded: Configuration, cwd: str | None) -> tuple[Configuration | None, str]:
     """(§ 1's root a call standing in `cwd` addresses, "") or (None, the stop).
 
     ⛔ The reader's own resolution, so which root a guard holds a call to and
@@ -2390,11 +2567,10 @@ def _standing_in(loaded, cwd: str | None):
     roots answers as itself: the arms' plants hand over the facts one arm reads
     and nothing about § 1.
     """
-    resolve = getattr(loaded, "standing_in", None)
-    if resolve is None:
+    if not isinstance(loaded, Config):
         return loaded, ""
     try:
-        return resolve(cwd or "."), ""
+        return loaded.standing_in(cwd or "."), ""
     except Exception as error:  # noqa: BLE001 -- only the reader's refusal is answered here
         if type(error).__name__ != "ConfigError":
             raise
@@ -2415,10 +2591,12 @@ def _stopped_on(error: BaseException) -> str:
         return f" {type(error).__name__}"
 
 
-def _resolved_answer(loaded, payload: dict, command: str, tool_input: dict, *, now, store,
-                     probe, host, runs, code, git) -> dict:
+def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_input: Block, *,
+                     now: float | None, store: Path | None, probe: ShellRun | None,
+                     host: HostRun | None, runs: HostRunIn | None, code: TreeRead | None,
+                     git: GitRun | None) -> Block:
     """`guard_answer`'s arms, over a configuration resolved to the root the call addresses."""
-    asked: dict = {}
+    asked: dict[str, str] = {}
     refused = merge_guard(loaded, command, host=host, asked=asked,
                           mode=str(payload.get(live.PERMISSION_MODE) or ""),
                           cwd=str(payload.get("cwd") or "."), git=git)
@@ -2464,7 +2642,7 @@ def _resolved_answer(loaded, payload: dict, command: str, tool_input: dict, *, n
         return held
     if not held.get("systemMessage"):
         return answered
-    return {"systemMessage": answered["systemMessage"] + " " + held["systemMessage"]}
+    return {"systemMessage": str(answered["systemMessage"]) + " " + str(held["systemMessage"])}
 
 
 # --- the branch against its base -------------------------------------------
@@ -2477,7 +2655,7 @@ def _resolved_answer(loaded, payload: dict, command: str, tool_input: dict, *, n
 # what it could not read, there being no act to let through or refuse.
 
 
-def _claim():
+def _claim() -> ClaimCarrier | None:
     """The claim carrier, or None where it could not be loaded.
 
     ⛔ Imported rather than re-implemented, for the same reason the configuration
@@ -2511,7 +2689,7 @@ def _commits(figure: int) -> str:
 
 
 def behind_of(where: str, *, remote: str = "origin",
-              load=None) -> tuple[str | None, int | None, str]:
+              load: Loader | None = None) -> tuple[str | None, int | None, str]:
     """(§ 7's answer, the figure where there is one, the answer in words).
 
     ⛔ **`(None, None, "")` is the silent case and not an answer**: a directory
@@ -2544,7 +2722,7 @@ def behind_of(where: str, *, remote: str = "origin",
     # a branch behind its base.
     unread: list[str] = []
 
-    def run(root, *args):
+    def run(root: str, *args: str) -> GitResult | None:
         try:
             return carrier.git(root, *args, check=False, timeout=BEHIND_TIMEOUT)
         except Exception as error:  # noqa: BLE001 -- any failure is a named absence
@@ -2630,7 +2808,8 @@ def behind_of(where: str, *, remote: str = "origin",
     )
 
 
-def behind_answer(payload: dict, *, event: str | None = None, load=None, read=None) -> str:
+def behind_answer(payload: Block, *, event: str | None = None, load: Loader | None = None,
+                  read: BehindRead | None = None) -> str:
     """§ 7's report for one exit event, or `""` where this is not one of its points.
 
     ⛔ **Two of the release events, and the second one narrowed further.**
@@ -2650,23 +2829,24 @@ def behind_answer(payload: dict, *, event: str | None = None, load=None, read=No
     if fired == CALL_FINISHED:
         if payload.get("tool_name") != GUARDED_TOOL:
             return ""
-        command = str((payload.get("tool_input") or {}).get("command") or "")
+        command = _command(payload)
         # ⚠️ The repository is not supplied, and nothing here needs it: what is
         # asked is whether the call was a merge, which the grammar answers off
         # the parsed words alone. ⚠️ Nor is the call's own result read -- a merge
         # that failed moved no base, and `level` is the true answer for it.
         if not command.strip() or merge_target(command, None) is None:
             return ""
-    answer, _figure, said = (read if read is not None else behind_of)(
-        str(payload.get("cwd") or "."), load=load
-    )
+    reader: BehindRead = read if read is not None else behind_of
+    answer, _figure, said = reader(str(payload.get("cwd") or "."), load=load)
     if answer is None:
         return ""
     return f"{BEHIND_PREFIX} — {answer}: {said} ({BEHIND_CITATION})."
 
 
-def release_answer(payload: dict, *, config=None, now: float | None = None,
-                   store: Path | None = None, load=None, read=None, host=None) -> dict:
+def release_answer(payload: Block, *, config: Configuration | None = None,
+                   now: float | None = None, store: Path | None = None,
+                   load: Loader | None = None, read: BehindRead | None = None,
+                   host: HostRun | None = None) -> Block:
     """The answer for whichever event gives a place back, and reports the base.
 
     ⛔ This arm was already silent in a project that states no configuration,
@@ -2684,14 +2864,16 @@ def release_answer(payload: dict, *, config=None, now: float | None = None,
     scope = RELEASE_EVENTS.get(event)
     if scope is None:
         return {}
-    if config is None and not _states_a_configuration(payload.get("cwd")):
+    if config is None and not _states_a_configuration(_cwd(payload)):
         return {}
-    loaded = config if config is not None else _config(_hook_root(payload.get("cwd")))
+    loaded: Configuration | None = (
+        config if config is not None else _config(_hook_root(_cwd(payload)))
+    )
     # ⛔ The root the call stood in, resolved as the guard resolved it, so the
     # resources a background process is recorded against are the ones the guard
     # leased. `None` where the call stood in none of several roots: the guard
     # held nothing there, so there is no process to record.
-    rooted = _standing_in(loaded, payload.get("cwd"))[0] if loaded is not None else None
+    rooted = _standing_in(loaded, _cwd(payload))[0] if loaded is not None else None
     said = [
         # ⛔ First, so that a hook killed at its budget has written the record
         # before it reaches the reads that may hang.
@@ -2704,7 +2886,7 @@ def release_answer(payload: dict, *, config=None, now: float | None = None,
     return {"systemMessage": " ".join(spoken)} if spoken else {}
 
 
-def prompts_for(loaded, store: Path | None) -> Path:
+def prompts_for(loaded: Reading, store: Path | None) -> Path:
     """Where a merge put to the person at the prompt is noted until its exit event.
 
     Beside this project's leases and not among them: the lease sweep reads the
@@ -2720,21 +2902,22 @@ def prompts_for(loaded, store: Path | None) -> Path:
             ) / "prompts"
 
 
-def _note_path(where: Path, payload: dict) -> Path:
+def _note_path(where: Path, payload: Block) -> Path:
     return where / f"{_call_key(str(payload.get('session_id') or ''), _command(payload))}.json"
 
 
-def _command(payload: dict) -> str:
-    return str((payload.get("tool_input") or {}).get("command") or "")
+def _command(payload: Block) -> str:
+    return str(as_block(payload.get("tool_input")).get("command") or "")
 
 
-def _settle_prompt(where: Path, payload: dict, asked: dict, now: float | None) -> None:
+def _settle_prompt(where: Path, payload: Block, asked: dict[str, str],
+                   now: float | None) -> None:
     """Note the change and commit a prompt is about, or clear this call's note."""
     path = _note_path(where, payload)
     try:
         if asked:
             where.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps({**asked, "at": time.time() if now is None else now}),
+            path.write_text(_dumps({**asked, "at": time.time() if now is None else now}),
                             encoding="utf-8")
         else:
             path.unlink(missing_ok=True)
@@ -2745,8 +2928,8 @@ def _settle_prompt(where: Path, payload: dict, asked: dict, now: float | None) -
         pass
 
 
-def _prompt_recorded(loaded, payload: dict, event: str, *, now: float | None,
-                     store: Path | None, host=None) -> str:
+def _prompt_recorded(loaded: Reading | None, payload: Block, event: str, *, now: float | None,
+                     store: Path | None, host: HostRun | None = None) -> str:
     """Record an approval given at the prompt, or say that it was not recorded."""
     if loaded is None or RELEASE_EVENTS.get(event) != "call":
         return ""
@@ -2788,10 +2971,10 @@ def _prompt_recorded(loaded, payload: dict, event: str, *, now: float | None,
     )
 
 
-def _process_recorded(loaded, payload: dict, event: str, *, now: float | None,
+def _process_recorded(loaded: Reading | None, payload: Block, event: str, *, now: float | None,
                       store: Path | None) -> str:
     """What a background launch left unidentified, in words, or `""`."""
-    tool_input = payload.get("tool_input") or {}
+    tool_input = as_block(payload.get("tool_input"))
     if loaded is None or event != "PostToolUse" or not tool_input.get("run_in_background"):
         return ""
     missed = record_process(
@@ -2812,19 +2995,19 @@ def _process_recorded(loaded, payload: dict, event: str, *, now: float | None,
     )
 
 
-def _states_resources(loaded) -> bool:
+def _states_resources(loaded: Reading) -> bool:
     """Whether any root of this configuration states an exclusive resource.
 
     A stand-in carrying no roots answers for itself, as `_standing_in` does.
     """
-    views = getattr(loaded, "views", None) or {}
+    views = _views(loaded)
     if views:
-        return any(resources(view) for view in views.values())
+        return any(resources(view) for view in views)
     return bool(resources(loaded))
 
 
-def _places_given_back(loaded, payload: dict, scope: str, *, now: float | None,
-                       store: Path | None) -> str:
+def _places_given_back(loaded: Reading | None, payload: Block, scope: str, *,
+                       now: float | None, store: Path | None) -> str:
     """What the sweep released, in words, or `""` where it released nothing.
 
     ⛔ Whether to sweep is asked of **every** root, and never of the project
@@ -2837,7 +3020,7 @@ def _places_given_back(loaded, payload: dict, scope: str, *, now: float | None,
     if loaded is None or not _states_resources(loaded):
         return ""
     where = store if store is not None else store_for(loaded.skills_root)
-    command = str((payload.get("tool_input") or {}).get("command") or "")
+    command = _command(payload)
     given = release(
         where,
         str(payload.get("session_id") or ""),
@@ -2888,7 +3071,7 @@ def _hook_root(cwd: str | None) -> str:
         return cwd or "."
 
 
-def _config(cwd: str | None):
+def _config(cwd: str | None) -> Config | None:
     """The project's configuration, or None where it could not be read.
 
     ⛔ Read through the shared reader, never parsed here: a second reader is a
@@ -2902,7 +3085,7 @@ def _config(cwd: str | None):
         return None
 
 
-def _read(cwd: str | None):
+def _read(cwd: str | None) -> tuple[Config | None, str]:
     """The configuration, and what the answer adds where it refused (§ 19).
 
     ⛔ One load for both, which is why the message arm calls this rather than
@@ -2922,7 +3105,7 @@ def _read(cwd: str | None):
         return None, ""
 
 
-def _inert(session: str, stop: str) -> dict:
+def _inert(session: str, stop: str) -> Block:
     """The reader's own answer where the configuration did not resolve (§ 19).
 
     ⛔ Asked through the shared reader for `_read`'s reason, the cadence
@@ -2978,7 +3161,8 @@ def verdicts(surface_text: str | None = None) -> list[str]:
 
 
 def write_record(address: str, question: str, given: str, by: str, at: str,
-                 head: str = "", run=None, *, verdict: str = "") -> tuple[str, int]:
+                 head: str = "", run: HostRun | None = None, *,
+                 verdict: str = "") -> tuple[str, int]:
     """Write a recorded answer onto a change, and say where it went.
 
     ⛔ A question outside the surface's own vocabulary is refused rather than
@@ -3071,16 +3255,16 @@ def write_record(address: str, question: str, given: str, by: str, at: str,
     )
 
 
-def _hand_over(entry: dict, store: Path, key: str, session: str, counted: int | None,
-               moment: float) -> bool:
+def _hand_over(entry: Block, store: Path, key: str | None, session: str | None,
+               counted: int | None, moment: float) -> bool:
     """Take the place this session waited for, held for its next claiming call.
 
     ⛔ Written before the count is read back, as `take` writes a lease, and
     before the ticket is removed, so there is no moment at which this waiter
     holds neither and a call arriving then finds the place free.
     """
-    holds = int(entry.get("wait_holds_for") or 1)
-    lease = {
+    holds = _whole(entry.get("wait_holds_for"), 1)
+    lease: Block = {
         "resource": entry.get("name"),
         "subject": entry.get("subject"),
         "key": key or f"handed:{session}",
@@ -3100,22 +3284,22 @@ def _hand_over(entry: dict, store: Path, key: str, session: str, counted: int | 
         return False
     standing, _keys, _added = occupancy(entry, live_leases(store, moment), counted, moment)
     ahead = _ahead(live_tickets(store, entry.get("name"), moment), session)
-    if standing + ahead > int(entry.get("cap") or 1):
+    if standing + ahead > _whole(entry.get("cap"), 1):
         path.unlink(missing_ok=True)
         return False
     _ticket_path(store, entry.get("name"), session).unlink(missing_ok=True)
     return True
 
 
-def _in_line(entry: dict, store: Path, session: str, key: str | None,
-             moment: float) -> list[tuple[Path, dict]]:
+def _in_line(entry: Block, store: Path, session: str | None, key: str | None,
+             moment: float) -> Held:
     """Keep this session's place in line, taking one at the back where it holds none."""
     path = _ticket_path(store, entry.get("name"), session)
     ticket = _read_lease(path) if path.exists() else None
-    if ticket is None or moment > float(ticket.get("until") or 0):
+    if ticket is None or moment > _number(ticket.get("until")):
         ticket = {"resource": entry.get("name"), "session": session, "key": key,
                   "arrived": moment}
-    ticket["until"] = moment + int(entry.get("wait_holds_for") or 1)
+    ticket["until"] = moment + _whole(entry.get("wait_holds_for"), 1)
     try:
         store.mkdir(parents=True, exist_ok=True)
     except OSError:
@@ -3124,9 +3308,10 @@ def _in_line(entry: dict, store: Path, session: str, key: str | None,
     return live_tickets(store, entry.get("name"), moment)
 
 
-def wait_for(config, number: int, *, within: float | None = None, cwd: str = ".",
-             session: str | None = None, store: Path | None = None, probe=None,
-             clock=time.time, rest=time.sleep) -> tuple[str, int]:
+def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: str = ".",
+             session: str | None = None, store: Path | None = None,
+             probe: ShellRun | None = None, clock: Callable[[], float] = time.time,
+             rest: Callable[[float], None] = time.sleep) -> tuple[str, int]:
     """Wait for a place on one resource, up to the bound its project states.
 
     ⛔ A command and never a hook: what a hook blocks on is killed at the hook's
@@ -3153,15 +3338,15 @@ def wait_for(config, number: int, *, within: float | None = None, cwd: str = "."
         return (f"{entry.get('name')} keeps a line (`wait_holds_for`), so the wait names the "
                 "session it holds a place for: `--session`, as the refusal that named this "
                 "wait wrote it."), 2
-    name, cap = entry.get("name"), int(entry.get("cap") or 1)
-    bound = float(entry.get("wait_up_to") or 0)
+    name, cap = entry.get("name"), _whole(entry.get("cap"), 1)
+    bound = _number(entry.get("wait_up_to"))
     if within is not None:
         bound = min(bound, within)
     where = store if store is not None else store_for(config.skills_root)
     key = _tree_key(cwd) if entry.get("subject") == "tree" else None
     started = clock()
     deadline = started + bound
-    full = None
+    full: tuple[int, int, Held, float, dict[Path, str]] | None = None
     # ⛔ A probe is given no longer than the wait has left, so the bound holds
     # whatever the probe's own limit is. The first reading is always taken, and
     # is held to what the caller has where the caller says.
@@ -3206,6 +3391,7 @@ def wait_for(config, number: int, *, within: float | None = None, cwd: str = "."
         most = deadline - clock()
         if most <= 0:
             break
+    assert full is not None, "a wait that ends unanswered has always read the resource"
     standing, counted, leases, moment, unknown = full
     lines = [
         (f"Refused: {name} has {cap - standing} of its {cap} places free and every one of "
@@ -3230,13 +3416,13 @@ def wait_for(config, number: int, *, within: float | None = None, cwd: str = "."
     return "\n".join(lines), 1
 
 
-def _holders(entry: dict, leases: list[tuple[Path, dict]], now: float,
+def _holders(entry: Block, leases: Held, now: float,
              counted: int | None, unknown: dict[Path, str]) -> list[str]:
     """One line per lease on this resource: what holds it, and for how long."""
     _standing, _keys, added = occupancy(entry, leases, counted, now)
     return [
         f"    - {lease.get('key')}, session {lease.get('session')} — "
-        f"{int(now - float(lease.get('taken') or 0))}s old of {lease.get('ttl')}s"
+        f"{int(now - _number(lease.get('taken')))}s old of {lease.get('ttl')}s"
         + (", backgrounded" if lease.get("background") else "")
         + (", handed by a wait to this session's next claiming call" if lease.get("handed")
            else "")
@@ -3248,8 +3434,8 @@ def _holders(entry: dict, leases: list[tuple[Path, dict]], now: float,
     ]
 
 
-def held_report(config, *, now: float | None = None, store: Path | None = None,
-                probe=None) -> tuple[str, int]:
+def held_report(config: Reading, *, now: float | None = None, store: Path | None = None,
+                probe: ShellRun | None = None) -> tuple[str, int]:
     """What is held right now, and by what."""
     stated = resources(config)
     lines = [f"What is held on this project's exclusive resources ({LEASE_CITATION})."]
@@ -3285,7 +3471,7 @@ def held_report(config, *, now: float | None = None, store: Path | None = None,
             lines.append(f"  {len(line)} session(s) in line, first arrival first")
             lines.extend(
                 f"    {place}. session {ticket.get('session')} — waiting "
-                f"{int(moment - float(ticket.get('arrived') or 0))}s"
+                f"{int(moment - _number(ticket.get('arrived')))}s"
                 for place, (_path, ticket) in enumerate(line, 1)
             )
     return "\n".join(lines), 0
@@ -3307,7 +3493,7 @@ def check_the_surface_still_states_this(text: str) -> list[str]:
         for line in text.splitlines()
         if line.startswith("#")
     }
-    problems = []
+    problems: list[str] = []
     for arm, slug in sorted(ARM_ANCHORS.items()):
         if slug not in anchors:
             problems.append(
@@ -3335,14 +3521,14 @@ def check_every_exit_is_held(text: str, mapped: dict[str, str]) -> list[str]:
     rows = rows[2:]
     if not rows:
         return ["the lease subsection states no exit table, so no exit is held to anything."]
-    problems = []
+    problems: list[str] = []
     named: set[str] = set()
     for row in rows:
         if len(row) != 3:
             problems.append(f"the exit {row[0]!r} does not state what releases it and the "
                             "events registered for it.")
             continue
-        events = re.findall(r"`([^`]+)`", row[2])
+        events: list[str] = re.findall(r"`([^`]+)`", row[2])
         named.update(events)
         if not events and (row[2] != "none" or "`background_end`" not in row[1]
                            or "expiry" not in row[1]):
@@ -3364,18 +3550,18 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
     until a cap is pinned with nothing running.
     """
     try:
-        carrier = json.loads(text)
+        parsed: object = json.loads(text)
     except json.JSONDecodeError as error:
         return [f"{CARRIER.name} is not readable as JSON ({error}), so nothing calls this."]
-    hooks = carrier.get("hooks") or {}
+    hooks = as_block(as_block(as_value(parsed)).get("hooks"))
     mine = Path(__file__).name
-    problems = []
+    problems: list[str] = []
     for event in [GUARD_EVENT, *sorted(RELEASE_EVENTS)]:
-        called = None
-        for group in hooks.get(event) or []:
-            for item in group.get("hooks") or []:
+        called: Block | None = None
+        for group in as_blocks(hooks.get(event)):
+            for item in as_blocks(group.get("hooks")):
                 named = " ".join([str(item.get("command") or "")]
-                                 + [str(a) for a in (item.get("args") or [])])
+                                 + [str(a) for a in as_list(item.get("args"))])
                 if mine in named:
                     called = group
         if called is None:
@@ -3386,7 +3572,8 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
             continue
         if event == GUARD_EVENT or RELEASE_EVENTS.get(event) == "call":
             matcher = called.get("matcher") or ""
-            if GUARDED_TOOL not in matcher:
+            if GUARDED_TOOL not in str(matcher):
+
                 problems.append(
                     f"{CARRIER.name} calls {mine} on {event} with matcher {matcher!r}, which "
                     f"does not select the one tool a place is held by a call of."
@@ -3397,8 +3584,33 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
 # --- the plants ------------------------------------------------------------
 
 
-def _a_config(resources_stated: list[dict], repo: str = "an-owner/a-repository",
-              root: str = "."):
+class _Loaded:
+    """`_a_config`'s stand-in: the dotted-path accessor over `data`, and the skills root.
+
+    ⚠️ The code root and the mirror records are the already-run arm's reads, which
+    no plant built on this ever reaches: it states no `already_run` block, so that
+    arm answers nothing before it asks either.
+    """
+
+    def __init__(self, data: Block, root: str) -> None:
+        self.skills_root = root
+        self.code_root = root
+        self.data = data
+
+    def get(self, path: str, default: Value = None) -> Value:
+        node: Value = self.data
+        for part in path.split("."):
+            if not isinstance(node, dict) or part not in node:
+                return default
+            node = node[part]
+        return node
+
+    def mirrors(self) -> list[Block]:
+        return []
+
+
+def _a_config(resources_stated: list[Value], repo: str | None = "an-owner/a-repository",
+              root: str = ".") -> _Loaded:
     """A stand-in for the shared reader's answer, carrying only what an arm reads.
 
     ⛔ A fake and not a mock: it answers as the reader does for the two things an
@@ -3406,28 +3618,14 @@ def _a_config(resources_stated: list[dict], repo: str = "an-owner/a-repository",
     ⚠️ Its shape is the production one -- the dotted-path accessor and the skills
     root -- because a fixture thinner than that tests the fixture.
     """
-
-    class _Loaded:
-        def __init__(self):
-            self.skills_root = root
-            self.data = {
-                "host": {"repo": repo},
-                "branch_model": {"exclusive_resources": resources_stated},
-            }
-
-        def get(self, path, default=None):
-            node = self.data
-            for part in path.split("."):
-                if not isinstance(node, dict) or part not in node:
-                    return default
-                node = node[part]
-            return node
-
-    return _Loaded()
+    return _Loaded({
+        "host": {"repo": repo},
+        "branch_model": {"exclusive_resources": resources_stated},
+    }, root)
 
 
-def _a_resource(**overrides) -> dict:
-    entry = {
+def _a_resource(**overrides: Value) -> Block:
+    entry: Block = {
         "name": "a-held-thing",
         "cap": 2,
         "subject": "call",
@@ -3449,50 +3647,52 @@ def _a_diff(added: str = "+a line", at: int = 1, blob: str = "1111111") -> str:
 
 
 def _a_host(comments: list[str] | None = None, number: int | None = 7, code: int = 0,
-            head: str | None = A_HEAD, diffs: dict | None = None, listed=(7,)):
+            head: str | None = A_HEAD, diffs: dict[str, str] | None = None,
+            listed: Sequence[int] = (7,)) -> HostRun:
     """A stand-in for the host, answering the reads the merge guard makes."""
 
-    def run(args, _timeout):
+    def run(args: list[str], _timeout: int) -> tuple[int, str]:
         if code:
             return code, ""
         if args[0] == "api" and re.fullmatch(r"repos/[^/]+/[^/]+/pulls/\d+", args[-1]):
-            return (0, json.dumps({"head": {"sha": head}, "base": {"ref": "a-base/ref"}})) \
+            return (0, _dumps({"head": {"sha": head}, "base": {"ref": "a-base/ref"}})) \
                 if head is not None else (1, "")
         if args[0] == "api" and "/compare/a-base%2Fref..." in args[-1]:
             found = (diffs or {}).get(args[-1].rpartition("...")[2])
             return (0, found) if found is not None else (1, "")
         if args[:2] == ["api", "--paginate"]:
-            return 0, json.dumps([{"body": body} for body in (comments or [])])
+            return 0, _dumps([{"body": body} for body in (comments or [])])
         if args[:2] == ["pr", "view"]:
-            return 0, json.dumps({"number": number} if number is not None else {})
+            return 0, _dumps({"number": number} if number is not None else {})
         if args[:2] == ["pr", "list"]:
-            return 0, json.dumps([{"number": each} for each in listed])
+            return 0, _dumps([{"number": each} for each in listed])
         return 1, ""
 
     return run
 
 
-def _a_git(branch: str | None = "a-base", remotes=("a-remote",), defaults=None,
-           commits=None):
+def _a_git(branch: str | None = "a-base", remotes: Sequence[str] = ("a-remote",),
+           defaults: dict[str, str] | None = None,
+           commits: dict[str, str] | None = None) -> GitRun:
     """A stand-in for the local repository, answering the reads a local merge makes.
 
     ⛔ Placeholder names: `a-base` is what the remote records as its default, and
     nothing here names a branch any project has.
     """
-    defaults = {"a-remote": "a-base"} if defaults is None else defaults
-    commits = {} if commits is None else commits
+    known = {"a-remote": "a-base"} if defaults is None else defaults
+    held = {} if commits is None else commits
 
-    def run(_directory, args):
+    def run(_directory: str, args: list[str]) -> tuple[int, str]:
         if args == ["symbolic-ref", "--short", "-q", "HEAD"]:
             return (0, branch) if branch else (1, "")
         if args == ["remote"]:
             return 0, "\n".join(remotes)
         if args[:3] == ["symbolic-ref", "--short", "-q"]:
             remote = args[-1].split("/")[2]
-            return (0, f"{remote}/{defaults[remote]}") if remote in defaults else (1, "")
+            return (0, f"{remote}/{known[remote]}") if remote in known else (1, "")
         if args[:3] == ["rev-parse", "--verify", "-q"]:
             ref = args[-1].removesuffix("^{commit}")
-            return (0, commits[ref]) if ref in commits else (1, "")
+            return (0, held[ref]) if ref in held else (1, "")
         return 1, ""
 
     return run
@@ -3501,13 +3701,13 @@ def _a_git(branch: str | None = "a-base", remotes=("a-remote",), defaults=None,
 # ⛔ Placeholder names throughout, as `host_checks.py`'s fixtures are: a workflow
 # name, a command or a path belonging to a project is a fact this toolkit must not
 # carry, and a fixture is where one would arrive unnoticed.
-A_MIRRORED_RUN = [{
+A_MIRRORED_RUN: list[Value] = [{
     "workflow": "A workflow",
     "mirrors": "a-mirrored-command",
     "triggers": "pull_request -> *",
 }]
 
-A_MIRRORED_JOB = [{
+A_MIRRORED_JOB: list[Value] = [{
     "workflow": "A workflow",
     "triggers": "pull_request -> *",
     "jobs": [{"job": "a-job", "mirrors": "a-mirrored-command"}],
@@ -3518,12 +3718,12 @@ A_MIRRORED_JOB = [{
 # run for this commit. ⚠️ `a-root-that-has-run` is the root whose workflow the
 # fixtures below give a run -- the name says which arm it is for and nothing
 # about any project.
-TWO_PACKAGE_ROOTS = {
+TWO_PACKAGE_ROOTS: Block = {
     "a-root-that-has-run": {"path": "a-package-root"},
     "a-root-that-has-not": {"path": "another-package-root"},
 }
 
-ONE_COMMAND_IN_TWO_ROOTS = [
+ONE_COMMAND_IN_TWO_ROOTS: list[Value] = [
     {
         "workflow": "A workflow",
         "mirrors": "a-mirrored-command",
@@ -3540,11 +3740,11 @@ ONE_COMMAND_IN_TWO_ROOTS = [
 
 # And the other half of § 1: a root reached through a form, where the call's own
 # text is what tells it apart and no directory is asked about.
-A_ROOT_REACHED_THROUGH_A_FORM = {
+A_ROOT_REACHED_THROUGH_A_FORM: Block = {
     "a-root-reached-through-a-form": {"invoke": "a-wrapper <command>"},
 }
 
-A_FORM_MIRRORED_RUN = [{
+A_FORM_MIRRORED_RUN: list[Value] = [{
     "workflow": "A workflow",
     "mirrors": "a-mirrored-command",
     "command_root": "a-root-reached-through-a-form",
@@ -3552,9 +3752,10 @@ A_FORM_MIRRORED_RUN = [{
 }]
 
 
-def _a_project(checks, never_guard=None, escape=None, operational_when=None,
-               repo: str = "an-owner/a-repository", command_roots=None,
-               unguarded_when_set=None):
+def _a_project(checks: Value, never_guard: list[str] | None = None,
+               escape: str | None = None, operational_when: str | None = None,
+               repo: str = "an-owner/a-repository", command_roots: Value = None,
+               unguarded_when_set: list[str] | None = None) -> Config:
     """A loadable configuration carrying this facet and this guard's own keys.
 
     ⛔ Built from an example and loaded through the shared reader rather than
@@ -3567,9 +3768,11 @@ def _a_project(checks, never_guard=None, escape=None, operational_when=None,
     import config as reader  # noqa: PLC0415 -- the path is set two lines up
 
     with open(SURFACE.parent / "examples" / "github-issues.yaml", encoding="utf-8") as handle:
-        data = yaml.safe_load(handle)
-    data["host"]["repo"] = repo
-    data["host"]["checks"] = checks
+        loaded: object = yaml.safe_load(handle)
+    data = as_block(as_value(loaded))
+    host = as_block(data["host"])
+    host["repo"] = repo
+    host["checks"] = checks
     # § 1's command roots, absent by default: the example states none, which is
     # the shape every other arm of this suite was written against and the one
     # that has to keep answering identically.
@@ -3578,19 +3781,63 @@ def _a_project(checks, never_guard=None, escape=None, operational_when=None,
     # § 17's collision refusal reads `host.checks`, so the example's own local
     # list is cleared rather than left to collide with a planted entry.
     data["checks_local"] = []
-    stated = {"never_guard": list(never_guard or [])}
+    named: list[Value] = list(never_guard or [])
+    stated: Block = {"never_guard": named}
     if escape is not None:
         stated["escape"] = escape
     if operational_when is not None:
         stated["operational_when"] = operational_when
     if unguarded_when_set is not None:
-        stated["unguarded_when_set"] = unguarded_when_set
+        unguarded: list[Value] = list(unguarded_when_set)
+        stated["unguarded_when_set"] = unguarded
     data["already_run"] = stated
     return reader.load_text(yaml.safe_dump(data), ".", check_paths=False)
 
 
+class _HostAnswers(TypedDict, total=False):
+    """What `_a_host` may be told to answer differently, by its own keywords."""
+
+    code: int
+    number: int | None
+    head: str | None
+
+
+class _AlreadyArgs(TypedDict, total=False):
+    """The stand-ins an already-run plant may be handed in place of the defaults."""
+
+    tree: TreeRead
+    runs: list[Value]
+
+
+def _registered_timeout(event: str) -> Value:
+    """The timeout `hooks.json` registers this file's hook with on one event."""
+    loaded: object = json.loads(CARRIER.read_text(encoding="utf-8"))
+    return next(
+        hook_entry["timeout"]
+        for group in as_blocks(as_block(as_block(as_value(loaded))["hooks"])[event])
+        for hook_entry in as_blocks(group["hooks"])
+        if Path(__file__).name in " ".join(as_texts(hook_entry.get("args")))
+    )
+
+
+def _no_reading(_where: str, /, *,
+                load: Loader | None = None) -> tuple[str | None, int | None, str]:
+    """A base reading that answers nothing, for a plant asserting the other arms."""
+    return None, None, ""
+
+
+def _record_base(tree: str, branch: str, base: str) -> None:
+
+    """Record the base a claim cut `tree`'s branch from, through the claim carrier."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import claim as carrier  # noqa: PLC0415 -- the path is set one line up
+
+    carrier.record_base(tree, branch, base)
+
+
 def _a_run(workflow: str = "A workflow", status: str = "completed",
-           conclusion: str | None = "success") -> dict:
+
+           conclusion: str | None = "success") -> Block:
     return {
         "databaseId": 1,
         "workflowName": workflow,
@@ -3603,40 +3850,44 @@ def _a_run(workflow: str = "A workflow", status: str = "completed",
 # default rather than an empty job list, and the review that reproduced the
 # defect is why: with no jobs the fixtures asserted a refusal on a run that had
 # executed nothing, which is the state § 2's third precondition exists to catch.
-A_JOB_THAT_RAN = [{"name": "a-job", "status": "completed", "steps": [{"name": "a-step"}]}]
+A_JOB_THAT_RAN: list[Value] = [
+    {"name": "a-job", "status": "completed", "steps": [{"name": "a-step"}]}
+]
 
 
-def _a_host_making(runs=None, jobs=None, mergeable=None, code: int = 0):
+def _a_host_making(runs: list[Value] | None = None, jobs: list[Value] | None = None,
+                   mergeable: str | None = None, code: int = 0) -> HostRunIn:
     """A stand-in for the host, answering the three reads this guard makes."""
 
-    def run(args, _root, _timeout):
+    def run(args: list[str], _root: str, _timeout: int) -> tuple[int, str]:
         if code:
             return code, ""
         if args[:2] == ["run", "list"]:
-            return 0, json.dumps(runs if runs is not None else [])
+            return 0, _dumps(runs if runs is not None else [])
         if args[:2] == ["run", "view"]:
-            return 0, json.dumps({"jobs": jobs if jobs is not None else A_JOB_THAT_RAN})
+            return 0, _dumps({"jobs": jobs if jobs is not None else A_JOB_THAT_RAN})
         if args[:2] == ["pr", "view"]:
             # ⚠️ Non-zero is a branch with no change open on it, which is the
             # ordinary state and not a failure to establish anything.
             if mergeable is None:
                 return 1, ""
-            return 0, json.dumps({"mergeable": mergeable})
+            return 0, _dumps({"mergeable": mergeable})
         return 1, ""
 
     return run
 
 
 def _a_tree(head: str = "a-commit-in-the-tree", dirty: bool = False,
-            unread: str | None = None):
-    def read(_root):
+            unread: str | None = None) -> TreeRead:
+    def read(_root: str) -> tuple[str, bool, str | None]:
         return head, dirty, unread
 
     return read
 
 
-def _a_probe(count: int | None = 0, code: int = 0, prints: str | None = None):
-    def run(_command, _root, _timeout):
+def _a_probe(count: int | None = 0, code: int = 0, prints: str | None = None) -> ShellRun:
+    def run(_command: str, _root: str | Path, _timeout: float,
+            _told: dict[str, str] | None = None) -> tuple[int, str]:
         if prints is not None:
             return code, prints
         return code, "" if count is None else f"{count}\n"
@@ -3662,7 +3913,7 @@ def _a_root(where: Path, states: str | None) -> str:
     return str(where)
 
 
-def _in(root, *args: str) -> str:
+def _in(root: str | Path, *args: str) -> str:
     """A fixture's own git, which raises rather than returning a bad fixture quietly."""
     proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
     if proc.returncode != 0:
@@ -3673,7 +3924,7 @@ def _in(root, *args: str) -> str:
     return proc.stdout.strip()
 
 
-def _a_commit(root, name: str, text: str = "a line\n") -> None:
+def _a_commit(root: str | Path, name: str, text: str = "a line\n") -> None:
     (Path(root) / name).write_text(text, encoding="utf-8")
     _in(root, "add", name)
     _in(root, "commit", "--quiet", "-m", f"add {name}")
@@ -3735,7 +3986,7 @@ def _rewrite_the_base(seed: str) -> None:
     _in(seed, "push", "--quiet", "--force", "origin", "main")
 
 
-def _a_carrier_that_will_not_load():
+def _a_carrier_that_will_not_load() -> ClaimCarrier | None:
     return None
 
 
@@ -3748,20 +3999,29 @@ class _OneReadMissing:
     the fake.
     """
 
-    def __init__(self, real, which: str):
+    def __init__(self, real: ClaimCarrier, which: str) -> None:
         self._real, self._which = real, which
-        self.remote_url = real.remote_url
-        self.base_branch = real.base_branch
-        self.remote_ref_sha = real.remote_ref_sha
 
-    def git(self, root, *args, check: bool = True, timeout=None):
+    def remote_url(self, root: str, remote: str) -> str | None:
+        return self._real.remote_url(root, remote)
+
+    def base_branch(self, root: str, remote: str, branch: str,
+                    timeout: float | None = None) -> tuple[str, bool]:
+        return self._real.base_branch(root, remote, branch, timeout)
+
+    def remote_ref_sha(self, root: str, remote: str, branch: str,
+                       timeout: float | None = None) -> str | None:
+        return self._real.remote_ref_sha(root, remote, branch, timeout)
+
+    def git(self, root: str, *args: str, check: bool = True,
+            timeout: float | None = None) -> GitResult:
         if args and args[0] == self._which:
             raise subprocess.TimeoutExpired(cmd=["git", self._which], timeout=timeout or 0)
         return self._real.git(root, *args, check=check, timeout=timeout)
 
 
-def _a_carrier_that_cannot_run(which: str):
-    def load():
+def _a_carrier_that_cannot_run(which: str) -> Loader:
+    def load() -> ClaimCarrier | None:
         real = _claim()
         if real is None:
             raise AssertionError("the fixture could not load the claim carrier to break")
@@ -3771,8 +4031,8 @@ def _a_carrier_that_cannot_run(which: str):
 
 
 def _call(command: str, session: str = "a-session", cwd: str = ".",
-          background: bool = False, mode: str | None = None) -> dict:
-    payload = {
+          background: bool = False, mode: str | None = None) -> Block:
+    payload: Block = {
         "tool_name": GUARDED_TOOL,
         "session_id": session,
         "cwd": cwd,
@@ -3783,7 +4043,7 @@ def _call(command: str, session: str = "a-session", cwd: str = ".",
     return payload
 
 
-def _exit(event: str, cwd: str, session: str = "a-session", command: str = "") -> dict:
+def _exit(event: str, cwd: str, session: str = "a-session", command: str = "") -> Block:
     """An exit payload. ⛔ **The directory is stated and has no default.**
 
     One arm of the release answer measures the tree the event names against its
@@ -3806,7 +4066,9 @@ def _plant_in(text: str, what: str, replacement: str) -> str:
 
 
 def _reword_heading(text: str, slug: str) -> str:
-    out, planted = [], False
+    out: list[str] = []
+    planted = False
+
     for line in text.splitlines():
         if line.startswith("#") and _anchor(line.lstrip("#").strip()) == slug:
             out.append("#" * (len(line) - len(line.lstrip("#"))) + " Reworded")
@@ -3828,11 +4090,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         if not ok:
             failures.append(name)
 
-    def denied(answer: dict) -> bool:
-        return answer.get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
+    def denied(answer: Block) -> bool:
+        return as_block(answer.get("hookSpecificOutput", {})).get("permissionDecision") == "deny"
 
-    def reason(answer: dict) -> str:
-        return str(answer.get("hookSpecificOutput", {}).get("permissionDecisionReason", ""))
+    def reason(answer: Block) -> str:
+        return str(as_block(answer.get("hookSpecificOutput", {})).get(
+            "permissionDecisionReason", ""))
 
     with tempfile.TemporaryDirectory() as directory:
         def fresh(name: str) -> Path:
@@ -3903,7 +4166,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                           {"command": "a-tool", "args_match": r"--dry-run\b"}],
         )
 
-        def takes(command: str, entry=listed, launchers=None) -> bool:
+        def takes(command: str, entry: Block = listed,
+                  launchers: list[Value] | None = None) -> bool:
             loaded = _a_config([entry])
             if launchers:
                 loaded.data["command_position"] = {"launchers": launchers}
@@ -4020,9 +4284,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             entry = _a_resource(name="a-shared-stack", cap=1, subject="tree")
             in_a, in_b = _a_config([entry], root=str(repository)), _a_config(
                 [entry], root=str(sibling))
-            held = guard_answer(_call("a-claiming-command", cwd=str(repository)), config=in_a,
+            taken_here = guard_answer(_call("a-claiming-command", cwd=str(repository)),
+                                      config=in_a,
                                 now=1000.0, store=store_for(in_a.skills_root))
-            check("a claiming call in one tree takes the place", held == {}, repr(held)[:120])
+            check("a claiming call in one tree takes the place", taken_here == {},
+                  repr(taken_here)[:120])
             queued = guard_answer(_call("a-claiming-command", session="another",
                                         cwd=str(sibling)),
                                   config=in_b, now=1000.0, store=store_for(in_b.skills_root))
@@ -4050,13 +4316,19 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
             # ⛔ The note store is reached on every guarded call, so a git
             # process there is paid by every project, resources or none.
-            asked_git = []
-            real_git = globals()["_run_git"]
-            globals()["_run_git"] = lambda *args: asked_git.append(args) or (1, "")
+            asked_git: list[tuple[str, list[str]]] = []
+            this_module = sys.modules[__name__]
+            real_git = _run_git
+
+            def asking_git(directory: str, args: list[str]) -> tuple[int, str]:
+                asked_git.append((directory, args))
+                return 1, ""
+
+            setattr(this_module, "_run_git", asking_git)
             try:
                 prompts_for(_a_config([], root=str(repository)), None)
             finally:
-                globals()["_run_git"] = real_git
+                setattr(this_module, "_run_git", real_git)
             check("and the per-call note store asks git nothing", asked_git == [],
                   repr(asked_git)[:120])
         finally:
@@ -4100,7 +4372,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append("A backgrounded call's place is freed when its work has ended, as stated:")
 
-        def left_at(config, where, at, probe=None):
+        def left_at(config: Reading, where: Path, at: float,
+                    probe: ShellRun | None = None) -> tuple[int, str]:
             held, _status = held_report(config, now=at, store=where, probe=probe)
             return len(live_leases(where, at)), held
 
@@ -4112,7 +4385,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             config = _a_config([_a_resource(cap=1, subject=subject, background_end="process")])
             guard_answer(_call(quoted, background=True), config=config, now=1000.0, store=where)
             launched = _exit("PostToolUse", ".", command=quoted)
-            launched["tool_input"]["run_in_background"] = True
+            as_block(launched["tool_input"])["run_in_background"] = True
             work = subprocess.Popen(
                 ["sh", "-c", "eval " + shlex.quote(quoted)], start_new_session=True,
                 stdout=subprocess.DEVNULL,
@@ -4149,7 +4422,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         line = {9: (1, "s", "an ancestor"), 10: (9, "s", "the hook")}
         shell = "sh -c eval 'a-claiming-command --it'\"'\"'s' < /dev/null"
-        same = lambda _pid, listed: listed  # noqa: E731
+        def same(_pid: int, listed: str) -> str:
+            return listed
+
         command = "a-claiming-command --it's"
         check("a child of the harness carrying the command is the process",
               launched_process(command, {**line, 11: (9, "t", shell)}, set(), 10, same)
@@ -4180,14 +4455,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         end_background(resources(config), where, 1001.0, ".", table=table, started=same)
         check("and is freed once both have ended", not live_leases(where, 1001.0))
 
-        for label, change, reason_given in (
+        changes: tuple[tuple[str, Block, str], ...] = (
             ("a process never identified", {}, "not identified"),
             ("one of two never identified",
              {"processes": [[1, "s"]], "unidentified": True, "space": _process_space()},
              "not identified"),
             ("an identifier from another process space",
              {"processes": [[1, "s"]], "space": "another"}, "identifier means another"),
-        ):
+        )
+        for label, change, reason_given in changes:
             where = fresh(f"background-{label}")
             config = _a_config([_a_resource(cap=1, ttl=120, background_end="process")])
             guard_answer(_call("a-claiming-command", background=True), config=config,
@@ -4216,10 +4492,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         guard_answer(_call("a-claiming-command", background=True), config=config, now=1000.0,
                      store=where)
         launched = _exit("PostToolUse", outside, command="a-claiming-command")
-        launched["tool_input"]["run_in_background"] = True
-        said = release_answer(launched, config=config, now=1000.0, store=where)
+        as_block(launched["tool_input"])["run_in_background"] = True
+        reported = release_answer(launched, config=config, now=1000.0, store=where)
         check("a launch whose process is not found is reported at the launch",
-              "counts until it expires" in said.get("systemMessage", ""), repr(said))
+              "counts until it expires" in str(reported.get("systemMessage", "")),
+              repr(reported))
 
         where = fresh("background-launcher")
         config = _a_config([_a_resource(cap=1, background_end="process",
@@ -4229,10 +4506,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         inner = "a-shell -c 'a-claiming-command'"
         guard_answer(_call(inner, background=True), config=config, now=1000.0, store=where)
         launched = _exit("PostToolUse", outside, command=inner)
-        launched["tool_input"]["run_in_background"] = True
-        said = release_answer(launched, config=config, now=1000.0, store=where)
+        as_block(launched["tool_input"])["run_in_background"] = True
+        reported = release_answer(launched, config=config, now=1000.0, store=where)
         check("a launch that claims through a listed launcher is looked for too",
-              "counts until it expires" in said.get("systemMessage", ""), repr(said))
+              "counts until it expires" in str(reported.get("systemMessage", "")),
+              repr(reported))
         path, lease = live_leases(where, 1000.0)[0]
         lease.update(processes=[[os.getpid(), "another start"]], unidentified=False,
                      space=_process_space())
@@ -4241,17 +4519,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               guard_answer(_call(inner, session="another"), config=config, now=1001.0,
                            store=where) == {})
 
-        asked: list = []
+        asked: list[dict[str, str]] = []
 
-        def answering(code, printed):
-            def run(_command, _root, _limit, told):
-                asked.append(told)
+        def answering(code: int, printed: str) -> ShellRun:
+            def run(_command: str, _root: str | Path, _limit: float,
+                    told: dict[str, str] | None = None) -> tuple[int, str]:
+                asked.append(told if told is not None else {})
                 return code, printed
             return run
 
         config = _a_config([_a_resource(cap=1, ttl=120, background_end="probe", background_grace=10,
                                         background_probe="a-command-that-says")])
-        for label, code, printed, at, kept, said_so in (
+        for label, code, printed, asked_at, kept, said_so in (
             ("ended, past the grace", 0, "ended\n", 1011.0, 0, False),
             ("ended, inside the grace", 0, "ended\n", 1010.0, 1, False),
             ("running", 0, "running\n", 1011.0, 1, False),
@@ -4262,12 +4541,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             where = fresh(f"background-probe-{label}")
             guard_answer(_call("a-claiming-command", background=True), config=config,
                          now=1000.0, store=where)
-            count, held = left_at(config, where, at, answering(code, printed))
+            count, held = left_at(config, where, asked_at, answering(code, printed))
             check(f"a probe saying {label}: {'kept' if kept else 'freed'}",
                   count == kept and ("counting until it expires" in held) == said_so, held)
         check("and the probe is told which place it is asked about",
-              asked and all(told["MJOLNIR_PLACE_COMMAND"] == "a-claiming-command"
-                            and told["MJOLNIR_PLACE_KEY"] for told in asked), repr(asked))
+              bool(asked) and all(told["MJOLNIR_PLACE_COMMAND"] == "a-claiming-command"
+                                  and told["MJOLNIR_PLACE_KEY"] for told in asked), repr(asked))
         check("what the probe is told reaches a command run for real",
               _run_in_shell('printf %s "$MJOLNIR_PLACE_KEY"', ".", 5,
                             {"MJOLNIR_PLACE_KEY": "a-key"}) == (0, "a-key"))
@@ -4276,17 +4555,19 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                        background_end="probe", background_grace=1,
                                        background_probe="a-command-that-says")])
         guard_answer(_call("a-claiming-command", background=True), config=spent, now=1000.0,
-                     store=where, probe=lambda *_a: (0, "0"))
-        at, limits = [1010.0], []
+                     store=where, probe=_a_probe(prints="0"))
+        at: list[float] = [1010.0]
+        limits: list[float] = []
 
-        def slow(_command, _root, limit, told=None):
+        def slow(_command: str, _root: str | Path, limit: float,
+                 told: dict[str, str] | None = None) -> tuple[int, str]:
             if told is None:
                 at[0] += 4
                 return 0, "1"
             limits.append(limit)
             return 0, "running"
 
-        def rests(seconds):
+        def rests(seconds: float) -> None:
             at[0] += seconds
 
         wait_for(spent, 1, within=5, store=where, probe=slow, clock=lambda: at[0], rest=rests)
@@ -4297,13 +4578,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("a call not put in the background is not asked about",
               left_at(config, where, 1050.0, answering(0, "ended"))[0] == 1)
 
-        for stated in ({}, {"background_end": "expiry"}):
-            where = fresh(f"background-expiry-{len(stated)}")
-            config = _a_config([_a_resource(cap=1, ttl=120, **stated)])
+        expiries: tuple[Block, ...] = ({}, {"background_end": "expiry"})
+        for expiry in expiries:
+            where = fresh(f"background-expiry-{len(expiry)}")
+            config = _a_config([_a_resource(cap=1, ttl=120, **expiry)])
             guard_answer(_call("a-claiming-command", background=True), config=config,
                          now=1000.0, store=where)
             launched = _exit("PostToolUse", outside, command="a-claiming-command")
-            launched["tool_input"]["run_in_background"] = True
+            as_block(launched["tool_input"])["run_in_background"] = True
             check("expiry alone, stated or not: nothing is said at launch",
                   release_answer(launched, config=config, now=1000.0, store=where) == {})
             count, held = left_at(config, where, 1119.0)
@@ -4324,7 +4606,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               denied(third), repr(third)[:140])
         leases = live_leases(where, 1000.0)
         standing, keys, _added = occupancy(
-            config.get("branch_model.exclusive_resources")[0], leases, 1, 1000.0)
+            as_blocks(config.get("branch_model.exclusive_resources"))[0], leases, 1, 1000.0)
         check("the sum is what reached the cap", standing == 2, f"was {standing}")
         check("and a maximum would have left a place free, which is the measured defect",
               max(1, len(keys)) < 2, f"maximum was {max(1, len(keys))}")
@@ -4332,8 +4614,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append("A holder is counted once, whether its lease, the probe or both report it:")
 
-        def second_call(label: str, at: float, count: int = 1, session: str = "another",
-                        cwd: str | None = None, **stated):
+        def second_call(label: str, at: float, stated: Block, count: int = 1,
+                        session: str = "another",
+                        cwd: str | None = None) -> tuple[Block, Path, _Loaded]:
             where = fresh(label)
             config = _a_config([_a_resource(**stated)])
             first = _call("a-claiming-command")
@@ -4345,21 +4628,22 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                   probe=_a_probe(count=count))
             return answer, where, config
 
-        probed = {"cap": 2, "probe": "a-command-that-counts-them", "grace": 60}
+        graced: Block = {"cap": 2, "probe": "a-command-that-counts-them", "grace": 60}
         check("a lease past its grace is not added to the probe's count",
-              second_call("grace-past", 1061.0, **probed)[0] == {})
+              second_call("grace-past", 1061.0, graced)[0] == {})
         check("one exactly at its grace still is",
-              denied(second_call("grace-at", 1060.0, **probed)[0]))
+              denied(second_call("grace-at", 1060.0, graced)[0]))
         check("a build started outside the loop and a just-launched one count as two",
-              denied(second_call("grace-young", 1001.0, **probed)[0]))
+              denied(second_call("grace-young", 1001.0, graced)[0]))
         check("a project stating no grace adds every live lease, however old",
-              denied(second_call("grace-unstated", 1500.0, **{**probed, "grace": None})[0]))
+              denied(second_call("grace-unstated", 1500.0, {**graced, "grace": None})[0]))
         check("a resource with no probe is counted by its leases alone, grace or none",
-              denied(second_call("grace-no-probe", 1061.0, cap=1, probe=None, grace=60)[0]))
+              denied(second_call("grace-no-probe", 1061.0,
+                                 {"cap": 1, "probe": None, "grace": 60})[0]))
         check("a tree past its grace still holds its own place at a full cap",
-              second_call("grace-own", 1061.0, cwd=str(outside),
-                          **{**probed, "cap": 1, "subject": "tree"})[0] == {})
-        _answer, where, config = second_call("grace-report", 1061.0, **probed)
+              second_call("grace-own", 1061.0, {**graced, "cap": 1, "subject": "tree"},
+                          cwd=str(outside))[0] == {})
+        _answer, where, config = second_call("grace-report", 1061.0, graced)
         printed, _ = held_report(config, now=1061.0, store=where, probe=_a_probe(count=1))
         check("the report adds only the young lease and names the one left out",
               "1 lease(s) still counting, so 2 against" in printed
@@ -4371,7 +4655,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         limits = []
 
-        def _a_timed_probe(_command, _root, timeout):
+        def _a_timed_probe(_command: str, _root: str | Path, timeout: float,
+                           _told: dict[str, str] | None = None) -> tuple[int, str]:
             limits.append(timeout)
             return 0, "0\n"
 
@@ -4384,18 +4669,21 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("A wait is bounded, holds nothing, and refuses naming who holds the places:")
 
         class _Clock:
-            def __init__(self):
-                self.at, self.rests = 1000.0, []
+            def __init__(self) -> None:
+                self.at = 1000.0
+                self.rests: list[float] = []
 
-            def now(self):
+            def now(self) -> float:
                 return self.at
 
-            def rest(self, seconds):
+            def rest(self, seconds: float) -> None:
                 self.rests.append(seconds)
                 self.at += seconds
 
-        def waited(label: str, probe=None, within=None, held=True, cwd=".", on_rest=None,
-                   **entry):
+        def waited(label: str, probe: Callable[[_Clock], ShellRun] | None = None,
+                   within: float | None = None, held: bool = True, cwd: str = ".",
+                   on_rest: Callable[[Path, _Clock], object] | None = None,
+                   **entry: Value) -> tuple[str, int, _Clock, Path]:
             where = fresh(label)
             config = _a_config([_a_resource(cap=1, **entry)])
             if held:
@@ -4403,7 +4691,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                              store=where, probe=_a_probe(count=0))
             clock = _Clock()
 
-            def rest(seconds):
+            def rest(seconds: float) -> None:
                 clock.rest(seconds)
                 if on_rest:
                     on_rest(where, clock)
@@ -4440,11 +4728,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                            cwd=str(outside))
         check("a tree already holding its place is not made to wait",
               status == 0 and not clock.rests, report)
-        given = []
+        limits_given: list[float] = []
 
-        def slow(clock):
-            def run(_command, _root, limit):
-                given.append(limit)
+        def slowly(clock: _Clock) -> ShellRun:
+            def run(_command: str, _root: str | Path, limit: float,
+                    _told: dict[str, str] | None = None) -> tuple[int, str]:
+                limits_given.append(limit)
                 clock.at += 4
                 return 0, "1\n"
             return run
@@ -4452,19 +4741,20 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         where = fresh("wait-slow")
         config = _a_config([_a_resource(cap=1, probe="a-command", wait_up_to=9)])
         clock = _Clock()
-        report, status = wait_for(config, 1, store=where, probe=slow(clock), clock=clock.now,
+        report, status = wait_for(config, 1, store=where, probe=slowly(clock), clock=clock.now,
                                   rest=clock.rest)
         check("a probe is given no longer than the wait has left",
-              status == 1 and given == [5, 3.0], f"{status} {given}")
+              status == 1 and limits_given == [5, 3.0], f"{status} {limits_given}")
         report, status = wait_for(config, 1, store=where, probe=_a_probe(code=1),
                                   clock=_Clock().now, rest=_Clock().rest)
         check("a count nobody can read is reported and not waited on",
               status == 0 and "no place" in report, report)
-        given.clear()
+        limits_given.clear()
         clock = _Clock()
-        wait_for(config, 1, within=3, store=where, probe=slow(clock), clock=clock.now,
+        wait_for(config, 1, within=3, store=where, probe=slowly(clock), clock=clock.now,
                  rest=clock.rest)
-        check("and the first one no longer than its caller has", given == [3], repr(given))
+        check("and the first one no longer than its caller has", limits_given == [3],
+              repr(limits_given))
         for seconds in (0, -1, float("nan")):
             check(f"a caller with {seconds} seconds is misuse",
                   wait_for(config, 1, within=seconds, store=where)[1] == 2)
@@ -4473,10 +4763,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         # ⛔ The guard answers at once whatever a resource states: waiting in a
         # hook is what its own time limit ends.
-        for label, stated, named in (("wait-guard", {"wait_up_to": 600}, True),
-                                     ("wait-guard-none", {}, False)):
+        guarding: tuple[tuple[str, Block, bool], ...] = (
+            ("wait-guard", {"wait_up_to": 600}, True), ("wait-guard-none", {}, False))
+        for label, waits_stated, named in guarding:
             where = fresh(label)
-            config = _a_config([_a_resource(cap=1, **stated)])
+            config = _a_config([_a_resource(cap=1, **waits_stated)])
             guard_answer(_call("a-claiming-command"), config=config, now=1000.0, store=where)
             before = time.monotonic()
             answered = guard_answer(_call("a-claiming-command", session="another"),
@@ -4493,7 +4784,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         where = fresh("line")
         shared = _Clock()
 
-        def claim(session: str) -> dict:
+        def claim(session: str) -> Block:
             return guard_answer(_call("a-claiming-command", session=session), config=lined,
                                 now=shared.at, store=where)
 
@@ -4566,25 +4857,25 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                        wait_holds_for=30)])
         where = fresh("line-tree")
         trees = {name: fresh(f"line-tree-{name}") for name in ("t", "x", "y", "c")}
-        sibling = _Clock()
+        in_sibling = _Clock()
 
-        def claim_in(session: str, tree: str) -> dict:
+        def claim_in(session: str, tree: str) -> Block:
             return guard_answer(_call("a-claiming-command", session=session,
                                       cwd=str(trees[tree])),
-                                config=treed, now=sibling.at, store=where)
+                                config=treed, now=in_sibling.at, store=where)
 
         claim_in("x", "x")
         claim_in("y", "y")
-        wait_for(treed, 1, session="a", cwd=str(trees["t"]), store=where, clock=sibling.now,
-                 rest=sibling.rest)
+        wait_for(treed, 1, session="a", cwd=str(trees["t"]), store=where, clock=in_sibling.now,
+                 rest=in_sibling.rest)
         for holder in ("x", "y"):
-            release(where, holder, "call", "a-claiming-command", sibling.at)
+            release(where, holder, "call", "a-claiming-command", in_sibling.at)
         claim_in("b", "t")
-        wait_for(treed, 1, session="a", cwd=str(trees["t"]), store=where, clock=sibling.now,
-                 rest=sibling.rest)
+        wait_for(treed, 1, session="a", cwd=str(trees["t"]), store=where, clock=in_sibling.now,
+                 rest=in_sibling.rest)
         check("a waiter whose tree came to hold a place leaves the line, so its ticket holds "
               "no second place",
-              live_tickets(where, "a-held-thing", sibling.at) == []
+              live_tickets(where, "a-held-thing", in_sibling.at) == []
               and not denied(claim_in("c", "c")))
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import config as reader  # noqa: PLC0415 -- the path is set one line up
@@ -4674,10 +4965,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         read = answers_in(body)
         check("exactly one answer is read back", len(read) == 1, repr(read)[:140])
         check("and the answer carrying a pipe survives it",
-              read and read[0]["answer"] == "yes, merge it | nobody is going to read it",
+              bool(read) and read[0]["answer"] == "yes, merge it | nobody is going to read it",
               repr(read)[:140])
         check("and the question and the answerer come back as written",
-              read and read[0]["question"] == MERGE_QUESTION
+              bool(read) and read[0]["question"] == MERGE_QUESTION
               and read[0]["answered by"] == "a-person")
         check("a table with no marker above it is nobody's record",
               not answers_in(body.replace(RECORD_MARKER, "Some notes")))
@@ -4715,14 +5006,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               lines is not None and lines["answer"] == "no not this week"
               and lines["verdict"] == "later", repr(lines))
         check("and the standing answer is the last one recorded",
-              later and later["answer"] == "second", repr(later))
+              later is not None and later["answer"] == "second", repr(later))
         check("an address with no repository in it is refused",
               write_record("7", MERGE_QUESTION, "yes", "a-person", "x", A_HEAD,
                            verdict=APPROVED)[1] == 2)
         # ⛔ The vocabulary is the surface's, so a near-miss spelling is refused
         # rather than written under a name no guard reads.
-        refused, status = write_record("an-owner/a-repository#7", "merge-now", "yes",
-                                       "a-person", "x")
+        refused_said, status = write_record("an-owner/a-repository#7", "merge-now", "yes",
+                                            "a-person", "x")
         check("a question outside the surface's own list is refused", status == 2)
         for label, question, verdict, given in (
             ("a merge answer with no verdict", MERGE_QUESTION, "", "yes"),
@@ -4730,10 +5021,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("a verdict under another question", "review_depth", APPROVED, "quick"),
             ("a merge answer with no words", MERGE_QUESTION, APPROVED, " "),
         ):
-            stopped: list[str] = []
+            stopped: list[list[str]] = []
+
+            def stopping(args: list[str], _timeout: int) -> tuple[int, str]:
+                stopped.append(args)
+                return 0, ""
+
             said, status = write_record(
                 "an-owner/a-repository#7", question, given, "a-person", "x", A_HEAD,
-                run=lambda args, _t: (stopped.append(args), (0, ""))[1], verdict=verdict)
+                run=stopping, verdict=verdict)
             check(f"{label} is refused and nothing reaches the host",
                   status == 2 and not stopped, said[:140])
             if question == MERGE_QUESTION and given != " ":
@@ -4741,7 +5037,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                       "--verdict" in said and all(word in said for word in verdicts()),
                       said[:200])
         check("and the refusal names the list it is not in",
-              MERGE_QUESTION in refused, refused[:140])
+              MERGE_QUESTION in refused_said, refused_said[:140])
         # ⛔ A retired question is refused by the same arm and for the same
         # reason, which is what retiring one means here: `read_by_a_person` was
         # in the alternation, the surface has taken it out, and an answer still
@@ -4758,7 +5054,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # through a stand-in that records what it was handed.
         sent: list[str] = []
 
-        def _records(args, _timeout):
+        def _records(args: list[str], _timeout: int) -> tuple[int, str]:
             sent.append(Path(args[args.index("--body-file") + 1]).read_text(encoding="utf-8"))
             return 0, "an-address-the-host-printed"
 
@@ -4771,7 +5067,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("and what reached the host parses back as the answer that was given",
               len(sent) == 1
               and recorded_answer(sent, MERGE_QUESTION) is not None
-              and recorded_answer(sent, MERGE_QUESTION)["answer"] == "yes, merge it now",
+              and (recorded_answer(sent, MERGE_QUESTION) or {}).get("answer")
+              == "yes, merge it now",
               repr(sent)[:160])
         check("and the guard allows a merge on exactly that comment",
               guard_answer(_call("gh pr merge 7"), config=_a_config([]), now=1000.0,
@@ -4809,11 +5106,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check(f"{verdict!r}: and the refusal says what is recorded and how to record one",
                   (f"`{verdict}`" if verdict else "no verdict") in reason(answered)
                   and "--verdict" in reason(answered), reason(answered)[:200])
-        before = [record_body(MERGE_QUESTION, "not yet", "a-person", "x", A_HEAD, "later"),
-                  *recorded]
+        before_records = [record_body(MERGE_QUESTION, "not yet", "a-person", "x", A_HEAD,
+                                      "later"), *recorded]
         check("and an approval recorded after a later allows it",
               guard_answer(_call("gh pr merge 7"), config=config, now=1000.0,
-                           store=fresh("merge"), host=_a_host(comments=before)) == {})
+                           store=fresh("merge"), host=_a_host(comments=before_records)) == {})
         bare = "\n".join([
             RECORD_MARKER, "", "| " + " | ".join(
                 name for name in RECORD_COLUMNS if name != "verdict") + " |",
@@ -4845,9 +5142,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append("An approval covers the commit it was given for and no later one:")
 
-        def merging(project=config, comments=recorded, **host):
+        def merging(project: Configuration = config, comments: list[str] = recorded,
+                    head: str | None = A_HEAD, diffs: dict[str, str] | None = None) -> Block:
             return guard_answer(_call("gh pr merge 7"), config=project, now=1000.0,
-                                store=fresh("merge"), host=_a_host(comments=comments, **host))
+                                store=fresh("merge"),
+                                host=_a_host(comments=comments, head=head, diffs=diffs))
 
         answered = merging(head=A_LATER_HEAD)
         check("a head pushed after the answer is refused", denied(answered), repr(answered)[:140])
@@ -4879,13 +5178,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         answered = merging(comments=[without])
         check("and an approval with no commit column covers no commit",
               denied(answered) and "no commit" in reason(answered), reason(answered)[:200])
-        for label, stated in (("no commit", ""), ("an abbreviated one", A_HEAD[:7])):
+        for label, stated_head in (("no commit", ""), ("an abbreviated one", A_HEAD[:7])):
             check(f"a merge answer recorded with {label} is refused",
                   write_record("an-owner/a-repository#7", MERGE_QUESTION, "yes", "a-person",
-                               "x", stated, run=_records, verdict=APPROVED)[1] == 2)
+                               "x", stated_head, run=_records, verdict=APPROVED)[1] == 2)
         moved = {A_HEAD: _a_diff(), A_LATER_HEAD: _a_diff(at=40, blob="3333333")}
         wide = _a_config([])
-        wide.data["host"]["landing"] = {"approval_covers": COVERS_CONTENT}
+        as_block(wide.data["host"])["landing"] = {"approval_covers": COVERS_CONTENT}
         check("a push changing no content is refused where nothing is stated",
               denied(merging(head=A_LATER_HEAD, diffs=moved)))
         answered = merging(wide, head=A_LATER_HEAD, diffs=moved)
@@ -4925,14 +5224,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               ran == (0, "a\r\nb\n"), repr(ran))
         check("a repository the project states nothing about widens nothing",
               approval_covers(wide, "another-owner/a-repository") == COVERS_COMMIT)
-        allowed = next(
-            hook_entry["timeout"]
-            for group in json.loads(CARRIER.read_text(encoding="utf-8"))["hooks"][GUARD_EVENT]
-            for hook_entry in group["hooks"]
-            if Path(__file__).name in " ".join(hook_entry.get("args") or [])
-        )
+        allowed = _registered_timeout(GUARD_EVENT)
         check("and every read it may make fits inside the carrier's own timeout",
-              HOST_TIMEOUT * MERGE_READS < allowed, f"{HOST_TIMEOUT} x {MERGE_READS}, {allowed}")
+              isinstance(allowed, (int, float)) and HOST_TIMEOUT * MERGE_READS < allowed,
+              f"{HOST_TIMEOUT} x {MERGE_READS}, {allowed}")
         check("a record that could not be read is refused, not read as absent",
               denied(guard_answer(_call("gh pr merge 7"), config=config, now=1000.0,
                                   store=fresh("merge"), host=_a_host(code=1))))
@@ -5014,7 +5309,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("an override is refused where nothing is stated, an approval recorded or not",
               denied(answered) and ADMIN_OVERRIDE in reason(answered), repr(answered)[:200])
         allowing = _a_config([])
-        allowing.data["host"]["landing"] = {"admin_override": OVERRIDE_ALLOWED}
+        as_block(allowing.data["host"])["landing"] = {"admin_override": OVERRIDE_ALLOWED}
         check("and allowed where the project states it, on the change's own approval",
               guard_answer(_call("gh pr merge 7 --squash --admin"), config=allowing,
                            now=1000.0, store=fresh("admin"),
@@ -5023,7 +5318,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               denied(guard_answer(_call("gh pr merge 7 --admin"), config=allowing, now=1000.0,
                                   store=fresh("admin"), host=_a_host(comments=[]))))
         refusing = _a_config([])
-        refusing.data["host"]["landing"] = {"admin_override": "refused"}
+        as_block(refusing.data["host"])["landing"] = {"admin_override": "refused"}
         check("and refused where the project states that it is",
               denied(guard_answer(_call("gh pr merge 7 --admin"), config=refusing, now=1000.0,
                                   store=fresh("admin"), host=_a_host(comments=recorded))))
@@ -5031,9 +5326,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append("A local merge into a held branch is held to the change it lands:")
 
-        def locally(command, project=config, comments=recorded, git=None, **host):
+        def locally(command: str, project: Configuration = config,
+                    comments: list[str] = recorded, git: GitRun | None = None,
+                    listed: Sequence[int] = (7,)) -> Block:
             return guard_answer(_call(command), config=project, now=1000.0,
-                                store=fresh("local"), host=_a_host(comments=comments, **host),
+                                store=fresh("local"),
+                                host=_a_host(comments=comments, listed=listed),
                                 git=git if git is not None else _a_git(
                                     commits={"a-work-branch": A_HEAD,
                                              "a-remote/a-work-branch": A_HEAD}))
@@ -5054,15 +5352,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               and A_LATER_HEAD in reason(answered), reason(answered)[:200])
         check("and a local ref that resolves to nothing is refused",
               denied(locally("git merge a-work-branch", git=_a_git(commits={}))))
-        for label, listed in (("no open change", ()), ("two open changes", (7, 8))):
-            answered = locally("git merge a-work-branch", listed=listed)
+        opened: tuple[tuple[str, tuple[int, ...]], ...] = (
+            ("no open change", ()), ("two open changes", (7, 8)))
+        for label, numbers in opened:
+            answered = locally("git merge a-work-branch", listed=numbers)
             check(f"a branch that is the head of {label} is refused, naming the branch",
                   denied(answered) and "a-work-branch" in reason(answered),
                   reason(answered)[:200])
-        for written in ("git merge a-work-branch 2>&1", "git merge a-work-branch >a-file",
-                        "git merge a-work-branch 2>/dev/null"):
-            answered = locally(written, listed=())
-            check(f"a redirected merge names the branch it takes, not the descriptor: {written}",
+        for redirected in ("git merge a-work-branch 2>&1", "git merge a-work-branch >a-file",
+                           "git merge a-work-branch 2>/dev/null"):
+            answered = locally(redirected, listed=())
+            check(f"a redirected merge names the branch it takes, not the descriptor: "
+                  f"{redirected}",
                   denied(answered) and "`a-work-branch`" in reason(answered)
                   and "`2`" not in reason(answered) and "a-file" not in reason(answered),
                   reason(answered)[:200])
@@ -5072,11 +5373,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("a branch nothing names as held is free",
               locally("git merge a-work-branch", comments=[], git=released) == {})
         guarded = _a_config([])
-        guarded.data["host"]["landing"] = {"protected": ["release/*"]}
+        as_block(guarded.data["host"])["landing"] = {"protected": ["release/*"]}
         check("and held once the project names it as protected",
               denied(locally("git merge a-work-branch", project=guarded, comments=[],
                              git=released)))
-        guarded.data["host"]["landing"] = {"protected": "release/*"}
+        as_block(guarded.data["host"])["landing"] = {"protected": "release/*"}
         check("and held where that one name is written without the list",
               denied(locally("git merge a-work-branch", project=guarded, comments=[],
                              git=released)))
@@ -5102,15 +5403,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                   guard_answer(_call(command), config=config, now=1000.0, store=fresh("local"),
                                host=_a_host(code=1),
                                git=git if git is not None else _a_git()) == {})
-        work = _a_git(branch="a-work-branch", commits={"a-work-branch": A_HEAD})
+        work_git = _a_git(branch="a-work-branch", commits={"a-work-branch": A_HEAD})
         for label, command, git in (
             ("a write whose call goes on to read HEAD", f"curl -X PUT {endpoint} && "
              "git rev-parse HEAD", None),
             ("a write whose call carries the word GET in another command",
              f"curl -X PUT {endpoint}; echo GET", None),
             ("the base checked out and merged into in one call",
-             "git checkout a-base && git merge a-work-branch", work),
-            ("the same by switching", "git switch a-base; git merge a-work-branch", work),
+             "git checkout a-base && git merge a-work-branch", work_git),
+            ("the same by switching", "git switch a-base; git merge a-work-branch", work_git),
             ("the branch checked out before this one, merged by its dash", "git merge -", None),
         ):
             check(f"{label}: refused with no record",
@@ -5132,19 +5433,22 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append("A project may put a merge no approval covers to the person at the prompt:")
         prompting = _a_config([])
-        prompting.data["host"]["landing"] = {"unrecorded_merge": UNRECORDED_PROMPT}
+        as_block(prompting.data["host"])["landing"] = {"unrecorded_merge": UNRECORDED_PROMPT}
         refusing = _a_config([])
-        refusing.data["host"]["landing"] = {"unrecorded_merge": UNRECORDED_DENY}
+        as_block(refusing.data["host"])["landing"] = {"unrecorded_merge": UNRECORDED_DENY}
         notes = itertools.count()
 
-        def decision(answer: dict) -> str:
-            return str((answer.get("hookSpecificOutput") or {}).get("permissionDecision") or "")
+        def decision(answer: Block) -> str:
+            return str(as_block(answer.get("hookSpecificOutput")).get("permissionDecision") or "")
 
-        def at_prompt(project=prompting, comments=(), mode="default", where=None,
-                      command="gh pr merge 7", **host):
+        def at_prompt(project: Configuration = prompting, comments: Sequence[str] = (),
+                      mode: str = "default", where: Path | None = None,
+                      command: str = "gh pr merge 7", code: int = 0, number: int | None = 7,
+                      head: str | None = A_HEAD) -> Block:
             return guard_answer(_call(command, mode=mode), config=project, now=1000.0,
                                 store=where or fresh(f"prompt-{next(notes)}"),
-                                host=_a_host(comments=list(comments), **host))
+                                host=_a_host(comments=list(comments), code=code, number=number,
+                                             head=head))
 
         for mode in sorted(live.ANSWERED_BY_A_PERSON):
             answered = at_prompt(mode=mode)
@@ -5170,9 +5474,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               decision(at_prompt(comments=recorded, head=A_LATER_HEAD)) == "ask")
         check("an approval covering this commit is allowed without a prompt",
               at_prompt(comments=recorded) == {})
-        for label, host in (("a record the host did not answer for", {"code": 1}),
-                            ("a change nothing could resolve", {"number": None}),
-                            ("a head the host did not answer for", {"head": None})):
+        unanswered: tuple[tuple[str, _HostAnswers], ...] = (
+            ("a record the host did not answer for", {"code": 1}),
+            ("a change nothing could resolve", {"number": None}),
+            ("a head the host did not answer for", {"head": None}))
+        for label, host in unanswered:
             command = "gh pr merge" if "number" in host else "gh pr merge 7"
             check(f"{label}: refused even where the project prompts",
                   denied(at_prompt(command=command, **host)))
@@ -5181,19 +5487,20 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("An approval given at the prompt is recorded, or the report says it was not:")
         bodies: list[str] = []
 
-        def recording(code: int = 0):
-            def run(args, _timeout):
+        def recording(code: int = 0) -> HostRun:
+            def run(args: list[str], _timeout: int) -> tuple[int, str]:
                 bodies.append(Path(args[args.index("--body-file") + 1]).read_text(
                     encoding="utf-8"))
                 return code, "an-address-the-host-printed"
             return run
 
-        def finished(where, event="PostToolUse", project=prompting, code=0):
+        def finished(where: Path, event: str = "PostToolUse", project: Configuration = prompting,
+                     code: int = 0) -> Block:
             return release_answer({**_call("gh pr merge 7", mode="default"),
                                    "hook_event_name": event},
                                   config=project, now=1000.0, store=where,
                                   host=recording(code),
-                                  read=lambda _where, load=None: (None, None, ""))
+                                  read=_no_reading)
 
         where = fresh("prompt-recorded")
         at_prompt(where=where)
@@ -5217,20 +5524,21 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("a record the host refused is reported as not recorded",
               "NOT recorded" in said and "record" in said, said[:200])
 
-        def raising(error):
-            def run(args, _timeout):
+        def raising(error: Exception) -> HostRun:
+            def run(args: list[str], _timeout: int) -> tuple[int, str]:
                 raise error
             return run
 
-        for label, error in (("a write that times out",
-                              subprocess.TimeoutExpired(["gh"], HOST_TIMEOUT)),
-                             ("a client that is not there", FileNotFoundError("gh"))):
+        raised_by: tuple[tuple[str, Exception], ...] = (
+            ("a write that times out", subprocess.TimeoutExpired(["gh"], HOST_TIMEOUT)),
+            ("a client that is not there", FileNotFoundError("gh")))
+        for label, raised in raised_by:
             where = fresh(f"prompt-raised-{next(notes)}")
             at_prompt(where=where)
             said = str(release_answer(
                 {**_call("gh pr merge 7", mode="default"), "hook_event_name": CALL_FINISHED},
-                config=prompting, now=1000.0, store=where, host=raising(error),
-                read=lambda _where, load=None: (None, None, "")).get("systemMessage") or "")
+                config=prompting, now=1000.0, store=where, host=raising(raised),
+                read=_no_reading).get("systemMessage") or "")
             check(f"{label}: reported as not recorded rather than raised",
                   "NOT recorded" in said, said[:200])
         where = fresh("prompt-failed")
@@ -5264,14 +5572,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                         host=_a_host(comments=[]),
                                         git=_a_git(commits={"a-work-branch": A_HEAD})))
                   == "ask")
-        allowed_after = next(
-            hook_entry["timeout"]
-            for group in json.loads(CARRIER.read_text(encoding="utf-8"))["hooks"][CALL_FINISHED]
-            for hook_entry in group["hooks"]
-            if Path(__file__).name in " ".join(hook_entry.get("args") or [])
-        )
+        allowed_after = _registered_timeout(CALL_FINISHED)
         check("and the write and the reads after it fit inside the exit hook's own timeout",
-              HOST_TIMEOUT + 2 * BEHIND_TIMEOUT < allowed_after,
+              isinstance(allowed_after, (int, float))
+              and HOST_TIMEOUT + 2 * BEHIND_TIMEOUT < allowed_after,
               f"{HOST_TIMEOUT} + 2 x {BEHIND_TIMEOUT}, {allowed_after}")
 
         # ⛔ The measured leak, asserted directly rather than implied by the
@@ -5326,7 +5630,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("and the same read with its method stated",
              "gh api --method GET repos/an-owner/a-repository/pulls/7/merge"),
         ):
-            payload = _call(command) if command else {"tool_name": "Write", "tool_input": {}}
+            payload: Block = (_call(command) if command
+                              else {"tool_name": "Write", "tool_input": {}})
             answered = guard_answer(payload, config=config, now=1000.0, store=fresh("merge"),
                                     host=_a_host(comments=[]))
             check(f"{label}: no answer", answered == {}, repr(answered)[:140])
@@ -5335,9 +5640,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append("A command the host has already run for this commit is refused:")
 
-        def already(command: str, project=None, runs=None, jobs=None, mergeable=None,
-                    host_code: int = 0, tree=None, environment=None, probe=None,
-                    cwd: str | None = None) -> dict:
+        def already(command: str, project: Config | None = None, runs: list[Value] | None = None,
+                    jobs: list[Value] | None = None, mergeable: str | None = None,
+                    host_code: int = 0, tree: TreeRead | None = None,
+                    environment: Mapping[str, str] | None = None, probe: ShellRun | None = None,
+                    cwd: str | None = None) -> Block:
             return already_run_guard(
                 project if project is not None else _a_project(A_MIRRORED_RUN),
                 command,
@@ -5349,7 +5656,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 cwd=cwd,
             )
 
-        def said(answer: dict) -> str:
+        def message_of(answer: Block) -> str:
             return str(answer.get("systemMessage", ""))
 
         answered = already("a-mirrored-command")
@@ -5392,7 +5699,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("One command name in two package roots is told apart by where the call ran:")
         rooted = _a_project(ONE_COMMAND_IN_TWO_ROOTS, command_roots=TWO_PACKAGE_ROOTS)
         at_run, at_pending = (
-            str(Path(rooted.code_root, TWO_PACKAGE_ROOTS[name]["path"]))
+            str(Path(rooted.code_root, str(as_block(TWO_PACKAGE_ROOTS[name])["path"])))
             for name in ("a-root-that-has-run", "a-root-that-has-not")
         )
         answered = already("a-mirrored-command", project=rooted, cwd=at_run)
@@ -5404,7 +5711,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("while the same command in the other root is not refused",
               not denied(answered), repr(answered)[:200])
         check("and says nothing has run rather than nothing is mirrored",
-              NOTHING_HAS_RUN in said(answered), said(answered)[:200])
+              NOTHING_HAS_RUN in message_of(answered), message_of(answered)[:200])
         # ⚠️ And a call whose directory could not be read holds nothing, which is
         # this guard's open direction: a refusal taken on a guess about where a
         # call was made is the expensive mistake.
@@ -5458,12 +5765,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("and the host answering nothing at all proceeds rather than refusing",
               not denied(already("a-mirrored-command", host_code=1)))
         check("naming it as unestablished rather than as no run",
-              UNESTABLISHED in said(already("a-mirrored-command", host_code=1)),
-              said(already("a-mirrored-command", host_code=1))[:160])
+              UNESTABLISHED in message_of(already("a-mirrored-command", host_code=1)),
+              message_of(already("a-mirrored-command", host_code=1))[:160])
 
         out.append("")
         out.append("Each state where the host's run does not answer about this code proceeds:")
-        for label, kwargs, answer in (
+        proceeding: tuple[tuple[str, _AlreadyArgs, str], ...] = (
             ("the tree carries uncommitted work",
              {"tree": _a_tree(dirty=True)}, NOTHING_HAS_RUN),
             # ⚠️ The head having moved is this same answer and reaches it by the
@@ -5486,11 +5793,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
              {"runs": [_a_run(conclusion="action_required")]}, NOTHING_HAS_RUN),
             ("the commit in the tree could not be read",
              {"tree": _a_tree(unread="a reason")}, UNESTABLISHED),
-        ):
+        )
+        for label, kwargs, expected in proceeding:
             answered = already("a-mirrored-command", **kwargs)
             check(f"{label}: the call proceeds", not denied(answered), repr(answered)[:160])
-            check(f"{label}: and the answer is `{answer}`", answer in said(answered),
-                  said(answered)[:200])
+            check(f"{label}: and the answer is `{expected}`", expected in message_of(answered),
+                  message_of(answered)[:200])
 
         # ⛔ § 2's third precondition, reproduced in review as a defect: with the
         # jobs read only where the facet names one, every one of these refused
@@ -5499,27 +5807,28 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # take one job at a time, so this was firing rather than theoretical.
         out.append("")
         out.append("A run that concluded without executing a step is no answer about the command:")
-        no_step = [{"name": "a-job", "status": "completed", "steps": []}]
-        for label, conclusion, status, jobs in (
+        no_step: list[Value] = [{"name": "a-job", "status": "completed", "steps": []}]
+        for label, conclusion, run_status, jobs in (
             ("cancelled in the queue", "cancelled", "completed", no_step),
             ("skipped entirely", "skipped", "completed", no_step),
             ("concluded neutral having run nothing", "neutral", "completed", no_step),
             ("with no job listed at all", "cancelled", "completed", []),
         ):
             answered = already("a-mirrored-command",
-                               runs=[_a_run(status=status, conclusion=conclusion)], jobs=jobs)
+                               runs=[_a_run(status=run_status, conclusion=conclusion)], jobs=jobs)
             check(f"a run {label}: the call proceeds", not denied(answered),
                   repr(answered)[:160])
             check(f"a run {label}: and the answer is `{NOTHING_HAS_RUN}`",
-                  NOTHING_HAS_RUN in said(answered), said(answered)[:200])
+                  NOTHING_HAS_RUN in message_of(answered), message_of(answered)[:200])
         # ⛔ And the other side of the same condition, which is what keeps the
         # check from being met by standing every refusal down: a run the host is
         # still working on has executed no step either, and is the duplicate this
         # guard exists for rather than an absence.
-        for label, status in (("queued", "queued"), ("in progress", "in_progress")):
+        for label, run_status in (("queued", "queued"), ("in progress", "in_progress")):
             check(f"a run still {label} is refused, the time being spent now",
                   denied(already("a-mirrored-command",
-                                 runs=[_a_run(status=status, conclusion=None)], jobs=no_step)))
+                                 runs=[_a_run(status=run_status, conclusion=None)],
+                                 jobs=no_step)))
         check("and a run that executed steps and was then cancelled is refused",
               denied(already("a-mirrored-command",
                              runs=[_a_run(conclusion="cancelled")], jobs=A_JOB_THAT_RAN)))
@@ -5560,12 +5869,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         conflicted = already("a-mirrored-command", runs=[], mergeable="CONFLICTING")
         check("the call proceeds", not denied(conflicted))
         check("and the answer is the conflict rather than the absence",
-              NOTHING_CAN_RUN in said(conflicted) and NOTHING_HAS_RUN not in said(conflicted),
-              said(conflicted)[:200])
+              NOTHING_CAN_RUN in message_of(conflicted) and NOTHING_HAS_RUN not in message_of(conflicted),
+              message_of(conflicted)[:200])
         check("and it names the remedy as resolving it rather than running anything",
-              "conflicted" in said(conflicted), said(conflicted)[:200])
+              "conflicted" in message_of(conflicted), message_of(conflicted)[:200])
         check("while the same empty list with no conflict is the other answer",
-              NOTHING_HAS_RUN in said(already("a-mirrored-command", runs=[], mergeable="MERGEABLE")))
+              NOTHING_HAS_RUN in message_of(already("a-mirrored-command", runs=[], mergeable="MERGEABLE")))
 
         # ⛔ The keying rule, held on the one shape that can disagree with it: a
         # workflow whose job mirrors the command, where a job-keyed reading
@@ -5593,13 +5902,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                              jobs=[{"name": "a-job", "status": "in_progress",
                                     "steps": []}])))
 
-        listed = _a_project(A_MIRRORED_RUN)
-        listed.data["command_position"] = {"launchers": [
+        launching = _a_project(A_MIRRORED_RUN)
+        launching.data["command_position"] = {"launchers": [
             {"command": "a-shell", "string_flags": ["-c"], "operands": "command"}]}
         check("a mirrored command inside a listed launcher is refused",
-              denied(already("a-shell -c 'a-mirrored-command'", project=listed)))
+              denied(already("a-shell -c 'a-mirrored-command'", project=launching)))
         check("and one it only prints is not", not denied(already(
-            "a-shell -c 'a-printing-command a-mirrored-command'", project=listed)))
+            "a-shell -c 'a-printing-command a-mirrored-command'", project=launching)))
         check("and an unlisted launcher's text is not read",
               not denied(already("a-shell -c 'a-mirrored-command'")))
 
@@ -5662,7 +5971,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("a job's own part is refused on that job's run",
               denied(already("a-task-runner one-task", project=jobbed_parts,
                              jobs=[{"name": "a-job", "steps": [{"name": "a-step"}]}])))
-        formed_parts = _a_project([{**A_FORM_MIRRORED_RUN[0],
+        formed_parts = _a_project([{**as_block(A_FORM_MIRRORED_RUN[0]),
                                     "mirrors": "a-task-runner every-task",
                                     "parts": ["a-task-runner one-task"]}],
                                   command_roots=A_ROOT_REACHED_THROUGH_A_FORM)
@@ -5690,8 +5999,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                   not denied(already(call, project=setting)))
         set_once = already("A_DATABASE=a-secret-value a-mirrored-command", project=setting)
         check("and the answer names the variable and never its value",
-              "A_DATABASE" in said(set_once) and "a-secret-value" not in said(set_once),
-              said(set_once)[:200])
+              "A_DATABASE" in message_of(set_once) and "a-secret-value" not in message_of(set_once),
+              message_of(set_once)[:200])
         for label, call in (
             ("before another command", "A_DATABASE=a-value another-command && a-mirrored-command"),
             ("standing alone, handed to no command", "A_DATABASE=a-value; a-mirrored-command"),
@@ -5713,7 +6022,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("a `never_guard` command is not refused",
               not denied(already("a-mirrored-command --with-a-flag", project=exempted)))
         check("and the answer names the list it was exempted by",
-              "never_guard" in said(already("a-mirrored-command --with-a-flag",
+              "never_guard" in message_of(already("a-mirrored-command --with-a-flag",
                                             project=exempted)))
         check("while the shorter form it is a variant of is still refused",
               denied(already("a-mirrored-command", project=exempted)))
@@ -5722,7 +6031,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               not denied(already("a-mirrored-command", project=escaped,
                                  environment={"A_VARIABLE": "because the evidence is wrong"})))
         check("and the answer carries the reason the person gave",
-              "the evidence is wrong" in said(
+              "the evidence is wrong" in message_of(
                   already("a-mirrored-command", project=escaped,
                           environment={"A_VARIABLE": "because the evidence is wrong"})))
         check("the escape set to nothing is not an escape",
@@ -5746,7 +6055,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             answered = already("a-mirrored-command", project=probed, probe=probe)
             check(f"{label}: the call proceeds", not denied(answered), repr(answered)[:160])
             check(f"{label}: and the answer names the probe rather than the host",
-                  "operational_when" in said(answered), said(answered)[:200])
+                  "operational_when" in message_of(answered), message_of(answered)[:200])
 
         # ⛔ The project with nothing mirrored, which is a configuration rather
         # than a misconfiguration: there is no command to match, so no call here
@@ -5764,7 +6073,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("A call this arm refuses leaves no place behind either:")
         where = fresh("already-run-ordering")
         claiming = _a_project(A_MIRRORED_RUN)
-        claiming.data["branch_model"]["exclusive_resources"] = [
+        as_block(claiming.data["branch_model"])["exclusive_resources"] = [
             _a_resource(cap=1, claimed_by="a-mirrored-command")
         ]
         answered = guard_answer(
@@ -5798,10 +6107,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                   repr(answered)[:140])
             # ⛔ The irreversible act too, which is the one this arm exists to
             # refuse: a host answering no record would deny if it were reached.
-            merging = guard_answer(_call("gh pr merge 7", cwd=root), now=1000.0, store=where,
-                                   host=_a_host(comments=[]))
-            check(f"{label}: and a merge is not refused either", merging == {},
-                  repr(merging)[:140])
+            merge_answer = guard_answer(_call("gh pr merge 7", cwd=root), now=1000.0,
+                                        store=where, host=_a_host(comments=[]))
+            check(f"{label}: and a merge is not refused either", merge_answer == {},
+                  repr(merge_answer)[:140])
             check(f"{label}: and no place was held", not live_leases(where, 1000.0))
             check(f"{label}: and no exit event gives anything back",
                   release_answer(_exit("Stop", outside, command="a-claiming-command"), now=1000.0,
@@ -5862,13 +6171,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # ⛔ A second configuration whose stop is a different one, because the
         # claim is keyed on the fact: a key repaired and the reader stopping on
         # the next one is news rather than a repeat.
-        other = _a_root(Path(directory) / "states-something-else",
-                        "roots: [this is not a mapping]\n")
+        other_root = _a_root(Path(directory) / "states-something-else",
+                             "roots: [this is not a mapping]\n")
         check("the second fixture's stop is a different one, or this asserts nothing",
-              reader.why_refused(other) not in ("", stop), reader.why_refused(other)[:80])
+              reader.why_refused(other_root) not in ("", stop),
+              reader.why_refused(other_root)[:80])
         check("a different stop in the same session is said too",
               bool(guard_answer(_call("a-claiming-command", session="a-session-of-this-suite",
-                                      cwd=other), now=1000.0,
+                                      cwd=other_root), now=1000.0,
                                 store=fresh("once")).get("systemMessage")))
         check("an event naming no session is never silenced",
               all(bool(guard_answer(_call("a-claiming-command", session="", cwd=unreadable),
@@ -5880,14 +6190,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                       "gh pr merge 7 --repo an-owner/a-name",
                       "cd elsewhere && gh pr merge 7",
                       "gh api -X PUT repos/an-owner/a-name/pulls/7/merge"):
-            answer = guard_answer(_call(merge, cwd=unreadable), now=1000.0,
-                                  store=fresh("unreadable-merge"), host=_a_host())
-            said = str((answer.get("hookSpecificOutput") or {}).get("permissionDecisionReason"))
+            refusal = guard_answer(_call(merge, cwd=unreadable), now=1000.0,
+                                   store=fresh("unreadable-merge"), host=_a_host())
+            said = str(as_block(refusal.get("hookSpecificOutput")).get(
+                "permissionDecisionReason"))
             check(f"`{merge}` is refused, carrying the reader's own stop",
-                  denied(answer) and stop in said and DIRECTION_CITATION in said, said[:200])
-        twice = _call("gh pr merge 7", session="a-session-that-merges", cwd=unreadable)
+                  denied(refusal) and stop in said and DIRECTION_CITATION in said, said[:200])
+        merging_twice = _call("gh pr merge 7", session="a-session-that-merges", cwd=unreadable)
         check("every time it is made, the cadence being the report's and not the refusal's",
-              all(denied(guard_answer(twice, now=1000.0, store=fresh("unreadable-merge")))
+              all(denied(guard_answer(merging_twice, now=1000.0,
+                                      store=fresh("unreadable-merge")))
                   for _ in range(2)))
         check("and the session's one report is still owed to the next other call",
               bool(guard_answer(_call("a-claiming-command", session="a-session-that-merges",
@@ -5941,36 +6253,39 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("A collection of one root is held as that root:")
         import yaml  # noqa: PLC0415 -- a fixture's dependency, not the arm's
 
-        stated = reader._a_one_root_collection_with_command_roots()
-        for entry in stated["roots"]["code"].values():
-            entry["path"] = "."
-        one_root = _a_root(Path(directory) / "states-one-root", yaml.safe_dump(stated))
-        printed = io.StringIO()
-        hook(io.StringIO(json.dumps(_call("ls", session="a-one-root-session", cwd=one_root))),
+        one_collection = reader._a_one_root_collection_with_command_roots()
+        for one_entry in as_block(as_block(one_collection["roots"])["code"]).values():
+            as_block(one_entry)["path"] = "."
+        one_root = _a_root(Path(directory) / "states-one-root", yaml.safe_dump(one_collection))
+        printed_out = io.StringIO()
+        hook(io.StringIO(_dumps(_call("ls", session="a-one-root-session", cwd=one_root))),
              lambda payload: guard_answer(payload, now=1000.0, store=fresh("one-root")),
-             printed)
+             printed_out)
         check("a call there is held rather than let through by a guard that did not run",
-              "did not run" not in printed.getvalue()
-              and "held to nothing" not in printed.getvalue(),
-              printed.getvalue()[:200])
+              "did not run" not in printed_out.getvalue()
+              and "held to nothing" not in printed_out.getvalue(),
+              printed_out.getvalue()[:200])
 
         # And several roots, called from a directory inside none of them: which
         # root the call addresses has no answer, so the guard names the reader's
         # stop rather than raising on its first per-root read.
-        several = _a_root(Path(directory) / "states-several-roots",
-                          yaml.safe_dump(reader._a_collection_example()))
-        nowhere = guard_answer(_call("ls", session="a-session-standing-nowhere", cwd=several),
+        several_roots = _a_root(Path(directory) / "states-several-roots",
+                                yaml.safe_dump(reader._a_collection_example()))
+        nowhere = guard_answer(_call("ls", session="a-session-standing-nowhere",
+                                     cwd=several_roots),
                                now=1000.0, store=fresh("several"))
         said = str(nowhere.get("systemMessage", ""))
         check("several roots and a call inside none of them is reported with the cause named",
               reader.REFUSAL_PREFACE in said and "roots.code" in said
               and "did not run" not in said, said[:240])
-        merged = guard_answer(_call("gh pr merge 7", cwd=several), now=1000.0,
+        merged = guard_answer(_call("gh pr merge 7", cwd=several_roots), now=1000.0,
                               store=fresh("several"))
-        reason = str((merged.get("hookSpecificOutput") or {}).get("permissionDecisionReason"))
+        merged_reason = str(as_block(merged.get("hookSpecificOutput")).get(
+            "permissionDecisionReason"))
         check("and a merge made there is refused naming the same cause",
-              denied(merged) and "roots.code" in reason and DIRECTION_CITATION in reason,
-              reason[:240])
+              denied(merged) and "roots.code" in merged_reason
+              and DIRECTION_CITATION in merged_reason,
+              merged_reason[:240])
 
         # ⛔ A place the guard takes on a resource one of several roots states is
         # given back, by the exit event and by the sweep from outside every root.
@@ -5978,42 +6293,44 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # off the project was refused and the place held until its `ttl`. ⚠️ The
         # configuration is handed in: loading it from inside a root is a separate
         # question from which root a loaded configuration addresses.
-        rooted = reader._a_collection_example()
-        names = list(rooted["roots"]["code"])
+        collection = as_block(reader._a_collection_example())
+        code_roots = as_block(as_block(collection["roots"])["code"])
+        names = list(code_roots)
         for name in names:
-            rooted["roots"]["code"][name]["path"] = name
-        rooted["roots"]["code"][names[0]].setdefault("branch_model", {})[
-            "exclusive_resources"] = [_a_resource(cap=1)]
+            as_block(code_roots[name])["path"] = name
+        first_root = as_block(code_roots[names[0]])
+        first_root.setdefault("branch_model", {})
+        as_block(first_root["branch_model"])["exclusive_resources"] = [_a_resource(cap=1)]
         nested = Path(_a_root(Path(directory) / "states-a-rooted-resource",
-                              yaml.safe_dump(rooted)))
+                              yaml.safe_dump(collection)))
         for name in names:
             (nested / name).mkdir(exist_ok=True)
         project = reader.load(str(nested), check_paths=False)
         for event, cwd in (("PostToolUse", nested / names[0]), ("Stop", nested)):
-            at = fresh(f"rooted-{event}")
+            at_store = fresh(f"rooted-{event}")
             leased = _call("a-claiming-command", session=f"a-rooted-{event}",
                            cwd=str(nested / names[0]))
-            guard_answer(leased, config=project, now=1000.0, store=at)
-            held = len(live_leases(at, 1000.0))
-            ended = dict(leased, hook_event_name=event, cwd=str(cwd))
-            release_answer(ended, config=project, now=1001.0, store=at,
+            guard_answer(leased, config=project, now=1000.0, store=at_store)
+            held_count = len(live_leases(at_store, 1000.0))
+            ended: Block = {**leased, "hook_event_name": event, "cwd": str(cwd)}
+            release_answer(ended, config=project, now=1001.0, store=at_store,
                            load=lambda: None)
             check(f"a place a root's own resource was leased on is given back by `{event}`"
                   + (" from outside every root" if cwd == nested else ""),
-                  held == 1 and not live_leases(at, 1001.0),
-                  f"held {held}, then {len(live_leases(at, 1001.0))}")
+                  held_count == 1 and not live_leases(at_store, 1001.0),
+                  f"held {held_count}, then {len(live_leases(at_store, 1001.0))}")
 
         out.append("")
         out.append("A payload neither arm can read interrupts nothing:")
-        answered = io.StringIO()
+        answered_out = io.StringIO()
         check("a broken payload exits 0", hook(io.StringIO("not json"), guard_answer,
-                                               answered) == 0)
+                                               answered_out) == 0)
         check("and reports that nothing held the command",
-              "held to nothing" in answered.getvalue(), answered.getvalue()[:140])
-        released = io.StringIO()
+              "held to nothing" in answered_out.getvalue(), answered_out.getvalue()[:140])
+        released_out = io.StringIO()
         check("and the release arm says nothing at all",
-              hook(io.StringIO("not json"), release_answer, released) == 0
-              and not released.getvalue())
+              hook(io.StringIO("not json"), release_answer, released_out) == 0
+              and not released_out.getvalue())
 
         # --- the report ---------------------------------------------------
         out.append("")
@@ -6177,14 +6494,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("with nothing recorded it reads against the remote's default, as it always did",
               answer == BEHIND and figure == 1 and "origin/main" in said,
               f"{answer!r}, {figure!r}: {said}")
-        _claim().record_base(tree, "a-branch", "release/x")
+        _record_base(tree, "a-branch", "release/x")
         answer, figure, said = behind_of(tree)
         check("⛔ with `release/x` recorded it is level with `release/x`, the default moved or not",
               answer == LEVEL and figure == 0 and "origin/release/x" in said,
               f"{answer!r}, {figure!r}: {said}")
         check("and it says the base is the recorded one", "recorded as cut from" in said,
               said[:240])
-        _claim().record_base(tree, "a-branch", "release/gone")
+        _record_base(tree, "a-branch", "release/gone")
         answer, _figure, said = behind_of(tree)
         check("⛔ a recorded base the remote carries no branch for is unestablished, never the "
               "default", answer == UNESTABLISHED and "release/gone" in said,
@@ -6207,7 +6524,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # would kill this suite instead of reddening the assertion written for
         # it — measured by restoring the defect and watching the run die with no
         # failure named at all.
-        def answered_for(which: str) -> tuple:
+        def answered_for(which: str) -> tuple[str | None, int | None, str]:
             try:
                 return behind_of(tree, load=_a_carrier_that_cannot_run(which))
             except Exception as error:  # noqa: BLE001 -- the defect is the escape
@@ -6258,7 +6575,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append("It answers at the turn's end and after a merge, and at no other exit:")
 
-        def _a_reading(_where, load=None):
+        def _a_reading(_where: str, /, *,
+                       load: Loader | None = None) -> tuple[str | None, int | None, str]:
             return BEHIND, 3, "in a-tree on `a-branch`, three commits"
 
         for label, payload in (
@@ -6269,12 +6587,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
              {**_call("gh api --method PUT repos/an-owner/a-repository/pulls/7/merge"),
               "hook_event_name": CALL_FINISHED}),
         ):
-            answered = behind_answer(payload, read=_a_reading)
-            check(f"{label}: the answer is made", BEHIND_PREFIX in answered,
-                  repr(answered)[:160])
-            check(f"{label}: and it cites the rule it holds", BEHIND_CITATION in answered,
-                  repr(answered)[:200])
-        for label, payload in (
+            behind_said = behind_answer(payload, read=_a_reading)
+            check(f"{label}: the answer is made", BEHIND_PREFIX in behind_said,
+                  repr(behind_said)[:160])
+            check(f"{label}: and it cites the rule it holds", BEHIND_CITATION in behind_said,
+                  repr(behind_said)[:200])
+        silent: tuple[tuple[str, Block], ...] = (
             ("the session ended", _exit("SessionEnd", outside)),
             ("a subagent stopped", _exit("SubagentStop", outside)),
             ("an API error ended the turn", _exit("StopFailure", outside)),
@@ -6287,7 +6605,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("a call of a tool that is not the guarded one finished",
              {"hook_event_name": CALL_FINISHED, "tool_name": "Write", "tool_input": {}}),
             ("an event no arm here answers at all", _exit("Notification", outside)),
-        ):
+        )
+        for label, payload in silent:
             check(f"{label}: no answer at all", behind_answer(payload, read=_a_reading) == "",
                   repr(behind_answer(payload, read=_a_reading))[:160])
 
@@ -6321,9 +6640,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("every exit the surface states is held to a mapped event or to expiry",
           not problems, "; ".join(problems))
     for event in sorted(RELEASE_EVENTS):
-        without = {name: scope for name, scope in RELEASE_EVENTS.items() if name != event}
+        unmapped = {name: scope for name, scope in RELEASE_EVENTS.items() if name != event}
         check(f"and reddens when `{event}` stops being mapped",
-              bool(check_every_exit_is_held(surface, without)))
+              bool(check_every_exit_is_held(surface, unmapped)))
+
         check(f"and reddens when the surface stops naming `{event}`",
               bool(check_every_exit_is_held(
                   surface.replace(f"`{event}`", "`Reworded`"), RELEASE_EVENTS)))
@@ -6338,9 +6658,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     # ⛔ The question the guard matches is the surface's own word, held by this
     # run rather than by whoever edits either file. A rename there with no rename
     # here leaves every merge refused and every record ignored, green.
-    stated = questions(surface)
+    stated_questions = questions(surface)
     check("the question the guard holds a merge on is one the surface states",
-          MERGE_QUESTION in stated, f"the surface states {stated}")
+          MERGE_QUESTION in stated_questions, f"the surface states {stated_questions}")
     check("and reddens when the surface stops stating it",
           MERGE_QUESTION not in questions(
               surface.replace(MERGE_QUESTION, "something_else", 1)))
@@ -6432,7 +6752,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 # --- entry point -----------------------------------------------------------
 
 
-def hook(stream, answer, out=None) -> int:
+def hook(stream: TextIO, answer: Callable[[Block], Block], out: TextIO | None = None) -> int:
     """Answer one payload. ⛔ Interrupts nothing, whatever happens here.
 
     ⚠️ **It can only say so once it is running.** A failure before that -- the
@@ -6444,11 +6764,11 @@ def hook(stream, answer, out=None) -> int:
     """
     out = out if out is not None else sys.stdout
     try:
-        payload = json.load(stream)
-        answered = answer(payload if isinstance(payload, dict) else {})
+        payload: object = json.load(stream)
+        answered = answer(as_block(as_value(payload)))
     except Exception as error:  # noqa: BLE001 -- any failure here must stay non-fatal
         if answer is guard_answer:
-            print(json.dumps({"systemMessage": (
+            print(_dumps({"systemMessage": (
                 f"Enforcement: the guard did not run ({type(error).__name__}), so this command "
                 "was held to nothing."
             )}), file=out)
@@ -6456,6 +6776,25 @@ def hook(stream, answer, out=None) -> int:
     if answered:
         print(json.dumps(answered), file=out)
     return 0
+
+
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    self_test: bool
+    arm: str | None
+    change: str
+    question: str
+    given: str
+    verdict: str
+    by: str
+    at: str | None
+    head: str
+    skills_root: str
+    resource: int
+    within: float | None
+    cwd: str
+    session: str | None
 
 
 def main(argv: list[str]) -> int:
@@ -6500,7 +6839,7 @@ def main(argv: list[str]) -> int:
     waiting.add_argument("--session", default=None,
                          help="the session the place is held for, where the resource keeps a line")
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
     if args.arm == "wait":

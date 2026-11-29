@@ -37,6 +37,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Callable, Protocol
 
 # ⛔ The claim is a test-and-set in **two** arms, because the two orders fail differently and
 # neither arm catches both. Measured, and the first draft of this file shipped only the second:
@@ -292,7 +293,7 @@ def ref_is_for_item(branch: str, item: str) -> bool:
 
 def git(
     root: str | Path, *args: str, check: bool = True, timeout: float | None = None
-) -> subprocess.CompletedProcess:
+) -> subprocess.CompletedProcess[str]:
     """⚠️ `timeout` is **None** for every role calling this, and that is the wanted default.
 
     A role is a turn somebody is waiting through, so a git call that hangs is a call they can see
@@ -1710,7 +1711,7 @@ def run_at_checkout(
     command: str,
     bound: float | None,
     variables: dict[str, str] | None = None,
-    stderr=None,
+    stderr: int | None = None,
 ) -> tuple[str, str, str | None]:
     """`(what it printed, what it complained, why it did not succeed)`, the last None where it did.
 
@@ -1903,7 +1904,7 @@ def release(
     tree_dir: str | Path | None = None,
     teardown: str | None = None,
     resource_up: str | None = None,
-    seconds_left=None,
+    seconds_left: Callable[[], float] | None = None,
 ) -> str:
     """Give the claim up: the ref first, then the tree and the local branch.
 
@@ -2132,7 +2133,14 @@ class Suite:
                 print(f"          {detail}")
 
 
-def _bare_world(stack: tempfile.TemporaryDirectory) -> tuple[str, str, str]:
+class _Named(Protocol):
+    """What `_bare_world` reads off its argument: a directory's name."""
+
+    @property
+    def name(self) -> str: ...
+
+
+def _bare_world(stack: _Named) -> tuple[str, str, str]:
     """A bare repository standing in for the host, and two clones standing in for two sessions.
 
     Two *clones* rather than two sessions in one clone, deliberately: the race the claim exists to

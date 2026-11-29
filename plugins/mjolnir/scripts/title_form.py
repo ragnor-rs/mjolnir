@@ -105,7 +105,7 @@ def quoted(text: str) -> str:
     return "".join(f"\\{c}" if c in METACHARACTERS else c for c in text)
 
 
-def form(configuration: config.Config) -> dict | None:
+def form(configuration: config.Config) -> config.Block | None:
     """Everything this project states and this module derives, or None.
 
     `None` is the project's stated absence (§ 2) and never an empty form: a

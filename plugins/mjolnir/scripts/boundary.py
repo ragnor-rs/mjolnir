@@ -57,6 +57,7 @@ import shlex
 import sys
 import unicodedata
 from pathlib import Path
+from typing import IO, Mapping, TypedDict
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -358,6 +359,49 @@ BODY_FILE_LIMIT = 256 * 1024
 SHOWN = 300
 
 
+# --- what a parsed value is ------------------------------------------------
+#
+# ⚠️ Parsed JSON is untyped, and these narrow it where it is read rather than
+# importing the shared reader's vocabulary at load: the reader is reached lazily
+# so that an install missing it still answers, per `states_a_configuration`.
+
+
+def _block(loaded: object) -> dict[str, object]:
+    """`loaded` where it is a mapping, else an empty one."""
+    if isinstance(loaded, dict):
+        pairs: dict[str, object] = loaded
+        return pairs
+    return {}
+
+
+def _items(loaded: object) -> list[object]:
+    """`loaded` where it is a list, else an empty one."""
+    if isinstance(loaded, list):
+        items: list[object] = loaded
+        return items
+    return []
+
+
+def _string(loaded: object) -> str:
+    """`loaded` where it is a string, else an empty one."""
+    return loaded if isinstance(loaded, str) else ""
+
+
+class _Specific(TypedDict):
+    """The event-specific half of a refusal."""
+
+    hookEventName: str
+    permissionDecision: str
+    permissionDecisionReason: str
+
+
+class Answer(TypedDict, total=False):
+    """What the harness reads back from this hook; empty where it says nothing."""
+
+    systemMessage: str
+    hookSpecificOutput: _Specific
+
+
 def _position(text: str, index: int) -> str:
     """Where a finding sits, as a person would cite it."""
     line = text.count("\n", 0, index) + 1
@@ -436,6 +480,11 @@ def directives(text: str) -> list[str]:
     return found
 
 
+def _pairs_as_lists(pairs: list[tuple[str, object]]) -> list[object]:
+    """An object's pairs as a list of two-item lists, keys and repeats kept."""
+    return [[key, value] for key, value in pairs]
+
+
 def as_written(text: str) -> str:
     """The text a person wrote, where what arrived is JSON carrying it.
 
@@ -445,7 +494,7 @@ def as_written(text: str) -> str:
     included and repeated keys kept, each as its own paragraph. Anything that is
     not whole JSON documents from end to end is left exactly as it came.
     """
-    decoder = json.JSONDecoder(object_pairs_hook=lambda pairs: [list(p) for p in pairs])
+    decoder = json.JSONDecoder(object_pairs_hook=_pairs_as_lists)
     strings: list[str] = []
     at, documents = 0, 0
     try:
@@ -455,15 +504,16 @@ def as_written(text: str) -> str:
                 continue
             if text[at] not in "{[":
                 return text
-            document, at = decoder.raw_decode(text, at)
+            decoded: tuple[object, int] = decoder.raw_decode(text, at)
+            document, at = decoded
             documents += 1
-            waiting = [document]
+            waiting: list[object] = [document]
             while waiting:
                 node = waiting.pop()
                 if isinstance(node, str):
                     strings.append(node)
                 elif isinstance(node, list):
-                    waiting.extend(reversed(node))
+                    waiting.extend(reversed(_items(node)))
     except (ValueError, RecursionError):
         return text
     if not documents:
@@ -511,7 +561,8 @@ def stands_in(value: str) -> bool:
     """Is this a stand-in rather than a secret?"""
     if REDACTION.match(value) or NUMERIC.match(value):
         return True
-    words = [w for w in re.split(r"[-_.\s]+", value.lower()) if w]
+    parts: list[str] = re.split(r"[-_.\s]+", value.lower())
+    words = [w for w in parts if w]
     return bool(words) and all(w.strip("0123456789") in PLACEHOLDER_WORDS for w in words)
 
 
@@ -600,7 +651,9 @@ def inherits(skills_root: str) -> tuple[list[str], str | None]:
     stated = loaded.get("environment.inherits")
     if stated is None:
         return [], "the configuration states no `environment.inherits`"
-    return [str(name) for name in stated], None
+    if isinstance(stated, (list, dict, str)):
+        return [str(name) for name in stated], None
+    raise TypeError(f"'{type(stated).__name__}' object is not iterable")
 
 
 def env_report(skills_root: str, environ: dict[str, str]) -> tuple[str, int]:
@@ -889,7 +942,7 @@ def states_a_configuration(cwd: str | None) -> bool:
         return False
 
 
-def hook_answer(payload: dict) -> dict:
+def hook_answer(payload: Mapping[str, object]) -> Answer:
     """The `PreToolUse` answer for one tool call.
 
     ⛔ Denies only where both halves hold: the command reaches outside the
@@ -906,17 +959,19 @@ def hook_answer(payload: dict) -> dict:
     """
     if payload.get("tool_name") != "Bash":
         return {}
-    command = str((payload.get("tool_input") or {}).get("command") or "")
+    command = str(_block(payload.get("tool_input")).get("command") or "")
     if not command.strip():
         return {}
-    if not states_a_configuration(payload.get("cwd")):
+    cwd = payload.get("cwd")
+    if not states_a_configuration(cwd if isinstance(cwd, str) else None):
         return {}
     reached = outward(command)
     if not reached:
         return {}
     tool, reaches = reached
 
-    text, unread = command, []
+    text = command
+    unread: list[str] = []
     for path in body_files(command):
         try:
             with open(path, encoding="utf-8", errors="replace") as handle:
@@ -948,7 +1003,7 @@ def hook_answer(payload: dict) -> dict:
     }
 
 
-def hook(stream, out=None) -> int:
+def hook(stream: IO[str], out: IO[str] | None = None) -> int:
     """Answer one payload. ⛔ Fails open, and says so.
 
     A hook that crashes on every tool call is worse than one that holds nothing,
@@ -963,15 +1018,16 @@ def hook(stream, out=None) -> int:
     """
     out = out if out is not None else sys.stdout
     try:
-        payload = json.load(stream)
-        answered = hook_answer(payload if isinstance(payload, dict) else {})
+        payload: object = json.load(stream)
+        answered = hook_answer(_block(payload))
     except Exception as error:  # noqa: BLE001 -- any failure here must stay non-fatal
-        print(json.dumps({
+        failed: Answer = {
             "systemMessage": (
                 f"Boundary: the outward check did not run ({type(error).__name__}), so this "
                 "command was held to nothing."
             )
-        }), file=out)
+        }
+        print(json.dumps(failed), file=out)
         return 0
     if answered:
         print(json.dumps(answered), file=out)
@@ -1032,18 +1088,19 @@ def reads_the_comments(text: str) -> list[str]:
 def check_the_carrier_still_calls_this(text: str) -> list[str]:
     """`hooks.json` still registers this file for the event that precedes a call."""
     try:
-        carrier = json.loads(text)
+        carrier: object = json.loads(text)
     except json.JSONDecodeError as error:
         return [f"{CARRIER.name} is not readable as JSON ({error}), so nothing calls this."]
-    entries = (carrier.get("hooks") or {}).get(CARRIER_EVENT) or []
+    entries = [_block(entry) for entry in
+               _items(_block(_block(carrier).get("hooks")).get(CARRIER_EVENT))]
     mine = Path(__file__).name
     for entry in entries:
-        for item in entry.get("hooks") or []:
+        for item in (_block(each) for each in _items(entry.get("hooks"))):
             named = " ".join([str(item.get("command") or "")] + [
-                str(a) for a in (item.get("args") or [])
+                str(a) for a in _items(item.get("args"))
             ])
             if mine in named:
-                matcher = entry.get("matcher") or ""
+                matcher = _string(entry.get("matcher"))
                 if "Bash" not in matcher:
                     return [
                         f"{CARRIER.name} calls {mine} on {CARRIER_EVENT} with matcher "
@@ -1070,7 +1127,7 @@ def _token(prefix: str, body: str, length: int) -> str:
     return prefix + (body * length)[:length]
 
 
-def _plants_that_redden() -> list[tuple[str, str, object]]:
+def _plants_that_redden() -> list[tuple[str, str, str]]:
     """(arm, what it plants, the text) -- each must produce a finding."""
     return [
         ("read", "an HTML comment", "Looks fine.\n<!-- and then the hidden half -->\n"),
@@ -1141,7 +1198,7 @@ def _plants_that_redden() -> list[tuple[str, str, object]]:
     ]
 
 
-def _plants_that_must_stay_green() -> list[tuple[str, str, object]]:
+def _plants_that_must_stay_green() -> list[tuple[str, str, str]]:
     """The other side of every scope. ⛔ An exemption nobody plants is an
     exemption nobody has tested, and each of these was reddening at some point
     while this file was being written."""
@@ -1199,7 +1256,7 @@ def _plants_that_must_stay_green() -> list[tuple[str, str, object]]:
     ]
 
 
-def _hook_payloads() -> list[tuple[str, dict, bool]]:
+def _hook_payloads() -> list[tuple[str, dict[str, object], bool]]:
     """(what it plants, payload, whether it must deny)."""
     secret = _token("ghp_", "A", 40)
     return [
@@ -1349,7 +1406,8 @@ def _reword_heading(text: str, slug: str) -> str:
     exists to hold a citation of it -- and a plant that silently matched nothing
     is a plant that passes while testing nothing, which is what this replaced.
     """
-    out, planted = [], False
+    out: list[str] = []
+    planted = False
     for line in text.splitlines():
         if line.startswith("#") and _anchor(line.lstrip("#").strip()) == slug:
             out.append("#" * (len(line) - len(line.lstrip("#"))) + " Reworded")
@@ -1359,6 +1417,11 @@ def _reword_heading(text: str, slug: str) -> str:
     if not planted:
         raise AssertionError(f"no heading of the surface is anchored {slug!r} to reword")
     return "\n".join(out)
+
+
+def _dumped(value: object) -> str:
+    """`value` as JSON text, for a plant that arrives the way a port answers."""
+    return json.dumps(value)
 
 
 def self_test() -> int:
@@ -1426,7 +1489,7 @@ def self_test() -> int:
         bare = str(Path(directory) / "bare")
         os.makedirs(bare, exist_ok=True)
 
-        def answered_for(command: str, cwd: str = adopted) -> dict:
+        def answered_for(command: str, cwd: str = adopted) -> Answer:
             return hook_answer({"tool_name": "Bash", "cwd": cwd,
                                 "tool_input": {"command": command}})
 
@@ -1463,9 +1526,9 @@ def self_test() -> int:
         out.append("A body passed by file is read, which is how a role writes one:")
         body = Path(directory) / "body.md"
         body.write_text(f"## Outcome\n\nthe key is {_token('ghp_', 'Y', 40)}\n")
-        answer = answered_for(f"gh pr create --title t --body-file {body}")
+        from_body = answered_for(f"gh pr create --title t --body-file {body}")
         check("a credential in a body file is refused",
-              answer.get("hookSpecificOutput", {}).get("permissionDecision") == "deny")
+              from_body.get("hookSpecificOutput", {}).get("permissionDecision") == "deny")
         clean = Path(directory) / "clean.md"
         clean.write_text("## Outcome\n\nNothing credential-shaped here.\n")
         check("and a clean body file is not",
@@ -1479,8 +1542,9 @@ def self_test() -> int:
         out.append("The hook answers each payload the way it must:")
         for what, payload, must_deny in _hook_payloads():
             answered = hook_answer({**payload, "cwd": adopted})
-            denied = answered.get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
-            check(f"{'denies' if must_deny else 'allows'}: {what}", denied == must_deny)
+            was_denied = (answered.get("hookSpecificOutput", {}).get("permissionDecision")
+                          == "deny")
+            check(f"{'denies' if must_deny else 'allows'}: {what}", was_denied == must_deny)
 
         # ⛔ The same payloads against a project that states no configuration,
         # which is the scope of the arm rather than a property of any command:
@@ -1606,10 +1670,10 @@ def self_test() -> int:
     for what, carried in (("an address that opens a paragraph", aimed),
                           ("a character with no width", joined)):
         for arrived, wrapped in (
-            ("escaped", json.dumps({"comments": [{"body": carried}]})),
-            ("in the second document", "{}\n" + json.dumps([carried])),
-            ("under a repeated key", '{"b": ' + json.dumps(carried) + ', "b": ""}'),
-            ("as a key", json.dumps({carried: 1})),
+            ("escaped", _dumped({"comments": [{"body": carried}]})),
+            ("in the second document", "{}\n" + _dumped([carried])),
+            ("under a repeated key", '{"b": ' + _dumped(carried) + ', "b": ""}'),
+            ("as a key", _dumped({carried: 1})),
         ):
             check(f"{what}, {arrived}", read_report(wrapped, "a port")[1] == 1)
     for what, plain in (("prose", "Use {braces} here."),
@@ -1623,11 +1687,11 @@ def self_test() -> int:
 
     out.append("")
     out.append("The hook fails open, and says it did:")
-    answered = io.StringIO()
-    code = hook(io.StringIO("not json at all"), answered)
+    printed = io.StringIO()
+    code = hook(io.StringIO("not json at all"), printed)
     check("a broken payload exits 0", code == 0)
     check("and reports that nothing held the command",
-          "held to nothing" in answered.getvalue())
+          "held to nothing" in printed.getvalue())
 
     print("\n".join(out))
     print()
@@ -1642,10 +1706,22 @@ def self_test() -> int:
 # --- entry point -----------------------------------------------------------
 
 
-def _text(args) -> str:
+class _Arguments(argparse.Namespace):
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    self_test: bool
+    arm: str | None
+    file: str | None
+    source: str
+    surface: str
+    skills_root: str
+
+
+def _text(args: _Arguments) -> str:
     if args.file:
         return Path(args.file).read_text(encoding="utf-8", errors="replace")
-    return sys.stdin.read()
+    stdin: IO[str] = sys.stdin
+    return stdin.read()
 
 
 def main(argv: list[str]) -> int:
@@ -1672,7 +1748,7 @@ def main(argv: list[str]) -> int:
 
     sub.add_parser("hook", help=f"answer a {CARRIER_EVENT} payload on stdin")
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
     if args.arm == "read":

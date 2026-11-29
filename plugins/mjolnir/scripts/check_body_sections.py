@@ -305,6 +305,11 @@ def main(argv: list[str] | None = None) -> int:
 
 RENDER_SENTINEL = "# ---- the vendored half ends here "
 
+from typing import TYPE_CHECKING  # noqa: E402
+
+if TYPE_CHECKING:
+    import config  # noqa: F401 -- named by `from_config`'s signature, read through its argument
+
 # What the rendered copy ends with, in place of everything below the sentinel.
 # ⛔ Nothing in it moves between runs, which is the install step's own
 # byte-identical property reaching the one artifact whose body is generated
@@ -332,7 +337,7 @@ def rendered_sections(stated_sections) -> str:
     return "SECTIONS: tuple = (\n" + members + ")"
 
 
-def render(stated_sections) -> str:
+def render(stated_sections: tuple[tuple[str, str, str], ...]) -> str:
     """This file's vendored half, with a project's own sections rendered in.
 
     ⛔ The half above the sentinel and not the whole file. The suite below
@@ -352,7 +357,7 @@ def render(stated_sections) -> str:
         + RENDER_TAIL
 
 
-def from_config(configuration) -> tuple:
+def from_config(configuration: config.Config) -> tuple[tuple[str, str, str], ...]:
     """`body_sections` as this file's own triples, read through the reader.
 
     ⛔ Keyed off the surface's names and not re-spelled: the reader has already

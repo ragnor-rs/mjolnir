@@ -1316,7 +1316,7 @@ RENDER_TAIL = 'if __name__ == "__main__":\n    sys.exit(vendored_main(sys.argv[1
 PLACEHOLDER = "STATED = None"
 
 
-def render(stated) -> str:
+def render(stated: reader.Value) -> str:
     """This file's vendored half, with one project's facet rendered in.
 
     ⛔ The half above the sentinel and not the whole file: the suite below plants
@@ -1349,7 +1349,7 @@ def rendered_stated(stated) -> str:
     return text
 
 
-def from_config(configuration) -> dict | None:
+def from_config(configuration: reader.Config) -> reader.Block | None:
     """What a rendered copy holds for this project, or None where it cannot be held.
 
     ⛔ `None` where the documents are read from outside the repository the copy
