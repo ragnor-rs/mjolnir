@@ -84,7 +84,6 @@ import os
 import re
 import subprocess
 import sys
-from typing import Protocol
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `runs.github`, so the contract beside it is not otherwise on the path, and
@@ -93,6 +92,7 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
+import config  # noqa: E402
 import host_checks  # noqa: E402
 import port  # noqa: E402
 
@@ -167,25 +167,16 @@ YES = ("yes", "true", "1", "wait")
 # ⛔ Never resolved here, and never from the working directory: which repository's
 # runs these are is `host.repo`'s to say (§ 2), and a process serving more than
 # one project would otherwise pin every later call to the first one's repository.
-_bound = None
-
-
-class _Transport(Protocol):
-    """The shape of the seam: `_client`'s own signature, which a stand-in matches."""
-
-    def __call__(
-        self, args: list[str], *, parse: bool, timeout: int, tolerate_exit: bool, writes: bool
-    ) -> object: ...
-
+_bound: config.Config | None = None
 
 # The transport, as a name this module's own suite can replace. ⛔ A seam rather
 # than a convenience: every operation here makes a host call, so a suite that
 # could not stand in for one would either assert nothing or dispatch a real run
 # against whatever this repository configures.
-TRANSPORT: _Transport | None = None
+TRANSPORT: object = None
 
 
-def bind(configuration) -> None:
+def bind(configuration: config.Config) -> None:
     """Take the configuration for the operation about to run.
 
     `Port.invoke` calls this before every operation, so it is per call rather
@@ -195,7 +186,7 @@ def bind(configuration) -> None:
     _bound = configuration
 
 
-def _through_the_port(operation):
+def _through_the_port(operation: object) -> object:
     """One operation, with the bound configuration given back afterwards.
 
     ⛔ **Given back, so that a direct call is refused in a process that has
@@ -205,19 +196,26 @@ def _through_the_port(operation):
     whichever project happened to be last. The refusal that exists for that case
     was reachable only in a process that had never invoked anything.
     """
-    def performed(*args, **kwargs):
+    if not callable(operation):
+        raise TypeError(f"{operation!r} is not an operation")
+
+    def performed(*args: object, **kwargs: object) -> object:
         global _bound
         try:
-            return operation(*args, **kwargs)
+            result: object = operation(*args, **kwargs)
+            return result
         finally:
             _bound = None
 
-    performed.__name__ = operation.__name__
-    performed.__doc__ = operation.__doc__
+    name: object = getattr(operation, "__name__", None)
+    doc: object = getattr(operation, "__doc__", None)
+    if isinstance(name, str):
+        performed.__name__ = name
+    performed.__doc__ = doc if isinstance(doc, str) else None
     return performed
 
 
-def _body(answer, key: str, what: str):
+def _body(answer: object, key: str, what: str) -> config.Block:
     """A host body this reader can walk, or a failed call saying it could not.
 
     ⛔ Every member read below goes through this or its own `isinstance`: the
@@ -232,7 +230,8 @@ def _body(answer, key: str, what: str):
             f"{what} came back as something other than a body this reader can "
             f"walk, so {key} is unestablished"
         )
-    return answer
+    pairs: dict[str, object] = answer
+    return {name: config.as_value(member) for name, member in pairs.items()}
 
 
 # The directory this module sits in, which is the whole of what declares which
@@ -240,12 +239,12 @@ def _body(answer, key: str, what: str):
 _PACKAGE = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _spec():
+def _spec() -> port.PortSpec:
     """This port's declaration, resolved by the directory this module sits in."""
     for spec in port.surface_ports().values():
         if spec.package == _PACKAGE:
             return spec
-    raise port.ConfigError(
+    raise config.ConfigError(
         f"{_PACKAGE}/{os.path.basename(__file__)}",
         "sits in a package no `# port:` marker names, so which port it answers "
         "for cannot be resolved. A module's own directory is what declares that "
@@ -263,9 +262,9 @@ def _operations() -> str:
     return f"{_spec().prefix}.operations"
 
 
-def _configuration():
+def _configuration() -> config.Config:
     if _bound is None:
-        raise port.ConfigError(
+        raise config.ConfigError(
             _spec().name,
             "was asked for an operation before the port bound a configuration to "
             "it. Every operation is reached through `Port.invoke`, which binds "
@@ -282,7 +281,7 @@ def _repo() -> str:
     """
     repo = _configuration().get("host.repo")
     if not isinstance(repo, str) or repo.count("/") != 1:
-        raise port.ConfigError(
+        raise config.ConfigError(
             "host.repo",
             f"is {repo!r}, which is not `owner/name`. Every call here addresses "
             "the repository by that pair, so a URL or a bare name has no reading "
@@ -291,7 +290,9 @@ def _repo() -> str:
     return repo
 
 
-def _client(args: list[str], *, parse: bool, timeout: int, tolerate_exit: bool, writes: bool):
+def _client(
+    args: list[str], *, parse: bool, timeout: int, tolerate_exit: bool, writes: bool
+) -> object:
     """The real transport: one `gh` call, every failure the contract's own.
 
     ⛔ `port.HostUnavailable` rather than a class of this module's: the port turns
@@ -326,7 +327,8 @@ def _client(args: list[str], *, parse: bool, timeout: int, tolerate_exit: bool, 
             f"`{shown}` answered with nothing where a body was expected"
         )
     try:
-        return json.loads(done.stdout)
+        loaded: object = json.loads(done.stdout)
+        return config.as_value(loaded)
     except ValueError:
         raise port.HostUnavailable(
             f"`{shown}` answered with something that is not a body this reader "
@@ -388,7 +390,7 @@ def _host(
     """
     derived = _writes(args)
     if derived is None:
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_operations()}",
             f"was about to run `gh {' '.join(args)}`, which this reader cannot "
             "classify as a read or a write: a mutation and a query reach the "
@@ -398,7 +400,7 @@ def _host(
             "made rather than assumed to be the harmless one.",
         )
     if derived != writes:
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_operations()}",
             f"was about to run `gh {' '.join(args)}`, which "
             + ("writes on the host" if derived else "is a read")
@@ -408,17 +410,20 @@ def _host(
             "the two have to agree: a read that writes is a defect here and a "
             "write declared as a read is the property going unheld.",
         )
-    transport = TRANSPORT if TRANSPORT is not None else _client
-    return transport(
+    transport: object = TRANSPORT if TRANSPORT is not None else _client
+    if not callable(transport):
+        raise TypeError(f"{transport!r} is not a transport")
+    answered: object = transport(
         args,
         parse=parse,
         timeout=timeout,
         tolerate_exit=tolerate_exit,
         writes=writes,
     )
+    return answered
 
 
-def _paged(path: str, key: str, what: str, unestablished: str) -> list | None:
+def _paged(path: str, key: str, what: str, unestablished: str) -> list[config.Value] | None:
     """Every entry of a paginated listing, or `None` where the key is not a list.
 
     ⛔ **Walked to its end rather than read off the first page.** This host caps a
@@ -444,7 +449,7 @@ def _paged(path: str, key: str, what: str, unestablished: str) -> list | None:
     make a correct walk fail on a busy repository. A page shorter than the cap is
     the host's own statement that there is no page after it.
     """
-    collected: list = []
+    collected: list[config.Value] = []
     joiner = "&" if "?" in path else "?"
     for page in range(1, PAGES + 1):
         answer = _body(
@@ -472,7 +477,7 @@ def _paged(path: str, key: str, what: str, unestablished: str) -> list | None:
 # None of them reads a capability: being here *is* the declaration (§ 3).
 
 
-def runs_for_ref(ref: str) -> dict[str, object]:
+def runs_for_ref(ref: str) -> config.Block:
     """Every run the host made for one commit.
 
     ⛔ Keyed on the commit and never on a branch (§ 29): a branch names whatever
@@ -493,7 +498,7 @@ def runs_for_ref(ref: str) -> dict[str, object]:
     """
     commit = str(ref).strip()
     if not COMMIT.match(commit):
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_operations()}.runs_for_ref",
             f"was given {ref!r}, which is not a commit this host's run listing is "
             "keyed on: a full 40-character object name. A branch names whatever "
@@ -518,12 +523,14 @@ def runs_for_ref(ref: str) -> dict[str, object]:
     # id and no workflow name came back as an answer -- and the name is the key
     # § 2's `checks` is read by, so a `None` there matches nothing while reading
     # as a run that exists.
+    listed: list[config.Block] = []
     for run in found:
         if not isinstance(run, dict) or not run.get("id") or not run.get("name"):
             raise port.HostUnavailable(
                 f"{what} lists a run the host named or numbered nothing for, so "
                 "which runs exist for this commit is unestablished"
             )
+        listed.append(run)
     return {
         "repo": repo,
         "commit": commit,
@@ -539,12 +546,12 @@ def runs_for_ref(ref: str) -> dict[str, object]:
                 "attempt": run.get("run_attempt"),
                 "created_at": run.get("created_at"),
             }
-            for run in found
+            for run in listed
         ],
     }
 
 
-def conclusion(run, wait: str = "no") -> dict:
+def conclusion(run: str, wait: str = "no") -> config.Block:
     """Which of § 2's four readings one run concluded in.
 
     The three facts are read here and the reading is the consumer's, so that the
@@ -574,7 +581,7 @@ def conclusion(run, wait: str = "no") -> dict:
     """
     identifier = str(run).strip()
     if not identifier:
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_operations()}.conclusion",
             "was given no run to read. A reading is about one run, and a blank "
             "identifier would address the repository's newest -- an answer about "
@@ -598,7 +605,7 @@ def conclusion(run, wait: str = "no") -> dict:
         f"the record of run `{identifier}` in `{repo}`",
     )
     workflow = record.get("name")
-    read = {
+    read: config.Block = {
         "repo": repo,
         "run": identifier,
         "workflow": workflow,
@@ -642,7 +649,7 @@ def conclusion(run, wait: str = "no") -> dict:
     return dict(read, steps=steps, **reading)
 
 
-def log(run, lines: int = LOG_LINES) -> dict:
+def log(run: str, lines: int = LOG_LINES) -> config.Block:
     """What one run printed, as a tail with both counts beside it.
 
     ⛔ The counts are part of the answer: a log cut to its tail and reported as a
@@ -656,7 +663,7 @@ def log(run, lines: int = LOG_LINES) -> dict:
     """
     identifier = str(run).strip()
     if not identifier:
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_operations()}.log",
             "was given no run to read. A log belongs to one run, and a blank "
             "identifier would address the repository's newest.",
@@ -667,7 +674,7 @@ def log(run, lines: int = LOG_LINES) -> dict:
     try:
         wanted = int(lines)
     except (TypeError, ValueError):
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_operations()}.log",
             f"was asked for {lines!r} lines, which is not a whole number of "
             "them. A tail is a count of lines, and every argument reaching an "
@@ -675,7 +682,7 @@ def log(run, lines: int = LOG_LINES) -> dict:
             "digits.",
         ) from None
     if wanted < 1:
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_operations()}.log",
             f"was asked for {lines!r} lines. A tail is at least one line, and a "
             "count of zero or less would come back as a log with nothing in it -- "
@@ -685,6 +692,8 @@ def log(run, lines: int = LOG_LINES) -> dict:
     text = _host(
         ["run", "view", identifier, "--repo", repo, "--log"], parse=False
     )
+    if not isinstance(text, str):
+        raise TypeError(f"the log of run `{identifier}` came back as {text!r}, not text")
     whole = text.splitlines()
     return {
         "repo": repo,
@@ -695,7 +704,7 @@ def log(run, lines: int = LOG_LINES) -> dict:
     }
 
 
-def dispatch(workflow: str, ref: str, go: str, *inputs: str) -> dict:
+def dispatch(workflow: str, ref: str, go: str, *inputs: str) -> config.Block:
     """Start one run by hand, refused without a go that names this dispatch.
 
     ⛔ The refusal is the port's and not each role's (§ 29), and what the go must
@@ -711,25 +720,25 @@ def dispatch(workflow: str, ref: str, go: str, *inputs: str) -> dict:
     named = str(workflow).strip()
     at = str(ref).strip()
     if not named or not at:
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_operations()}.dispatch",
             f"was given {workflow!r} as a workflow and {ref!r} as a ref. A "
             "dispatch names the workflow it starts and the ref it is against, "
             "and a blank either side would start whatever the host picked.",
         )
     if COMMIT.match(at):
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_operations()}.dispatch",
             f"was given the commit {at!r} as its ref. This host's dispatch takes "
             "a branch or a tag and rejects a commit, which is the opposite form "
             "from the run listing's and is the host's own shape (§ 29). Name the "
             "branch or tag the run is against.",
         )
-    values = []
+    values: list[tuple[str, str]] = []
     for stated in inputs:
         name, separator, value = str(stated).partition("=")
         if not separator or not name.strip():
-            raise port.ConfigError(
+            raise config.ConfigError(
                 f"{_operations()}.dispatch",
                 f"was given {stated!r} as an input. § 29 states a dispatch's "
                 "inputs as typed, so each one is written `name=value`; a bare "
@@ -770,10 +779,11 @@ def _tokens(text: str) -> set[str]:
     ⚠️ The separators are everything a ref, a workflow name and an input value do
     **not** contain, so a slashed ref and a dotted version stay one token each.
     """
-    return {word.lower() for word in TOKEN.findall(str(text)) if word}
+    words: list[str] = [found.group(0) for found in TOKEN.finditer(str(text))]
+    return {word.lower() for word in words if word}
 
 
-def _hold_the_go(go, workflow: str, ref: str, values: list[tuple[str, str]]) -> None:
+def _hold_the_go(go: object, workflow: str, ref: str, values: list[tuple[str, str]]) -> None:
     """Refuse a dispatch whose go does not name it.
 
     ⛔ The refusal names what was missing and does not compose the string that
@@ -788,7 +798,7 @@ def _hold_the_go(go, workflow: str, ref: str, values: list[tuple[str, str]]) -> 
     """
     stated = "" if go is None else str(go).strip()
     if not stated:
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_operations()}.dispatch",
             "was asked to start a run with no go for this dispatch. § 29 makes "
             "the confirmation the one rail between a routine command and a "
@@ -806,7 +816,7 @@ def _hold_the_go(go, workflow: str, ref: str, values: list[tuple[str, str]]) -> 
         label for label, token in wanted if not _tokens(token) <= named
     ]
     if missing:
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_operations()}.dispatch",
             f"was given a go that does not name {', '.join(missing)}, so it is "
             "not an approval of this dispatch. § 29 binds a go to the workflow, "
@@ -877,7 +887,7 @@ def _steps(repo: str, run: str) -> int | None:
     return executed
 
 
-def _superseded_by(repo: str, record: dict) -> str | None:
+def _superseded_by(repo: str, record: config.Block) -> str | None:
     """The run that retired this one, where the project states a group.
 
     ⚠️ Asked nothing where `host.runner.supersedes` is absent: § 2 states that
@@ -904,7 +914,8 @@ def _superseded_by(repo: str, record: dict) -> str | None:
     reading says *read the newer run* about a run nobody can open.
     """
     stated = host_checks.runner(_configuration())
-    if not stated["stated"] or not stated["runner"].get("supersedes"):
+    runner = stated["runner"]
+    if not stated["stated"] or not isinstance(runner, dict) or not runner.get("supersedes"):
         return None
     commit, workflow = record.get("head_sha"), record.get("workflow_id")
     created, mine = record.get("created_at"), record.get("id")
@@ -929,21 +940,38 @@ def _superseded_by(repo: str, record: dict) -> str | None:
     ]
     if not newer:
         return None
-    return str(max(newer, key=lambda run: (run.get("created_at") or "", run["id"]))["id"])
+    return str(max(newer, key=_newest)["id"])
 
 
-def _later(run: dict, created: str, mine) -> bool:
+def _newest(run: config.Block) -> tuple[str, int]:
+    """The key the successor is the largest of: creation, then the run's own id."""
+    when, ident = run.get("created_at") or "", run["id"]
+    if not isinstance(when, str) or not isinstance(ident, int):
+        raise TypeError(f"a run created {when!r} and numbered {ident!r} does not compare")
+    return when, ident
+
+
+def _later(run: config.Block, created: config.Value, mine: config.Value) -> bool:
     """Whether this run was created after the one being read.
 
     ⛔ Second-resolution timestamps, so an equal one falls through to the id.
     """
     when = run.get("created_at") or ""
     if when != created:
+        if not isinstance(when, str) or not isinstance(created, str):
+            raise TypeError(f"creation times {when!r} and {created!r} do not compare")
         return when > created
     try:
-        return int(run["id"]) > int(mine)
+        return _whole(run["id"]) > _whole(mine)
     except (TypeError, ValueError):
         return False
+
+
+def _whole(value: config.Value) -> int:
+    """`int(value)`, refusing with the same `TypeError` what `int` takes no reading of."""
+    if isinstance(value, (str, int, float)):
+        return int(value)
+    raise TypeError(f"{value!r} is not a number")
 
 
 ADAPTER = port.Adapter(binder=bind, operations={

@@ -22,12 +22,18 @@ from __future__ import annotations
 
 import os
 import sys
+from typing import Callable
 
 _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 import port  # noqa: E402
+from adapters._search import Settings  # noqa: E402
+from config import Block, ConfigError, Value, as_block  # noqa: E402
+
+# How a caller reaches this host: arguments to its client in, the parsed answer out.
+Call = Callable[[list[str]], Value]
 
 CARRIER = "work_item.type.carrier"
 NATIVE = "native"
@@ -53,12 +59,12 @@ query TypeOf($owner:String!, $name:String!, $number:Int!) {
 """
 
 
-def carried(configuration) -> bool:
+def carried(configuration: Settings | None) -> bool:
     """Whether this project's type is the host's own (§ 4.1)."""
-    return configuration.get(CARRIER) == NATIVE
+    return configuration is not None and configuration.get(CARRIER) == NATIVE
 
 
-def _repository(call, query: str, repo: str, *more: str) -> dict:
+def _repository(call: Call, query: str, repo: str, *more: str) -> Block:
     owner, name = repo.split("/")
     answer = call(["api", "graphql", "-f", f"query={query}",
                    "-f", f"owner={owner}", "-f", f"name={name}", *more])
@@ -74,7 +80,7 @@ def _repository(call, query: str, repo: str, *more: str) -> dict:
     return found
 
 
-def types_of(call, repo: str) -> list[str]:
+def types_of(call: Call, repo: str) -> list[str]:
     """The types an item in this repository can be given, in the host's order.
 
     Empty where the host states none. ⛔ A list that claims another page is refused
@@ -90,24 +96,25 @@ def types_of(call, repo: str) -> list[str]:
     stated = found["issueTypes"]
     if stated is None:
         return []
-    if not isinstance(stated, dict) or not isinstance(stated.get("nodes"), list):
+    nodes = stated.get("nodes") if isinstance(stated, dict) else None
+    if not isinstance(stated, dict) or not isinstance(nodes, list):
         raise port.HostUnavailable(
             f"the host answered {stated!r} for the item types of {repo}, which is "
             "not a list of them."
         )
-    if (stated.get("pageInfo") or {}).get("hasNextPage"):
+    if as_block(stated.get("pageInfo") or {}).get("hasNextPage"):
         raise port.HostUnavailable(
             f"the item types of {repo} came back with more to read, in a shape "
             "asked for in one page. Refused rather than returned short."
         )
     return [
-        one["name"] for one in stated["nodes"]
-        if isinstance(one, dict) and isinstance(one.get("name"), str)
-        and one["name"] and one.get("isEnabled")
+        name for one in nodes
+        if isinstance(one, dict) for name in (one.get("name"),)
+        if isinstance(name, str) and name and one.get("isEnabled")
     ]
 
 
-def type_of(call, repo: str, number: int) -> str | None:
+def type_of(call: Call, repo: str, number: int) -> str | None:
     """The type one item carries, or `None` where it carries none."""
     issue = _repository(
         call, TYPE_QUERY, repo, "-F", f"number={int(number)}"
@@ -121,14 +128,17 @@ def type_of(call, repo: str, number: int) -> str | None:
     held = issue["issueType"]
     if held is None:
         return None
-    if not isinstance(held, dict) or not isinstance(held.get("name"), str):
+    name = held.get("name") if isinstance(held, dict) else None
+    if not isinstance(name, str):
         raise port.HostUnavailable(
             f"the host answered {held!r} as the type of #{number} in {repo}."
         )
-    return held["name"]
+    return name
 
 
-def flags(call, configuration, repo: str, wanted: str | None) -> list[str]:
+def flags(
+    call: Call, configuration: Settings | None, repo: str, wanted: str | None
+) -> list[str]:
     """What the create call carries for the type a filing states.
 
     ⛔ Every refusal here comes before the write, so a refused filing leaves
@@ -137,15 +147,16 @@ def flags(call, configuration, repo: str, wanted: str | None) -> list[str]:
     if wanted is None:
         return []
     if not carried(configuration):
-        raise port.ConfigError(
+        stated = configuration.get(CARRIER) if configuration is not None else None
+        raise ConfigError(
             CARRIER,
-            f"is `{configuration.get(CARRIER)}`, and this filing states the native "
+            f"is `{stated}`, and this filing states the native "
             f"type `{wanted}`. § 4.1 puts a type on one carrier, so a native one "
             "written here would be a second statement of it.",
         )
     known = types_of(call, repo)
     if wanted not in known:
-        raise port.ConfigError(
+        raise ConfigError(
             TYPE,
             f"`{wanted}` is not an item type the host states for {repo}. It states: "
             f"{', '.join(known) or 'none'}. Nothing was filed.",
@@ -153,7 +164,7 @@ def flags(call, configuration, repo: str, wanted: str | None) -> list[str]:
     return ["--type", wanted]
 
 
-def hold(item: dict, wanted: str | None) -> dict:
+def hold(item: Block, wanted: str | None) -> Block:
     """The created item, where it came back carrying the type asked for."""
     if wanted is not None and item.get("type") != wanted:
         raise port.HostUnavailable(
@@ -165,12 +176,12 @@ def hold(item: dict, wanted: str | None) -> dict:
     return item
 
 
-def vocabulary(call, repo) -> dict:
+def vocabulary(call: Call, repo: Callable[[], str]) -> Block:
     """The type vocabulary, in `read_vocabulary`'s shape. `repo` is called here."""
     try:
         slug = repo()
         names = types_of(call, slug)
-    except (port.ConfigError, port.HostUnavailable) as error:
+    except (ConfigError, port.HostUnavailable) as error:
         return {
             "answer": port.VOCABULARY_UNESTABLISHED,
             "values": None,
@@ -180,7 +191,7 @@ def vocabulary(call, repo) -> dict:
         }
     return {
         "answer": port.VOCABULARY_READ if names else port.VOCABULARY_NONE,
-        "values": names,
+        "values": [name for name in names],
         "because":
             f"{len(names)} native item type(s) on {slug}. ⚠️ The host stating them "
             "is not this project carrying its type in them, which is § 4.1's to state"

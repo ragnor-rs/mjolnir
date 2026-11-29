@@ -67,6 +67,7 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
+import config  # noqa: E402
 import port  # noqa: E402
 
 KIND = "file"
@@ -115,10 +116,10 @@ _VARIABLE = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?")
 # day a store holds is § 1's skills root to decide and the port's to pass, and a
 # process serving more than one project would otherwise pin every later day to the
 # first one's directory.
-_bound = None
+_bound: config.Config | None = None
 
 
-def bind(configuration) -> None:
+def bind(configuration: config.Config) -> None:
     """Take the configuration for the operation about to run.
 
     `Port.invoke` calls this before every operation, so it is per call rather
@@ -137,12 +138,12 @@ def bind(configuration) -> None:
 _PACKAGE = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _spec():
+def _spec() -> port.PortSpec:
     """This port's declaration, resolved by the directory this module sits in."""
     for spec in port.surface_ports().values():
         if spec.package == _PACKAGE:
             return spec
-    raise port.ConfigError(
+    raise config.ConfigError(
         f"{_PACKAGE}/{os.path.basename(__file__)}",
         "sits in a package no `# port:` marker names, so which port it answers "
         "for cannot be resolved. A module's own directory is what declares that "
@@ -167,7 +168,7 @@ def _key() -> str:
     return f"{_prefix()}.{OUT_DIR}"
 
 
-def _code_roots() -> list[str]:
+def _code_roots(bound: config.Config) -> list[str]:
     """Every repository this configuration addresses, absolutely.
 
     ⛔ Every one of them and not `code_root`. § 1 lets a project state a
@@ -175,12 +176,11 @@ def _code_roots() -> list[str]:
     whether the directory is inside *any* repository the project names, which a
     single answer could not ask.
     """
-    views = getattr(_bound, "views", None) or {}
-    roots = [view.code_root for view in views.values()]
+    roots = [view.code_root for view in bound.views.values()]
     # ⛔ The **real** path of each, because the comparison below is what keeps an
     # entry out of a tracked file and a lexical comparison is not a comparison of
     # places. A root reached through a link is the same repository.
-    return [os.path.realpath(root) for root in roots or [_bound.code_root]]
+    return [os.path.realpath(root) for root in roots or [bound.code_root]]
 
 
 def _directory() -> str:
@@ -191,16 +191,17 @@ def _directory() -> str:
     § 26 states the key is not required, so an absent one is a configuration this
     adapter cannot act on and never a store that failed.
     """
-    if _bound is None:
-        raise port.ConfigError(
+    bound = _bound
+    if bound is None:
+        raise config.ConfigError(
             _spec().name,
             "was asked for an operation before the port bound a configuration to "
             "it. Every operation is reached through `Port.invoke`, which binds "
             "first; a direct call bypasses the one place the project is stated.",
         )
-    stated = _bound.get(_key())
+    stated = bound.get(_key())
     if not stated:
-        raise port.ConfigError(
+        raise config.ConfigError(
             _key(),
             "is not set, so this kind has no directory to write an entry into. "
             "§ 26 states the key is not required -- a project that maps no "
@@ -211,7 +212,7 @@ def _directory() -> str:
     # or a list reaches `expandvars` as a `TypeError` out of the operation, which
     # is the raw traceback this package refuses to hand a role.
     if not isinstance(stated, str):
-        raise port.ConfigError(
+        raise config.ConfigError(
             _key(),
             f"is {stated!r}, which is not a directory. § 26 states this key as a "
             "store's address, and an address is written as a string.",
@@ -223,9 +224,9 @@ def _directory() -> str:
     # directory named `$TMPDIR` under wherever the process happened to be
     # standing. ⚠️ The refusal names the variable, which is the one sentence that
     # fixes it.
-    unexpanded = _VARIABLE.findall(expanded)
+    unexpanded = [found.group(1) for found in _VARIABLE.finditer(expanded)]
     if unexpanded:
-        raise port.ConfigError(
+        raise config.ConfigError(
             _key(),
             f"is {stated!r} and names {', '.join(sorted(set(unexpanded)))}, which "
             "the environment this role runs in does not set. § 26 has the role's "
@@ -239,7 +240,7 @@ def _directory() -> str:
     # beside it, and the role's documented next step appends a second entry for
     # the same day.
     if not os.path.isabs(expanded):
-        raise port.ConfigError(
+        raise config.ConfigError(
             _key(),
             f"is {stated!r}, which is relative, so it names a different store for "
             "every directory a role runs from. § 26 states this key as the store's "
@@ -258,10 +259,10 @@ def _directory() -> str:
     # in the checkout. What is returned is still the path the project wrote, since
     # that is the address a report names and the one a person recognises.
     real = os.path.realpath(resolved)
-    for root in _code_roots():
+    for root in _code_roots(bound):
         if real == root or real.startswith(root + os.sep):
             through = "" if real == resolved else f" by way of {real!r}"
-            raise port.ConfigError(
+            raise config.ConfigError(
                 _key(),
                 f"resolves to {resolved!r}, which is inside the code root "
                 f"{root!r}{through}. § 9 keeps an entry out of every tracked "
@@ -291,7 +292,7 @@ def _day(day: str) -> str:
     try:
         return datetime.date.fromisoformat(str(day)).strftime(DATE)
     except ValueError:
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_prefix()}.operations",
             f"was given {day!r} as a day, which is not written `{DATE}`. An entry "
             "is addressed by the day § 9 measured, and a day this store cannot "
@@ -347,7 +348,7 @@ def _make(directory: str) -> None:
         ) from None
 
 
-def _render(hours, description: str, operation: str) -> str:
+def _render(hours: str | float, description: str, operation: str) -> str:
     """The entry's text, refusing an hours value this store could not read back.
 
     ⛔ Held to `_HOURS_LINE`'s own grammar rather than to a type. A negative, an
@@ -358,7 +359,7 @@ def _render(hours, description: str, operation: str) -> str:
     """
     written = f"{hours}"
     if not _WRITABLE_HOURS.match(written):
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_prefix()}.operations.{operation}",
             f"was given {hours!r} as the day's hours, which this store cannot read "
             "back: it writes and reads one `Hours worked` line, and that line "
@@ -377,7 +378,7 @@ def _render(hours, description: str, operation: str) -> str:
 # loud. None of them reads a capability: being here *is* the declaration (§ 3).
 
 
-def read_day(day: str) -> dict | None:
+def read_day(day: str) -> config.Block | None:
     """The entry recorded for that day, or `None` where there is none.
 
     ⛔ `None` only for a file that is not there. A file that is there and whose
@@ -415,7 +416,7 @@ def read_day(day: str) -> dict | None:
     }
 
 
-def append_day(day: str, hours, description: str) -> dict:
+def append_day(day: str, hours: str | float, description: str) -> config.Block:
     """Record one day's two values, refusing a day already recorded.
 
     ⛔ The refusal is the **write's** own, not a prior read's. `read_day` decides
@@ -433,7 +434,7 @@ def append_day(day: str, hours, description: str) -> dict:
         with open(path, "x", encoding="utf-8") as handle:
             handle.write(text)
     except FileExistsError:
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_prefix()}.operations.append_day",
             f"was asked to record {_day(day)}, which `{path}` already holds. "
             "§ 26 has `read_day` decide which write is asked for, and an append "
@@ -448,7 +449,7 @@ def append_day(day: str, hours, description: str) -> dict:
     return {"day": _day(day), "path": path, "hours": float(hours)}
 
 
-def replace_day(day: str, hours, description: str) -> dict:
+def replace_day(day: str, hours: str | float, description: str) -> config.Block:
     """Rebuild the day's entry whole, unlinking whatever was there.
 
     ⛔ Whole and never an update in place: § 26's rule, and the failure it names is
@@ -487,7 +488,7 @@ def replace_day(day: str, hours, description: str) -> dict:
     return {"day": _day(day), "path": path, "hours": float(hours)}
 
 
-def read_hours(first: str, last: str) -> dict:
+def read_hours(first: str, last: str) -> config.Block:
     """Each day's stated hours between two days, both ends included.
 
     ⛔ Per day and never a total, with the days this store holds and could not
@@ -504,17 +505,17 @@ def read_hours(first: str, last: str) -> dict:
     """
     start, end = _day(first), _day(last)
     if start > end:
-        raise port.ConfigError(
+        raise config.ConfigError(
             f"{_prefix()}.operations.read_hours",
             f"was asked for {start} to {end}, which ends before it begins. A "
             "period read backwards would come back empty, which reads exactly "
             "like a period nobody worked.",
         )
     directory = _directory()
-    hours: dict[str, float] = {}
-    unreadable: dict[str, str] = {}
-    unplaced: dict[str, str] = {}
-    answer = {
+    hours: config.Block = {}
+    unreadable: config.Block = {}
+    unplaced: config.Block = {}
+    answer: config.Block = {
         "first": start,
         "last": end,
         "hours": hours,
@@ -558,13 +559,14 @@ def read_hours(first: str, last: str) -> dict:
         if day < start or day > end:
             continue
         read = read_day(day)
-        if read is None or read["hours"] is None:
+        stated = None if read is None else read["hours"]
+        if read is None or not isinstance(stated, float):
             unreadable[day] = (
                 f"`{read['path'] if read else entry}` states no "
                 f"`{HOURS_LABEL}` line this store can read"
             )
             continue
-        hours[day] = read["hours"]
+        hours[day] = stated
     return answer
 
 

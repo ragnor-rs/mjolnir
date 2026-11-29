@@ -67,7 +67,7 @@ HOSTING = [
 ]
 
 
-def branch_name_form(prefixes: list[str]) -> re.Pattern:
+def branch_name_form(prefixes: list[str]) -> re.Pattern[str]:
     """A branch name, from the prefixes the project's own configuration states.
 
     ⛔ Derived rather than written: § 10 composes a branch name out of
@@ -92,7 +92,7 @@ def forbidden(text: str, classes: list[str], prefixes: list[str]) -> list[str]:
     cannot be answered is not a policy that was observed, and the write is
     refused rather than passed with a predicate unread (§ 11).
     """
-    found = []
+    found: list[str] = []
     for name in classes:
         if name == "credentials":
             shapes = boundary.credentials(text)

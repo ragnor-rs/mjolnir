@@ -94,6 +94,7 @@ three answers that are the reference's alone, are recorded in
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -102,7 +103,11 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Union
+
+if TYPE_CHECKING:
+    from typing import Callable
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `adapters.trello`, so the contract beside it is not otherwise on the path,
@@ -116,7 +121,8 @@ import port  # noqa: E402
 from adapters._policy import forbidden as forbidden  # noqa: E402
 from adapters import _comments  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
-from port import ConfigError, HostUnavailable  # noqa: E402
+from config import Block, ConfigError, Value  # noqa: E402
+from port import HostUnavailable  # noqa: E402
 
 KIND = "trello"
 
@@ -239,14 +245,29 @@ CARD_NUMBER_IN_URL = re.compile(r"/c/[^/]+/(?P<number>\d+)(?:-|$)")
 #
 # ⛔ Never resolved here and never from the working directory, for § 3's reason:
 # a process serving more than one project must address each one's own board.
-_bound = None
+_bound: config.Config | None = None
 
 # Resolved boards, keyed by the board the configuration named. Keyed rather than
 # process-wide, for the reason the module next door records: two projects in one
 # process have two boards. ⚠️ A board resolved here goes stale within a run -- a
 # list added or a card filed seconds ago is absent from it -- so a name or a
 # number that does not resolve re-reads the board once before refusing.
-_boards: dict[str, config.Block] = {}
+@dataclass
+class _Board:
+    """One board as `_board_payload` read it, every name resolved against it."""
+
+    board: str
+    lists: dict[str, list[Block]]
+    labels: dict[str, list[Block]]
+    members: dict[str, Block]
+    cards: list[Block]
+    by_number: dict[int, Block]
+
+
+_boards: dict[str, _Board] = {}
+
+# What a host call carries as a parameter: text, or a number such as a limit.
+Param = Union[str, int]
 
 
 def bind(configuration: config.Config | None) -> None:
@@ -259,7 +280,7 @@ def bind(configuration: config.Config | None) -> None:
     _bound = configuration
 
 
-def _configuration():
+def _configuration() -> config.Config:
     if _bound is None:
         raise ConfigError(
             "tracker.adapters.trello",
@@ -334,10 +355,10 @@ def _credentials() -> dict[str, str]:
             "the other authenticates nothing -- and § 14 states that the project "
             "names them in `environment.inherits` rather than carrying a value."
         )
-    return {"key": key, "token": token}
+    return {"key": key or "", "token": token or ""}
 
 
-def _shown(method: str, path: str, params: dict) -> str:
+def _shown(method: str, path: str, params: dict[str, object]) -> str:
     """One call, as a person could re-run it, with the credential named not shown.
 
     ⛔ The whole reason this exists. Every failure below quotes the call, and the
@@ -355,7 +376,7 @@ def _shown(method: str, path: str, params: dict) -> str:
     return f"{method} {BASE}{path}" + (f"?{query}" if query else "")
 
 
-def _urlopen_request(method: str, path: str, params: dict) -> tuple[int, str]:
+def _urlopen_request(method: str, path: str, params: dict[str, object]) -> tuple[int, str]:
     """One HTTP call, answering with its status rather than raising on one.
 
     ⛔ The status is **in the answer**, which is why this module needs one seam
@@ -370,8 +391,14 @@ def _urlopen_request(method: str, path: str, params: dict) -> tuple[int, str]:
     """
     query = urllib.parse.urlencode(params, doseq=True)
     request = urllib.request.Request(f"{BASE}{path}?{query}", method=method)
+    opener: object = getattr(urllib.request, "urlopen")
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
+        answered: object = None
+        if callable(opener):
+            answered = opener(request, timeout=TIMEOUT)
+        if not isinstance(answered, http.client.HTTPResponse):
+            raise TypeError(f"`{BASE}` answered {type(answered).__name__}, not an HTTP response")
+        with answered as answer:
             return answer.status, answer.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as error:
         # The host answered, and its answer is the status. The body is read
@@ -392,14 +419,18 @@ def _urlopen_request(method: str, path: str, params: dict) -> tuple[int, str]:
 TRANSPORT: Callable[[str, str, dict[str, object]], tuple[int, str]] = _urlopen_request
 
 
-def _call(method: str, path: str, *, parse: bool = True, **params):
+def _call(method: str, path: str, *, parse: bool = True, **params: Param) -> Value:
     """One host call whose answer is a body, with every other outcome a failure.
 
     ⛔ `port.HostUnavailable` rather than a class of this module's: the port
     turns it into a `failed` outcome, and a role must be able to tell a broken
     call from a missing capability without knowing which tracker answered.
     """
-    params = dict(params)
+    return _request(method, path, params, parse=parse)
+
+
+def _request(method: str, path: str, asked: dict[str, Param], *, parse: bool = True) -> Value:
+    params: dict[str, object] = dict(asked)
     params.update(_credentials())
     shown = _shown(method, path, params)
     status, body = TRANSPORT(method, path, params)
@@ -437,13 +468,42 @@ def _call(method: str, path: str, *, parse: bool = True, **params):
     if not body.strip():
         raise HostUnavailable(f"`{shown}` answered with nothing where a body was expected")
     try:
-        return json.loads(body)
+        loaded: object = json.loads(body)
     except ValueError as error:
         raise HostUnavailable(
             f"`{shown}` answered something that is not JSON ({error}), so the "
             "answer could not be read at all -- which is not the same as its "
             "being empty."
         ) from None
+    return config.as_value(loaded)
+
+
+def _block(answer: Value) -> Block:
+    """One object out of an answer, where the host answered one."""
+    if not isinstance(answer, dict):
+        raise TypeError(f"expected an object, the host answered {type(answer).__name__}")
+    return answer
+
+
+def _blocks(answer: Value) -> list[Block]:
+    """The objects of a collection answer, where the host answered a list of them.
+
+    An empty answer of another shape reads as no objects, which is what iterating
+    it would have read.
+    """
+    if not isinstance(answer, list):
+        if isinstance(answer, (dict, str)) and not answer:
+            return []
+        raise TypeError(f"expected a list, the host answered {type(answer).__name__}")
+    found: list[Block] = []
+    for node in answer:
+        found.append(_block(node))
+    return found
+
+
+def _text(value: Value) -> str:
+    """A value the host handed back, as it reads inside a request path."""
+    return value if isinstance(value, str) else str(value)
 
 
 # ⛔ There is deliberately **no probe function here**, and the absence is the
@@ -458,7 +518,7 @@ def _call(method: str, path: str, *, parse: bool = True, **params):
 # --- the board, resolved by name in one place -------------------------------
 
 
-def _by_name(nodes: list) -> dict[str, list[dict]]:
+def _by_name(nodes: list[Block]) -> dict[str, list[Block]]:
     """`name -> every node carrying it`, as a list because a name is not unique.
 
     ⛔ A list per name and never one node. This tracker holds neither uniqueness
@@ -466,7 +526,7 @@ def _by_name(nodes: list) -> dict[str, list[dict]]:
     labels with no name at all -- so a mapping that kept one node per name would
     resolve an ambiguous name by whichever came last in the answer.
     """
-    found: dict[str, list[dict]] = {}
+    found: dict[str, list[Block]] = {}
     for node in nodes:
         name = node.get("name")
         if name is None:
@@ -475,7 +535,7 @@ def _by_name(nodes: list) -> dict[str, list[dict]]:
     return found
 
 
-def _board_payload(board: str) -> dict:
+def _board_payload(board: str) -> _Board:
     """Everything a name is resolved against, read in four calls.
 
     ⛔ The lists, the labels, the members and the cards, and every id in the
@@ -488,17 +548,19 @@ def _board_payload(board: str) -> dict:
     slot carrying two meanings and only the filter half is documented. The index
     is also the only way to reach an **archived** card by number.
     """
-    lists = _call("GET", f"/boards/{board}/lists", filter="all", fields="id,name,closed,pos")
-    labels = _call(
+    lists_answer = _call(
+        "GET", f"/boards/{board}/lists", filter="all", fields="id,name,closed,pos"
+    )
+    labels_answer = _call(
         "GET", f"/boards/{board}/labels", fields="id,name,color", limit=COLLECTION_CEILING
     )
-    members = _call("GET", f"/boards/{board}/members", fields="id,username,fullName")
+    members_answer = _call("GET", f"/boards/{board}/members", fields="id,username,fullName")
     # ⛔ Every field a search entry reports, and **not** the description: that is
     # one body per card for every card on the board, read to match on titles.
     # What makes the omission safe rather than silent is that the answer carries
     # no `body` key at all (`_shaped`), so an unread description cannot be read
     # as a card without one.
-    cards = _call(
+    cards_answer = _call(
         "GET",
         f"/boards/{board}/cards/all",
         fields="id,idShort,name,closed,idList,idLabels,idMembers,url,shortUrl,due,dueComplete",
@@ -509,7 +571,8 @@ def _board_payload(board: str) -> dict:
     # short for exactly the list whose short answer reads as *this card is
     # assigned to nobody by that name*.
     for what, nodes in (
-        ("lists", lists), ("labels", labels), ("members", members), ("cards", cards)
+        ("lists", lists_answer), ("labels", labels_answer), ("members", members_answer),
+        ("cards", cards_answer),
     ):
         if isinstance(nodes, list) and len(nodes) >= COLLECTION_CEILING:
             raise HostUnavailable(
@@ -519,24 +582,28 @@ def _board_payload(board: str) -> dict:
                 "cannot be told from one the host cut -- it is refused rather than "
                 "returned short, a board that genuinely holds that many included."
             )
-    return {
-        "board": board,
-        "lists": _by_name(lists),
-        "labels": _by_name(labels),
-        "members": {str(member.get("id")): member for member in members},
-        "cards": cards,
-        "by_number": {
-            int(card["idShort"]): card
-            for card in cards
-            # ⚠️ A bool is an `int`, so the test says so: `true` there would key
-            # this map at 1 and answer a lookup for card 1 with another card.
-            if isinstance(card.get("idShort"), int)
-            and not isinstance(card.get("idShort"), bool)
-        },
-    }
+    lists = _blocks(lists_answer)
+    labels = _blocks(labels_answer)
+    members = _blocks(members_answer)
+    cards = _blocks(cards_answer)
+    by_number: dict[int, Block] = {}
+    for card in cards:
+        short = card.get("idShort")
+        # ⚠️ A bool is an `int`, so the test says so: `true` there would key
+        # this map at 1 and answer a lookup for card 1 with another card.
+        if isinstance(short, int) and not isinstance(short, bool):
+            by_number[short] = card
+    return _Board(
+        board=board,
+        lists=_by_name(lists),
+        labels=_by_name(labels),
+        members={str(member.get("id")): member for member in members},
+        cards=cards,
+        by_number=by_number,
+    )
 
 
-def _board(*, again: bool = False) -> dict:
+def _board(*, again: bool = False) -> _Board:
     """The configured board, resolved once per address.
 
     `again=True` re-reads it, which is the one answer to a name or a number that
@@ -550,7 +617,7 @@ def _board(*, again: bool = False) -> dict:
     return _boards[board]
 
 
-def _one(nodes: list[dict], name: str, *, what: str, key: str, board: dict) -> dict:
+def _one(nodes: list[Block], name: str, *, what: str, key: str, board: _Board) -> Block:
     """The single node a name resolves to, or a refusal naming the key.
 
     Three refusals, and ⛔ **the middle one is the reason this exists**: a name
@@ -558,10 +625,10 @@ def _one(nodes: list[dict], name: str, *, what: str, key: str, board: dict) -> d
     whichever column the host happened to list second.
     """
     if not nodes:
-        known = ", ".join(sorted(board[what])) or "none"
+        known = ", ".join(sorted(board.lists if what == "lists" else board.labels)) or "none"
         raise ConfigError(
             key,
-            f"names the {what[:-1]} `{name}`, which board `{board['board']}` does "
+            f"names the {what[:-1]} `{name}`, which board `{board.board}` does "
             f"not have. Its {what} are: {known}. A {what[:-1]} is addressed by "
             "name here and the id is read from the board, so this is a name the "
             "board does not answer to rather than an id gone stale.",
@@ -569,7 +636,7 @@ def _one(nodes: list[dict], name: str, *, what: str, key: str, board: dict) -> d
     if len(nodes) > 1:
         raise ConfigError(
             key,
-            f"names the {what[:-1]} `{name}`, which board `{board['board']}` has "
+            f"names the {what[:-1]} `{name}`, which board `{board.board}` has "
             f"{len(nodes)} of. This tracker holds no uniqueness for the name, so "
             "there is no reading of which one was meant -- rename one on the "
             "board, or name one that is unambiguous.",
@@ -577,23 +644,23 @@ def _one(nodes: list[dict], name: str, *, what: str, key: str, board: dict) -> d
     return nodes[0]
 
 
-def _list_named(name: str, *, key: str = "statuses", again: bool = False) -> dict:
+def _list_named(name: str, *, key: str = "statuses", again: bool = False) -> Block:
     """One of the board's lists, by name, re-reading the board before refusing."""
     board = _board(again=again)
-    if str(name) not in board["lists"] and not again:
+    if str(name) not in board.lists and not again:
         return _list_named(name, key=key, again=True)
-    return _one(board["lists"].get(str(name), []), str(name), what="lists", key=key, board=board)
+    return _one(board.lists.get(str(name), []), str(name), what="lists", key=key, board=board)
 
 
-def _label_named(name: str, *, key: str, again: bool = False) -> dict:
+def _label_named(name: str, *, key: str, again: bool = False) -> Block:
     """One of the board's labels, by name, re-reading the board before refusing."""
     board = _board(again=again)
-    if str(name) not in board["labels"] and not again:
+    if str(name) not in board.labels and not again:
         return _label_named(name, key=key, again=True)
-    return _one(board["labels"].get(str(name), []), str(name), what="labels", key=key, board=board)
+    return _one(board.labels.get(str(name), []), str(name), what="labels", key=key, board=board)
 
 
-def _a_card_number(number) -> int:
+def _a_card_number(number: object) -> int:
     """The card number a value names, or a refusal naming the operation.
 
     ⛔ **In the shape the three sibling kinds use, and here because this one had
@@ -620,7 +687,7 @@ def _a_card_number(number) -> int:
     return wanted
 
 
-def _card_for(number: int, *, again: bool = False) -> dict:
+def _card_for(number: int, *, again: bool = False) -> Block:
     """The card a number names on the configured board.
 
     ⛔ Resolved through the board's own index and never by handing the number to
@@ -631,12 +698,12 @@ def _card_for(number: int, *, again: bool = False) -> dict:
     """
     wanted = _a_card_number(number)
     board = _board(again=again)
-    if wanted in board["by_number"]:
-        return board["by_number"][wanted]
+    if wanted in board.by_number:
+        return board.by_number[wanted]
     if not again:
         return _card_for(number, again=True)
     raise HostUnavailable(
-        f"board `{board['board']}` holds no card numbered {wanted}. A number here "
+        f"board `{board.board}` holds no card numbered {wanted}. A number here "
         "is relative to its board, so the same number names a different card "
         "elsewhere and this is the board `tracker.board` states rather than a "
         "number that exists nowhere."
@@ -648,7 +715,7 @@ def _card_for(number: int, *, again: bool = False) -> dict:
 
 def policy_classes() -> list[str]:
     """What the bound configuration bars from reaching a card, in its own words."""
-    stated = _configuration().get("tracker.policy.forbid_on_item") or []
+    stated = config.as_list(_configuration().get("tracker.policy.forbid_on_item") or [])
     return [str(name) for name in stated]
 
 
@@ -671,7 +738,7 @@ def _hold_to_policy(where: str, **texts: str) -> None:
     if not classes:
         return
     prefixes = _branch_prefixes()
-    findings = []
+    findings: list[str] = []
     for name, text in texts.items():
         if not text:
             continue
@@ -691,37 +758,40 @@ def _hold_to_policy(where: str, **texts: str) -> None:
 # --- reading ----------------------------------------------------------------
 
 
-def _list_of(card: dict, board: dict) -> dict | None:
-    for nodes in board["lists"].values():
+def _list_of(card: Block, board: _Board) -> Block | None:
+    for nodes in board.lists.values():
         for node in nodes:
             if node.get("id") == card.get("idList"):
                 return node
     return None
 
 
-def _labels_of(card: dict, board: dict) -> list[dict]:
-    by_id = {
-        node["id"]: node for nodes in board["labels"].values() for node in nodes
-    }
-    found = []
-    for label in card.get("idLabels") or []:
-        node = by_id.get(label)
+def _labels_of(card: Block, board: _Board) -> list[Value]:
+    by_id: dict[str, Block] = {}
+    for nodes in board.labels.values():
+        for node in nodes:
+            identifier = node["id"]
+            if isinstance(identifier, str):
+                by_id[identifier] = node
+    found: list[Value] = []
+    for label in config.as_list(card.get("idLabels") or []):
+        resolved = by_id.get(label) if isinstance(label, str) else None
         # ⚠️ A label the board's own list does not carry is kept with its id and
         # named unresolved rather than dropped. A label read as absent and a
         # label read as a shape nothing resolved are two different facts, and the
         # second silently became the first while this was a plain lookup.
         found.append(
-            {"id": label, "name": node.get("name"), "color": node.get("color")}
-            if node
+            {"id": label, "name": resolved.get("name"), "color": resolved.get("color")}
+            if resolved
             else {"id": label, "name": None, "unresolved": True}
         )
     return found
 
 
-def _members_of(card: dict, board: dict) -> list[dict]:
-    found = []
-    for member in card.get("idMembers") or []:
-        node = board["members"].get(member)
+def _members_of(card: Block, board: _Board) -> list[Value]:
+    found: list[Value] = []
+    for member in config.as_list(card.get("idMembers") or []):
+        node = board.members.get(member) if isinstance(member, str) else None
         found.append(
             {"id": member, "username": node.get("username"), "name": node.get("fullName")}
             if node
@@ -730,7 +800,7 @@ def _members_of(card: dict, board: dict) -> list[dict]:
     return found
 
 
-def _shaped(card: dict, board: dict, *, checklists: list | None = None) -> dict:
+def _shaped(card: Block, board: _Board, *, checklists: list[Block] | None = None) -> Block:
     """One card, in the shape a role carries onward.
 
     ⚠️ `status` is the **list**, which is § 4.2's vocabulary here, and `state` is
@@ -749,7 +819,7 @@ def _shaped(card: dict, board: dict, *, checklists: list | None = None) -> dict:
     neither.
     """
     in_list = _list_of(card, board)
-    shaped = {
+    shaped: Block = {
         "number": card.get("idShort"),
         "id": card.get("id"),
         "title": card.get("name"),
@@ -765,11 +835,12 @@ def _shaped(card: dict, board: dict, *, checklists: list | None = None) -> dict:
     if "desc" in card:
         shaped["body"] = card["desc"]
     if checklists is not None:
-        shaped["checklists"] = checklists
+        held: list[Value] = list(checklists)
+        shaped["checklists"] = held
     return shaped
 
 
-def read_item(number: object) -> config.Block:
+def read_item(number: object) -> Block:
     """The item's own facts, and its checklists in a call of its own.
 
     ⚠️ **Two calls, and the second one is deliberate.** This tracker will nest a
@@ -787,15 +858,15 @@ def read_item(number: object) -> config.Block:
     # lookup alone, a shape naming no card was refused only after a whole board
     # had been fetched for it -- and the refusal is about the argument, so it is
     # answerable before any call and the suite holds that it is.
-    _a_card_number(number)
+    wanted = _a_card_number(number)
     board = _board()
-    index = _card_for(number)
-    card = _call(
+    index = _card_for(wanted)
+    card = _block(_call(
         "GET",
         f"/cards/{index['id']}",
         fields="id,idShort,name,desc,closed,idList,idLabels,idMembers,url,shortUrl,due,dueComplete",
-    )
-    return _shaped(card, board, checklists=_checklists(index["id"]))
+    ))
+    return _shaped(card, board, checklists=_checklists(_text(index["id"])))
 
 
 def item_number(item: object) -> int:
@@ -831,13 +902,14 @@ def item_number(item: object) -> int:
             "makes no call, so there is nothing to resolve another shape "
             "against, and a board counts its cards from one.",
         )
-    short = item.get("idShort")
+    card: dict[str, object] = item
+    short = card.get("idShort")
     if isinstance(short, int) and not isinstance(short, bool) and short > 0:
         return short
     if isinstance(short, str) and short.isdecimal() and int(short) > 0:
         return int(short)
     for key in ("url", "shortUrl"):
-        found = CARD_NUMBER_IN_URL.search(str(item.get(key) or ""))
+        found = CARD_NUMBER_IN_URL.search(str(card.get(key) or ""))
         if found and int(found.group("number")) > 0:
             return int(found.group("number"))
     raise ConfigError(
@@ -848,7 +920,7 @@ def item_number(item: object) -> int:
     )
 
 
-def _checklists(card_id: str) -> list[dict]:
+def _checklists(card_id: str) -> list[Block]:
     """A card's checklists and their items, in the shape a role reads them."""
     answer = _call(
         "GET",
@@ -861,20 +933,24 @@ def _checklists(card_id: str) -> list[dict]:
         {
             "id": checklist.get("id"),
             "name": checklist.get("name"),
-            "items": [
-                {
-                    "id": item.get("id"),
-                    "name": item.get("name"),
-                    "checked": item.get("state") == "complete",
-                }
-                for item in checklist.get("checkItems") or []
-            ],
+            "items": _check_items(checklist),
         }
-        for checklist in answer
+        for checklist in _blocks(answer)
     ]
 
 
-def checklist_read(number: int) -> config.Block:
+def _check_items(checklist: Block) -> list[Value]:
+    return [
+        {
+            "id": item.get("id"),
+            "name": item.get("name"),
+            "checked": item.get("state") == "complete",
+        }
+        for item in _blocks(checklist.get("checkItems") or [])
+    ]
+
+
+def checklist_read(number: int) -> Block:
     """The item's check items, and which of them are ticked.
 
     Present here, and ⛔ **this is the first implementation where it is**: both
@@ -889,7 +965,8 @@ def checklist_read(number: int) -> config.Block:
     first draft, which carried both.
     """
     card = _card_for(number)
-    return {"number": item_number(card), "checklists": _checklists(card["id"])}
+    held: list[Value] = list(_checklists(_text(card["id"])))
+    return {"number": item_number(card), "checklists": held}
 
 
 # --- searching the board -----------------------------------------------------
@@ -909,10 +986,10 @@ SEARCHED_BEFORE = ("title",)
 
 
 def matches(
-    entry: config.Block,
+    entry: Block,
     words: list[str],
     labels: list[str],
-    fields: config.Block,
+    fields: Block,
     texts: list[str] | tuple[str, ...] = ("title",),
 ) -> bool:
     """Whether one card answers the query.
@@ -926,9 +1003,9 @@ def matches(
     ⛔ **A term matches in any of the texts searched** (§ 3) -- the title, and the
     description where the search asked for it.
     """
-    if not coverage.term_in(words, [entry.get(text) or "" for text in texts]):
+    if not coverage.term_in(words, [config.as_text(entry.get(text)) for text in texts]):
         return False
-    carried = {label.get("name") for label in entry.get("labels") or []}
+    carried = {label.get("name") for label in _blocks(entry.get("labels") or [])}
     if any(label not in carried for label in labels):
         return False
     for name, value in (fields or {}).items():
@@ -941,9 +1018,9 @@ def search_items(
     terms: str | None = None,
     *,
     labels: list[str] | None = None,
-    fields: config.Block | None = None,
+    fields: Block | None = None,
     limit: int = 100,
-) -> config.Block:
+) -> Block:
     """The cards a query matches, across every state the board holds.
 
     **Terms, or a field's value with no terms at all, or both** -- which on this
@@ -992,9 +1069,9 @@ def search_items(
     searched, missed = coverage.coverage(
         _configuration(), reachable=SEARCHABLE, default=SEARCHED_BEFORE, terms=bool(words)
     )
-    descriptions = _descriptions(board["board"]) if words and "body" in searched else {}
-    entries = []
-    for card in board["cards"]:
+    descriptions = _descriptions(board.board) if words and "body" in searched else {}
+    entries: list[Block] = []
+    for card in board.cards:
         entry = _shaped(card, board)
         if str(card.get("id")) in descriptions:
             entry["body"] = descriptions[str(card.get("id"))]
@@ -1003,19 +1080,21 @@ def search_items(
         entry for entry in entries
         if matches(entry, words, list(labels or []), fields or {}, searched)
     ]
+    asked: list[Value] = list(labels or [])
+    items: list[Value] = list(matched[:limit])
     return coverage.reported({
         "terms": terms or "",
-        "labels": list(labels or []),
+        "labels": asked,
         "fields": dict(fields or {}),
         "matched_on": "the searched texts, the labels, the list and whether the card is archived",
         "scanned": len(entries),
         "limit": limit,
         "at_limit": len(matched) > limit,
-        "items": matched[:limit],
+        "items": items,
     }, searched, missed)
 
 
-def _descriptions(board: str) -> dict:
+def _descriptions(board: str) -> dict[str, Value]:
     """Every card's description, by card id, in one read of the board's index.
 
     ⛔ Held to the collection ceiling as the index read is: an answer filling it
@@ -1029,13 +1108,13 @@ def _descriptions(board: str) -> dict:
             f"which is the {COLLECTION_CEILING} a collection answers at most, so an "
             "answer that fills it cannot be told from one the host cut."
         )
-    return {str(card.get("id")): card.get("desc") or "" for card in cards or []}
+    return {str(card.get("id")): card.get("desc") or "" for card in _blocks(cards or [])}
 
 
 # --- writing -----------------------------------------------------------------
 
 
-def _initial_list() -> dict:
+def _initial_list() -> Block:
     """The list a filing puts a card in, from the role § 4.2 maps to `initial`.
 
     ⛔ **Resolved rather than chosen, and required here alone.** A card cannot
@@ -1047,7 +1126,7 @@ def _initial_list() -> dict:
     """
     statuses = [
         status
-        for status in (_configuration().get("statuses") or [])
+        for status in config.as_blocks(_configuration().get("statuses") or [])
         if status.get("role") == "initial"
     ]
     if not statuses:
@@ -1068,7 +1147,7 @@ def _initial_list() -> dict:
     return _list_named(str(statuses[0].get("name")))
 
 
-def create_item(title: str, body: str, labels: list[str] | None = None) -> config.Block:
+def create_item(title: str, body: str, labels: list[str] | None = None) -> Block:
     """A new card, from the body the filing role wrote.
 
     ⚠️ **The labels go on at creation, and that is the reference's answer rather
@@ -1083,16 +1162,16 @@ def create_item(title: str, body: str, labels: list[str] | None = None) -> confi
     _hold_to_policy("create_item", title=title, body=body)
     in_list = _initial_list()
     label_ids = [
-        _label_named(name, key="tracker.operations.create_item")["id"]
+        _text(_label_named(name, key="tracker.operations.create_item")["id"])
         for name in labels or []
     ]
-    params = {"idList": in_list["id"], "name": title, "desc": body or ""}
+    params: dict[str, Param] = {"idList": _text(in_list["id"]), "name": title, "desc": body or ""}
     if label_ids:
         params["idLabels"] = ",".join(label_ids)
-    created = _call("POST", "/cards", **params)
+    created = _block(_request("POST", "/cards", params))
     number = item_number(created)
     item = read_item(number)
-    carried = {label.get("name") for label in item["labels"]}
+    carried = {label.get("name") for label in _blocks(item["labels"])}
     if set(labels or []) - carried:
         missing = ", ".join(sorted(set(labels or []) - carried))
         raise HostUnavailable(
@@ -1104,7 +1183,7 @@ def create_item(title: str, body: str, labels: list[str] | None = None) -> confi
     return item
 
 
-def set_state(number: int, *, status: str) -> config.Block:
+def set_state(number: int, *, status: str) -> Block:
     """Move the card to a list, by name.
 
     ⚠️ `status` is the **status word the port resolved from the role it was asked
@@ -1127,11 +1206,11 @@ def set_state(number: int, *, status: str) -> config.Block:
         # missing a field the written one has. ⚠️ Idempotence is about not
         # spending a **write**; a read costs nothing a role has to know.
         return read_item(number)
-    _call("PUT", f"/cards/{card['id']}", idList=in_list["id"])
+    _call("PUT", f"/cards/{card['id']}", idList=_text(in_list["id"]))
     return read_item(number)
 
 
-def set_field(number: int, field: str, value: object) -> config.Block:
+def set_field(number: int, field: str, value: object) -> Block:
     """A value written onto the card, where a facet states the field.
 
     The operation § 4.3's estimate and § 4.5's date reach this tracker through.
@@ -1184,11 +1263,11 @@ def set_field(number: int, field: str, value: object) -> config.Block:
         shaped = str(value)
         _hold_to_policy("set_field", **{field: shaped})
     card = _card_for(number)
-    _call("PUT", f"/cards/{card['id']}", **{field: shaped})
+    _request("PUT", f"/cards/{card['id']}", {field: shaped})
     return read_item(number)
 
 
-def comment(number: int, body: str) -> config.Block:
+def comment(number: int, body: str) -> Block:
     """A note on the item -- a gate result being the measured case.
 
     ⚠️ **Present, against the survey's own row for this tracker.** That row
@@ -1204,7 +1283,7 @@ def comment(number: int, body: str) -> config.Block:
     return {"number": item_number(card), "url": card.get("url"), "commented": True}
 
 
-def read_comments(number: int) -> config.Block:
+def read_comments(number: int) -> Block:
     """The item's comments, every page of them, each with its writer and time.
 
     This tracker holds a comment as an action on the card and answers actions
@@ -1220,13 +1299,13 @@ def read_comments(number: int) -> config.Block:
     """
     card = _card_for(number)
     path = f"/cards/{card['id']}/actions"
-    newest_first: list[dict] = []
+    newest_first: list[Block] = []
     seen: set[str] = set()
-    cursor: dict = {}
+    cursor: dict[str, Param] = {}
     while True:
         page = _comments.listed(
-            _call("GET", path, filter="commentCard,copyCommentCard",
-                  limit=COLLECTION_CEILING, **cursor),
+            _request("GET", path, {"filter": "commentCard,copyCommentCard",
+                                   "limit": COLLECTION_CEILING, **cursor}),
             path,
         )
         if not page:
@@ -1241,12 +1320,11 @@ def read_comments(number: int) -> config.Block:
                 )
             seen.add(identifier)
         newest_first += page
-        cursor = {"before": page[-1]["id"]}
-    found = []
+        cursor = {"before": _text(page[-1]["id"])}
+    found: list[Value] = []
     for entry in reversed(newest_first):
-        data = entry.get("data") if isinstance(entry.get("data"), dict) else {}
-        writer = entry.get("memberCreator")
-        writer = writer if isinstance(writer, dict) else {}
+        data = config.as_block(entry.get("data"))
+        writer = config.as_block(entry.get("memberCreator"))
         found.append(_comments.comment(
             path,
             identifier=entry["id"],
@@ -1259,7 +1337,7 @@ def read_comments(number: int) -> config.Block:
     return {"number": item_number(card), "comments": found}
 
 
-def set_labels(number: int, labels: list[str]) -> config.Block:
+def set_labels(number: int, labels: list[str]) -> Block:
     """Every label set in one call, so there is no partial set to report.
 
     ⛔ **Set, not add.** The whole array is written, so a card labelled `b` asked
@@ -1287,11 +1365,11 @@ def set_labels(number: int, labels: list[str]) -> config.Block:
     spelling of this operation's argument that keeps such a label.
     """
     wanted = {
-        name: _label_named(name, key="tracker.operations.set_labels")["id"]
+        name: _text(_label_named(name, key="tracker.operations.set_labels")["id"])
         for name in labels
     }
     card = _card_for(number)
-    if set(card.get("idLabels") or []) == set(wanted.values()):
+    if set(config.as_texts(card.get("idLabels") or [])) == set(wanted.values()):
         # ⛔ The same answer the written path gives, read back rather than
         # shaped from the index. An operation that answered two different
         # shapes depending on whether it wrote would make a role's handling
@@ -1303,22 +1381,23 @@ def set_labels(number: int, labels: list[str]) -> config.Block:
     if wanted:
         _call("PUT", f"/cards/{card['id']}", idLabels=",".join(sorted(wanted.values())))
         return read_item(number)
-    removed = []
-    for label in card.get("idLabels") or []:
+    removed: list[Value] = []
+    for label in config.as_list(card.get("idLabels") or []):
         _call("DELETE", f"/cards/{card['id']}/idLabels/{label}", parse=False)
         removed.append(label)
     item = read_item(number)
-    if item["labels"]:
+    still = config.as_list(item["labels"])
+    if still:
         raise HostUnavailable(
             f"card {item_number(card)} was asked for no labels, {len(removed)} "
-            f"removal(s) were made and it still carries {len(item['labels'])}. The "
+            f"removal(s) were made and it still carries {len(still)}. The "
             "set is partial and is reported rather than retried, because a retry "
             "cannot tell a removal that failed from one that raced."
         )
     return item
 
 
-def assign(number: int, who: str = "@me") -> config.Block:
+def assign(number: int, who: str = "@me") -> Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
@@ -1344,9 +1423,9 @@ def assign(number: int, who: str = "@me") -> config.Block:
             "read a different endpoint -- and whatever came back would be "
             "assigned to the card as though it had been asked for.",
         )
-    member = _call("GET", f"/members/{handle}", fields="id,username")
+    member = _block(_call("GET", f"/members/{handle}", fields="id,username"))
     card = _card_for(number)
-    if member.get("id") in (card.get("idMembers") or []):
+    if member.get("id") in config.as_list(card.get("idMembers") or []):
         # ⛔ The same answer the written path gives, read back rather than
         # shaped from the index. An operation that answered two different
         # shapes depending on whether it wrote would make a role's handling
@@ -1355,11 +1434,11 @@ def assign(number: int, who: str = "@me") -> config.Block:
         # missing a field the written one has. ⚠️ Idempotence is about not
         # spending a **write**; a read costs nothing a role has to know.
         return read_item(number)
-    _call("POST", f"/cards/{card['id']}/idMembers", value=member["id"])
+    _call("POST", f"/cards/{card['id']}/idMembers", value=_text(member["id"]))
     return read_item(number)
 
 
-def _named(checklists: list[dict]) -> str:
+def _named(checklists: list[Block]) -> str:
     """The checklists a card carries, by name, for a refusal that lists them.
 
     ⚠️ An unnamed checklist is shown as the empty string rather than skipped: a
@@ -1369,7 +1448,7 @@ def _named(checklists: list[dict]) -> str:
     return ", ".join(repr(one["name"] or "") for one in checklists) or "none"
 
 
-def _checklist_for(card_id: str, named: str | None, *, create: bool) -> dict:
+def _checklist_for(card_id: str, named: str | None, *, create: bool) -> Block:
     """The checklist a check item belongs to, by name or by there being one.
 
     ⛔ Never guessed by position. A card with several checklists and no name
@@ -1395,7 +1474,7 @@ def _checklist_for(card_id: str, named: str | None, *, create: bool) -> dict:
                 f"Its checklists are: {_named(checklists)}.",
             )
         _hold_to_policy("checklist_write", checklist=named)
-        created = _call("POST", "/checklists", idCard=card_id, name=named)
+        created = _block(_call("POST", "/checklists", idCard=card_id, name=named))
         return {"id": created["id"], "name": created.get("name"), "items": []}
     if len(checklists) == 1:
         return checklists[0]
@@ -1414,11 +1493,13 @@ def _checklist_for(card_id: str, named: str | None, *, create: bool) -> dict:
     )
 
 
-def _item_named(checklists: list[dict], name: str, within: str | None) -> tuple[dict, dict] | None:
+def _item_named(
+    checklists: list[Block], name: str, within: str | None
+) -> tuple[Block, Block] | None:
     for checklist in checklists:
         if within is not None and checklist["name"] != within:
             continue
-        for item in checklist["items"]:
+        for item in _blocks(checklist["items"]):
             if item["name"] == name:
                 return checklist, item
     return None
@@ -1426,7 +1507,7 @@ def _item_named(checklists: list[dict], name: str, within: str | None) -> tuple[
 
 def checklist_write(
     number: int, item: str, *, checked: bool | None = None, checklist: str | None = None
-) -> config.Block:
+) -> Block:
     """A check item added, or ticked.
 
     Both halves of § 3's row, decided by whether the card already carries an item
@@ -1437,7 +1518,7 @@ def checklist_write(
     """
     _hold_to_policy("checklist_write", item=item)
     card = _card_for(number)
-    found = _item_named(_checklists(card["id"]), item, checklist)
+    found = _item_named(_checklists(_text(card["id"])), item, checklist)
     if found:
         holding, existing = found
         if checked is None or existing["checked"] == bool(checked):
@@ -1463,11 +1544,11 @@ def checklist_write(
             "checklist": holding["name"],
             "written": True,
         }
-    holding = _checklist_for(card["id"], checklist, create=True)
-    params = {"name": item}
+    holding = _checklist_for(_text(card["id"]), checklist, create=True)
+    params: dict[str, Param] = {"name": item}
     if checked is not None:
         params["checked"] = "true" if checked else "false"
-    created = _call("POST", f"/checklists/{holding['id']}/checkItems", **params)
+    created = _block(_request("POST", f"/checklists/{holding['id']}/checkItems", params))
     return {
         "number": item_number(card),
         "item": {
@@ -1480,7 +1561,7 @@ def checklist_write(
     }
 
 
-def checklist_item_delete(number: int, item: str, *, checklist: str | None = None) -> config.Block:
+def checklist_item_delete(number: int, item: str, *, checklist: str | None = None) -> Block:
     """A check item removed.
 
     ⚠️ **The one operation here the reference and the survey disagree about.**
@@ -1493,7 +1574,7 @@ def checklist_item_delete(number: int, item: str, *, checklist: str | None = Non
     does not comes back as a failure naming the call.
     """
     card = _card_for(number)
-    found = _item_named(_checklists(card["id"]), item, checklist)
+    found = _item_named(_checklists(_text(card["id"])), item, checklist)
     if not found:
         raise ConfigError(
             "tracker.operations.checklist_item_delete",
@@ -1515,7 +1596,7 @@ def checklist_item_delete(number: int, item: str, *, checklist: str | None = Non
     }
 
 
-def read_vocabulary() -> config.Block:
+def read_vocabulary() -> Block:
     """What this board states its own words are, before a configuration exists.
 
     ⛔ **A state here is a list**, which is what `lists: { resolve: by_name }`
@@ -1533,7 +1614,7 @@ def read_vocabulary() -> config.Block:
     tracker's own shape: a card has no type object at all, so § 4.1's carrier
     here is a label convention or nothing, which is a real answer.
     """
-    reading: dict[str, dict] = {}
+    reading: Block = {}
     try:
         board = _board()
     except (ConfigError, HostUnavailable) as error:
@@ -1554,20 +1635,20 @@ def read_vocabulary() -> config.Block:
         }
         return reading
 
-    live = [
-        name for name, nodes in board["lists"].items()
+    live: list[Value] = [
+        name for name, nodes in board.lists.items()
         if any(not node.get("closed") for node in nodes)
     ]
-    archived = len(board["lists"]) - len(live)
+    archived = len(board.lists) - len(live)
     reading["statuses"] = {
         "answer": port.VOCABULARY_READ if live else port.VOCABULARY_NONE,
         "values": live,
         "because":
-            f"{len(live)} list(s) on board `{board['board']}`, in their own "
+            f"{len(live)} list(s) on board `{board.board}`, in their own "
             "position order, each being a state a card can be moved into"
             + (f"; {archived} archived list(s) are left out" if archived else "")
             if live else
-            f"board `{board['board']}` has no open list, so there is no state to "
+            f"board `{board.board}` has no open list, so there is no state to "
             "move a card into -- read as stated rather than as a failure",
     }
     # ⛔ The **empty** name as well as the missing one, which is the shape this
@@ -1575,7 +1656,7 @@ def read_vocabulary() -> config.Block:
     # `name: ""` rather than with no name at all, so the index above keeps them
     # under an empty key. Measured as a defect in this operation's first draft --
     # the suite beside it offered `""` as one of this board's labels.
-    labels = [name for name in board["labels"] if str(name).strip()]
+    labels: list[Value] = [name for name in board.labels if str(name).strip()]
     reading["labels"] = {
         "answer": port.VOCABULARY_READ if labels else port.VOCABULARY_NONE,
         "values": labels,
@@ -1680,7 +1761,19 @@ def self_test() -> int:
     """
     from adapters import _trello_suite as suite
 
-    return suite.self_test()
+    run: object = getattr(suite, "self_test")
+    result: object = None
+    if callable(run):
+        result = run()
+    if not isinstance(result, int):
+        raise TypeError(f"the suite's self_test answered {result!r}, not an exit status")
+    return result
+
+
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    self_test: bool
 
 
 def main(argv: list[str]) -> int:
@@ -1692,7 +1785,7 @@ def main(argv: list[str]) -> int:
         action="store_true",
         help="hold this implementation to the shapes it was written against",
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if not args.self_test:
         parser.print_help()
         return 0

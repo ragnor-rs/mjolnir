@@ -22,9 +22,10 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 import port  # noqa: E402
+from config import Block, Value  # noqa: E402
 
 
-def listed(answered, path: str) -> list[dict]:
+def listed(answered: Value, path: str) -> list[Block]:
     """The entries of one answer, or a failed read where it is not a list of them."""
     if not isinstance(answered, list):
         raise port.HostUnavailable(
@@ -39,14 +40,17 @@ def listed(answered, path: str) -> list[dict]:
                 f"{type(entry).__name__} and not a comment, so the comments went "
                 "unread. That is not an item with none."
             )
-    return answered
+    return [entry for entry in answered if isinstance(entry, dict)]
 
 
-def _word(value) -> str | None:
+def _word(value: Value) -> str | None:
     return value if isinstance(value, str) and value.strip() else None
 
 
-def comment(path: str, *, identifier, author, created, edited, url, body) -> dict:
+def comment(
+    path: str, *, identifier: Value, author: Value, created: Value, edited: Value,
+    url: Value, body: Value,
+) -> Block:
     """One comment: who wrote it, when, whether it changed since, and what it says.
 
     `author` is `None` where the tracker states no writer -- a removed account --
