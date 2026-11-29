@@ -3,40 +3,14 @@
 # module that now passes, and on an entry naming no tracked file, so a module that comes off it
 # stays held. What the gate holds is stated in docs/single-source-of-truth.md.
 
-plugins/mjolnir/scripts/approach.py
-plugins/mjolnir/scripts/batch.py
-plugins/mjolnir/scripts/billing.py
 plugins/mjolnir/scripts/boundary.py
-plugins/mjolnir/scripts/built.py
-plugins/mjolnir/scripts/check_body_sections.py
-plugins/mjolnir/scripts/check_e2e_register.py
-plugins/mjolnir/scripts/check_host_checks.py
 plugins/mjolnir/scripts/check_reply_defers_nothing.py
-plugins/mjolnir/scripts/claim.py
-plugins/mjolnir/scripts/close_out.py
-plugins/mjolnir/scripts/configure.py
 plugins/mjolnir/scripts/context.py
-plugins/mjolnir/scripts/day_log.py
-plugins/mjolnir/scripts/documents.py
 plugins/mjolnir/scripts/enforce.py
-plugins/mjolnir/scripts/executed.py
-plugins/mjolnir/scripts/file_window.py
-plugins/mjolnir/scripts/host_checks.py
-plugins/mjolnir/scripts/hours_breakdown.py
 plugins/mjolnir/scripts/install.py
-plugins/mjolnir/scripts/item_sections.py
 plugins/mjolnir/scripts/live.py
 plugins/mjolnir/scripts/load_the_rules.py
 plugins/mjolnir/scripts/load.py
 plugins/mjolnir/scripts/prune.py
-plugins/mjolnir/scripts/save.py
-plugins/mjolnir/scripts/spec_corpus.py
 plugins/mjolnir/scripts/spend.py
 plugins/mjolnir/scripts/strip_attribution.py
-plugins/mjolnir/scripts/title_form.py
-plugins/mjolnir/skills/adoption/scripts/adoption.py
-tools/check_no_audit_trail.py
-tools/check_no_project_names.py
-tools/check_nothing_deferred.py
-tools/check_prose_width.py
-tools/check_single_source.py

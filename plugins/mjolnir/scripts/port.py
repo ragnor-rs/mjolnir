@@ -90,7 +90,7 @@ import os
 import re
 import subprocess
 import sys
-from typing import Callable, Protocol, Sequence
+from typing import Callable, Mapping, Protocol, Sequence
 
 import config
 from config import ConfigError
@@ -1954,8 +1954,8 @@ class Port:
         )
 
     def short_of(
-        self, role: str, items: list[object], excludes: config.Block | None = None
-    ) -> dict[str, object]:
+        self, role: str, items: list[config.Value], excludes: config.Block | None = None
+    ) -> config.Block:
         """Which of `items` have not reached a role, in § 4.2's own order (§ 33).
 
         ⛔ **Here because the mapping is here.** § 4.2 puts role-to-word in the
@@ -1987,6 +1987,11 @@ class Port:
         ⚠️ **No verdict about the target.** What may be invoked is § 33's and the
         role's; what this answers is which items are where.
         """
+        return config.as_block(config.as_value(self._short_of(role, list(items), excludes)))
+
+    def _short_of(
+        self, role: str, items: list[object], excludes: config.Block | None
+    ) -> dict[str, object]:
         self._stated(WROTE_A_STATUS)
         typing = config.as_block(
             config.as_block(self.config.get("work_item") or {}).get("type") or {}
@@ -2587,7 +2592,7 @@ def _keywords(*_args: object, **kwargs: object) -> list[str]:
     return sorted(kwargs)
 
 
-def _records_at(answer: dict[str, object], key: str) -> list[dict[str, object]]:
+def _records_at(answer: Mapping[str, object], key: str) -> list[dict[str, object]]:
     """The mappings an answer lists under `key`; any other shape is a TypeError."""
     return [_record(one) for one in _listed(answer[key])]
 
@@ -5492,7 +5497,7 @@ def main(argv: list[str]) -> int:
                 else None
             )
             bar = (
-                answering.short_of(short_of, held, excludes)
+                answering.short_of(short_of, [config.as_value(one) for one in held], excludes)
                 if short_of
                 else None
             )

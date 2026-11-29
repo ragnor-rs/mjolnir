@@ -42,19 +42,67 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import functools
 import os
 import re
 import subprocess
 import sys
 import unicodedata
+from datetime import date
+from typing import Callable, Iterable, Mapping, Optional, TypedDict, Union
 from urllib.parse import unquote
+
+# What a facet is made of, whether read through the configuration reader or
+# rendered into this copy as a literal. ⛔ Stated here rather than imported from
+# `config.py`, whose `Value` and `Block` these are, because this half imports
+# nothing of the toolkit's (see `vendored_main`); the narrowing helpers below
+# are that module's `as_block`, `as_list`, `as_text`, `as_texts` and
+# `as_blocks` for the same reason.
+Value = Union[None, bool, int, float, str, date, "list[Value]", "dict[str, Value]"]
+Block = dict[str, Value]
+
+
+def _block(value: Value) -> Block:
+    return value if isinstance(value, dict) else {}
+
+
+def _items(value: Value) -> list[Value]:
+    return value if isinstance(value, list) else []
+
+
+def _text(value: Value) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _texts(value: Value) -> list[str]:
+    return [item for item in _items(value) if isinstance(item, str)]
+
+
+def _blocks(value: Value) -> list[Block]:
+    return [item for item in _items(value) if isinstance(item, dict)]
+
+
+def _group(match: re.Match[str], group: int | str = 0) -> str:
+    """The text a group of `match` caught, empty where it took no part."""
+    caught: str | None = match.group(group)
+    return caught or ""
+
+
+def _findall(pattern: re.Pattern[str], text: str) -> list[str]:
+    """Every match of a pattern with at most one group, as the text it caught."""
+    caught: list[str] = pattern.findall(text)
+    return caught
+
+
+def _blank(found: re.Match[str]) -> str:
+    """What a match shows, blanked character for character so lines keep their numbers."""
+    return re.sub(r"[^\n]", " ", _group(found, 0))
 
 # The facet this copy holds a tree to, and where that tree's documents are read
 # from relative to the repository this copy sits in. ⛔ `None` in the toolkit's
 # own copy and rendered by the install step, which is what lets a host run this
 # file in a checkout holding neither the toolkit nor the configuration -- and
 # what keeps one project's graph out of every other project's gate.
+STATED: Block | None
 STATED = None
 
 FACET = "documents"
@@ -111,7 +159,7 @@ def flat(text: str) -> str:
     return " ".join(text.split())
 
 
-def glob_regex(glob: str) -> re.Pattern:
+def glob_regex(glob: str) -> re.Pattern[str]:
     """A governed-set glob, where `*` stops at a separator and `**` crosses one.
 
     ⛔ **Deliberately not the end-to-end register's semantics** -- § 15's
@@ -124,7 +172,8 @@ def glob_regex(glob: str) -> re.Pattern:
     silently govern every markdown file in its tree, the skills and the vendored
     ones among them.
     """
-    out, index = [], 0
+    out: list[str] = []
+    index = 0
     while index < len(glob):
         char = glob[index]
         if glob.startswith("**/", index):
@@ -145,28 +194,30 @@ def glob_regex(glob: str) -> re.Pattern:
     return re.compile("^" + "".join(out) + "$")
 
 
-def governed(path: str, globs) -> bool:
+def governed(path: str, globs: Iterable[str]) -> bool:
     return any(glob_regex(glob).match(path) for glob in globs)
 
 
-def fences(text: str) -> tuple:
+def fences(text: str) -> tuple[frozenset[int], tuple[int, str] | None]:
     """The line numbers inside a fenced block, and whether one was left open.
 
     Returned as the pair, because an unclosed fence is one of the checks and the
     scan that finds it is the scan every other check needs anyway.
     """
-    inside, open_at, lines = set(), None, text.splitlines()
+    inside: set[int] = set()
+    open_at: tuple[int, str] | None = None
+    lines = text.splitlines()
     for number, line in enumerate(lines, 1):
         found = FENCE.match(line)
         if found and open_at is None:
-            open_at = (number, found.group("delim"))
+            open_at = (number, _group(found, "delim"))
             continue
         if found and open_at is not None:
             # ⛔ A closing delimiter is at least as long as the opening one and
             # of the same character, which is the format's own rule: a ``` line
             # inside a ~~~ block is content, and treating it as a close would
             # make every nested example read as prose.
-            delim = found.group("delim")
+            delim = _group(found, "delim")
             if delim[0] == open_at[1][0] and len(delim) >= len(open_at[1]):
                 open_at = None
                 continue
@@ -211,7 +262,7 @@ def mentioned(text: str, path: str, named_as: str | None = None) -> bool:
     ) is not None
 
 
-def names(text: str, here: str, documents) -> set:
+def names(text: str, here: str, documents: Mapping[str, str | None]) -> set[str]:
     """Every governed document this text names, by link target or by its spelling.
 
     ⛔ Both forms, because either alone is half the edge: a project writes most
@@ -221,8 +272,8 @@ def names(text: str, here: str, documents) -> set:
     ⚠️ `documents` maps each document to its `named_as`, or to `None` where the
     row states none and the path is the spelling.
     """
-    found = set()
-    for target in LINK.findall(text):
+    found: set[str] = set()
+    for target in _findall(LINK, text):
         path = target.split("#", 1)[0]
         if not path or ABSOLUTE.match(path):
             continue
@@ -236,7 +287,7 @@ def names(text: str, here: str, documents) -> set:
     return found
 
 
-def links(text: str) -> list:
+def links(text: str) -> list[tuple[int, str]]:
     """Every link destination a renderer would follow, as (line number, destination).
 
     ⛔ **What a document shows is not what it links**: a destination inside a
@@ -245,17 +296,17 @@ def links(text: str) -> list:
     blanked character for character, so every line keeps its number.
     """
     inside, _open = fences(text)
-    blanked = SHOWN.sub(lambda found: re.sub(r"[^\n]", " ", found.group(0)), text)
-    out = []
+    blanked = SHOWN.sub(_blank, text)
+    out: list[tuple[int, str]] = []
     for number, line in enumerate(blanked.splitlines(), 1):
         if number in inside:
             continue
         for found in INLINE_LINK.finditer(line):
-            out.append((number, found.group("angled") or found.group("bare") or ""))
+            out.append((number, _group(found, "angled") or _group(found, "bare")))
         definition = DEFINITION.match(line)
         if definition:
             out.append(
-                (number, definition.group("angled") or definition.group("bare") or "")
+                (number, _group(definition, "angled") or _group(definition, "bare"))
             )
     return out
 
@@ -274,8 +325,10 @@ def slug(heading: str) -> str:
     return text.replace(" ", "-")
 
 
-@functools.lru_cache(maxsize=None)
-def anchors(text: str) -> frozenset:
+_ANCHORS: dict[str, frozenset[str]] = {}
+
+
+def anchors(text: str) -> frozenset[str]:
     """Every fragment a document answers: its headings, and the anchors it writes.
 
     ⚠️ A repeated heading carries the host's `-1`, `-2` suffix, so a link to the
@@ -286,17 +339,27 @@ def anchors(text: str) -> frozenset:
 
     ⛔ Cached, because one target is asked about once per link into it: uncached,
     this repository's own run spent 24 seconds slugging one surface again for
-    each of its two thousand fragments.
+    each of its two thousand fragments. The cache is a plain mapping rather than
+    `functools.lru_cache`, whose decorator the strict-typing gate cannot type.
     """
+    cached = _ANCHORS.get(text)
+    if cached is None:
+        cached = _ANCHORS[text] = _anchors_of(text)
+    return cached
+
+
+def _anchors_of(text: str) -> frozenset[str]:
+    """`anchors`, uncached."""
     inside, _open = fences(text)
     lines = text.splitlines()
-    front = set()
+    front: set[int] = set()
     if lines and lines[0].strip() == "---":
         for number, line in enumerate(lines[1:], 2):
             if line.strip() == "---":
                 front.update(range(1, number + 1))
                 break
-    found, seen = set(), {}
+    found: set[str] = set()
+    seen: dict[str, int] = {}
 
     def add(title: str) -> None:
         base = slug(title)
@@ -309,7 +372,7 @@ def anchors(text: str) -> frozenset:
             continue
         heading = HEADING.match(line)
         if heading:
-            add(heading.group(2))
+            add(_group(heading, 2))
             continue
         above = lines[number - 2] if number > 1 else ""
         if UNDERLINE.match(line) and above.strip() and number - 1 not in inside \
@@ -317,9 +380,27 @@ def anchors(text: str) -> frozenset:
                 and not UNDERLINE.match(above) \
                 and not above.lstrip().startswith(("|", ">", "- ", "* ", "+ ")):
             add(above)
-    blanked = SHOWN.sub(lambda shown: re.sub(r"[^\n]", " ", shown.group(0)), text)
-    found.update(anchor.lower() for anchor in EXPLICIT_ANCHOR.findall(blanked))
+    blanked = SHOWN.sub(_blank, text)
+    found.update(anchor.lower() for anchor in _findall(EXPLICIT_ANCHOR, blanked))
     return frozenset(found)
+
+
+class _Row(TypedDict):
+    may_name: list[str] | None
+    derived_from: list[str]
+
+
+class Row(_Row, total=False):
+    """One document's row of the graph, as the checks read it."""
+
+    named_as: str | None
+
+
+class Diagrams(TypedDict):
+    """The `box_diagrams` block, as the checks read it."""
+
+    held: bool
+    exempt: list[Block]
 
 
 class Subject:
@@ -329,37 +410,39 @@ class Subject:
     a self-test leaves no file behind in the checkout it ran in.
     """
 
-    def __init__(self, root, facet, tracked, text):
+    def __init__(self, root: str, facet: Block, tracked: Iterable[str],
+                 text: Mapping[str, str | Exception]) -> None:
         self.root = root
-        self.files = list(facet.get("files") or ())
-        self.entry_points = list(facet.get("entry_points") or ())
-        self.rows = {
-            row["document"]: {
+        self.files = _texts(facet.get("files"))
+        self.entry_points = _texts(facet.get("entry_points"))
+        self.rows: dict[str, Row] = {
+            _text(row["document"]): {
                 # ⛔ `None` is kept as `None`: it is a third state, the edge
                 # this project does not enforce for that document, and a reader
                 # that coerced it to `[]` would turn the strictest rule in the
                 # facet on for a project that declared no graph at all.
                 "may_name": (
                     None if row.get("may_name") is None
-                    else list(row.get("may_name") or ())
+                    else _texts(row.get("may_name"))
                 ),
-                "derived_from": list(row.get("derived_from") or ()),
-                "named_as": row.get("named_as"),
+                "derived_from": _texts(row.get("derived_from")),
+                "named_as": _named_as(row.get("named_as")),
             }
-            for row in facet.get("graph") or ()
+            for row in _blocks(facet.get("graph"))
         }
-        self.forbidden = [dict(entry) for entry in facet.get("forbidden") or ()]
-        self.quoted = [dict(entry) for entry in facet.get("quoted") or ()]
+        self.forbidden = [dict(entry) for entry in _blocks(facet.get("forbidden"))]
+        self.quoted = [dict(entry) for entry in _blocks(facet.get("quoted"))]
         # ⛔ Absent is `[]`: omitting the key exempts nothing, which is the
         # strict direction and the only one a default may take here (§ 38).
-        self.exempt = list(facet.get("exempt_targets") or ())
+        self.exempt = _texts(facet.get("exempt_targets"))
         # ⛔ `None` where the project states no block, kept apart from a block
         # reading `held: false` only so a run can say which; both hold nothing.
-        self.box_diagrams = (
+        diagrams = _block(facet.get("box_diagrams"))
+        self.box_diagrams: Diagrams | None = (
             None if facet.get("box_diagrams") is None
             else {
-                "held": bool(facet["box_diagrams"].get("held")),
-                "exempt": [dict(e) for e in facet["box_diagrams"].get("exempt") or ()],
+                "held": bool(diagrams.get("held")),
+                "exempt": [dict(e) for e in _blocks(diagrams.get("exempt"))],
             }
         )
         self.tracked = sorted(tracked)
@@ -370,7 +453,7 @@ class Subject:
         return bool(self.box_diagrams and self.box_diagrams["held"])
 
     @property
-    def set_now(self) -> list:
+    def set_now(self) -> list[str]:
         """The tracked files the globs govern, which is the set every check is over."""
         return [path for path in self.tracked if governed(path, self.files)]
 
@@ -378,15 +461,15 @@ class Subject:
         return any(glob_regex(glob).match(path) for glob in self.entry_points)
 
     @property
-    def spellings(self) -> dict:
+    def spellings(self) -> dict[str, str | None]:
         """Each document in the graph or the governed set, to how prose names it."""
-        found = {path: None for path in self.set_now}
+        found: dict[str, str | None] = {path: None for path in self.set_now}
         for path, row in self.rows.items():
             found[path] = row.get("named_as")
         return found
 
     @property
-    def enforced(self) -> list:
+    def enforced(self) -> list[str]:
         """The governed documents whose row states an enforced edge.
 
         ⛔ The three graph checks are over these and no others. Where there are
@@ -400,7 +483,7 @@ class Subject:
         ]
 
     @property
-    def unenforced(self) -> list:
+    def unenforced(self) -> list[str]:
         """The governed documents whose row states `may_name: null`.
 
         ⛔ **A document with no row at all is not one of these**, and the two were
@@ -416,7 +499,7 @@ class Subject:
         ]
 
     @property
-    def indexed(self) -> set:
+    def indexed(self) -> set[str]:
         """Every path a link may resolve to: each tracked file and each directory above one.
 
         ⛔ **The index and not the disk**, for the reason the governed set is read
@@ -429,10 +512,10 @@ class Subject:
                 found.add("/".join(parts[:depth]))
         return found
 
-    def read(self, path: str):
+    def read(self, path: str) -> str | Exception:
         return self.text.get(path, FileNotFoundError("not in the index"))
 
-    def read_target(self, path: str):
+    def read_target(self, path: str) -> str | Exception:
         """A link target's text: the governed set's copy, or the file itself.
 
         A markdown target the globs do not govern is still a target whose
@@ -451,7 +534,7 @@ class Subject:
         clone = Subject.__new__(Subject)
         clone.root, clone.files = self.root, list(self.files)
         clone.entry_points = list(self.entry_points)
-        clone.rows = {doc: dict(row) for doc, row in self.rows.items()}
+        clone.rows = {doc: row.copy() for doc, row in self.rows.items()}
         clone.forbidden = [dict(entry) for entry in self.forbidden]
         clone.quoted = [dict(entry) for entry in self.quoted]
         clone.exempt = list(self.exempt)
@@ -466,14 +549,19 @@ class Subject:
         return clone
 
 
-def read_subject(root: str, facet: dict) -> Subject:
+def _named_as(value: Value) -> str | None:
+    """A row's own spelling, `None` where it states none and the path is the spelling."""
+    return value if isinstance(value, str) else None
+
+
+def read_subject(root: str, facet: Block) -> Subject:
     """The subject read off one tree: the index, and each governed file's text."""
     out = subprocess.run(
         ["git", "-C", root, "ls-files"], capture_output=True, text=True,
     )
     tracked = sorted(path for path in out.stdout.split("\n") if path)
-    files = list(facet.get("files") or ())
-    text = {}
+    files = _texts(facet.get("files"))
+    text: dict[str, str | Exception] = {}
     for path in tracked:
         if not governed(path, files):
             continue
@@ -491,7 +579,7 @@ def read_subject(root: str, facet: dict) -> Subject:
 # --- the checks -------------------------------------------------------------
 
 
-def check_every_governed_document_has_a_row(subject: Subject) -> list:
+def check_every_governed_document_has_a_row(subject: Subject) -> list[str]:
     """The governed set against the graph, both ways, and the files behind it.
 
     ⛔ A tracked document the globs govern and no row declares is the one that
@@ -506,7 +594,7 @@ def check_every_governed_document_has_a_row(subject: Subject) -> list:
             f"The globs are {subject.files}; the index was read with `git ls-files`, "
             "so a document is governed only once it is indexed."
         ]
-    problems = []
+    problems: list[str] = []
     for path in subject.set_now:
         if path not in subject.rows:
             problems.append(
@@ -531,7 +619,7 @@ def check_every_governed_document_has_a_row(subject: Subject) -> list:
     return problems
 
 
-def check_a_document_names_only_what_its_row_allows(subject: Subject) -> list:
+def check_a_document_names_only_what_its_row_allows(subject: Subject) -> list[str]:
     """The enforced edge, in the direction a filename appearing is the defect.
 
     ⛔ An empty row may name nothing at all, and that is where the teeth are: a
@@ -542,13 +630,13 @@ def check_a_document_names_only_what_its_row_allows(subject: Subject) -> list:
     # graph is a legitimate configuration -- one of the two this facet was read
     # out of is exactly that -- and a permanent red is not a check. `warnings`
     # below says so on every run.
-    problems = []
+    problems: list[str] = []
     documents = subject.spellings
     for path in subject.enforced:
         text = subject.read(path)
         if isinstance(text, Exception):
             continue
-        allowed = set(subject.rows[path]["may_name"])
+        allowed = set(subject.rows[path]["may_name"] or ())
         for named in sorted(names(text, path, documents) - allowed):
             problems.append(
                 f"{path}: names {named!r}, which its `may_name` row does not allow"
@@ -562,21 +650,21 @@ def check_a_document_names_only_what_its_row_allows(subject: Subject) -> list:
     return problems
 
 
-def check_a_row_names_only_edges_the_text_carries(subject: Subject) -> list:
+def check_a_row_names_only_edges_the_text_carries(subject: Subject) -> list[str]:
     """The enforced edge, in the direction nothing else reports.
 
     ⛔ Held because one direction is half a check: without this, a row stating an
     edge the text has dropped stays green for ever, and the graph goes on being
     read as the document's own contents.
     """
-    problems = []
+    problems: list[str] = []
     documents = subject.spellings
     for path in subject.enforced:
         text = subject.read(path)
         if isinstance(text, Exception):
             continue
         carried = names(text, path, documents)
-        for named in subject.rows[path]["may_name"]:
+        for named in subject.rows[path]["may_name"] or ():
             if named not in carried:
                 problems.append(
                     f"{path}: its `may_name` row states {named!r} and the text does not "
@@ -586,7 +674,7 @@ def check_a_row_names_only_edges_the_text_carries(subject: Subject) -> list:
     return problems
 
 
-def check_every_document_is_reachable(subject: Subject) -> list:
+def check_every_document_is_reachable(subject: Subject) -> list[str]:
     """Reachability from an entry point, which no per-file check can see.
 
     ⛔ Entry points are a **list** rather than one root, because a document
@@ -598,18 +686,20 @@ def check_every_document_is_reachable(subject: Subject) -> list:
         # every governed document would be reported unreachable -- one state
         # reported as many findings. The disclosure is `warnings`'s.
         return []
-    reached, frontier = set(), []
+    reached: set[str] = set()
+    frontier: list[str] = []
     for path in subject.set_now:
         if subject.is_entry(path):
             reached.add(path)
             frontier.append(path)
     while frontier:
         path = frontier.pop()
-        for named in subject.rows.get(path, {}).get("may_name") or ():
+        row = subject.rows.get(path)
+        for named in (row["may_name"] if row else None) or ():
             if named not in reached:
                 reached.add(named)
                 frontier.append(named)
-    problems = []
+    problems: list[str] = []
     if not reached and subject.set_now:
         problems.append(
             f"no governed document matches an entry point. The entry points are "
@@ -627,7 +717,8 @@ def check_every_document_is_reachable(subject: Subject) -> list:
     return problems
 
 
-def held_by(entry: dict, governed_now: list) -> tuple:
+def held_by(entry: Block,
+            governed_now: list[str]) -> tuple[list[str], list[tuple[str, str, str]]]:
     """The governed documents one forbidding entry holds, and its globs that match nothing.
 
     ⛔ An entry stating neither `covers` nor `exempt` holds every governed
@@ -636,20 +727,20 @@ def held_by(entry: dict, governed_now: list) -> tuple:
     so an exempt glob outside `covers` is reported rather than read as an
     exemption that did its job.
     """
-    stale = []
+    stale: list[tuple[str, str, str]] = []
     covers = entry.get("covers")
     if covers is None:
         candidates = list(governed_now)
     else:
         candidates = []
-        for at, glob in enumerate(covers):
+        for at, glob in enumerate(_texts(covers)):
             matched = [path for path in governed_now if glob_regex(glob).match(path)]
             if not matched:
                 stale.append((f"covers[{at}]", glob, "no governed document"))
             candidates.extend(path for path in matched if path not in candidates)
     held = list(candidates)
-    for at, item in enumerate(entry.get("exempt") or ()):
-        glob = item.get("glob") or ""
+    for at, item in enumerate(_blocks(entry.get("exempt"))):
+        glob = _text(item.get("glob"))
         matched = [path for path in candidates if glob_regex(glob).match(path)]
         if not matched:
             stale.append((f"exempt[{at}].glob", glob, "no document this entry holds"))
@@ -658,12 +749,12 @@ def held_by(entry: dict, governed_now: list) -> tuple:
     # exemptions take out all it covers -- the same scope holding nothing,
     # reached through globs each of which is live.
     if candidates and not held:
-        globs = ", ".join(str(item.get("glob")) for item in entry.get("exempt") or ())
+        globs = ", ".join(str(item.get("glob")) for item in _blocks(entry.get("exempt")))
         stale.append(("exempt", globs, "every document this entry would hold"))
     return sorted(held), stale
 
 
-def check_every_link_resolves(subject: Subject) -> list:
+def check_every_link_resolves(subject: Subject) -> list[str]:
     """Every relative link in a governed document reaching something the index holds.
 
     ⛔ Computed: the target is resolved against the index and the fragment
@@ -674,7 +765,7 @@ def check_every_link_resolves(subject: Subject) -> list:
     range, which the host answers and no heading carries, and one on a file that
     is not markdown, which has no headings to hold it to.
     """
-    problems = []
+    problems: list[str] = []
     present = subject.indexed
     for path in subject.set_now:
         text = subject.read(path)
@@ -726,11 +817,11 @@ def check_every_link_resolves(subject: Subject) -> list:
     return problems
 
 
-def check_no_forbidden_name_appears(subject: Subject) -> list:
+def check_no_forbidden_name_appears(subject: Subject) -> list[str]:
     """The forbidding kind, over the governed set, each entry as the project wrote it."""
-    problems = []
+    problems: list[str] = []
     for index, entry in enumerate(subject.forbidden):
-        pattern = entry.get("pattern") or ""
+        pattern = _text(entry.get("pattern"))
         try:
             compiled = re.compile(pattern)
         except re.error as exc:
@@ -807,9 +898,10 @@ def cells(line: str) -> int:
     return found
 
 
-def _tables(text: str, inside) -> list:
+def _tables(text: str, inside: frozenset[int]) -> list[list[tuple[int, str]]]:
     """Every run of consecutive pipe lines outside a fence, each as [(number, line)]."""
-    runs, current = [], []
+    runs: list[list[tuple[int, str]]] = []
+    current: list[tuple[int, str]] = []
     for number, line in enumerate(text.splitlines(), 1):
         if number in inside:
             continue
@@ -824,14 +916,14 @@ def _tables(text: str, inside) -> list:
     return runs
 
 
-def check_a_table_keeps_its_shape(subject: Subject) -> list:
+def check_a_table_keeps_its_shape(subject: Subject) -> list[str]:
     """Every row of a table carrying the same number of cells.
 
     ⛔ Computed, and the kind is the point: a row short of a cell renders with
     every value after the gap under the wrong column, which no forbidding check
     could express -- there is nothing to ban.
     """
-    problems = []
+    problems: list[str] = []
     for path in subject.set_now:
         text = subject.read(path)
         if isinstance(text, Exception):
@@ -855,7 +947,7 @@ def check_a_table_keeps_its_shape(subject: Subject) -> list:
     return problems
 
 
-def check_a_table_row_keeps_its_table(subject: Subject) -> list:
+def check_a_table_row_keeps_its_table(subject: Subject) -> list[str]:
     """A line of pipes that is a paragraph, which is the measured hole.
 
     ⚠️ Measured on this repository: a ruling appended after the blank line that
@@ -867,7 +959,7 @@ def check_a_table_row_keeps_its_table(subject: Subject) -> list:
     a table, so there is no name and no pattern to forbid: this is the kind a
     forbidding check cannot express.
     """
-    problems = []
+    problems: list[str] = []
     for path in subject.set_now:
         text = subject.read(path)
         if isinstance(text, Exception):
@@ -885,9 +977,9 @@ def check_a_table_row_keeps_its_table(subject: Subject) -> list:
     return problems
 
 
-def check_no_document_leaves_a_fence_open(subject: Subject) -> list:
+def check_no_document_leaves_a_fence_open(subject: Subject) -> list[str]:
     """An unclosed fence, which stops every check after it seeing prose at all."""
-    problems = []
+    problems: list[str] = []
     for path in subject.set_now:
         text = subject.read(path)
         if isinstance(text, Exception):
@@ -903,17 +995,17 @@ def check_no_document_leaves_a_fence_open(subject: Subject) -> list:
     return problems
 
 
-def check_a_quoted_sentence_is_still_in_its_document(subject: Subject) -> list:
+def check_a_quoted_sentence_is_still_in_its_document(subject: Subject) -> list[str]:
     """The kind that does not work, performed as the project configured it.
 
     ⛔ Its warning is emitted on every run whatever this returns, by
     `warnings` below: what a project is owed here is the disclosure, not a
     refusal to run the check it asked for.
     """
-    problems = []
+    problems: list[str] = []
     for index, entry in enumerate(subject.quoted):
-        document, sentence = entry.get("document"), entry.get("sentence") or ""
-        text = subject.read(document)
+        document, sentence = entry.get("document"), _text(entry.get("sentence"))
+        text = subject.read(_text(document))
         if isinstance(text, Exception):
             problems.append(
                 f"documents.quoted[{index}]: {document!r} could not be read ({text}), so "
@@ -953,7 +1045,7 @@ OPPOSITE = {"up": "down", "down": "up", "left": "right", "right": "left"}
 STEP = {"up": (-1, 0), "down": (1, 0), "left": (0, -1), "right": (0, 1)}
 
 
-def arms(char: str) -> frozenset:
+def arms(char: str) -> frozenset[str]:
     """The directions a character reaches, empty for anything that is not a line.
 
     ⚠️ An arrowhead is outside the block and carries no arm, so it reads as text:
@@ -962,7 +1054,7 @@ def arms(char: str) -> frozenset:
     """
     if not "\u2500" <= char <= "\u257f":
         return frozenset()
-    found = set()
+    found: set[str] = set()
     for word in unicodedata.name(char, "").split():
         found |= ARM_WORDS.get(word, set())
     return frozenset(found)
@@ -997,13 +1089,14 @@ def width(char: str) -> int:
     return 1
 
 
-def grid(line: str) -> dict:
+def grid(line: str) -> dict[int, str]:
     """Each display column of a line, to the character drawn there.
 
     The second column of a wide character maps to `""`, which carries no arm: a
     junction whose arm lands on half of a wide character meets nothing.
     """
-    cells, column = {}, 0
+    cells: dict[int, str] = {}
+    column = 0
     for char in line:
         if char == "\t":
             column += 8 - column % 8
@@ -1018,7 +1111,7 @@ def grid(line: str) -> dict:
     return cells
 
 
-def diagram_blocks(text: str) -> list:
+def diagram_blocks(text: str) -> list[list[tuple[int, str]]]:
     """Every fenced block carrying a box-drawing character, as [(number, line)].
 
     ⛔ **Fenced, and carrying one at all**: a block drawn in ASCII is not read,
@@ -1032,7 +1125,8 @@ def diagram_blocks(text: str) -> list:
     """
     inside, _open = fences(text)
     lines = text.splitlines()
-    blocks, current = [], []
+    blocks: list[list[tuple[int, str]]] = []
+    current: list[tuple[int, str]] = []
     for number in sorted(inside):
         if current and number != current[-1][0] + 1:
             blocks.append(current)
@@ -1046,10 +1140,12 @@ def diagram_blocks(text: str) -> list:
     ]
 
 
-def misalignments(block: list) -> list:
+def misalignments(
+    block: list[tuple[int, str]],
+) -> list[tuple[int, int, str, str, str | None]]:
     """Each junction arm in one block that meets no opposite arm, as (line, column, arm, met)."""
     rows = [grid(line) for _n, line in block]
-    found = []
+    found: list[tuple[int, int, str, str, str | None]] = []
     for index, cells in enumerate(rows):
         for column, char in sorted(cells.items()):
             if not char or not is_junction(char):
@@ -1064,7 +1160,7 @@ def misalignments(block: list) -> list:
     return found
 
 
-def meets_nothing(met, arm: str) -> bool:
+def meets_nothing(met: str | None, arm: str) -> bool:
     """Whether what a junction's arm lands on leaves that arm drawn to nothing.
 
     ⛔ **Text is a label and not a defect.** ⚠️ The measured case is `tree`'s own
@@ -1091,26 +1187,27 @@ def meets_nothing(met, arm: str) -> bool:
     return False
 
 
-def check_a_box_diagram_keeps_its_edges(subject: Subject) -> list:
+def check_a_box_diagram_keeps_its_edges(subject: Subject) -> list[str]:
     """Every junction of a box diagram meeting what it was drawn to, where held.
 
     ⛔ Computed: the defect is an arm meeting nothing, which has no name to
     forbid. Columns are display columns, and a red names the junction's line.
     """
-    if not subject.diagrams_held:
+    diagrams = subject.box_diagrams
+    if not subject.diagrams_held or diagrams is None:
         return []
-    problems = []
-    exemptions = []
-    for index, entry in enumerate(subject.box_diagrams["exempt"]):
+    problems: list[str] = []
+    exemptions: list[tuple[int, Block, re.Pattern[str]]] = []
+    for index, entry in enumerate(diagrams["exempt"]):
         try:
-            exemptions.append((index, entry, re.compile(entry.get("block") or "")))
+            exemptions.append((index, entry, re.compile(_text(entry.get("block")))))
         except re.error as exc:
             problems.append(
                 f"documents.box_diagrams.exempt[{index}]: {entry.get('block')!r} is not "
                 f"a usable expression ({exc}), so this exemption could not be evaluated. "
                 "An exemption that does not compile is never *matches nothing*."
             )
-    used = set()
+    used: set[int] = set()
     for path in subject.set_now:
         text = subject.read(path)
         if isinstance(text, Exception):
@@ -1146,7 +1243,7 @@ def check_a_box_diagram_keeps_its_edges(subject: Subject) -> list:
     return problems
 
 
-CHECKS = [
+CHECKS: list[tuple[str, str, Callable[[Subject], list[str]]]] = [
     ("every governed document has a row", COMPUTED,
      check_every_governed_document_has_a_row),
     ("a document names only what its row allows", COMPUTED,
@@ -1166,18 +1263,18 @@ CHECKS = [
 ]
 
 
-def run(subject: Subject) -> dict:
+def run(subject: Subject) -> dict[str, list[str]]:
     return {name: check(subject) for name, _kind, check in CHECKS}
 
 
-def warnings(subject: Subject) -> list:
+def warnings(subject: Subject) -> list[str]:
     """What the quoting kind obliges, said on every run rather than at the load.
 
     ⛔ **Both failure modes, in both directions**, because the one that matters is
     invisible: a project told only that quoting is fragile hears *this may go red
     on a reword* and not *this stays green when the claim is reversed*.
     """
-    said = []
+    said: list[str] = []
     # ⛔ The rows this project declines to enforce, counted on every run. Where
     # that is all of them, the three graph checks hold nothing and this is the
     # only place that says so -- a project reading their green as its documents
@@ -1264,7 +1361,7 @@ def hold(subject: Subject) -> int:
     return 0
 
 
-def vendored_main(argv: list) -> int:
+def vendored_main(argv: list[str]) -> int:
     """The rendered copy's entry point: the facet rendered in, the checkout read.
 
     ⛔ **It reads no configuration and imports nothing of the toolkit's**, which
@@ -1288,8 +1385,8 @@ def vendored_main(argv: list) -> int:
         )
         return 2
     repository = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    root = os.path.normpath(os.path.join(repository, STATED["root"]))
-    return hold(read_subject(root, STATED["facet"]))
+    root = os.path.normpath(os.path.join(repository, _text(STATED["root"])))
+    return hold(read_subject(root, _block(STATED["facet"])))
 
 
 # ---- the vendored half ends here ------------------------------------------
@@ -1316,7 +1413,7 @@ RENDER_TAIL = 'if __name__ == "__main__":\n    sys.exit(vendored_main(sys.argv[1
 PLACEHOLDER = "STATED = None"
 
 
-def render(stated) -> str:
+def render(stated: Block) -> str:
     """This file's vendored half, with one project's facet rendered in.
 
     ⛔ The half above the sentinel and not the whole file: the suite below plants
@@ -1334,7 +1431,7 @@ def render(stated) -> str:
     return head.replace(PLACEHOLDER, rendered_stated(stated), 1) + RENDER_TAIL
 
 
-def rendered_stated(stated) -> str:
+def rendered_stated(stated: Block) -> str:
     """The `STATED` line one project's facet renders to, as a Python literal.
 
     ⛔ Read back before it is returned: a value the literal does not reproduce
@@ -1344,12 +1441,13 @@ def rendered_stated(stated) -> str:
     import ast
     import pprint
     text = "STATED = " + pprint.pformat(stated, width=88, sort_dicts=False)
-    if ast.literal_eval(text[len("STATED = "):]) != stated:
+    read_back: object = ast.literal_eval(text[len("STATED = "):])
+    if read_back != stated:
         raise ValueError("the facet does not survive as a Python literal")
     return text
 
 
-def from_config(configuration) -> dict | None:
+def from_config(configuration: reader.Config) -> Block | None:
     """What a rendered copy holds for this project, or None where it cannot be held.
 
     ⛔ `None` where the documents are read from outside the repository the copy
@@ -1365,11 +1463,11 @@ def from_config(configuration) -> dict | None:
     return {"root": relative.replace(os.sep, "/"), "facet": _plain(facet)}
 
 
-def _plain(value):
+def _plain(value: Value) -> Value:
     """The facet as the plain types a Python literal carries."""
     if isinstance(value, dict):
         return {str(key): _plain(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, list):
         return [_plain(item) for item in value]
     return value
 
@@ -1382,13 +1480,26 @@ def _plain(value):
 # command a workflow runs -- into a traceback instead of a verdict.
 
 
+def _add(subject: Subject, path: str, more: str) -> None:
+    """Append to a planted document's text, which a plant reads as text."""
+    subject.text[path] = _written(subject, path) + more
+
+
+def _written(subject: Subject, path: str) -> str:
+    """A planted document's text, raising what was planted where it is a read error."""
+    text = subject.text[path]
+    if isinstance(text, Exception):
+        raise text
+    return text
+
+
 def _a_subject() -> Subject:
     """A project whose documents are governed, held and green.
 
     Two documents and one carrier: the carrier is the entry point nothing names,
     which is the arm a single-root reading of reachability gets wrong.
     """
-    facet = {
+    facet: Block = {
         "carrier": LIST,
         "files": ["*.md", "docs/**/*.md", "carriers/*/CARRIER.md"],
         "entry_points": ["README.md", "carriers/*/CARRIER.md"],
@@ -1405,7 +1516,7 @@ def _a_subject() -> Subject:
         ],
         "quoted": [],
     }
-    text = {
+    text: dict[str, str | Exception] = {
         "README.md": (
             "# A project\n\nThe shape of it is in [the document](docs/a-document.md).\n\n"
             "| what | where |\n|---|---|\n| the shape | the document |\n"
@@ -1444,7 +1555,7 @@ def _plant_nothing_governed(subject: Subject) -> Subject:
 
 def _plant_an_edge_the_row_does_not_allow(subject: Subject) -> Subject:
     """A filename in a document whose row is empty, which is the check with teeth."""
-    subject.text["docs/a-document.md"] += "\nSee README.md for the rest.\n"
+    _add(subject, "docs/a-document.md", "\nSee README.md for the rest.\n")
     return subject
 
 
@@ -1481,70 +1592,70 @@ def _plant_no_entry_point_matching_anything(subject: Subject) -> Subject:
 
 
 def _plant_a_link_to_a_missing_file(subject: Subject) -> Subject:
-    subject.text["README.md"] += "\nThe plan is in [the plan](docs/gone.md).\n"
+    _add(subject, "README.md", "\nThe plan is in [the plan](docs/gone.md).\n")
     return subject
 
 
 def _plant_a_root_relative_link_to_a_missing_file(subject: Subject) -> Subject:
     """A leading `/` is the repository's root, not the document's directory."""
-    subject.text["docs/a-document.md"] += "\nSee [the plan](/docs/gone.md).\n"
+    _add(subject, "docs/a-document.md", "\nSee [the plan](/docs/gone.md).\n")
     return subject
 
 
 def _plant_a_titled_link_to_a_missing_file(subject: Subject) -> Subject:
-    subject.text["README.md"] += '\nSee [the plan](docs/gone.md "the plan").\n'
+    _add(subject, "README.md", '\nSee [the plan](docs/gone.md "the plan").\n')
     return subject
 
 
 def _plant_a_definition_of_a_missing_file(subject: Subject) -> Subject:
-    subject.text["README.md"] += "\nSee [the plan][plan].\n\n[plan]: docs/gone.md\n"
+    _add(subject, "README.md", "\nSee [the plan][plan].\n\n[plan]: docs/gone.md\n")
     return subject
 
 
 def _plant_a_link_out_of_the_repository(subject: Subject) -> Subject:
-    subject.text["README.md"] += "\nSee [a sibling](../a-sibling/README.md).\n"
+    _add(subject, "README.md", "\nSee [a sibling](../a-sibling/README.md).\n")
     return subject
 
 
 def _plant_a_missing_fragment(subject: Subject) -> Subject:
-    subject.text["README.md"] += (
+    _add(subject, "README.md", (
         "\nSee [a section](docs/a-document.md#a-section-that-was-renamed).\n"
-    )
+    ))
     return subject
 
 
 def _plant_a_missing_fragment_within_the_document(subject: Subject) -> Subject:
-    subject.text["README.md"] += "\nSee [below](#a-section-nowhere).\n"
+    _add(subject, "README.md", "\nSee [below](#a-section-nowhere).\n")
     return subject
 
 
 def _plant_a_second_heading_nobody_wrote(subject: Subject) -> Subject:
     """A repeat's suffix where there is no repeat: one `The document`, so no `-1`."""
-    subject.text["README.md"] += "\nSee [it](docs/a-document.md#the-document-1).\n"
+    _add(subject, "README.md", "\nSee [it](docs/a-document.md#the-document-1).\n")
     return subject
 
 
 def _plant_a_fragment_on_a_target_that_cannot_be_read(subject: Subject) -> Subject:
     """A markdown target outside the globs, indexed and unreadable here."""
     subject.tracked.append("vendor/notes.md")
-    subject.text["README.md"] += "\nSee [the notes](vendor/notes.md#a-heading).\n"
+    _add(subject, "README.md", "\nSee [the notes](vendor/notes.md#a-heading).\n")
     return subject
 
 
 def _plant_a_fragment_naming_frontmatter(subject: Subject) -> Subject:
     """A frontmatter field above its closing `---` is no setext heading."""
-    subject.text["README.md"] += (
+    _add(subject, "README.md", (
         "\nThe [role](carriers/a-role/CARRIER.md#name-a-role).\n"
-    )
+    ))
     return subject
 
 
 def _plant_a_forbidden_name(subject: Subject) -> Subject:
-    subject.text["docs/a-document.md"] += "\nThe ARetiredName module does this.\n"
+    _add(subject, "docs/a-document.md", "\nThe ARetiredName module does this.\n")
     return subject
 
 
-def _scoped(subject: Subject, **scope) -> Subject:
+def _scoped(subject: Subject, **scope: Value) -> Subject:
     """The fixture's one forbidding entry with a scope stated on it, replaced rather than mutated."""
     subject.forbidden = [dict(subject.forbidden[0], **scope)]
     return subject
@@ -1608,18 +1719,18 @@ def _plant_a_forbidden_pattern_that_cannot_compile(subject: Subject) -> Subject:
 
 
 def _plant_a_ragged_table(subject: Subject) -> Subject:
-    subject.text["README.md"] += "\n| a | b |\n|---|---|\n| one |\n"
+    _add(subject, "README.md", "\n| a | b |\n|---|---|\n| one |\n")
     return subject
 
 
 def _plant_a_row_cut_off_from_its_table(subject: Subject) -> Subject:
     """The measured case: a row appended after the blank line that ends a table."""
-    subject.text["README.md"] += "\n| a late row | with no table above it |\n"
+    _add(subject, "README.md", "\n| a late row | with no table above it |\n")
     return subject
 
 
 def _plant_an_unclosed_fence(subject: Subject) -> Subject:
-    subject.text["docs/a-document.md"] += "\n```yaml\nkey: value\n"
+    _add(subject, "docs/a-document.md", "\n```yaml\nkey: value\n")
     return subject
 
 
@@ -1641,7 +1752,7 @@ def _plant_a_quoted_sentence_reworded_away(subject: Subject) -> Subject:
     subject.quoted = [
         {"sentence": "It names nothing", "document": "docs/a-document.md"},
     ]
-    subject.text["docs/a-document.md"] = subject.text["docs/a-document.md"].replace(
+    subject.text["docs/a-document.md"] = _written(subject, "docs/a-document.md").replace(
         "It names nothing.", "It names everything."
     )
     return subject
@@ -1666,7 +1777,8 @@ def _plant_a_quoted_document_that_cannot_be_read(subject: Subject) -> Subject:
     return subject
 
 
-def _diagram(subject: Subject, body: str, held=True, exempt=None) -> Subject:
+def _diagram(subject: Subject, body: str, held: bool | None = True,
+             exempt: list[Block] | None = None) -> Subject:
     """The fixture with one fenced diagram appended and the check stated as asked.
 
     ⛔ `held=None` leaves the block unstated, which is the configuration every
@@ -1675,7 +1787,7 @@ def _diagram(subject: Subject, body: str, held=True, exempt=None) -> Subject:
     subject.box_diagrams = (
         None if held is None else {"held": held, "exempt": list(exempt or ())}
     )
-    subject.text["docs/a-document.md"] += "\n```text\n" + body + "\n```\n"
+    _add(subject, "docs/a-document.md", "\n```text\n" + body + "\n```\n")
     return subject
 
 
@@ -1746,7 +1858,7 @@ def _plant_an_exemption_naming_another_document(subject: Subject) -> Subject:
     ])
 
 
-VIOLATIONS = [
+VIOLATIONS: list[tuple[str, str, Callable[[Subject], Subject]]] = [
     ("every governed document has a row", "a governed document no row declares",
      _plant_a_governed_document_with_no_row),
     ("every governed document has a row", "a row whose document is not there",
@@ -1851,21 +1963,21 @@ def _plant_an_ungoverned_path_named(subject: Subject) -> Subject:
     exemption asserted nothing. A link target is resolved first and then tested
     against the governed set, so this plant is decided by that test.
     """
-    subject.text["docs/a-document.md"] += (
+    _add(subject, "docs/a-document.md", (
         "\nThe code is in [a module](../src/a-module.src).\n"
-    )
+    ))
     return subject
 
 
 def _plant_a_carrier_nothing_names(subject: Subject) -> Subject:
     """An entry point needs no document to name it -- the single-root arm."""
-    subject.text["carriers/a-role/CARRIER.md"] += "\nStill named by nobody.\n"
+    _add(subject, "carriers/a-role/CARRIER.md", "\nStill named by nobody.\n")
     return subject
 
 
 def _plant_a_fenced_table_of_pipes(subject: Subject) -> Subject:
     """A table shown inside a fence is an example, not this document's own block."""
-    subject.text["docs/a-document.md"] += "\n```\n| a | b |\n| one |\n```\n"
+    _add(subject, "docs/a-document.md", "\n```\n| a | b |\n| one |\n```\n")
     return subject
 
 
@@ -1876,7 +1988,7 @@ def _plant_a_tilde_fence_that_closes(subject: Subject) -> Subject:
     reason: a tilde block with inert prose in it stays green whether the
     delimiter is recognised or not.
     """
-    subject.text["docs/a-document.md"] += "\n~~~\n| a | b |\n| one |\n~~~\n"
+    _add(subject, "docs/a-document.md", "\n~~~\n| a | b |\n| one |\n~~~\n")
     return subject
 
 
@@ -1890,9 +2002,9 @@ def _plant_a_nested_fence_delimiter(subject: Subject) -> Subject:
     read as prose -- the plant stayed green under both implementations and
     certified nothing.
     """
-    subject.text["docs/a-document.md"] += (
+    _add(subject, "docs/a-document.md", (
         "\n~~~\n```\n| a | b |\n| one |\n```\n~~~\n"
-    )
+    ))
     return subject
 
 
@@ -1922,7 +2034,7 @@ def _plant_a_row_that_does_not_enforce_its_edge(subject: Subject) -> Subject:
     it on.
     """
     subject.rows["docs/a-document.md"]["may_name"] = None
-    subject.text["docs/a-document.md"] += "\nSee README.md for the rest.\n"
+    _add(subject, "docs/a-document.md", "\nSee README.md for the rest.\n")
     return subject
 
 
@@ -1945,7 +2057,7 @@ def _plant_a_table_of_one_row(subject: Subject) -> Subject:
     watching this stay green. The guard's own subject is a *lone* line of pipes,
     whose red belongs to the block check and is planted there.
     """
-    subject.text["docs/a-document.md"] += "\n| only |\n|---|\n"
+    _add(subject, "docs/a-document.md", "\n| only |\n|---|\n")
     return subject
 
 
@@ -1955,9 +2067,9 @@ def _plant_a_cell_carrying_an_escaped_pipe(subject: Subject) -> Subject:
     ⚠️ The arm this project's own decision record is in: with the raw character
     counted, that row was reported as ragged and renders correctly.
     """
-    subject.text["docs/a-document.md"] += (
+    _add(subject, "docs/a-document.md", (
         "\n| what | which |\n|---|---|\n| a value | `high \\| medium \\| low` |\n"
-    )
+    ))
     return subject
 
 
@@ -1968,7 +2080,7 @@ def _plant_a_row_with_no_closing_delimiter(subject: Subject) -> Subject:
     omits the closing pipe was reported ragged against the rows above it, and a
     renderer reads the two forms identically.
     """
-    subject.text["docs/a-document.md"] += "\n| a | b |\n|---|---|\n| one | two\n"
+    _add(subject, "docs/a-document.md", "\n| a | b |\n|---|---|\n| one | two\n")
     return subject
 
 
@@ -1979,9 +2091,9 @@ def _plant_a_quoted_sentence_the_document_wraps(subject: Subject) -> Subject:
     substring test reports a sentence that is there as gone, which reads as the
     claim having been reworded away.
     """
-    subject.text["docs/a-document.md"] += (
+    _add(subject, "docs/a-document.md", (
         "\nIt states that the claim this document\nstill makes, and nothing else.\n"
-    )
+    ))
     subject.quoted = [
         {"sentence": "the claim this document still makes",
          "document": "docs/a-document.md"},
@@ -1996,16 +2108,16 @@ def _plant_a_cell_after_a_literal_backslash(subject: Subject) -> Subject:
     anything: with a character between them, a look-back implementation and a
     consuming one agree, and the plant was measured passing under both.
     """
-    subject.text["docs/a-document.md"] += (
+    _add(subject, "docs/a-document.md", (
         "\n| what | which |\n|---|---|\n| a path C:\\\\| a second cell |\n"
-    )
+    ))
     return subject
 
 
 def _plant_a_fragment_the_target_carries(subject: Subject) -> Subject:
-    subject.text["README.md"] += (
+    _add(subject, "README.md", (
         "\nSee [the document](docs/a-document.md#the-document) and [this](#a-project).\n"
-    )
+    ))
     return subject
 
 
@@ -2014,62 +2126,62 @@ def _plant_a_heading_slugged_the_hosts_way(subject: Subject) -> Subject:
 
     ⚠️ The dash is the arm a collapsing slug gets wrong -- two hyphens, not one.
     """
-    subject.text["docs/a-document.md"] += (
+    _add(subject, "docs/a-document.md", (
         "\n## `key` — a rule\n\n## See [a module](../src/a-module.src)\n"
-    )
-    subject.text["README.md"] += (
+    ))
+    _add(subject, "README.md", (
         "\n[one](docs/a-document.md#key--a-rule) and "
         "[two](docs/a-document.md#see-a-module).\n"
-    )
+    ))
     return subject
 
 
 def _plant_a_repeated_heading_named_by_its_suffix(subject: Subject) -> Subject:
-    subject.text["docs/a-document.md"] += "\n## Twice\n\nOnce.\n\n## Twice\n\nAgain.\n"
-    subject.text["README.md"] += "\nThe [second](docs/a-document.md#twice-1).\n"
+    _add(subject, "docs/a-document.md", "\n## Twice\n\nOnce.\n\n## Twice\n\nAgain.\n")
+    _add(subject, "README.md", "\nThe [second](docs/a-document.md#twice-1).\n")
     return subject
 
 
 def _plant_an_anchor_written_by_hand(subject: Subject) -> Subject:
-    subject.text["docs/a-document.md"] += '\n<a id="a-place"></a>\n\nA place.\n'
-    subject.text["README.md"] += "\nThe [place](docs/a-document.md#a-place).\n"
+    _add(subject, "docs/a-document.md", '\n<a id="a-place"></a>\n\nA place.\n')
+    _add(subject, "README.md", "\nThe [place](docs/a-document.md#a-place).\n")
     return subject
 
 
 def _plant_a_link_to_a_directory(subject: Subject) -> Subject:
     """A directory above a tracked file, and the repository's own root."""
-    subject.text["README.md"] += (
+    _add(subject, "README.md", (
         "\nThe [role](carriers/a-role/) is loaded by name, from [the root](./).\n"
-    )
+    ))
     return subject
 
 
 def _plant_a_root_relative_link_that_resolves(subject: Subject) -> Subject:
     """From a nested document, `/` is the root and not the document's directory."""
-    subject.text["docs/a-document.md"] += "\nThe code is in [it](/src/a-module.src).\n"
+    _add(subject, "docs/a-document.md", "\nThe code is in [it](/src/a-module.src).\n")
     return subject
 
 
 def _plant_links_outside_the_repository(subject: Subject) -> Subject:
     """Two schemes and a scheme-relative address: none is fetched."""
-    subject.text["README.md"] += (
+    _add(subject, "README.md", (
         "\n[a](https://example.invalid/gone.md), [b](ftp://example.invalid/gone.md) "
         "and [c](//example.invalid/gone.md).\n"
-    )
+    ))
     return subject
 
 
 def _plant_fragments_no_heading_answers(subject: Subject) -> Subject:
     """A line range, and a fragment on a file that is not markdown."""
-    subject.text["README.md"] += (
+    _add(subject, "README.md", (
         "\n[a](README.md#L3-L5) and [b](src/a-module.src#a-symbol).\n"
-    )
+    ))
     return subject
 
 
 def _plant_an_exempt_target(subject: Subject) -> Subject:
     subject.exempt = ["build/**"]
-    subject.text["README.md"] += "\nThe [report](build/report/index.md) is generated.\n"
+    _add(subject, "README.md", "\nThe [report](build/report/index.md) is generated.\n")
     return subject
 
 
@@ -2080,43 +2192,43 @@ def _plant_an_angled_destination_with_a_space(subject: Subject) -> Subject:
     bare form reads `<docs/the` off it and reports that missing instead.
     """
     subject.tracked.append("assets/a picture.png")
-    subject.text["README.md"] += "\n![a picture](<assets/a picture.png>)\n"
+    _add(subject, "README.md", "\n![a picture](<assets/a picture.png>)\n")
     return subject
 
 
 def _plant_a_destination_with_parentheses(subject: Subject) -> Subject:
     subject.tracked.append("assets/a_(b).png")
-    subject.text["README.md"] += "\n![a picture](assets/a_(b).png)\n"
+    _add(subject, "README.md", "\n![a picture](assets/a_(b).png)\n")
     return subject
 
 
 def _plant_a_setext_heading(subject: Subject) -> Subject:
     """The underlined form of a heading, which the host anchors like a `#` one."""
-    subject.text["docs/a-document.md"] += "\nAn underlined heading\n---------------------\n"
-    subject.text["README.md"] += (
+    _add(subject, "docs/a-document.md", "\nAn underlined heading\n---------------------\n")
+    _add(subject, "README.md", (
         "\nThe [heading](docs/a-document.md#an-underlined-heading).\n"
-    )
+    ))
     return subject
 
 
 def _plant_a_link_to_an_exempt_directory(subject: Subject) -> Subject:
     subject.exempt = ["site/**"]
-    subject.text["README.md"] += "\nThe [site](site/) is generated.\n"
+    _add(subject, "README.md", "\nThe [site](site/) is generated.\n")
     return subject
 
 
 def _plant_an_encoded_path(subject: Subject) -> Subject:
     subject.tracked.append("assets/a picture.png")
-    subject.text["README.md"] += "\n![a picture](assets/a%20picture.png)\n"
+    _add(subject, "README.md", "\n![a picture](assets/a%20picture.png)\n")
     return subject
 
 
 def _plant_links_that_are_shown_rather_than_followed(subject: Subject) -> Subject:
     """A fence, a code span, a comment and a footnote: none is a destination."""
-    subject.text["README.md"] += (
+    _add(subject, "README.md", (
         "\n```\n[x](docs/gone.md)\n```\n\nWrite `[x](docs/gone.md)` for a link.\n\n"
         "<!-- [x](docs/gone.md) -->\n\nA claim.[^1]\n\n[^1]: docs/gone.md was retired.\n"
-    )
+    ))
     return subject
 
 
@@ -2143,7 +2255,7 @@ def _plant_a_tree_listing(subject: Subject) -> Subject:
 def _plant_a_box_character_in_running_prose(subject: Subject) -> Subject:
     """A corner written in a sentence is not a diagram."""
     subject.box_diagrams = {"held": True, "exempt": []}
-    subject.text["docs/a-document.md"] += "\nA corner ┌ written in a sentence.\n"
+    _add(subject, "docs/a-document.md", "\nA corner ┌ written in a sentence.\n")
     return subject
 
 
@@ -2163,7 +2275,7 @@ def _plant_a_misaligned_box_where_nothing_is_stated(subject: Subject) -> Subject
     return _diagram(subject, A_BOX_ONE_COLUMN_OFF, held=None)
 
 
-EXEMPTIONS = [
+EXEMPTIONS: list[tuple[str, Callable[[Subject], Subject]]] = [
     ("a path that is not a governed document", _plant_an_ungoverned_path_named),
     ("a fragment the target carries, in another document and in this one",
      _plant_a_fragment_the_target_carries),
@@ -2432,7 +2544,7 @@ def self_test() -> int:
     # assert is that `git ls-files` is what the set comes from.
     with tempfile.TemporaryDirectory() as where:
         root = _a_repository(where)
-        facet = {
+        facet: Block = {
             "carrier": LIST,
             "files": ["*.md", "docs/**/*.md"],
             "entry_points": ["README.md"],
@@ -2480,7 +2592,14 @@ def self_test() -> int:
     return 1 if failures else 0
 
 
-def main(argv: list) -> int:
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    skills_root: str
+    self_test: bool
+
+
+def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="Hold a project's prose documents to what its configuration states.",
     )
@@ -2495,7 +2614,7 @@ def main(argv: list) -> int:
         help="assert each check reddens on its planted violations and stays green on "
         "each planted exemption, then stop",
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
 
     if args.self_test:
         print(
@@ -2511,7 +2630,7 @@ def main(argv: list) -> int:
         print(str(error), file=sys.stderr)
         return 1
 
-    facet = config.get(FACET) or {}
+    facet = reader.as_block(config.get(FACET))
     if facet.get("carrier") != LIST:
         # ⛔ Not a verdict. A project that governs no document has no subject
         # here, and a run that printed green would be a check holding nothing

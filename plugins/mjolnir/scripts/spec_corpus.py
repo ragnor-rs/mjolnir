@@ -70,6 +70,7 @@ import os
 import re
 import subprocess
 import sys
+from typing import Optional, Sequence, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -88,11 +89,50 @@ FILING, ROLES = "file", ("file", "start", "implement")
 REMOTE = "origin"
 
 
+class Document(TypedDict):
+    """One document read whole: its path and its text."""
+
+    path: str
+    text: str
+
+
+class Matched(TypedDict):
+    """One document matched on the request's keywords."""
+
+    path: str
+    keywords: list[str]
+    text: str
+
+
+class NotRead(TypedDict):
+    """One document of the corpus that could not be read, and why."""
+
+    path: str
+    why: str
+
+
+class Answer(TypedDict, total=False):
+    """What `read_corpus` hands back; which keys an outcome carries varies by arm."""
+
+    carried: bool
+    outcome: Optional[str]
+    role: str
+    narrowed_to: Optional[list[str]]
+    ref: Optional[str]
+    asked_for: Optional[str]
+    grouping: reader.Value
+    load_bearing: list[Document]
+    matched: list[Matched]
+    not_read: list[NotRead]
+    corpus: list[str]
+    contradiction: None
+
+
 class CorpusError(Exception):
     """A stop this module names, rather than a traceback a caller reads."""
 
 
-def governed(path: str, globs) -> bool:
+def governed(path: str, globs: Sequence[str]) -> bool:
     """Whether one repository-relative path is in a glob list.
 
     ⛔ `glob_regex` is imported rather than written again: § 39 states its globs
@@ -102,11 +142,11 @@ def governed(path: str, globs) -> bool:
     return any(glob_regex(glob).match(path) for glob in globs)
 
 
-def _git(root, *args, check=True):
+def _git(root: str, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return claim.git(root, *args, check=check)
 
 
-def _resolvable(root, ref: str) -> str | None:
+def _resolvable(root: str, ref: str) -> str | None:
     """The sha `ref` resolves to **in this clone**, or None.
 
     ⛔ The remote-tracking ref first and the local branch second, which is the
@@ -133,7 +173,7 @@ def _resolvable(root, ref: str) -> str | None:
     return None
 
 
-def _on_the_remote(root, ref: str) -> bool:
+def _on_the_remote(root: str, ref: str) -> bool:
     """Whether the remote advertises `ref`, with no remote reading as *no*.
 
     ⚠️ A project with no remote at all is the local-only case § 10 derives, and
@@ -152,7 +192,7 @@ def _on_the_remote(root, ref: str) -> bool:
         return True
 
 
-def _blob(root, ref: str, path: str) -> tuple[str | None, str | None]:
+def _blob(root: str, ref: str, path: str) -> tuple[str | None, str | None]:
     """One document's text at `ref`, or why it is not read -- exactly one of the two.
 
     ⛔ Read as bytes and decoded here, rather than through `claim.git`: that call
@@ -186,7 +226,7 @@ def _blob(root, ref: str, path: str) -> tuple[str | None, str | None]:
     return text.replace("\r\n", "\n").replace("\r", "\n"), None
 
 
-def _paths_at(root, ref: str) -> list[str]:
+def _paths_at(root: str, ref: str) -> list[str]:
     proc = _git(root, "ls-tree", "-r", "--name-only", ref, check=False)
     if proc.returncode != 0:
         raise CorpusError(
@@ -196,7 +236,7 @@ def _paths_at(root, ref: str) -> list[str]:
     return [line for line in proc.stdout.splitlines() if line]
 
 
-def _term(word: str) -> re.Pattern:
+def _term(word: str) -> re.Pattern[str]:
     """One keyword as a pattern, bounded where the word is one a boundary fits.
 
     ⚠️ Bounded for § 38's measured reason one facet over: an unbounded term
@@ -208,8 +248,8 @@ def _term(word: str) -> re.Pattern:
     return re.compile(re.escape(word), re.I)
 
 
-def read_corpus(root, facet: dict, version: str | None, keywords=(),
-                role: str = FILING) -> dict:
+def read_corpus(root: str, facet: reader.Block | None, version: str | None,
+                keywords: Sequence[str] = (), role: str = FILING) -> Answer:
     """The corpus that governs `version`, and which of the three outcomes it is.
 
     `facet` is the block `config.Config.spec_corpus` hands back, or `None` where
@@ -233,7 +273,7 @@ def read_corpus(root, facet: dict, version: str | None, keywords=(),
             "contradiction": None,
         }
 
-    if role not in facet.get("readers", [FILING]):
+    if role not in reader.as_texts(facet.get("readers", [FILING])):
         # ⛔ The project carries a corpus and does not have this role read it.
         # Nothing was opened, so -- like the absent subject above -- there is no
         # verdict here and `contradiction` stays `None`.
@@ -263,6 +303,8 @@ def read_corpus(root, facet: dict, version: str | None, keywords=(),
     asked_for = f"{prefix}{version}"
 
     sha = _resolvable(root, asked_for)
+    outcome: str
+    ref: str
     if sha:
         outcome, ref = AT_THE_VERSION, asked_for
     elif _on_the_remote(root, asked_for):
@@ -289,32 +331,38 @@ def read_corpus(root, facet: dict, version: str | None, keywords=(),
 
     # ⛔ The narrowing is an intersection with the corpus and never a second
     # corpus: a glob reaching outside `files` loads nothing outside it (§ 39).
-    narrowed_to = facet.get("narrowed_to") if role != FILING else None
+    narrowing = facet.get("narrowed_to") if role != FILING else None
+    narrowed_to = None if narrowing is None else reader.as_texts(narrowing)
+    files = reader.as_texts(facet["files"])
     corpus = [
         path for path in _paths_at(root, ref)
-        if governed(path, facet["files"])
+        if governed(path, files)
         and (narrowed_to is None or governed(path, narrowed_to))
     ]
-    whole, rest = [], []
+    whole_globs = reader.as_texts(facet["load_bearing"])
+    whole: list[str] = []
+    rest: list[str] = []
     for path in corpus:
-        (whole if governed(path, facet["load_bearing"]) else rest).append(path)
+        (whole if governed(path, whole_globs) else rest).append(path)
 
     terms = [(word, _term(word)) for word in keywords]
     # ⛔ A document that could not be read is listed here whichever half of the
     # corpus it is in, and is **not a stop** even where `load_bearing` matches
     # it: nothing in it could be read either way, and a stop would end every
     # start of a project whose corpus keeps one binary file (§ 39).
-    load_bearing, matched, not_read = [], [], []
+    load_bearing: list[Document] = []
+    matched: list[Matched] = []
+    not_read: list[NotRead] = []
     for path in whole:
         text, why = _blob(root, ref, path)
-        if why:
-            not_read.append({"path": path, "why": why})
+        if why or text is None:
+            not_read.append({"path": path, "why": why or ""})
         else:
             load_bearing.append({"path": path, "text": text})
     for path in rest:
         text, why = _blob(root, ref, path)
-        if why:
-            not_read.append({"path": path, "why": why})
+        if why or text is None:
+            not_read.append({"path": path, "why": why or ""})
             continue
         hits = sorted(word for word, pattern in terms if pattern.search(text))
         if hits:
@@ -339,9 +387,9 @@ def read_corpus(root, facet: dict, version: str | None, keywords=(),
     }
 
 
-def render(answer: dict, reason: str | None = None) -> str:
+def render(answer: Answer, reason: str | None = None) -> str:
     """The report, with the outcome in its first line (§ 8)."""
-    out = []
+    out: list[str] = []
     if not answer["carried"]:
         out.append(
             "⛔ No specification corpus is configured (`spec_corpus.carrier: "
@@ -407,22 +455,22 @@ def render(answer: dict, reason: str | None = None) -> str:
             "⚠️ Not read, so nothing below speaks for them — whatever these say is "
             "**unanswered** here (§ 39):"
         )
-        for entry in answer["not_read"]:
-            out.append(f"  - `{entry['path']}`: {entry['why']}")
+        for unread in answer["not_read"]:
+            out.append(f"  - `{unread['path']}`: {unread['why']}")
     if not answer["corpus"]:
         out.append(
             "⛔ No document of the corpus is at that ref. That is a corpus with "
             "nothing in it at this version and **not** a specification that "
             "agrees with the request."
         )
-    for entry in answer["load_bearing"]:
+    for whole in answer["load_bearing"]:
         out.append("")
-        out.append(f"--- {entry['path']} (read whole)")
-        out.append(entry["text"].rstrip())
-    for entry in answer["matched"]:
+        out.append(f"--- {whole['path']} (read whole)")
+        out.append(whole["text"].rstrip())
+    for hit in answer["matched"]:
         out.append("")
-        out.append(f"--- {entry['path']} (matched: {', '.join(entry['keywords'])})")
-        out.append(entry["text"].rstrip())
+        out.append(f"--- {hit['path']} (matched: {', '.join(hit['keywords'])})")
+        out.append(hit["text"].rstrip())
     out.append("")
     out.append(
         "⛔ Whether the request contradicts any of this is **unanswered here**: "
@@ -464,8 +512,8 @@ def _commit(root: str, message: str) -> None:
                    capture_output=True)
 
 
-def _a_facet(**overrides) -> dict:
-    facet = {
+def _a_facet(**overrides: reader.Value) -> reader.Block:
+    facet: reader.Block = {
         "files": ["spec/**/*.md"],
         "load_bearing": ["spec/requirements/**/*.md"],
         "grouping": "release_scope",
@@ -497,9 +545,9 @@ def self_test() -> int:
     # come back carrying a verdict about it. ⚠️ `None` and not `False` -- a
     # caller rendering `False` prints *none found*, which is the one wrong
     # answer available here.
-    verdicts = []
+    verdicts: list[tuple[str | None, None]] = []
 
-    def answered(answer: dict) -> dict:
+    def answered(answer: Answer) -> Answer:
         verdicts.append((answer.get("outcome"), answer.get("contradiction")))
         return answer
 
@@ -792,14 +840,15 @@ def self_test() -> int:
               == (_git(root, "show", "HEAD:kb/notes-crlf.md").stdout, None),
               f"{_blob(root, 'HEAD', 'kb/notes-crlf.md')!r}")
         binary_facet = _a_facet(files=["kb/**"], load_bearing=["kb/requirements*"])
+        raised: str | None
         try:
             answer = answered(read_corpus(root, binary_facet, "9.0", keywords=["deploy"]))
             raised = None
         except Exception as error:  # noqa: BLE001 -- the defect is any raise at all
-            answer, raised = None, f"{type(error).__name__}: {error}"
+            answer, raised = {}, f"{type(error).__name__}: {error}"
         check("a corpus holding a binary file is read rather than raising",
               raised is None, f"{raised}")
-        if answer is not None:
+        if raised is None:
             check("the text document is read whole",
                   [entry["path"] for entry in answer["load_bearing"]]
                   == ["kb/requirements.md"]
@@ -849,7 +898,17 @@ def self_test() -> int:
     return 1 if failures else 0
 
 
-def main(argv: list) -> int:
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    skills_root: str
+    version: str | None
+    keywords: list[str]
+    role: str
+    self_test: bool
+
+
+def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="Read a project's specification corpus at the ref its version maps to.",
     )
@@ -862,10 +921,11 @@ def main(argv: list) -> int:
         "--version",
         help="the value the item carries for the grouping the corpus is read at (§ 4.8)",
     )
+    no_keywords: list[str] = []
     parser.add_argument(
         "--keyword",
         action="append",
-        default=[],
+        default=no_keywords,
         dest="keywords",
         help="one term from the request; repeatable",
     )
@@ -876,7 +936,7 @@ def main(argv: list) -> int:
         help="the role reading the corpus; the filing role where none is named (§ 39)",
     )
     parser.add_argument("--self-test", action="store_true")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
 
     if args.self_test:
         return self_test()
@@ -884,7 +944,8 @@ def main(argv: list) -> int:
     try:
         resolved = reader.load(args.skills_root)
         facet = resolved.spec_corpus
-        reason = resolved.get(f"{reader.SPEC_CORPUS_KEY}.absent_reason")
+        stated = resolved.get(f"{reader.SPEC_CORPUS_KEY}.absent_reason")
+        reason = stated if isinstance(stated, str) else None
         answer = read_corpus(resolved.code_root, facet, args.version, args.keywords,
                              role=args.role)
     except reader.ConfigError as error:
