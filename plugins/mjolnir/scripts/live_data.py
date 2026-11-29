@@ -70,12 +70,100 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from typing import Callable, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config  # noqa: E402 -- the one reader of the surface
+
+Value = config.Value
+Block = config.Block
+
+
+class _Outcome(TypedDict):
+    """One of the project's own commands as `_run` reports it."""
+
+    command: str
+    ran: bool
+    status: int | None
+    output: str
+
+
+class _Ran(_Outcome):
+    """An outcome with the step it ran for."""
+
+    step: str
+
+
+class _Step(TypedDict):
+    """One row of § 35's sequence as the plan carries it."""
+
+    step: str
+    command: Value
+    stated: bool
+
+
+class _Write(TypedDict):
+    """One step of a target as written, handed over or not made."""
+
+    step: Value
+    state: str
+    prepared: list[Value]
+
+
+class Answer(TypedDict, total=False):
+    """A plan, a preparation or a write, as the invocation prints it."""
+
+    target: str
+    step: Value
+    not_live: Value
+    code_root: str
+    order: Value
+    sides: Block
+    side_chosen: list[Block]
+    grouping: Value
+    apply_by: Value
+    steps: list[_Step]
+    backup_absent: str | None
+    preview_at: str | None
+    apply: Value
+    record: Value
+    reads_record: Value
+    go_must_name: list[str]
+    report: list[str]
+    listed: bool
+    plans: list[Answer]
+    ran: list[_Ran]
+    stopped_at: str | None
+    preview: str | None
+    rehearsal: str | None
+    side: str | None
+    record_at: str
+    nothing_on_side: bool
+    writes: list[_Write]
+    written: bool
+    handed_over: bool
+    go: str
+    preview_shown: Value
+    rehearsal_read_as: Value
+
+
+class Report(TypedDict, total=False):
+    """What a target states, read without running any of it."""
+
+    target: str
+    live_data_step: Value
+    names: Value
+    plans: list[Answer]
+    order: Value
+    sides: Block
+    side_chosen: list[Block]
+    apply_by: Value
+    reads_record: Value
+    steps: list[_Step]
+    report: Value | list[str]
 
 # ⛔ The exit status this module reserves for the target's stated absence, named
 # for the reason `release.py` names its own: a reader comparing against a literal
@@ -132,7 +220,7 @@ def _verdict_line(rehearsed: bool) -> str:
     """What the go names for the rehearsal, as the plan and a refusal state it."""
     if not rehearsed:
         return f"that there was {GO_NO_REHEARSAL}"
-    return "the rehearsal's verdict (" + ", ".join(GO_VERDICT_WORDS[:-1]) + \
+    return "the rehearsal's verdict (" + ", ".join(list(GO_VERDICT_WORDS)[:-1]) + \
         f" or {GO_VERDICT_WORDS[-1]})"
 
 # Where the reading `prepare` took is left for `apply` to find, under the
@@ -157,7 +245,7 @@ def _phase(step: str) -> str:
     """
     return step.split(".", 1)[0]
 
-def _preview_at(block: dict, root: str) -> str | None:
+def _preview_at(block: Block, root: str) -> str | None:
     """The file a step's preview writes to, resolved against the code root, or `None`.
 
     ⛔ `None` is the preview printing its listing, which the go then carries whole;
@@ -170,7 +258,7 @@ def _preview_at(block: dict, root: str) -> str | None:
     return at if os.path.isabs(at) else os.path.join(root, at)
 
 
-def _read_preview(outcome: dict, at: str | None) -> tuple[str | None, str]:
+def _read_preview(outcome: _Outcome, at: str | None) -> tuple[str | None, str]:
     """What a preview that ran showed, and why it is empty where it is.
 
     ⛔ Empty is a failure and never a clean answer (§ 35): a preview with nothing
@@ -223,31 +311,32 @@ def _slug(target: str) -> str:
     return "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in target)
 
 
-def _record_path(configuration: config.Config, target: str, step: str | None = None) -> str:
+def _record_path(configuration: config.Config, target: str, step: Value = None) -> str:
     # ⛔ The reader's one resolver and never an expansion here: this line once expanded `$VAR`
     # and not `~`, and wrote its records under a literal `./~` inside the code root.
     where = config.run_record_store(configuration)
     name = (
         RECORD.format(target=_slug(target))
         if step is None
-        else RECORD_OF_STEP.format(target=_slug(target), step=_slug(step))
+        else RECORD_OF_STEP.format(target=_slug(target), step=_slug(str(step)))
     )
     return os.path.join(where, name)
 
 
-def _held(path: str) -> dict | None:
+def _held(path: str) -> Block | None:
     """A record on disk, or `None` where there is none or it does not parse."""
     if not os.path.exists(path):
         return None
     with open(path, encoding="utf-8") as handle:
         try:
-            held = json.load(handle)
+            loaded: object = json.load(handle)
         except ValueError:
             return None
+    held = config.as_value(loaded)
     return held if isinstance(held, dict) else None
 
 
-def _keep(path: str, record: dict) -> None:
+def _keep(path: str, record: Block) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(record, handle)
@@ -258,7 +347,7 @@ def _the_sides() -> list[str]:
     return config.facts_for("deploy.live_data_step.order")
 
 
-def _run(command: str, root: str) -> dict:
+def _run(command: str, root: str) -> _Outcome:
     """One of the project's own commands, run whole in the root it was given.
 
     ⛔ **Nothing is prefixed to it and nothing is read out of it beyond its
@@ -287,7 +376,23 @@ def _run(command: str, root: str) -> dict:
     }
 
 
-def _steps(block: dict) -> list[dict]:
+def _ran(outcome: _Outcome, step: str) -> _Ran:
+    """An outcome with the step it ran for, its keys in the order it reports them."""
+    return {
+        "command": outcome["command"],
+        "ran": outcome["ran"],
+        "status": outcome["status"],
+        "output": outcome["output"],
+        "step": step,
+    }
+
+
+def _text_or_none(value: Value) -> str | None:
+    """A reading kept on record as the text it is, or `None` where it is none."""
+    return value if isinstance(value, str) else None
+
+
+def _steps(block: Block) -> list[_Step]:
     """The ordered sequence, one entry per step, with the command for each.
 
     ⚠️ A `preview` or `rehearse` the project does not state is **in the list** and
@@ -295,14 +400,15 @@ def _steps(block: dict) -> list[dict]:
     reported as absent, and a list that silently lost the row would be a plan a
     reader counts the steps of and gets the wrong answer.
     """
-    out = []
+    out: list[_Step] = []
     for name in PREPARED:
+        command: Value
         if name in config.LIVE_DATA_OPTIONAL:
             command = config.live_data_command(block, name)
         else:
             # ⚠️ A step stating `absent_reason` keeps both rows, stated nowhere,
             # for the reason an omitted rehearsal keeps its row (§ 35).
-            command = block["backup"].get(name.split(".", 1)[1])
+            command = config.as_block(block["backup"]).get(name.split(".", 1)[1])
         out.append({
             "step": name,
             "command": command,
@@ -311,12 +417,12 @@ def _steps(block: dict) -> list[dict]:
     return out
 
 
-def _rehearsal_stated(block: dict) -> bool:
+def _rehearsal_stated(block: Block) -> bool:
     """Whether the step states a rehearsal, which decides what the go's verdict is."""
     return any(step["step"] == "rehearse" and step["stated"] for step in _steps(block))
 
 
-def _dump(answer: dict) -> str:
+def _dump(answer: Answer) -> str:
     """The command that took the dump, read out of the plan **by name**.
 
     ⛔ By name and never by position. The sequence lives in `PREPARED` and a
@@ -338,9 +444,10 @@ def _dump(answer: dict) -> str:
     return "<the plan carries no dump>"
 
 
-def _which(read: dict, step: str | None) -> dict:
+def _which(read: Block, step: str | None) -> Block:
     """The one step of a target an invocation addresses, or `_Unaddressed`."""
-    names = [block.get("name") for block in read["steps"]]
+    steps = config.as_blocks(read["steps"])
+    names = [str(block.get("name")) for block in steps]
     if not read.get("listed"):
         if step is not None:
             raise _Unaddressed(
@@ -348,14 +455,14 @@ def _which(read: dict, step: str | None) -> dict:
                 f"{step!r} addresses nothing; a single step is addressed without "
                 "one (§ 35)."
             )
-        return read["steps"][0]
+        return steps[0]
     if step is None:
         raise _Unaddressed(
             "The target lists several live data steps, so the one meant is named "
             f"with --step: {', '.join(names)}. ⛔ Never the first by default — each "
             "write has its own go after its own evidence (§ 35)."
         )
-    for block in read["steps"]:
+    for block in steps:
         if block.get("name") == step:
             return block
     raise _Unaddressed(
@@ -364,7 +471,7 @@ def _which(read: dict, step: str | None) -> dict:
     )
 
 
-def _sides_of(block: dict) -> dict:
+def _sides_of(block: Block) -> Block:
     """The side every phase of one step falls on: the accessor's, or derived."""
     sides = block.get("sides")
     if isinstance(sides, dict) and set(sides) >= {"backup", "rehearse", "apply"}:
@@ -372,23 +479,23 @@ def _sides_of(block: dict) -> dict:
     return config.live_data_sides(block)
 
 
-def _plan_of(configuration: config.Config, target: str, read: dict, block: dict) -> dict:
+def _plan_of(configuration: config.Config, target: str, read: Block, block: Block) -> Answer:
     """The whole ordering of one step, with nothing run and nothing written."""
-    entry = read["target"]
+    entry = config.as_block(read["target"])
     # ⛔ A command left unfilled is neither planned nor run: what the plan shows is
     # what the go approves, and the placement's own text is no value (§ 33).
     if block.get("grouping_unhanded"):
         raise config.ConfigError(
             f"deploy[{target}].live_data_step",
             "places {deploy:grouping} at "
-            + ", ".join(block["grouping_unhanded"])
+            + ", ".join(config.as_texts(block["grouping_unhanded"]))
             + " and no grouping value was handed over (§ 33). Pass "
             "`--grouping-value` with the value the go names.",
         )
     sides = _sides_of(block)
-    side_chosen = list(block.get("side_chosen") or [])
+    side_chosen = config.as_blocks(block.get("side_chosen") or [])
     grouping = block.get("grouping")
-    report = list(read["report"])
+    report = [str(line) for line in config.as_list(read["report"])]
     split = len({side for side in sides.values() if side is not None}) > 1
     placement = (
         "; `sides` places its phases apart — "
@@ -400,14 +507,14 @@ def _plan_of(configuration: config.Config, target: str, read: dict, block: dict)
         report.append(
             f"The order this run takes is {block['order']!r}{placement}. "
             + " ".join(
-                f"The side placed at {', '.join(one['places'])} is the choice "
+                f"The side placed at {', '.join(config.as_texts(one['places']))} is the choice "
                 f"{one['name']!r}, taken as {one['value']!r} — "
                 + (
                     "chosen for this run"
                     if one["chosen"]
                     else "its default, the run choosing none"
                 )
-                + "".join(f"; ⚠️ {warning}" for warning in one["warnings"])
+                + "".join(f"; ⚠️ {warning}" for warning in config.as_list(one["warnings"]))
                 + "."
                 for one in side_chosen
             )
@@ -430,7 +537,7 @@ def _plan_of(configuration: config.Config, target: str, read: dict, block: dict)
     if grouping is not None:
         report.append(
             f"The grouping value this run places is {grouping!r}, at "
-            + ", ".join(block["grouping_places"])
+            + ", ".join(config.as_texts(block["grouping_places"]))
             + ". ⛔ The go names it, and a reading prepared under another value "
             "licenses no write under this one (§ 33, § 35)."
         )
@@ -501,7 +608,7 @@ def plan(
     step: str | None = None,
     chosen: list[str] | None = None,
     grouping: str | None = None,
-) -> dict | None:
+) -> Answer | None:
     """The whole ordering, with nothing run and nothing written, or `None`.
 
     `None` is the target's stated absence (§ 35) and never an empty plan: this
@@ -517,7 +624,10 @@ def plan(
     if read["found"] is None:
         return None
     if read.get("listed") and step is None:
-        plans = [_plan_of(configuration, target, read, block) for block in read["steps"]]
+        plans = [
+            _plan_of(configuration, target, read, block)
+            for block in config.as_blocks(read["steps"])
+        ]
         return {
             "target": target,
             "listed": True,
@@ -533,7 +643,7 @@ def plan(
     return _plan_of(configuration, target, read, _which(read, step))
 
 
-def _position(block: dict, index: int, sides: list[str]) -> tuple[int, int]:
+def _position(block: Block, index: int, sides: list[str]) -> tuple[int, int]:
     """Where a step's own sequence starts in a deploy: its backup's side, then its place.
 
     ⛔ The derivation the reset below rests on. A deploy performs, on each side of
@@ -546,10 +656,10 @@ def _position(block: dict, index: int, sides: list[str]) -> tuple[int, int]:
     # ⚠️ A step taking no backup starts at its first phase that has a side: the
     # preview or rehearsal where one is stated, and the write otherwise (§ 35).
     first = next(placed[phase] for phase in config.LIVE_DATA_PHASES if placed[phase])
-    return sides.index(first), index
+    return sides.index(str(first)), index
 
 
-def _clear_later(configuration: config.Config, target: str, read: dict, block: dict) -> None:
+def _clear_later(configuration: config.Config, target: str, read: Block, block: Block) -> None:
     """Drop the readings of every step whose sequence starts after this one's.
 
     ⛔ **So a report of the writes made reads this deploy rather than the last
@@ -559,7 +669,7 @@ def _clear_later(configuration: config.Config, target: str, read: dict, block: d
     if not read.get("listed"):
         return
     sides = _the_sides()
-    blocks = read["steps"]
+    blocks = config.as_blocks(read["steps"])
     here = _position(block, blocks.index(block), sides)
     for index, other in enumerate(blocks):
         if _position(other, index, sides) > here:
@@ -568,14 +678,14 @@ def _clear_later(configuration: config.Config, target: str, read: dict, block: d
                 os.remove(path)
 
 
-def _writes(configuration: config.Config, target: str, read: dict) -> list[dict]:
+def _writes(configuration: config.Config, target: str, read: Block) -> list[_Write]:
     """Every step of the target by name, as written, handed over or not made.
 
     ⛔ Read from what this deploy performed, which the reset in `prepare` keeps
     the records to (§ 35).
     """
-    out = []
-    for block in read["steps"]:
+    out: list[_Write] = []
+    for block in config.as_blocks(read["steps"]):
         name = block.get("name")
         held = _held(_record_path(configuration, target, name))
         if held is None or held.get("target") != target or held.get("step") != name:
@@ -588,12 +698,12 @@ def _writes(configuration: config.Config, target: str, read: dict) -> list[dict]
         out.append({
             "step": name,
             "state": state,
-            "prepared": list(held.get("verified") or []),
+            "prepared": config.as_list(held.get("verified") or []),
         })
     return out
 
 
-def _writes_line(writes: list[dict]) -> str:
+def _writes_line(writes: list[_Write]) -> str:
     """The writes made and not made, in one sentence a report can carry."""
     parts = []
     for state in ("written", "handed over", "not made"):
@@ -602,7 +712,7 @@ def _writes_line(writes: list[dict]) -> str:
     return "Of this target's live data steps — " + "; ".join(parts) + " (§ 35)."
 
 
-def _on_this_side(phases: list[dict], sides: dict, side: str | None) -> list[dict]:
+def _on_this_side(phases: list[_Step], sides: Block, side: str | None) -> list[_Step]:
     """The prepared commands that fall on the side asked for, or all of them."""
     if side is None:
         return phases
@@ -616,7 +726,7 @@ def prepare(
     side: str | None = None,
     chosen: list[str] | None = None,
     grouping: str | None = None,
-) -> dict | None:
+) -> Answer | None:
     """The dump, the dump read back, the rehearsal — and then a stop.
 
     ⛔ **The stop is the outcome rather than a failure**: the go is the person's
@@ -693,15 +803,18 @@ def prepare(
     # first of preview and rehearsal where the step takes no backup (§ 35).
     starts_here = stated[0] in here
     before = [each["step"] for each in stated[: stated.index(here[0])]]
+    record: Block | None
     if starts_here:
         # ⛔ A fresh reading: whatever an earlier deploy left for this step, or for
         # a step that starts after it, is not this deploy's evidence.
         if os.path.exists(path):
             os.remove(path)
         _clear_later(configuration, target, read, block)
-        record = {"target": target, "step": name, "order": answer["order"],
-                  "sides": sides, "grouping": answer["grouping"], "preview": None,
-                  "rehearsal": None, "verified": []}
+        record = {
+            "target": target, "step": name, "order": answer["order"],
+            "sides": sides, "grouping": answer["grouping"], "preview": None,
+            "rehearsal": None, "verified": [],
+        }
     else:
         # ⛔ A later side of a sequence that began earlier: what it follows has to
         # be on record, or this side would be a rehearsal with no dump behind it.
@@ -712,7 +825,7 @@ def prepare(
             or record.get("step") != name
             or record.get("sides") != sides
             or record.get("grouping") != answer["grouping"]
-            or not set(before) <= set(record.get("verified") or [])
+            or not set(before) <= set(config.as_list(record.get("verified")))
         ):
             answer["stopped_at"] = here[0]["step"]
             answer["writes"] = _writes(configuration, target, read)
@@ -744,8 +857,8 @@ def prepare(
             # command runs, so a preview that wrote nothing reads as empty rather
             # than as the last deploy's pending writes (§ 35).
             os.remove(answer["preview_at"])
-        outcome = _run(each["command"], root)
-        answer["ran"].append(dict(outcome, step=each["step"]))
+        outcome = _run(str(each["command"]), root)
+        answer["ran"].append(_ran(outcome, each["step"]))
         if not outcome["ran"] or outcome["status"] != 0:
             answer["stopped_at"] = each["step"]
             answer["writes"] = _writes(configuration, target, read)
@@ -792,17 +905,21 @@ def prepare(
                 return answer
     # ⛔ Written only once every command on this side came back, so a record on
     # disk is evidence that what it lists completed rather than that it started.
-    record["verified"] = list(record.get("verified") or []) + [
+    verified = config.as_list(record.get("verified")) + [
         outcome["step"] for outcome in answer["ran"]
     ]
-    for kept in ("preview", "rehearsal"):
-        if answer[kept] is not None:
-            record[kept] = answer[kept]
-        else:
-            answer[kept] = record.get(kept)
+    record["verified"] = verified
+    if answer["preview"] is not None:
+        record["preview"] = answer["preview"]
+    else:
+        answer["preview"] = _text_or_none(record.get("preview"))
+    if answer["rehearsal"] is not None:
+        record["rehearsal"] = answer["rehearsal"]
+    else:
+        answer["rehearsal"] = _text_or_none(record.get("rehearsal"))
     _keep(path, record)
     answer["record_at"] = path
-    owed = [each["step"] for each in stated if each["step"] not in record["verified"]]
+    owed = [each["step"] for each in stated if each["step"] not in verified]
     took = (
         "The dump is taken and read back"
         if answer["backup_absent"] is None
@@ -852,7 +969,7 @@ def apply(
     step: str | None = None,
     chosen: list[str] | None = None,
     grouping: str | None = None,
-) -> dict | None:
+) -> Answer | None:
     """The write, under a go that names what it is a go for. `None` where none.
 
     ⛔ **Four refusals before anything runs**, and each is a stop rather than a
@@ -883,6 +1000,7 @@ def apply(
     answer["ran"] = []
     path = _record_path(configuration, target, name)
     held = _held(path)
+    on_record: Block = held if held is not None else {}
     # ⛔ **What this write follows has to be on record, whatever the placement**:
     # the dump taken and read back, and the rehearsal where one is stated. A
     # deploy that took the phases out of order, or a go that overruled `order`
@@ -890,7 +1008,7 @@ def apply(
     owed = [
         each["step"] for each in answer["steps"]
         if each["stated"]
-        and each["step"] not in set((held or {}).get("verified") or [])
+        and each["step"] not in set(config.as_list(on_record.get("verified")))
     ]
     # ⛔ A reading taken under other sides is another deploy's: a go is for the
     # selection it showed, and one that changed after the dump is prepared again
@@ -920,7 +1038,8 @@ def apply(
             + (
                 " — the reading on record was taken with the phases placed "
                 + ", ".join(
-                    f"{phase} {side}" for phase, side in (held.get("sides") or {}).items()
+                    f"{phase} {side}"
+                    for phase, side in config.as_block(on_record.get("sides") or {}).items()
                     if side
                 )
                 + ", and this run places them "
@@ -930,7 +1049,7 @@ def apply(
             )
             + (
                 f" — the reading on record was taken under the grouping value "
-                f"{held.get('grouping')!r}, and this run places {answer['grouping']!r}"
+                f"{on_record.get('grouping')!r}, and this run places {answer['grouping']!r}"
                 if other_grouping
                 else ""
             )
@@ -959,7 +1078,7 @@ def apply(
         missing.append(GO_NO_REHEARSAL)
     # ⛔ On a listed step the go names that step too: each write has its own go,
     # and one naming another step, or none, licenses nothing (§ 35).
-    if name is not None and not _names(said, name):
+    if name is not None and not _names(said, str(name)):
         missing.append(f"step {name!r}")
     # ⛔ On a step taking no backup the go says so, or it approved a write it
     # was not told nothing could recover the store from (§ 35).
@@ -968,11 +1087,11 @@ def apply(
     # ⛔ Where the side is a choice the go names the side taken, or it approved a
     # write without saying which side of the new code it lands on (§ 35).
     for one in answer["side_chosen"]:
-        if not _names(said, one["value"]):
+        if not _names(said, str(one["value"])):
             missing.append(f"side {one['value']!r}")
     # ⛔ Where a command places the grouping value the go names it, or it approved
     # a write against a version it never said (§ 33).
-    if answer["grouping"] is not None and not _names(said, answer["grouping"]):
+    if answer["grouping"] is not None and not _names(said, str(answer["grouping"])):
         missing.append(f"grouping value {answer['grouping']!r}")
     if missing:
         answer["report"].insert(
@@ -989,7 +1108,7 @@ def apply(
     answer["rehearsal_read_as"] = held.get("rehearsal")
     if answer["apply_by"] == "person":
         answer["handed_over"] = True
-        _keep(path, dict(held, handed_over=True))
+        _keep(path, {**held, "handed_over": True})
         answer["writes"] = _writes(configuration, target, read)
         answer["report"].insert(
             0,
@@ -1005,11 +1124,11 @@ def apply(
             "recorded — what is left is the act, which is yours (§ 35).",
         )
         return answer
-    outcome = _run(answer["apply"], answer["code_root"])
-    answer["ran"].append(dict(outcome, step="apply"))
+    outcome = _run(str(answer["apply"]), answer["code_root"])
+    answer["ran"].append(_ran(outcome, "apply"))
     answer["written"] = outcome["ran"] and outcome["status"] == 0
     if answer["written"]:
-        _keep(path, dict(held, written=True))
+        _keep(path, {**held, "written": True})
     answer["writes"] = _writes(configuration, target, read)
     if not answer["written"]:
         answer["report"].insert(
@@ -1042,17 +1161,20 @@ def _report(
     target: str,
     chosen: list[str] | None = None,
     grouping: str | None = None,
-) -> dict:
+) -> Report:
     """What this target states, without running any of it."""
     read = configuration.live_data_step(target, chosen, grouping)
-    if read["found"] is None:
+    answer = (
+        None if read["found"] is None
+        else plan(configuration, target, chosen=chosen, grouping=grouping)
+    )
+    if answer is None:
         return {
             "target": target,
             "live_data_step": None,
             "names": read["names"],
             "report": read["report"],
         }
-    answer = plan(configuration, target, chosen=chosen, grouping=grouping)
     if answer.get("listed"):
         return {
             "target": target,
@@ -1078,7 +1200,7 @@ def _report(
 # --- the suite -------------------------------------------------------------
 
 
-class _Stated:
+class _Stated(config.Config):
     """A configuration answering only what this module reads.
 
     ⛔ **At the accessor seam and not at the reader's**: every arm below is about
@@ -1088,9 +1210,10 @@ class _Stated:
     """
 
     def __init__(
-        self, block, root, *, not_live=False, name="a-target", artifacts=None,
-        choices=None, grouping="none",
-    ):
+        self, block: Value, root: str, *, not_live: bool = False, name: str = "a-target",
+        artifacts: str | None = None, choices: list[Value] | None = None,
+        grouping: str = "none",
+    ) -> None:
         self._block = block
         self._root = root
         self._not_live = not_live
@@ -1103,17 +1226,17 @@ class _Stated:
     # the reader answers an attribute let every arm here pass while the
     # invocation raised on the first real configuration it was given.
     @property
-    def code_root(self):
+    def code_root(self) -> str:
         return self._root
 
-    def get(self, path, default=None):
+    def get(self, path: str, default: Value = None) -> Value:
         if path == "context.artifacts.dir":
             return self._artifacts
         if path == "deploy":
             # ⚠️ The one entry the reader's own choice resolution reads, stated
             # in the shape that runs no command, so a planted choice is resolved
             # and refused by `deploy_target` itself rather than by a copy here.
-            entry = {"name": self._name, "not_live": self._not_live,
+            entry: Block = {"name": self._name, "not_live": self._not_live,
                      "invoke": "by_hand", "workflow": "a-workflow", "ref": "main",
                      "grouping": self._grouping}
             if self._choices:
@@ -1121,11 +1244,13 @@ class _Stated:
             return [entry]
         return default
 
-    def _resolved(self, target, chosen, grouping):
+    def _resolved(self, target: str, chosen: list[str] | None, grouping: str | None) -> Block:
         """The run's choices and grouping value, by the reader's own `deploy_target`."""
         return config.Config.deploy_target(self, target, chosen, grouping)
 
-    def live_data_step(self, target, chosen=None, grouping=None):
+    def live_data_step(
+        self, target: str, chosen: list[str] | None = None, grouping: str | None = None
+    ) -> Block:
         if target != self._name:
             return {
                 "target": None, "found": None, "steps": [], "reads_record": False,
@@ -1142,10 +1267,15 @@ class _Stated:
         # restated: a fake that placed the phases itself would let the arms below
         # assert its placement instead of the one the loader holds.
         listed = isinstance(self._block, list)
-        blocks = self._block if listed else [self._block]
+        blocks: list[Value] = self._block if isinstance(self._block, list) else [self._block]
         resolved = self._resolved(target, chosen, grouping)
-        shown = {one["name"]: one for one in resolved["choices"]}
-        steps = config.live_data_steps(blocks, shown, resolved["grouping"])
+        shown: Block = {
+            config.as_text(one["name"]): one for one in config.as_blocks(resolved["choices"])
+        }
+        resolved_grouping = resolved["grouping"]
+        steps = config.live_data_steps(
+            blocks, shown, resolved_grouping if isinstance(resolved_grouping, str) else None
+        )
         return {
             "target": {"name": self._name, "not_live": self._not_live},
             "found": self._block,
@@ -1169,14 +1299,14 @@ def _a_tree(files: dict[str, str]) -> str:
     return root
 
 
-def _a_block(**overrides) -> dict:
+def _a_block(**overrides: Value) -> Block:
     """The smallest block this module reads, to break one key of at a time.
 
     ⚠️ Every command is a script in the planted tree rather than a shell builtin:
     an arm asserting a non-zero status has to be able to *produce* one, and a
     builtin would make the arm depend on which shell the host runs.
     """
-    block = {
+    block: Block = {
         "backup": {"run": "./dump", "verify": "./read-back"},
         "rehearse": "./dry",
         "apply": "./write",
@@ -1188,14 +1318,14 @@ def _a_block(**overrides) -> dict:
     return {key: value for key, value in block.items() if value is not None}
 
 
-def _scripts(**status) -> dict[str, str]:
+def _scripts(**status: tuple[int, str]) -> dict[str, str]:
     """A tree of commands, each exiting and printing what the arm needs.
 
     The default is every command succeeding and the rehearsal saying something a
     person can read, which is the state every arm about a *failure* breaks one
     command of.
     """
-    out = {}
+    out: dict[str, str] = {}
     for name, (code, says) in {
         "dump": (0, "wrote a dump"),
         "read-back": (0, "every table is in it"),
@@ -1219,10 +1349,17 @@ def _a_go_unrehearsed() -> str:
     return "Go a-target, no rehearsal."
 
 
+def _answered(answer: Answer | None) -> Answer:
+    """The answer for a step an arm planted, which is never the stated absence."""
+    if answer is None:
+        raise AssertionError("a planted step was answered as absent")
+    return answer
+
+
 def self_test() -> int:
     failures = 0
 
-    def check(label: str, held: bool, saw: str = "") -> None:
+    def check(label: str, held: object, saw: str = "") -> None:
         nonlocal failures
         if held:
             print(f"  ok    {label}")
@@ -1233,7 +1370,7 @@ def self_test() -> int:
     print("The ordering, which is what this module is for:")
     root = _a_tree(_scripts())
     stated = _Stated(_a_block(), root, artifacts=_a_tree({}))
-    answer = plan(stated, "a-target")
+    answer = _answered(plan(stated, "a-target"))
     check(
         "the plan names every step in the order § 35 states",
         [step["step"] for step in answer["steps"]] == list(PREPARED),
@@ -1270,9 +1407,9 @@ def self_test() -> int:
     ):
         broken_at = _a_tree({})
         tree = _a_tree(_scripts(**broken))
-        answer = prepare(
+        answer = _answered(prepare(
             _Stated(_a_block(), tree, artifacts=broken_at), "a-target"
-        )
+        ))
         check(
             f"{label} stops at {at}",
             answer["stopped_at"] == at and answer.get("record_at") is None,
@@ -1308,7 +1445,7 @@ def self_test() -> int:
         os.path.dirname(in_tree) == tempfile.gettempdir(),
         in_tree,
     )
-    answer = prepare(ready, "a-target")
+    answer = _answered(prepare(ready, "a-target"))
     check(
         "every step the block states ran, in order",
         [outcome["step"] for outcome in answer["ran"]]
@@ -1343,13 +1480,13 @@ def self_test() -> int:
         ("a go naming a target that only contains the name", "go a-target-2, clean"),
         ("a go that is empty", ""),
     ):
-        answer = apply(ready, "a-target", go)
+        answer = _answered(apply(ready, "a-target", go))
         check(
             f"{label} is refused and nothing is written",
             answer["written"] is False and "the go names" in " ".join(answer["report"]),
             f"reported {answer['report'][:1]!r}",
         )
-    answer = apply(ready, "a-target", _a_go())
+    answer = _answered(apply(ready, "a-target", _a_go()))
     check(
         "a go naming both writes",
         answer["written"] is True,
@@ -1363,7 +1500,7 @@ def self_test() -> int:
 
     print("\nThe write that cannot be entered without a preparation:")
     fresh = _Stated(_a_block(), _a_tree(_scripts()), artifacts=_a_tree({}))
-    answer = apply(fresh, "a-target", _a_go())
+    answer = _answered(apply(fresh, "a-target", _a_go()))
     check(
         "a write with no completed preparation on record is refused",
         answer["written"] is False
@@ -1384,14 +1521,14 @@ def self_test() -> int:
     spaced = _Stated(
         _a_block(), _a_tree(_scripts()), artifacts=shared, name="a target"
     )
-    prepared_elsewhere = prepare(spaced, "a target")
+    prepared_elsewhere = _answered(prepare(spaced, "a target"))
     borrowed = _Stated(_a_block(), _a_tree(_scripts()), artifacts=shared)
     check(
         "the two names collide on one record path, which is what makes the arm below reach",
         prepared_elsewhere["record_at"] == _record_path(borrowed, "a-target"),
         f"prepared at {prepared_elsewhere['record_at']!r}",
     )
-    answer = apply(borrowed, "a-target", _a_go())
+    answer = _answered(apply(borrowed, "a-target", _a_go()))
     check(
         "and one prepared for another target is refused as well",
         answer["written"] is False
@@ -1405,13 +1542,13 @@ def self_test() -> int:
     by_hand = _Stated(
         _a_block(apply_by="person"), by_hand_tree, artifacts=by_hand_artifacts
     )
-    prepared = prepare(by_hand, "a-target")
+    prepared = _answered(prepare(by_hand, "a-target"))
     check(
         "the preparation runs in full, the hand-over being about the write alone",
         prepared["stopped_at"] is None and prepared.get("record_at"),
         f"stopped at {prepared['stopped_at']!r}",
     )
-    answer = apply(by_hand, "a-target", _a_go())
+    answer = _answered(apply(by_hand, "a-target", _a_go()))
     check(
         "the write is handed over and nothing is written",
         answer["written"] is False
@@ -1420,7 +1557,7 @@ def self_test() -> int:
     )
     check(
         "and the command is handed over whole",
-        _a_block()["apply"] in " ".join(answer["report"]),
+        config.as_text(_a_block()["apply"]) in " ".join(answer["report"]),
         f"reported {answer['report'][:1]!r}",
     )
     # ⛔ **A hand-over is an outcome and not a stop**, which § 35 states and which
@@ -1434,7 +1571,7 @@ def self_test() -> int:
         answer.get("handed_over") is True and answer.get("stopped_at") is None,
         f"answered {answer.get('handed_over')!r}",
     )
-    refused = apply(by_hand, "a-target", "yes")
+    refused = _answered(apply(by_hand, "a-target", "yes"))
     check(
         "while a refused go on the same target is not marked handed over",
         refused.get("handed_over") is not True,
@@ -1443,7 +1580,7 @@ def self_test() -> int:
     # ⛔ The go is asked either way, which is what `apply_by` does *not* decide:
     # a short go is refused before the hand-over is reached, so the key says who
     # runs the command and never whether it was approved.
-    answer = apply(by_hand, "a-target", "yes")
+    answer = _answered(apply(by_hand, "a-target", "yes"))
     check(
         "a hand-over under a go that names nothing is still refused",
         "the go names" in " ".join(answer["report"])
@@ -1454,9 +1591,9 @@ def self_test() -> int:
     print("\nThe write that ran and failed, and what the report may not omit:")
     broken_artifacts = _a_tree({})
     broken_tree = _a_tree(_scripts(write=(1, "one statement of two applied")))
-    broken = _Stated(_a_block(), broken_tree, artifacts=broken_artifacts)
-    prepare(broken, "a-target")
-    answer = apply(broken, "a-target", _a_go())
+    failing = _Stated(_a_block(), broken_tree, artifacts=broken_artifacts)
+    prepare(failing, "a-target")
+    answer = _answered(apply(failing, "a-target", _a_go()))
     check(
         "a failed write is reported as a stop",
         answer["written"] is False and "The deploy stops" in " ".join(answer["report"]),
@@ -1469,7 +1606,8 @@ def self_test() -> int:
     )
     check(
         "and names the dump a recovery reads",
-        _a_block()["backup"]["run"] in " ".join(answer["report"]),
+        config.as_text(config.as_block(_a_block()["backup"])["run"])
+        in " ".join(answer["report"]),
         f"reported {answer['report'][:1]!r}",
     )
 
@@ -1478,7 +1616,7 @@ def self_test() -> int:
     without = _Stated(
         _a_block(rehearse=None), _a_tree(_scripts()), artifacts=none_artifacts
     )
-    answer = prepare(without, "a-target")
+    answer = _answered(prepare(without, "a-target"))
     check(
         "the step completes with no rehearsal run",
         answer["stopped_at"] is None
@@ -1503,7 +1641,7 @@ def self_test() -> int:
     with_preview = _Stated(
         _a_block(preview={"run": "./preview"}), _a_tree(_scripts()), artifacts=_a_tree({})
     )
-    answer = prepare(with_preview, "a-target")
+    answer = _answered(prepare(with_preview, "a-target"))
     check(
         "the preview runs after the verified dump and before the rehearsal",
         [outcome["step"] for outcome in answer["ran"]]
@@ -1517,7 +1655,7 @@ def self_test() -> int:
         and "pending" not in (answer["rehearsal"] or ""),
         f"preview {answer['preview']!r}, rehearsal {answer['rehearsal']!r}",
     )
-    answer = apply(with_preview, "a-target", _a_go())
+    answer = _answered(apply(with_preview, "a-target", _a_go()))
     check(
         "and the write made under the go carries the preview it was shown",
         answer["written"] is True
@@ -1530,7 +1668,7 @@ def self_test() -> int:
         _a_block(preview={"run": "./preview"}, rehearse=None),
         _a_tree(_scripts()), artifacts=_a_tree({}),
     )
-    answer = prepare(alone, "a-target")
+    answer = _answered(prepare(alone, "a-target"))
     check(
         "a preview with no rehearsal is reported as no rehearsal, the preview beside it",
         answer["stopped_at"] is None
@@ -1543,11 +1681,11 @@ def self_test() -> int:
     at_path = _a_tree(dict(_scripts(), **{
         "preview-to-file": "#!/bin/sh\necho 'pending: store/0002.sql' > pending.txt\n",
     }))
-    answer = prepare(
+    answer = _answered(prepare(
         _Stated(_a_block(preview={"run": "./preview-to-file", "at": "pending.txt"}),
                 at_path, artifacts=_a_tree({})),
         "a-target",
-    )
+    ))
     check(
         "a preview written to a stated path is read back there, and the go names the path",
         answer["stopped_at"] is None
@@ -1557,17 +1695,17 @@ def self_test() -> int:
         f"reported {answer['report'][:1]!r}",
     )
     stale = _a_tree(dict(_scripts(), **{"pending.txt": "an earlier deploy's listing"}))
-    answer = prepare(
+    answer = _answered(prepare(
         _Stated(_a_block(preview={"run": "./preview", "at": "pending.txt"}),
                 stale, artifacts=_a_tree({})),
         "a-target",
-    )
+    ))
     check(
         "a file an earlier run left at the stated path is not read as this run's preview",
         answer["stopped_at"] == "preview" and answer["preview"] is None,
         f"read {answer['preview']!r}",
     )
-    for label, broken, overrides in (
+    preview_breaks: tuple[tuple[str, dict[str, tuple[int, str]], Block], ...] = (
         ("a preview that exits non-zero", {"preview": (1, "no such store")},
          {"preview": {"run": "./preview"}}),
         ("a preview that printed nothing", {"preview": (0, "")},
@@ -1576,10 +1714,11 @@ def self_test() -> int:
          {"preview": {"run": "./preview", "at": "never-written.txt"}}),
         ("a preview that left its stated path empty", {},
          {"preview": {"run": "./preview", "at": "empty.txt"}}),
-    ):
+    )
+    for label, broken, overrides in preview_breaks:
         tree = _a_tree(dict(_scripts(**broken), **{"empty.txt": ""}))
         stated_here = _Stated(_a_block(**overrides), tree, artifacts=_a_tree({}))
-        answer = prepare(stated_here, "a-target")
+        answer = _answered(prepare(stated_here, "a-target"))
         check(
             f"{label} stops the deploy at the preview, with no rehearsal run",
             answer["stopped_at"] == "preview"
@@ -1589,7 +1728,7 @@ def self_test() -> int:
         )
         check(
             f"and after {label} the write is refused",
-            apply(stated_here, "a-target", _a_go())["written"] is False,
+            _answered(apply(stated_here, "a-target", _a_go()))["written"] is False,
         )
     # ⛔ The placement rule for the new phase: a preview owed on the later side
     # holds the write however good the go.
@@ -1599,14 +1738,14 @@ def self_test() -> int:
                  sides={"preview": after, "apply": after}),
         _a_tree(_scripts()), artifacts=_a_tree({}),
     )
-    answer = prepare(owed, "a-target", side=before)
+    answer = _answered(prepare(owed, "a-target", side=before))
     check(
         "the earlier side names the preview still owed and asks no go, with no rehearsal stated",
         "preview falls on the other side" in answer["report"][0]
         and "no go is asked yet" in answer["report"][0],
         f"reported {answer['report'][:1]!r}",
     )
-    answer = apply(owed, "a-target", _a_go())
+    answer = _answered(apply(owed, "a-target", _a_go()))
     check(
         "the write is refused while its preview is still owed",
         answer["written"] is False and "preview is not on record" in answer["report"][0],
@@ -1615,16 +1754,16 @@ def self_test() -> int:
     prepare(owed, "a-target", side=after)
     check(
         "and made once the later side has shown it",
-        apply(owed, "a-target", _a_go_unrehearsed())["written"] is True,
+        _answered(apply(owed, "a-target", _a_go_unrehearsed()))["written"] is True,
     )
     check(
         "a step stating no preview says so in its plan rather than that nothing is pending",
-        "states no preview" in " ".join(plan(ready, "a-target")["report"]),
+        "states no preview" in " ".join(_answered(plan(ready, "a-target"))["report"]),
     )
 
     print("\nWhat the plan says about the order and who performs the write:")
     for order in ("before_invoke", "after_invoke"):
-        answer = plan(_Stated(_a_block(order=order), root), "a-target")
+        answer = _answered(plan(_Stated(_a_block(order=order), root), "a-target"))
         check(
             f"the plan carries {order} and says the go settles it",
             answer["order"] == order
@@ -1637,12 +1776,12 @@ def self_test() -> int:
     # refuses it at the load.
     check(
         "a live target's released set is read",
-        plan(_Stated(_a_block(), root, not_live=False), "a-target")["reads_record"]
+        _answered(plan(_Stated(_a_block(), root, not_live=False), "a-target"))["reads_record"]
         is True,
     )
     check(
         "and a target the session is the only user of has its own left unread",
-        plan(_Stated(_a_block(), root, not_live=True), "a-target")["reads_record"]
+        _answered(plan(_Stated(_a_block(), root, not_live=True), "a-target"))["reads_record"]
         is False,
     )
 
@@ -1650,7 +1789,7 @@ def self_test() -> int:
     before, after = _the_sides()
     split_block = _a_block(order=before, sides={"rehearse": after, "apply": after})
     split = _Stated(split_block, _a_tree(_scripts()), artifacts=_a_tree({}))
-    answer = prepare(split, "a-target")
+    answer = _answered(prepare(split, "a-target"))
     check(
         "prepared with no side named, nothing runs — the later phases would land on "
         "the wrong side of the deploy",
@@ -1658,7 +1797,7 @@ def self_test() -> int:
         and answer.get("record_at") is None,
         f"ran {[outcome['step'] for outcome in answer['ran']]!r}",
     )
-    answer = prepare(split, "a-target", side=before)
+    answer = _answered(prepare(split, "a-target", side=before))
     check(
         "the earlier side takes the dump and reads it back, and runs no rehearsal",
         [outcome["step"] for outcome in answer["ran"]] == ["backup.run", "backup.verify"],
@@ -1667,21 +1806,21 @@ def self_test() -> int:
     # ⛔ The rule § 35 states for every placement: the write follows its own
     # rehearsal, so with the rehearsal still owed on the later side the write is
     # refused however good the go.
-    answer = apply(split, "a-target", _a_go())
+    answer = _answered(apply(split, "a-target", _a_go()))
     check(
         "the write is refused while its rehearsal is still owed",
         answer["written"] is False and answer["ran"] == []
         and "rehearse is not on record" in " ".join(answer["report"]),
         f"reported {answer['report'][:1]!r}",
     )
-    answer = prepare(split, "a-target", side=after)
+    answer = _answered(prepare(split, "a-target", side=after))
     check(
         "the later side runs the rehearsal alone, after the dump on record",
         [outcome["step"] for outcome in answer["ran"]] == ["rehearse"]
         and "no divergence" in (answer["rehearsal"] or ""),
         f"ran {[outcome['step'] for outcome in answer['ran']]!r}",
     )
-    answer = apply(split, "a-target", _a_go())
+    answer = _answered(apply(split, "a-target", _a_go()))
     check(
         "and then the write is made, under its go",
         answer["written"] is True,
@@ -1692,18 +1831,18 @@ def self_test() -> int:
     before, after = _the_sides()
     # ⛔ One target, and both of its orders: the item this is written for is a
     # project whose releases need the write on either side, decided per release.
-    side_choice = {
+    side_choice: Block = {
         "name": "side", "values": [before, after], "default": before,
         "warnings": {after: "the new code serves before the write lands"},
     }
 
-    def chosen_target(**overrides):
+    def chosen_target(**overrides: Value) -> _Stated:
         return _Stated(
             _a_block(order="{choose:side}", **overrides), _a_tree(_scripts()),
             artifacts=_a_tree({}), choices=[dict(side_choice)],
         )
 
-    def a_go_naming(side):
+    def a_go_naming(side: str) -> str:
         return _a_go() + f" The write lands {side}."
 
     for label, chosen, side in (
@@ -1711,7 +1850,7 @@ def self_test() -> int:
         ("a run choosing the other side takes it", [f"side={after}"], after),
     ):
         target_here = chosen_target()
-        answer = plan(target_here, "a-target", chosen=chosen)
+        answer = _answered(plan(target_here, "a-target", chosen=chosen))
         check(
             f"{label}, and the plan says which and where it came from",
             answer["order"] == side
@@ -1726,7 +1865,7 @@ def self_test() -> int:
             f"the side taken ({side})" in answer["go_must_name"],
             f"must name {answer['go_must_name']!r}",
         )
-        answer = prepare(target_here, "a-target", chosen=chosen)
+        answer = _answered(prepare(target_here, "a-target", chosen=chosen))
         check(
             f"prepared on {side}, the dump still runs first and the sequence whole",
             [outcome["step"] for outcome in answer["ran"]]
@@ -1734,14 +1873,14 @@ def self_test() -> int:
             and answer["stopped_at"] is None,
             f"ran {[outcome['step'] for outcome in answer['ran']]!r}",
         )
-        refused = apply(target_here, "a-target", _a_go(), chosen=chosen)
+        refused = _answered(apply(target_here, "a-target", _a_go(), chosen=chosen))
         check(
             f"a go on {side} that does not name the side writes nothing",
             refused["written"] is False and refused["ran"] == []
             and f"no side {side!r}" in refused["report"][0],
             f"reported {refused['report'][:1]!r}",
         )
-        answer = apply(target_here, "a-target", a_go_naming(side), chosen=chosen)
+        answer = _answered(apply(target_here, "a-target", a_go_naming(side), chosen=chosen))
         check(
             f"and a go naming {side} makes the write",
             answer["written"] is True,
@@ -1750,7 +1889,7 @@ def self_test() -> int:
     check(
         "the warning declared for a side is in the plan when that side is taken",
         "the new code serves before the write lands" in " ".join(
-            plan(chosen_target(), "a-target", chosen=[f"side={after}"])["report"]
+            _answered(plan(chosen_target(), "a-target", chosen=[f"side={after}"]))["report"]
         ),
     )
 
@@ -1758,7 +1897,7 @@ def self_test() -> int:
     # not license a write handed the other.
     switched = chosen_target()
     prepare(switched, "a-target", chosen=[f"side={before}"])
-    answer = apply(switched, "a-target", a_go_naming(after), chosen=[f"side={after}"])
+    answer = _answered(apply(switched, "a-target", a_go_naming(after), chosen=[f"side={after}"]))
     check(
         "a reading taken on one side licenses no write handed the other",
         answer["written"] is False and answer["ran"] == []
@@ -1769,7 +1908,7 @@ def self_test() -> int:
     # ⛔ The dump fixed before the invocation, the rest chosen: the shape where a
     # chosen side moves the write and never the backup ahead of it.
     split_chosen = chosen_target(sides={"backup": before})
-    answer = prepare(split_chosen, "a-target", side=before, chosen=[f"side={after}"])
+    answer = _answered(prepare(split_chosen, "a-target", side=before, chosen=[f"side={after}"]))
     check(
         "with the backup fixed before and the side chosen after, the earlier side "
         "takes the dump alone",
@@ -1779,21 +1918,21 @@ def self_test() -> int:
     prepare(split_chosen, "a-target", side=after, chosen=[f"side={after}"])
     check(
         "and the write, after its rehearsal on the later side, is made under a go naming it",
-        apply(split_chosen, "a-target", a_go_naming(after),
-              chosen=[f"side={after}"])["written"] is True,
+        _answered(apply(split_chosen, "a-target", a_go_naming(after),
+              chosen=[f"side={after}"]))["written"] is True,
     )
 
-    refusal = None
+    refusal: str | None = None
     try:
         plan(chosen_target(), "a-target", chosen=["side=whenever"])
-    except config.ConfigError as refused:
-        refusal = refused.key
+    except config.ConfigError as refused_choice:
+        refusal = refused_choice.key
     check(
         "a side the choice does not allow is refused by § 33's resolution, before anything",
         refusal == "deploy.choices.side",
         f"refused on {refusal!r}",
     )
-    fixed = plan(_Stated(_a_block(), root), "a-target")
+    fixed = _answered(plan(_Stated(_a_block(), root), "a-target"))
     check(
         "a step stating a fixed order carries no chosen side and its go names none",
         fixed["side_chosen"] == []
@@ -1803,7 +1942,7 @@ def self_test() -> int:
     # ⚠️ The later side reached with no dump on record — a deploy that skipped
     # the earlier side, or an earlier deploy's reading for another target.
     orphan = _Stated(split_block, _a_tree(_scripts()), artifacts=_a_tree({}))
-    answer = prepare(orphan, "a-target", side=after)
+    answer = _answered(prepare(orphan, "a-target", side=after))
     check(
         "a later side with no dump on record stops before running anything",
         answer["ran"] == [] and answer["stopped_at"] == "rehearse"
@@ -1815,14 +1954,14 @@ def self_test() -> int:
     # sequence of this module's own calls that writes one.
     _keep(_record_path(orphan, "a-target"),
           {"target": "a-target", "step": None, "verified": [], "rehearsal": None})
-    answer = prepare(orphan, "a-target", side=after)
+    answer = _answered(prepare(orphan, "a-target", side=after))
     check(
         "a record of this step with no dump on it stops the later side as well",
         answer["ran"] == [] and answer["stopped_at"] == "rehearse",
         f"ran {[outcome['step'] for outcome in answer['ran']]!r}",
     )
-    answer = prepare(_Stated(_a_block(order=before), _a_tree(_scripts()),
-                             artifacts=_a_tree({})), "a-target", side=after)
+    answer = _answered(prepare(_Stated(_a_block(order=before), _a_tree(_scripts()),
+                             artifacts=_a_tree({})), "a-target", side=after))
     check(
         "a side no phase of the step falls on runs nothing and is no stop",
         answer.get("nothing_on_side") is True and answer["stopped_at"] is None,
@@ -1831,7 +1970,7 @@ def self_test() -> int:
 
     print("\nThe grouping value the go named, placed in the step's commands (§ 33):")
 
-    def grouped_target():
+    def grouped_target() -> _Stated:
         # ⛔ The write and its rehearsal place the value; the dump does too, so a
         # project dumping per version is the shape planted.
         return _Stated(
@@ -1844,7 +1983,7 @@ def self_test() -> int:
         )
 
     grouped = grouped_target()
-    answer = plan(grouped, "a-target", grouping="5.7")
+    answer = _answered(plan(grouped, "a-target", grouping="5.7"))
     check(
         "the plan shows the commands with the value placed, and where it was placed",
         answer["apply"] == "./write 5.7" and answer["grouping"] == "5.7"
@@ -1852,7 +1991,7 @@ def self_test() -> int:
         and "the grouping value (5.7)" in answer["go_must_name"],
         f"answered {answer['apply']!r}, {answer['go_must_name']!r}",
     )
-    said = None
+    said: str | None = None
     try:
         plan(grouped, "a-target")
     except config.ConfigError as error:
@@ -1862,7 +2001,7 @@ def self_test() -> int:
         said is not None and "apply" in said and "--grouping-value" in said,
         f"raised {said!r}",
     )
-    answer = prepare(grouped, "a-target", grouping="5.7")
+    answer = _answered(prepare(grouped, "a-target", grouping="5.7"))
     check(
         "prepared under the value, the dump and the rehearsal run with it placed",
         [outcome["step"] for outcome in answer["ran"]]
@@ -1872,29 +2011,29 @@ def self_test() -> int:
         and answer["stopped_at"] is None,
         f"ran {[outcome['command'] for outcome in answer['ran']]!r}",
     )
-    refused = apply(grouped, "a-target", _a_go(), grouping="5.7")
+    refused = _answered(apply(grouped, "a-target", _a_go(), grouping="5.7"))
     check(
         "a go that does not name the grouping value writes nothing",
         refused["written"] is False and refused["ran"] == []
         and "no grouping value '5.7'" in refused["report"][0],
         f"reported {refused['report'][:1]!r}",
     )
-    refused = apply(grouped, "a-target", _a_go() + " For 5.8.", grouping="5.8")
+    refused = _answered(apply(grouped, "a-target", _a_go() + " For 5.8.", grouping="5.8"))
     check(
         "a reading prepared under one value licenses no write under another",
         refused["written"] is False and refused["ran"] == []
         and "grouping value '5.7'" in refused["report"][0],
         f"reported {refused['report'][:1]!r}",
     )
-    answer = apply(grouped, "a-target", _a_go() + " For 5.7.", grouping="5.7")
+    answer = _answered(apply(grouped, "a-target", _a_go() + " For 5.7.", grouping="5.7"))
     check(
         "a go naming the value makes the write, with the value placed",
         answer["written"] is True
         and [o["command"] for o in answer["ran"] if o["step"] == "apply"] == ["./write 5.7"],
         f"reported {answer['report'][:1]!r}",
     )
-    fixed = plan(_Stated(_a_block(), _a_tree(_scripts()), artifacts=_a_tree({})),
-                 "a-target")
+    fixed = _answered(plan(_Stated(_a_block(), _a_tree(_scripts()), artifacts=_a_tree({})),
+                 "a-target"))
     check(
         "a step placing no value carries none and its go is asked for none",
         fixed["grouping"] is None
@@ -1904,7 +2043,7 @@ def self_test() -> int:
 
     print("\nA go naming the values, written as a person answers the option set (§ 35):")
 
-    def staging_target():
+    def staging_target() -> _Stated:
         # ⛔ Every value the go binds to is in play at once: a named target, a
         # named step, a placed grouping value, no backup, and a clean rehearsal.
         return _Stated(
@@ -1922,7 +2061,7 @@ def self_test() -> int:
 
     valued_go = "Go staging before-image 5.7, rehearsal clean, no backup"
     staged = staging_target()
-    asked = plan(staged, "staging", step="before-image", grouping="5.7")
+    asked = _answered(plan(staged, "staging", step="before-image", grouping="5.7"))
     check(
         "the plan asks for the values themselves, the target's name among them",
         "the target (staging)" in asked["go_must_name"]
@@ -1931,15 +2070,15 @@ def self_test() -> int:
         f"asks {asked['go_must_name']!r}",
     )
     prepare(staged, "staging", step="before-image", grouping="5.7")
-    refused = apply(staged, "staging", valued_go.replace("staging ", ""),
-                    step="before-image", grouping="5.7")
+    refused = _answered(apply(staged, "staging", valued_go.replace("staging ", ""),
+                    step="before-image", grouping="5.7"))
     check(
         "the same go with the target's name removed is refused, naming the target",
         refused["written"] is False and refused["ran"] == []
         and "no target 'staging'" in refused["report"][0],
         f"reported {refused['report'][:1]!r}",
     )
-    answer = apply(staged, "staging", valued_go, step="before-image", grouping="5.7")
+    answer = _answered(apply(staged, "staging", valued_go, step="before-image", grouping="5.7"))
     check(
         "a go naming the target, step, value, verdict and no backup writes",
         answer["written"] is True
@@ -1949,8 +2088,8 @@ def self_test() -> int:
     for word in GO_VERDICT_WORDS:
         fresh = staging_target()
         prepare(fresh, "staging", step="before-image", grouping="5.7")
-        answer = apply(fresh, "staging", valued_go.replace("clean", word),
-                       step="before-image", grouping="5.7")
+        answer = _answered(apply(fresh, "staging", valued_go.replace("clean", word),
+                       step="before-image", grouping="5.7"))
         check(f"the verdict said as {word!r} is accepted", answer["written"] is True,
               f"reported {answer['report'][:1]!r}")
 
@@ -1967,26 +2106,27 @@ def self_test() -> int:
         ],
         listed_tree, artifacts=listed_artifacts,
     )
-    answer = plan(listed, "a-target")
+    answer = _answered(plan(listed, "a-target"))
     check(
         "the preflight's plan names every step in the order listed",
         [each["step"] for each in answer["plans"]] == ["first", "second", "third"],
         f"planned {answer.get('plans')!r}",
     )
-    for label, call in (
+    unaddressed: tuple[tuple[str, Callable[[], Answer | None]], ...] = (
         ("a step asked for by no name on a listed target is refused",
          lambda: prepare(listed, "a-target")),
         ("a step the target does not list is refused",
          lambda: prepare(listed, "a-target", step="fourth")),
         ("a name on a target with one step is refused",
          lambda: prepare(ready, "a-target", step="first")),
-    ):
+    )
+    for label, call in unaddressed:
         try:
             call()
-            refused = False
+            was_refused = False
         except _Unaddressed:
-            refused = True
-        check(label, refused)
+            was_refused = True
+        check(label, was_refused)
 
     def a_go_for(step: str) -> str:
         return _a_go() + f" This is the go for {step}."
@@ -1994,7 +2134,7 @@ def self_test() -> int:
     prepare(listed, "a-target", step="first", side=before)
     # ⛔ One step's reading may never license another's write: each write has its
     # own go after its own evidence (§ 35).
-    answer = apply(listed, "a-target", a_go_for("second"), step="second")
+    answer = _answered(apply(listed, "a-target", a_go_for("second"), step="second"))
     check(
         "one step's preparation does not license another step's write",
         answer["written"] is False and answer["ran"] == []
@@ -2009,38 +2149,38 @@ def self_test() -> int:
         [dict(_a_block(), name="a step"), dict(_a_block(), name="a-step")],
         _a_tree(_scripts()), artifacts=_a_tree({}),
     )
-    prepared_twin = prepare(twins, "a-target", step="a step")
+    prepared_twin = _answered(prepare(twins, "a-target", step="a step"))
     check(
         "two step names collide on one record path, which is what makes the arm below reach",
         prepared_twin["record_at"] == _record_path(twins, "a-target", "a-step"),
         f"prepared at {prepared_twin['record_at']!r}",
     )
-    answer = apply(twins, "a-target", a_go_for("a-step"), step="a-step")
+    answer = _answered(apply(twins, "a-target", a_go_for("a-step"), step="a-step"))
     check(
         "and the reading taken for one is refused for the other",
         answer["written"] is False and answer["ran"] == [],
         f"reported {answer['report'][:1]!r}",
     )
-    answer = apply(listed, "a-target", _a_go(), step="first")
+    answer = _answered(apply(listed, "a-target", _a_go(), step="first"))
     check(
         "a go that does not name its step is refused, on a listed target",
         answer["written"] is False and "step 'first'" in " ".join(answer["report"]),
         f"reported {answer['report'][:1]!r}",
     )
-    answer = apply(listed, "a-target", a_go_for("second"), step="first")
+    answer = _answered(apply(listed, "a-target", a_go_for("second"), step="first"))
     check(
         "and so is a go naming another step",
         answer["written"] is False and "step 'first'" in " ".join(answer["report"]),
         f"reported {answer['report'][:1]!r}",
     )
-    answer = apply(listed, "a-target", a_go_for("first"), step="first")
+    answer = _answered(apply(listed, "a-target", a_go_for("first"), step="first"))
     check("a go naming its own step writes", answer["written"] is True,
           f"reported {answer['report'][:1]!r}")
     # The invocation, then the later side.
     prepare(listed, "a-target", step="second", side=after)
     apply(listed, "a-target", a_go_for("second"), step="second")
     prepare(listed, "a-target", step="third", side=after)
-    answer = apply(listed, "a-target", a_go_for("third"), step="third")
+    answer = _answered(apply(listed, "a-target", a_go_for("third"), step="third"))
     states = {each["step"]: each["state"] for each in answer.get("writes") or []}
     check(
         "a write failing after the invocation names the writes made and not made",
@@ -2069,7 +2209,7 @@ def self_test() -> int:
     # would stop the deploy: what holds is that neither is run.
     root = _a_tree(_scripts(dump=(1, "must not run"), **{"read-back": (1, "must not run")}))
     stated = _Stated(unbacked, root, artifacts=_a_tree({}))
-    answer = plan(stated, "a-target")
+    answer = _answered(plan(stated, "a-target"))
     check(
         "the plan says the step takes no backup, quoting the reason",
         answer["backup_absent"] == reason
@@ -2083,23 +2223,25 @@ def self_test() -> int:
     )
     check(
         "a step that takes a backup asks for no such words",
-        GO_MUST_NAME_NO_BACKUP not in plan(
-            _Stated(_a_block(), root), "a-target")["go_must_name"],
+        GO_MUST_NAME_NO_BACKUP not in _answered(plan(
+            _Stated(_a_block(), root), "a-target"))["go_must_name"],
     )
-    answer = prepare(stated, "a-target")
+    answer = _answered(prepare(stated, "a-target"))
     check(
         "preparing it runs the rehearsal alone, and no dump",
         answer["stopped_at"] is None
         and [outcome["step"] for outcome in answer["ran"]] == ["rehearse"],
         f"ran {[outcome['step'] for outcome in answer['ran']]!r} / {answer['report'][:1]!r}",
     )
-    answer = apply(stated, "a-target", _a_go())
+    answer = _answered(apply(stated, "a-target", _a_go()))
     check(
         "a go that does not say there is no backup is refused",
         answer["written"] is False and "no no backup" in " ".join(answer["report"]),
         f"reported {answer['report'][:1]!r}",
     )
-    answer = apply(stated, "a-target", _a_go() + " There is no backup, and that is accepted.")
+    answer = _answered(
+        apply(stated, "a-target", _a_go() + " There is no backup, and that is accepted.")
+    )
     check(
         "a go that says so writes",
         answer["written"] is True,
@@ -2107,10 +2249,10 @@ def self_test() -> int:
     )
     # ⛔ After the write fails, the report names that no dump exists rather than a
     # dump a recovery would look for.
-    broken = _Stated(unbacked, _a_tree(_scripts(write=(1, "half applied"))),
-                     artifacts=_a_tree({}))
-    prepare(broken, "a-target")
-    answer = apply(broken, "a-target", _a_go() + " No backup, understood.")
+    failing = _Stated(unbacked, _a_tree(_scripts(write=(1, "half applied"))),
+                      artifacts=_a_tree({}))
+    prepare(failing, "a-target")
+    answer = _answered(apply(failing, "a-target", _a_go() + " No backup, understood."))
     check(
         "a failed write reports that no dump was taken, with the reason",
         answer["written"] is False
@@ -2121,7 +2263,7 @@ def self_test() -> int:
     previewed = _Stated(
         _a_block(backup={"absent_reason": reason}, preview={"run": "./preview"}),
         root, artifacts=_a_tree({}))
-    answer = prepare(previewed, "a-target")
+    answer = _answered(prepare(previewed, "a-target"))
     check(
         "with a preview stated, the sequence starts at the preview and no dump runs",
         answer["stopped_at"] is None
@@ -2130,20 +2272,20 @@ def self_test() -> int:
     )
     bare = _Stated(_a_block(backup={"absent_reason": reason}, rehearse=None),
                    root, artifacts=_a_tree({}))
-    answer = prepare(bare, "a-target")
+    answer = _answered(prepare(bare, "a-target"))
     check(
         "with no rehearsal either, nothing is prepared and the reading is recorded",
         answer["ran"] == [] and answer.get("record_at") is not None
         and "Nothing was prepared" in answer["report"][0],
         f"reported {answer['report'][:1]!r}",
     )
-    answer = apply(bare, "a-target", _a_go() + " No backup.")
+    answer = _answered(apply(bare, "a-target", _a_go() + " No backup."))
     check(
         "a go giving a verdict where no rehearsal ran is refused, naming no rehearsal",
         answer["written"] is False and "no no rehearsal" in " ".join(answer["report"]),
         f"reported {answer['report'][:1]!r}",
     )
-    answer = apply(bare, "a-target", _a_go_unrehearsed() + " No backup.")
+    answer = _answered(apply(bare, "a-target", _a_go_unrehearsed() + " No backup."))
     check(
         "and its write is entered under a go that says so",
         answer["written"] is True,
@@ -2156,14 +2298,14 @@ def self_test() -> int:
         _a_block(backup={"absent_reason": reason},
                  sides={"rehearse": before, "apply": after}),
         root, artifacts=_a_tree({}))
-    answer = prepare(split, "a-target", side=before)
+    answer = _answered(prepare(split, "a-target", side=before))
     check(
         "a split step taking no backup starts its sequence at the rehearsal",
         answer["stopped_at"] is None
         and [outcome["step"] for outcome in answer["ran"]] == ["rehearse"],
         f"reported {answer['report'][:1]!r}",
     )
-    answer = apply(split, "a-target", _a_go() + " No backup.")
+    answer = _answered(apply(split, "a-target", _a_go() + " No backup."))
     check(
         "and the write after the invocation is made under its go",
         answer["written"] is True,
@@ -2177,7 +2319,7 @@ def self_test() -> int:
         check(
             "this project states no deploy target, so it states no live data step",
             not targets,
-            f"states {len(targets)} target(s)",
+            f"states {len(config.as_list(targets))} target(s)",
         )
     except config.ConfigError as error:
         failures += 1
@@ -2188,6 +2330,25 @@ def self_test() -> int:
         + ("All green." if not failures else f"{failures} failure(s).")
     )
     return 1 if failures else 0
+
+
+def _print_json(value: object) -> None:
+    """One answer of the invocation, printed as the JSON a caller reads."""
+    print(json.dumps(value, indent=2, ensure_ascii=False))
+
+
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    action: str | None
+    target: str | None
+    given: str | None
+    step: str | None
+    side: str | None
+    choose: list[str] | None
+    grouping_value: str | None
+    skills_root: str | None
+    self_test: bool
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2219,7 +2380,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--self-test", action="store_true")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
 
     if args.self_test:
         return self_test()
@@ -2232,7 +2393,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         resolved = config.load(args.skills_root or os.getcwd())
     except config.ConfigError as error:
-        print(json.dumps({"error": str(error)}, indent=2, ensure_ascii=False))
+        _print_json({"error": str(error)})
         return 2
 
     if args.action == "apply" and not args.given:
@@ -2240,13 +2401,15 @@ def main(argv: list[str] | None = None) -> int:
         # supplies a default for**: a write with no answer behind it is the act
         # § 35 exists to stop, and an empty string would be refused one branch
         # later while reading as an answer somebody gave.
-        print(json.dumps({
+        _print_json({
             "error": "--given is required: the write is licensed by a person's own "
                      "answer, naming the target by its name and the rehearsal's "
                      "verdict (§ 35).",
-        }, indent=2, ensure_ascii=False))
+        })
         return 1
 
+    answer: Answer | None = None
+    report: Report | None = None
     try:
         if args.action == "plan":
             answer = plan(resolved, args.target, args.step, args.choose,
@@ -2255,28 +2418,28 @@ def main(argv: list[str] | None = None) -> int:
             answer = prepare(resolved, args.target, args.step, args.side, args.choose,
                              args.grouping_value)
         elif args.action == "apply":
-            answer = apply(resolved, args.target, args.given, args.step, args.choose,
+            answer = apply(resolved, args.target, args.given or "", args.step, args.choose,
                            args.grouping_value)
         else:
-            answer = _report(resolved, args.target, args.choose, args.grouping_value)
+            report = _report(resolved, args.target, args.choose, args.grouping_value)
     except (_Unaddressed, config.ConfigError) as error:
         # ⛔ The configuration does not answer to the step named, or to a choice
         # the run was handed (§ 33), which is a reading that could not be taken
         # rather than a step that stopped.
-        print(json.dumps({"error": str(error)}, indent=2, ensure_ascii=False))
+        _print_json({"error": str(error)})
         return 2
-    if args.action is None:
-        print(json.dumps(answer, indent=2, ensure_ascii=False))
-        return NO_STEP if answer["live_data_step"] is None else 0
+    if report is not None:
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return NO_STEP if report["live_data_step"] is None else 0
 
     if answer is None:
         read = resolved.live_data_step(args.target)
-        print(json.dumps({
+        _print_json({
             "target": args.target,
             "live_data_step": None,
             "names": read["names"],
             "report": read["report"],
-        }, indent=2, ensure_ascii=False))
+        })
         return NO_STEP
     print(json.dumps(answer, indent=2, ensure_ascii=False))
     if args.action == "plan":
