@@ -818,7 +818,7 @@ class Carrier(Protocol):
 
     def from_config(self, configuration: config.Config) -> Value: ...
 
-    def render(self, stated: Value) -> str: ...
+    def render(self, stated: Block) -> str: ...
 
 
 class FacetGate(NamedTuple):
@@ -894,7 +894,13 @@ def _cannot_run(gate: FacetGate) -> Callable[[config.Config], str | None]:
 
 
 def _checker(gate: FacetGate) -> Callable[[config.Config], str]:
-    return lambda c: gate.module.render(_stated(gate, c))
+    def checker(configuration: config.Config) -> str:
+        stated = _stated(gate, configuration)
+        if not isinstance(stated, dict):
+            raise ValueError(f"the `{gate.facet}` facet reads as {stated!r}, so no checker "
+                             "is rendered from it")
+        return gate.module.render(stated)
+    return checker
 
 
 def _workflow(gate: FacetGate) -> Callable[[config.Config], str]:

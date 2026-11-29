@@ -61,7 +61,7 @@ import sys
 # section out of the body. ⛔ Empty in the toolkit's own copy and rendered by
 # the install step, which is what keeps one project's vocabulary out of every
 # other project's gate.
-SECTIONS: tuple = ()
+SECTIONS: tuple[tuple[str, str, str], ...] = ()
 
 # --- the grammar of a section ----------------------------------------------
 #
@@ -113,7 +113,8 @@ def sections(body: str, heading: str) -> list[list[str]]:
         if not fenced:
             match = HEADING.match(line)
             if match:
-                title = match.group(2).strip().strip(DECORATION).strip().lower()
+                titled: str = match.group(2)
+                title = titled.strip().strip(DECORATION).strip().lower()
                 if current is not None:
                     found.append(current)
                     current = None
@@ -149,7 +150,7 @@ def answered_nothing(stated: list[str], answer: str) -> bool:
     return written.rstrip(".").casefold() == answer.strip().rstrip(".").casefold()
 
 
-def verdict(body: str, stated_sections) -> list[str]:
+def verdict(body: str, stated_sections: tuple[tuple[str, str, str], ...]) -> list[str]:
     """Every refusal this body earns, or an empty list.
 
     ⛔ All of them, never the first. A body with three sections missing hears
@@ -157,7 +158,7 @@ def verdict(body: str, stated_sections) -> list[str]:
     readiness gate's rule one surface over, arriving at the artifact a role
     writes rather than at the item it reads.
     """
-    refusals = []
+    refusals: list[str] = []
     for heading, nothing_needed, read_by in stated_sections:
         found = sections(body, heading)
         if not found:
@@ -251,6 +252,12 @@ def read_body(body_file: str | None) -> str:
 # --- the command line ------------------------------------------------------
 
 
+class _Arguments:
+    """What the parser hands back, an attribute per argument."""
+
+    body_file: str | None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Hold a pull request body to the sections this project states.",
@@ -263,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
     # tolerant parse makes a mistyped `--body-file` into a silent fall-through
     # to the environment or to the host, so the run answers about a body
     # nobody asked it to read and reports a verdict either way.
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
 
     # ⛔ Answered before a body is read, and answered as a configuration rather
     # than as a pass. A project stating no section has no gate, and a copy of
@@ -303,12 +310,14 @@ def main(argv: list[str] | None = None) -> int:
 # copy it runs is the half above.
 
 
-RENDER_SENTINEL = "# ---- the vendored half ends here "
-
-from typing import TYPE_CHECKING  # noqa: E402
+from typing import TYPE_CHECKING, TypedDict  # noqa: E402 -- below the sentinel on purpose
 
 if TYPE_CHECKING:
-    import config  # noqa: F401 -- named by `from_config`'s signature, read through its argument
+    # ⛔ Names only, for the checker: the reader is imported where it is read, and
+    # the vendored half above must not depend on it at all.
+    from config import Block, Config, Value
+
+RENDER_SENTINEL = "# ---- the vendored half ends here "
 
 # What the rendered copy ends with, in place of everything below the sentinel.
 # ⛔ Nothing in it moves between runs, which is the install step's own
@@ -318,7 +327,7 @@ RENDER_TAIL = 'if __name__ == "__main__":\n    sys.exit(main())\n'
 
 # The line the sections are rendered over. ⛔ Matched whole and anchored, so a
 # render is a substitution of one line and never a search through the source.
-PLACEHOLDER = "SECTIONS: tuple = ()"
+PLACEHOLDER = "SECTIONS: tuple[tuple[str, str, str], ...] = ()"
 
 
 def _source() -> str:
@@ -326,7 +335,7 @@ def _source() -> str:
         return handle.read()
 
 
-def rendered_sections(stated_sections) -> str:
+def rendered_sections(stated_sections: tuple[tuple[str, str, str], ...]) -> str:
     """The `SECTIONS` line a project's own stated sections render to."""
     if not stated_sections:
         return PLACEHOLDER
@@ -334,7 +343,7 @@ def rendered_sections(stated_sections) -> str:
         f"    ({heading!r}, {nothing!r}, {read_by!r}),\n"
         for heading, nothing, read_by in stated_sections
     )
-    return "SECTIONS: tuple = (\n" + members + ")"
+    return "SECTIONS: tuple[tuple[str, str, str], ...] = (\n" + members + ")"
 
 
 def render(stated_sections: tuple[tuple[str, str, str], ...]) -> str:
@@ -357,7 +366,19 @@ def render(stated_sections: tuple[tuple[str, str, str], ...]) -> str:
         + RENDER_TAIL
 
 
-def from_config(configuration: config.Config) -> tuple[tuple[str, str, str], ...]:
+def _stated(entry: Block, key: str) -> str:
+    """One of an entry's three strings, which the reader has already held to one."""
+    value = entry[key]
+    return value if isinstance(value, str) else str(value)
+
+
+def _entries(listed: Value) -> list[Block]:
+    """`body_sections` as the reader hands it over: a list of mappings, or nothing."""
+    return [entry for entry in listed if isinstance(entry, dict)] \
+        if isinstance(listed, list) else []
+
+
+def from_config(configuration: Config) -> tuple[tuple[str, str, str], ...]:
     """`body_sections` as this file's own triples, read through the reader.
 
     ⛔ Keyed off the surface's names and not re-spelled: the reader has already
@@ -365,8 +386,8 @@ def from_config(configuration: config.Config) -> tuple[tuple[str, str, str], ...
     three strings per entry.
     """
     return tuple(
-        (entry["heading"], entry["nothing_needed"], entry["read_by"])
-        for entry in (configuration.get("body_sections") or [])
+        (_stated(entry, "heading"), _stated(entry, "nothing_needed"), _stated(entry, "read_by"))
+        for entry in _entries(configuration.get("body_sections") or [])
     )
 
 
@@ -381,7 +402,18 @@ def from_config(configuration: config.Config) -> tuple[tuple[str, str, str], ...
 # no use for it.
 
 
-def collected(entries, body: str) -> list[dict]:
+class Collected(TypedDict):
+    """One section as `collected` reads it out of a change's body."""
+
+    heading: str
+    read_by: str
+    when: Value
+    answered_by: Value
+    reading: str
+    stated: list[str]
+
+
+def collected(entries: list[Block] | None, body: str) -> list[Collected]:
     """Each section this project states, read out of one change's body.
 
     ⛔ **Through the same grammar the gate applies, which is the whole reason
@@ -408,19 +440,20 @@ def collected(entries, body: str) -> list[dict]:
     the step falls and who answers it -- so the collecting role reads them here
     rather than going back to the configuration per section.
     """
-    read: list[dict] = []
+    read: list[Collected] = []
     for entry in entries or []:
-        triple = (entry["heading"], entry["nothing_needed"], entry["read_by"])
-        found = sections(body, entry["heading"])
+        triple = (_stated(entry, "heading"), _stated(entry, "nothing_needed"),
+                  _stated(entry, "read_by"))
+        found = sections(body, triple[0])
         stated = claims(found[0]) if len(found) == 1 else []
         read.append({
-            "heading": entry["heading"],
-            "read_by": entry["read_by"],
+            "heading": triple[0],
+            "read_by": triple[2],
             "when": entry.get("when"),
             "answered_by": entry.get("answered_by"),
             "reading": (
                 "unheld" if verdict(body, (triple,))
-                else "nothing" if answered_nothing(stated, entry["nothing_needed"])
+                else "nothing" if answered_nothing(stated, triple[1])
                 else "owed"
             ),
             "stated": stated,
@@ -428,9 +461,9 @@ def collected(entries, body: str) -> list[dict]:
     return read
 
 
-def _rendered_collection(read: list[dict]) -> str:
+def _rendered_collection(read: list[Collected]) -> str:
     """What a collecting role is handed, one section per block."""
-    out = []
+    out: list[str] = []
     for section in read:
         out.append(
             f"{section['reading']}: {section['heading']!r} "
@@ -439,6 +472,14 @@ def _rendered_collection(read: list[dict]) -> str:
         )
         out.extend(f"    {line}" for line in section["stated"])
     return "\n".join(out)
+
+
+class _CollectArguments:
+    """What `collect`'s parser hands back, an attribute per argument."""
+
+    collect: bool
+    body_file: str
+    skills_root: str
 
 
 def collect(argv: list[str] | None = None) -> int:
@@ -460,7 +501,7 @@ def collect(argv: list[str] | None = None) -> int:
         "--skills-root", default=".",
         help="the directory the project's configuration is resolved from (§ 1)",
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_CollectArguments())
 
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import config  # noqa: PLC0415 -- the one reader of the surface, imported here
@@ -474,7 +515,7 @@ def collect(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
-    entries = loaded.get("body_sections") or []
+    entries = _entries(loaded.get("body_sections") or [])
     # ⛔ A stated absence and its own status, which is `title_form.py render`'s
     # answer for a project stating no form: a project requiring no section owes
     # no step, and that is not a run that found nothing.
@@ -722,7 +763,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     # ⚠️ Entries as the reader hands them over -- every key the facet declares,
     # since what a collecting role reads off a section is `when` and
     # `answered_by` beside the heading.
-    def _entry(triple, when, answered_by) -> dict:
+    def _entry(triple: tuple[str, str, str], when: str, answered_by: str) -> Block:
         heading, nothing, reader = triple
         return {"heading": heading, "nothing_needed": nothing, "read_by": reader,
                 "when": when, "answered_by": answered_by}
@@ -821,7 +862,7 @@ def _parses(text: str) -> bool:
 def _imports(text: str) -> set[str]:
     """Every top-level module this source imports, by name."""
     import ast
-    found = set()
+    found: set[str] = set()
     for node in ast.walk(ast.parse(text)):
         if isinstance(node, ast.Import):
             found.update(alias.name.split(".")[0] for alias in node.names)

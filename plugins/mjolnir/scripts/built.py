@@ -36,6 +36,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from typing import Callable
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -76,9 +77,9 @@ class FindingError(Exception):
 # --- where the step runs ----------------------------------------------------
 
 
-def decide(resolved, point: str) -> dict:
+def decide(resolved: reader.Config, point: str) -> reader.Block:
     """Whether the step runs at `point`, and what a finding does there."""
-    points = resolved.get(reader.BUILT_CHECK_POINTS_PATH) or []
+    points = reader.as_texts(resolved.get(reader.BUILT_CHECK_POINTS_PATH) or [])
     on_finding = resolved.get(f"{reader.BUILT_CHECK_KEY}.on_finding")
     allowed = resolved.facts.get("lists", {}).get(reader.BUILT_CHECK_POINTS_PATH, [])
     if point not in allowed:
@@ -103,13 +104,16 @@ def decide(resolved, point: str) -> dict:
 # --- the finding ------------------------------------------------------------
 
 
-def _check_path(root: str, value) -> str:
+def _check_path(root: str, value: reader.Value) -> str:
     if not isinstance(value, str) or not value.strip():
         raise FindingError("a path citation is empty; it names a file in the tree (§ 42).")
     path, first, last = value, None, None
     match = LINE_SUFFIX.match(value)
     if match:
-        path, first, last = match.group(1), int(match.group(2)), match.group(3)
+        path_group: str = match.group(1)
+        first_group: str = match.group(2)
+        last_group: str | None = match.group(3)
+        path, first, last = path_group, int(first_group), last_group
     if os.path.isabs(path) or os.path.normpath(path).split(os.sep)[0] == "..":
         raise FindingError(
             f"the path `{value}` is not inside the tree; a citation is repository-relative (§ 42)."
@@ -133,7 +137,7 @@ def _check_path(root: str, value) -> str:
     return f"path {value}"
 
 
-def _check_commit(root: str, value) -> str:
+def _check_commit(root: str, value: reader.Value) -> str:
     if not isinstance(value, str) or not COMMIT_SHAPE.match(value):
         raise FindingError(
             f"the commit `{value}` is not a commit name; it is 7 to 40 lowercase hex (§ 42)."
@@ -152,7 +156,7 @@ def _check_commit(root: str, value) -> str:
     return f"commit {value}"
 
 
-def _check_change(_root: str, value) -> str:
+def _check_change(_root: str, value: reader.Value) -> str:
     # ⚠️ The host is not asked: a change is held to its form only, which § 42
     # states. A path and a commit are read locally and need no credential.
     if not isinstance(value, str) or not CHANGE_SHAPE.match(value):
@@ -162,10 +166,12 @@ def _check_change(_root: str, value) -> str:
     return f"change {value}"
 
 
-CITE_CHECKS = {"path": _check_path, "commit": _check_commit, "change": _check_change}
+CITE_CHECKS: dict[str, Callable[[str, reader.Value], str]] = {
+    "path": _check_path, "commit": _check_commit, "change": _check_change,
+}
 
 
-def _check_bullet(root: str, index: int, entry) -> dict:
+def _check_bullet(root: str, index: int, entry: reader.Value) -> reader.Block:
     where = f"bullet {index + 1}"
     if not isinstance(entry, dict):
         raise FindingError(f"{where} is not a mapping of `bullet`, `verdict` and its evidence (§ 42).")
@@ -173,7 +179,7 @@ def _check_bullet(root: str, index: int, entry) -> dict:
     if not isinstance(text, str) or not text.strip():
         raise FindingError(f"{where} states no bullet; each entry carries the bullet it read (§ 42).")
     verdict = entry.get("verdict")
-    if verdict not in BULLET_VERDICTS:
+    if not isinstance(verdict, str) or verdict not in BULLET_VERDICTS:
         raise FindingError(
             f"{where} has verdict {verdict!r}; a bullet's verdict is one of "
             f"{' | '.join(BULLET_VERDICTS)} (§ 42)."
@@ -192,7 +198,7 @@ def _check_bullet(root: str, index: int, entry) -> dict:
                 f"{where} is `built` and cites nothing; a built bullet names the path, commit "
                 "or change that answers it (§ 42)."
             )
-        named = []
+        named: list[str] = []
         for cite in evidence:
             if not isinstance(cite, dict) or len(cite) != 1 or next(iter(cite)) not in CITE_KINDS:
                 raise FindingError(
@@ -204,14 +210,14 @@ def _check_bullet(root: str, index: int, entry) -> dict:
                 named.append(CITE_CHECKS[kind](root, value))
             except FindingError as error:
                 raise FindingError(f"{where}: {error}") from None
-        return {"bullet": text, "verdict": verdict, "cites": named}
+        return {"bullet": text, "verdict": verdict, "cites": [*named]}
     if not isinstance(evidence, str) or not evidence.strip():
         what = "what was read" if verdict == ABSENT else "what could not be read, and why"
         raise FindingError(f"{where} is `{verdict}` and does not say {what} (§ 42).")
     return {"bullet": text, "verdict": verdict, evidence_key: evidence}
 
 
-def item_verdict(bullets: list) -> str:
+def item_verdict(bullets: list[reader.Block]) -> str:
     """§ 42's derivation, from the bullets and from nothing else."""
     verdicts = {entry["verdict"] for entry in bullets}
     if verdicts == {BUILT}:
@@ -223,7 +229,7 @@ def item_verdict(bullets: list) -> str:
     return UNESTABLISHED
 
 
-def check(finding, resolved, root: str) -> dict:
+def check(finding: reader.Value, resolved: reader.Config, root: str) -> reader.Block:
     """Refuse a shape § 42 refuses; otherwise the verdict and what the role does."""
     if not isinstance(finding, dict):
         raise FindingError("the finding is not a mapping of the form's fields (§ 42).")
@@ -244,7 +250,8 @@ def check(finding, resolved, root: str) -> dict:
             f"the finding names no item ({item!r}); it is the item's identifier (§ 42)."
         )
     point = finding["point"]
-    decided = decide(resolved, point)
+    # ⚠️ A point that is not text is no point `decide` knows, and is refused there by name.
+    decided = decide(resolved, str(point))
     if not decided["runs"]:
         raise FindingError(
             f"the finding is for `{point}`, where this project runs no step; a finding nobody "
@@ -283,31 +290,38 @@ def check(finding, resolved, root: str) -> dict:
         "point": point,
         "verdict": verdict,
         "does": does,
-        "offers": offers,
+        "offers": [*offers],
         "performed": "nothing",
-        "bullets": bullets,
+        "bullets": [*bullets],
     }
 
 
 # --- the command ------------------------------------------------------------
 
 
-def form() -> dict:
+def form() -> reader.Block:
     """What `form` prints: the file's format first, since `check` reads nothing else."""
     return {
         "format": "one JSON object carrying exactly these fields",
-        "fields": FORM,
-        "bullet_evidence": BULLET_FORM,
-        "cites": list(CITE_KINDS),
+        "fields": {**FORM},
+        "bullet_evidence": {**BULLET_FORM},
+        "cites": [*CITE_KINDS],
     }
 
 
-def _load_finding(path: str):
+def _load_finding(path: str) -> reader.Value:
     with open(path, encoding="utf-8") as handle:
-        return json.load(handle)
+        loaded: object = json.load(handle)
+    return reader.as_value(loaded)
 
 
-def main(argv: list) -> int:
+def _arg(args: argparse.Namespace, name: str) -> str | None:
+    """One text argument of the command line, None where it was not given."""
+    given: object = getattr(args, name, None)
+    return given if isinstance(given, str) else None
+
+
+def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--skills-root", default=".")
     parser.add_argument("--self-test", action="store_true")
@@ -322,32 +336,35 @@ def main(argv: list) -> int:
     sub.add_parser("form")
     args = parser.parse_args(argv)
 
-    if args.self_test:
+    self_testing: object = args.self_test
+    if self_testing:
         return self_test()
-    if args.command == "form":
+    command: object = args.command
+    if command == "form":
         print(json.dumps(form(), indent=2, ensure_ascii=False))
         return 0
-    if args.command not in ("decide", "check"):
+    if command not in ("decide", "check"):
         parser.print_usage(sys.stderr)
         return 2
     try:
-        resolved = reader.load(args.skills_root)
+        resolved = reader.load(_arg(args, "skills_root") or ".")
     except reader.ConfigError as error:
         print(str(error), file=sys.stderr)
         return 2
     try:
-        if args.command == "decide":
-            answer = decide(resolved, args.point)
+        if command == "decide":
+            answer = decide(resolved, _arg(args, "point") or "")
             print(json.dumps(answer, indent=2, ensure_ascii=False))
             return 0 if answer["runs"] else 3
         try:
-            finding = _load_finding(args.file)
+            finding = _load_finding(_arg(args, "file") or "")
         except (OSError, ValueError) as error:
             print(f"the finding could not be read: {error}", file=sys.stderr)
             return 2
-        answer = check(finding, resolved, args.root or resolved.code_root)
+        answer = check(finding, resolved, _arg(args, "root") or resolved.code_root)
     except FindingError as error:
-        print(json.dumps({"holds": False, "refused": str(error)}, indent=2, ensure_ascii=False))
+        refusal: reader.Block = {"holds": False, "refused": str(error)}
+        print(json.dumps(refusal, indent=2, ensure_ascii=False))
         return 1
     print(json.dumps(answer, indent=2, ensure_ascii=False))
     return 0
@@ -356,7 +373,7 @@ def main(argv: list) -> int:
 # --- the suite --------------------------------------------------------------
 
 
-def _resolved(block: str | None):
+def _resolved(block: str | None) -> reader.Config:
     """The none example, with § 42's block replaced by `block` where one is given."""
     example = os.path.join(HERE, "..", "config", "examples", "none.yaml")
     with open(example, encoding="utf-8") as handle:
@@ -376,7 +393,8 @@ def self_test() -> int:
         if not ok:
             failures += 1
 
-    def refused(finding, resolved, root, fragment: str) -> tuple[bool, str]:
+    def refused(finding: reader.Value, resolved: reader.Config, root: str,
+                fragment: str) -> tuple[bool, str]:
         try:
             answer = check(finding, resolved, root)
         except FindingError as error:
@@ -413,18 +431,19 @@ def self_test() -> int:
         except FindingError:
             check_that("a name outside the points is refused", True)
 
-        def finding(**over):
-            base = {"item": "7", "point": "start", "state": OPEN, "condition": "acceptance",
-                    "bullets": [{"bullet": "a feature", "verdict": BUILT,
-                                 "cites": [{"path": "src/feature.py:1-2"}, {"commit": head},
-                                           {"change": "#12"}]}]}
+        def finding(**over: reader.Value) -> reader.Block:
+            base: reader.Block = {
+                "item": "7", "point": "start", "state": OPEN, "condition": "acceptance",
+                "bullets": [{"bullet": "a feature", "verdict": BUILT,
+                             "cites": [{"path": "src/feature.py:1-2"}, {"commit": head},
+                                       {"change": "#12"}]}]}
             base.update(over)
             return base
 
         # ⛔ `check` reads JSON and nothing else, so a form that did not say so
         # would send a role to write YAML and meet a parse error instead.
         check_that("the form names the format `check` reads",
-                   "JSON" in form()["format"], f"{form()['format']!r}")
+                   "JSON" in reader.as_text(form()["format"]), f"{form()['format']!r}")
 
         print("\nThe green side:")
         answer = check(finding(), report, root)
@@ -433,7 +452,7 @@ def self_test() -> int:
         check_that("⛔ and nothing is performed", answer["performed"] == "nothing")
 
         print("\nEach shape § 42 refuses, planted:")
-        planted = [
+        planted: list[tuple[str, reader.Block, str]] = [
             ("a built bullet citing nothing", finding(bullets=[
                 {"bullet": "b", "verdict": BUILT, "cites": []}]), "cites nothing"),
             ("a built bullet with no citation key", finding(bullets=[
@@ -483,9 +502,10 @@ def self_test() -> int:
             check_that(f"{name} is refused", ok, said)
 
         print("\nThe verdict, derived:")
-        b = {"bullet": "x", "verdict": BUILT, "cites": [{"change": "#1"}]}
-        a = {"bullet": "y", "verdict": ABSENT, "read": "src/"}
-        u = {"bullet": "z", "verdict": UNESTABLISHED, "why": "the module is generated"}
+        b: reader.Block = {"bullet": "x", "verdict": BUILT, "cites": [{"change": "#1"}]}
+        a: reader.Block = {"bullet": "y", "verdict": ABSENT, "read": "src/"}
+        u: reader.Block = {"bullet": "z", "verdict": UNESTABLISHED,
+                           "why": "the module is generated"}
         for name, bullets, expected in (
             ("every bullet built", [b, b], BUILT),
             ("every bullet absent", [a, a], ABSENT),
@@ -494,18 +514,18 @@ def self_test() -> int:
             ("absent beside unestablished, which is never read as absent", [a, u], UNESTABLISHED),
             ("every bullet unestablished", [u], UNESTABLISHED),
         ):
-            got = check(finding(bullets=bullets), report, root)["verdict"]
+            got = check(finding(bullets=[*bullets]), report, root)["verdict"]
             check_that(f"{name} reads `{expected}`", got == expected, f"read {got!r}")
 
         print("\nWhat the role does:")
-        for name, resolved, over, expected in (
-            ("partly built under `report` carries on", report, {"bullets": [b, a]}, PROCEED),
-            ("partly built under `stop` stops", stop, {"bullets": [b, a]}, STOP),
-            ("built under `stop` stops", stop, {"bullets": [b]}, STOP),
-            ("absent carries on even under `stop`", stop, {"bullets": [a]}, PROCEED),
-            ("unestablished under `stop` stops", stop, {"bullets": [u]}, STOP),
+        for name, resolved, read_bullets, expected in (
+            ("partly built under `report` carries on", report, [b, a], PROCEED),
+            ("partly built under `stop` stops", stop, [b, a], STOP),
+            ("built under `stop` stops", stop, [b], STOP),
+            ("absent carries on even under `stop`", stop, [a], PROCEED),
+            ("unestablished under `stop` stops", stop, [u], STOP),
         ):
-            got = check(finding(**over), resolved, root)["does"]
+            got = check(finding(bullets=[*read_bullets]), resolved, root)["does"]
             check_that(name, got == expected, f"did {got!r}")
 
         print("\nA closed item at filing:")
@@ -516,7 +536,8 @@ def self_test() -> int:
                    f"{closed_absent}")
         closed_partly = check(finding(point="file", state=CLOSED, bullets=[b, a]), report, root)
         check_that("and so is one whose work is partly built",
-                   closed_partly["does"] == ASK and len(closed_partly["offers"]) == 2,
+                   closed_partly["does"] == ASK
+                   and len(reader.as_list(closed_partly["offers"])) == 2,
                    f"{closed_partly}")
         closed_built = check(finding(point="file", state=CLOSED, bullets=[b]), report, root)
         check_that("a closed item whose work is built is offered nothing",

@@ -1708,7 +1708,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         f"said {derived_said!r} -- an absolute here is falsified by the command "
         "this role runs on the entries",
     )
-    recalled_entry: tuple[int, dict[str, object]] = save.recalled(
+    recalled_entry: tuple[int, save.Recalled] = save.recalled(
         "fact: a fact in the form, in a store whose carrier is derived\n"
         "provenance: measured\n"
         "source: a command somebody ran\n"

@@ -35,6 +35,7 @@ import os
 import re
 import sys
 import tempfile
+from typing import Callable, Optional, Protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -77,10 +78,32 @@ class AskError(Exception):
     """An ask or a record § 43 refuses, named so the role can fix it."""
 
 
+class Answered(Protocol):
+    """What a tracker's operation came back with, as this module reads it."""
+
+    @property
+    def performed(self) -> bool: ...
+
+    @property
+    def result(self) -> object: ...
+
+    @property
+    def detail(self) -> str: ...
+
+    @property
+    def failed(self) -> bool: ...
+
+
+class Tracker(Protocol):
+    """The one door this module asks a tracker through: the port, or the suite's double."""
+
+    def invoke(self, operation: str, *args: str) -> Answered: ...
+
+
 # --- whether the project asks -----------------------------------------------
 
 
-def decide(resolved) -> dict:
+def decide(resolved: reader.Config) -> reader.Block:
     """Whether the implementing leg asks before its first edit."""
     asked = resolved.get(ASKED_PATH) or NEVER
     runs = asked == BEFORE_FIRST_EDIT
@@ -101,18 +124,20 @@ def decide(resolved) -> dict:
 # --- the ask ----------------------------------------------------------------
 
 
-def _strings(value, where: str) -> list:
+def _strings(value: reader.Value, where: str) -> list[str]:
     if not isinstance(value, list) or not value:
         raise AskError(f"the ask's `{where}` is empty; it is a list of one string or more ({CITATION}).")
+    held: list[str] = []
     for index, entry in enumerate(value):
         if not isinstance(entry, str) or not entry.strip():
             raise AskError(
                 f"entry {index + 1} of the ask's `{where}` is not a non-empty string ({CITATION})."
             )
-    return value
+        held.append(entry)
+    return held
 
 
-def check(ask, resolved) -> dict:
+def check(ask: reader.Value, resolved: reader.Config) -> reader.Block:
     """Refuse a shape § 43 refuses; otherwise the ask as it is to be put."""
     if not decide(resolved)["runs"]:
         raise AskError(
@@ -135,7 +160,8 @@ def check(ask, resolved) -> dict:
     item = ask["item"]
     if isinstance(item, bool) or not isinstance(item, (str, int)) or not str(item).strip():
         raise AskError(f"the ask names no item ({item!r}); it is the item's identifier ({CITATION}).")
-    if not isinstance(ask["reading"], str) or not ask["reading"].strip():
+    reading = ask["reading"]
+    if not isinstance(reading, str) or not reading.strip():
         raise AskError(
             f"the ask states no reading; the person is shown the item as this role read it ({CITATION})."
         )
@@ -153,10 +179,10 @@ def check(ask, resolved) -> dict:
     return {
         "holds": True,
         "item": str(item),
-        "reading": ask["reading"],
+        "reading": reading,
         "condition": ask["condition"],
-        "bullets": bullets,
-        "plan": plan,
+        "bullets": [*bullets],
+        "plan": [*plan],
         "asks": "one question: approve this approach, or decline it",
     }
 
@@ -166,7 +192,7 @@ def check(ask, resolved) -> dict:
 
 def names_the_route(by: str) -> str | None:
     """The word in `by` that names the route rather than a person, if any."""
-    words = re.findall(r"[a-z]+", by.lower())
+    words: list[str] = re.findall(r"[a-z]+", by.lower())
     for word in words:
         for route in ROUTE_WORDS:
             if word == route or (len(route) > 4 and word.startswith(route)):
@@ -187,7 +213,8 @@ def record_body(answer: str, given: str, by: str, at: str) -> str:
     ])
 
 
-def record(port, item: str, answer: str, given: str, by: str, at: str | None = None) -> dict:
+def record(port: Tracker, item: str, answer: str, given: str, by: str,
+           at: str | None = None) -> reader.Block:
     """Write the answer onto the item, refusing a record the route gave itself."""
     if answer not in ANSWERS:
         raise AskError(f"the answer {answer!r} is not one of {' | '.join(ANSWERS)} ({CITATION}).")
@@ -210,7 +237,15 @@ def record(port, item: str, answer: str, given: str, by: str, at: str | None = N
     return {"recorded": True, "item": str(item), "answer": answer, "by": by, "at": when}
 
 
-def read(port, item: str) -> dict:
+def _group(found: Optional[re.Match[str]], name: str) -> str | None:
+    """One named group of a match, or None where nothing matched."""
+    if found is None:
+        return None
+    held: str = found.group(name)
+    return held
+
+
+def read(port: Tracker, item: str) -> reader.Block:
     """What the item says about the ask: the latest record, and whether it lets the leg write."""
     outcome = port.invoke("read_comments", item)
     if not outcome.performed:
@@ -222,10 +257,11 @@ def read(port, item: str) -> dict:
                 f"is not an approval, so the leg makes no edit ({CITATION})."
             ),
         }
-    comments = (outcome.result or {}).get("comments") or []
-    latest = None
+    answered = reader.as_block(reader.as_value(outcome.result or {}))
+    comments = reader.as_blocks(answered.get("comments") or [])
+    latest: reader.Block | None = None
     for entry in comments:
-        body = entry.get("body") or ""
+        body = reader.as_text(entry.get("body") or "")
         if body.startswith(MARKER):
             latest = entry
     if latest is None:
@@ -243,10 +279,9 @@ def read(port, item: str) -> dict:
                 f"answer as it was given. ⛔ It is not read as an approval ({CITATION})."
             ),
         }
-    body = latest.get("body") or ""
-    found = ANSWER_LINE.search(body)
-    answer = found.group("answer") if found else None
-    by = BY_LINE.search(body)
+    body = reader.as_text(latest.get("body") or "")
+    answer = _group(ANSWER_LINE.search(body), "answer")
+    by = _group(BY_LINE.search(body), "by")
     if answer not in ANSWERS:
         return {
             "answer": UNREAD,
@@ -256,7 +291,7 @@ def read(port, item: str) -> dict:
     return {
         "answer": answer,
         "writes": answer == APPROVED,
-        "by": by.group("by") if by else None,
+        "by": by,
         "at": latest.get("created"),
         "detail": (
             f"approved on item {item}, so the leg may write ({CITATION})."
@@ -270,16 +305,22 @@ def read(port, item: str) -> dict:
 # --- the command ------------------------------------------------------------
 
 
-def form() -> dict:
+def form() -> reader.Block:
     """What `form` prints: the file's format first, since `check` reads nothing else."""
     return {
         "format": "one JSON object carrying exactly these fields",
-        "fields": FORM,
-        "answers": list(ANSWERS),
+        "fields": {**FORM},
+        "answers": [*ANSWERS],
     }
 
 
-def main(argv: list) -> int:
+def _arg(args: argparse.Namespace, name: str) -> str | None:
+    """One text argument of the command line, None where it was not given."""
+    given: object = getattr(args, name, None)
+    return given if isinstance(given, str) else None
+
+
+def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--skills-root", default=".")
     parser.add_argument("--self-test", action="store_true")
@@ -298,31 +339,35 @@ def main(argv: list) -> int:
     read_parser.add_argument("--item", required=True)
     args = parser.parse_args(argv)
 
-    if args.self_test:
+    self_testing: object = args.self_test
+    if self_testing:
         return self_test()
-    if args.command == "form":
+    command: object = args.command
+    if command == "form":
         print(json.dumps(form(), indent=2, ensure_ascii=False))
         return 0
-    if args.command not in ("decide", "check", "record", "read"):
+    if command not in ("decide", "check", "record", "read"):
         parser.print_usage(sys.stderr)
         return 2
+    skills_root = _arg(args, "skills_root") or "."
     try:
-        resolved = reader.load(args.skills_root)
+        resolved = reader.load(skills_root)
     except reader.ConfigError as error:
         print(str(error), file=sys.stderr)
         return 2
     decided = decide(resolved)
-    if args.command == "decide":
+    if command == "decide":
         print(json.dumps(decided, indent=2, ensure_ascii=False))
         return 0 if decided["runs"] else 3
     if not decided["runs"]:
         print(json.dumps(decided, indent=2, ensure_ascii=False))
         return 3
     try:
-        if args.command == "check":
+        if command == "check":
             try:
-                with open(args.file, encoding="utf-8") as handle:
-                    ask = json.load(handle)
+                with open(_arg(args, "file") or "", encoding="utf-8") as handle:
+                    loaded: object = json.load(handle)
+                ask = reader.as_value(loaded)
             except (OSError, ValueError) as error:
                 print(f"the ask could not be read: {error}", file=sys.stderr)
                 return 2
@@ -330,18 +375,22 @@ def main(argv: list) -> int:
         else:
             import port as ports  # noqa: PLC0415 -- only the two tracker arms need it
 
-            tracker = ports.load(args.skills_root)
-            if args.command == "record":
-                answer = record(tracker, args.item, args.answer, args.given, args.by, args.at)
+            tracker = ports.load(skills_root)
+            item = _arg(args, "item") or ""
+            if command == "record":
+                answer = record(tracker, item, _arg(args, "answer") or "",
+                                _arg(args, "given") or "", _arg(args, "by") or "",
+                                _arg(args, "at"))
                 print(json.dumps(answer, indent=2, ensure_ascii=False))
                 return 0 if answer["recorded"] else 2
-            answer = read(tracker, args.item)
+            answer = read(tracker, item)
             print(json.dumps(answer, indent=2, ensure_ascii=False))
-            if answer["answer"] == UNREAD and "could not be read" in answer["detail"]:
+            if answer["answer"] == UNREAD and "could not be read" in reader.as_text(answer["detail"]):
                 return 2
             return 0 if answer["writes"] else 1
     except AskError as error:
-        print(json.dumps({"holds": False, "refused": str(error)}, indent=2, ensure_ascii=False))
+        refusal: reader.Block = {"holds": False, "refused": str(error)}
+        print(json.dumps(refusal, indent=2, ensure_ascii=False))
         return 1
     print(json.dumps(answer, indent=2, ensure_ascii=False))
     return 0
@@ -350,7 +399,7 @@ def main(argv: list) -> int:
 # --- the suite --------------------------------------------------------------
 
 
-def _resolved(block: str | None):
+def _resolved(block: str | None) -> reader.Config:
     """The none example, with § 43's block replaced by `block` where one is given."""
     example = os.path.join(HERE, "..", "config", "examples", "none.yaml")
     with open(example, encoding="utf-8") as handle:
@@ -362,18 +411,19 @@ def _resolved(block: str | None):
 
 
 class _Outcome:
-    def __init__(self, performed, result=None, detail="", failed=False):
+    def __init__(self, performed: bool, result: object = None, detail: str = "",
+                 failed: bool = False):
         self.performed, self.result, self.detail, self.failed = performed, result, detail, failed
 
 
 class _FakeTracker:
     """A tracker holding one item's comments in memory, for the two tracker arms."""
 
-    def __init__(self, readable=True, writable=True):
-        self.comments: list = []
+    def __init__(self, readable: bool = True, writable: bool = True):
+        self.comments: list[reader.Block] = []
         self.readable, self.writable = readable, writable
 
-    def invoke(self, operation, *args):
+    def invoke(self, operation: str, *args: str) -> _Outcome:
         if operation == "comment":
             if not self.writable:
                 return _Outcome(False, detail="the tracker writes no comment")
@@ -383,7 +433,7 @@ class _FakeTracker:
         if operation == "read_comments":
             if not self.readable:
                 return _Outcome(False, detail="the call did not go through", failed=True)
-            return _Outcome(True, {"number": args[0], "comments": list(self.comments)})
+            return _Outcome(True, {"number": args[0], "comments": [*self.comments]})
         raise AssertionError(operation)
 
 
@@ -396,7 +446,7 @@ def self_test() -> int:
         if not ok:
             failures += 1
 
-    def refused(call, fragment: str) -> tuple[bool, str]:
+    def refused(call: Callable[[], object], fragment: str) -> tuple[bool, str]:
         try:
             answer = call()
         except AskError as error:
@@ -413,21 +463,22 @@ def self_test() -> int:
     check_that("`never` asks nothing", decide(never)["runs"] is False)
     check_that("`before_first_edit` asks", decide(asks)["runs"] is True)
     check_that("the asking reason names the stop for a run that cannot reach a person",
-               "stops here and approves nothing" in decide(asks)["reason"])
+               "stops here and approves nothing" in reader.as_text(decide(asks)["reason"]))
 
-    def ask(**over):
-        base = {"item": "7", "reading": "the feature is missing from the export",
+    def ask(**over: reader.Value) -> reader.Block:
+        base: reader.Block = {"item": "7", "reading": "the feature is missing from the export",
                 "condition": "acceptance", "bullets": ["the export carries the feature"],
                 "plan": ["add the field in src/export.py", "a case in tests/test_export.py"]}
         base.update(over)
         return base
 
-    check_that("the form names the format `check` reads", "JSON" in form()["format"])
+    check_that("the form names the format `check` reads",
+               "JSON" in reader.as_text(form()["format"]))
 
     print("\nThe ask, green and planted:")
     held = check(ask(), asks)
     check_that("an ask carrying a reading, the bullets and a plan holds",
-               held["holds"] and held["plan"] == ask()["plan"], f"{held}")
+               bool(held["holds"]) and held["plan"] == ask()["plan"], f"{held}")
     planted = [
         ("an ask where the project does not ask", lambda: check(ask(), unstated),
          "does not ask"),
@@ -455,10 +506,12 @@ def self_test() -> int:
     nothing = read(tracker, "7")
     check_that("⛔ no record lets the leg write nothing",
                nothing["answer"] == NONE_RECORDED and nothing["writes"] is False, f"{nothing}")
+    def approving(who: str) -> Callable[[], object]:
+        return lambda: record(tracker, "7", APPROVED, "yes", who)
+
     for by in ("the implementing role", "Claude", "this agent", "an autonomous run",
                "self-approved"):
-        ok, said = refused(lambda by=by: record(tracker, "7", APPROVED, "yes", by),
-                           "names the route")
+        ok, said = refused(approving(by), "names the route")
         check_that(f"⛔ a record given by {by!r} is refused as the route approving itself",
                    ok and tracker.comments == [], said)
     ok, said = refused(lambda: record(tracker, "7", APPROVED, " ", "the person"), "is empty")
@@ -468,11 +521,12 @@ def self_test() -> int:
 
     written = record(tracker, "7", DECLINED, "no, not that way",
                      "the person running this session, through the approach ask")
-    check_that("a person's decline is written onto the item", written["recorded"], f"{written}")
+    check_that("a person's decline is written onto the item", bool(written["recorded"]),
+               f"{written}")
     declined = read(tracker, "7")
     check_that("⛔ a declined record lets the leg write nothing, and keeps the tree",
                declined["answer"] == DECLINED and declined["writes"] is False
-               and "tree kept" in declined["detail"], f"{declined}")
+               and "tree kept" in reader.as_text(declined["detail"]), f"{declined}")
     record(tracker, "7", APPROVED, "yes, go", "the person running this session")
     approved = read(tracker, "7")
     check_that("the latest record governs: an approval after a decline lets the leg write",
@@ -510,8 +564,9 @@ def self_test() -> int:
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(ask(), handle)
         with open(path, encoding="utf-8") as handle:
+            written_ask: object = json.load(handle)
             check_that("an ask written as JSON reads back whole",
-                       check(json.load(handle), asks)["item"] == "7")
+                       check(reader.as_value(written_ask), asks)["item"] == "7")
 
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")

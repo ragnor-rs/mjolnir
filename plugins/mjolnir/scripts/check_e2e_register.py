@@ -44,17 +44,27 @@ import os
 import re
 import subprocess
 import sys
+from datetime import date
+from typing import Callable, Dict, List, Optional, Union
+
+# The shape of a facet as a rendered literal carries it, which is the shape the
+# configuration reader's own `Value` and `Block` name. ⛔ Restated here rather
+# than imported, because this half is the one a host runs in a checkout holding
+# nothing of the toolkit: an import of the reader would be a gate that fails to
+# start. The same union, so the reader's block is this half's facet.
+FacetValue = Union[None, bool, int, float, str, date, List["FacetValue"], Dict[str, "FacetValue"]]
+Facet = Dict[str, FacetValue]
 
 # The facet this copy holds a change to. ⛔ `None` in the toolkit's own copy and
 # rendered by the install step, which is what lets a host run this file in a
 # checkout holding neither the toolkit nor the configuration.
-STATED = None
+STATED: Optional[Facet] = None
 
 # Where the integration branch comes from when the run states no base. ⛔ `None`
 # above the sentinel, so a rendered copy carries no derivation of its own and
 # refuses rather than guessing; the toolkit's copy sets it below the sentinel to
 # the claim carrier's, the one derivation of which branch that is.
-DERIVE_BASE = None
+DERIVE_BASE: Optional[Callable[[str], str]] = None
 
 FACET = "e2e_register"
 
@@ -84,7 +94,7 @@ class Unreadable(RuntimeError):
 # --- the subject -----------------------------------------------------------
 
 
-def git(root: str, *args: str) -> subprocess.CompletedProcess:
+def git(root: str, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", "-C", root, *args], capture_output=True, text=True, check=False
     )
@@ -173,7 +183,7 @@ class Subject:
 
     def __init__(
         self,
-        facet: dict,
+        facet: Facet,
         cases_before: set[str],
         cases_now: set[str],
         register_before: str | None,
@@ -224,7 +234,8 @@ class Subject:
 
     @property
     def judged(self) -> list[str]:
-        return [str(tree) for tree in self.facet["judged"]]
+        trees = self.facet["judged"]
+        return [str(tree) for tree in (trees if isinstance(trees, list) else [])]
 
     # -- what the change touched -----------------------------------------
 
@@ -255,7 +266,7 @@ def text_at(root: str, commit: str, path: str) -> str | None:
     return out.stdout if out.returncode == 0 else None
 
 
-def read_subject(root: str, facet: dict, base: str | None = None) -> Subject:
+def read_subject(root: str, facet: Facet, base: str | None = None) -> Subject:
     """Everything the two comparisons read, from git and the working tree.
 
     ⚠️ `base` is a parameter so the suite below can exercise this derivation
@@ -310,12 +321,14 @@ def section(text: str, title: str) -> list[str] | None:
         found = HEADING.match(line)
         if not found:
             continue
-        here = " ".join(found.group("title").replace("`", "").split()).casefold()
+        titled: str = found.group("title")
+        hashes: str = found.group("hashes")
+        here = " ".join(titled.replace("`", "").split()).casefold()
         if start is None:
             if here == wanted:
-                start, level = index + 1, len(found.group("hashes"))
+                start, level = index + 1, len(hashes)
             continue
-        if len(found.group("hashes")) <= level:
+        if len(hashes) <= level:
             return lines[start:index]
     return None if start is None else lines[start:]
 
@@ -334,8 +347,12 @@ def rows(lines: list[str]) -> list[str]:
 
 def named_in(row: str) -> list[str]:
     """Every path a row names, in the two forms a register writes one."""
-    return [*(m.group(1).strip() for m in CODE_SPAN.finditer(row)),
-            *(m.group(1).strip() for m in LINK_TARGET.finditer(row))]
+    named: list[str] = []
+    for pattern in (CODE_SPAN, LINK_TARGET):
+        for m in pattern.finditer(row):
+            path: str = m.group(1)
+            named.append(path.strip())
+    return named
 
 
 def resolved(named: str, suite: str) -> list[str]:
@@ -368,7 +385,7 @@ def check_the_register_and_the_suite_agree(subject: Subject) -> list[str]:
     one half would have its whole content reported as broken with the one real
     fact buried in it (§ 15).
     """
-    missing = []
+    missing: list[str] = []
     if subject.register_now is None:
         missing.append(
             f"the register `{subject.register}` is not in the tree, so what the suite "
@@ -387,7 +404,8 @@ def check_the_register_and_the_suite_agree(subject: Subject) -> list[str]:
     if missing:
         return missing
 
-    lines = section(subject.register_now, subject.heading)
+    # ⚠️ Never None here, the absent register having returned above.
+    lines = section(subject.register_now or "", subject.heading)
     if lines is None:
         return [
             f"`{subject.register}` carries no heading `{subject.heading}`, so the table "
@@ -395,7 +413,7 @@ def check_the_register_and_the_suite_agree(subject: Subject) -> list[str]:
             "it in the register, or state the one the register already uses."
         ]
 
-    problems = []
+    problems: list[str] = []
     recorded: set[str] = set()
     for row in rows(lines):
         shown = " ".join(row.split())[:70]
@@ -479,7 +497,7 @@ def run(subject: Subject) -> dict[str, list[str]]:
 
 
 def reported(subject: Subject) -> list[str]:
-    out = []
+    out: list[str] = []
     lines = section(subject.register_now or "", subject.exemptions)
     if lines is None:
         out.append(
@@ -512,7 +530,7 @@ def reported(subject: Subject) -> list[str]:
     return out
 
 
-def hold(root: str, facet: dict) -> int:
+def hold(root: str, facet: Facet) -> int:
     """Read one subject, run both comparisons, print the verdict, return the status.
 
     ⛔ One function for both callers -- the toolkit's own `main` below the
@@ -599,7 +617,7 @@ RENDER_SENTINEL = "# ---- the vendored half ends here "
 RENDER_TAIL = 'if __name__ == "__main__":\n    sys.exit(vendored_main(sys.argv[1:]))\n'
 
 # The line the facet is rendered over, matched whole.
-PLACEHOLDER = "STATED = None"
+PLACEHOLDER = "STATED: Optional[Facet] = None"
 
 
 def render(stated: reader.Value) -> str:
@@ -622,14 +640,15 @@ def render(stated: reader.Value) -> str:
     literal = pprint.pformat(stated, width=88, sort_dicts=False)
     # ⛔ Read back before it is written: a value the literal does not reproduce
     # would be a gate holding a facet the project does not state.
-    if ast.literal_eval(literal) != stated:
+    revived: object = ast.literal_eval(literal)
+    if revived != stated:
         raise ValueError("the facet does not survive as a Python literal")
-    return head.replace(PLACEHOLDER, f"STATED = {literal}", 1) + RENDER_TAIL
+    return head.replace(PLACEHOLDER, f"STATED: Optional[Facet] = {literal}", 1) + RENDER_TAIL
 
 
 def from_config(configuration: reader.Config) -> reader.Value:
     """The facet as the plain types a rendered copy's literal carries."""
-    def plain(value):
+    def plain(value: reader.Value) -> reader.Value:
         if isinstance(value, dict):
             return {str(key): plain(item) for key, item in value.items()}
         if isinstance(value, (list, tuple)):
@@ -652,7 +671,7 @@ def _a_subject() -> Subject:
     asserted before any plant runs: a fixture that was already failing would
     make every red below prove nothing.
     """
-    facet = {
+    facet: Facet = {
         "carrier": "file",
         "suite": "a-suite",
         "cases": "*.case",
@@ -1009,6 +1028,13 @@ def self_test() -> int:
 # --- entry point ------------------------------------------------------------
 
 
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    skills_root: str
+    self_test: bool
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="Hold a project's end-to-end register to its suite, and its change to both.",
@@ -1024,7 +1050,7 @@ def main(argv: list[str]) -> int:
         help="assert each check reddens on its planted violations and stays green on each "
         "planted exemption, then stop",
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
 
     if args.self_test:
         print(
@@ -1040,7 +1066,7 @@ def main(argv: list[str]) -> int:
         print(str(error), file=sys.stderr)
         return 1
 
-    facet = config.get(FACET) or {}
+    facet = reader.as_block(config.get(FACET) or {})
     if facet.get("carrier") != "file":
         # ⛔ Not a verdict. A project that carries no register has no subject
         # here, and a run that printed green would be a check holding nothing

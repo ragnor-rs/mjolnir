@@ -196,7 +196,7 @@ def slug_for(
     # and a title that is all function words have no major word at all, and the number alone is
     # a worse answer than the title's own words. ⛔ It drops repeats too, the no-word-twice half
     # of the rule holding on both paths rather than on the common one.
-    chosen = major or list(dict.fromkeys(every))
+    chosen = major or list({word: None for word in every})
     if not chosen:
         return ""
     if limit is None:
@@ -209,7 +209,7 @@ def slug_for(
     return slug
 
 
-def branch_for(prefix: str, item: str, title: str) -> str:
+def branch_for(prefix: str, item: str | int, title: str) -> str:
     """`(prefix, number, slug)`, composed in one place.
 
     A title that slugs to nothing -- punctuation, or a script with no letters or numbers in it --
@@ -226,7 +226,7 @@ def branch_for(prefix: str, item: str, title: str) -> str:
     return f"{prefix}/{item}-{slug}" if slug else f"{prefix}/{item}"
 
 
-def tree_for(tree_dir: str | Path, item: str, title: str) -> Path:
+def tree_for(tree_dir: str | Path, item: str | int, title: str) -> Path:
     """`(tree_dir, number, slug)` — the tree's path, composed where the branch name is.
 
     ⛔ **The identifier leads and the slug follows**, and that ordering is the whole of what the
@@ -419,10 +419,11 @@ def claim_base(
     revision. A fetch that fails is a refusal naming the ref and not a fall back to the default —
     that fall back is the claim cut from the wrong base, which reads as a successful start.
     """
-    return _claim_base(
+    branch, tip, _ = _claim_base(
         root, remote, stated, grouping_value=grouping_value, grouping=grouping,
         skills_root=skills_root, timeout=timeout,
-    )[:2]
+    )
+    return branch, tip
 
 
 def _claim_base(
@@ -602,6 +603,32 @@ class Holder:
         return ", ".join(parts)
 
 
+# ⚠️ What the host's client prints is JSON, read into `object` and narrowed here. The
+# configuration reader's own vocabulary is not imported for it: every subcommand but two runs
+# without that reader, which this module loads only where a configuration is read.
+
+
+def _entries(value: object) -> list[object]:
+    """`value` where it is a JSON array, else none."""
+    if isinstance(value, list):
+        items: list[object] = value
+        return items
+    return []
+
+
+def _fields(value: object) -> dict[str, object]:
+    """`value` where it is a JSON object, else an empty one."""
+    if isinstance(value, dict):
+        pairs: dict[str, object] = value
+        return pairs
+    return {}
+
+
+def _string(value: object) -> str | None:
+    """`value` where it is a JSON string, else None."""
+    return value if isinstance(value, str) else None
+
+
 def host_record(root: str | Path, remote: str, branch: str) -> Holder:
     """Read the ref's creation from the host's own record of it.
 
@@ -627,18 +654,19 @@ def host_record(root: str | Path, remote: str, branch: str) -> Holder:
     if proc.returncode != 0:
         return Holder(unestablished=["the host's record of the ref could not be read"])
     try:
-        events = json.loads(proc.stdout)
+        events: object = json.loads(proc.stdout)
     except json.JSONDecodeError:
         return Holder(unestablished=["the host's record of the ref did not parse"])
 
-    for event in events if isinstance(events, list) else []:
+    for entry in _entries(events):
+        event = _fields(entry)
         if event.get("ref") != REFS_PREFIX + branch:
             continue
         if event.get("activity_type") != "branch_creation":
             continue
         return Holder(
-            actor=(event.get("actor") or {}).get("login"),
-            since=event.get("timestamp"),
+            actor=_string(_fields(event.get("actor")).get("login")),
+            since=_string(event.get("timestamp")),
         )
     # ⚠️ The record is paginated and bounded. A claim older than the window is a claim whose
     # creation this cannot see, which is an absence with a reason rather than a free ref.
@@ -1171,17 +1199,18 @@ def read_liveness(
         )
         if proc.returncode == 0:
             try:
-                requests = json.loads(proc.stdout or "[]")
+                parsed: object = json.loads(proc.stdout or "[]")
             except json.JSONDecodeError:
-                requests = None
+                parsed = None
                 unestablished.append("what the host records about this branch's pull requests")
-            if requests is not None:
+            if parsed is not None:
+                requests = [_fields(entry) for entry in _entries(parsed)]
                 merged = [r for r in requests if r.get("state") == "MERGED"]
                 # ⛔ Each merged request is read against *this* ref's own birth, not against the
                 # name it shares with the one that merged. A request that merged before the ref
                 # existed is residue from a previous occupant of the name.
                 for request in merged:
-                    verdict = merge_lands_this_ref(created_at, request.get("mergedAt"))
+                    verdict = merge_lands_this_ref(created_at, _string(request.get("mergedAt")))
                     if verdict is None:
                         unestablished.append(
                             f"whether pull request #{request['number']}, which the host records "
@@ -1279,7 +1308,7 @@ class Status:
             if self.liveness is not None and self.liveness.landed:
                 return f"{free}\nlanded: {self.liveness.reason}, read from the branch on this machine."
             return free
-        lines = [f"taken: the ref exists at {self.ref_sha[:7]}, {self.holder.describe()}."]
+        lines = [f"taken: the ref exists at {(self.ref_sha or '')[:7]}, {self.holder.describe()}."]
         if self.liveness:
             if self.liveness.landed:
                 # Neither live nor orphaned: finished. Releasing it is bookkeeping, so it is
@@ -1619,8 +1648,8 @@ def take(
         proc = git(root, *args, check=False)
         created = _push_created_ref(proc.stdout, branch)
         if proc.returncode != 0 or (_require_created and not created):
-            held = status(root, branch, remote, integration)
-            raise ClaimError(f"refused: the claim on `{branch}` is taken.\n{held.report()}")
+            holding = status(root, branch, remote, integration)
+            raise ClaimError(f"refused: the claim on `{branch}` is taken.\n{holding.report()}")
         published = True
 
     # ⛔ Read again, now that this session's own ref is published. The check above is a read
@@ -1683,7 +1712,7 @@ def main_checkout(root: str | Path) -> str:
     raise ClaimError(f"the main checkout of {root} could not be read")
 
 
-def _stop_group(proc: subprocess.Popen) -> None:
+def _stop_group(proc: subprocess.Popen[bytes]) -> None:
     """End a command and everything it started in its own process group."""
     for sig in (signal.SIGTERM, signal.SIGKILL):
         try:
@@ -1698,7 +1727,8 @@ def _stop_group(proc: subprocess.Popen) -> None:
 
 
 def _run_for_tree(
-    root: str | Path, tree: str | Path, command: str, bound: float | None, stderr=None
+    root: str | Path, tree: str | Path, command: str, bound: float | None,
+    stderr: int | None = None,
 ) -> tuple[str, str, str | None]:
     """`run_at_checkout` told which tree it is for, in `MJOLNIR_TREE`."""
     return run_at_checkout(
@@ -1756,8 +1786,10 @@ def run_at_checkout(
         complained = complaint.read().decode("utf-8", "replace")
     if late:
         return said, complained, f"it did not finish in {bound:.0f}s and was stopped"
-    if proc.returncode != 0:
-        return said, complained, f"it exited {proc.returncode}"
+    # Read through `poll`, which answers the code the wait above already collected.
+    code = proc.poll()
+    if code != 0:
+        return said, complained, f"it exited {code}"
     return said, complained, None
 
 
@@ -1853,8 +1885,11 @@ def stated_before_removal(
     for key in loaded.root_keys:
         view = loaded.root(key)
         if Path(view.code_root).exists() and _same_repository(root, view.code_root):
+            teardown = view.get("branch_model.teardown")
+            resource_up = view.get("branch_model.resource_up")
             return BeforeRemoval(
-                view.get("branch_model.teardown"), view.get("branch_model.resource_up")
+                teardown if isinstance(teardown, str) else None,
+                resource_up if isinstance(resource_up, str) else None,
             ), ""
     return BeforeRemoval(), (
         f"the configuration at `{skills_root}` states no code root in this repository, so no "
@@ -2000,13 +2035,13 @@ def release(
         _refuse_occupied(doomed)
 
     if not force and remote_url(root, remote):
-        held = status(root, branch, remote, integration, tree_dir)
+        standing = status(root, branch, remote, integration, tree_dir)
         # ⛔ The test is **landed or held here**, not *live*. Keying on live left the orphan case
         # open, and the orphan case includes a claim somebody took a minute ago: from any other
         # clone a fresh claim has no commits and no tree, so it reads as an orphaned candidate --
         # and a release keyed on live would delete it in silence. That is the two-sessions-on-one
         # -item failure the claim exists to prevent, reintroduced through the other end.
-        spent = held.liveness is not None and held.liveness.landed
+        spent = standing.liveness is not None and standing.liveness.landed
         # ⛔ Not `doomed`: a `--tree` the caller named says which tree to remove, and on its own
         # it is no evidence that this machine holds the claim -- which is what this guard asks.
         # ⚠️ **Read against the branch it is evidence**, and that arm is what a project whose
@@ -2018,15 +2053,15 @@ def release(
         held_here = tree_for_branch(root, branch, tree_dir) or (
             tree if tree and tree_holds(root, tree, branch) else None
         )
-        if held.taken and not spent and not held_here:
+        if standing.taken and not spent and not held_here:
             raise ClaimError(
                 f"refused: the claim on `{branch}` is not spent and is not held in a tree here.\n"
-                f"{held.report()}\n"
+                f"{standing.report()}\n"
                 "Breaking a claim that is neither landed nor yours is a person's call: pass "
                 "--force to say so."
             )
 
-    done = []
+    done: list[str] = []
     if teardown and doomed and Path(doomed).exists():
         why = tear_down(
             root, doomed, teardown, seconds_left() if seconds_left is not None else None
@@ -2055,7 +2090,7 @@ def release(
         done.append("no resource up")
     # ⛔ Read again: the first reading is as old as these commands were long, and a session that
     # entered meanwhile is one § 10 keeps the tree for.
-    if done and not force and Path(doomed).exists():
+    if done and doomed and not force and Path(doomed).exists():
         _refuse_occupied(doomed)
 
     if remote_url(root, remote):
@@ -2131,6 +2166,14 @@ class Suite:
             self.failures += 1
             if detail:
                 print(f"          {detail}")
+
+
+def _instant(stamp: str) -> datetime:
+    """A fixture's own timestamp as an instant, which the suite writes and so can always read."""
+    read = moment(stamp)
+    if read is None:
+        raise ClaimError(f"the fixture's timestamp {stamp!r} did not parse")
+    return read
 
 
 class _Named(Protocol):
@@ -2289,7 +2332,7 @@ def self_test() -> int:
         # ask a person about a session that is working.
         sha = remote_ref_sha(two, "origin", "feature/win") or ""
         born = "2026-11-05T20:37:54Z"
-        asked = moment(born) + timedelta(seconds=36)
+        asked = _instant(born) + timedelta(seconds=36)
         unwindowed = read_liveness(two, "origin", "feature/win", "main", sha, born, asked, window=0)
         suite.ok(
             "with the window's bound at zero a 36-second-old sibling claim reads orphaned",
@@ -2487,15 +2530,20 @@ def self_test() -> int:
         "import json, sys; sys.path.insert(0, sys.argv[1]); import claim; "
         "print(json.dumps([claim.branch_for('feature', i, t) for i, t in json.load(sys.stdin)]))"
     )
+    asked_of: list[list[int | str]] = [[i, t] for i, t, _ in MEASURED]
     elsewhere = subprocess.run(
         [sys.executable, "-c", probe, str(Path(__file__).resolve().parent)],
-        input=json.dumps([[i, t] for i, t, _ in MEASURED]),
+        input=json.dumps(asked_of),
         capture_output=True,
         text=True,
     )
+    derived: object = None
+    if elsewhere.returncode == 0:
+        printed_names: object = json.loads(elsewhere.stdout or "[]")
+        derived = printed_names
     suite.ok(
         "and a second interpreter derives the same names",
-        elsewhere.returncode == 0 and json.loads(elsewhere.stdout or "[]") == here,
+        elsewhere.returncode == 0 and derived == here,
         elsewhere.stdout + elsewhere.stderr,
     )
 
@@ -2925,9 +2973,9 @@ def self_test() -> int:
                  live.liveness is not None and live.liveness.live, live.report())
 
         # Arm 2: a tree on this machine with a session in it. Read from the clone that holds it.
-        here = status(one, "feature/z")
+        here_status = status(one, "feature/z")
         suite.ok("the clone holding the tree also reads it live",
-                 here.liveness is not None and here.liveness.live, here.report())
+                 here_status.liveness is not None and here_status.liveness.live, here_status.report())
 
     print("\nthe window in front of the orphaned reading:")
 
@@ -2953,11 +3001,11 @@ def self_test() -> int:
         # outside one is an hour, which no plausible bound reaches.
         inside = read_liveness(
             two, "origin", "feature/win", "main", sha, born,
-            moment(born) + timedelta(seconds=36),
+            _instant(born) + timedelta(seconds=36),
         )
         outside = read_liveness(
             two, "origin", "feature/win", "main", sha, born,
-            moment(born) + timedelta(seconds=3600),
+            _instant(born) + timedelta(seconds=3600),
         )
         # ⚠️ The reports are compared on the **reading's name** and not on the word `ask`, which
         # was the first draft and went red on the suite's own first run: the provisional wording
@@ -2992,7 +3040,7 @@ def self_test() -> int:
         # would land on the path that reports the refusal.
         naive = read_liveness(
             two, "origin", "feature/win", "main", sha, born,
-            moment(born).replace(tzinfo=None) + timedelta(seconds=36),
+            _instant(born).replace(tzinfo=None) + timedelta(seconds=36),
         )
         suite.ok("a creation and an instant that are not comparable decline rather than raising",
                  not naive.provisional, naive.reason)
@@ -3176,10 +3224,10 @@ def self_test() -> int:
                  and Path(tree).exists(), f"{took:.1f}s {stopped}")
         time.sleep(max(0.0, 9 - (time.monotonic() - began)))
         suite.ok("⛔ along with what it started", not late.exists())
-        held = release(one, "feature/t", tree, teardown=record)
+        released_said = release(one, "feature/t", tree, teardown=record)
         saw = ran.read_text().split("\n")
         suite.ok("a teardown that succeeds is followed by the removal, and the report says it ran",
-                 "teardown ran" in held and not Path(tree).exists(), held)
+                 "teardown ran" in released_said and not Path(tree).exists(), released_said)
         suite.ok("⛔ it was told which tree, and ran with the tree and the ref both standing",
                  saw[0] == os.path.realpath(Path(tmp)) + "/torn" and saw[1:3] == ["standing", "1"],
                  str(saw))
@@ -3260,40 +3308,43 @@ def self_test() -> int:
             return (Path(tree).exists() and _local_branch(one, "feature/r")
                     and remote_ref_sha(one, "origin", "feature/r") is not None)
 
-        def refused(command: str, **rest) -> str:
-            return _message(
-                lambda: release(one, "feature/r", tree, resource_up=command, **rest)) or ""
+        def refused_with(
+            command: str, force: bool = False, seconds_left: Callable[[], float] | None = None
+        ) -> str:
+            return _message(lambda: release(
+                one, "feature/r", tree, resource_up=command, force=force,
+                seconds_left=seconds_left)) or ""
 
-        said = refused("echo stack-a; echo stack-b")
+        said = refused_with("echo stack-a; echo stack-b")
         suite.ok("⛔ what is up keeps the tree and the claim whole, and every resource is named",
                  whole() and "still up" in said and "stack-a, stack-b" in said and tree in said,
                  said)
-        said = refused("echo stack-a", force=True)
+        said = refused_with("echo stack-a", force=True)
         suite.ok("⛔ which --force does not skip", whole() and "stack-a" in said, said)
-        said = refused("echo the daemon is away >&2; exit 1")
+        said = refused_with("echo the daemon is away >&2; exit 1")
         suite.ok("⛔ a check that fails is unanswered, which keeps the tree and says why",
                  whole() and "unanswered" in said and "exited 1" in said
                  and "the daemon is away" in said, said)
-        said = refused("echo stack-a; exit 1")
+        said = refused_with("echo stack-a; exit 1")
         suite.ok("⛔ and so is one that printed before it failed",
                  whole() and "unanswered" in said and "stack-a" not in said, said)
-        said = refused("a-command-nothing-provides")
+        said = refused_with("a-command-nothing-provides")
         suite.ok("⛔ and one that does not exist", whole() and "unanswered" in said, said)
-        said = refused(f"touch '{ran}'", seconds_left=lambda: 0.2)
+        said = refused_with(f"touch '{ran}'", seconds_left=lambda: 0.2)
         suite.ok("⛔ a check with no time left is not asked, and the tree is kept",
                  whole() and "was not asked" in said and not ran.exists(), said)
         # The child outlives its shell unless the whole group is stopped, so what it would write a
         # moment later is what says whether it was.
         began = time.monotonic()
-        said = refused(f"(sleep 4; touch '{ran}') & wait", seconds_left=lambda: 1.0)
+        said = refused_with(f"(sleep 4; touch '{ran}') & wait", seconds_left=lambda: 1.0)
         suite.ok("⛔ one that does not answer in time is stopped, and the tree is kept",
                  whole() and "did not finish in 1s" in said and time.monotonic() - began < 4, said)
         time.sleep(max(0.0, 5 - (time.monotonic() - began)))
         suite.ok("⛔ along with what it started", not ran.exists())
         held_limit, began = RESOURCE_UP_SECONDS, time.monotonic()
-        globals()["RESOURCE_UP_SECONDS"] = 1
-        said = refused("sleep 8")
-        globals()["RESOURCE_UP_SECONDS"] = held_limit
+        setattr(sys.modules[__name__], "RESOURCE_UP_SECONDS", 1)
+        said = refused_with("sleep 8")
+        setattr(sys.modules[__name__], "RESOURCE_UP_SECONDS", held_limit)
         suite.ok("⛔ the limit is the check's own where the caller states no bound",
                  whole() and "did not finish in 1s" in said and time.monotonic() - began < 8, said)
         # What the command can see is written down by the command.
@@ -3389,7 +3440,7 @@ def self_test() -> int:
         tree = str(Path(tmp) / "standing")
         take(one, "feature/e", tree)
         (Path(tree) / "sub").mkdir()
-        outside = os.getcwd()
+        cwd_before = os.getcwd()
         try:
             os.chdir(tree)
             suite.ok("a process in the tree reads as standing in it", standing_in(tree))
@@ -3413,7 +3464,7 @@ def self_test() -> int:
         finally:
             # ⚠️ Restored before the green side rather than after the suite: the removal below
             # deletes this directory, and a cwd that no longer exists breaks every later section.
-            os.chdir(outside)
+            os.chdir(cwd_before)
         suite.ok("a tree nobody is standing in reads as not stood in", not standing_in(tree))
         left = release(one, "feature/e", tree)
         suite.ok("and the same release from outside the tree proceeds",
@@ -3434,7 +3485,7 @@ def self_test() -> int:
         # ⛔ `start_new_session` is the whole point: without it the child shares this process's
         # session and is this run's own helper, which is the case below. A sibling is a separate
         # session, and only setsid makes the fixture one.
-        held = subprocess.Popen(
+        sibling_proc = subprocess.Popen(
             [sys.executable, "-c", "import time; time.sleep(30)"],
             cwd=tree,
             stdout=subprocess.DEVNULL,
@@ -3442,9 +3493,9 @@ def self_test() -> int:
             start_new_session=True,
         )
         try:
-            seen = foreign_occupants(tree)
-            seen = None if seen is None else (len(seen) > 0)
-            if seen is None:
+            occupancy = foreign_occupants(tree)
+            seen_one = None if occupancy is None else (len(occupancy) > 0)
+            if seen_one is None:
                 # ⚠️ No open-file table here. That is the third answer, and it must refuse too --
                 # which is the arm this branch asserts instead.
                 suite.ok("unreadable is not idle: the release refuses rather than removing",
@@ -3452,7 +3503,7 @@ def self_test() -> int:
                 suite.ok("and --force removes it regardless",
                          "ref deleted" in release(one, "feature/sib", tree, "origin", force=True))
             else:
-                suite.ok("a sibling process in the tree is seen", seen is True)
+                suite.ok("a sibling process in the tree is seen", seen_one is True)
                 suite.ok("a release over a tree a sibling occupies is refused",
                          _raises(lambda: release(one, "feature/sib", tree)))
                 suite.ok("and the refusal leaves the tree and the ref alone",
@@ -3465,13 +3516,13 @@ def self_test() -> int:
                 # occupant was a keep-awake helper and not a session; a refusal that cannot name
                 # the occupant hands that cost to every reader.
                 suite.ok("and names the occupant, so the reader need not run lsof themselves",
-                         str(held.pid) in (_message(
+                         str(sibling_proc.pid) in (_message(
                              lambda: release(one, "feature/sib", tree)) or ""))
                 suite.ok("--force does cover a sibling, unlike the caller's own tree",
                          "ref deleted" in release(one, "feature/sib", tree, "origin", force=True))
         finally:
-            held.kill()
-            held.wait()
+            sibling_proc.kill()
+            sibling_proc.wait()
 
     print("\nthis run's own helper holding the tree's directory:")
 
@@ -3493,19 +3544,19 @@ def self_test() -> int:
         try:
             suite.ok("the open-file table does see it, which is why cwd alone was not enough",
                      process_in(tree) is not False)
-            mine = foreign_occupants(tree)
-            if mine is None:
+            helper_occupants = foreign_occupants(tree)
+            if helper_occupants is None:
                 suite.ok("no open-file table here, so the distinction cannot be made either way",
                          True, "lsof absent")
             else:
                 suite.ok("⛔ but a helper sharing this session is not another session",
-                         mine == [], str(mine))
+                         helper_occupants == [], str(helper_occupants))
                 # ⚠️ Through `_message` rather than called directly: with the session test
                 # planted out this refuses, and an uncaught refusal kills the suite before the
                 # sections below it run -- a plant has to redden its own check, not the file.
-                refused = _message(lambda: release(one, "feature/helper", tree))
+                helper_refusal = _message(lambda: release(one, "feature/helper", tree))
                 suite.ok("so the release proceeds with no force, which is the bug this fixes",
-                         refused is None and not Path(tree).exists(), refused or "")
+                         helper_refusal is None and not Path(tree).exists(), helper_refusal or "")
         finally:
             helper.kill()
             helper.wait()
@@ -3523,11 +3574,11 @@ def self_test() -> int:
     # helper is then in an *ancestor's* session from the reader's point of view, exactly as the
     # keep-awake process was.
     with tempfile.TemporaryDirectory() as tmp:
-        tree = Path(tmp) / "run"
-        tree.mkdir()
+        run_tree = Path(tmp) / "run"
+        run_tree.mkdir()
         helper = subprocess.Popen(
             [sys.executable, "-c", "import time; time.sleep(30)"],
-            cwd=str(tree),
+            cwd=str(run_tree),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -3535,16 +3586,16 @@ def self_test() -> int:
             probe = (
                 "import sys; sys.path.insert(0, %r); import claim, os; "
                 "print(os.getsid(0)); print(claim.foreign_occupants(%r))"
-                % (str(Path(__file__).resolve().parent), str(tree))
+                % (str(Path(__file__).resolve().parent), str(run_tree))
             )
-            seen = subprocess.run(
+            ran_proc = subprocess.run(
                 [sys.executable, "-c", probe],
                 capture_output=True, text=True, start_new_session=True,
             )
-            lines = seen.stdout.splitlines()
+            lines = ran_proc.stdout.splitlines()
             if len(lines) != 2:
                 suite.ok("the probe in its own session could not be run, and says so",
-                         False, seen.stderr.strip() or seen.stdout.strip())
+                         False, ran_proc.stderr.strip() or ran_proc.stdout.strip())
             else:
                 suite.ok("the reader really is in a session of its own, as a harness's call is",
                          lines[0].strip() != str(os.getsid(0)), f"{lines[0]} vs {os.getsid(0)}")
@@ -3574,19 +3625,19 @@ def self_test() -> int:
         stack = tempfile.TemporaryDirectory(dir=tmp)
         _, one, _two = _bare_world(stack)
 
-        here = git(one, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+        branch_here = git(one, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         suite.ok("the main checkout is a work tree, which is the `in_place` reading",
-                 tree_for_branch(one, here) is not None, here)
+                 tree_for_branch(one, branch_here) is not None, branch_here)
 
-        outside = str(Path(tmp) / "wt" / "7")
-        take(one, "feature/item-7", outside)
+        outside_tree = str(Path(tmp) / "wt" / "7")
+        take(one, "feature/item-7", outside_tree)
         # ⚠️ Compared as real paths: the temporary directory is reached through a symlink on one
         # of the two platforms this runs on, and git reports the resolved path either way.
         found = tree_for_branch(one, "feature/item-7")
         suite.ok("a tree cut outside the checkout resolves under the fallback reading",
-                 found is not None and os.path.realpath(found) == os.path.realpath(outside),
+                 found is not None and os.path.realpath(found) == os.path.realpath(outside_tree),
                  str(found))
-        release(one, "feature/item-7", outside)
+        release(one, "feature/item-7", outside_tree)
 
         # The measured shape: a harness cuts a tree per helper inside the checkout, and the
         # helper checks out the branch it was sent to read. ⛔ The directory is named nothing in
@@ -3608,9 +3659,9 @@ def self_test() -> int:
                  os.path.realpath(str(nested)) in listed
                  and f"branch {REFS_PREFIX}feature/item-7" in listed, listed)
         # ⚠️ Through `_message` so a refusal reddens this check rather than killing the suite.
-        said = _message(lambda: release(one, "feature/item-7"))
+        said_or_none = _message(lambda: release(one, "feature/item-7"))
         suite.ok("so the release that removed it as the item's tree removes nothing",
-                 nested.exists(), said or "")
+                 nested.exists(), said_or_none or "")
 
     print("\nthe work tree is the configured directory, one level under it:")
 
@@ -3666,11 +3717,11 @@ def self_test() -> int:
         # override § 10 reserves for breaking somebody else's.
         # ⚠️ The named tree is a directory that does **not** hold the branch, so the arm below it
         # cannot answer and this stays the withheld-directory case.
-        elsewhere = Path(one) / "not-the-tree"
-        elsewhere.mkdir()
-        refused = _message(lambda: release(one, "feature/item-7", str(elsewhere)))
+        elsewhere_path = Path(one) / "not-the-tree"
+        elsewhere_path.mkdir()
+        elsewhere_refusal = _message(lambda: release(one, "feature/item-7", str(elsewhere_path)))
         suite.ok("⛔ so the release of an unlanded claim is refused where the directory is withheld",
-                 refused is not None and item_tree.exists(), refused or "")
+                 elsewhere_refusal is not None and item_tree.exists(), elsewhere_refusal or "")
         # ⛔ A named tree read against the branch answers the same question, which is what a
         # project whose trees were cut under an older directory has — and a tree that does not
         # hold the branch, above, is still refused.
@@ -3681,9 +3732,9 @@ def self_test() -> int:
         # And the configured directory on its own, with no tree named at all.
         second = configured / "8-another"
         take(one, "feature/item-8", str(second))
-        quiet = _message(lambda: release(one, "feature/item-8", tree_dir=str(configured)))
+        quiet_refusal = _message(lambda: release(one, "feature/item-8", tree_dir=str(configured)))
         suite.ok("and the directory alone resolves the tree, with no override spent",
-                 quiet is None and not second.exists(), quiet or "")
+                 quiet_refusal is None and not second.exists(), quiet_refusal or "")
 
         # ⛔ The branch namespace is per repository and a name is a string. ⚠️ Reproduced while
         # reviewing this reading rather than predicted: an unrelated repository with a branch of
@@ -3691,18 +3742,18 @@ def self_test() -> int:
         # at all.
         third = configured / "9-third"
         take(one, "feature/item-9", str(third))
-        stranger = Path(tmp) / "stranger"
-        stranger.mkdir()
-        git(stranger, "init", "--quiet", "-b", "main")
+        stranger_repo = Path(tmp) / "stranger"
+        stranger_repo.mkdir()
+        git(stranger_repo, "init", "--quiet", "-b", "main")
         for key, value in (("user.email", "s"), ("user.name", "S")):
-            git(stranger, "config", key, value)
-        (stranger / "f.txt").write_text("x\n")
-        git(stranger, "add", "f.txt")
-        git(stranger, "commit", "--quiet", "-m", "one")
-        git(stranger, "checkout", "--quiet", "-b", "feature/item-9")
+            git(stranger_repo, "config", key, value)
+        (stranger_repo / "f.txt").write_text("x\n")
+        git(stranger_repo, "add", "f.txt")
+        git(stranger_repo, "commit", "--quiet", "-m", "one")
+        git(stranger_repo, "checkout", "--quiet", "-b", "feature/item-9")
         suite.ok("⛔ another repository's tree holding the same branch name is not this claim's",
-                 not tree_holds(one, str(stranger), "feature/item-9"), str(stranger))
-        foreign = _message(lambda: release(one, "feature/item-9", str(stranger)))
+                 not tree_holds(one, str(stranger_repo), "feature/item-9"), str(stranger_repo))
+        foreign = _message(lambda: release(one, "feature/item-9", str(stranger_repo)))
         suite.ok("so a release naming it is refused rather than taking the claim unopposed",
                  foreign is not None and third.exists(), foreign or "")
         suite.ok("while this repository's own tree, named, still answers",
@@ -3773,20 +3824,20 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         stack = tempfile.TemporaryDirectory(dir=tmp)
         _, one, two = _bare_world(stack)
-        t1 = Path(tmp) / "t1"
-        take(one, "feature/91-merged", str(t1))
+        t1_path = Path(tmp) / "t1"
+        take(one, "feature/91-merged", str(t1_path))
         for key, value in (("user.email", "one"), ("user.name", "One")):
-            git(t1, "config", key, value)
-        (t1 / "work.txt").write_text("work\n")
-        git(t1, "add", "work.txt")
-        git(t1, "commit", "--quiet", "-m", "work")
-        git(t1, "push", "--quiet", "origin", "feature/91-merged")
+            git(t1_path, "config", key, value)
+        (t1_path / "work.txt").write_text("work\n")
+        git(t1_path, "add", "work.txt")
+        git(t1_path, "commit", "--quiet", "-m", "work")
+        git(t1_path, "push", "--quiet", "origin", "feature/91-merged")
 
-        before = status(two, "feature/91-merged")
+        before_status = status(two, "feature/91-merged")
         suite.ok(
             "before the merge it reads live",
-            before.liveness is not None and before.liveness.live,
-            before.report(),
+            before_status.liveness is not None and before_status.liveness.live,
+            before_status.report(),
         )
         # ⛔ The regression the first attempt at this introduced: a ref just claimed points at
         # the integration tip, so it is an ancestor of it, and reading ancestry as *landed* made
@@ -3818,7 +3869,8 @@ def self_test() -> int:
         suite.ok(
             "and it is not an ancestor of the integration branch, which is why the hash test alone was wrong",
             git(two, "merge-base", "--is-ancestor",
-                remote_ref_sha(two, "origin", "feature/91-merged"), "main", check=False).returncode == 1,
+                remote_ref_sha(two, "origin", "feature/91-merged") or "", "main",
+                check=False).returncode == 1,
         )
         suite.ok("the report says the claim is spent", "landed:" in after.report(), after.report())
 
@@ -3964,29 +4016,29 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         stack = tempfile.TemporaryDirectory(dir=tmp)
         _, one, _ = _bare_world(stack)
-        t1 = Path(tmp) / "t1"
-        take(one, "feature/deep", str(t1))
-        deep = t1 / "a" / "b"
+        t1_dir = Path(tmp) / "t1"
+        take(one, "feature/deep", str(t1_dir))
+        deep = t1_dir / "a" / "b"
         deep.mkdir(parents=True)
         # A real process, working two directories below the tree root. Filtering the open-file
         # table by the tree's own path would not match this cwd, which is the false negative the
         # prefix comparison exists for: an actively worked claim reading as an orphan.
-        held = subprocess.Popen(
+        occupant_proc = subprocess.Popen(
             [sys.executable, "-c", "import time; time.sleep(30)"],
             cwd=str(deep),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
         try:
-            occupied = process_in(str(t1))
-            if occupied is None:
+            occupied_now = process_in(str(t1_dir))
+            if occupied_now is None:
                 suite.ok("the open-file table is unreadable here, and that is reported as such",
                          True, "lsof absent: the arm reports unestablished rather than idle")
             else:
-                suite.ok("a process below the tree root reads as occupying it", occupied is True)
+                suite.ok("a process below the tree root reads as occupying it", occupied_now is True)
         finally:
-            held.kill()
-            held.wait()
+            occupant_proc.kill()
+            occupant_proc.wait()
 
     print("\nthe derived absent case:")
 
@@ -4059,37 +4111,37 @@ def self_test() -> int:
         if prefixed not in example:
             raise ClaimError("the fixture's example no longer states the grouping's ref_prefix")
         stated.write_text(example)
-        trees = str(Path(tmp) / "trees")
+        trees_dir = str(Path(tmp) / "trees")
 
         def started(item: str, *extra: str) -> tuple[int, str, str]:
             out, err = io.StringIO(), io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 code = main([
                     "take", "--repo-root", one, "--branch-prefix", "feature", "--item", item,
-                    "--title", "x", "--tree-dir", trees, "--skills-root", one, *extra,
+                    "--title", "x", "--tree-dir", trees_dir, "--skills-root", one, *extra,
                 ])
             return code, out.getvalue(), err.getvalue()
 
-        here = sys.modules[__name__]
+        this_module = sys.modules[__name__]
 
         def head_of(item: str) -> str:
-            return git(Path(trees) / f"{item}-x", "rev-parse", "HEAD", check=False).stdout.strip()
+            return git(Path(trees_dir) / f"{item}-x", "rev-parse", "HEAD", check=False).stdout.strip()
 
-        def published(item: str) -> str:
+        def published_at(item: str) -> str:
             return git(origin, "rev-parse", "--verify", "--quiet", f"refs/heads/feature/{item}-x",
                        check=False).stdout.strip()
 
         code, out, err = started("7", "--grouping-value", "x")
         suite.ok("⛔ the tree is cut at the remote tip of the branch the grouping value names",
                  code == 0 and head_of("7") == tip, out + err)
-        suite.ok("⛔ and the claim ref is published at that same tip", published("7") == tip,
-                 published("7"))
+        suite.ok("⛔ and the claim ref is published at that same tip", published_at("7") == tip,
+                 published_at("7"))
         suite.ok("and the start says which branch it was cut from", "from `release/x`" in out, out)
 
         # ⛔ The landed reading of that claim, taken against the branch it was cut from. The work
         # is squash-landed on `release/x` and never reaches `main`, so a reading taken against the
         # remote's default sees commits beyond it and keeps the tree for ever.
-        seven = Path(trees) / "7-x"
+        seven = Path(trees_dir) / "7-x"
         for key, value in (("user.email", "one"), ("user.name", "One")):
             git(one, "config", key, value)
         (seven / "seven.txt").write_text("the work\n")
@@ -4104,17 +4156,22 @@ def self_test() -> int:
         suite.ok("⛔ the claim records the branch it was cut from beside its local branch",
                  recorded_base(one, "feature/7-x") == "release/x",
                  str(recorded_base(one, "feature/7-x")))
-        held = status(one, "feature/7-x", "origin", tree_dir=trees)
+        held_status = status(one, "feature/7-x", "origin", tree_dir=trees_dir)
         suite.ok("⛔ a claim squash-landed on the branch it was cut from reads landed",
-                 held.liveness is not None and held.liveness.landed, held.report())
+                 held_status.liveness is not None and held_status.liveness.landed, held_status.report())
 
         # The planted violation: the reading as it stood before, against the remote's default.
-        kept = here.recorded_base
-        here.recorded_base = lambda *_args, **_kwargs: None
+        def no_recorded_base(
+            root: str | Path, branch: str, timeout: float | None = None
+        ) -> str | None:
+            return None
+
+        kept_base = recorded_base
+        setattr(this_module, "recorded_base", no_recorded_base)
         try:
-            unrecorded = status(one, "feature/7-x", "origin", tree_dir=trees)
+            unrecorded = status(one, "feature/7-x", "origin", tree_dir=trees_dir)
         finally:
-            here.recorded_base = kept
+            setattr(this_module, "recorded_base", kept_base)
         suite.ok("and a reading taken against the remote's default is read as not landed",
                  unrecorded.liveness is not None and not unrecorded.liveness.landed,
                  unrecorded.report())
@@ -4125,19 +4182,22 @@ def self_test() -> int:
         record_base(one, "feature/7-x", "release/gone")
         git(one, "update-ref", "refs/remotes/origin/release/gone", "refs/remotes/origin/release/x")
         try:
-            unread = status(one, "feature/7-x", "origin", tree_dir=trees)
+            unread_status = status(one, "feature/7-x", "origin", tree_dir=trees_dir)
         finally:
             record_base(one, "feature/7-x", "release/x")
             git(one, "update-ref", "-d", "refs/remotes/origin/release/gone")
         suite.ok("⛔ a recorded base the remote cannot answer for reads not landed, and says why",
-                 unread.liveness is not None and not unread.liveness.landed
+                 unread_status.liveness is not None and not unread_status.liveness.landed
                  and any("could not be read" in u and "release/gone" in u
-                         for u in unread.liveness.unestablished),
-                 unread.report())
+                         for u in unread_status.liveness.unestablished),
+                 unread_status.report())
 
         import prune  # noqa: PLC0415 -- the sweep imports this module, so it is read here
 
-        swept = prune.sweep(one, [], "never", tree_dir=trees, occupants=lambda _p: [],
+        def no_occupants(_path: str) -> list[tuple[int, str]]:
+            return []
+
+        swept = prune.sweep(one, [], "never", tree_dir=trees_dir, occupants=no_occupants,
                             only="feature/7-x")
         suite.ok("⛔ and the sweep reaps its tree",
                  [os.path.realpath(v.path) for v in swept.removed] == [os.path.realpath(seven)]
@@ -4149,12 +4209,17 @@ def self_test() -> int:
 
         # The planted violation: the derivation as it stood before, which never consulted the
         # grouping. The check above has to read it as wrong, or it holds nothing.
-        kept = here.grouping_ref
-        here.grouping_ref = lambda *_args, **_kwargs: None
+        def no_grouping_ref(
+            skills_root: str | Path, value: str, grouping: str | None = None
+        ) -> str | None:
+            return None
+
+        kept_ref = grouping_ref
+        setattr(this_module, "grouping_ref", no_grouping_ref)
         try:
             started("70", "--grouping-value", "x")
         finally:
-            here.grouping_ref = kept
+            setattr(this_module, "grouping_ref", kept_ref)
         suite.ok("and a derivation ignoring the grouping is read as the wrong base",
                  head_of("70") == main_tip != tip, head_of("70"))
 
@@ -4167,8 +4232,8 @@ def self_test() -> int:
 
         code, out, err = started("9", "--grouping-value", "y")
         suite.ok("⛔ a grouping branch absent from the remote refuses, never falling back",
-                 code == 1 and "`release/y`" in err and not published("9")
-                 and not (Path(trees) / "9-x").exists(), out + err)
+                 code == 1 and "`release/y`" in err and not published_at("9")
+                 and not (Path(trees_dir) / "9-x").exists(), out + err)
 
         code, out, err = started("10")
         suite.ok("an item handing no grouping value is cut from the remote's default",
@@ -4199,7 +4264,7 @@ def self_test() -> int:
     return 0
 
 
-def _refuses(root: str, branch: str, tree: str) -> bool:
+def _refuses(root: str | Path, branch: str, tree: str) -> bool:
     try:
         take(root, branch, tree)
     except ClaimError:
@@ -4207,16 +4272,18 @@ def _refuses(root: str, branch: str, tree: str) -> bool:
     return False
 
 
-def _refuses_item(root: str, branch: str, tree: str, **planted: bool) -> bool:
+def _refuses_item(
+    root: str, branch: str, tree: str, *, _item_precheck: bool = True, _item_postcheck: bool = True
+) -> bool:
     """A refusal with one of the item guard's two arms planted away."""
     try:
-        take(root, branch, tree, **planted)
+        take(root, branch, tree, _item_precheck=_item_precheck, _item_postcheck=_item_postcheck)
     except ClaimError:
         return True
     return False
 
 
-def _raises(call) -> bool:
+def _raises(call: Callable[[], object]) -> bool:
     try:
         call()
     except ClaimError:
@@ -4224,7 +4291,7 @@ def _raises(call) -> bool:
     return False
 
 
-def _message(call) -> str | None:
+def _message(call: Callable[[], object]) -> str | None:
     """The refusal's text, for an assertion about what a refusal *says* rather than that it fired.
 
     ⚠️ A guard that refuses without naming the cost is half a guard here: the sibling arm's whole
@@ -4235,6 +4302,27 @@ def _message(call) -> str | None:
     except ClaimError as exc:
         return str(exc)
     return None
+
+
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument; each subcommand sets its own."""
+
+    self_test: bool
+    command: str | None
+    branch_prefix: str | None
+    item: str | None
+    title: str | None
+    repo_root: str
+    remote: str
+    grouping_value: str | None
+    grouping: str | None
+    skills_root: str
+    branch: str | None
+    tree: str | None
+    integration: str | None
+    tree_dir: str | None
+    force: bool
+    keep_ref: bool
 
 
 def main(argv: list[str]) -> int:
@@ -4355,7 +4443,7 @@ def main(argv: list[str]) -> int:
                 help="give up the tree and the local branch, leaving the published ref standing",
             )
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
     if not args.command:
@@ -4364,7 +4452,8 @@ def main(argv: list[str]) -> int:
 
     try:
         if args.command == "name":
-            print(branch_for(args.branch_prefix, args.item, args.title))
+            # All three are required by `name`'s parser, so none is ever absent here.
+            print(branch_for(args.branch_prefix or "", args.item or "", args.title or ""))
         elif args.command == "integration-branch":
             print(
                 claim_base(
@@ -4394,10 +4483,11 @@ def main(argv: list[str]) -> int:
             )
         elif args.command == "release":
             stated, unread = stated_before_removal(args.skills_root, args.repo_root)
+            # `--branch` is required by `release`'s parser, and `--tree` is one of its arguments.
             said = release(
                 args.repo_root,
-                args.branch,
-                getattr(args, "tree", None),
+                args.branch or "",
+                args.tree,
                 args.remote,
                 args.integration,
                 force=args.force,

@@ -63,10 +63,11 @@ from __future__ import annotations
 
 import argparse
 import copy
+import enum
 import os
 import sys
 import time
-from typing import NamedTuple
+from typing import Callable, Final, FrozenSet, NamedTuple, Optional, Tuple, Union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -98,7 +99,7 @@ class Where(NamedTuple):
 # ⛔ The only host facts in this file, and a kind absent from it keeps its
 # definitions somewhere this reader cannot open -- which is an answer (§ 2) and
 # not a gap. Adding a kind here is adding a reader for its files, never a default.
-DEFINITIONS = {
+DEFINITIONS: dict[str, Where] = {
     "github": Where(os.path.join(".github", "workflows"), (".yml", ".yaml"), job_paths=False),
 }
 
@@ -106,7 +107,13 @@ DEFINITIONS = {
 # a dimension read and found empty: a workflow stating no path filter and a
 # workflow whose filter could not be read are the two readings § 2 refuses to
 # collapse, and one object for both is how they collapse.
-UNKNOWN = object()
+class Unknown(enum.Enum):
+    """The type of `UNKNOWN`, its one member, so a field can say it may hold it."""
+
+    UNKNOWN = "unknown"
+
+
+UNKNOWN: Final = Unknown.UNKNOWN
 
 # The keys a host event block may carry that no trigger pattern and no path
 # filter can state, each against the dimension it leaves undeterminable. ⛔ The
@@ -148,6 +155,19 @@ AN_EXPRESSION = "${{"
 ANY_REF = reader.ANY_REF
 
 
+# One trigger as § 2 states it and the comparison holds it: the event, its types
+# as a set or `None` where the event block states no `types:`, and the ref.
+Trigger = Tuple[str, Optional[FrozenSet[str]], str]
+
+# A path filter in the record shape the reader normalises an entry's own into --
+# its sense under `reader.EXCLUDING` and its globs.
+Filter = reader.Block
+
+# What one workflow file states as its event block's path filter: the filter,
+# `None` where it states none, or `UNKNOWN`.
+FilterReading = Union[Filter, None, Unknown]
+
+
 class Unstatable(RuntimeError):
     """A dimension this reader could not establish, with the reason named.
 
@@ -171,23 +191,23 @@ class Definition:
 
     def __init__(self, path: str):
         self.path = path
-        self.name = UNKNOWN
-        self.triggers = UNKNOWN
-        self.paths = UNKNOWN
-        self.jobs = UNKNOWN
+        self.name: str | Unknown = UNKNOWN
+        self.triggers: set[Trigger] | Unknown = UNKNOWN
+        self.paths: FilterReading = UNKNOWN
+        self.jobs: set[str] | Unknown = UNKNOWN
         # § 2's runner dimension, read per job rather than per file: a label is
         # a job's key and a workflow may spread its jobs across runners, so a
         # single value here would answer about whichever job came first.
         # `UNKNOWN` against a job is that job's own undeterminable reading, and
         # `None` is the job stating nothing -- the two § 2 refuses to collapse.
-        self.runners: dict = {}
-        self.budgets: dict = {}
+        self.runners: dict[str, str | None | Unknown] = {}
+        self.budgets: dict[str, int | None | Unknown] = {}
         # The supersession group is the workflow's, the host putting it on the
         # document. ⚠️ Two facts rather than one: a group that does not cancel
         # what is in progress supersedes nothing, so the pair is what the facet's
         # `supersedes` is compared against.
-        self.group = UNKNOWN
-        self.cancels_in_progress = UNKNOWN
+        self.group: str | None | Unknown = UNKNOWN
+        self.cancels_in_progress: bool | Unknown = UNKNOWN
         self.unstatable: list[str] = []
         # ⛔ The runner dimension's reasons are kept apart from the four above,
         # and that is not tidiness: a project stating no `host.runner` has
@@ -202,7 +222,7 @@ class Definition:
         return f"<Definition {self.path} name={self.name!r}>"
 
 
-def _sequence(value, key: str) -> list[str]:
+def _sequence(value: reader.Value, key: str) -> list[str]:
     """A host key's value as the list of strings it states, in either shape.
 
     A host writes `branches: [main]` and `branches:` with a block sequence under
@@ -254,13 +274,19 @@ def read_definition(text: str | Exception, path: str) -> Definition:
         return found
 
     try:
-        document = yaml.safe_load(text)
+        loaded: object = yaml.safe_load(text)
     except yaml.YAMLError as error:
         found.unstatable.append(f"is not valid YAML -- {' '.join(str(error).split())}")
         return found
-    if not isinstance(document, dict):
+    try:
+        parsed = reader.as_value(loaded)
+    except ValueError as error:
+        found.unstatable.append(f"holds a value this reader cannot walk -- {error}")
+        return found
+    if not isinstance(parsed, dict):
         found.unstatable.append("is empty, or is not a block of keys")
         return found
+    document = parsed
 
     name = document.get("name")
     if isinstance(name, str) and name.strip():
@@ -292,10 +318,13 @@ def read_definition(text: str | Exception, path: str) -> Definition:
     # correct -- red forever with no edit that clears it.
     _supersession(document, jobs if isinstance(jobs, dict) else {}, found)
 
-    if True in document:
-        block = document[True]
-    elif "on" in document:
-        block = document["on"]
+    # ⚠️ Keyed as the parser read the keys, which is how `True` reaches here at
+    # all: the reader's `Block` names its keys as text, and this one is not.
+    keyed: dict[object, reader.Value] = {key: value for key, value in document.items()}
+    if True in keyed:
+        block = keyed[True]
+    elif "on" in keyed:
+        block = keyed["on"]
     else:
         found.unstatable.append(
             "states no event block, so nothing in it says what starts the run"
@@ -309,7 +338,7 @@ def read_definition(text: str | Exception, path: str) -> Definition:
     return found
 
 
-def _runner_of(job: str, body, found: Definition) -> None:
+def _runner_of(job: str, body: reader.Value, found: Definition) -> None:
     """One job's runner label and budget, or why neither could be established.
 
     ⛔ Three readings per key and not two, which is § 2's rule arriving at a
@@ -362,7 +391,7 @@ def _runner_of(job: str, body, found: Definition) -> None:
         found.budgets[job] = budget
 
 
-def _supersession(document: dict, jobs: dict, found: Definition) -> None:
+def _supersession(document: reader.Block, jobs: reader.Block, found: Definition) -> None:
     """The workflow's concurrency group, and whether it retires what is running.
 
     ⛔ Two facts and not one. A group with nothing cancelling in progress
@@ -391,7 +420,7 @@ def _supersession(document: dict, jobs: dict, found: Definition) -> None:
             f"against what the facet states",
         ))
         return
-    block = document.get("concurrency")
+    block: reader.Value = document.get("concurrency")
     if block is None:
         found.group, found.cancels_in_progress = None, False
         return
@@ -416,7 +445,9 @@ def _supersession(document: dict, jobs: dict, found: Definition) -> None:
     found.cancels_in_progress = bool(block.get("cancel-in-progress"))
 
 
-def _derive(block, found: Definition):
+def _derive(
+    block: reader.Value, found: Definition
+) -> tuple[set[Trigger] | Unknown, FilterReading]:
     """(triggers, the event block's path filter) from a host's own `on:` block.
 
     The trigger set is § 2's: one member per (event, types, ref), with `*` for an
@@ -432,20 +463,23 @@ def _derive(block, found: Definition):
     a file states something no entry has a form for, and comparing half of it
     would report drift on the strength of what was not read.
     """
+    events: dict[str, reader.Value]
     if isinstance(block, str):
         events = {block: None}
     elif isinstance(block, list) and all(isinstance(event, str) for event in block):
-        events = {event: None for event in block}
+        events = {event: None for event in reader.as_texts(block)}
     elif isinstance(block, dict):
         events = {str(event): value for event, value in block.items()}
     else:
         raise Unstatable(f"states an event block this reader cannot walk ({block!r})")
 
-    triggers: set[tuple[str, frozenset[str] | None, str]] = set()
+    triggers: set[Trigger] = set()
     filters: list[tuple[bool, tuple[str, ...]] | None] = []
     killed: set[str] = set()
     for event, value in events.items():
-        types, refs, filtered = None, [ANY_REF], None
+        types: frozenset[str] | None = None
+        refs: list[str] = [ANY_REF]
+        filtered: tuple[bool, tuple[str, ...]] | None = None
         if isinstance(value, dict):
             for key, dimension in UNSTATABLE.items():
                 if key in value:
@@ -503,19 +537,20 @@ def _derive(block, found: Definition):
             "`paths` for the whole event block"
         )
     only = distinct.pop() if len(distinct) == 1 else None
+    stated: FilterReading = (
+        None if only is None
+        else {reader.EXCLUDING: only[0], "globs": [*only[1]]}
+    )
     return (
         UNKNOWN if "triggers" in killed else triggers,
-        UNKNOWN if "paths" in killed else (
-            None if only is None
-            else {reader.EXCLUDING: only[0], "globs": list(only[1])}
-        ),
+        UNKNOWN if "paths" in killed else stated,
     )
 
 
 # --- reading the facet's own side ------------------------------------------
 
 
-def stated_triggers(run: dict):
+def stated_triggers(run: reader.Block) -> set[Trigger] | Unknown:
     """The (event, types, ref) set one entry states, or `UNKNOWN` where it states none.
 
     ⛔ Through the one grammar (§ 2), imported rather than spelled again: a
@@ -532,8 +567,8 @@ def stated_triggers(run: dict):
     stated = run["triggers"]
     if stated is None:
         return UNKNOWN
-    patterns = stated if isinstance(stated, list) else [stated]
-    out = set()
+    patterns = reader.as_texts(stated) if isinstance(stated, list) else [reader.as_text(stated)]
+    out: set[Trigger] = set()
     for pattern in patterns:
         parsed = reader.parse_trigger(pattern)
         if parsed is None:
@@ -543,7 +578,7 @@ def stated_triggers(run: dict):
     return out
 
 
-def shown(trigger) -> str:
+def shown(trigger: Trigger) -> str:
     """One trigger back in the form § 2 states it in, for a report a reader can act on."""
     event, types, ref = trigger
     clause = "" if types is None else "(" + ", ".join(sorted(types)) + ")"
@@ -564,8 +599,10 @@ class Subject:
     the assertions.
     """
 
-    def __init__(self, kind, entries: list, texts, where: Where | None, runner=None,
-                 roots: dict | None = None):
+    def __init__(self, kind: reader.Value, entries: list[reader.Value],
+                 texts: dict[str, str | Exception] | Unknown, where: Where | None,
+                 runner: reader.Block | None = None,
+                 roots: dict[str, reader.Block] | None = None):
         self.kind = kind
         self.entries = entries
         # § 1's command roots of the code root these entries are that root's, or
@@ -580,15 +617,15 @@ class Subject:
         # raw block, so this file compares what every other consumer reads --
         # and so a block the reader would refuse never reaches a comparison.
         self.runner = runner
-        self._checks = None
-        self._definitions = None
+        self._checks: list[reader.Block] | None = None
+        self._definitions: list[Definition] | None = None
 
     @property
     def directory(self) -> str:
         return self.where.directory if self.where else "the host's own definitions"
 
     @property
-    def checks(self) -> list[dict]:
+    def checks(self) -> list[reader.Block]:
         """One record per entry, through the reader's own walk of the facet.
 
         ⛔ `config.defined_runs` and never a walk of the entries here: § 2 makes
@@ -599,20 +636,21 @@ class Subject:
         second direction is about runs no entry names.
         """
         if self._checks is None:
-            stated: dict = {"host": {"checks": self.entries}}
+            stated: reader.Block = {"host": {"checks": self.entries}}
             if self.roots:
-                stated[reader.COMMAND_ROOTS] = self.roots
+                stated[reader.COMMAND_ROOTS] = {name: root for name, root in self.roots.items()}
             self._checks = reader.defined_runs(stated)
         return self._checks
 
     @property
-    def definitions(self):
+    def definitions(self) -> list[Definition] | Unknown:
         """The definitions, read once, or `UNKNOWN` where the kind keeps none in files."""
-        if self.texts is UNKNOWN:
+        texts = self.texts
+        if texts is UNKNOWN:
             return UNKNOWN
         if self._definitions is None:
             self._definitions = [
-                read_definition(self.texts[path], path) for path in sorted(self.texts)
+                read_definition(texts[path], path) for path in sorted(texts)
             ]
         return self._definitions
 
@@ -645,17 +683,17 @@ def read_subject(skills_root: str, root: str | None = None) -> Subject:
     if root is not None:
         config = config.root(root)
     kind = config.get("host.kind")
-    entries = config.get("host.checks")
+    entries = reader.as_list(config.get("host.checks"))
     roots = config.command_roots()
     # ⛔ Through the reader's own accessor and never off the dict: § 2 makes
     # this one statement, and a second walk of it here would be allowed to
     # disagree with what the installer writing a workflow file reads.
     runner = config.runner()
-    where = DEFINITIONS.get(kind)
+    where = DEFINITIONS.get(kind) if isinstance(kind, str) else None
     if where is None:
         return _walked(Subject(kind, entries, UNKNOWN, None, runner, roots))
     root = os.path.join(config.code_root, where.directory)
-    texts: dict[str, str] = {}
+    texts: dict[str, str | Exception] = {}
     for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
         if not name.endswith(where.extensions):
             continue
@@ -681,9 +719,12 @@ def _walked(subject: Subject) -> Subject:
 
 def _named(subject: Subject) -> dict[str, Definition]:
     """The definitions whose name could be read, keyed by it (§ 2's only key)."""
+    definitions = subject.definitions
+    if definitions is UNKNOWN:
+        return {}
     return {
         found.name: found
-        for found in subject.definitions
+        for found in definitions
         if found.name is not UNKNOWN
     }
 
@@ -698,7 +739,10 @@ def _unnamed(subject: Subject) -> list[Definition]:
     facet wrong on the strength of what it could not establish. The absence is
     reported instead, naming the file, and is fixed by the file stating a name.
     """
-    return [found for found in subject.definitions if found.name is UNKNOWN]
+    definitions = subject.definitions
+    if definitions is UNKNOWN:
+        return []
+    return [found for found in definitions if found.name is UNKNOWN]
 
 
 # --- the checks -------------------------------------------------------------
@@ -709,7 +753,7 @@ def check_every_entry_names_a_workflow_the_host_defines(subject: Subject) -> lis
     if subject.definitions is UNKNOWN or _unnamed(subject):
         return []
     named = _named(subject)
-    problems = []
+    problems: list[str] = []
     for run in subject.checks:
         workflow = run["workflow"]
         if workflow in named:
@@ -728,7 +772,7 @@ def check_every_workflow_the_host_defines_has_an_entry(subject: Subject) -> list
     if subject.definitions is UNKNOWN:
         return []
     stated = {run["workflow"] for run in subject.checks}
-    problems = []
+    problems: list[str] = []
     for found in subject.definitions:
         if found.name is UNKNOWN or found.name in stated:
             continue
@@ -746,9 +790,9 @@ def check_every_entrys_triggers_are_its_workflows_own(subject: Subject) -> list[
     if subject.definitions is UNKNOWN:
         return []
     named = _named(subject)
-    problems = []
+    problems: list[str] = []
     for run in subject.checks:
-        found = named.get(run["workflow"])
+        found = named.get(reader.as_text(run["workflow"]))
         if found is None or found.triggers is UNKNOWN:
             continue
         try:
@@ -772,7 +816,7 @@ def check_every_entrys_triggers_are_its_workflows_own(subject: Subject) -> list[
     return problems
 
 
-def _shown_filter(filters: dict) -> str:
+def _shown_filter(filters: Filter) -> str:
     """One path filter as a phrase naming its sense and its globs (§ 2).
 
     ⛔ The sense is in every line this check writes about a filter, because the
@@ -780,7 +824,7 @@ def _shown_filter(filters: dict) -> str:
     there are two: *filters on `['docs/**']`* is the same sentence for a run
     that covers only those paths and for one that covers everything else.
     """
-    globs = sorted(filters["globs"])
+    globs = sorted(reader.as_texts(filters["globs"]))
     return (
         f"the paths it excludes, {globs!r}" if filters[reader.EXCLUDING]
         else f"the paths it watches, {globs!r}"
@@ -792,24 +836,27 @@ def check_every_entrys_paths_are_its_workflows_own(subject: Subject) -> list[str
     if subject.definitions is UNKNOWN:
         return []
     named = _named(subject)
-    problems = []
+    problems: list[str] = []
     for run in subject.checks:
-        found = named.get(run["workflow"])
+        found = named.get(reader.as_text(run["workflow"]))
         if found is None or found.paths is UNKNOWN:
             continue
+        on_file = found.paths
         stated = run["paths"]
-        if stated is None and found.paths is None:
+        stated_filter = reader.as_block(stated)
+        if stated is None and on_file is None:
             continue
         if stated is None:
             problems.append(
                 f"{run['where']} states no `paths` for the `{found.name}` workflow and "
-                f"{found.path} filters on {_shown_filter(found.paths)}. An omitted filter means "
+                f"{found.path} filters on {_shown_filter(reader.as_block(on_file))}. "
+                f"An omitted filter means "
                 f"the workflow runs on every change (§ 2), so the entry reads as covering changes "
                 f"its run is filtered out of -- which is the direction that ships unchecked code."
             )
-        elif found.paths is None:
+        elif on_file is None:
             problems.append(
-                f"{run['where']} states {_shown_filter(stated)} for the `{found.name}` "
+                f"{run['where']} states {_shown_filter(stated_filter)} for the `{found.name}` "
                 f"workflow and {found.path} filters on nothing. The entry reads as covering "
                 f"less than the run does (§ 2)."
             )
@@ -817,18 +864,19 @@ def check_every_entrys_paths_are_its_workflows_own(subject: Subject) -> list[str
         # comparison below: two filters listing the same globs in opposite senses
         # agree on every character and cover complementary sets of changes, so a
         # comparison of the lists alone calls that pair identical.
-        elif stated[reader.EXCLUDING] != found.paths[reader.EXCLUDING]:
+        elif stated_filter[reader.EXCLUDING] != on_file[reader.EXCLUDING]:
             problems.append(
-                f"{run['where']} states {_shown_filter(stated)} for the `{found.name}` "
-                f"workflow and {found.path} states {_shown_filter(found.paths)}. Neither sense "
+                f"{run['where']} states {_shown_filter(stated_filter)} for the `{found.name}` "
+                f"workflow and {found.path} states {_shown_filter(on_file)}. Neither sense "
                 f"is the other's complement (§ 2) -- the complement of a glob list is not a glob "
                 f"list -- so one of the two is about changes the other says nothing about."
             )
-        elif sorted(stated["globs"]) != sorted(found.paths["globs"]):
+        elif (sorted(reader.as_texts(stated_filter["globs"]))
+              != sorted(reader.as_texts(on_file["globs"]))):
             problems.append(
-                f"{run['where']} states {_shown_filter(stated)} for the "
+                f"{run['where']} states {_shown_filter(stated_filter)} for the "
                 f"`{found.name}` workflow and {found.path} states "
-                f"{_shown_filter(found.paths)} (§ 2)."
+                f"{_shown_filter(on_file)} (§ 2)."
             )
     return problems
 
@@ -838,12 +886,12 @@ def check_every_job_an_entry_names_is_its_workflows_own(subject: Subject) -> lis
     if subject.definitions is UNKNOWN:
         return []
     named = _named(subject)
-    problems = []
+    problems: list[str] = []
     for run in subject.checks:
-        found = named.get(run["workflow"])
+        found = named.get(reader.as_text(run["workflow"]))
         if found is None or found.jobs is UNKNOWN or run["jobs"] is None:
             continue
-        for position, job in enumerate(run["jobs"]):
+        for position, job in enumerate(reader.as_blocks(run["jobs"])):
             name = job.get("job")
             if name in found.jobs:
                 continue
@@ -863,7 +911,7 @@ def check_every_jobs_runner_is_the_stated_label(subject: Subject) -> list[str]:
     if subject.definitions is UNKNOWN or subject.runner is None:
         return []
     wanted = subject.runner["label"]
-    problems = []
+    problems: list[str] = []
     for found in subject.definitions:
         for job, label in sorted(found.runners.items()):
             if label is UNKNOWN or label == wanted:
@@ -884,7 +932,7 @@ def check_every_jobs_budget_is_the_stated_one(subject: Subject) -> list[str]:
         return []
     wanted = subject.runner["budget_minutes"]
     queued = subject.runner["budget_is_a_queue_budget"]
-    problems = []
+    problems: list[str] = []
     for found in subject.definitions:
         for job, budget in sorted(found.budgets.items()):
             if budget is UNKNOWN or budget == wanted:
@@ -914,7 +962,7 @@ def check_the_supersession_group_is_the_stated_one(subject: Subject) -> list[str
     wanted = subject.runner["supersedes"]
     if wanted is None:
         return []
-    problems = []
+    problems: list[str] = []
     for found in subject.definitions:
         if found.group is UNKNOWN:
             continue
@@ -971,12 +1019,12 @@ def undeterminable(subject: Subject) -> list[str]:
             f"whose definitions are readable: {', '.join(sorted(DEFINITIONS))}. Every consumer "
             f"proceeds on the facet as stated (§ 2)."
         ]
-    notes = []
+    notes: list[str] = []
     # Which of the runner dimension's three keys this project states, and so
     # which of a definition's runner reasons deny this run its green. ⛔ A key
     # the facet does not state is not an unestablished comparison -- it is no
     # comparison, which § 2 makes the ordinary case rather than an absence.
-    runner_keys = set()
+    runner_keys: set[str] = set()
     if subject.runner is not None:
         runner_keys = {"label", "budget"}
         if subject.runner["supersedes"] is not None:
@@ -1002,6 +1050,7 @@ def undeterminable(subject: Subject) -> list[str]:
                 f"whether the entry names a run the host makes is unestablished rather than "
                 f"wrong."
             )
+        stated: set[Trigger] | Unknown | None
         try:
             stated = stated_triggers(run)
         except Unstatable as reason:
@@ -1018,7 +1067,7 @@ def undeterminable(subject: Subject) -> list[str]:
             and not subject.where.job_paths
             and run["jobs"] is not None
         ):
-            for position, job in enumerate(run["jobs"]):
+            for position, job in enumerate(reader.as_blocks(run["jobs"])):
                 if "paths" in job:
                     notes.append(
                         f"{run['where']}.jobs[{position}] states a `paths` filter, and a "
@@ -1103,12 +1152,12 @@ jobs:
       - run: the-third-command
 """
 
-PLANTED = {
+PLANTED: dict[str, str] = {
     os.path.join(".github", "workflows", "first.yml"): FIRST,
     os.path.join(".github", "workflows", "second.yml"): SECOND,
 }
 
-STATED = [
+STATED: list[reader.Value] = [
     {"workflow": "First", "mirrors": "the-first-command",
      "triggers": ["pull_request -> *", "push -> main"]},
     {"workflow": "Second",
@@ -1130,26 +1179,28 @@ def _read_from_a_project(shape: str, root: str | None) -> str:
     """
     import tempfile  # noqa: PLC0415 -- a fixture's dependency, not the check's
 
-    import yaml  # noqa: PLC0415 -- a fixture's dependency, not the check's
-
     stated = copy.deepcopy(STATED)
-    stated[1]["jobs"][0][reader.COMMAND_ROOT_REF] = "a-package-root"
-    blocks = {reader.COMMAND_ROOTS: {"a-package-root": {"path": "a-package"}}}
+    reader.as_blocks(reader.as_block(stated[1])["jobs"])[0][reader.COMMAND_ROOT_REF] = (
+        "a-package-root"
+    )
+    blocks: reader.Block = {reader.COMMAND_ROOTS: {"a-package-root": {"path": "a-package"}}}
     data = reader._a_valid_example()
-    data["host"]["kind"] = "github"
-    data["host"]["checks"] = stated
+    host = reader.as_block(data["host"])
+    host["kind"] = "github"
+    host["checks"] = stated
     data["checks_local"] = []
+    roots = reader.as_block(data["roots"])
     if shape == "single":
-        data["roots"]["code"] = "."
+        roots["code"] = "."
         data.update(blocks)
     else:
-        data["roots"]["code"] = {"a-root": {"path": ".", **blocks}}
+        roots["code"] = {"a-root": {"path": ".", **blocks}}
     with tempfile.TemporaryDirectory() as project:
         os.makedirs(os.path.join(project, "a-package"))
         written = os.path.join(project, reader.CONFIG_PATH)
         os.makedirs(os.path.dirname(written), exist_ok=True)
         with open(written, "w", encoding="utf-8") as handle:
-            yaml.safe_dump(data, handle)
+            handle.write(reader._dump_yaml(data))
         for path, text in PLANTED.items():
             os.makedirs(os.path.join(project, os.path.dirname(path)), exist_ok=True)
             with open(os.path.join(project, path), "w", encoding="utf-8") as handle:
@@ -1171,26 +1222,37 @@ def _a_subject() -> Subject:
     clause are in an order neither file is in. Each of those is a shape the
     exemptions below assert stays green.
     """
-    return Subject("github", copy.deepcopy(STATED), dict(PLANTED), DEFINITIONS["github"])
+    texts: dict[str, str | Exception] = dict(PLANTED)
+    return Subject("github", copy.deepcopy(STATED), texts, DEFINITIONS["github"])
 
 
 # --- the planted violations -------------------------------------------------
 
 
-def _edit(path_suffix: str, old: str, new: str):
+def _texts(subject: Subject) -> dict[str, str | Exception]:
+    """The planted subject's definition texts, which a plant edits in place."""
+    texts = subject.texts
+    if texts is UNKNOWN:
+        raise TypeError("the planted subject keeps no definitions in files to edit")
+    return texts
+
+
+def _edit(path_suffix: str, old: str, new: str) -> Callable[[Subject], Subject]:
     """A plant that rewrites one definition's text, so the reader reads the result."""
 
     def apply(subject: Subject) -> Subject:
-        for path in subject.texts:
+        texts = _texts(subject)
+        for path in texts:
             if path.endswith(path_suffix):
-                assert old in subject.texts[path], (path, old)
-                subject.texts[path] = subject.texts[path].replace(old, new, 1)
+                text = texts[path]
+                assert isinstance(text, str) and old in text, (path, old)
+                texts[path] = text.replace(old, new, 1)
         return subject
 
     return apply
 
 
-def _entry(index: int, **values):
+def _entry(index: int, **values: reader.Value) -> Callable[[Subject], Subject]:
     """A plant that rewrites one entry, so the reader's own walk reads the result.
 
     ⛔ The entry and not its record: a plant that edited the walked record would
@@ -1200,11 +1262,12 @@ def _entry(index: int, **values):
     """
 
     def apply(subject: Subject) -> Subject:
+        entry = reader.as_block(subject.entries[index])
         for key, value in values.items():
             if value is None:
-                subject.entries[index].pop(key, None)
+                entry.pop(key, None)
             else:
-                subject.entries[index][key] = value
+                entry[key] = value
         return subject
 
     return apply
@@ -1221,7 +1284,7 @@ def _plant_an_entry_naming_no_workflow(subject: Subject) -> Subject:
 
 
 def _plant_a_workflow_no_entry_names(subject: Subject) -> Subject:
-    subject.texts[os.path.join(".github", "workflows", "third.yml")] = (
+    _texts(subject)[os.path.join(".github", "workflows", "third.yml")] = (
         "name: Third\non:\n  pull_request:\njobs:\n  third:\n    runs-on: ubuntu-latest\n"
     )
     return subject
@@ -1267,10 +1330,10 @@ def _plant_a_filter_neither_side_spells_the_same(subject: Subject) -> Subject:
 # other leaves the dimension undeterminable and the plant would assert that
 # instead of the drift it was written for.
 
-AN_EXCLUDING_FILTER = {reader.EXCLUDING: ["docs/**"]}
+AN_EXCLUDING_FILTER: reader.Block = {reader.EXCLUDING: ["docs/**"]}
 
 
-def _excludes_in_the_file(globs: str):
+def _excludes_in_the_file(globs: str) -> Callable[[Subject], Subject]:
     """A plant that filters both of `first.yml`'s events on the host's own key."""
 
     def apply(subject: Subject) -> Subject:
@@ -1325,7 +1388,7 @@ def _plant_a_top_level_key_named_as_a_job(subject: Subject) -> Subject:
 # that agree with it. `_states_a_runner` is that agreeing pair, and each
 # violation below is it with one agreement withdrawn.
 
-A_RUNNER = {
+A_RUNNER: reader.Block = {
     "label": "a-runner-label",
     "concurrent_jobs": 1,
     "budget_minutes": 30,
@@ -1335,7 +1398,7 @@ A_RUNNER = {
 A_DEFAULT_LABEL = "    runs-on: ubuntu-latest\n"
 
 
-def _a_stated_runner() -> dict:
+def _a_stated_runner() -> reader.Block | None:
     """`A_RUNNER` as the reader walks it, and never as a record built here.
 
     ⛔ Through `config.host_runner`, for the reason the `Subject` class states
@@ -1360,7 +1423,8 @@ def _states_a_runner(subject: Subject) -> Subject:
         f"concurrency:\n  group: {A_RUNNER['supersedes']}\n"
         "  cancel-in-progress: true\n"
     )
-    for path, text in list(subject.texts.items()):
+    texts = _texts(subject)
+    for path, text in list(texts.items()):
         if isinstance(text, Exception):
             continue
         text = text.replace(
@@ -1369,7 +1433,7 @@ def _states_a_runner(subject: Subject) -> Subject:
             f"    timeout-minutes: {A_RUNNER['budget_minutes']}\n",
         )
         text = text.replace("concurrency:\n  group: first\n", "")
-        subject.texts[path] = group + text
+        texts[path] = group + text
     return subject
 
 
@@ -1491,9 +1555,10 @@ def _plant_a_definition_that_is_not_yaml(subject: Subject) -> Subject:
 
 def _plant_a_definition_that_cannot_be_opened(subject: Subject) -> Subject:
     """A file in the directory listing that the sweep could not then read."""
-    for path in subject.texts:
+    texts = _texts(subject)
+    for path in texts:
         if path.endswith("first.yml"):
-            subject.texts[path] = PermissionError("permission denied")
+            texts[path] = PermissionError("permission denied")
     return subject
 
 
@@ -1557,7 +1622,7 @@ def _plant_events_filtered_differently(subject: Subject) -> Subject:
 
 
 def _plant_an_entry_stating_no_triggers(subject: Subject) -> Subject:
-    del subject.entries[0]["triggers"]
+    del reader.as_block(subject.entries[0])["triggers"]
     return subject
 
 
@@ -1655,7 +1720,7 @@ def _plant_reordered_types(subject: Subject) -> Subject:
 
 def _plant_an_entry_mirroring_nothing(subject: Subject) -> Subject:
     """A run that duplicates no local command is still a run the facet states (§ 2)."""
-    subject.entries[0].pop("mirrors")
+    reader.as_block(subject.entries[0]).pop("mirrors")
     return subject
 
 
@@ -1827,7 +1892,7 @@ ADVERSARIAL_REFS = 1000
 ADVERSARIAL_BUDGET = 2.0
 
 
-def _adversarial() -> tuple[str, set]:
+def _adversarial() -> tuple[str, set[Trigger]]:
     """A definition carrying the two shapes that wedge a line-unanchored pattern.
 
     Blank lines **inside** the event block and left-margin keys after it: a
@@ -1867,7 +1932,7 @@ def assert_the_reader_is_linear() -> list[str]:
     started = time.perf_counter()
     found = read_definition(text, "planted/adversarial.yml")
     elapsed = time.perf_counter() - started
-    failures = []
+    failures: list[str] = []
     if elapsed > ADVERSARIAL_BUDGET:
         failures.append(
             f"reading {ADVERSARIAL_REFS} refs took {elapsed:.3f}s, over the {ADVERSARIAL_BUDGET}s "
@@ -1958,15 +2023,15 @@ def self_test() -> int:
 
     for label, plant, subjectless in SUBJECTLESS:
         planted = plant(subject.copy())
-        said = no_subject(planted) is not None
-        drifted = bool([line for _name, check in CHECKS for line in check(planted)])
-        if said is not subjectless:
+        stood_down = no_subject(planted) is not None
+        drifted_at_all = bool([line for _name, check in CHECKS for line in check(planted)])
+        if stood_down is not subjectless:
             print(
                 f"  {'CLAIMED A SUBJECT' if subjectless else 'STOOD DOWN':<22} "
                 f"subject: {label}"
             )
             failures += 1
-        elif not subjectless and not drifted:
+        elif not subjectless and not drifted_at_all:
             print(f"  REPORTED NO DRIFT      subject: {label}")
             failures += 1
         else:
@@ -2053,6 +2118,14 @@ def self_test() -> int:
 # --- the command ------------------------------------------------------------
 
 
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    skills_root: str
+    root: str | None
+    self_test: bool
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="Hold `host.checks` to the host's own workflow definitions (§ 2).",
@@ -2073,7 +2146,7 @@ def main(argv: list[str]) -> int:
         "reported, each planted exemption stays green and the reader is linear, then hold "
         "the facet",
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
 
     if args.self_test:
         print(
@@ -2127,9 +2200,13 @@ def main(argv: list[str]) -> int:
             "established is no answer about the facet (§ 2), never agreement with it."
         )
         return 2
+    # ⚠️ Never `UNKNOWN` here: a kind keeping no definitions in files has a note
+    # above, and the run has already stopped on it.
+    definitions = subject.definitions
+    counted = 0 if definitions is UNKNOWN else len(definitions)
     print(
         f"\n`host.checks` states {len(subject.checks)} run(s) and "
-        f"{len(subject.definitions)} definition(s) under {subject.directory} state the same "
+        f"{counted} definition(s) under {subject.directory} state the same "
         "names, triggers, paths and jobs."
     )
     # ⛔ Said rather than left to be inferred from the green above: a dimension
