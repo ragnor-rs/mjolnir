@@ -44,12 +44,14 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import Protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config  # noqa: E402 -- the one reader of the surface
+from config import Block, Value, as_block, as_blocks, as_text  # noqa: E402
 
 REFUSED = 1
 UNREADABLE = 2
@@ -71,7 +73,16 @@ def _slug(target: str) -> str:
     return "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in target)
 
 
-def _store(configuration) -> str:
+class _Stores(Protocol):
+    """What the store is read off: one key, and the code root it may not be inside."""
+
+    @property
+    def code_root(self) -> str: ...
+
+    def get(self, path: str, default: Value = None) -> Value: ...
+
+
+def _store(configuration: _Stores) -> str:
     """The store § 11 names, or the temporary directory where none is carried.
 
     ⛔ Resolved by the reader's one resolver rather than expanded here: this line once expanded
@@ -84,23 +95,24 @@ def _record_path(store: str, target: str) -> str:
     return os.path.join(store, RECORD.format(target=_slug(target)))
 
 
-def _held(path: str) -> dict | None:
+def _held(path: str) -> Block | None:
     """A record on disk, or `None` where there is none or it does not parse."""
     try:
         with open(path, encoding="utf-8") as handle:
-            held = json.load(handle)
+            loaded: object = json.load(handle)
+        held = config.as_value(loaded)
     except (OSError, ValueError):
         return None
     return held if isinstance(held, dict) else None
 
 
-def _keep(path: str, record: dict) -> None:
+def _keep(path: str, record: Block) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(record, handle, indent=2, ensure_ascii=False)
 
 
-def _alive(pid) -> bool:
+def _alive(pid: Value) -> bool:
     if not isinstance(pid, int) or pid <= 0:
         return False
     try:
@@ -118,7 +130,7 @@ def _alive(pid) -> bool:
     return done == 0
 
 
-def _ours(record: dict) -> bool:
+def _ours(record: Block) -> bool:
     """Whether the live process at the record's number is this run's wrapper.
 
     ⛔ A number is reused — after a reboot, or once the counter wraps — so a live
@@ -137,7 +149,7 @@ def _ours(record: dict) -> bool:
         return True
     if done.returncode != 0 or not done.stdout.strip():
         return True
-    return (record.get("status_file") or "\0") in done.stdout
+    return (as_text(record.get("status_file")) or "\0") in done.stdout
 
 
 def follow_command(log: str) -> str:
@@ -145,10 +157,10 @@ def follow_command(log: str) -> str:
     return f"tail -f {shlex.quote(log)}"
 
 
-def _status_of(record: dict) -> int | None:
+def _status_of(record: Block) -> int | None:
     """The status the run's wrapper wrote, or `None` where none is written yet."""
     try:
-        with open(record.get("status_file") or "", encoding="utf-8") as handle:
+        with open(as_text(record.get("status_file")), encoding="utf-8") as handle:
             text = handle.read().strip()
     except OSError:
         return None
@@ -166,7 +178,7 @@ def _settle(pid: int, status_file: str, up_to: float = 5.0) -> None:
     run's wrapper and call the run lost. The record is written after this.
     """
     deadline = time.monotonic() + up_to
-    record = {"pid": pid, "status_file": status_file}
+    record: Block = {"pid": pid, "status_file": status_file}
     while time.monotonic() < deadline:
         if _status_of(record) is not None or not _alive(pid):
             return
@@ -180,7 +192,7 @@ def _settle(pid: int, status_file: str, up_to: float = 5.0) -> None:
         time.sleep(0.02)
 
 
-def reading(record: dict) -> dict:
+def reading(record: Block) -> Block:
     """What a record says about its run now: running, ended, or lost.
 
     ⛔ The status file is read first: a run whose status is written has ended,
@@ -217,7 +229,7 @@ def reading(record: dict) -> dict:
     }
 
 
-def start(target: dict, store: str) -> tuple[int, dict]:
+def start(target: Block, store: str) -> tuple[int, Block]:
     """Rows 1 and 2 of § 33's order: start detached, record, hand the log over.
 
     `target` is the reader's resolution of one entry (`Config.deploy_target`).
@@ -230,7 +242,7 @@ def start(target: dict, store: str) -> tuple[int, dict]:
             "why": "this target states no background run, so its command is invoked "
             "in the foreground as before (§ 33)",
         }
-    path = _record_path(store, target["target"])
+    path = _record_path(store, as_text(target["target"]))
     held = _held(path)
     if held is not None:
         now = reading(held)
@@ -242,10 +254,10 @@ def start(target: dict, store: str) -> tuple[int, dict]:
                 "started again (§ 33)",
                 "record": path,
                 **{key: held.get(key) for key in ("pid", "log", "started_at")},
-                "follow": follow_command(held.get("log") or ""),
+                "follow": follow_command(as_text(held.get("log"))),
             }
-    runs_at = target["runs_at"]
-    log = os.path.join(runs_at, os.path.expandvars(background["log"]))
+    runs_at = as_text(target["runs_at"])
+    log = os.path.join(runs_at, os.path.expandvars(as_text(as_block(background)["log"])))
     log = os.path.normpath(log)
     status_file = path[: -len(".json")] + ".status"
     for stale in (status_file,):
@@ -260,7 +272,7 @@ def start(target: dict, store: str) -> tuple[int, dict]:
     wrapper = 'sh -c "$1"; printf "%s\\n" "$?" > "$2"'
     with open(log, "w", encoding="utf-8") as output:
         process = subprocess.Popen(
-            ["sh", "-c", wrapper, "sh", target["command"], status_file],
+            ["sh", "-c", wrapper, "sh", as_text(target["command"]), status_file],
             cwd=runs_at,
             stdin=subprocess.DEVNULL,
             stdout=output,
@@ -268,7 +280,7 @@ def start(target: dict, store: str) -> tuple[int, dict]:
             start_new_session=True,
         )
     _settle(process.pid, status_file)
-    record = {
+    record: Block = {
         "target": target["target"],
         "command": target["command"],
         "runs_at": runs_at,
@@ -294,7 +306,7 @@ def start(target: dict, store: str) -> tuple[int, dict]:
     }
 
 
-def wait(target_name: str, store: str, up_to: float) -> tuple[int, dict]:
+def wait(target_name: str, store: str, up_to: float) -> tuple[int, Block]:
     """Rows 3 and 4: read the record until the run ends, for `up_to` seconds."""
     path = _record_path(store, target_name)
     held = _held(path)
@@ -309,15 +321,15 @@ def wait(target_name: str, store: str, up_to: float) -> tuple[int, dict]:
     while now["state"] == "running" and time.monotonic() < deadline:
         time.sleep(min(READ_EVERY, max(deadline - time.monotonic(), 0.0)))
         now = reading(held)
-    answer = {"target": target_name, "record": path, "log": held.get("log"),
-              "follow": follow_command(held.get("log") or ""),
+    answer: Block = {"target": target_name, "record": path, "log": held.get("log"),
+              "follow": follow_command(as_text(held.get("log"))),
               "started_at": held.get("started_at"), **now}
     if now["state"] == "running":
         return STILL_RUNNING, answer
     return 0, answer
 
 
-def status(store: str, target_name: str | None = None) -> tuple[int, dict]:
+def status(store: str, target_name: str | None = None) -> tuple[int, Block]:
     """Every record in the store, or one target's, read without waiting."""
     if target_name is not None:
         path = _record_path(store, target_name)
@@ -326,7 +338,7 @@ def status(store: str, target_name: str | None = None) -> tuple[int, dict]:
             return NO_RECORD, {"target": target_name, "record": path,
                                "why": "no run of this target is recorded in the store"}
         return 0, {"runs": [{"record": path, **held, **reading(held)}]}
-    runs = []
+    runs: list[Value] = []
     try:
         names = sorted(os.listdir(store))
     except OSError:
@@ -346,7 +358,7 @@ def status(store: str, target_name: str | None = None) -> tuple[int, dict]:
 def self_test() -> int:
     failures = 0
 
-    def check(label: str, held: bool, saw: object = "") -> None:
+    def check(label: str, held: object, saw: object = "") -> None:
         nonlocal failures
         if held:
             print(f"  ok    {label}")
@@ -367,10 +379,10 @@ def self_test() -> int:
     print("\nWhere the records go (issue 485):")
 
     class _Stating:
-        def __init__(self, stated, root):
+        def __init__(self, stated: str, root: str) -> None:
             self._stated, self.code_root, self.skills_root = stated, root, root
 
-        def get(self, path, default=None):
+        def get(self, path: str, default: Value = None) -> Value:
             return self._stated if path == "context.artifacts.dir" else default
 
     a_root = tempfile.mkdtemp(prefix="deploy-run-root-")
@@ -387,7 +399,15 @@ def self_test() -> int:
     tree = os.path.join(scratch, "tree")
     os.makedirs(tree)
 
-    def target(command: str, name: str = "a-target", log: str | None = "out/deploy.log"):
+    def runs(answer: Block) -> list[Block]:
+        return as_blocks(answer["runs"])
+
+    def held_at(name: str) -> Block:
+        return _held(_record_path(store, name)) or {}
+
+    def target(
+        command: str, name: str = "a-target", log: str | None = "out/deploy.log"
+    ) -> Block:
         return {
             "target": name,
             "command": command,
@@ -427,9 +447,9 @@ def self_test() -> int:
         )
         code, now = status(store)
         check("the record reads as running while the run is in flight",
-              code == 0 and [run["state"] for run in now["runs"]] == ["running"], now)
+              code == 0 and [run["state"] for run in runs(now)] == ["running"], now)
         check("and holds the advance while it runs",
-              now["runs"] and now["runs"][0]["advance_held"] is True, now)
+              runs(now) and runs(now)[0]["advance_held"] is True, now)
 
         code, again = start(target("echo second"), store)
         check("a second start while the first is in flight is refused",
@@ -460,15 +480,15 @@ def self_test() -> int:
         code, got = wait("a-target", store, 10)
         check("an `exit` inside the command does not stop the status being written",
               code == 0 and got["status"] == 0, (code, got))
-        readings = []
+        readings: list[Value] = []
         for _ in range(30):
             start(target("exit 0", name="quick"), store)
-            readings.append(reading(_held(_record_path(store, "quick")))["state"])
+            readings.append(reading(held_at("quick"))["state"])
             wait("quick", store, 10)
         check("a run read the moment it starts is running or ended, never lost",
               "lost" not in readings, readings)
         os.remove(_record_path(store, "quick"))
-        lost = {
+        lost: Block = {
             "target": "gone",
             "pid": 2 ** 22 + 12345,
             "status_file": os.path.join(scratch, "never-written.status"),
@@ -480,12 +500,12 @@ def self_test() -> int:
               code == 0 and got["state"] == "lost" and got["status"] is None, (code, got))
         check("and a lost run holds the advance as a running one does",
               got.get("advance_held") is True, got)
-        elsewhere = dict(_held(_record_path(store, "a-target")), host="another-machine")
+        elsewhere: Block = dict(held_at("a-target"), host="another-machine")
         elsewhere.pop("status_file")
         elsewhere["pid"] = os.getpid()
         check("a record started on another machine reads lost, even where its number is alive",
               reading(elsewhere)["state"] == "lost", reading(elsewhere))
-        reused = dict(lost, pid=os.getpid(), host=os.uname().nodename)
+        reused: Block = dict(lost, pid=os.getpid(), host=os.uname().nodename)
         check("a live process at a reused number that is not this run's wrapper reads lost",
               reading(reused)["state"] == "lost", reading(reused))
         code, got = wait("never-started", store, 0.1)
@@ -495,12 +515,24 @@ def self_test() -> int:
         check("and so does a status asked about it", code == NO_RECORD, (code, got))
         code, got = status(store)
         check("a status without a target lists every recorded run in the store",
-              sorted(run["target"] for run in got["runs"]) == ["a-target", "gone"], got)
+              sorted(as_text(run["target"]) for run in runs(got)) == ["a-target", "gone"], got)
     finally:
         subprocess.run(["rm", "-rf", scratch], check=False)
 
     print(f"\n{'all held' if not failures else f'{failures} failed'}")
     return 1 if failures else 0
+
+
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    skills_root: str | None
+    self_test: bool
+    act: str | None
+    target: str | None
+    choose: list[str]
+    grouping_value: str | None
+    up_to: float
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -511,14 +543,15 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="act")
     started = sub.add_parser("start", help="start the target's command in the background")
     started.add_argument("--target", required=True)
-    started.add_argument("--choose", action="append", default=[], metavar="NAME=VALUE")
+    no_choice: list[str] = []
+    started.add_argument("--choose", action="append", default=no_choice, metavar="NAME=VALUE")
     started.add_argument("--grouping-value", default=None, metavar="VALUE")
     waited = sub.add_parser("wait", help="read the run until it ends, up to a bound")
     waited.add_argument("--target", required=True)
     waited.add_argument("--up-to", type=float, required=True, metavar="SECONDS")
     read = sub.add_parser("status", help="every recorded run, or one target's")
     read.add_argument("--target", default=None)
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
 
     if args.self_test:
         return self_test()
@@ -529,7 +562,7 @@ def main(argv: list[str] | None = None) -> int:
         store = _store(configuration)
         if args.act == "start":
             resolved = configuration.deploy_target(
-                args.target, args.choose, args.grouping_value
+                args.target or "", args.choose, args.grouping_value
             )
             if resolved.get("grouping_unhanded"):
                 # ⛔ A command left unfilled is never started: it would run with
@@ -540,6 +573,7 @@ def main(argv: list[str] | None = None) -> int:
                     "over (§ 33). Pass `--grouping-value` with the value the go names.",
                 )
             if resolved.get("reached_by") != "command":
+                answer: Block
                 code, answer = NO_BACKGROUND, {
                     "target": args.target,
                     "why": f"the target is reached by `{resolved.get('reached_by')}`, "
@@ -554,11 +588,12 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 code, answer = start(resolved, store)
         elif args.act == "wait":
-            code, answer = wait(args.target, store, args.up_to)
+            code, answer = wait(args.target or "", store, args.up_to)
         else:
             code, answer = status(store, args.target)
     except config.ConfigError as error:
-        print(json.dumps({"error": str(error)}, indent=2, ensure_ascii=False))
+        failed: dict[str, str] = {"error": str(error)}
+        print(json.dumps(failed, indent=2, ensure_ascii=False))
         return UNREADABLE
     print(json.dumps(answer, indent=2, ensure_ascii=False))
     return code
