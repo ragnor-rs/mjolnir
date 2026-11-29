@@ -48,6 +48,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from typing import Protocol, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -80,6 +81,27 @@ FORBIDDEN_FILTER = "MD"
 # rename was green. Off, the same change reports the deletion `D` catches.
 NO_RENAMES = "--no-renames"
 
+Value = reader.Value
+Block = reader.Block
+
+
+class Stepped(TypedDict):
+    """One live target's listing command, as `_stepped` hands it on."""
+
+    target: str
+    record: str
+
+
+class _Configured(Protocol):
+    """The readings this check takes of a loaded configuration."""
+
+    @property
+    def code_root(self) -> str: ...
+
+    def get(self, path: str, default: Value = None) -> Value: ...
+
+    def live_data_step(self, target: str) -> Block: ...
+
 
 class Unreadable(RuntimeError):
     """Something this check needs could not be established.
@@ -90,28 +112,32 @@ class Unreadable(RuntimeError):
     """
 
 
-def _stepped(configuration: reader.Config) -> list[dict]:
+def _stepped(configuration: _Configured) -> list[Stepped]:
     """Every live target carrying a step, with the command that lists its set.
 
     ⚠️ The liveness reading is the accessor's rather than a second one here, so a
     change to what *live* means moves in one place (§ 35).
     """
-    out = []
-    for entry in configuration.get("deploy") or ():
+    out: list[Stepped] = []
+    for entry in reader.as_list(configuration.get("deploy")):
         if not isinstance(entry, dict):
             continue
-        read = configuration.live_data_step(entry.get("name"))
+        name = entry.get("name")
+        if not isinstance(name, str):
+            continue
+        read = configuration.live_data_step(name)
         if read["found"] is None or not read["reads_record"]:
             continue
         # ⛔ Every step's own listing, a target that lists several reading each:
         # a store written by the second step is held exactly as one written by
         # the first (§ 35). ⚠️ A listing two steps share is read once.
-        seen = set()
-        for step in read["steps"]:
-            if step["record"] in seen:
+        seen: set[str] = set()
+        for step in reader.as_blocks(read["steps"]):
+            record = reader.as_text(step["record"])
+            if record in seen:
                 continue
-            seen.add(step["record"])
-            out.append({"target": entry["name"], "record": step["record"]})
+            seen.add(record)
+            out.append({"target": name, "record": record})
     return out
 
 
@@ -153,20 +179,20 @@ def _rewritten(root: str, base: str) -> set[str]:
     return {line for line in diff.stdout.splitlines() if line}
 
 
-def held(stepped: list[dict], released: dict[str, set[str]], rewritten: set[str]) -> list[str]:
+def held(stepped: list[Stepped], released: dict[str, set[str]], rewritten: set[str]) -> list[str]:
     """The problems, one line per file, naming the target it is released to.
 
     ⛔ **The file and not the count**, which § 35 states: a run reporting *three
     released writes were rewritten* has told a reader nothing they can act on,
     and the remedy is a new write rather than a smaller edit of an old one.
     """
-    problems = []
+    problems: list[str] = []
     # ⚠️ Each target once, however many of its steps state a listing: the set is
     # already their union, and a target read per step would name a file twice.
-    targets = list(dict.fromkeys(entry["target"] for entry in stepped))
+    targets = list(dict.fromkeys((entry["target"] for entry in stepped), True))
     for target in targets:
         entry = {"target": target}
-        for path in sorted(released.get(entry["target"], ()) & rewritten):
+        for path in sorted(released.get(entry["target"], set()) & rewritten):
             problems.append(
                 f"{path}: already applied to the live store `{entry['target']}` "
                 "serves, and this change rewrites or removes it. ⛔ An applied "
@@ -179,7 +205,7 @@ def held(stepped: list[dict], released: dict[str, set[str]], rewritten: set[str]
 def run(root: str, base: str | None = None) -> tuple[int, list[str]]:
     configuration = reader.load(root)
     stepped = _stepped(configuration)
-    report = []
+    report: list[str] = []
     if not stepped:
         report.append(
             "No live target here carries a live data step, so this check holds "
@@ -213,19 +239,19 @@ def run(root: str, base: str | None = None) -> tuple[int, list[str]]:
 class _Stated:
     """A configuration answering only what this check reads."""
 
-    def __init__(self, targets, root):
+    def __init__(self, targets: list[Block], root: str) -> None:
         self._targets = targets
         self._root = root
 
     # ⛔ A property, because the reader's is one -- see `live_data.py`'s fake.
     @property
-    def code_root(self):
+    def code_root(self) -> str:
         return self._root
 
-    def get(self, path, default=None):
-        return self._targets if path == "deploy" else default
+    def get(self, path: str, default: Value = None) -> Value:
+        return list[Value](self._targets) if path == "deploy" else default
 
-    def live_data_step(self, target):
+    def live_data_step(self, target: str) -> Block:
         for entry in self._targets:
             if entry.get("name") != target:
                 continue
@@ -234,7 +260,10 @@ class _Stated:
             return {
                 "target": dict(entry),
                 "found": block or None,
-                "steps": [dict(each, name=each.get("name")) for each in blocks],
+                "steps": [
+                    dict(each, name=each.get("name"))
+                    for each in blocks if isinstance(each, dict)
+                ],
                 "listed": isinstance(block, list),
                 "reads_record": entry.get("not_live") is False,
                 "names": [target],
@@ -244,8 +273,11 @@ class _Stated:
                 "names": [], "report": []}
 
 
-def _a_target(name="a-target", *, not_live=False, record="./released", stepped=True):
-    entry = {"name": name, "not_live": not_live, "invoke": "command",
+def _a_target(
+    name: str = "a-target", *, not_live: bool = False, record: str = "./released",
+    stepped: bool = True,
+) -> Block:
+    entry: Block = {"name": name, "not_live": not_live, "invoke": "command",
              "command": "a-command", "advances": "none"}
     if stepped:
         entry["live_data_step"] = {
@@ -268,14 +300,14 @@ def self_test() -> int:
             print(f"  FAIL  {label}" + (f": {saw}" if saw else ""))
 
     print("The comparison, which is the whole of this check:")
-    stepped = [{"target": "a-target", "record": "./released"}]
+    stepped: list[Stepped] = [{"target": "a-target", "record": "./released"}]
     released = {"a-target": {"store/0001.sql", "store/0002.sql"}}
     check(
         "a change rewriting an applied write is a problem naming the file",
-        [
+        bool([
             line for line in held(stepped, released, {"store/0001.sql"})
             if "store/0001.sql" in line
-        ],
+        ]),
     )
     check(
         "and the problem names the target the store serves",
@@ -344,7 +376,7 @@ def self_test() -> int:
         ("one that exits non-zero", "./broken"),
         ("one that is not there at all", "./a-command-nothing-states"),
     ):
-        answered = None
+        answered: set[str] | Unreadable | None = None
         try:
             answered = _released(scripts, command)
         except Unreadable as error:
@@ -362,6 +394,7 @@ def self_test() -> int:
     # its base derivation from says so about its own. ⚠️ So one change is made for
     # real, in a repository with a base commit, and read back through `run`.
     repo = tempfile.mkdtemp(prefix="mjolnir-record-repo-")
+    args: tuple[str, ...]
     for args in (
         ("init", "-q", "-b", "main"),
         # ⚠️ No `@` in the identity, and not for tidiness: the names sweep reads
@@ -370,7 +403,8 @@ def self_test() -> int:
         ("config", "user.email", "the-suite"),
         ("config", "user.name", "the suite"),
     ):
-        subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True)
+        git_command: list[str] = ["git", "-C", repo, *args]
+        subprocess.run(git_command, check=True, capture_output=True)
     os.makedirs(os.path.join(repo, "store"), exist_ok=True)
     for name, text in (
         ("store/0001.sql", "the first write\n"),
@@ -392,13 +426,17 @@ def self_test() -> int:
         check=True, capture_output=True, text=True,
     ).stdout.strip()
 
-    def _run_against(targets):
+    def _run_against(targets: list[Block]) -> tuple[int, list[str]]:
         saved = reader.load
-        reader.load = lambda _root: _Stated(targets, repo)
+
+        def _load(_root: str) -> _Stated:
+            return _Stated(targets, repo)
+
+        setattr(reader, "load", _load)
         try:
             return run(repo, base)
         finally:
-            reader.load = saved
+            setattr(reader, "load", saved)
 
     # ⚠️ A path the change *adds*, read first: it has to stay green, and an arm
     # that only ever planted a rewrite would not have said so.
@@ -452,7 +490,7 @@ def self_test() -> int:
         handle.write("#!/bin/sh\nprintf 'other/0001.sql\\n'\n")
     os.chmod(first_only, 0o755)
     two_steps = _a_target()
-    single = two_steps["live_data_step"]
+    single = reader.as_block(two_steps["live_data_step"])
     two_steps["live_data_step"] = [
         dict(single, name="first", record="./lists-another-store"),
         dict(single, name="second", record="./released"),
@@ -465,7 +503,7 @@ def self_test() -> int:
         f"answered {status} {report!r}",
     )
     reversed_steps = dict(two_steps, live_data_step=list(reversed(
-        two_steps["live_data_step"])))
+        reader.as_list(two_steps["live_data_step"]))))
     status, report = _run_against([reversed_steps])
     check(
         "and red with the steps the other way round, no listing replacing another",
@@ -513,11 +551,18 @@ def self_test() -> int:
     return 1 if failures else 0
 
 
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    self_test: bool
+    base: str | None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(add_help=True, description=__doc__)
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--base", default=None, help="the ref this change is against")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
     try:
