@@ -3,21 +3,14 @@
 # module that now passes, and on an entry naming no tracked file, so a module that comes off it
 # stays held. What the gate holds is stated in docs/single-source-of-truth.md.
 
-plugins/mjolnir/scripts/_close_out_suite.py
-plugins/mjolnir/scripts/_day_log_suite.py
-plugins/mjolnir/scripts/adapter_suites.py
 plugins/mjolnir/scripts/adapters/_code_host_closing.py
 plugins/mjolnir/scripts/adapters/_code_host_comments.py
 plugins/mjolnir/scripts/adapters/_code_host_dependency.py
 plugins/mjolnir/scripts/adapters/_code_host_milestone.py
 plugins/mjolnir/scripts/adapters/_code_host_type.py
 plugins/mjolnir/scripts/adapters/_comments.py
-plugins/mjolnir/scripts/adapters/_github_issues_suite.py
-plugins/mjolnir/scripts/adapters/_github_projects_suite.py
-plugins/mjolnir/scripts/adapters/_jira_suite.py
 plugins/mjolnir/scripts/adapters/_policy.py
 plugins/mjolnir/scripts/adapters/_search.py
-plugins/mjolnir/scripts/adapters/_trello_suite.py
 plugins/mjolnir/scripts/adapters/github_issues.py
 plugins/mjolnir/scripts/adapters/github_projects.py
 plugins/mjolnir/scripts/adapters/jira.py
@@ -25,8 +18,6 @@ plugins/mjolnir/scripts/adapters/trello.py
 plugins/mjolnir/scripts/boundary.py
 plugins/mjolnir/scripts/check_reply_defers_nothing.py
 plugins/mjolnir/scripts/context.py
-plugins/mjolnir/scripts/destinations/_file_suite.py
-plugins/mjolnir/scripts/destinations/_google_sheet_suite.py
 plugins/mjolnir/scripts/destinations/file.py
 plugins/mjolnir/scripts/destinations/google_sheet.py
 plugins/mjolnir/scripts/enforce.py
@@ -36,7 +27,6 @@ plugins/mjolnir/scripts/load_the_rules.py
 plugins/mjolnir/scripts/load.py
 plugins/mjolnir/scripts/port.py
 plugins/mjolnir/scripts/prune.py
-plugins/mjolnir/scripts/runs/_github_suite.py
 plugins/mjolnir/scripts/runs/github.py
 plugins/mjolnir/scripts/spend.py
 plugins/mjolnir/scripts/strip_attribution.py

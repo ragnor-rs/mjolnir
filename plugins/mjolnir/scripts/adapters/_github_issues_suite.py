@@ -33,15 +33,19 @@ an implementation and wrong for a suite beside one.
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
+from typing import Callable, TypeVar, Union
 
 _SUITE_SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SUITE_SCRIPTS not in sys.path:
     sys.path.append(_SUITE_SCRIPTS)
 
 import port  # noqa: E402
-from port import ConfigError, HostUnavailable  # noqa: E402
+from config import Block, ConfigError, Value  # noqa: E402
+from port import HostUnavailable  # noqa: E402
 
+from adapters import _code_host_closing as closing_reading  # noqa: E402
 from adapters import _code_host_dependency as relation  # noqa: E402
 from adapters import github_issues as under_test  # noqa: E402
 from adapters.github_issues import (  # noqa: E402
@@ -94,11 +98,45 @@ COVERED = {
 # number would pass an implementation that swapped them.
 BLOCKED, BLOCKER = 11, 12
 
+# What a call can come back with: whatever came back, or what it raised.
+T = TypeVar("T")
+# What such a call is handed.
+V = TypeVar("V")
+
+# What this suite's host is told to answer with: a body, or an exception to raise.
+Answer = Union[Value, Exception]
+
+
+def _block(value: Value) -> Block:
+    """An answer read as an object, the empty one where it is not."""
+    return value if isinstance(value, dict) else {}
+
+
+def _blocks(value: Value) -> list[Block]:
+    """An answer read as a list of objects, keeping only the entries that are."""
+    return [entry for entry in value if isinstance(entry, dict)] if isinstance(value, list) else []
+
+
+def _bound(call: Callable[[V], T], value: V) -> Callable[[], T]:
+    """`call` with `value` taken now, which is what a loop's `lambda value=value:` does."""
+    return lambda: call(value)
+
+
+def _answers(answers: dict[str, Answer]) -> dict[str, Answer]:
+    """What a host is told to answer, typed where it is spread into a call."""
+    return answers
+
+
+def _values(entries: list[Block]) -> list[Value]:
+    """A list of objects, copied, as the host's answer that carries it."""
+    copied: list[Value] = list(entries)
+    return copied
+
 # What the host answers for an issue, narrowed to the fields the guard and the
 # answer actually read. ⚠️ The `url` carries the issues path on purpose: it is the
 # whole of what separates an item from a pull request here, and a fixture without
 # it would exercise the refusal rather than the passing path.
-def _issue(number: int) -> dict:
+def _issue(number: int) -> Block:
     return {
         "number": number,
         "title": f"an item, #{number}",
@@ -110,7 +148,7 @@ def _issue(number: int) -> dict:
     }
 
 
-def _recorded(entries: list[tuple[int, str, str, str | None]]) -> list[dict]:
+def _recorded(entries: list[tuple[int, str, str, str | None]]) -> list[Block]:
     """The host's own answer for the dependencies endpoint: plain issue objects.
 
     ⛔ Every entry carries its repository address and the host's own reason for
@@ -140,15 +178,20 @@ class _Host:
     redden it and a call that moves to the wrong object does.
     """
 
-    def __init__(self, answers: dict | None = None, *, issues: dict | None = None):
-        self.answers = answers or {}
-        self.issues = issues if issues is not None else {
+    def __init__(
+        self,
+        answers: dict[str, Answer] | None = None,
+        *,
+        issues: dict[int, Block] | None = None,
+    ) -> None:
+        self.answers: dict[str, Answer] = answers or {}
+        self.issues: dict[int, Block] = issues if issues is not None else {
             BLOCKED: _issue(BLOCKED), BLOCKER: _issue(BLOCKER),
         }
         self.calls: list[str] = []
         self.sent: list[list[str]] = []
 
-    def __call__(self, args: list[str], parse: bool = True):
+    def __call__(self, args: list[str], parse: bool = True) -> Value:
         self.calls.append(" ".join(args[:2]))
         self.sent.append(list(args))
         for key, answer in self.answers.items():
@@ -185,7 +228,7 @@ def self_test() -> int:
     # rather than letting them out: a deliberate break that raises the wrong kind
     # must redden a line rather than kill the run on a traceback where a verdict
     # belongs.
-    def unavailable(call) -> str | None:
+    def unavailable(call: Callable[[], object]) -> str | None:
         try:
             call()
         except HostUnavailable as error:
@@ -194,7 +237,7 @@ def self_test() -> int:
             return f"<{type(error).__name__}: {error}>"
         return None
 
-    def refused(call) -> str | None:
+    def refused(call: Callable[[], object]) -> str | None:
         """The key a call refuses on, or None where it returns instead."""
         try:
             call()
@@ -204,28 +247,32 @@ def self_test() -> int:
             return f"<{type(error).__name__}: {error}>"
         return None
 
-    def ran(call):
+    def ran(call: Callable[[], T]) -> T | Block:
         try:
             return call()
         except Exception as error:
             return {"<raised>": f"{type(error).__name__}: {error}"}
 
-    def with_host(host, call):
+    def swapped(host: _Host, call: Callable[[], T]) -> T:
         """The named seam, which is where an operation's own answers come from."""
         was = under_test.TRANSPORT
         under_test.TRANSPORT = host
         try:
-            return ran(call)
+            return call()
         finally:
             under_test.TRANSPORT = was
 
-    def with_client(printed: str, call):
+    def with_host(host: _Host, call: Callable[[], T]) -> T | Block:
+        """The named seam, with whatever the call raises reported as its answer."""
+        return swapped(host, lambda: ran(call))
+
+    def with_client(printed: str, call: Callable[[], T]) -> T:
         """One level deeper, for the refusals the client function itself raises.
 
         The depth of each seam, and why these refusals need this one, is the
         module docstring's.
         """
-        was = under_test.subprocess
+        was = subprocess
 
         class _Answered:
             stdout, stderr, returncode = printed, "", 0
@@ -235,14 +282,14 @@ def self_test() -> int:
             CalledProcessError = was.CalledProcessError
 
             @staticmethod
-            def run(*arguments, **keywords):
+            def run(*arguments: object, **keywords: object) -> _Answered:
                 return _Answered()
 
-        under_test.subprocess = _Client
+        setattr(under_test, "subprocess", _Client)
         try:
             return call()
         finally:
-            under_test.subprocess = was
+            setattr(under_test, "subprocess", was)
 
     print(f"  --    `{KIND}`: the relation between two work items, and the "
           "operations beyond it that carry an identifier")
@@ -255,18 +302,18 @@ def self_test() -> int:
     # this answer is documented to perform is asserted rather than assumed: with
     # every fixture word already lower-case, dropping the lowering kept the suite
     # green and the case named the state word in its own label.
-    recorded = _Host({"/dependencies/blocked_by": _recorded([
+    recorded = _Host({"/dependencies/blocked_by": _values(_recorded([
         (BLOCKER, "CLOSED", A_REPO, "COMPLETED"),
         (13, "open", elsewhere, None),
         (14, "closed", A_REPO, "not_planned"),
-    ])})
+    ]))})
     answered = with_host(recorded, lambda: read_blockers(BLOCKED))
     blockers = answered.get("blockers") if isinstance(answered, dict) else None
 
     # ⛔ Every field read with `.get` and never by subscript, so an assertion
     # about a missing field is not the thing that cannot survive one.
-    def field(name: str) -> list:
-        return [entry.get(name) for entry in blockers or [{}]]
+    def field(name: str) -> list[Value]:
+        return [entry.get(name) for entry in _blocks(blockers) or [{}]]
 
     check(
         "`read_blockers` answers every recorded blocker with the host's state word, lowered",
@@ -294,7 +341,7 @@ def self_test() -> int:
     check(
         "a padded state and reason arrive as the host's own words, not as padding",
         [(entry.get("state"), entry.get("state_reason"))
-         for entry in shaped or []] == [("closed", "completed")],
+         for entry in _blocks(shaped)] == [("closed", "completed")],
         f"answered {shaped!r}",
     )
     check(
@@ -302,9 +349,9 @@ def self_test() -> int:
         set(answered or {}) == {"number", "blockers"}
         and all(
             set(entry) == {"number", "state", "state_reason", "title", "url", "repo"}
-            for entry in blockers or [{}]
+            for entry in _blocks(blockers) or [{}]
         ),
-        f"answered {sorted(answered or {})!r} over {sorted((blockers or [{}])[0])!r}",
+        f"answered {sorted(answered or {})!r} over {sorted((_blocks(blockers) or [{}])[0])!r}",
     )
     # ⛔ The number is the **host's** and never the argument. The port passes every
     # value from an invocation as text, so an echoed argument puts a string beside
@@ -323,7 +370,7 @@ def self_test() -> int:
     # one above, which by then had answered a second read, so the assertion saw
     # two identical calls and reddened for the suite's own bookkeeping rather than
     # for anything the module did.
-    once = _Host({"/dependencies/blocked_by": _recorded([])})
+    once = _Host({"/dependencies/blocked_by": _values(_recorded([]))})
     with_host(once, lambda: read_blockers(BLOCKED))
     read = [args for args in once.sent if args[:2] == ["api", "--paginate"]]
     check(
@@ -337,7 +384,7 @@ def self_test() -> int:
     # ⛔ An answer the shared grammar cannot read is a failed outcome and never a
     # traceback -- the client's own help says each page is a separate array and an
     # outer wrapper is opt-in, so both shapes its merging could become are held.
-    for label, planted in (
+    malformed_answers: tuple[tuple[str, Value], ...] = (
         ("an object where an array belongs", {"total_count": 1}),
         ("an array whose entry is not an item", ["#13"]),
         # ⛔ One per field § 5 needs to apply a bar at all: the state, or an entry
@@ -366,7 +413,8 @@ def self_test() -> int:
          [dict(_recorded([(13, "closed", A_REPO, "completed")])[0], state_reason=7)]),
         ("an item whose closed reason is the empty word",
          [dict(_recorded([(13, "closed", A_REPO, "completed")])[0], state_reason="  ")]),
-    ):
+    )
+    for label, planted in malformed_answers:
         malformed = _Host({"/dependencies/blocked_by": planted})
         reported = with_host(malformed, lambda: unavailable(lambda: read_blockers(BLOCKED)))
         check(
@@ -451,9 +499,9 @@ def self_test() -> int:
         ("an empty body", "", "nothing where a body was expected"),
     ):
         reported = unavailable(
-            lambda printed=printed: with_client(
-                printed, lambda: under_test._gh(["api", "a-path"])
-            )
+            _bound(lambda shown: with_client(
+                shown, lambda: under_test._gh(["api", "a-path"])
+            ), printed)
         )
         check(
             f"{label} is a failed call rather than a traceback",
@@ -504,7 +552,7 @@ def self_test() -> int:
     ):
         shapeless = _Host()
         reported = with_host(
-            shapeless, lambda handed=handed: refused(lambda: read_blockers(handed))
+            shapeless, _bound(lambda shape: refused(lambda: read_blockers(shape)), handed)
         )
         check(
             f"{handed!r} is refused as an item number, before any call",
@@ -516,7 +564,7 @@ def self_test() -> int:
         "while the two shapes a number does arrive in are accepted",
         all(
             isinstance(
-                (with_host(_Host(), lambda handed=handed: read_blockers(handed))
+                (with_host(_Host(), _bound(read_blockers, handed))
                  or {}).get("number"),
                 int,
             )
@@ -574,12 +622,13 @@ def self_test() -> int:
     # ⚠️ And the two a host counting from one cannot mean: an answer of `0` or a
     # negative names no item, and either shaped into this item's identifier would
     # reach every path and every write composed from it.
-    for label, answered in (
+    numberless_answers: tuple[tuple[str, Block], ...] = (
         ("carrying no number", {}),
         ("answering `true` for one", {"number": True}),
         ("answering zero", {"number": 0}),
         ("answering below zero", {"number": -13}),
-    ):
+    )
+    for label, answered in numberless_answers:
         numberless = _Host({"issue view": dict({
             "title": "an answer with no number",
             "url": f"https://e.invalid/{A_REPO}/issues/{BLOCKED}",
@@ -603,7 +652,7 @@ def self_test() -> int:
     # than killing the run -- which is what the first form of these did, and a
     # traceback is not a verdict.
     read_shapes = [
-        ran(lambda handed=handed: under_test.item_number(handed))
+        ran(_bound(under_test.item_number, handed))
         for handed in (BLOCKED, str(BLOCKED), f"  {BLOCKED}  ", "١١", {"number": BLOCKED})
     ]
     check(
@@ -615,7 +664,7 @@ def self_test() -> int:
     # of being its own. ⚠️ The mapping rows reached a `KeyError` and a
     # `ValueError` from the operation whose only stated failure is this refusal.
     refusals = {
-        label: refused(lambda handed=handed: under_test.item_number(handed))
+        label: refused(_bound(under_test.item_number, handed))
         for label, handed in (
             ("text that is no number", "not-a-number"),
             ("a mapping with no `number`", {}),
@@ -633,8 +682,9 @@ def self_test() -> int:
         set(refusals.values()) == {"tracker.operations.item_number"},
         f"reported {refusals!r}",
     )
-    composed = [ran(lambda handed=handed: under_test.link_for_close(handed))
-                for handed in (14, "١١")]
+    closing_shapes: tuple[int | str, ...] = (14, "١١")
+    composed = [ran(_bound(under_test.link_for_close, handed))
+                for handed in closing_shapes]
     check(
         "the closing reference carries a number the host can resolve, not the argument",
         composed == ["Closes #14", "Closes #11"],
@@ -653,12 +703,12 @@ def self_test() -> int:
     # identically and a case cannot tell the mechanism from its absence.
     padded = _Host()
     with_host(padded, lambda: under_test.assign(f"0{BLOCKED}"))
-    written = [args for args in padded.sent if "--add-assignee" in args]
+    assigned = [args for args in padded.sent if "--add-assignee" in args]
     check(
         "the assignment addresses the host's own number, not the argument's spelling",
-        written and all(str(BLOCKED) in args and f"0{BLOCKED}" not in args
-                        for args in written),
-        f"sent {written!r}",
+        bool(assigned and all(str(BLOCKED) in args and f"0{BLOCKED}" not in args
+                              for args in assigned)),
+        f"sent {assigned!r}",
     )
     # ⛔ One per write, because each builds its own call and the rule is per call.
     # ⚠️ `set_labels` asks for a label the fixture does not carry: asking for the
@@ -679,14 +729,14 @@ def self_test() -> int:
         )
 
     # --- the comments, whose shape both kinds on this host share -------------
-    def _said(identifier, **other) -> dict:
+    def _said(identifier: int, **other: Value) -> Block:
         return {
             "id": identifier, "user": {"login": "a-writer"}, "body": f"note {identifier}",
             "created_at": "2026-10-01T00:00:00Z", "updated_at": "2026-10-01T00:00:00Z",
             "html_url": f"https://example.invalid/c/{identifier}", **other,
         }
 
-    def _comments_from(planted):
+    def _comments_from(planted: Value) -> tuple[_Host, Block]:
         conversing = _Host({"/comments?": planted})
         return conversing, with_host(
             conversing, lambda: under_test.read_comments(f"0{BLOCKED}")
@@ -700,7 +750,7 @@ def self_test() -> int:
         "every comment comes back with who wrote it, when, and when it was edited",
         answered.get("number") == BLOCKED and [
             (c["id"], c["author"], c["created"], c["edited"], c["body"])
-            for c in answered.get("comments") or []
+            for c in _blocks(answered.get("comments"))
         ] == [
             (1, "a-writer", "2026-10-01T00:00:00Z", None, "note 1"),
             (2, "a-writer", "2026-10-01T00:00:00Z", "2026-10-02T00:00:00Z", "note 2"),
@@ -719,12 +769,13 @@ def self_test() -> int:
         "an item with no comment answers an empty list",
         with_host(_Host(), lambda: under_test.read_comments(BLOCKED)).get("comments") == [],
     )
-    for label, planted in (
+    unread_answers: tuple[tuple[str, Value], ...] = (
         ("an object where a list belongs", {"message": "no"}),
         ("an entry that is not a comment", ["a note"]),
         ("a comment with no text", [_said(1), _said(2, body=None)]),
         ("a comment with no time", [_said(1, created_at="")]),
-    ):
+    )
+    for label, planted in unread_answers:
         reported = with_host(
             _Host({"/comments?": planted}),
             lambda: unavailable(lambda: under_test.read_comments(BLOCKED)),
@@ -749,14 +800,16 @@ def self_test() -> int:
     # the item, and this host's milestone number is its own. Every arm below is
     # about which object a call reaches, which is this suite's own scope.
     A_RELEASE = "a release"
-    HELD = [
+    HELD: list[Block] = [
         {"title": A_RELEASE, "number": 3, "state": "open"},
         {"title": "another release", "number": 4, "state": "closed"},
     ]
-    MILESTONE = {"carrier": "native_milestone", "name": "grouping"}
+    MILESTONE: Block = {"carrier": "native_milestone", "name": "grouping"}
 
-    def _with_milestones(held, *, listed=None, patched=None):
-        answers = {"/milestones?state=all": list(held)}
+    def _with_milestones(
+        held: list[Block], *, listed: list[Value] | None = None, patched: Block | None = None
+    ) -> _Host:
+        answers: dict[str, Answer] = {"/milestones?state=all": _values(held)}
         if listed is not None:
             answers["issue list"] = listed
         if patched is not None:
@@ -786,7 +839,7 @@ def self_test() -> int:
     # trap: it defaults to the open ones, so a release already marked would come
     # back absent and read as *no such milestone* rather than as already closed.
     reading = _with_milestones(HELD, listed=[_issue(BLOCKED)])
-    read = with_host(reading, lambda: under_test.grouping_items(
+    read_back = with_host(reading, lambda: under_test.grouping_items(
         "another release", grouping=MILESTONE))
     asked = [args for args in reading.sent if any("milestones" in a for a in args)]
     check(
@@ -794,8 +847,8 @@ def self_test() -> int:
         "found rather than absent",
         bool(asked)
         and all("state=all" in " ".join(args) for args in asked)
-        and read.get("value") == "another release",
-        f"sent {asked!r}, read {read!r}",
+        and read_back.get("value") == "another release",
+        f"sent {asked!r}, read {read_back!r}",
     )
     # ⛔ And the items are asked for across both states too: a release held by an
     # item somebody closed by hand is still a fact about the release, and a set
@@ -962,8 +1015,10 @@ def self_test() -> int:
     )
     check(
         "the open milestones come back by due date, the undated one apart",
-        [one["value"] for one in (dated or {}).get("open", [])] == ["z sooner", "b later"]
-        and [one["value"] for one in (dated or {}).get("unplaced", [])] == ["c someday"],
+        [one["value"] for one in _blocks((dated or {}).get("open", []))]
+        == ["z sooner", "b later"]
+        and [one["value"] for one in _blocks((dated or {}).get("unplaced", []))]
+        == ["c someday"],
         f"answered {dated!r}",
     )
     where = with_host(_with_milestones(HELD), lambda: refused(
@@ -994,7 +1049,7 @@ def self_test() -> int:
         landed.get("change") == 20
         and landed.get("commit") == "abc1234"
         and landed.get("merged") is True
-        and [one["change"] for one in landed.get("references") or []] == [19, 20],
+        and [one["change"] for one in _blocks(landed.get("references"))] == [19, 20],
         f"answered {landed!r}",
     )
     # ⛔ An item with no reference is a real answer and not an absence: the
@@ -1072,8 +1127,8 @@ def self_test() -> int:
     )
 
     # --- what a merge will close ---------------------------------------------
-    def closing_answer(**changed):
-        held = {
+    def closing_answer(**changed: Value) -> _Host:
+        held: Block = {
             "baseRefName": "main", "title": "Fix #37 again",
             "body": "This does not close #34.\n\nCloses #21.",
             "closingIssuesReferences": {"pageInfo": {"hasNextPage": False}, "nodes": [
@@ -1089,24 +1144,26 @@ def self_test() -> int:
             "defaultBranchRef": {"name": "main"}, "pullRequest": held,
         }}}})
 
-    reading = with_host(
+    closing_read = with_host(
         closing_answer(), lambda: under_test.read_closing_list("9", "Resolve GH-36 now")
     )
     check(
         "the closing list is the host's, an item elsewhere carrying its repository",
-        reading["listed"] == ["34", "else/where#7"] and reading["closes_on_merge"] is True,
-        f"answered {reading!r}",
+        closing_read["listed"] == ["34", "else/where#7"]
+        and closing_read["closes_on_merge"] is True,
+        f"answered {closing_read!r}",
     )
     check(
         "every text that closes is named with its line: body, title, commit and landing",
-        [(one["item"], one["where"], one["text"]) for one in reading["mentions"]] == [
+        [(one["item"], one["where"], one["text"])
+         for one in _blocks(closing_read["mentions"])] == [
             ("34", "body", "This does not close #34."),
             ("21", "body", "Closes #21."),
             ("37", "title", "Fix #37 again"),
             ("35", "commit", "Fixes: #35"),
             ("36", "landing", "Resolve GH-36 now"),
         ],
-        f"answered {reading['mentions']!r}",
+        f"answered {closing_read['mentions']!r}",
     )
     based = with_host(
         closing_answer(baseRefName="a-stack"), lambda: under_test.read_closing_list(9)
@@ -1116,22 +1173,23 @@ def self_test() -> int:
         based["closes_on_merge"] is False,
         f"answered {based!r}",
     )
-    short = {"pageInfo": {"hasNextPage": True}, "nodes": []}
-    for label, changed in (
+    short: Block = {"pageInfo": {"hasNextPage": True}, "nodes": []}
+    short_answers: tuple[tuple[str, Block], ...] = (
         ("a closing list", {"closingIssuesReferences": short}),
         ("a commit listing", {"commits": short}),
         ("a closing list that is not there", {"closingIssuesReferences": None}),
-    ):
+    )
+    for label, changed in short_answers:
         said = with_host(
             closing_answer(**changed),
             lambda: unavailable(lambda: under_test.read_closing_list(9)),
         )
         check(
             f"{label} that is short or absent is refused rather than read",
-            said is not None and not said.startswith("<"),
+            isinstance(said, str) and not said.startswith("<"),
             f"said {said!r}",
         )
-    forms = under_test.closing_reading.mentions(
+    forms = closing_reading.mentions(
         A_REPO, "fixes:#1 RESOLVED o/r#5 close https://h.invalid/o/r/issues/8.", "body")
     check(
         "each form of reference the host resolves is read, spaced or not",
@@ -1140,7 +1198,7 @@ def self_test() -> int:
     )
     check(
         "a word that only contains a closing one, and a bare number, close nothing",
-        under_test.closing_reading.mentions(
+        closing_reading.mentions(
             A_REPO, "prefix #1, disclosed #2, closes 3, closing #4", "body") == [],
     )
 
@@ -1152,9 +1210,9 @@ def self_test() -> int:
     # that did not answer is the same rather than a repository with no types.
     labelled = _Host({"label list": [{"name": "P: Highest"}, {"name": "infra"}]})
     vocabulary = with_host(labelled, read_vocabulary) or {}
-    statuses = vocabulary.get("statuses") or {}
-    labels = vocabulary.get("labels") or {}
-    types = vocabulary.get("types") or {}
+    statuses = _block(vocabulary.get("statuses"))
+    labels = _block(vocabulary.get("labels"))
+    types = _block(vocabulary.get("types"))
     check(
         "the status words are the host's own two, read without asking the host",
         statuses.get("answer") == port.VOCABULARY_READ
@@ -1179,23 +1237,23 @@ def self_test() -> int:
     # answer. ⚠️ Both read as `values: []`-shaped to a caller that only looked at
     # the list, which is why the answer word is what a consumer reads.
     bare = _Host({"label list": []})
-    reading = (with_host(bare, read_vocabulary) or {}).get("labels") or {}
+    known = _block((with_host(bare, read_vocabulary) or {}).get("labels"))
     check(
         "a repository with no label at all is stated rather than unestablished",
-        reading.get("answer") == port.VOCABULARY_NONE and reading.get("values") == [],
-        f"answered {reading!r}",
+        known.get("answer") == port.VOCABULARY_NONE and known.get("values") == [],
+        f"answered {known!r}",
     )
     silent = _Host({"label list": HostUnavailable("the host did not answer")})
-    reading = (with_host(silent, read_vocabulary) or {}).get("labels") or {}
+    known = _block((with_host(silent, read_vocabulary) or {}).get("labels"))
     check(
         "a host that did not answer leaves the labels unestablished, not empty",
-        reading.get("answer") == port.VOCABULARY_UNESTABLISHED
-        and reading.get("values") is None,
-        f"answered {reading!r}",
+        known.get("answer") == port.VOCABULARY_UNESTABLISHED
+        and known.get("values") is None,
+        f"answered {known!r}",
     )
     check(
         "and the statuses still answer, not depending on that call",
-        ((with_host(silent, read_vocabulary) or {}).get("statuses") or {}).get(
+        _block((with_host(silent, read_vocabulary) or {}).get("statuses")).get(
             "answer") == port.VOCABULARY_READ,
         "the status reading was taken down with the label call",
     )
@@ -1204,19 +1262,19 @@ def self_test() -> int:
     # read fails. ⚠️ Rebound here and put back below, since the refusal is
     # `_repo`'s and comes from the bound configuration rather than from the host.
     bind({"host.repo": "not-a-slug"})
-    reading = (with_host(labelled, read_vocabulary) or {})
+    known = (with_host(labelled, read_vocabulary) or {})
     check(
         "a slug this adapter cannot address leaves the labels unestablished",
-        (reading.get("labels") or {}).get("answer")
+        _block(known.get("labels")).get("answer")
         == port.VOCABULARY_UNESTABLISHED
-        and (reading.get("statuses") or {}).get("answer") == port.VOCABULARY_READ,
-        f"answered {reading!r}",
+        and _block(known.get("statuses")).get("answer") == port.VOCABULARY_READ,
+        f"answered {known!r}",
     )
     # ⛔ And no repository at all: the whole read is refused naming `host.repo`,
     # rather than the status constant coming back beside nothing addressed --
     # and never as `None.count`, which no caller of the port catches.
     bind({})
-    raised = (with_host(labelled, read_vocabulary) or {}).get("<raised>", "")
+    raised = str((with_host(labelled, read_vocabulary) or {}).get("<raised>", ""))
     check(
         "no repository at all refuses the whole read as the configuration's own "
         "error, naming `host.repo`",
@@ -1226,20 +1284,20 @@ def self_test() -> int:
     bind({"host.repo": A_REPO})
 
     # --- the host's own types (§ 4.1) ----------------------------------------
-    def repository(inside) -> dict:
+    def repository(inside: Value) -> Block:
         return {"data": {"repository": inside}}
 
-    def stating(*names: str, more: bool = False, disabled: str | None = None) -> dict:
-        nodes = [{"name": name, "isEnabled": True} for name in names]
+    def stating(*names: str, more: bool = False, disabled: str | None = None) -> Block:
+        nodes: list[Value] = [{"name": name, "isEnabled": True} for name in names]
         if disabled:
             nodes.append({"name": disabled, "isEnabled": False})
         return repository({"issueTypes": {
             "pageInfo": {"hasNextPage": more}, "nodes": nodes}})
 
-    def carrying(name: str | None) -> dict:
+    def carrying(name: str | None) -> Block:
         return repository({"issue": {"issueType": name and {"name": name}}})
 
-    def typed_host(landed: str | None = "Bug", **answers) -> _Host:
+    def typed_host(landed: str | None = "Bug", /, **answers: Answer) -> _Host:
         return _Host({
             "query IssueTypes": stating("Bug", "Feature", disabled="Retired"),
             "query TypeOf": carrying(landed),
@@ -1247,13 +1305,17 @@ def self_test() -> int:
             **answers,
         })
 
-    def filing(host, **given):
-        return with_host(host, lambda: create_item("a title", "a body", **given))
+    def filing(
+        host: _Host, *, labels: list[str] | None = None, type: str | None = None
+    ) -> Block:
+        return with_host(
+            host, lambda: create_item("a title", "a body", labels=labels, type=type)
+        )
 
-    def writes(host) -> list[list[str]]:
+    def writes(host: _Host) -> list[list[str]]:
         return [args for args in host.sent if args[:2] == ["issue", "create"]]
 
-    def type_reads(host) -> list[list[str]]:
+    def type_reads(host: _Host) -> list[list[str]]:
         return [args for args in host.sent if args[:2] == ["api", "graphql"]]
 
     for carrier in (None, "none", "label"):
@@ -1290,26 +1352,26 @@ def self_test() -> int:
                            ("the owner disabled", "Retired"),
                            ("in another case", "bug"), ("left blank", "")):
         host = typed_host()
-        def named(host=host, unknown=unknown):
+        def named(host: _Host = host, unknown: str = unknown) -> tuple[str, str] | None:
             try:
                 create_item("a title", "a body", type=unknown)
             except ConfigError as error:
                 return error.key, str(error)
             return None
-        told = with_host(host, named)
+        told_key = with_host(host, named)
         check(
             f"a type {label} is refused by name, with nothing filed",
-            isinstance(told, tuple) and told[0] == "work_item.type"
-            and f"`{unknown}`" in told[1] and "Bug, Feature" in told[1]
+            isinstance(told_key, tuple) and told_key[0] == "work_item.type"
+            and f"`{unknown}`" in told_key[1] and "Bug, Feature" in told_key[1]
             and not writes(host),
-            f"answered {told!r} after {host.calls!r}",
+            f"answered {told_key!r} after {host.calls!r}",
         )
-    for landed in (None, "Feature"):
-        host = typed_host(landed)
+    for landed_as in (None, "Feature"):
+        host = typed_host(landed_as)
         told = with_host(host, lambda: unavailable(
             lambda: create_item("a title", "a body", type="Bug")))
         check(
-            f"a type that landed as {landed!r} is a failed filing naming the item",
+            f"a type that landed as {landed_as!r} is a failed filing naming the item",
             told is not None and f"#{BLOCKED}" in told and "'Bug'" in told
             and len(writes(host)) == 1,
             f"answered {told!r}",
@@ -1329,61 +1391,66 @@ def self_test() -> int:
         and f"number={BLOCKED}" in type_reads(host)[0],
         f"answered {held!r} after {host.sent!r}",
     )
-    for label, answer in (
+    type_of_answers: tuple[tuple[str, Block], ...] = (
         ("an error", {"data": {"repository": None}, "errors": [{"message": "x"}]}),
         ("no repository", repository(None)),
         ("no issue", repository({"issue": None})),
         ("no type field", repository({"issue": {}})),
         ("a type with no name", repository({"issue": {"issueType": {}}})),
-    ):
-        told = with_host(typed_host(**{"query TypeOf": answer}),
+    )
+    for label, answer in type_of_answers:
+        told = with_host(typed_host(**_answers({"query TypeOf": answer})),
                          lambda: unavailable(lambda: read_item(BLOCKED)))
         check(
             f"a type reading answered with {label} is not an item with no type",
-            told is not None and not told.startswith("<"),
+            isinstance(told, str) and not told.startswith("<"),
             f"answered {told!r}",
         )
-    for label, answer in (
+    type_set_answers: tuple[tuple[str, Block], ...] = (
         ("an error", {"data": {"repository": {"issueTypes": None}},
                       "errors": [{"message": "x"}]}),
         ("no field", repository({})),
         ("no list", repository({"issueTypes": {}})),
         ("another page", stating("Bug", more=True)),
-    ):
-        host = typed_host(**{"query IssueTypes": answer})
+    )
+    for label, answer in type_set_answers:
+        host = typed_host(**_answers({"query IssueTypes": answer}))
         told = with_host(host, lambda: unavailable(
             lambda: create_item("a title", "a body", type="Bug")))
-        reading = with_host(typed_host(**{"query IssueTypes": answer, "label list": []}),
-                            read_vocabulary).get("types") or {}
+        known = _block(with_host(
+            typed_host(**_answers({"query IssueTypes": answer, "label list": []})),
+            read_vocabulary).get("types"))
         check(
             f"types answered with {label} file nothing and leave them unestablished",
-            told is not None and not told.startswith("<") and not writes(host)
-            and reading.get("answer") == port.VOCABULARY_UNESTABLISHED
-            and reading.get("values") is None,
-            f"answered {told!r} and {reading!r}",
+            isinstance(told, str) and not told.startswith("<") and not writes(host)
+            and known.get("answer") == port.VOCABULARY_UNESTABLISHED
+            and known.get("values") is None,
+            f"answered {told!r} and {known!r}",
         )
     # ⛔ Before a configuration exists, so with no carrier stated at all.
     bind({"host.repo": A_REPO})
-    for label, answer, word, values in (
+    type_vocabularies: tuple[tuple[str, Block, str, list[Value]], ...] = (
         ("the types an item can be given", stating("Bug", disabled="Retired"),
          port.VOCABULARY_READ, ["Bug"]),
         ("a host stating null", repository({"issueTypes": None}),
          port.VOCABULARY_NONE, []),
         ("a host stating an empty list", stating(), port.VOCABULARY_NONE, []),
-    ):
-        reading = with_host(typed_host(**{"query IssueTypes": answer, "label list": []}),
-                            read_vocabulary).get("types") or {}
+    )
+    for label, answer, word, values in type_vocabularies:
+        known = _block(with_host(
+            typed_host(**_answers({"query IssueTypes": answer, "label list": []})),
+            read_vocabulary).get("types"))
         check(
             f"the type vocabulary answers for {label}",
-            reading.get("answer") == word and reading.get("values") == values,
-            f"answered {reading!r}",
+            known.get("answer") == word and known.get("values") == values,
+            f"answered {known!r}",
         )
 
     # --- what a search covers (§ 3) -------------------------------------------
     #
     # ⛔ The texts a term is matched in are the project's, sent as the host's own
     # qualifier, and every answer names what it searched and what it did not.
-    def searching(configuration: dict, call):
+    def searching(configuration: Block, call: Callable[[], T]) -> tuple[_Host, T | Block]:
         bind({"host.repo": A_REPO, **configuration})
         listing = _Host({"issue list": [_issue(BLOCKED)]})
         try:
@@ -1391,7 +1458,7 @@ def self_test() -> int:
         finally:
             bind({"host.repo": A_REPO})
 
-    def sent_search(listing) -> str:
+    def sent_search(listing: _Host) -> str:
         asked = [args for args in listing.sent if args[:2] == ["issue", "list"]]
         return asked[0][asked[0].index("--search") + 1] if asked else ""
 
@@ -1403,7 +1470,9 @@ def self_test() -> int:
         and answered.get("texts_not_searched") == [],
         f"sent {sent_search(listing)!r}, answered {answered!r}",
     )
-    for texts, qualifier in ((["title", "body"], "in:title,body"), (["title"], "in:title")):
+    stated_texts: tuple[tuple[list[Value], str], ...] = (
+        (["title", "body"], "in:title,body"), (["title"], "in:title"))
+    for texts, qualifier in stated_texts:
         listing, answered = searching(
             {"tracker.search.texts": texts}, lambda: under_test.search_items("a dup"))
         check(
@@ -1428,12 +1497,14 @@ def self_test() -> int:
         f"reported {where!r}",
     )
     # ⛔ A field is refused every way it can be asked, since a plain issue has none.
-    for listed, key in ((["Area"], "tracker.search.fields"),
-                        ([], "tracker.operations.search_items.Area")):
-        listing, where = searching({"tracker.search.fields": listed}, lambda: refused(
+    stated_fields: tuple[tuple[list[Value], str], ...] = (
+        (["Area"], "tracker.search.fields"),
+        ([], "tracker.operations.search_items.Area"))
+    for fields_listed, key in stated_fields:
+        listing, where = searching({"tracker.search.fields": fields_listed}, lambda: refused(
             lambda: under_test.search_items(fields={"Area": "core"})))
         check(
-            f"a field {'listed' if listed else 'not listed'} for search is refused naming "
+            f"a field {'listed' if fields_listed else 'not listed'} for search is refused naming "
             f"`{key}`, before any call, never answered as no match",
             where == key and listing.sent == [],
             f"reported {where!r} after {listing.sent!r}",
