@@ -351,6 +351,17 @@ class Unavailable(Exception):
     """
 
 
+def _like_texts(value: config.Value) -> list[str]:
+    """A configured list of names or `LIKE` patterns, each as the text it matches.
+
+    ⚠️ A bare YAML numeral (`- 2024`) is a number by the time it is read, and a
+    `LIKE` compares it as its text, so it is kept as that text rather than dropped:
+    a pattern dropped here is a chat the archive is never asked about, with
+    nothing printed to say so.
+    """
+    return [str(entry) for entry in config.as_list(value or []) if entry is not None]
+
+
 class Settings:
     """One project's day-log configuration, and the readings derived from it.
 
@@ -374,12 +385,10 @@ class Settings:
 
         self.chat_kind = configuration.get("day_log.evidence.chat.kind")
         self.chat_path = configuration.get("day_log.evidence.chat.path")
-        self.chat_patterns = config.as_texts(
-            configuration.get("day_log.evidence.chat.patterns") or [])
-        self.chat_exclude = config.as_texts(
-            configuration.get("day_log.evidence.chat.exclude") or [])
-        self.chat_mixed = config.as_texts(configuration.get("day_log.evidence.chat.mixed") or [])
-        self.calendars = config.as_texts(configuration.get("day_log.evidence.calendars") or [])
+        self.chat_patterns = _like_texts(configuration.get("day_log.evidence.chat.patterns"))
+        self.chat_exclude = _like_texts(configuration.get("day_log.evidence.chat.exclude"))
+        self.chat_mixed = _like_texts(configuration.get("day_log.evidence.chat.mixed"))
+        self.calendars = _like_texts(configuration.get("day_log.evidence.calendars"))
 
         # Every repository this project is, with the host repository each one
         # answers to. ⛔ All of § 1's roots and never `code_root` alone: one
@@ -1016,6 +1025,8 @@ class TelegramExport:
             newest_row: object = db.execute("SELECT max(date) FROM messages").fetchone()
             newest = _sql_row(newest_row)[0]
         rows = [_chat_row(row) for row in fetched]
+        if not newest:
+            newest = None
         if newest is not None and not isinstance(newest, str):
             raise TypeError(f"fromisoformat: argument must be str, not {type(newest).__name__}")
         return rows, newest
@@ -1037,9 +1048,15 @@ def _text_cell(value: object) -> str:
 
 
 def _chat_row(row: object) -> ChatRow:
-    """`(date, chat, sender, text)`, the sender as it prints."""
+    """`(date, chat, sender, text)`, the sender as it prints.
+
+    A message carrying no text, no media type and no type -- a service message,
+    in some archives -- has a null text cell. It is still a message at that
+    time, so it is read with empty text rather than refused: only the day's
+    printout reads the text, and every other reader counts the row.
+    """
     date, chat, who, text = _sql_row(row)
-    return _text_cell(date), _text_cell(chat), str(who), _text_cell(text)
+    return _text_cell(date), _text_cell(chat), str(who), "" if text is None else _text_cell(text)
 
 
 CHAT_KINDS = {TelegramExport.KIND: TelegramExport}

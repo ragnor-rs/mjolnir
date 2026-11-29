@@ -106,9 +106,17 @@ except ModuleNotFoundError:  # pragma: no cover - environment, not logic
 
 
 def _loaded(text: str) -> Value:
-    """One YAML document as a `Value`, a parser error left to propagate as PyYAML raises it."""
+    """One YAML document as a `Value`, a parser error left to propagate as PyYAML raises it.
+
+    A document holding what no configuration carries -- a `!!binary`, a `!!set` -- is the
+    reader's refusal, raised as the reader raises it, so a verb reports it the way it reports
+    every other refusal rather than ending in a traceback.
+    """
     loaded: object = yaml.safe_load(text)
-    return config.as_value(loaded)
+    try:
+        return config.as_value(loaded)
+    except ValueError as error:
+        raise ConfigError("the YAML", f"holds a value no configuration carries -- {error}") from None
 
 
 def _dumped(value: Value) -> str:
@@ -4861,6 +4869,15 @@ def self_test() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Every verb, with a document the reader refuses reported as that refusal, not a traceback."""
+    try:
+        return _main(argv)
+    except ConfigError as refused:
+        print(refused, file=sys.stderr)
+        return 2
+
+
+def _main(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     verbs: list[str] = ["questions", "interrogate", "write", "unmark"]
     parser.add_argument("what", nargs="?", choices=verbs)

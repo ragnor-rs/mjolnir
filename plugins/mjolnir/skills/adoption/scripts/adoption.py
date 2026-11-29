@@ -544,6 +544,12 @@ def hold_carrier_map(carrier_map: config.Block, roles: list[str], classes: set[s
             value = entry.get(key)
             if value is None:
                 continue
+            if not isinstance(value, (str, list, dict)):
+                problems.append(
+                    f"the carrier map gives `{name}` the value `{value}` in `{key}:`, which is "
+                    "neither a role nor a list of roles."
+                )
+                continue
             for role in [value] if isinstance(value, str) else readings_of(value):
                 if role in roles:
                     continue

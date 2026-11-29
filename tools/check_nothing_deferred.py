@@ -503,6 +503,13 @@ def _added(owner: str, name: str, number: int, token: str,
         listed, _ = _request(
             f"{API}/repos/{owner}/{name}/pulls/{number}/files?per_page={PAGE}&page={page}", token
         )
+        if not isinstance(listed, list) or not all(isinstance(entry, dict) for entry in listed):
+            # ⛔ A page that is not a list of files is no answer about the change's
+            # lines: read as empty, it would end the walk and pass the gate.
+            raise Unreadable(
+                f"the host listed the change's files as something other than a list of files "
+                f"(page {page})."
+            )
         files = as_blocks(listed)
         for entry in files:
             patch = entry.get("patch")
