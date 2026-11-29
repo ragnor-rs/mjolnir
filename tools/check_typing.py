@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hold every tracked Python module to strict static typing, with no dynamic typing admitted.
 
-Three properties are held, and a module is either held to all three or named on the baseline:
+Every tracked module is held to both of the properties below, and none is skipped:
 
 - **mypy reports nothing** for it, at the flag set below: `--strict` plus every flag that
   forbids `Any`, the implicit kind included (`--disallow-any-expr`). A value parsed from JSON,
@@ -11,15 +11,14 @@ Three properties are held, and a module is either held to all three or named on 
   `typing`, a `# type: ignore` comment and a `# mypy:` inline configuration comment each switch
   the checker off for some span of code, or hide that they do, and a gate that admitted them would
   hold only what nobody chose to exempt.
-- **It is not on the baseline**, which is `tools/typing-baseline.txt`: the modules that failed
-  when the gate landed. The list only shrinks. A change that adds an entry to it reddens, a
-  module on it that now passes both mypy and the scan reddens until its entry is removed, and an
-  entry naming no tracked file reddens.
 
-⛔ **The flag set is carried here and nowhere else.** mypy is invoked with its configuration
-file switched off, so no `mypy.ini`, `setup.cfg` or `pyproject.toml` section can loosen a flag
-or exempt a module behind this check's back; the one exemption is the baseline, which this check
-reads and holds.
+⛔ **There is no exemption, and a carrier for one reddens.** The flag set is carried here and
+nowhere else, and mypy is invoked with its configuration file switched off and handed every
+tracked module. A change that brings a skip back reddens before it could be relied on: a tracked
+mypy configuration file (`mypy.ini`, `.mypy.ini`, a `[mypy…]` section of `setup.cfg` or
+`tox.ini`, anything under `tool.mypy` in `pyproject.toml`), the retired baseline file
+`tools/typing-baseline.txt` even when empty, and a flag in the set below that excludes a module or
+stops following its imports.
 
 ⛔ **The checker's version is the workflow's pin**, read from `.github/workflows/type-check.yml`.
 A run under any other installed version stops rather than reporting a verdict, because a
@@ -51,7 +50,7 @@ import tokenize
 from dataclasses import dataclass, field
 from importlib import metadata
 
-BASELINE = "tools/typing-baseline.txt"
+RETIRED_BASELINE = "tools/typing-baseline.txt"
 WORKFLOW = ".github/workflows/type-check.yml"
 
 # Where a module's sibling imports resolve: every script here imports its siblings by bare name
@@ -84,6 +83,18 @@ FORBIDDEN_COMMENT = re.compile(r"#\s*(?:type:\s*ignore|mypy\s*:)")
 ERROR_LINE = re.compile(r"^(?P<path>[^:\n]+\.py):(?P<line>\d+):(?:\d+:)? error: (?P<text>.*)$")
 PIN = re.compile(r"mypy==(?P<version>[0-9][0-9A-Za-z.]*)")
 
+# Where a skip could be carried. mypy reads none of these while this script switches its
+# configuration file off, and each is refused anyway: a section nobody reads is one flag away from
+# being read, and a reader of the tree takes it for what the gate does.
+CONFIG_FILES = frozenset({"mypy.ini", ".mypy.ini"})
+INI_SECTION = re.compile(r"^\s*\[\s*mypy\b", re.MULTILINE)
+SECTION_FILES = frozenset({"setup.cfg", "tox.ini", "pyproject.toml"})
+# A TOML table header, and a key line: the key's dotted path is read up to its `=`.
+TOML_HEADER = re.compile(r"^\s*\[\[?(?P<path>[^\]]*)\]\]?")
+TOML_KEY = re.compile(r"^\s*(?P<path>[A-Za-z0-9_\-.\"' ]+?)\s*=")
+# Flags that leave a module, or what it imports, unchecked.
+SKIPPING_FLAGS = ("--exclude", "--follow-imports", "--ignore-missing-imports")
+
 
 class CannotRun(Exception):
     """The check has no verdict to give: a reading it needs could not be taken."""
@@ -91,7 +102,7 @@ class CannotRun(Exception):
 
 @dataclass
 class Measurement:
-    """What the checker and the scan found, per module path, before the baseline is applied."""
+    """What the checker and the scan found, per module path."""
 
     errors: dict[str, list[str]] = field(default_factory=dict)
     escapes: dict[str, list[str]] = field(default_factory=dict)
@@ -141,21 +152,72 @@ def git(root: str, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
 
 
-def tracked_modules(root: str) -> list[str]:
-    listing = git(root, "ls-files", "-z", "--", "*.py")
+def tracked_files(root: str) -> list[str]:
+    listing = git(root, "ls-files", "-z")
     if listing.returncode != 0:
         raise CannotRun(f"`git ls-files` failed: {listing.stderr.strip()}")
     return sorted(path for path in listing.stdout.split("\0") if path)
 
 
-def baseline_entries(text: str) -> list[str]:
-    """The module paths a baseline names, in its own order; blank and `#` lines are not entries."""
-    entries: list[str] = []
+def skip_carriers(root: str, files: list[str]) -> list[str]:
+    """Every file among `files` that carries, or once carried, a way of skipping a module."""
+    problems: list[str] = []
+    for path in files:
+        name = os.path.basename(path)
+        if path == RETIRED_BASELINE:
+            problems.append(
+                f"{path}: the retired baseline is back; no module is exempt from this check"
+            )
+        elif name in CONFIG_FILES:
+            problems.append(f"{path}: a mypy configuration file; the flag set is this script's")
+        elif name in SECTION_FILES:
+            try:
+                with open(os.path.join(root, path), encoding="utf-8") as handle:
+                    text = handle.read()
+            except (OSError, UnicodeDecodeError) as error:
+                problems.append(f"{path}: could not be read for a mypy section ({error})")
+                continue
+            found = toml_mypy(text) if name == "pyproject.toml" else bool(INI_SECTION.search(text))
+            if found:
+                problems.append(f"{path}: carries a mypy section; the flag set is this script's")
+    return problems
+
+
+def toml_path(raw: str) -> str:
+    """A TOML dotted path with its spacing and quoting taken out: `tool . "mypy"` is `tool.mypy`."""
+    return ".".join(part.strip().strip("\"'") for part in raw.split("."))
+
+
+def toml_mypy(text: str) -> bool:
+    """Whether a TOML document states anything under `tool.mypy`, by header or by dotted key.
+
+    The document is read a line at a time, keeping the current table: a header naming
+    `tool.mypy…`, and a key whose path joined onto the current table reaches `tool.mypy`, are
+    each a mypy section, so `[tool]` with `mypy = …` and a root `tool.mypy.x = …` are found.
+    """
+    table = ""
     for line in text.splitlines():
-        stripped = line.strip()
-        if stripped and not stripped.startswith("#"):
-            entries.append(stripped)
-    return entries
+        header = TOML_HEADER.match(line)
+        if header:
+            table = toml_path(header.group("path"))
+            full = table
+        else:
+            key = TOML_KEY.match(line)
+            if not key:
+                continue
+            full = ".".join(part for part in (table, toml_path(key.group("path"))) if part)
+        if full == "tool.mypy" or full.startswith("tool.mypy."):
+            return True
+    return False
+
+
+def flag_problems(flags: tuple[str, ...]) -> list[str]:
+    """Every flag in `flags` that leaves a module, or what it imports, unchecked."""
+    return [
+        f"tools/check_typing.py: the flag set carries `{flag}`, which leaves a module unchecked"
+        for flag in flags
+        if any(flag == skip or flag.startswith(f"{skip}=") for skip in SKIPPING_FLAGS)
+    ]
 
 
 def pinned_version(root: str) -> str:
@@ -175,30 +237,6 @@ def installed_version() -> str:
         return metadata.version("mypy")
     except metadata.PackageNotFoundError:
         raise CannotRun(f"mypy is not installed for {sys.executable}")
-
-
-def base_baseline(root: str) -> list[str] | None:
-    """The baseline at the change's merge base, or None where there is no base to compare with.
-
-    The base is the pull request's own (`GITHUB_BASE_REF`) where the host names one, and the
-    remote's default branch otherwise. No base, or a base carrying no baseline file, leaves
-    nothing to compare: the change that introduces the baseline adds every entry it has.
-    """
-    named = os.environ.get("GITHUB_BASE_REF", "")
-    if named:
-        candidate = f"origin/{named}"
-    else:
-        head = git(root, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
-        if head.returncode != 0:
-            return None
-        candidate = head.stdout.strip().removeprefix("refs/remotes/")
-    merge_base = git(root, "merge-base", "HEAD", candidate)
-    if merge_base.returncode != 0:
-        return None
-    shown = git(root, "show", f"{merge_base.stdout.strip()}:{BASELINE}")
-    if shown.returncode != 0:
-        return None
-    return baseline_entries(shown.stdout)
 
 
 def measure(root: str, modules: list[str]) -> Measurement:
@@ -236,39 +274,16 @@ def measure(root: str, modules: list[str]) -> Measurement:
 # --- the verdict ----------------------------------------------------------------------------
 
 
-def judge(
-    modules: list[str],
-    found: Measurement,
-    baseline: list[str],
-    base: list[str] | None,
-) -> list[str]:
+def judge(modules: list[str], found: Measurement, skips: list[str]) -> list[str]:
     """Every problem, one line each; an empty list is a held tree."""
-    problems: list[str] = []
-    listed = set(baseline)
+    problems: list[str] = list(skips)
     for path in modules:
-        if path in listed:
-            continue
         for error in found.errors.get(path, []):
             problems.append(f"{path}: {error}")
         for escape in found.escapes.get(path, []):
             problems.append(f"{path}: escape hatch, {escape}")
     for path in sorted(set(found.errors) - set(modules)):
         problems.append(f"{path}: reported by mypy but not a tracked module")
-    tracked = set(modules)
-    seen: set[str] = set()
-    for path in baseline:
-        if path in seen:
-            problems.append(f"{BASELINE}: names {path} twice")
-        seen.add(path)
-        if path not in tracked:
-            problems.append(f"{BASELINE}: names {path}, which is not a tracked module")
-        elif path not in found.errors and path not in found.escapes:
-            problems.append(
-                f"{BASELINE}: names {path}, which now passes; remove its entry so it stays held"
-            )
-    if base is not None:
-        for path in sorted(listed - set(base)):
-            problems.append(f"{BASELINE}: adds {path}; the baseline only shrinks")
     return problems
 
 
@@ -278,25 +293,17 @@ def hold(root: str) -> int:
         have = installed_version()
         if have != pin:
             raise CannotRun(f"mypy {have} is installed and {WORKFLOW} pins {pin}")
-        modules = tracked_modules(root)
+        files = tracked_files(root)
+        modules = [path for path in files if path.endswith(".py")]
         if not modules:
             raise CannotRun("no tracked Python module: a check that holds nothing is no verdict")
-        try:
-            with open(os.path.join(root, BASELINE), encoding="utf-8") as handle:
-                baseline = baseline_entries(handle.read())
-        except FileNotFoundError:
-            baseline = []
-        base = base_baseline(root)
+        skips = flag_problems(FLAGS) + skip_carriers(root, files)
         found = measure(root, modules)
     except CannotRun as error:
         print(f"Strict typing: no verdict. {error}", file=sys.stderr)
         return 2
-    problems = judge(modules, found, baseline, base)
-    held = len(modules) - len(baseline)
-    print(f"Strict typing, mypy {pin}: {held} of {len(modules)} modules held, "
-          f"{len(baseline)} on {BASELINE}.")
-    if base is None:
-        print("No baseline at a merge base to compare with, so no entry is read as added.")
+    problems = judge(modules, found, skips)
+    print(f"Strict typing, mypy {pin}: all {len(modules)} tracked modules checked, none skipped.")
     for problem in problems:
         print(problem)
     return 1 if problems else 0
@@ -330,31 +337,64 @@ PLANTS = {
     ),
 }
 
-# (what is asserted, the modules the case holds, its baseline, the base's baseline, red?)
-CASES: tuple[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...] | None, bool], ...] = (
-    ("a clean module is held green", ("clean.py",), (), None, False),
-    ("a type error reddens", ("wrong.py",), (), None, True),
-    ("a type error on the baseline is not held", ("wrong.py",), ("wrong.py",), None, False),
-    ("an implicit Any expression reddens", ("implicit.py",), (), None, True),
-    ("a JSON value narrowed where it is read is green", ("narrowed.py",), (), None, False),
-    ("an explicit Any reddens", ("explicit.py",), (), None, True),
-    ("a cast reddens", ("casted.py",), (), None, True),
-    ("a `# type: ignore` reddens", ("ignored.py",), (), None, True),
-    ("a `# mypy:` inline comment reddens", ("inline.py",), (), None, True),
-    ("a `no_type_check` reddens", ("unchecked.py",), (), None, True),
-    ("a star import from typing reddens", ("starred.py",), (), None, True),
-    ("a passing module left on the baseline reddens", ("clean.py",), ("clean.py",), None, True),
-    ("a baselined module mypy passes but an escape hatch holds stays listed",
-     ("casted.py",), ("casted.py",), None, False),
-    ("an entry added to the baseline reddens",
-     ("clean.py", "wrong.py"), ("wrong.py",), (), True),
-    ("an entry kept from the base is green",
-     ("clean.py", "wrong.py"), ("wrong.py",), ("wrong.py",), False),
-    ("an entry removed since the base is green", ("clean.py",), (), ("wrong.py",), False),
-    ("an entry naming no tracked module reddens", ("clean.py",), ("gone.py",), None, True),
-    ("an entry named twice reddens",
-     ("wrong.py",), ("wrong.py", "wrong.py"), ("wrong.py",), True),
+# (what is asserted, the modules the case holds, red?)
+CASES: tuple[tuple[str, tuple[str, ...], bool], ...] = (
+    ("a clean module is held green", ("clean.py",), False),
+    ("a type error reddens", ("wrong.py",), True),
+    ("an implicit Any expression reddens", ("implicit.py",), True),
+    ("a JSON value narrowed where it is read is green", ("narrowed.py",), False),
+    ("an explicit Any reddens", ("explicit.py",), True),
+    ("a cast reddens", ("casted.py",), True),
+    ("a `# type: ignore` reddens", ("ignored.py",), True),
+    ("a `# mypy:` inline comment reddens", ("inline.py",), True),
+    ("a `no_type_check` reddens", ("unchecked.py",), True),
+    ("a star import from typing reddens", ("starred.py",), True),
 )
+
+# (what is asserted, the file planted, its text, red?), each planted alone beside a clean module.
+SKIP_CASES: tuple[tuple[str, str, str, bool], ...] = (
+    ("the retired baseline brought back with an entry reddens",
+     RETIRED_BASELINE, "plugins/mjolnir/scripts/config.py\n", True),
+    ("the retired baseline brought back empty reddens", RETIRED_BASELINE, "", True),
+    ("a mypy.ini reddens", "mypy.ini", "[mypy-config]\nignore_errors = True\n", True),
+    ("a nested .mypy.ini reddens", "tools/.mypy.ini", "[mypy]\n", True),
+    ("a setup.cfg mypy section reddens",
+     "setup.cfg", "[metadata]\nname = x\n\n[mypy-config]\nignore_errors = True\n", True),
+    ("a setup.cfg with no mypy section is green", "setup.cfg", "[metadata]\nname = x\n", False),
+    ("a tox.ini mypy section reddens", "tox.ini", "[tox]\n\n[mypy]\nexclude = x\n", True),
+    ("a pyproject.toml mypy override reddens",
+     "pyproject.toml",
+     '[project]\nname = "x"\n\n[[tool.mypy.overrides]]\nmodule = "config"\n'
+     "ignore_errors = true\n", True),
+    ("a pyproject.toml root dotted key under tool.mypy reddens",
+     "pyproject.toml", "tool.mypy.ignore_errors = true\n", True),
+    ("a pyproject.toml mypy key under [tool] reddens",
+     "pyproject.toml", "[tool]\nmypy = { ignore_errors = true }\n", True),
+    ("a pyproject.toml quoted, spaced dotted key under [tool] reddens",
+     "pyproject.toml", '[tool]\n"mypy" . overrides = [{ module = "config" }]\n', True),
+    ("a pyproject.toml with no mypy table is green",
+     "pyproject.toml", '[project]\nname = "x"\n\n[tool.ruff]\nline-length = 100\n', False),
+    ("a pyproject.toml naming mypy as a dependency is green",
+     "pyproject.toml", '[dependency-groups]\nmypy = ["mypy==2.4.1"]\n', False),
+)
+
+# (what is asserted, the flag set, red?)
+FLAG_CASES: tuple[tuple[str, tuple[str, ...], bool], ...] = (
+    ("the flag set this script carries is green", FLAGS, False),
+    ("an --exclude flag reddens", (*FLAGS, "--exclude", "config"), True),
+    ("a --follow-imports=skip flag reddens", (*FLAGS, "--follow-imports=skip"), True),
+    ("an --ignore-missing-imports flag reddens", (*FLAGS, "--ignore-missing-imports"), True),
+)
+
+
+def planted_skips(name: str, text: str) -> list[str]:
+    """What `skip_carriers` finds in a tree holding a clean module and the one planted file."""
+    with tempfile.TemporaryDirectory() as planted:
+        path = os.path.join(planted, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return skip_carriers(planted, ["clean.py", name])
 
 
 def self_test(root: str) -> int:
@@ -371,21 +411,27 @@ def self_test(root: str) -> int:
     except CannotRun as error:
         print(f"Strict typing self-test: no verdict. {error}", file=sys.stderr)
         return 2
-    failed = 0
-    for what, modules, baseline, base, red in CASES:
+    outcomes: list[tuple[str, list[str], bool]] = []
+    for what, modules, red in CASES:
         # Every plant is measured in one run; each case sees only its own modules' readings.
         own = Measurement(
             errors={path: lines for path, lines in found.errors.items() if path in modules},
             escapes={path: lines for path, lines in found.escapes.items() if path in modules},
         )
-        problems = judge(list(modules), own, list(baseline), None if base is None else list(base))
+        outcomes.append((what, judge(list(modules), own, []), red))
+    for what, name, text, red in SKIP_CASES:
+        outcomes.append((what, planted_skips(name, text), red))
+    for what, flags, red in FLAG_CASES:
+        outcomes.append((what, flag_problems(flags), red))
+    failed = 0
+    for what, problems, red in outcomes:
         ok = bool(problems) == red
         failed += 0 if ok else 1
         print(f"{'ok  ' if ok else 'FAIL'} {what}" + ("" if ok else f": {problems or 'green'}"))
     if failed:
-        print(f"Strict typing self-test: {failed} of {len(CASES)} cases failed.")
+        print(f"Strict typing self-test: {failed} of {len(outcomes)} cases failed.")
         return 1
-    print(f"Strict typing self-test: all {len(CASES)} cases held.")
+    print(f"Strict typing self-test: all {len(outcomes)} cases held.")
     return hold(root)
 
 

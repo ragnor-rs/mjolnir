@@ -32,7 +32,7 @@ recorded in [its own section](#an-artifact-states-what-is-true-now-held-on-the-l
 below. Like the gate above, its scope is a **diff** rather than a tree, and it has no `push` arm.
 
 `tools/check_typing.py` holds every tracked Python module to strict static typing with no dynamic
-typing admitted, or to a place on a baseline that only shrinks. It has its own `Strict typing`
+typing admitted and no module skipped. It has its own `Strict typing`
 workflow and `host.checks` entry, and is recorded in [its own section](#strict-typing) below.
 
 `plugins/mjolnir/scripts/enforce.py` refuses an act in the session on the strength of a record
@@ -3984,37 +3984,44 @@ reported as one red where the truth is one red and a dozen unrun.
 ## Strict typing
 
 `tools/check_typing.py --self-test` runs in the `Strict typing` workflow, with no credential. It
-holds three properties of every tracked `*.py` module that is not on `tools/typing-baseline.txt`:
+holds every tracked `*.py` module, with none skipped, to three properties of the module or of the
+tree around it:
 
 - **mypy reports nothing** for it, at `--strict` plus every flag that forbids `Any` — the implicit
   kind (`--disallow-any-expr`) included. A value parsed from JSON, YAML, a command line or a
   subprocess is typed by narrowing it where it is read, never by an assertion the checker trusts.
 - **No escape hatch in its source**: `typing.Any`, `cast`, `no_type_check`, a star import from
-  `typing`, a `# type: ignore` comment or a `# mypy:` inline configuration comment. Each switches the checker off for a span of
-  code, and is found by parsing the module rather than by matching its text, so a docstring
-  naming one is not a finding.
-- **The baseline only shrinks.** It names the modules that failed when the gate landed. An entry
-  added since the merge base reddens, an entry for a module that now passes both mypy and the
-  scan reddens until it is removed, and an entry naming no tracked module reddens.
+  `typing`, a `# type: ignore` comment or a `# mypy:` inline configuration comment. Each switches
+  the checker off for a span of code, and is found by parsing the module rather than by matching
+  its text, so a docstring naming one is not a finding.
+- **Nothing in the tree carries a skip.** A tracked `mypy.ini` or `.mypy.ini` anywhere, a
+  `[mypy…]` section of a `setup.cfg` or `tox.ini`, anything a `pyproject.toml` states under
+  `tool.mypy` — by a table header or by a dotted key under `[tool]` or at the root — the retired
+  `tools/typing-baseline.txt` (empty or not), and a flag in the script's own set that excludes a
+  module or stops following its imports each redden.
 
 The flag set is carried by the script and nowhere else. mypy runs with its configuration file
-switched off, so no `mypy.ini`, `setup.cfg` or `pyproject.toml` section can loosen a flag or exempt
-a module; the one exemption is the baseline, which the check holds. The checker's version is the
-pin on the workflow's install line, and a run under any other installed version stops with no
-verdict. Sibling imports resolve through the four script directories the script names, the same
+switched off and is handed every tracked module, so none of the carriers above could exempt a
+module while the script stands as it is; each is refused anyway, since a section nobody reads is
+one flag away from being read and a reader of the tree takes it for what the gate does. The run's
+log states how many tracked modules were checked and that none was skipped. The checker's version
+is the pin on the workflow's install line, and a run under any other installed version stops with
+no verdict. Sibling imports resolve through the four script directories the script names, the same
 ones each script puts on `sys.path` for itself.
 
 It plants both sides in one checker run: a type error, an implicit `Any`, an explicit `Any`, a
 `cast`, a star import from `typing`, a `# type: ignore`, a `# mypy:` comment and a
-`no_type_check` must each redden, and a value narrowed where it is read must stay green. Each
-baseline rule has a red plant; the shrink-only rule and the stale-entry rule have a green one beside
-it, the stale one being a listed module mypy passes while an escape hatch still holds it. The tree
-is held only after every plant answers as planted.
+`no_type_check` must each redden, and a value narrowed where it is read must stay green. Each skip
+carrier has a red plant, the baseline both with an entry and empty and `tool.mypy` in each TOML
+form; a `setup.cfg` and a `pyproject.toml` carrying no mypy section, and a `pyproject.toml` naming
+`mypy` as a dependency, are green plants beside them, and so is the script's own flag set. The
+tree is held only after every plant answers as planted.
 
 ### What this check deliberately does not hold
 
-- **A module on the baseline.** Its type errors and its escape hatches are not read until its entry
-  is removed, which is the change that types it.
+- **A skip written into the script itself.** The flag set is read against the flags that skip, but
+  an edit that filters the module list before mypy is handed it is a change to the check itself,
+  and no plant can stand guard over the code that runs the plants. It is read in review.
 - **The interpreter a hook is started with.** mypy checks against Python 3.10, the lowest version
   it accepts, and a hook runs under whatever `python3` the adopter's shell resolves — 3.9 on a
   stock macOS. A construct that type-checks at 3.10 and fails at runtime under 3.9, such as an
