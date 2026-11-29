@@ -90,12 +90,54 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import claim as carrier  # noqa: E402 -- the one derivation of git's own answers
-import config  # noqa: E402 -- the one reader, not a second parser
-# ⛔ § 25's own carrier, for the one word this role would otherwise spell again:
-# what a fact stating no provenance reads as is that module's value, and a copy
-# here is a copy allowed to tell this role one thing while `recall` tells it
-# another. Found by review on the change that added the read-time half.
-import save  # noqa: E402 -- the memory entry's vocabulary, read and not restated
+
+
+def _asks_for_resume(argv: list[str]) -> bool:
+    """Whether a command line names the `SessionStart` arm, read without the reader.
+
+    The global options are the command line's own below; everything after the
+    subcommand is left unread, since only which subcommand it is matters here.
+    """
+    early = argparse.ArgumentParser(add_help=False)
+    early.add_argument("--skills-root")
+    early.add_argument("--self-test", action="store_true")
+    early.add_argument("what", nargs="?")
+    try:
+        known, _rest = early.parse_known_args(argv)
+    except SystemExit:
+        return False
+    return bool(known.what == "resume" and not known.self_test)
+
+
+try:
+    import config  # noqa: E402 -- the one reader, not a second parser
+    # ⛔ § 25's own carrier, for the one word this role would otherwise spell again:
+    # what a fact stating no provenance reads as is that module's value, and a copy
+    # here is a copy allowed to tell this role one thing while `recall` tells it
+    # another. Found by review on the change that added the read-time half.
+    import save  # noqa: E402 -- the memory entry's vocabulary, read and not restated
+except Exception as unloaded:  # noqa: BLE001 -- a missing or broken reader, either way
+    # ⛔ The `SessionStart` arm fails open, as every other hook arm in the carrier
+    # does: an install whose own reader is missing cannot hold a project to a file
+    # it has no way to find, and a hook that exits non-zero stands in the way of
+    # the session it fires on. Every other arm is asked for by name and stops,
+    # naming the reader, since what it was asked for cannot be answered.
+    if __name__ != "__main__":
+        raise
+    if _asks_for_resume(sys.argv[1:]):
+        # The payload is read and dropped, so the harness's write never meets a
+        # closed pipe; nothing is printed, which is what silence is.
+        try:
+            sys.stdin.read()
+        except (OSError, ValueError):
+            pass
+        sys.exit(0)
+    print(
+        f"{Path(__file__).name}: the configuration reader `config.py` beside it could not "
+        f"be loaded ({type(unloaded).__name__}: {unloaded})",
+        file=sys.stderr,
+    )
+    sys.exit(2)  # COULD_NOT_BE_READ, which is defined below the reader's first use
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -2479,6 +2521,46 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
             )
         finally:
             sys.stdin = held_in
+
+    print()
+    print("the hook arm without its reader: fails open, as every other hook arm does")
+    import shutil  # noqa: PLC0415 -- the arm that copies this module away from its reader
+    import subprocess  # noqa: PLC0415 -- the copy is run as the harness runs it
+
+    here = Path(__file__).resolve().parent
+    with tempfile.TemporaryDirectory() as directory:
+        # ⛔ Every sibling but the reader, so what is missing is the reader alone:
+        # a copy of this file by itself would also lose `claim`, which this
+        # module does not need the reader for, and would test a different absence.
+        for sibling in here.glob("*.py"):
+            if sibling.name != "config.py":
+                shutil.copy(sibling, directory)
+        alone = str(Path(directory) / Path(__file__).name)
+
+        def run_alone(*args: str, payload: str = "") -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                [sys.executable, "-I", alone, *args], input=payload,
+                capture_output=True, text=True, cwd=directory, check=False,
+            )
+
+        priced = json.dumps(_a_payload(**{TOKENS: 617688}))
+        for args in (["resume"], ["--skills-root", directory, "resume"]):
+            ran_alone = run_alone(*args, payload=priced)
+            shown = ["<dir>" if part == directory else part for part in args]
+            check(
+                f"`{' '.join(shown)}` with no reader beside it exits 0 and prints nothing",
+                ran_alone.returncode == 0 and not ran_alone.stdout and not ran_alone.stderr,
+                f"exit {ran_alone.returncode}, stdout {ran_alone.stdout!r}, "
+                f"stderr {ran_alone.stderr[-300:]!r}",
+            )
+        for args in (["where", "--repo-root", directory], ["--skills-root", directory]):
+            ran_alone = run_alone(*args)
+            shown = ["<dir>" if part == directory else part for part in args]
+            check(
+                f"`{' '.join(shown)}` with no reader stops and names it",
+                ran_alone.returncode == COULD_NOT_BE_READ and "config.py" in ran_alone.stderr,
+                f"exit {ran_alone.returncode}, stderr {ran_alone.stderr[-300:]!r}",
+            )
 
     print()
     check(
