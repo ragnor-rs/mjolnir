@@ -16,7 +16,7 @@ Every tracked module is held to both of the properties below, and none is skippe
 nowhere else, and mypy is invoked with its configuration file switched off and handed every
 tracked module. A change that brings a skip back reddens before it could be relied on: a tracked
 mypy configuration file (`mypy.ini`, `.mypy.ini`, a `[mypy…]` section of `setup.cfg` or
-`tox.ini`, a `[tool.mypy…]` table of `pyproject.toml`), the retired baseline file
+`tox.ini`, anything under `tool.mypy` in `pyproject.toml`), the retired baseline file
 `tools/typing-baseline.txt` even when empty, and a flag in the set below that excludes a module or
 stops following its imports.
 
@@ -87,11 +87,11 @@ PIN = re.compile(r"mypy==(?P<version>[0-9][0-9A-Za-z.]*)")
 # configuration file off, and each is refused anyway: a section nobody reads is one flag away from
 # being read, and a reader of the tree takes it for what the gate does.
 CONFIG_FILES = frozenset({"mypy.ini", ".mypy.ini"})
-SECTION_FILES = {
-    "setup.cfg": re.compile(r"^\s*\[\s*mypy\b", re.MULTILINE),
-    "tox.ini": re.compile(r"^\s*\[\s*mypy\b", re.MULTILINE),
-    "pyproject.toml": re.compile(r"^\s*\[\[?\s*tool\.mypy\b", re.MULTILINE),
-}
+INI_SECTION = re.compile(r"^\s*\[\s*mypy\b", re.MULTILINE)
+SECTION_FILES = frozenset({"setup.cfg", "tox.ini", "pyproject.toml"})
+# A TOML table header, and a key line: the key's dotted path is read up to its `=`.
+TOML_HEADER = re.compile(r"^\s*\[\[?(?P<path>[^\]]*)\]\]?")
+TOML_KEY = re.compile(r"^\s*(?P<path>[A-Za-z0-9_\-.\"' ]+?)\s*=")
 # Flags that leave a module, or what it imports, unchecked.
 SKIPPING_FLAGS = ("--exclude", "--follow-imports", "--ignore-missing-imports")
 
@@ -177,9 +177,38 @@ def skip_carriers(root: str, files: list[str]) -> list[str]:
             except (OSError, UnicodeDecodeError) as error:
                 problems.append(f"{path}: could not be read for a mypy section ({error})")
                 continue
-            if SECTION_FILES[name].search(text):
+            found = toml_mypy(text) if name == "pyproject.toml" else bool(INI_SECTION.search(text))
+            if found:
                 problems.append(f"{path}: carries a mypy section; the flag set is this script's")
     return problems
+
+
+def toml_path(raw: str) -> str:
+    """A TOML dotted path with its spacing and quoting taken out: `tool . "mypy"` is `tool.mypy`."""
+    return ".".join(part.strip().strip("\"'") for part in raw.split("."))
+
+
+def toml_mypy(text: str) -> bool:
+    """Whether a TOML document states anything under `tool.mypy`, by header or by dotted key.
+
+    The document is read a line at a time, keeping the current table: a header naming
+    `tool.mypy…`, and a key whose path joined onto the current table reaches `tool.mypy`, are
+    each a mypy section, so `[tool]` with `mypy = …` and a root `tool.mypy.x = …` are found.
+    """
+    table = ""
+    for line in text.splitlines():
+        header = TOML_HEADER.match(line)
+        if header:
+            table = toml_path(header.group("path"))
+            full = table
+        else:
+            key = TOML_KEY.match(line)
+            if not key:
+                continue
+            full = ".".join(part for part in (table, toml_path(key.group("path"))) if part)
+        if full == "tool.mypy" or full.startswith("tool.mypy."):
+            return True
+    return False
 
 
 def flag_problems(flags: tuple[str, ...]) -> list[str]:
@@ -337,8 +366,16 @@ SKIP_CASES: tuple[tuple[str, str, str, bool], ...] = (
      "pyproject.toml",
      '[project]\nname = "x"\n\n[[tool.mypy.overrides]]\nmodule = "config"\n'
      "ignore_errors = true\n", True),
+    ("a pyproject.toml root dotted key under tool.mypy reddens",
+     "pyproject.toml", "tool.mypy.ignore_errors = true\n", True),
+    ("a pyproject.toml mypy key under [tool] reddens",
+     "pyproject.toml", "[tool]\nmypy = { ignore_errors = true }\n", True),
+    ("a pyproject.toml quoted, spaced dotted key under [tool] reddens",
+     "pyproject.toml", '[tool]\n"mypy" . overrides = [{ module = "config" }]\n', True),
     ("a pyproject.toml with no mypy table is green",
      "pyproject.toml", '[project]\nname = "x"\n\n[tool.ruff]\nline-length = 100\n', False),
+    ("a pyproject.toml naming mypy as a dependency is green",
+     "pyproject.toml", '[dependency-groups]\nmypy = ["mypy==2.4.1"]\n', False),
 )
 
 # (what is asserted, the flag set, red?)

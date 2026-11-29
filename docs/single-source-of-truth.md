@@ -3995,9 +3995,10 @@ tree around it:
   the checker off for a span of code, and is found by parsing the module rather than by matching
   its text, so a docstring naming one is not a finding.
 - **Nothing in the tree carries a skip.** A tracked `mypy.ini` or `.mypy.ini` anywhere, a
-  `[mypy…]` section of a `setup.cfg` or `tox.ini`, a `[tool.mypy…]` table of a `pyproject.toml`,
-  the retired `tools/typing-baseline.txt` (empty or not), and a flag in the script's own set that
-  excludes a module or stops following its imports each redden.
+  `[mypy…]` section of a `setup.cfg` or `tox.ini`, anything a `pyproject.toml` states under
+  `tool.mypy` — by a table header or by a dotted key under `[tool]` or at the root — the retired
+  `tools/typing-baseline.txt` (empty or not), and a flag in the script's own set that excludes a
+  module or stops following its imports each redden.
 
 The flag set is carried by the script and nowhere else. mypy runs with its configuration file
 switched off and is handed every tracked module, so none of the carriers above could exempt a
@@ -4011,9 +4012,10 @@ ones each script puts on `sys.path` for itself.
 It plants both sides in one checker run: a type error, an implicit `Any`, an explicit `Any`, a
 `cast`, a star import from `typing`, a `# type: ignore`, a `# mypy:` comment and a
 `no_type_check` must each redden, and a value narrowed where it is read must stay green. Each skip
-carrier has a red plant, the baseline both with an entry and empty; a `setup.cfg` and a
-`pyproject.toml` carrying no mypy section are green plants beside them, and so is the script's own
-flag set. The tree is held only after every plant answers as planted.
+carrier has a red plant, the baseline both with an entry and empty and `tool.mypy` in each TOML
+form; a `setup.cfg` and a `pyproject.toml` carrying no mypy section, and a `pyproject.toml` naming
+`mypy` as a dependency, are green plants beside them, and so is the script's own flag set. The
+tree is held only after every plant answers as planted.
 
 ### What this check deliberately does not hold
 
