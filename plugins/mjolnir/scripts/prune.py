@@ -46,12 +46,25 @@ import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
+from typing import (
+    IO,
+    TYPE_CHECKING,
+    Callable,
+    Mapping,
+    NoReturn,
+    Optional,
+    Protocol,
+    runtime_checkable,
+)
 
 _SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
 import claim  # noqa: E402
+
+if TYPE_CHECKING:
+    from config import Block, Config, Value
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -112,6 +125,20 @@ PROCEDURE_DELETES = "procedure"
 # ⛔ The value of `branch_model.prune_on_open` that makes the opening event's sweep list-only. The
 # reader holds the key to `remove` or this; the default is removal.
 OPEN_LISTS = "list"
+
+# The injected readings the sweep is handed, each defaulting to the thing it stands in for.
+Read = Callable[[str], Optional[claim.Status]]
+Occupants = Callable[[str], Optional["list[tuple[int, str]]"]]
+Standing = Callable[[str], bool]
+Remove = Callable[[str, str], "tuple[str, Optional[str]]"]
+Ahead = Callable[[str], "tuple[str, str]"]
+Seconds = Callable[[], float]
+Confirm = Callable[[Optional[str], Optional[str], str], "tuple[Optional[str], str]"]
+HostRun = Callable[["list[str]", str], "tuple[int, str]"]
+MainCheckout = Callable[[str], str]
+Stopper = Callable[
+    [str, str, Optional[str], str, str, Optional[Path], Seconds], "list[str]"
+]
 
 
 @dataclass
@@ -195,7 +222,7 @@ class Report:
         return [v for v in self.verdicts if not v.removed and not v.listed]
 
     def lines(self) -> list[str]:
-        out = []
+        out: list[str] = []
         for verdict in self.removed:
             out.append(f"removed {verdict.path} — {verdict.reason}")
         for verdict in self.listed:
@@ -549,7 +576,7 @@ def unpushed(tree: str, ref_sha: str | None) -> tuple[list[str], list[str]]:
 # --------------------------------------------------------------------------------------------
 
 
-def _landed(root: str | Path, remote: str, tree_dir: str | Path | None = None):
+def _landed(root: str | Path, remote: str, tree_dir: str | Path | None = None) -> Read:
     """The default reading: the claim's own, asked per branch.
 
     ⚠️ **The tree directory goes with it**, so the reading this sweep reports is the same one every
@@ -558,7 +585,7 @@ def _landed(root: str | Path, remote: str, tree_dir: str | Path | None = None):
     one arm down, which reads the machine rather than the repository.
     """
 
-    def read(branch: str):
+    def read(branch: str) -> claim.Status:
         return claim.status(root, branch, remote, tree_dir=tree_dir)
 
     return read
@@ -578,11 +605,11 @@ def sweep(
     remote: str = "origin",
     budget: float = BUDGET_SECONDS,
     reserve: float = RESERVE_SECONDS,
-    clock=time.monotonic,
-    read=None,
-    occupants=None,
-    remove=None,
-    standing=None,
+    clock: Seconds = time.monotonic,
+    read: Read | None = None,
+    occupants: Occupants | None = None,
+    remove: Remove | None = None,
+    standing: Standing | None = None,
     only: str | None = None,
     listing: bool = False,
 ) -> Report:
@@ -732,7 +759,7 @@ def _gone_trees(
     tree_dir: str | Path | None,
     listing: str,
     stop: str | None,
-    left,
+    left: Seconds,
     *,
     list_only: bool = False,
 ) -> None:
@@ -832,12 +859,12 @@ def _decide(
     tree: Registered,
     *,
     regenerable: list[str],
-    read,
-    occupants,
-    standing,
-    remove,
+    read: Read,
+    occupants: Occupants,
+    standing: Standing,
+    remove: Remove,
     listing: bool = False,
-    ahead=None,
+    ahead: Ahead | None = None,
 ) -> Verdict:
     """One tree, in the order § 10 states -- and the order is part of the rule.
 
@@ -845,8 +872,22 @@ def _decide(
     answered before anything else is asked about it: a tree this process is standing in is a
     **stop** rather than a skip, and nothing a sweep could learn about it changes that.
     """
-    def kept(reason: str, **rest) -> Verdict:
-        return Verdict(tree.path, tree.branch, False, reason, **rest)
+    def kept(
+        reason: str,
+        *,
+        paths: list[str] | None = None,
+        unestablished: list[str] | None = None,
+        attention: bool = False,
+    ) -> Verdict:
+        return Verdict(
+            tree.path,
+            tree.branch,
+            False,
+            reason,
+            paths=paths if paths is not None else [],
+            unestablished=unestablished if unestablished is not None else [],
+            attention=attention,
+        )
 
     if tree.outside:
         return kept(
@@ -979,7 +1020,9 @@ def _decide(
     return Verdict(tree.path, tree.branch, True, done)
 
 
-def _ahead(root: str | Path, teardown: str | None, resource_up: str | None, left):
+def _ahead(
+    root: str | Path, teardown: str | None, resource_up: str | None, left: Seconds
+) -> Ahead:
     """What the release asks before it removes, taken without removing: `(kept for, proviso)`.
 
     ⛔ **The release runs the teardown and then reads `resource_up`**, and a list-only run may run
@@ -1016,10 +1059,10 @@ def _remover(
     root: str | Path,
     remote: str,
     delete_branch: str,
-    left=None,
+    left: Seconds | None = None,
     teardown: str | None = None,
     resource_up: str | None = None,
-):
+) -> Remove:
     """The removal, with `delete_branch` deciding whether the published ref is reached.
 
     ⛔ **Under `host` and under `never` the ref is not this carrier's**, and the two differ in why
@@ -1064,7 +1107,73 @@ def _remover(
 # --------------------------------------------------------------------------------------------
 
 
-def shared_reader():
+class Reader(Protocol):
+    """What this carrier reads off the configuration reader beside it."""
+
+    @property
+    def REFUSAL_PREFACE(self) -> str: ...  # noqa: N802 -- the reader's own constant
+
+    @property
+    def STOP_LIMIT(self) -> int: ...  # noqa: N802 -- the reader's own constant
+
+    def read_or_why(self, skills_root: str = ...) -> tuple[Config | None, str]: ...
+
+    def hook_root(self, cwd: str | None, project_dir: str | None = ...) -> str: ...
+
+    def why_refused(self, skills_root: str = ...) -> str: ...
+
+    def load(self, skills_root: str = ..., *, check_paths: bool = ...) -> Config: ...
+
+
+class RootView(Protocol):
+    """One code root's configuration, as the merge event reads it."""
+
+    @property
+    def code_root(self) -> str: ...
+
+    def get(self, path: str, default: Value = None) -> Value: ...
+
+
+@runtime_checkable
+class Rooted(Protocol):
+    """A configuration carrying a view per code root."""
+
+    @property
+    def views(self) -> Mapping[str, RootView]: ...
+
+
+class Sweeper(Protocol):
+    """`sweep`, as the two events call it."""
+
+    def __call__(
+        self,
+        root: str | Path,
+        regenerable: list[str],
+        delete_branch: str,
+        *,
+        tree_dir: str | Path | None = ...,
+        teardown: str | None = ...,
+        resource_up: str | None = ...,
+        resources_running: str | None = ...,
+        resource_stop: str | None = ...,
+        here: str | None = ...,
+        budget: float = ...,
+        only: str | None = ...,
+        listing: bool = ...,
+    ) -> Report: ...
+
+
+def _stated(value: Value) -> str | None:
+    """A configured text value, or None where the key is unwritten."""
+    return value if isinstance(value, str) else None
+
+
+def _texts(value: Value) -> list[str]:
+    """A configured list of texts, or none where the key is unwritten."""
+    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
+
+def shared_reader() -> Reader | None:
     """The configuration reader beside this script, or None where it is gone.
 
     ⛔ Read through it and never parsed here: a second reader is a second set of defaults, and two
@@ -1077,7 +1186,7 @@ def shared_reader():
         return None
 
 
-def answer(payload: dict, *, run=None) -> dict:
+def answer(payload: Block, *, run: Sweeper | None = None) -> dict[str, str]:
     """The `SessionStart` answer for one payload.
 
     ⛔ **Silence in a project that states no configuration**, per § 7: this hook is addressed by its
@@ -1126,21 +1235,21 @@ def answer(payload: dict, *, run=None) -> dict:
         return {}
     if loaded.get("branch_model.kind") != "worktree":
         return {}
-    run = run if run is not None else sweep
-    stated = loaded.get("branch_model.tree_dir")
+    running: Sweeper = run if run is not None else sweep
+    stated = _stated(loaded.get("branch_model.tree_dir"))
     try:
-        report = run(
+        report = running(
             loaded.code_root,
-            list(loaded.get("branch_model.regenerable") or []),
+            _texts(loaded.get("branch_model.regenerable")),
             str(loaded.get("host.landing.delete_branch") or ""),
             # ⛔ The configured value as stated, resolved against the **main checkout** inside
             # the sweep — never joined to the code root here, which is the tree this session
             # happens to be standing in.
             tree_dir=stated,
-            teardown=loaded.get("branch_model.teardown"),
-            resource_up=loaded.get("branch_model.resource_up"),
-            resources_running=loaded.get("branch_model.resources_running"),
-            resource_stop=loaded.get("branch_model.resource_stop"),
+            teardown=_stated(loaded.get("branch_model.teardown")),
+            resource_up=_stated(loaded.get("branch_model.resource_up")),
+            resources_running=_stated(loaded.get("branch_model.resources_running")),
+            resource_stop=_stated(loaded.get("branch_model.resource_stop")),
             # ⛔ **The session's directory and not this process's.** The one stop between a live
             # session and the removal of its own tree is *standing in it*, and a hook runs in a
             # process of its own; every other hook in this plugin reads the session's directory
@@ -1160,12 +1269,19 @@ def answer(payload: dict, *, run=None) -> dict:
     return {"systemMessage": said} if said else {}
 
 
-def hook(stream, out=None, answering=None) -> int:
+def hook(
+    stream: IO[str],
+    out: IO[str] | None = None,
+    answering: Callable[[Block], dict[str, str]] | None = None,
+) -> int:
     """Answer one payload. ⛔ Interrupts nothing, whatever happens here."""
     out = out if out is not None else sys.stdout
     answering = answering if answering is not None else answer
     try:
-        payload = json.load(stream)
+        from config import as_value  # noqa: PLC0415 -- the path is set at import time above
+
+        parsed: object = json.load(stream)
+        payload = as_value(parsed)
         answered = answering(payload if isinstance(payload, dict) else {})
     except Exception:  # noqa: BLE001 -- a session must not be interrupted by this
         return 0
@@ -1180,7 +1296,7 @@ def hook(stream, out=None, answering=None) -> int:
 
 
 def confirmed_merge(
-    slug: str | None, number: str | None, cwd: str, *, run=None
+    slug: str | None, number: str | None, cwd: str, *, run: HostRun | None = None
 ) -> tuple[str | None, str]:
     """`(the branch the host reports merged, "")`, or `(None, why nothing is examined)`.
 
@@ -1206,12 +1322,15 @@ def confirmed_merge(
         return None, f"the host's record of {named} could not be read ({type(error).__name__})"
     if code != 0:
         return None, f"the host's record of {named} could not be read"
+    from config import as_block, as_value  # noqa: PLC0415 -- the path is set at import time
+
     try:
-        record = json.loads(out or "{}")
+        parsed: object = json.loads(out or "{}")
     except json.JSONDecodeError:
         return None, f"the host's record of {named} did not parse"
-    state = str((record or {}).get("state") or "")
-    branch = str((record or {}).get("headRefName") or "")
+    record = as_block(as_value(parsed))
+    state = str(record.get("state") or "")
+    branch = str(record.get("headRefName") or "")
     if state != "MERGED":
         return None, f"the host reports {named} as {state or 'nothing'}, not merged"
     if not branch:
@@ -1226,7 +1345,7 @@ def stop_held(
     resource_up: str,
     resource_stop: str,
     store: Path | None,
-    left,
+    left: Seconds,
     *,
     now: float | None = None,
 ) -> list[str]:
@@ -1302,7 +1421,7 @@ def stop_held(
     return said + [f"{places}; the tree is kept"]
 
 
-def enforce_release_tree(store: Path | None, tree: str, now: float | None) -> list[dict]:
+def enforce_release_tree(store: Path | None, tree: str, now: float | None) -> list[Block]:
     """The lease store's own release for one tree, or nothing where no store is stated."""
     if store is None:
         return []
@@ -1310,7 +1429,9 @@ def enforce_release_tree(store: Path | None, tree: str, now: float | None) -> li
     return enforce.release_tree(store, tree, time.time() if now is None else now)
 
 
-def root_view(loaded, cwd: str, *, main=None):
+def root_view(
+    loaded: RootView, cwd: str, *, main: MainCheckout | None = None
+) -> tuple[RootView | None, str]:
     """`(the configuration of the code root this call ran in, "")`, or `(None, why)`.
 
     ⛔ **Read per root, never at project level, where the project carries several.** § 1 has the
@@ -1318,7 +1439,7 @@ def root_view(loaded, cwd: str, *, main=None):
     of `branch_model` there raises -- and a hook that swallows the raise says nothing on a merge
     the project asked to be told about. The root is the one whose main checkout is the session's.
     """
-    views = list((getattr(loaded, "views", None) or {}).values())
+    views = list(loaded.views.values()) if isinstance(loaded, Rooted) else []
     if len(views) <= 1:
         return loaded, ""
     main = main if main is not None else claim.main_checkout
@@ -1335,7 +1456,14 @@ def root_view(loaded, cwd: str, *, main=None):
     return None, f"`{cwd}` is in no code root this project states"
 
 
-def merged_answer(payload: dict, *, run=None, confirm=None, main=None, stopper=None) -> dict:
+def merged_answer(
+    payload: Block,
+    *,
+    run: Sweeper | None = None,
+    confirm: Confirm | None = None,
+    main: MainCheckout | None = None,
+    stopper: Stopper | None = None,
+) -> dict[str, str]:
     """The answer to one finished call: silence unless it merged and the project turned this on.
 
     ⛔ **Which call is a merge is the merge guard's grammar, imported and not restated.** A second
@@ -1346,7 +1474,8 @@ def merged_answer(payload: dict, *, run=None, confirm=None, main=None, stopper=N
     """
     if payload.get("tool_name") != "Bash":
         return {}
-    command = str((payload.get("tool_input") or {}).get("command") or "")
+    tool_input = payload.get("tool_input")
+    command = str((tool_input.get("command") if isinstance(tool_input, dict) else None) or "")
     if not command.strip():
         return {}
     try:
@@ -1377,7 +1506,7 @@ def merged_answer(payload: dict, *, run=None, confirm=None, main=None, stopper=N
         # silence it has today, wherever its merge ran.
         wanted = any(
             v.get(key) is True
-            for v in (getattr(loaded, "views", None) or {}).values()
+            for v in loaded.views.values()
             for key in ("branch_model.prune_on_merge", "branch_model.stop_on_merge")
         )
         return {"systemMessage": f"Merged tree: no tree was examined — {unplaced}. ({ANCHOR})"} \
@@ -1388,8 +1517,7 @@ def merged_answer(payload: dict, *, run=None, confirm=None, main=None, stopper=N
     stopping = view.get("branch_model.stop_on_merge") is True
     if not (pruning or stopping):
         return {}
-    skills_root = getattr(loaded, "skills_root", None)
-    loaded = view
+    skills_root = loaded.skills_root
     # ⚠️ A merge naming no repository is asked about from the session's directory, where the
     # client resolves the repository itself -- no project-level `host.repo` is read for it.
     slug, number, _named = target
@@ -1408,11 +1536,11 @@ def merged_answer(payload: dict, *, run=None, confirm=None, main=None, stopper=N
     if stopping:
         try:
             stopped = (stopper if stopper is not None else stop_held)(
-                loaded.code_root,
+                view.code_root,
                 branch,
-                loaded.get("branch_model.tree_dir"),
-                str(loaded.get("branch_model.resource_up")),
-                str(loaded.get("branch_model.resource_stop")),
+                _stated(view.get("branch_model.tree_dir")),
+                str(view.get("branch_model.resource_up")),
+                str(view.get("branch_model.resource_stop")),
                 _store(skills_root),
                 left,
             )
@@ -1423,13 +1551,14 @@ def merged_answer(payload: dict, *, run=None, confirm=None, main=None, stopper=N
     if not pruning:
         return {"systemMessage": told} if told else {}
     try:
-        report = (run if run is not None else sweep)(
-            loaded.code_root,
-            list(loaded.get("branch_model.regenerable") or []),
-            str(loaded.get("host.landing.delete_branch") or ""),
-            tree_dir=loaded.get("branch_model.tree_dir"),
-            teardown=loaded.get("branch_model.teardown"),
-            resource_up=loaded.get("branch_model.resource_up"),
+        running: Sweeper = run if run is not None else sweep
+        report = running(
+            view.code_root,
+            _texts(view.get("branch_model.regenerable")),
+            str(view.get("host.landing.delete_branch") or ""),
+            tree_dir=_stated(view.get("branch_model.tree_dir")),
+            teardown=_stated(view.get("branch_model.teardown")),
+            resource_up=_stated(view.get("branch_model.resource_up")),
             here=cwd,
             # Exactly the remainder the stop left, and the whole share where nothing stopped.
             budget=max(left(), 0) if stopping else total,
@@ -1447,7 +1576,7 @@ def merged_answer(payload: dict, *, run=None, confirm=None, main=None, stopper=N
     return {"systemMessage": joined} if joined else {}
 
 
-def _store(skills_root) -> Path | None:
+def _store(skills_root: str | None) -> Path | None:
     """The lease store for this project, or None where it cannot be named."""
     if not skills_root:
         return None
@@ -1492,12 +1621,15 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
     one, which is the failure the budget exists to convert into a sentence. ⚠️ The merge arm's
     budget is the same total, its host confirmation being taken off the sweep's share.
     """
+    from config import as_block, as_blocks, as_list, as_value  # noqa: PLC0415 -- set above
+
     try:
-        carrier = json.loads(text)
+        parsed: object = json.loads(text)
     except json.JSONDecodeError as error:
         return [f"{CARRIER.name} is not readable as JSON ({error}), so nothing calls this."]
+    carrier = as_block(as_value(parsed))
     mine = Path(__file__).name
-    problems = []
+    problems: list[str] = []
     for event, arm, missing in (
         (CARRIER_EVENT, "hook",
          "so every tree a merge outside this session left behind is reaped by nothing"),
@@ -1505,10 +1637,10 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
          "so a project that turned `prune_on_merge` or `stop_on_merge` on has it performed by "
          "nothing"),
     ):
-        timeouts = []
-        for group in (carrier.get("hooks") or {}).get(event) or []:
-            for item in group.get("hooks") or []:
-                args = [str(a) for a in (item.get("args") or [])]
+        timeouts: list[Value] = []
+        for group in as_blocks(as_block(carrier.get("hooks")).get(event)):
+            for item in as_blocks(group.get("hooks")):
+                args = [str(a) for a in as_list(item.get("args"))]
                 named = " ".join([str(item.get("command") or "")] + args)
                 if mine not in named or arm not in args:
                     continue
@@ -1581,7 +1713,7 @@ def _trees(tmp: str) -> str:
     return str(where)
 
 
-def _landed_status(tree: str, landed: bool = True, live: bool = False, **rest) -> claim.Status:
+def _landed_status(tree: str, landed: bool = True, live: bool = False) -> claim.Status:
     """A reading stubbed at the tree's **own** commit.
 
     ⛔ **The sha is the tree's HEAD and never a placeholder.** A stub carrying a sha the repository
@@ -1594,7 +1726,7 @@ def _landed_status(tree: str, landed: bool = True, live: bool = False, **rest) -
         True,
         head,
         claim.Holder(),
-        claim.Liveness(live, "fixture", landed=landed, **rest),
+        claim.Liveness(live, "fixture", landed=landed),
         False,
     )
 
@@ -1627,16 +1759,67 @@ def _landed_world(tmp: str) -> tuple[str, str, str]:
     return work, branch, tree
 
 
-def _never_removes():
+class _NeverRemoves:
     """A remover that records rather than removes, for the arms about ordering."""
-    seen: list[str] = []
 
-    def run(branch: str, tree: str) -> tuple[str, str | None]:
-        seen.append(tree)
+    def __init__(self) -> None:
+        self.seen: list[str] = []
+
+    def __call__(self, branch: str, tree: str) -> tuple[str, str | None]:
+        self.seen.append(tree)
         return f"released `{branch}`", None
 
-    run.seen = seen  # type: ignore[attr-defined]
-    return run
+
+def _never_removes() -> _NeverRemoves:
+    """A remover that records rather than removes, for the arms about ordering."""
+    return _NeverRemoves()
+
+
+class _Handed:
+    """A sweep that records what it was handed, and answers with one report."""
+
+    def __init__(self, report: Report | None = None) -> None:
+        self.report = report if report is not None else Report()
+        self.args: tuple[object, ...] = ()
+        self.kwargs: dict[str, object] = {}
+        self.calls: list[dict[str, object]] = []
+
+    def clear(self) -> None:
+        self.args, self.kwargs = (), {}
+
+    def __call__(self, *args: object, **kwargs: object) -> Report:
+        self.args, self.kwargs = args, kwargs
+        self.calls.append(kwargs)
+        return self.report
+
+
+class _Host:
+    """The code host's client, answering one record and keeping what it was asked."""
+
+    def __init__(self, state: str, branch: str, code: int) -> None:
+        self.state, self.branch, self.code = state, branch, code
+        self.asked: list[list[str]] = []
+
+    def __call__(self, args: list[str], _cwd: str) -> tuple[int, str]:
+        self.asked.append(args)
+        record: dict[str, str] = {"state": self.state, "headRefName": self.branch}
+        return self.code, json.dumps(record)
+
+
+def _no_sweep(*_args: object, **_kwargs: object) -> Report:
+    return Report()
+
+
+def _confirm_open(*_args: object) -> tuple[str | None, str]:
+    return None, "the host reports o/r#9 as OPEN"
+
+
+def _confirm_landed(*_args: object) -> tuple[str | None, str]:
+    return "feature/9-x", ""
+
+
+def _number(value: object) -> float:
+    return value if isinstance(value, (int, float)) else 0.0
 
 
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
@@ -1682,7 +1865,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         def published() -> str:
             return claim.git(work, "ls-remote", "origin", f"refs/heads/{branch}").stdout.strip()
 
-        def verdicts(report: Report) -> dict:
+        def verdicts(report: Report) -> dict[str, str]:
             return {
                 os.path.realpath(v.path): ("goes" if v.removed or v.listed else v.reason)
                 for v in report.verdicts
@@ -1701,7 +1884,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             "⛔ and removes no tree, no local branch and no published ref",
             Path(tree).exists()
             and claim._local_branch(work, branch)  # noqa: SLF001 -- the sibling's own reading
-            and before and published() == before,
+            and bool(before) and published() == before,
             listed.report(),
         )
         suite.ok(
@@ -1727,9 +1910,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         work, branch, tree = _landed_world(tmp)
         ran = Path(tmp) / "ran"
 
-        def asked(command: str, **rest) -> Report:
+        def asked(
+            command: str, *, listing: bool = False, clock: Seconds = time.monotonic
+        ) -> Report:
             return sweep(work, [], "procedure", tree_dir=_trees(tmp), resource_up=command,
-                         occupants=lambda _p: [], **rest)
+                         occupants=lambda _p: [], listing=listing, clock=clock)
 
         report = asked("echo stack-a")
         suite.ok(
@@ -1789,9 +1974,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         def running(*lines: str) -> None:
             state.write_text("".join(f"{line}\n" for line in lines))
 
-        def swept(**rest) -> Report:
+        def swept(
+            *,
+            resources_running: str | None = None,
+            resource_stop: str | None = None,
+            listing: bool = False,
+            clock: Seconds = time.monotonic,
+        ) -> Report:
             return sweep(work, [], "procedure", tree_dir=_trees(tmp),
-                         occupants=lambda _p: [], **rest)
+                         occupants=lambda _p: [], resources_running=resources_running,
+                         resource_stop=resource_stop, listing=listing, clock=clock)
 
         running(f"{gone}\tstack-gone", f"{os.path.realpath(live)}\tstack-live",
                 f"{os.path.realpath(work)}\tstack-main")
@@ -1882,8 +2074,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         )
         other = Path(tmp) / "another-clone"
         other.mkdir()
-        outside = os.path.realpath(tmp) + "/elsewhere/9-gone"
-        running(f"{os.path.realpath(other)}\tsomebody-elses-stack", f"{outside}\tstack-outside")
+        outside_path = os.path.realpath(tmp) + "/elsewhere/9-gone"
+        running(f"{os.path.realpath(other)}\tsomebody-elses-stack",
+                f"{outside_path}\tstack-outside")
         log.unlink()
         report = swept(resources_running=listing, resource_stop=stop)
         suite.ok(
@@ -1910,10 +2103,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         work, _branch, tree = _landed_world(tmp)
         real_checkout = claim.main_checkout
 
-        def unreadable(_root):
+        def unreadable_checkout(root: str | Path) -> str:
             raise claim.ClaimError("the main checkout could not be read")
 
-        claim.main_checkout = unreadable
+        claim.main_checkout = unreadable_checkout
         try:
             report = sweep(work, [], "procedure", tree_dir=_trees(tmp),
                            occupants=lambda _p: [], remove=_never_removes(),
@@ -1942,9 +2135,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         work, branch, tree = _landed_world(tmp)
         ran = Path(tmp) / "ran"
 
-        def torn(command: str, **rest) -> Report:
+        def torn(command: str, *, clock: Seconds = time.monotonic) -> Report:
             return sweep(work, [], "procedure", tree_dir=_trees(tmp), teardown=command,
-                         occupants=lambda _p: [], **rest)
+                         occupants=lambda _p: [], clock=clock)
 
         report = torn("echo the reason; exit 3")
         suite.ok(
@@ -2041,7 +2234,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # ⛔ The committed `.gitignore` moves the branch off the integration tip, so the landed
         # reading is taken again rather than assumed: this fixture is about the oracle and must
         # not pass because the branch stopped reading as landed.
-        read = lambda _b: _landed_status(tree)  # noqa: E731
+        read: Read = lambda _b: _landed_status(tree)  # noqa: E731
         report = sweep(work, [], "never", tree_dir=_trees(tmp), read=read, occupants=lambda _p: [])
         suite.ok(
             "a tree holding an ignored file no rebuild writes again is kept",
@@ -2056,11 +2249,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # The planted exemption: with the same path declared regenerable the tree goes. This is
         # what makes the assertion above an assertion about the oracle rather than about `kept`
         # being the default.
-        gone = sweep(work, ["secret.env"], "never", tree_dir=_trees(tmp), read=read, occupants=lambda _p: [])
+        gone_report = sweep(work, ["secret.env"], "never", tree_dir=_trees(tmp), read=read,
+                            occupants=lambda _p: [])
         suite.ok(
             "⛔ and with that path declared regenerable the same tree is removed",
-            not Path(tree).exists() and len(gone.removed) == 1,
-            gone.report(),
+            not Path(tree).exists() and len(gone_report.removed) == 1,
+            gone_report.report(),
         )
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -2203,11 +2397,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # ⛔ The other end of the same proof, which is what makes it end to end rather than an
         # assertion about one call: the later session is this process once it has left, running
         # the identical sweep with nothing injected into the reading, and the tree goes.
-        gone = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [])
+        gone_report = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [])
         suite.ok(
             "⛔ and a later session, standing outside it, removes the tree the pinned one left",
-            not Path(tree).exists() and len(gone.removed) == 1,
-            gone.report(),
+            not Path(tree).exists() and len(gone_report.removed) == 1,
+            gone_report.report(),
         )
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -2251,7 +2445,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             )
             suite.ok(
                 "⛔ a relative tree directory resolves against the main checkout, not the caller",
-                os.path.realpath(resolved) == os.path.realpath(_trees(tmp)),
+                os.path.realpath(str(resolved)) == os.path.realpath(_trees(tmp)),
                 f"{resolved} vs {_trees(tmp)}",
             )
             found = registered(work, "../../trees")
@@ -2331,16 +2525,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # holding one is kept and the path reported, rather than removed with it inside. Measured
         # here rather than asserted of the oracle -- the helper's directory is untracked content
         # no rebuild writes again, which is the oracle's own reading and not a second rule.
-        held = sweep(work, [], "never", tree_dir=str(inside), occupants=lambda _p: [])
+        held_report = sweep(work, [], "never", tree_dir=str(inside), occupants=lambda _p: [])
         suite.ok(
             "⛔ so the work tree is kept rather than removed with a helper's tree inside it",
-            Path(tree).exists() and not held.removed and helper.exists(),
-            held.report(),
+            Path(tree).exists() and not held_report.removed and helper.exists(),
+            held_report.report(),
         )
         suite.ok(
             "and the report names the path a reader would want to rescue",
-            ".claude/worktrees/helper" in held.report(),
-            held.report(),
+            ".claude/worktrees/helper" in held_report.report(),
+            held_report.report(),
         )
         # And the fallback, which is what the sweep had before the directory was passed in: with
         # no directory stated the same tree reads as a helper's and is kept. Stated as the weaker
@@ -2392,7 +2586,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     with tempfile.TemporaryDirectory() as tmp:
         _origin, work = _world(tmp)
         claim.take(work, "feature/5-quiet", str(Path(_trees(tmp)) / "5-quiet"))
-        live = claim.Status(
+        live_status = claim.Status(
             True,
             "0" * 40,
             claim.Holder(),
@@ -2400,7 +2594,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             False,
         )
         ordinary = sweep(
-            work, [], "never", tree_dir=_trees(tmp), read=lambda _b: live, occupants=lambda _p: []
+            work, [], "never", tree_dir=_trees(tmp), read=lambda _b: live_status,
+            occupants=lambda _p: []
         )
         suite.ok(
             "⚠️ while a tree whose branch is live says nothing at all, that being every tree "
@@ -2476,20 +2671,22 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         _origin, work = _world(tmp)
         tree = str(Path(_trees(tmp)) / "4-kept")
         claim.take(work, "feature/4-kept", tree)
-        asked: list[str] = []
+        reads_asked: list[str] = []
 
-        def read(branch: str):
-            asked.append(branch)
+        def read_counted(branch: str) -> claim.Status:
+            reads_asked.append(branch)
             return claim.Status(
                 True, "0" * 40, claim.Holder(), claim.Liveness(True, "a helper holds it"), False
             )
 
-        first = sweep(work, [], "never", tree_dir=_trees(tmp), read=read, occupants=lambda _p: [])
-        second = sweep(work, [], "never", tree_dir=_trees(tmp), read=read, occupants=lambda _p: [])
+        first = sweep(work, [], "never", tree_dir=_trees(tmp), read=read_counted,
+                      occupants=lambda _p: [])
+        second = sweep(work, [], "never", tree_dir=_trees(tmp), read=read_counted,
+                       occupants=lambda _p: [])
         suite.ok(
             "⛔ the second sweep reads the same tree again rather than recalling a verdict",
-            len(asked) == 2,
-            f"the reading was taken {len(asked)} time(s)",
+            len(reads_asked) == 2,
+            f"the reading was taken {len(reads_asked)} time(s)",
         )
         suite.ok(
             "and reaches the same answer, there being no store for either run to disagree with",
@@ -2506,11 +2703,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     with tempfile.TemporaryDirectory() as tmp:
         bare = Path(tmp) / "states-nothing"
         bare.mkdir()
-        ran: list[str] = []
-        said = answer({"cwd": str(bare)}, run=lambda *a, **k: ran.append("ran") or Report())
+        swept_runs: list[str] = []
+
+        def record_ran(*_a: object, **_k: object) -> Report:
+            swept_runs.append("ran")
+            return Report()
+
+        said = answer({"cwd": str(bare)}, run=record_ran)
         suite.ok(
             "⛔ a project that states no configuration is answered with silence and not a report",
-            said == {} and not ran,
+            said == {} and not swept_runs,
             str(said),
         )
 
@@ -2521,11 +2723,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             Path(__file__).resolve().parent.parent / "config" / "examples" / "none.yaml",
             where / ".claude" / "mjolnir.yaml",
         )
-        ran = []
-        said = answer({"cwd": str(where)}, run=lambda *a, **k: ran.append("ran") or Report())
+        swept_runs = []
+        said = answer({"cwd": str(where)}, run=record_ran)
         suite.ok(
             "⛔ and a project that cuts no tree is answered with silence, its key being null",
-            said == {} and not ran,
+            said == {} and not swept_runs,
             str(said),
         )
 
@@ -2536,6 +2738,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     # the exception absent too.
     shipped = Path(__file__).resolve().parent.parent / "config" / "examples"
     reader = shared_reader()
+    assert reader is not None, "the configuration reader beside this script is not reachable"
 
     with tempfile.TemporaryDirectory() as tmp:
         where = Path(tmp) / "one-key-short"
@@ -2543,7 +2746,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # A configuration one **required** key short, which is the state § 1 says a change making
         # a key required creates on purpose: the stop names the key and the repair is one line.
         whole = (shipped / "github-issues.yaml").read_text(encoding="utf-8")
-        kept, dropping = [], False
+        kept: list[str] = []
+        dropping = False
         for line in whole.splitlines(keepends=True):
             if line.startswith("deploy:"):
                 dropping = True
@@ -2614,18 +2818,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         where = Path(tmp) / "configured"
         (where / ".claude").mkdir(parents=True)
         shutil.copy(shipped / "github-issues.yaml", where / ".claude" / "mjolnir.yaml")
-        quiet = answer({"cwd": str(where)}, run=lambda *a, **k: Report())
+        quiet = answer({"cwd": str(where)}, run=_no_sweep)
         suite.ok(
             "⚠️ a sweep with nothing to say says nothing, this event firing on every session",
             quiet == {},
             str(quiet),
         )
-        loud = answer(
-            {"cwd": str(where)},
-            run=lambda *a, **k: Report(
+        def loud_sweep(*_a: object, **_k: object) -> Report:
+            return Report(
                 verdicts=[Verdict("/a/tree", "feature/9-x", True, "its branch landed")]
-            ),
-        )
+            )
+
+        loud = answer({"cwd": str(where)}, run=loud_sweep)
         suite.ok(
             "⛔ and a sweep that removed a tree says so, to the person rather than into context",
             "systemMessage" in loud and "additionalContext" not in json.dumps(loud),
@@ -2691,11 +2895,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             carried == [] and unread == [],
             f"{carried} {unread}",
         )
-        gone = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [])
+        gone_report = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [])
         suite.ok(
             "so the tree is removed, which is what makes the arm above an assertion",
-            not Path(tree).exists() and len(gone.removed) == 1,
-            gone.report(),
+            not Path(tree).exists() and len(gone_report.removed) == 1,
+            gone_report.report(),
         )
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -2840,11 +3044,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         work, _branch, tree = _landed_world(tmp)
         spaced = str(Path(_trees(tmp)) / "8 a tree with spaces")
         claim.take(work, "feature/8-spaces", spaced)
-        found = {os.path.realpath(t.path) for t in registered(work, _trees(tmp))}
+        found_paths = {os.path.realpath(t.path) for t in registered(work, _trees(tmp))}
         suite.ok(
             "a tree whose path carries spaces is one entry, not several",
-            os.path.realpath(spaced) in found,
-            str(sorted(found)),
+            os.path.realpath(spaced) in found_paths,
+            str(sorted(found_paths)),
         )
         shutil.rmtree(spaced)
         stale = [t for t in registered(work, _trees(tmp)) if t.prunable]
@@ -2866,12 +3070,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
     with tempfile.TemporaryDirectory() as tmp:
         work, branch, tree = _landed_world(tmp)
-        second = str(Path(_trees(tmp)) / "9-second")
-        claim.take(work, "feature/9-second", second)
-        asked: list[str] = []
+        second_tree = str(Path(_trees(tmp)) / "9-second")
+        claim.take(work, "feature/9-second", second_tree)
+        reads_asked = []
 
-        def flaky(named: str):
-            asked.append(named)
+        def flaky(named: str) -> claim.Status:
+            reads_asked.append(named)
             if named == "feature/9-second":
                 raise claim.ClaimError("could not read `origin`: the network is gone")
             return _landed_status(tree)
@@ -2879,7 +3083,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         report = sweep(work, [], "never", tree_dir=_trees(tmp), read=flaky, occupants=lambda _p: [])
         suite.ok(
             "⛔ a reading that raises for one tree leaves the other tree's verdict standing",
-            len(report.verdicts) == 2 and len(asked) == 2,
+            len(report.verdicts) == 2 and len(reads_asked) == 2,
             report.report(),
         )
         suite.ok(
@@ -2944,22 +3148,19 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # A repository, because the arm below runs the real sweep and a directory that is not one
         # answers *which trees this repository has* rather than answering about trees.
         claim.git(".", "init", "--quiet", str(where), check=False)
-        handed: dict = {}
-
-        def record(*args, **kwargs):
-            handed["args"], handed["kwargs"] = args, kwargs
-            return Report()
+        handed = _Handed()
+        record = handed
 
         answer({"cwd": str(where)}, run=record)
         suite.ok(
             "⛔ the configured regenerable list reaches the sweep, rather than a default",
-            handed["args"][1] == [],
-            str(handed.get("args")),
+            handed.args[1] == [],
+            str(handed.args),
         )
         suite.ok(
             "⛔ and so does `delete_branch`, which decides whether a published ref is deleted",
-            handed["args"][2] == "host",
-            str(handed.get("args")),
+            handed.args[2] == "host",
+            str(handed.args),
         )
         # ⛔ **Against what the reader answers and never against a literal.** The fixture copies a
         # shipped example, so a literal here is a second copy of that example's value -- which
@@ -2968,20 +3169,21 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # what the carrier *handed over*, and a default or a path joined here would differ from
         # the stated value however that value is spelled.
         reader = shared_reader()
-        stated = reader.load(str(where), check_paths=False).get("branch_model.tree_dir")
+        assert reader is not None, "the configuration reader beside this script is not reachable"
+        stated_dir = reader.load(str(where), check_paths=False).get("branch_model.tree_dir")
         suite.ok(
             "⛔ and the tree directory as the project states it, for the sweep to anchor on the "
             "main checkout rather than on whichever tree this session is standing in",
-            handed["kwargs"]["tree_dir"] == stated and bool(stated),
-            f"{handed.get('kwargs')} vs {stated}",
+            handed.kwargs["tree_dir"] == stated_dir and bool(stated_dir),
+            f"{handed.kwargs} vs {stated_dir}",
         )
         suite.ok(
             "a project that states neither command hands the sweep none",
-            handed["kwargs"]["teardown"] is None
-            and handed["kwargs"]["resource_up"] is None
-            and handed["kwargs"]["resources_running"] is None
-            and handed["kwargs"]["resource_stop"] is None,
-            str(handed.get("kwargs")),
+            handed.kwargs["teardown"] is None
+            and handed.kwargs["resource_up"] is None
+            and handed.kwargs["resources_running"] is None
+            and handed.kwargs["resource_stop"] is None,
+            str(handed.kwargs),
         )
         configured = where / ".claude" / "mjolnir.yaml"
         as_shipped = configured.read_text()
@@ -2993,27 +3195,27 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         answer({"cwd": str(where)}, run=record)
         suite.ok(
             "⛔ and a stated one reaches it",
-            handed["kwargs"]["teardown"] == "a-command"
-            and handed["kwargs"]["resource_up"] == "a-check",
-            str(handed.get("kwargs")),
+            handed.kwargs["teardown"] == "a-command"
+            and handed.kwargs["resource_up"] == "a-check",
+            str(handed.kwargs),
         )
         suite.ok(
             "⛔ and so do a stated resource listing and its stop",
-            handed["kwargs"]["resources_running"] == "a-listing"
-            and handed["kwargs"]["resource_stop"] == "a-stop",
-            str(handed.get("kwargs")),
+            handed.kwargs["resources_running"] == "a-listing"
+            and handed.kwargs["resource_stop"] == "a-stop",
+            str(handed.kwargs),
         )
         configured.write_text(as_shipped)
         answer({"cwd": str(where)}, run=record)
         suite.ok(
             "⛔ and the session's own directory, which is the one stop that protects a live tree",
-            handed["kwargs"]["here"] == str(where),
-            str(handed.get("kwargs")),
+            handed.kwargs["here"] == str(where),
+            str(handed.kwargs),
         )
         suite.ok(
             "⛔ a project that states nothing new has the opening event remove, as it does today",
-            handed["kwargs"]["listing"] is False,
-            str(handed.get("kwargs")),
+            handed.kwargs["listing"] is False,
+            str(handed.kwargs),
         )
         for value, lists in (("list", True), ("remove", False)):
             configured.write_text(
@@ -3024,8 +3226,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             suite.ok(
                 f"⛔ `prune_on_open: {value}` has the opening event "
                 f"{'list rather than remove' if lists else 'remove'}",
-                handed.get("kwargs", {}).get("listing") is lists,
-                str(handed.get("kwargs")),
+                handed.kwargs.get("listing") is lists,
+                str(handed.kwargs),
             )
         configured.write_text(
             as_shipped.replace("branch_model:\n", "branch_model:\n  prune_on_open: lists\n", 1)
@@ -3042,7 +3244,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             .replace('  tree_dir: ".claude/worktrees/items"\n', "  tree_dir: null\n", 1)
             .replace("  regenerable: []\n", "", 1)
         )
-        readings = []
+        readings: list[str] = []
         for value in ("remove", "list"):
             configured.write_text(
                 in_place.replace("branch_model:\n", f"branch_model:\n  prune_on_open: {value}\n", 1)
@@ -3055,9 +3257,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         )
         configured.write_text(as_shipped)
         out = io.StringIO()
-        code = hook(
-            io.StringIO(json.dumps({"hook_event_name": CARRIER_EVENT, "cwd": str(where)})), out=out
-        )
+        event: dict[str, str] = {"hook_event_name": CARRIER_EVENT, "cwd": str(where)}
+        code = hook(io.StringIO(json.dumps(event)), out=out)
         suite.ok(
             "a payload in a project that states no tree to prune emits nothing and interrupts "
             "nothing",
@@ -3065,7 +3266,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             out.getvalue(),
         )
 
-    said = Report(
+    said_report = Report(
         verdicts=[
             Verdict(
                 "/a/tree",
@@ -3080,13 +3281,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     )
     suite.ok(
         "⛔ the paths a reader may want to rescue are in the message, not the full report alone",
-        "a.env" in said.message(),
-        said.message(),
+        "a.env" in said_report.message(),
+        said_report.message(),
     )
     suite.ok(
         "⛔ and so is what could not be established, § 11 having no quiet form",
-        "what the host records" in said.message(),
-        said.message(),
+        "what the host records" in said_report.message(),
+        said_report.message(),
     )
     quiet_arms = Report(
         verdicts=[
@@ -3104,21 +3305,21 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
     with tempfile.TemporaryDirectory() as tmp:
         work, branch, tree = _landed_world(tmp)
-        other, other_tree = "feature/2-other", str(Path(_trees(tmp)) / "2-other")
-        claim.take(work, other, other_tree)
+        other_branch, other_tree = "feature/2-other", str(Path(_trees(tmp)) / "2-other")
+        claim.take(work, other_branch, other_tree)
         for key, value in (("user.email", "a-worker"), ("user.name", "A Worker")):
             claim.git(other_tree, "config", key, value)
         (Path(other_tree) / "other.txt").write_text("more work\n")
         claim.git(other_tree, "add", "other.txt")
         claim.git(other_tree, "commit", "--quiet", "-m", "more work")
         claim.git(other_tree, "push", "--quiet", "--force", "origin",
-                  f"HEAD:{claim.REFS_PREFIX}{other}")
+                  f"HEAD:{claim.REFS_PREFIX}{other_branch}")
         (Path(work) / "other.txt").write_text("more work\n")
         claim.git(work, "add", "other.txt")
         claim.git(work, "commit", "--quiet", "-m", "more work, squashed")
         claim.git(work, "push", "--quiet", "origin", "main")
         report = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [],
-                       only=other)
+                       only=other_branch)
         suite.ok(
             "⛔ a sweep narrowed to one branch removes that branch's landed tree",
             not Path(other_tree).exists() and len(report.removed) == 1,
@@ -3147,15 +3348,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         quiet_kept.told(),
     )
 
-    def _host(state: str, branch: str = "feature/9-x", code: int = 0):
-        asked: list[list[str]] = []
-
-        def run(args, _cwd):
-            asked.append(args)
-            return code, json.dumps({"state": state, "headRefName": branch})
-
-        run.asked = asked  # type: ignore[attr-defined]
-        return run
+    def _host(state: str, branch: str = "feature/9-x", code: int = 0) -> _Host:
+        return _Host(state, branch, code)
 
     merged = _host("MERGED")
     suite.ok(
@@ -3189,14 +3383,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         def __init__(self, root: str, on: bool) -> None:
             self.code_root, self.on = root, on
 
-        def get(self, path: str, default=None):
+        def get(self, path: str, default: Value = None) -> Value:
             return {"branch_model.prune_on_merge": self.on}.get(path, default)
 
     class _Project:
-        def __init__(self, *views) -> None:
+        def __init__(self, *views: RootView) -> None:
             self.views = {f"r{i}": v for i, v in enumerate(views)}
+            # Never read: a project carrying several roots is answered from the one it is in.
+            self.code_root = ""
 
-        def get(self, path: str, default=None):
+        def get(self, path: str, default: Value = None) -> Value:
             raise RuntimeError(f"{path} is stated per code root here")
 
     web, api = _View("/c/web", True), _View("/c/api", False)
@@ -3224,25 +3420,26 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         (where / ".claude").mkdir(parents=True)
         stated = (shipped / "github-issues.yaml").read_text(encoding="utf-8")
         (where / ".claude" / "mjolnir.yaml").write_text(stated, encoding="utf-8")
-        ran: list[dict] = []
-        confirmed: list[tuple] = []
+        record_run = _Handed(
+            Report(verdicts=[Verdict("/a/tree", "feature/9-x", True, "its branch landed")])
+        )
+        merge_runs = record_run.calls
+        confirmed: list[tuple[str | None, str | None, str]] = []
 
-        def record_run(*args, **kwargs):
-            ran.append(kwargs)
-            return Report(verdicts=[Verdict("/a/tree", "feature/9-x", True, "its branch landed")])
-
-        def confirm_merged(*args):
-            confirmed.append(args)
+        def confirm_merged(
+            slug: str | None, number: str | None, cwd: str
+        ) -> tuple[str | None, str]:
+            confirmed.append((slug, number, cwd))
             return "feature/9-x", ""
 
-        def merge_call(command: str) -> dict:
+        def merge_call(command: str) -> Block:
             return {"tool_name": "Bash", "cwd": str(where), "tool_input": {"command": command}}
 
         said = merged_answer(merge_call("gh pr merge 9 --squash"), run=record_run,
                              confirm=confirm_merged)
         suite.ok(
             "⛔ a project that states nothing new is answered with silence, as it is today",
-            said == {} and not ran and not confirmed,
+            said == {} and not merge_runs and not confirmed,
             str(said),
         )
         (where / ".claude" / "mjolnir.yaml").write_text(
@@ -3252,14 +3449,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         said = merged_answer(merge_call("gh pr view 9"), run=record_run, confirm=confirm_merged)
         suite.ok(
             "⛔ a call that is not a merge asks the host nothing and says nothing",
-            said == {} and not ran and not confirmed,
+            said == {} and not merge_runs and not confirmed,
             str(said),
         )
         said = merged_answer(merge_call("gh pr merge 9 --squash"), run=record_run,
-                             confirm=lambda *a: (None, "the host reports o/r#9 as OPEN"))
+                             confirm=_confirm_open)
         suite.ok(
             "⛔ a merge the host has not confirmed examines no tree, and says so",
-            not ran and "no tree was examined" in str(said.get("systemMessage", ""))
+            not merge_runs and "no tree was examined" in str(said.get("systemMessage", ""))
             and "OPEN" in str(said.get("systemMessage", "")),
             str(said),
         )
@@ -3267,10 +3464,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                              confirm=confirm_merged)
         suite.ok(
             "⛔ a confirmed merge sweeps the one branch it landed, from the session's directory",
-            len(ran) == 1 and ran[0].get("only") == "feature/9-x"
-            and ran[0].get("here") == str(where)
-            and confirmed and confirmed[0][1] == "9",
-            str(ran),
+            len(merge_runs) == 1 and merge_runs[0].get("only") == "feature/9-x"
+            and merge_runs[0].get("here") == str(where)
+            and bool(confirmed) and confirmed[0][1] == "9",
+            str(merge_runs),
         )
         suite.ok(
             "and what it removed reaches the person, not the session's context",
@@ -3280,8 +3477,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         )
         suite.ok(
             "⛔ and the sweep's budget leaves room for the confirmation under one timeout",
-            ran[0].get("budget") == BUDGET_SECONDS - CONFIRM_TIMEOUT_SECONDS,
-            str(ran[0].get("budget")),
+            merge_runs[0].get("budget") == BUDGET_SECONDS - CONFIRM_TIMEOUT_SECONDS,
+            str(merge_runs[0].get("budget")),
         )
         failed = merged_answer(merge_call("gh pr merge 9"), run=_raises, confirm=confirm_merged)
         suite.ok(
@@ -3313,8 +3510,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     with tempfile.TemporaryDirectory() as tmp:
         root, branch, tree = _landed_world(tmp)
         trees = _trees(tmp)
-        other = str(Path(trees) / "2-other")
-        claim.take(root, "feature/2-other", other)
+        other_held = str(Path(trees) / "2-other")
+        claim.take(root, "feature/2-other", other_held)
         state = Path(tmp) / "running"
         state.mkdir()
         # One resource per tree, kept outside every tree so a stop that reached the wrong tree
@@ -3329,15 +3526,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 (state / name).write_text(f"dev app {name}\n", encoding="utf-8")
 
         store = Path(tmp) / "leases"
-        entry = {"name": "dev app", "cap": 5, "subject": "tree", "ttl": 600}
-        call_entry = {"name": "build slot", "cap": 5, "subject": "call", "ttl": 600}
+        entry: Block = {"name": "dev app", "cap": 5, "subject": "tree", "ttl": 600}
+        call_entry: Block = {"name": "build slot", "cap": 5, "subject": "call", "ttl": 600}
 
         def _lease() -> None:
             now = time.time()
             enforce.take(entry, store, os.path.realpath(tree), "s1", "run app", True, 0, now)
             enforce.take(entry, store, os.path.realpath(str(Path(tree) / "sub")), "s2", "app",
                          False, 0, now)
-            enforce.take(entry, store, os.path.realpath(other), "s3", "run app", True, 0, now)
+            enforce.take(entry, store, os.path.realpath(other_held), "s3", "run app", True, 0, now)
             # A call place whose key happens to read as the tree's path still names no tree.
             enforce.take(call_entry, store, os.path.realpath(tree), "s1", "build", False, 0, now)
 
@@ -3349,12 +3546,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         _start()
         _lease()
-        said = stop_held(root, branch, trees, up, stop_cmd, store, _plenty)
+        stop_said = stop_held(root, branch, trees, up, stop_cmd, store, _plenty)
         suite.ok(
             "⛔ the merged change's tree has its resource stopped, read back, and the tree kept",
             not (state / "1-landed").exists() and Path(tree).exists()
-            and any(line.startswith("stopped dev app 1-landed in ") for line in said),
-            "; ".join(said),
+            and any(line.startswith("stopped dev app 1-landed in ") for line in stop_said),
+            "; ".join(stop_said),
         )
         suite.ok(
             "⛔ another tree's instance is never touched",
@@ -3364,49 +3561,49 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             "⛔ every tree place at or below that tree is released, backgrounded or not, and "
             "only those",
             _held() == sorted([
-                ("build slot", os.path.realpath(tree)), ("dev app", os.path.realpath(other)),
-            ]) and any("released 2 place(s)" in line for line in said),
-            f"{_held()} / {said}",
+                ("build slot", os.path.realpath(tree)), ("dev app", os.path.realpath(other_held)),
+            ]) and any("released 2 place(s)" in line for line in stop_said),
+            f"{_held()} / {stop_said}",
         )
 
         _start()
         _lease()
-        said = stop_held(root, branch, trees, up, stuck, store, _plenty)
+        stop_said = stop_held(root, branch, trees, up, stuck, store, _plenty)
         suite.ok(
             "⛔ a stop that exits zero and leaves the resource up is reported, and releases "
             "nothing",
             (state / "1-landed").exists()
-            and any("still prints it" in line for line in said)
-            and any("no place was released" in line for line in said)
+            and any("still prints it" in line for line in stop_said)
+            and any("no place was released" in line for line in stop_said)
             and ("dev app", os.path.realpath(tree)) in _held(),
-            "; ".join(said),
+            "; ".join(stop_said),
         )
-        said = stop_held(root, branch, trees, up, failing, store, _plenty)
+        stop_said = stop_held(root, branch, trees, up, failing, store, _plenty)
         suite.ok(
             "⛔ a stop that fails is reported with its exit and what it printed",
-            any("exited 4" in line and "it would not go" in line for line in said)
+            any("exited 4" in line and "it would not go" in line for line in stop_said)
             and ("dev app", os.path.realpath(tree)) in _held(),
-            "; ".join(said),
+            "; ".join(stop_said),
         )
-        said = stop_held(root, branch, trees, "exit 3", stop_cmd, store, _plenty)
+        stop_said = stop_held(root, branch, trees, "exit 3", stop_cmd, store, _plenty)
         suite.ok(
             "⛔ a check that goes unanswered stops nothing, and says so",
-            (state / "1-landed").exists() and len(said) == 1 and "unanswered" in said[0],
-            "; ".join(said),
+            (state / "1-landed").exists() and len(stop_said) == 1 and "unanswered" in stop_said[0],
+            "; ".join(stop_said),
         )
-        said = stop_held(root, branch, trees, up, stop_cmd, store, lambda: 0.0)
+        stop_said = stop_held(root, branch, trees, up, stop_cmd, store, lambda: 0.0)
         suite.ok(
             "a stop there is no time left for is not started, and is named",
-            (state / "1-landed").exists() and any("not asked" in line for line in said),
-            "; ".join(said),
+            (state / "1-landed").exists() and any("not asked" in line for line in stop_said),
+            "; ".join(stop_said),
         )
         _start()
-        said = stop_held(root, branch, trees, up, stop_cmd, None, _plenty)
+        stop_said = stop_held(root, branch, trees, up, stop_cmd, None, _plenty)
         suite.ok(
             "⛔ a store that could not be named is said as unknown, never as no place held",
-            any("whether it held a place is unknown" in line for line in said)
-            and not any("held no place" in line for line in said),
-            "; ".join(said),
+            any("whether it held a place is unknown" in line for line in stop_said)
+            and not any("held no place" in line for line in stop_said),
+            "; ".join(stop_said),
         )
         _start()
         suite.ok(
@@ -3430,23 +3627,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 encoding="utf-8",
             )
 
-        stops: list[tuple] = []
-        sweeps: list[dict] = []
+        stops: list[tuple[object, ...]] = []
+        record_sweep = _Handed()
+        sweeps = record_sweep.calls
 
-        def record_stop(*args):
+        def record_stop(*args: object) -> list[str]:
             stops.append(args)
             return [f"stopped dev app in {args[0]}/tree"]
 
-        def record_sweep(*_args, **kwargs):
-            sweeps.append(kwargs)
-            return Report()
-
-        def merge_call(command: str) -> dict:
-            return {"tool_name": "Bash", "cwd": str(where), "tool_input": {"command": command}}
-
         _state(commands)
         said = merged_answer(merge_call("gh pr merge 9 --squash"), run=record_sweep,
-                             confirm=lambda *a: ("feature/9-x", ""), stopper=record_stop)
+                             confirm=_confirm_landed, stopper=record_stop)
         suite.ok(
             "⛔ a project stating the commands and not the key stops nothing, as it does today",
             said == {} and not stops and not sweeps,
@@ -3454,7 +3645,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         )
         _state(commands + "  stop_on_merge: true\n")
         said = merged_answer(merge_call("gh pr merge 9 --squash --auto"), run=record_sweep,
-                             confirm=lambda *a: (None, "the host reports o/r#9 as OPEN"),
+                             confirm=_confirm_open,
                              stopper=record_stop)
         suite.ok(
             "⛔ a merge still open on the host — `--auto` queued it — stops nothing",
@@ -3462,7 +3653,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             str(said),
         )
         said = merged_answer(merge_call("gh pr merge 9 --squash"), run=record_sweep,
-                             confirm=lambda *a: ("feature/9-x", ""), stopper=record_stop)
+                             confirm=_confirm_landed, stopper=record_stop)
         suite.ok(
             "⛔ a confirmed merge stops the merged branch's tree's resource, and runs no sweep "
             "where pruning is not stated",
@@ -3475,11 +3666,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         stops.clear()
         _state(commands + "  stop_on_merge: true\n  prune_on_merge: true\n")
         said = merged_answer(merge_call("gh pr merge 9 --squash"), run=record_sweep,
-                             confirm=lambda *a: ("feature/9-x", ""), stopper=record_stop)
+                             confirm=_confirm_landed, stopper=record_stop)
         suite.ok(
             "where both are stated the stop runs first and the sweep is given what is left",
             len(stops) == 1 and len(sweeps) == 1
-            and 0 < sweeps[0].get("budget", 0) <= BUDGET_SECONDS - CONFIRM_TIMEOUT_SECONDS,
+            and 0 < _number(sweeps[0].get("budget", 0))
+            <= BUDGET_SECONDS - CONFIRM_TIMEOUT_SECONDS,
             f"{stops} / {sweeps}",
         )
         refused = reader.why_refused(str(where)) if reader else "no reader"
@@ -3551,7 +3743,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     return 0
 
 
-def _raises(*_args, **_kwargs):
+def _raises(*_args: object, **_kwargs: object) -> NoReturn:
     raise RuntimeError("a sweep that could not run")
 
 
@@ -3568,6 +3760,15 @@ def prune_covered_declines() -> bool:
     pass with the `except` arm returning the pattern.
     """
     return covered("a/b", [""]) is None and covered("a/b", ["b"]) == "b"
+
+
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    self_test: bool
+    arm: str | None
+    skills_root: str
+    listing: bool
 
 
 def main(argv: list[str]) -> int:
@@ -3589,7 +3790,7 @@ def main(argv: list[str]) -> int:
         help="say what a sweep would remove, and remove no tree, branch or ref",
     )
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
     if args.arm == "hook":
@@ -3626,17 +3827,17 @@ def main(argv: list[str]) -> int:
         if loaded.get("branch_model.kind") != "worktree":
             print("`branch_model.kind` is `in_place` here, so no tree is ever cut or pruned.")
             return 0
-        stated = loaded.get("branch_model.tree_dir")
+        stated = _stated(loaded.get("branch_model.tree_dir"))
         try:
             report = sweep(
                 loaded.code_root,
-                list(loaded.get("branch_model.regenerable") or []),
+                _texts(loaded.get("branch_model.regenerable")),
                 str(loaded.get("host.landing.delete_branch") or ""),
                 tree_dir=stated,
-                teardown=loaded.get("branch_model.teardown"),
-                resource_up=loaded.get("branch_model.resource_up"),
-                resources_running=loaded.get("branch_model.resources_running"),
-                resource_stop=loaded.get("branch_model.resource_stop"),
+                teardown=_stated(loaded.get("branch_model.teardown")),
+                resource_up=_stated(loaded.get("branch_model.resource_up")),
+                resources_running=_stated(loaded.get("branch_model.resources_running")),
+                resource_stop=_stated(loaded.get("branch_model.resource_stop")),
                 listing=args.listing,
             )
         except claim.ClaimError as error:

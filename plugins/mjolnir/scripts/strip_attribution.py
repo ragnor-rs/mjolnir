@@ -172,7 +172,8 @@ def _address_of(value: str) -> str | None:
     """The address a trailer's value carries, or None where it carries none."""
     found = ADDRESS.search(value)
     if found is not None:
-        return found.group("address").strip()
+        address: str = found.group("address")
+        return address.strip()
     bare = BARE_ADDRESS.match(value.strip())
     return bare.group("address") if bare is not None else None
 
@@ -295,6 +296,13 @@ def strip(text: str) -> tuple[str, list[tuple[str, str]]]:
 # --- the command line ------------------------------------------------------
 
 
+class _Arguments(argparse.Namespace):
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    message_file: str
+    dry_run: bool
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Take tool attribution out of a commit message as it is written.",
@@ -311,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
     # given a second argument by some path nobody measured is a hook whose
     # behaviour nobody stated, and refusing aborts the commit rather than
     # passing attribution through on a guess.
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
 
     try:
         with open(args.message_file, encoding="utf-8") as handle:
@@ -710,7 +718,7 @@ def _imports(text: str) -> set[str]:
     return found
 
 
-def _planted_spellings(lines) -> set[str]:
+def _planted_spellings(lines: tuple[str, ...]) -> set[str]:
     """Every address and display name these planted trailers carry.
 
     ⛔ The whole field and never a fragment of it. The vendor domain the list
@@ -722,7 +730,7 @@ def _planted_spellings(lines) -> set[str]:
         trailer = CO_AUTHOR.match(line)
         if trailer is None:
             continue
-        value = trailer.group("value")
+        value: str = trailer.group("value")
         address = _address_of(value)
         if address:
             found.add(address)

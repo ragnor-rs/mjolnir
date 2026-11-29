@@ -37,7 +37,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Protocol
 
 # ⛔ The claim is a test-and-set in **two** arms, because the two orders fail differently and
 # neither arm catches both. Measured, and the first draft of this file shipped only the second:
@@ -2176,7 +2176,14 @@ def _instant(stamp: str) -> datetime:
     return read
 
 
-def _bare_world(stack: tempfile.TemporaryDirectory[str]) -> tuple[str, str, str]:
+class _Named(Protocol):
+    """What `_bare_world` reads off its argument: a directory's name."""
+
+    @property
+    def name(self) -> str: ...
+
+
+def _bare_world(stack: _Named) -> tuple[str, str, str]:
     """A bare repository standing in for the host, and two clones standing in for two sessions.
 
     Two *clones* rather than two sessions in one clone, deliberately: the race the claim exists to
