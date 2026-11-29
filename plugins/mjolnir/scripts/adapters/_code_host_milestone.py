@@ -16,12 +16,12 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
-import port  # noqa: E402
+from config import Block, ConfigError, Value  # noqa: E402
 
 KEY = "work_item.grouping"
 
 
-def held(milestones: list, value: str, repo: str) -> dict | None:
+def held(milestones: list[Block], value: str, repo: str) -> Block | None:
     """The milestone `value` names among those `repo` holds, or `None` for none.
 
     ⛔ **Matched on the title and never on the number.** § 4.8's value is the
@@ -47,7 +47,7 @@ def held(milestones: list, value: str, repo: str) -> dict | None:
         return folded[0]
     if not folded:
         return None
-    raise port.ConfigError(
+    raise ConfigError(
         KEY,
         f"names the grouping {value!r}, which {len(folded)} milestones in {repo} "
         "answer to once case is set aside. Which one a release closes is not this "
@@ -55,7 +55,7 @@ def held(milestones: list, value: str, repo: str) -> dict | None:
     )
 
 
-def named(milestones: list, value: str, repo: str) -> dict:
+def named(milestones: list[Block], value: str, repo: str) -> Block:
     """The milestone `value` names, refusing where `repo` holds none.
 
     ⛔ Refused by name rather than answered with an empty set: a set of nothing is
@@ -63,7 +63,7 @@ def named(milestones: list, value: str, repo: str) -> dict:
     """
     found = held(milestones, value, repo)
     if found is None:
-        raise port.ConfigError(
+        raise ConfigError(
             KEY,
             f"names the grouping {value!r}, which is not a milestone {repo} "
             "holds. The value is the word on the item and the milestone is "
@@ -74,7 +74,7 @@ def named(milestones: list, value: str, repo: str) -> dict:
     return found
 
 
-def open_in_order(milestones: list) -> dict:
+def open_in_order(milestones: list[Block]) -> Block:
     """The open milestones in this host's own order, which is the due date.
 
     ⛔ **Ordered by the date the host holds and never by the title**: a title is
@@ -91,18 +91,27 @@ def open_in_order(milestones: list) -> dict:
         one for one in milestones if str(one.get("state", "")).lower() == "open"
     ]
 
-    def due(one: dict):
+    def due(one: Block) -> Value:
         return one.get("due_on") or one.get("dueOn")
 
-    def entry(one: dict) -> dict:
+    def entry(one: Block) -> Block:
         return {"value": one.get("title"), "name": one.get("title"), "due": due(one)}
 
-    dated = sorted(
-        (one for one in open_ones if due(one)),
-        key=lambda one: (str(due(one)), int(one.get("number") or 0)),
-    )
+    def place(one: Block) -> tuple[str, int]:
+        return (str(due(one)), _whole(one.get("number") or 0))
+
+    dated = sorted((one for one in open_ones if due(one)), key=place)
     return {
         "order": "the milestone's due date",
         "open": [entry(one) for one in dated],
         "unplaced": [entry(one) for one in open_ones if not due(one)],
     }
+
+
+def _whole(number: Value) -> int:
+    """A milestone's number as `int` reads it, refused as `int` refuses it."""
+    if isinstance(number, (int, float, str)):
+        return int(number)
+    raise TypeError(
+        f"int() argument must be a string or a number, not {type(number).__name__!r}"
+    )

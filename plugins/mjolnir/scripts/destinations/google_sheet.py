@@ -58,6 +58,7 @@ the host answered* when the check lives inside the function a suite replaces.
 from __future__ import annotations
 
 import datetime
+import http.client
 import json
 import os
 import re
@@ -134,10 +135,10 @@ RATE_LIMITED = 429
 # The configuration the port last handed down, and the only place one comes from.
 # ⛔ Never resolved here and never from the working directory: which project's
 # sheet is addressed is § 1's skills root to decide and the port's to pass.
-_bound = None
+_bound: config.Config | None = None
 
 
-def bind(configuration) -> None:
+def bind(configuration: config.Config) -> None:
     """Take the configuration for the operation about to run.
 
     `Port.invoke` calls this before every operation, so it is per call rather
@@ -154,12 +155,12 @@ def bind(configuration) -> None:
 _PACKAGE = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _spec():
+def _spec() -> port.PortSpec:
     """This port's declaration, resolved by the directory this module sits in."""
     for spec in port.surface_ports().values():
         if spec.package == _PACKAGE:
             return spec
-    raise port.ConfigError(
+    raise config.ConfigError(
         f"{_PACKAGE}/{os.path.basename(__file__)}",
         "sits in a package no `# port:` marker names, so which port it answers "
         "for cannot be resolved. A module's own directory is what declares that "
@@ -199,16 +200,17 @@ def _configured(leaf: str, what: str) -> str:
     that is `Config.get`'s business rather than this adapter's: what arrives here
     is a value either way, and the refusals below are the same for both.
     """
-    if _bound is None:
-        raise port.ConfigError(
+    bound = _bound
+    if bound is None:
+        raise config.ConfigError(
             _spec().name,
             "was asked for an operation before the port bound a configuration to "
             "it. Every operation is reached through `Port.invoke`, which binds "
             "first; a direct call bypasses the one place the project is stated.",
         )
-    stated = _bound.get(_key(leaf))
+    stated = bound.get(_key(leaf))
     if not stated:
-        raise port.ConfigError(
+        raise config.ConfigError(
             _key(leaf),
             f"is not set, so this kind has no {what}. § 26 states the key is not "
             "required -- a project that maps no `day_log` carrier needs no store "
@@ -218,7 +220,7 @@ def _configured(leaf: str, what: str) -> str:
     # the request builder as a `TypeError` out of the operation, which is the raw
     # traceback this package refuses to hand a role.
     if not isinstance(stated, str):
-        raise port.ConfigError(
+        raise config.ConfigError(
             _key(leaf),
             f"is {stated!r}, which is not a {what}. § 26 states this key as a "
             "string, and a value of another shape addresses nothing.",
@@ -248,16 +250,17 @@ def _columns() -> dict[str, str]:
     writing the third wherever: § 26's rule, and the failure it names is a figure
     in the description column reading as a run that worked.
     """
-    if _bound is None:
-        raise port.ConfigError(
+    bound = _bound
+    if bound is None:
+        raise config.ConfigError(
             _spec().name,
             "was asked for an operation before the port bound a configuration to "
             "it. Every operation is reached through `Port.invoke`, which binds "
             "first; a direct call bypasses the one place the project is stated.",
         )
-    stated = _bound.get(_key(COLUMNS))
+    stated = bound.get(_key(COLUMNS))
     if not isinstance(stated, dict) or not stated:
-        raise port.ConfigError(
+        raise config.ConfigError(
             _key(COLUMNS),
             f"is {stated!r}, and this kind is addressed by a mapping from each of "
             f"{', '.join(f'`{role}`' for role in ROLES)} to the header word that "
@@ -266,7 +269,7 @@ def _columns() -> dict[str, str]:
         )
     missing = [role for role in ROLES if not str(stated.get(role) or "").strip()]
     if missing:
-        raise port.ConfigError(
+        raise config.ConfigError(
             _key(COLUMNS),
             f"states no header word for {', '.join(f'`{role}`' for role in missing)}, "
             "so this kind cannot address that column. A mapping short of a role is "
@@ -275,7 +278,7 @@ def _columns() -> dict[str, str]:
         )
     unknown = sorted(set(stated) - set(ROLES))
     if unknown:
-        raise port.ConfigError(
+        raise config.ConfigError(
             _key(COLUMNS),
             f"carries {', '.join(f'`{role}`' for role in unknown)}, which is no "
             f"role § 26 states. The roles are the surface's closed list "
@@ -315,7 +318,7 @@ def _day(day: str) -> str:
     try:
         return datetime.date.fromisoformat(str(day)).strftime(DAY)
     except ValueError:
-        raise port.ConfigError(
+        raise config.ConfigError(
             _operations("read_day"),
             f"was given {day!r} as a day, which is not written `{DAY}`. An entry "
             "is addressed by the day § 9 measured, and a day this store cannot "
@@ -323,7 +326,7 @@ def _day(day: str) -> str:
         ) from None
 
 
-def _placed(cell) -> str | None:
+def _placed(cell: config.Value) -> str | None:
     """The day a date cell states, where this store could have written it.
 
     ⛔ Held to the **writer's** own spelling and not to what a date parser
@@ -348,7 +351,7 @@ def _placed(cell) -> str | None:
 # --- the one seam -----------------------------------------------------------
 
 
-def _shown(method: str, path: str, params: dict | None = None) -> str:
+def _shown(method: str, path: str, params: config.Block | None = None) -> str:
     """One call as a person could re-run it, carrying neither secret nor address.
 
     ⛔ Every failure below quotes the call, and on this store **both** things § 14
@@ -365,8 +368,8 @@ def _shown(method: str, path: str, params: dict | None = None) -> str:
 def _urlopen_request(
     method: str,
     path: str,
-    params: dict | None = None,
-    body: dict | None = None,
+    params: config.Block | None = None,
+    body: config.Block | None = None,
     *,
     sheet: str = "",
     auth: str = "",
@@ -392,7 +395,10 @@ def _urlopen_request(
     if data is not None:
         request.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
+        opened: object = urllib.request.urlopen(request, timeout=TIMEOUT)
+        if not isinstance(opened, http.client.HTTPResponse):
+            raise TypeError(f"{url!r} answered with {type(opened).__name__}, not a response")
+        with opened as answer:
             return answer.status, answer.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as error:
         # The host answered, and its answer is the status. The body is read
@@ -428,7 +434,13 @@ class Transport(Protocol):
 TRANSPORT: Transport = _urlopen_request
 
 
-def _call(method: str, path: str, *, params: dict | None = None, body: dict | None = None):
+def _call(
+    method: str,
+    path: str,
+    *,
+    params: config.Block | None = None,
+    body: config.Block | None = None,
+) -> config.Value:
     """One host call whose answer is a body, with every other outcome a failure.
 
     ⛔ `port.HostUnavailable` rather than a class of this module's: the port turns
@@ -470,13 +482,14 @@ def _call(method: str, path: str, *, params: dict | None = None, body: dict | No
         # `.get` raise where an outcome belongs.
         return None
     try:
-        return json.loads(text)
+        loaded: object = json.loads(text)
     except ValueError as error:
         raise port.HostUnavailable(
             f"`{shown}` answered something that is not JSON ({error}), so the "
             "answer could not be read at all -- which is not the same as its "
             "being empty."
         ) from None
+    return config.as_value(loaded)
 
 
 # --- the tab, read once per operation ---------------------------------------
@@ -510,14 +523,14 @@ class Grid:
     # already addresses.
     HEADER = 0
 
-    def __init__(self, rows: list[list], columns: dict[str, str], tab: str):
+    def __init__(self, rows: list[list[config.Value]], columns: dict[str, str], tab: str):
         self.rows = rows
         self.tab = tab
-        self.header = rows[self.HEADER] if rows else []
+        self.header: list[config.Value] = rows[self.HEADER] if rows else []
         self.at = _resolve(self.header, columns, tab)
         self.body = rows[self.HEADER + 1:]
 
-    def cell(self, row: list, role: str):
+    def cell(self, row: list[config.Value], role: str) -> config.Value:
         """One cell of a row, or `None` where the row is short of it.
 
         ⚠️ This host truncates a row at its last non-empty cell, so a row whose
@@ -527,7 +540,7 @@ class Grid:
         index = self.at[role]
         return row[index] if index < len(row) else None
 
-    def rows_for(self, day: str) -> list[tuple[int, list]]:
+    def rows_for(self, day: str) -> list[tuple[int, list[config.Value]]]:
         """Every row whose date cell places that day, with its own row number.
 
         ⛔ Every one and not the first. Two rows for one day is the failure this
@@ -543,7 +556,7 @@ class Grid:
         ]
 
 
-def _resolve(header: list, columns: dict[str, str], tab: str) -> dict[str, int]:
+def _resolve(header: list[config.Value], columns: dict[str, str], tab: str) -> dict[str, int]:
     """Which column each role sits in, refusing every way that cannot be answered.
 
     ⛔ Three refusals and no fourth outcome, each naming the key: a word the sheet
@@ -561,7 +574,7 @@ def _resolve(header: list, columns: dict[str, str], tab: str) -> dict[str, int]:
         wanted = word.casefold()
         found = [index for index, cell in enumerate(words) if cell == wanted]
         if not found:
-            raise port.ConfigError(
+            raise config.ConfigError(
                 _key(COLUMNS),
                 f"maps `{role}` to {word!r}, and the header row of tab "
                 f"{tab!r} carries no such column (it carries "
@@ -570,7 +583,7 @@ def _resolve(header: list, columns: dict[str, str], tab: str) -> dict[str, int]:
                 "configured rather than writing into whichever cell is there.",
             )
         if len(found) > 1:
-            raise port.ConfigError(
+            raise config.ConfigError(
                 _key(COLUMNS),
                 f"maps `{role}` to {word!r}, which the header row of tab "
                 f"{tab!r} carries in {len(found)} columns. Which of them holds "
@@ -582,7 +595,7 @@ def _resolve(header: list, columns: dict[str, str], tab: str) -> dict[str, int]:
     for role in ROLES:
         other = taken.get(at[role])
         if other is not None:
-            raise port.ConfigError(
+            raise config.ConfigError(
                 _key(COLUMNS),
                 f"maps `{other}` and `{role}` onto one column of tab {tab!r} "
                 f"({columns[other]!r} and {columns[role]!r}). An entry occupies "
@@ -610,6 +623,12 @@ def _grid() -> Grid:
         f"values/{urllib.parse.quote(_a1(tab), safe='')}",
         params={"valueRenderOption": "FORMULA", "majorDimension": "ROWS"},
     ) or {}
+    if not isinstance(answer, dict):
+        raise port.HostUnavailable(
+            f"the host answered about tab {tab!r} with {type(answer).__name__} "
+            "where a body belongs, so the tab could not be read at all -- which is "
+            "not the same as its being empty."
+        )
     rows = answer.get("values")
     if rows is None:
         # ⚠️ A tab nobody has written to yet answers with no `values` key at all.
@@ -623,9 +642,9 @@ def _grid() -> Grid:
             "where a list of rows belongs, so the tab could not be read at all -- "
             "which is not the same as its being empty."
         )
-    normalised = [row if isinstance(row, list) else [row] for row in rows]
+    normalised: list[list[config.Value]] = [row if isinstance(row, list) else [row] for row in rows]
     if not normalised:
-        raise port.ConfigError(
+        raise config.ConfigError(
             _key(COLUMNS),
             f"cannot be resolved against tab {tab!r}, which holds no header row "
             "at all. § 26 makes the sheet's shape the project's and the mapping "
@@ -635,7 +654,7 @@ def _grid() -> Grid:
     return Grid(normalised, columns, tab)
 
 
-def _render(day: str, hours, description: str, operation: str) -> list:
+def _render(day: str, hours: str | float, description: str, operation: str) -> list[str]:
     """One entry's three cells, refusing hours this store could not read back.
 
     ⛔ Held to `_WRITABLE_HOURS`'s own grammar rather than to a type, which is the
@@ -651,7 +670,7 @@ def _render(day: str, hours, description: str, operation: str) -> list:
     """
     written = f"{hours}"
     if not _WRITABLE_HOURS.match(written):
-        raise port.ConfigError(
+        raise config.ConfigError(
             _operations(operation),
             f"was given {hours!r} as the day's hours, which this store cannot "
             "read back: it writes and reads a cell carrying a number with an "
@@ -661,7 +680,7 @@ def _render(day: str, hours, description: str, operation: str) -> list:
         )
     text = str(description).strip()
     if text.startswith(_FORMULA):
-        raise port.ConfigError(
+        raise config.ConfigError(
             _operations(operation),
             f"was given a description opening {_FORMULA!r}, which this host "
             "stores as a formula. § 26 has this kind write values and never "
@@ -671,7 +690,9 @@ def _render(day: str, hours, description: str, operation: str) -> list:
     return [day, written, text]
 
 
-def _row_values(grid: Grid, cells: list, over: list | None = None) -> list:
+def _row_values(
+    grid: Grid, cells: list[str], over: list[config.Value] | None = None
+) -> list[config.Value]:
     """The entry's three cells placed in the sheet's own column order.
 
     ⛔ Padded to the rightmost mapped column and no further. A row this kind
@@ -687,7 +708,7 @@ def _row_values(grid: Grid, cells: list, over: list | None = None) -> list:
     an empty cell is what is there.
     """
     width = max(grid.at[role] for role in ROLES) + 1
-    row: list = list(over or [])[:width]
+    row: list[config.Value] = list(over or [])[:width]
     row += [""] * (width - len(row))
     for role, value in zip(ROLES, cells):
         row[grid.at[role]] = value
@@ -700,7 +721,7 @@ def _row_values(grid: Grid, cells: list, over: list | None = None) -> list:
 # loud. None of them reads a capability: being here *is* the declaration (§ 3).
 
 
-def read_day(day: str) -> dict | None:
+def read_day(day: str) -> config.Block | None:
     """The entry recorded for that day, or `None` where there is none.
 
     ⛔ `None` only for a day no row places. A row that is there and whose hours
@@ -718,7 +739,7 @@ def read_day(day: str) -> dict | None:
     found = grid.rows_for(wanted)
     if not found:
         return None
-    numbers = [number for number, _ in found]
+    numbers: list[config.Value] = [number for number, _ in found]
     if len(found) > 1:
         return {
             "day": wanted,
@@ -747,7 +768,7 @@ def read_day(day: str) -> dict | None:
     }
 
 
-def _hours_in(cell, number: int, tab: str) -> tuple[float | None, str | None]:
+def _hours_in(cell: config.Value, number: int, tab: str) -> tuple[float | None, str | None]:
     """A cell's hours, or why this store cannot read them.
 
     ⛔ Three ways a cell is unreadable and none of them is zero hours: a formula,
@@ -786,7 +807,7 @@ def _hours_in(cell, number: int, tab: str) -> tuple[float | None, str | None]:
     return float(written), None
 
 
-def append_day(day: str, hours, description: str) -> dict:
+def append_day(day: str, hours: str | float, description: str) -> config.Block:
     """Record one day's two values, refusing a day already recorded.
 
     ⛔ **The read before and the read after are both load-bearing, and for
@@ -804,7 +825,7 @@ def append_day(day: str, hours, description: str) -> dict:
     grid = _grid()
     standing = grid.rows_for(wanted)
     if standing:
-        raise port.ConfigError(
+        raise config.ConfigError(
             _operations("append_day"),
             f"was asked to record {wanted}, which row "
             f"{', '.join(str(number) for number, _ in standing)} of tab "
@@ -820,7 +841,7 @@ def append_day(day: str, hours, description: str) -> dict:
         body={"values": [_row_values(grid, cells)]},
     )
     after = _grid().rows_for(wanted)
-    numbers = [number for number, _ in after]
+    numbers: list[config.Value] = [number for number, _ in after]
     if len(after) != 1:
         raise port.HostUnavailable(
             f"{wanted} was appended to tab {grid.tab!r} and reads back as "
@@ -833,7 +854,7 @@ def append_day(day: str, hours, description: str) -> dict:
     return {"day": wanted, "tab": grid.tab, "rows": numbers, "hours": float(hours)}
 
 
-def replace_day(day: str, hours, description: str) -> dict:
+def replace_day(day: str, hours: str | float, description: str) -> config.Block:
     """Rebuild the day's entry whole, over the row that places it.
 
     ⛔ Whole and never a patch: all three cells are written every time, so a
@@ -857,7 +878,7 @@ def replace_day(day: str, hours, description: str) -> dict:
     grid = _grid()
     found = grid.rows_for(wanted)
     if len(found) > 1:
-        raise port.ConfigError(
+        raise config.ConfigError(
             _operations("replace_day"),
             f"was asked to rebuild {wanted}, which rows "
             f"{', '.join(str(number) for number, _ in found)} of tab "
@@ -906,7 +927,7 @@ def _column_name(index: int) -> str:
     return name
 
 
-def read_hours(first: str, last: str) -> dict:
+def read_hours(first: str, last: str) -> config.Block:
     """Each day's stated hours between two days, both ends included.
 
     ⛔ Per day and never a total, with the days this store holds and could not
@@ -921,20 +942,20 @@ def read_hours(first: str, last: str) -> dict:
     """
     start, end = _day(first), _day(last)
     if start > end:
-        raise port.ConfigError(
+        raise config.ConfigError(
             _operations("read_hours"),
             f"was asked for {start} to {end}, which ends before it begins. A "
             "period read backwards would come back empty, which reads exactly "
             "like a period nobody worked.",
         )
     grid = _grid()
-    hours: dict[str, float] = {}
-    unreadable: dict[str, str] = {}
-    unplaced: dict[str, str] = {}
+    hours: config.Block = {}
+    unreadable: config.Block = {}
+    unplaced: config.Block = {}
     # ⛔ Collected per day before anything is answered, because a second row for a
     # day is what makes that day unreadable -- and a loop that wrote each figure
     # as it found it would answer with whichever row came last.
-    seen: dict[str, list[tuple[int, list]]] = {}
+    seen: dict[str, list[tuple[int, list[config.Value]]]] = {}
     for index, row in enumerate(grid.body):
         number = index + Grid.HEADER + 2
         cell = grid.cell(row, DATE)

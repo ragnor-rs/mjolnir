@@ -22,22 +22,32 @@ from __future__ import annotations
 
 import os
 import sys
+from typing import Protocol
 
 _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
-from config import ConfigError  # noqa: E402
+from config import Block, ConfigError, Value, as_list  # noqa: E402
 
 TEXTS_KEY = "tracker.search.texts"
 FIELDS_KEY = "tracker.search.fields"
 
 
-def _stated(configuration, key: str):
+class Settings(Protocol):
+    """What a bound configuration is to an implementation: a value read by its path."""
+
+    def get(self, path: str, /) -> Value: ...
+
+
+def _stated(configuration: Settings | None, key: str) -> Value:
     return configuration.get(key) if configuration is not None else None
 
 
-def coverage(configuration, *, reachable: tuple, default: tuple, terms: bool) -> tuple:
+def coverage(
+    configuration: Settings | None, *, reachable: tuple[str, ...], default: tuple[str, ...],
+    terms: bool,
+) -> tuple[list[str], list[str]]:
     """The texts this search matches terms in, and the stated ones it cannot.
 
     `reachable` is what this implementation can search at all, and `default` is
@@ -46,9 +56,10 @@ def coverage(configuration, *, reachable: tuple, default: tuple, terms: bool) ->
     matched in nothing, it answers with nothing, and that reads as a tracker
     holding no such item. A query with no terms matches no text, so it is not.
     """
-    stated = _stated(configuration, TEXTS_KEY)
-    if stated is None:
+    held = _stated(configuration, TEXTS_KEY)
+    if held is None:
         return list(default), []
+    stated = [str(text) for text in as_list(held)]
     searched = [text for text in stated if text in reachable]
     missed = [text for text in stated if text not in reachable]
     if terms and not searched:
@@ -62,9 +73,9 @@ def coverage(configuration, *, reachable: tuple, default: tuple, terms: bool) ->
     return searched, missed
 
 
-def stated_fields(configuration) -> list[str]:
+def stated_fields(configuration: Settings | None) -> list[str]:
     """The fields the project lets a query filter on beyond the implementation's."""
-    return [str(name) for name in (_stated(configuration, FIELDS_KEY) or [])]
+    return [str(name) for name in as_list(_stated(configuration, FIELDS_KEY) or [])]
 
 
 def unqueryable(name: str, why: str, *, key: str = FIELDS_KEY) -> ConfigError:
@@ -77,7 +88,7 @@ def unqueryable(name: str, why: str, *, key: str = FIELDS_KEY) -> ConfigError:
     )
 
 
-def not_admitted(name: str, builtin: tuple) -> ConfigError:
+def not_admitted(name: str, builtin: tuple[str, ...]) -> ConfigError:
     """A field asked for that neither the implementation nor the list admits."""
     own = ", ".join(builtin) if builtin else "none"
     return ConfigError(
@@ -88,7 +99,7 @@ def not_admitted(name: str, builtin: tuple) -> ConfigError:
     )
 
 
-def holds(value, wanted) -> bool:
+def holds(value: Value, wanted: Value) -> bool:
     """Whether a field's value answers the value asked for.
 
     A field holding several values answers when any one of them is the value --
@@ -108,9 +119,9 @@ def term_in(words: list[str], texts: list[str]) -> bool:
     return all(any(word in text for text in lowered) for word in words)
 
 
-def reported(answer: dict, searched: list[str], missed: list[str]) -> dict:
+def reported(answer: Block, searched: list[str], missed: list[str]) -> Block:
     """The answer with its coverage stated, which every implementation carries."""
-    answer["texts_searched"] = list(searched)
-    answer["texts_not_searched"] = list(missed)
+    answer["texts_searched"] = [text for text in searched]
+    answer["texts_not_searched"] = [text for text in missed]
     return answer
 

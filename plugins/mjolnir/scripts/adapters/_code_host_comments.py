@@ -18,21 +18,21 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 from adapters import _comments  # noqa: E402
+from config import Block, Value  # noqa: E402
 
 
-def comments_path(repo: str, number: int) -> str:
+def comments_path(repo: str, number: int | str) -> str:
     """Where this host keeps one issue's comments, oldest first."""
     return f"repos/{repo}/issues/{number}/comments?per_page=100"
 
 
-def comments_of(answered, path: str) -> list[dict]:
+def comments_of(answered: Value, path: str) -> list[Block]:
     """Every comment out of what the host answered, its pages already merged."""
     return [
         _comments.comment(
             path,
             identifier=entry.get("id"),
-            author=entry["user"].get("login")
-            if isinstance(entry.get("user"), dict) else None,
+            author=_login(entry.get("user")),
             created=entry.get("created_at"),
             edited=entry.get("updated_at"),
             url=entry.get("html_url"),
@@ -40,3 +40,8 @@ def comments_of(answered, path: str) -> list[dict]:
         )
         for entry in _comments.listed(answered, path)
     ]
+
+
+def _login(user: Value) -> Value:
+    """The writer's login, where the host states a writer at all."""
+    return user.get("login") if isinstance(user, dict) else None

@@ -81,7 +81,6 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
-import config  # noqa: E402
 import port  # noqa: E402
 
 from adapters import _code_host_closing as closing_reading  # noqa: E402
@@ -90,6 +89,11 @@ from adapters import _code_host_dependency as relation  # noqa: E402
 from adapters import _code_host_milestone as milestone  # noqa: E402
 from adapters import _code_host_type as native_type  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
+from adapters._search import Settings  # noqa: E402
+from config import (  # noqa: E402
+    Block, ConfigError, Value, _at, _list_at, _must_block, _must_list, _must_text, as_block,
+    as_list, as_value,
+)
 
 KIND = "github-issues"
 
@@ -156,10 +160,10 @@ LABEL_LIMIT = 500
 # one project -- which the adoption check's own run already is -- must address each
 # one's own. An earlier draft read it from the invocation directory and cached it
 # process-wide, which pinned every later project to the first one's repository.
-_bound = None
+_bound: Settings | None = None
 
 
-def bind(configuration: config.Config | config.Block) -> None:
+def bind(configuration: Settings | None) -> None:
     """Take the configuration for the operation about to run.
 
     `Port.invoke` calls this before every operation, so it is per call rather
@@ -176,7 +180,7 @@ def _repo() -> str:
     here states one; what this refuses is the shape, which nothing else checks.
     """
     if _bound is None:
-        raise port.ConfigError(
+        raise ConfigError(
             "tracker.adapters.github_issues",
             "was asked for an operation before the port bound a configuration to "
             "it. Every operation is reached through `Port.invoke`, which binds "
@@ -188,13 +192,13 @@ def _repo() -> str:
     # -- setup's provisional one -- can carry none, and an `AttributeError` is
     # the one failure no caller of the port catches.
     if not isinstance(repo, str) or not repo:
-        raise port.ConfigError(
+        raise ConfigError(
             "host.repo",
             "is not stated, and plain issues are addressed by nothing else: the "
             "repository's `owner/name` is the whole address of this tracker",
         )
     if repo.count("/") != 1:
-        raise port.ConfigError(
+        raise ConfigError(
             "host.repo",
             f"is `{repo}`, which is not `owner/name`. Plain issues live in one "
             "repository and every call here addresses it by that pair, so a URL "
@@ -203,7 +207,7 @@ def _repo() -> str:
     return repo
 
 
-def _subprocess_gh(args: list[str], parse: bool):
+def _subprocess_gh(args: list[str], parse: bool) -> Value:
     """One host call. Every failure comes back as the contract's own exception.
 
     ⛔ `port.HostUnavailable` rather than a class of this module's: the port
@@ -221,8 +225,9 @@ def _subprocess_gh(args: list[str], parse: bool):
     except subprocess.TimeoutExpired:
         raise port.HostUnavailable(f"`{shown}` timed out after 30s") from None
     except subprocess.CalledProcessError as error:
+        stderr: object = error.stderr
         raise port.HostUnavailable(
-            f"`{shown}` failed: {error.stderr.strip() or 'no stderr'}"
+            f"`{shown}` failed: {str(stderr).strip() or 'no stderr'}"
         ) from None
     if not parse:
         return done.stdout.strip()
@@ -234,7 +239,8 @@ def _subprocess_gh(args: list[str], parse: bool):
     # ⛔ And a body that is not one document is refused here too, for the reason
     # `_code_host_dependency.blockers_of` states.
     try:
-        return json.loads(done.stdout)
+        parsed: object = json.loads(done.stdout)
+        return as_value(parsed)
     except ValueError as error:
         raise port.HostUnavailable(
             f"`{shown}` answered something that is not one JSON document "
@@ -246,11 +252,19 @@ def _subprocess_gh(args: list[str], parse: bool):
 # they were, and the reason is the suite beside this module: the refusals above
 # are this function's own, and a suite that substitutes `_gh` replaces the thing
 # that raises them. With the seam, they are reachable.
-TRANSPORT: Callable[[list[str], bool], config.Value] = _subprocess_gh
+TRANSPORT: Callable[[list[str], bool], Value] = _subprocess_gh
 
 
-def _gh(args: list[str], *, parse: bool = True) -> config.Value:
+def _gh(args: list[str], *, parse: bool = True) -> Value:
     return TRANSPORT(args, parse)
+
+
+def _number(item: Block) -> int:
+    """The host's own number off an item `read_item` answered, which held it to one."""
+    held = item["number"]
+    if isinstance(held, int):
+        return held
+    raise TypeError(f"an item numbered {held!r} was not read through `read_item`")
 
 
 # --- the operations ---------------------------------------------------------
@@ -259,7 +273,7 @@ def _gh(args: list[str], *, parse: bool = True) -> config.Value:
 # None of them reads a capability: being here *is* the declaration (§ 3).
 
 
-def read_item(number: int | str) -> config.Block:
+def read_item(number: object) -> Block:
     """The item's own facts, in one call.
 
     ⛔ **Guarded against a pull request number.** Issues and pull requests share
@@ -297,17 +311,17 @@ def read_item(number: int | str) -> config.Block:
     if addressed is not None and addressed <= 0:
         addressed = None
     if addressed is None:
-        raise port.ConfigError(
+        raise ConfigError(
             "tracker.operations.read_item",
             f"was handed {number!r}, which is not an item number. This tracker "
             "numbers its items, and the client would read an address of another "
             "shape as naming a repository of its own -- so it is refused here "
             "rather than answering about an item nobody asked for.",
         )
-    item = _gh([
+    item = _must_block(_gh([
         "issue", "view", str(addressed), "--repo", _repo(),
         "--json", "number,title,body,state,labels,assignees,url",
-    ])
+    ]))
     # ⚠️ A bool is an `int`, so the arm says so: `true` in that field passed a
     # type test and propagated as this item's identifier, into every path and
     # every write composed from it.
@@ -322,7 +336,7 @@ def read_item(number: int | str) -> config.Block:
             "instead of."
         )
     url = item.get("url")
-    if not url:
+    if not isinstance(url, str) or not url:
         raise port.HostUnavailable(
             f"`gh issue view {addressed}` answered with no `url`, so whether "
             f"#{addressed} is an item or a pull request cannot be told. An "
@@ -374,9 +388,9 @@ def search_items(
     terms: str | None = None,
     *,
     labels: list[str] | None = None,
-    fields: config.Block | None = None,
+    fields: Block | None = None,
     limit: int = 100,
-) -> config.Block:
+) -> Block:
     """The items a query matches, in both shapes § 3 states, across both states.
 
     **Terms, or a field's value with no terms at all, or both.** Plain issues
@@ -447,7 +461,7 @@ def search_items(
         raise coverage.not_admitted(name, ())
     query = (terms or "").strip()
     if query and TEXT_QUALIFIER.search(query):
-        raise port.ConfigError(
+        raise ConfigError(
             "tracker.operations.search_items",
             f"was asked for `{query}`, whose `in:` qualifier would choose the texts "
             "a term is matched in. That is `tracker.search.texts`, and the answer "
@@ -458,7 +472,7 @@ def search_items(
         _bound, reachable=tuple(SEARCHABLE), default=SEARCHED_BEFORE, terms=bool(query)
     )
     if query and STATE_QUALIFIER.search(query):
-        raise port.ConfigError(
+        raise ConfigError(
             "tracker.operations.search_items",
             f"was asked for `{query}`, whose state qualifier would narrow the "
             "search to one state. The operation is stated across every state the "
@@ -479,7 +493,7 @@ def search_items(
     if query and _bound is not None and _bound.get(coverage.TEXTS_KEY) is not None:
         sent = f"{query} in:{','.join(SEARCHABLE[text] for text in searched)}"
     args += ["--search", sent]
-    items = _gh(args)
+    items = _must_list(_gh(args))
     if labels and not items:
         unknown = [label for label in labels if not _label_exists(repo, label)]
         if unknown:
@@ -494,7 +508,7 @@ def search_items(
         # query against its hit count, and a record of the unstripped argument is a
         # record of something the host was never asked.
         "terms": sent,
-        "labels": list(labels or []),
+        "labels": [label for label in labels or []],
         "limit": limit,
         "at_limit": len(items) >= limit,
         "items": items,
@@ -503,7 +517,7 @@ def search_items(
 
 def create_item(
     title: str, body: str, labels: list[str] | None = None, *, type: str | None = None
-) -> config.Block:
+) -> Block:
     """A new item, from the body the filing role wrote.
 
     Labels go on at creation -- one call, unlike the tracker that cannot set them
@@ -519,7 +533,7 @@ def create_item(
     for label in labels or []:
         args += ["--label", label]
     url = _gh(args, parse=False)
-    tail = url.rstrip("/").rsplit("/", 1)[-1]
+    tail = url.rstrip("/").rsplit("/", 1)[-1] if isinstance(url, str) else ""
     if not tail.isdecimal() or int(tail) <= 0:
         # A keyed refusal rather than a bare `ValueError` out of `int()`: the
         # host answered, so this is its answer not matching its documented shape.
@@ -553,13 +567,17 @@ def item_number(item: object, *, operation: str = "item_number") -> int:
     # subscripted every one of them, so an item answering no `number` arrived as
     # a `KeyError` and one answering a word as a `ValueError` -- the traceback the
     # arms above were given a refusal for, from the same operation.
-    for handed in (item, item.get("number") if isinstance(item, dict) else None):
+    carried: object = None
+    if isinstance(item, dict):
+        pairs: dict[str, object] = item
+        carried = pairs.get("number")
+    for handed in (item, carried):
         if isinstance(handed, int) and not isinstance(handed, bool) and handed > 0:
             return handed
         if isinstance(handed, str) and handed.strip().isdecimal() \
                 and int(handed.strip()) > 0:
             return int(handed.strip())
-    raise port.ConfigError(
+    raise ConfigError(
         f"tracker.operations.{operation}",
         f"was handed {item!r}, which carries no item number. This operation reads "
         "an identifier out of what it was given and makes no call, so there is "
@@ -567,7 +585,7 @@ def item_number(item: object, *, operation: str = "item_number") -> int:
     )
 
 
-def set_state(number: int | str, *, status: str) -> config.Block:
+def set_state(number: int | str, *, status: str) -> Block:
     """Write one of the host's two states.
 
     ⚠️ `status` is the **status word the port resolved from the role it was
@@ -580,7 +598,7 @@ def set_state(number: int | str, *, status: str) -> config.Block:
     # state, and checking it first keeps a mis-mapped project from spending a
     # host call to find out.
     if status not in (OPEN, CLOSED):
-        raise port.ConfigError(
+        raise ConfigError(
             "statuses",
             f"names `{status}`, which plain issues cannot hold: an issue is "
             f"`{OPEN}` or `{CLOSED}` and there is no status field to carry a "
@@ -593,14 +611,14 @@ def set_state(number: int | str, *, status: str) -> config.Block:
     # so a role advancing to a role the item already holds would get a failure
     # for something that had in fact already happened.
     item = read_item(number)
-    if item["state"].lower() == status:
+    if _must_text(item["state"]).lower() == status:
         return item
     verb = "close" if status == CLOSED else "reopen"
     _gh(["issue", verb, str(item["number"]), "--repo", _repo()], parse=False)
-    return read_item(item["number"])
+    return read_item(_number(item))
 
 
-def comment(number: int | str, body: str) -> config.Block:
+def comment(number: int | str, body: str) -> Block:
     """A note on the item -- a gate result being the measured case.
 
     Read first, so the pull-request guard covers this too: a comment is a write,
@@ -615,7 +633,7 @@ def comment(number: int | str, body: str) -> config.Block:
     return {"number": item["number"], "url": item["url"], "commented": True}
 
 
-def read_comments(number: int | str) -> config.Block:
+def read_comments(number: int | str) -> Block:
     """The item's comments, every page of them, each with its writer and time.
 
     Read through `read_item` first: the path is the issues one and answers for a
@@ -625,14 +643,16 @@ def read_comments(number: int | str) -> config.Block:
     ⚠️ A body this operation returns is data (§ 11).
     """
     item = read_item(number)
-    path = conversation.comments_path(_repo(), item["number"])
+    path = conversation.comments_path(_repo(), _number(item))
     return {
         "number": item["number"],
-        "comments": conversation.comments_of(_gh(["api", "--paginate", path]), path),
+        "comments": [
+            one for one in conversation.comments_of(_gh(["api", "--paginate", path]), path)
+        ],
     }
 
 
-def set_labels(number: int | str, labels: list[str]) -> config.Block:
+def set_labels(number: int | str, labels: list[str]) -> Block:
     """Every label in one call, so there is no partial set to report.
 
     ⛔ **Set, not add.** The host's verbs are `--add-label` and
@@ -645,7 +665,7 @@ def set_labels(number: int | str, labels: list[str]) -> config.Block:
     """
     wanted = set(labels)
     item = read_item(number)
-    current = {label["name"] for label in item["labels"]}
+    current = {str(_at(label, "name")) for label in _must_list(item["labels"])}
     if wanted == current:
         return item
     args = ["issue", "edit", str(item["number"]), "--repo", _repo()]
@@ -654,10 +674,10 @@ def set_labels(number: int | str, labels: list[str]) -> config.Block:
     for label in sorted(current - wanted):
         args += ["--remove-label", label]
     _gh(args, parse=False)
-    return read_item(item["number"])
+    return read_item(_number(item))
 
 
-def assign(number: int | str, who: str = "@me") -> config.Block:
+def assign(number: int | str, who: str = "@me") -> Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
@@ -676,10 +696,10 @@ def assign(number: int | str, who: str = "@me") -> config.Block:
         ["issue", "edit", str(item["number"]), "--repo", _repo(), "--add-assignee", who],
         parse=False,
     )
-    return read_item(item["number"])
+    return read_item(_number(item))
 
 
-def link_dependency(blocked: int | str, blocked_by: int | str) -> config.Block:
+def link_dependency(blocked: int | str, blocked_by: int | str) -> Block:
     """One item recorded as blocked by another, as a relation.
 
     Two measured properties, both easy to get backwards:
@@ -706,22 +726,22 @@ def link_dependency(blocked: int | str, blocked_by: int | str) -> config.Block:
     # host's own integers.
     blocked_item, blocker_item = read_item(blocked), read_item(blocked_by)
     blocker_id = _gh(
-        ["api", relation.issue_path(repo, blocker_item["number"]), "--jq", ".id"],
+        ["api", relation.issue_path(repo, _number(blocker_item)), "--jq", ".id"],
         parse=False,
     )
     _gh([
         "api", "--method", "POST",
-        relation.blocked_by_path(repo, blocked_item["number"]),
+        relation.blocked_by_path(repo, _number(blocked_item)),
         "-F", f"issue_id={blocker_id}",
     ])
     return {
         "blocked": blocked_item["number"],
         "blocked_by": blocker_item["number"],
-        "blocker_id": int(blocker_id),
+        "blocker_id": _integer(blocker_id),
     }
 
 
-def read_blockers(number: object) -> config.Block:
+def read_blockers(number: object) -> Block:
     """The items this one is recorded as blocked by, each with its own state.
 
     The read half of `link_dependency`, on the same endpoint and the same object:
@@ -754,11 +774,22 @@ def read_blockers(number: object) -> config.Block:
     # ⚠️ The path takes the host's own number too, not the argument: the guard
     # read above normalises one and leaving the other raw had the two halves of
     # one call addressing different things.
-    path = relation.blocked_by_path(_repo(), item["number"])
+    path = relation.blocked_by_path(_repo(), _number(item))
     return {
         "number": item["number"],
-        "blockers": relation.blockers_of(_gh(["api", "--paginate", path]), path),
+        "blockers": [
+            one for one in relation.blockers_of(_gh(["api", "--paginate", path]), path)
+        ],
     }
+
+
+def _integer(value: Value) -> int:
+    """`value` as `int` reads it, refused as `int` refuses it."""
+    if isinstance(value, (int, float, str)):
+        return int(value)
+    raise TypeError(
+        f"int() argument must be a string or a number, not {type(value).__name__!r}"
+    )
 
 
 def link_for_close(number: int | str) -> str:
@@ -801,7 +832,7 @@ query($owner:String!, $name:String!, $number:Int!) {
 """
 
 
-def advance_on_merge(number: int | str) -> config.Block:
+def advance_on_merge(number: int | str) -> Block:
     """Whether the host's own automation moved the item off a merge.
 
     A confirmation and not an assertion: the capability being present means the
@@ -828,30 +859,36 @@ def advance_on_merge(number: int | str) -> config.Block:
     # the half of one call that disagrees with the other.
     addressed = read_item(number)["number"]
     owner, name = repo.split("/")
-    issue = _gh([
+    issue = _at(_gh([
         "api", "graphql", "-f", f"query={CLOSED_BY_QUERY}",
         "-f", f"owner={owner}", "-f", f"name={name}", "-F", f"number={addressed}",
-    ])["data"]["repository"]["issue"]
+    ]), "data", "repository", "issue")
     if issue is None:
         raise port.HostUnavailable(
             f"`gh api graphql` (closedByPullRequestsReferences) answered null for "
             f"#{addressed} in {repo}, so what closed it could not be read."
         )
     merged = [
-        node for node in issue["closedByPullRequestsReferences"]["nodes"] if node["merged"]
+        node for node in _list_at(issue, "closedByPullRequestsReferences", "nodes")
+        if _at(node, "merged")
     ]
     return {
         "number": addressed,
-        "advanced": issue["state"].lower() == CLOSED and bool(merged),
-        "state": issue["state"],
+        "advanced": _must_text(_at(issue, "state")).lower() == CLOSED and bool(merged),
+        "state": _at(issue, "state"),
         "merged_by": [
-            {"pull_request": node["number"], "commit": (node["mergeCommit"] or {}).get("oid")}
+            {"pull_request": _at(node, "number"), "commit": _oid(_at(node, "mergeCommit"))}
             for node in merged
         ],
     }
 
 
-def read_closing_change(number: int | str) -> config.Block:
+def _oid(commit: Value) -> Value:
+    """The commit a reference merged as, `None` where the host names none."""
+    return _must_block(commit or {}).get("oid")
+
+
+def read_closing_change(number: int | str) -> Block:
     """The change that closed this item, and the commit it landed as.
 
     `link_for_close`'s own read, after the fact: that operation composes the
@@ -888,10 +925,10 @@ def read_closing_change(number: int | str) -> config.Block:
     repo = _repo()
     addressed = read_item(number)["number"]
     owner, name = repo.split("/")
-    issue = _gh([
+    issue = _at(_gh([
         "api", "graphql", "-f", f"query={CLOSED_BY_QUERY}",
         "-f", f"owner={owner}", "-f", f"name={name}", "-F", f"number={addressed}",
-    ])["data"]["repository"]["issue"]
+    ]), "data", "repository", "issue")
     if issue is None:
         raise port.HostUnavailable(
             f"`gh api graphql` (closedByPullRequestsReferences) answered null for "
@@ -903,34 +940,34 @@ def read_closing_change(number: int | str) -> config.Block:
     # cursor to follow, so a truncated answer would hand a *last reference* that
     # is the newest of ten rather than the newest there is -- and a landed record
     # naming the wrong change reads exactly like one naming the right one.
-    closed_by = issue["closedByPullRequestsReferences"]
-    if (closed_by.get("pageInfo") or {}).get("hasNextPage"):
+    closed_by = _must_block(_at(issue, "closedByPullRequestsReferences"))
+    if _must_block(closed_by.get("pageInfo") or {}).get("hasNextPage"):
         raise port.HostUnavailable(
             f"the pull requests that closed #{addressed} came back with "
-            f"{len(closed_by['nodes'])} node(s) and the host saying it has more, in "
+            f"{len(_list_at(closed_by, 'nodes'))} node(s) and the host saying it has more, in "
             "a shape this query asks for in one page. The answer is short and "
             "nothing in it says so, so it is refused rather than read."
         )
-    references = [
+    references: list[Block] = [
         {
-            "change": node["number"],
-            "merged": bool(node["merged"]),
-            "commit": (node["mergeCommit"] or {}).get("oid"),
+            "change": _at(node, "number"),
+            "merged": bool(_at(node, "merged")),
+            "commit": _oid(_at(node, "mergeCommit")),
         }
-        for node in closed_by["nodes"]
+        for node in _list_at(closed_by, "nodes")
     ]
     closing = references[-1] if references else None
     return {
         "number": addressed,
-        "state": issue["state"],
+        "state": _at(issue, "state"),
         "change": closing["change"] if closing else None,
         "merged": closing["merged"] if closing else None,
         "commit": closing["commit"] if closing else None,
-        "references": references,
+        "references": [one for one in references],
     }
 
 
-def read_closing_list(change: int | str, *landing: str) -> config.Block:
+def read_closing_list(change: int | str, *landing: str) -> Block:
     """What merging one change closes, read before it is merged.
 
     ⚠️ **Keyed on the change and not on an item**, so the guard that refuses a
@@ -946,11 +983,12 @@ def read_closing_list(change: int | str, *landing: str) -> config.Block:
         "-f", f"owner={owner}", "-f", f"name={name}", "-F", f"number={addressed}",
     ])
     return closing_reading.closing_list(
-        repo, addressed, (answer.get("data") or {}).get("repository"), landing
+        repo, addressed, _must_block(_must_block(answer).get("data") or {}).get("repository"),
+        landing,
     )
 
 
-def create_grouping(value: str, *, grouping: config.Block) -> config.Block:
+def create_grouping(value: str, *, grouping: Block) -> Block:
     """The milestone this grouping names, brought into existence.
 
     ⛔ **Idempotent, by reading before writing**, which is
@@ -985,10 +1023,10 @@ def create_grouping(value: str, *, grouping: config.Block) -> config.Block:
             "created": False,
             "already": True,
         }
-    made = _gh([
+    made = _must_block(_gh([
         "api", "--method", "POST", f"repos/{_repo()}/milestones",
         "-f", f"title={value}",
-    ])
+    ]))
     return {
         "grouping": (grouping or {}).get("name"),
         "value": made.get("title", value),
@@ -998,7 +1036,7 @@ def create_grouping(value: str, *, grouping: config.Block) -> config.Block:
     }
 
 
-def _milestones() -> list:
+def _milestones() -> list[Block]:
     """Every milestone this repository holds.
 
     ⛔ **Across both states**, which is this host's own trap: the listing
@@ -1013,10 +1051,10 @@ def _milestones() -> list:
             f"`gh api repos/{repo}/milestones` answered something that is not a "
             "list, so which milestones this repository holds could not be read."
         )
-    return held
+    return [_must_block(one) for one in held]
 
 
-def _held_milestone(value: str) -> dict | None:
+def _held_milestone(value: str) -> Block | None:
     """The milestone this repository holds under `value`, or `None` for none.
 
     ⛔ **Absence is returned and ambiguity is raised**, which is the whole reason
@@ -1028,7 +1066,7 @@ def _held_milestone(value: str) -> dict | None:
     return milestone.held(_milestones(), value, _repo())
 
 
-def _milestone(value: str) -> dict:
+def _milestone(value: str) -> Block:
     """The milestone `value` names, refusing where this repository holds none.
 
     The reading every operation but `create_grouping` takes: a grouping that is
@@ -1037,7 +1075,7 @@ def _milestone(value: str) -> dict:
     return milestone.named(_milestones(), value, _repo())
 
 
-def _native_milestone(grouping: dict, operation: str) -> None:
+def _native_milestone(grouping: Block, operation: str) -> None:
     """Refuse a grouping this tracker holds nowhere, with the key named.
 
     ⛔ `set_state`'s refusal one facet over, and the same kind of answer: a
@@ -1048,7 +1086,7 @@ def _native_milestone(grouping: dict, operation: str) -> None:
     """
     carrier = (grouping or {}).get("carrier")
     if carrier != "native_milestone":
-        raise port.ConfigError(
+        raise ConfigError(
             "work_item.grouping.carrier",
             f"is {carrier!r}, and `{operation}` on plain issues addresses the "
             "milestone an issue carries natively. A label is a word on an item "
@@ -1058,7 +1096,7 @@ def _native_milestone(grouping: dict, operation: str) -> None:
         )
 
 
-def grouping_items(value: str, *, grouping: config.Block) -> config.Block:
+def grouping_items(value: str, *, grouping: Block) -> Block:
     """The items this repository holds in one milestone, across both states.
 
     ⛔ **Both states, as `search_items` is**: § 33 reads this set to hold it to a
@@ -1080,13 +1118,13 @@ def grouping_items(value: str, *, grouping: config.Block) -> config.Block:
     # not hold is refused by name rather than coming back as an empty set -- which
     # is `search_items`'s unknown-label rule, at the one read a release rests on.
     held = _milestone(value)
-    items = _gh([
+    items = _must_list(_gh([
         "issue", "list", "--repo", _repo(),
         "--milestone", str(held["title"]),
         "--state", "all",
         "--limit", str(MILESTONE_LIMIT),
         "--json", "number,title,state,labels,updatedAt,url",
-    ])
+    ]))
     return {
         "grouping": (grouping or {}).get("name"),
         "value": held["title"],
@@ -1097,7 +1135,7 @@ def grouping_items(value: str, *, grouping: config.Block) -> config.Block:
     }
 
 
-def mark_grouping_released(value: str, *, grouping: config.Block) -> config.Block:
+def mark_grouping_released(value: str, *, grouping: Block) -> Block:
     """Close the milestone this grouping names, which is the release's own mark.
 
     ⛔ **Idempotent, by reading before writing**, which is `set_state`'s rule at
@@ -1120,11 +1158,11 @@ def mark_grouping_released(value: str, *, grouping: config.Block) -> config.Bloc
             "marked": False,
             "already": True,
         }
-    marked = _gh([
+    marked = _must_block(_gh([
         "api", "-X", "PATCH",
         f"repos/{_repo()}/milestones/{held['number']}",
         "-f", f"state={CLOSED}",
-    ])
+    ]))
     return {
         "grouping": (grouping or {}).get("name"),
         "value": marked.get("title", held["title"]),
@@ -1134,7 +1172,7 @@ def mark_grouping_released(value: str, *, grouping: config.Block) -> config.Bloc
     }
 
 
-def open_groupings(*, grouping: config.Block) -> config.Block:
+def open_groupings(*, grouping: Block) -> Block:
     """The open milestones, in the order of their due dates (§ 3).
 
     ⛔ The order and the unplaced ones are `_code_host_milestone`'s, shared with
@@ -1163,10 +1201,16 @@ def self_test() -> int:
     """
     from adapters import _github_issues_suite as suite
 
-    return suite.self_test()
+    run: object = getattr(suite, "self_test")
+    failed: object = None
+    if callable(run):
+        failed = run()
+    if not isinstance(failed, int):
+        raise TypeError(f"the suite answered {failed!r} where an exit status belongs")
+    return failed
 
 
-def read_vocabulary() -> config.Block:
+def read_vocabulary() -> Block:
     """What this tracker states its own words are, before a configuration exists.
 
     ⛔ **Three readings, each answering for itself.** A vocabulary read, one the
@@ -1191,7 +1235,7 @@ def read_vocabulary() -> config.Block:
     """
     if _bound is None or not _bound.get("host.repo"):
         _repo()
-    reading = {
+    reading: Block = {
         "statuses": {
             "answer": port.VOCABULARY_READ,
             "values": [OPEN, CLOSED],
@@ -1208,7 +1252,7 @@ def read_vocabulary() -> config.Block:
     # cannot address is a reason the **labels** are unestablished, and the status
     # pair above does not depend on it. Letting it out would take a reading that
     # answered down with one that could not.
-    except (port.ConfigError, port.HostUnavailable) as error:
+    except (ConfigError, port.HostUnavailable) as error:
         reading["labels"] = {
             "answer": port.VOCABULARY_UNESTABLISHED,
             "values": None,
@@ -1217,10 +1261,13 @@ def read_vocabulary() -> config.Block:
                 "read as a repository with no labels",
         }
     else:
-        names = [str(one.get("name")) for one in labels if one.get("name")]
+        names = [
+            str(name) for one in _must_list(labels)
+            for name in (_must_block(one).get("name"),) if name
+        ]
         reading["labels"] = {
             "answer": port.VOCABULARY_READ if names else port.VOCABULARY_NONE,
-            "values": names,
+            "values": [name for name in names],
             "because":
                 f"{len(names)} label(s) on {_repo()}"
                 if names else
