@@ -570,9 +570,10 @@ def self_test() -> int:
         and statuses.get("values") == [one["name"] for one in board_lists],
         f"answered {statuses!r}",
     )
+    offered = statuses.get("values") or []
     check(
         "an archived list is not offered as a word a card can be moved into",
-        "an archived list" not in config.as_list(statuses.get("values") or []),
+        isinstance(offered, (list, str)) and "an archived list" not in offered,
         f"offered {statuses.get('values')!r}",
     )
     check(
