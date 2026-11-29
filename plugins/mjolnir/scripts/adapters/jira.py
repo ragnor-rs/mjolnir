@@ -107,6 +107,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from typing import Protocol
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `adapters.jira`, so the contract beside it is not otherwise on the path, and
@@ -339,10 +340,10 @@ _bound = None
 # and the account this credential is are both per site and neither changes within
 # a run, so each is read once; a **field** added seconds ago is the one thing
 # that would be missed, and a name that does not resolve re-reads before refusing.
-_sites: dict[str, dict] = {}
+_sites: dict[str, config.Block] = {}
 
 
-def bind(configuration) -> None:
+def bind(configuration: config.Config | None) -> None:
     """Take the configuration for the operation about to run.
 
     `Port.invoke` calls this before every operation, so it is per call rather
@@ -478,8 +479,8 @@ def _shown(method: str, path: str, params: dict | None = None) -> str:
 def _urlopen_request(
     method: str,
     path: str,
-    params: dict | None = None,
-    body: dict | None = None,
+    params: config.Block | None = None,
+    body: config.Block | None = None,
     *,
     where: str = "",
     auth: str = "",
@@ -526,7 +527,22 @@ def _urlopen_request(
 # what earns a test here is a parse, an ordering or a guard over the host's
 # answers, and every one of those is unreachable from a suite that cannot answer
 # as the host. Rebound for the length of a case and restored, never for a process.
-TRANSPORT = _urlopen_request
+class Transport(Protocol):
+    """The seam's shape: what `_urlopen_request` takes and answers."""
+
+    def __call__(
+        self,
+        method: str,
+        path: str,
+        params: config.Block | None = None,
+        body: config.Block | None = None,
+        *,
+        where: str = "",
+        auth: str = "",
+    ) -> tuple[int, str]: ...
+
+
+TRANSPORT: Transport = _urlopen_request
 
 
 def _call(method: str, path: str, *, params: dict | None = None, body: dict | None = None):
@@ -780,7 +796,7 @@ def _list_item(text: str) -> dict:
     return {"type": "listItem", "content": [_paragraph(text)]}
 
 
-def as_document(text: str) -> dict:
+def as_document(text: str) -> config.Block:
     """A body, as the document this tracker's interface takes.
 
     ⚠️ Blank-line separated blocks, each read as the one shape its first line
@@ -846,7 +862,7 @@ def as_document(text: str) -> dict:
     return {"type": "doc", "version": 1, "content": content}
 
 
-def as_text(node) -> str:
+def as_text(node: config.Value) -> str:
     """A document, back as the body it was written as.
 
     ⛔ The inverse of `as_document` over `RENDERED` and nothing more. A node this
@@ -1068,7 +1084,7 @@ def _named_values(issue: dict, names: list[str]) -> dict:
     return found
 
 
-def read_item(key: str, *, fields: list[str] | None = None) -> dict:
+def read_item(key: str, *, fields: list[str] | None = None) -> config.Block:
     """The item's own facts, in one call.
 
     ⛔ **The project guard runs first**, before anything is read: this is the
@@ -1101,7 +1117,7 @@ def read_item(key: str, *, fields: list[str] | None = None) -> dict:
     return _shaped(issue, named=named)
 
 
-def item_number(item: dict | str) -> str:
+def item_number(item: config.Value) -> str:
     """The identifier the branch name and the pull request carry.
 
     ⚠️ Makes **no host call**, so a string is returned as given -- held to the
@@ -1157,9 +1173,9 @@ def as_query(
     project: str,
     terms: str | None,
     labels: list[str] | None,
-    fields: dict | None,
+    fields: config.Block | None,
     *,
-    texts: list[str] | tuple = ("summary",),
+    texts: list[str] | tuple[str, ...] = ("summary",),
 ) -> str:
     """The query one search sends, bounded by the project.
 
@@ -1191,9 +1207,9 @@ def search_items(
     terms: str | None = None,
     *,
     labels: list[str] | None = None,
-    fields: dict | None = None,
+    fields: config.Block | None = None,
     limit: int = 100,
-) -> dict:
+) -> config.Block:
     """The items a query matches, across every state the tracker holds.
 
     **Terms, or a field's value with no terms at all, or both** -- which on this
@@ -1592,10 +1608,10 @@ def _create_fields(stated) -> dict:
 def create_item(
     title: str,
     body: str,
-    labels: list[str] | None = None,
+    labels: list[str] | str | None = None,
     type: str | None = None,
-    fields: dict | None = None,
-) -> dict:
+    fields: config.Block | str | None = None,
+) -> config.Block:
     """A new item, from the body the filing role wrote.
 
     ⛔ **A type is required here, and this is the one place this tracker forces a
@@ -1669,7 +1685,7 @@ def create_item(
     return item
 
 
-def transitions(key: str, *, with_fields: bool = False) -> list[dict]:
+def transitions(key: str, *, with_fields: bool = False) -> list[config.Block]:
     """Every move this item can make right now, with the status each leads to.
 
     ⚠️ Right **now**, for this account: what is on offer depends on the item's
@@ -1789,7 +1805,7 @@ def _not_held(wanted: dict, item: dict) -> str:
     return ", ".join(short)
 
 
-def set_state(key: str, *, status: str) -> dict:
+def set_state(key: str, *, status: str) -> config.Block:
     """Move the item by the transition that leads to a status, found by name.
 
     ⚠️ `status` is the **status word the port resolved from the role it was asked
@@ -1876,7 +1892,7 @@ def set_state(key: str, *, status: str) -> dict:
     return moved
 
 
-def set_field(key: str, field: str, value) -> dict:
+def set_field(key: str, field: str, value: config.Value) -> config.Block:
     """A value written onto the item, where a facet states the field.
 
     The operation § 4.3's estimate, § 4.5's date and § 4.6's priority reach this
@@ -1911,7 +1927,7 @@ def set_field(key: str, field: str, value) -> dict:
     return item
 
 
-def comment(key: str, body: str) -> dict:
+def comment(key: str, body: str) -> config.Block:
     """A note on the item -- a gate result being the measured case.
 
     Read first, so the project guard covers this too: a comment is a write, and
@@ -1929,7 +1945,7 @@ def comment(key: str, body: str) -> dict:
     }
 
 
-def read_comments(key: str) -> dict:
+def read_comments(key: str) -> config.Block:
     """The item's comments, every page of them, each with its writer and time.
 
     ⛔ **Held to the host's own total, and to a total that did not move.** The
@@ -1999,7 +2015,7 @@ def read_comments(key: str) -> dict:
     ]}
 
 
-def set_labels(key: str, labels: list[str]) -> dict:
+def set_labels(key: str, labels: list[str]) -> config.Block:
     """Every label set in one call, so there is no partial set to report.
 
     ⛔ **Set, not add.** The host takes the whole list for this field, so an item
@@ -2016,7 +2032,7 @@ def set_labels(key: str, labels: list[str]) -> dict:
     return read_item(key)
 
 
-def assign(key: str, who: str = "@me") -> dict:
+def assign(key: str, who: str = "@me") -> config.Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
@@ -2053,7 +2069,7 @@ def assign(key: str, who: str = "@me") -> dict:
     return read_item(key)
 
 
-def link_dependency(blocked: str, blocked_by: str) -> dict:
+def link_dependency(blocked: str, blocked_by: str) -> config.Block:
     """One item recorded as blocked by another, as a relation.
 
     ⛔ **The call's `inwardIssue` is the item that BLOCKS**, which is the
@@ -2096,7 +2112,7 @@ def link_dependency(blocked: str, blocked_by: str) -> dict:
     }
 
 
-def read_blockers(key: str) -> dict:
+def read_blockers(key: str) -> config.Block:
     """The items this one is recorded as blocked by, each with its own state.
 
     The read half of `link_dependency`, and ⛔ **it makes no call of its own**: the
@@ -2171,7 +2187,7 @@ def _relation(name: str) -> tuple[str, str | None]:
     return mapped["type"], mapped.get("side")
 
 
-def link_relation(item: str, other: str, relation: str) -> dict:
+def link_relation(item: str, other: str, relation: str) -> config.Block:
     """One item recorded as standing in a non-blocking relation to another.
 
     ⛔ **The side is what `item` reads, and the call's positions run the other
@@ -2203,7 +2219,7 @@ def link_relation(item: str, other: str, relation: str) -> dict:
     return {"item": on_item, "other": on_other, "relation": relation}
 
 
-def read_relations(key: str) -> dict:
+def read_relations(key: str) -> config.Block:
     """The items this one is related to, each under the project's own name.
 
     The read half of `link_relation`, and ⛔ **it makes no call of its own**, for
@@ -2245,7 +2261,7 @@ def read_relations(key: str) -> dict:
     return {"key": item["key"], "relations": named, "unnamed": unnamed}
 
 
-def advance_on_merge(key: str) -> dict:
+def advance_on_merge(key: str) -> config.Block:
     """Whether something other than this credential moved the item.
 
     ⛔ **A confirmation and not an assertion**, as on the code host: the
@@ -2300,7 +2316,7 @@ def advance_on_merge(key: str) -> dict:
     }
 
 
-def grouping_items(value: str, *, grouping: dict) -> dict:
+def grouping_items(value: str, *, grouping: config.Block) -> config.Block:
     """The items this project holds in one grouping, by one bounded query.
 
     ⛔ **One query rather than a read per item**, and the field is the
@@ -2395,7 +2411,7 @@ def _agile_pages(path: str, params: dict) -> tuple[list[dict], bool]:
         start += len(values)
 
 
-def read_current_grouping(*, grouping: dict) -> dict:
+def read_current_grouping(*, grouping: config.Block) -> config.Block:
     """The grouping value this tracker itself marks open, for one of § 4.8's.
 
     ⛔ **Answered for the tracker's own sprint field and nothing else.** A sprint
@@ -2493,7 +2509,7 @@ def _holds_versions(found: dict) -> bool:
     return VERSION_TYPE in (schema.get("type"), schema.get("items"))
 
 
-def open_groupings(*, grouping: dict) -> dict:
+def open_groupings(*, grouping: config.Block) -> config.Block:
     """This project's unreleased versions, in the project's own version order (§ 3).
 
     ⛔ **Answered for a field holding versions and nothing else.** A version list
@@ -2545,7 +2561,7 @@ def open_groupings(*, grouping: dict) -> dict:
     }
 
 
-def mark_grouping_released(value: str, *, grouping: dict) -> dict:
+def mark_grouping_released(value: str, *, grouping: config.Block) -> config.Block:
     """Mark released the version a grouping's value names, and nothing else about it.
 
     ⛔ **Answered for a grouping held in a field whose values are versions, and
@@ -2637,7 +2653,7 @@ def mark_grouping_released(value: str, *, grouping: dict) -> dict:
     }
 
 
-def read_vocabulary() -> dict:
+def read_vocabulary() -> config.Block:
     """What this project states its own words are, before a configuration exists.
 
     ⛔ **The statuses are read per issue type and flattened once**, because this
