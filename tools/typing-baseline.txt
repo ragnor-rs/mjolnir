@@ -1,5 +1,0 @@
-# The modules tools/check_typing.py does not yet hold: exactly the ones that failed it when the
-# gate landed. This list only shrinks. The check reddens on an entry added here, on an entry for a
-# module that now passes, and on an entry naming no tracked file, so a module that comes off it
-# stays held. What the gate holds is stated in docs/single-source-of-truth.md.
-
