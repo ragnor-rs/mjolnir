@@ -39,6 +39,7 @@ import os
 import re
 import subprocess
 import sys
+from typing import Callable, Iterator
 
 # --- the grammar -----------------------------------------------------------
 #
@@ -195,13 +196,12 @@ def prose_lines(text: str) -> set[int]:
                 in_frontmatter = False
             continue
         opened = FENCE.match(line)
-        if fence is None and opened:
-            fence = opened.group("marker")
+        marker: str | None = opened.group("marker") if opened else None
+        if fence is None and marker is not None:
+            fence = marker
             continue
         if fence is not None:
-            if opened and opened.group("marker")[0] == fence[0] and len(
-                opened.group("marker")
-            ) >= len(fence):
+            if marker is not None and marker[0] == fence[0] and len(marker) >= len(fence):
                 fence = None
             continue
         out.add(number)
@@ -270,7 +270,7 @@ class Change:
 # --- reading the change -----------------------------------------------------
 
 
-def _git(root: str, *args: str) -> subprocess.CompletedProcess:
+def _git(root: str, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", "-C", root, *args], capture_output=True, text=True, check=False
     )
@@ -358,20 +358,23 @@ def read_change(root: str, patterns: tuple[str, ...] = ("*.md",)) -> Change:
         raise Unreadable(f"the diff against `{base[:12]}` could not be read: {diff.stderr.strip()}")
 
     added: dict[str, set[int]] = {}
-    path = None
+    path: str | None = None
     for line in diff.stdout.splitlines():
         if line.startswith("diff --git "):
             path = None
             continue
         header = FILE_HEADER.match(line)
         if header:
-            path = header.group("path")
+            header_path: str = header.group("path")
+            path = header_path
             added.setdefault(path, set())
             continue
         hunk = HUNK.match(line)
         if hunk and path:
-            start = int(hunk.group("start"))
-            count = 1 if hunk.group("count") is None else int(hunk.group("count"))
+            start_text: str = hunk.group("start")
+            count_text: str | None = hunk.group("count")
+            start = int(start_text)
+            count = 1 if count_text is None else int(count_text)
             added[path].update(range(start, start + count))
 
     text: dict[str, str] = {}
@@ -393,7 +396,7 @@ def read_change(root: str, patterns: tuple[str, ...] = ("*.md",)) -> Change:
 # the arm it was written for.
 
 
-def _held(change: Change):
+def _held(change: Change) -> Iterator[tuple[str, int, str, str]]:
     """(path, line number, the line, the line with shown markers set aside)."""
     for path in sorted(change.text):
         lines = split_lines(change.text[path])
@@ -404,7 +407,7 @@ def _held(change: Change):
             yield path, number, lines[number - 1], shown_only(lines[number - 1])
 
 
-def _held_paragraphs(change: Change):
+def _held_paragraphs(change: Change) -> Iterator[tuple[str, int, str, str]]:
     """(path, the run's first line number, the run joined, and it set aside).
 
     ⛔ A pass record wrapped across two lines is the measured habit's own shape
@@ -419,7 +422,9 @@ def _held_paragraphs(change: Change):
         prose = prose_lines(change.text[path])
         run: list[tuple[int, str]] = []
 
-        def flush(run=run, path=path):
+        def flush(
+            run: list[tuple[int, str]] = run, path: str = path
+        ) -> tuple[str, int, str, str] | None:
             if len(run) > 1:
                 joined = " ".join(line.strip() for _, line in run)
                 return path, run[0][0], joined, shown_only(joined)
@@ -452,7 +457,7 @@ def check_the_change_was_read(change: Change) -> list[str]:
 
 
 def check_no_dated_pass_record(change: Change) -> list[str]:
-    problems = []
+    problems: list[str] = []
     reported: set[tuple[str, int]] = set()
     for path, number, line, cleaned in _held(change):
         heading = HEADING.match(line)
@@ -487,7 +492,7 @@ def check_no_dated_pass_record(change: Change) -> list[str]:
 
 
 def check_no_former_value(change: Change) -> list[str]:
-    problems = []
+    problems: list[str] = []
     for path, number, line, cleaned in _held(change):
         found = FORMER_VALUE.search(cleaned)
         if found:
@@ -500,7 +505,7 @@ def check_no_former_value(change: Change) -> list[str]:
 
 
 def check_no_previous_pass_clause(change: Change) -> list[str]:
-    problems = []
+    problems: list[str] = []
     for path, number, line, cleaned in _held(change):
         found = PREVIOUS_PASS.search(cleaned)
         if found:
@@ -511,7 +516,7 @@ def check_no_previous_pass_clause(change: Change) -> list[str]:
     return problems
 
 
-CHECKS = [
+CHECKS: list[tuple[str, Callable[[Change], list[str]]]] = [
     ("the markdown this change touches was read", check_the_change_was_read),
     ("no dated record of a pass", check_no_dated_pass_record),
     ("no figure beside its former value", check_no_former_value),
@@ -572,14 +577,14 @@ WHOLE = Change(
 )
 
 
-def _plant(line: str):
+def _plant(line: str) -> Callable[[Change], Change]:
     def apply(change: Change) -> Change:
         return change.plant(line)
 
     return apply
 
 
-def _carry(line: str):
+def _carry(line: str) -> Callable[[Change], Change]:
     def apply(change: Change) -> Change:
         return change.carry(line)
 
@@ -676,7 +681,7 @@ THE_MEASURED_SHAPE = (
     "### Revalidation 2026-10-19 — the figures re-derived rather than recalled"
 )
 
-VIOLATIONS = [
+VIOLATIONS: list[tuple[str, str, Callable[[Change], Change]]] = [
     ("the markdown this change touches was read", "a document the sweep cannot open",
      _plant_unreadable),
     ("no dated record of a pass", "the measured shape: a dated revalidation heading",
@@ -731,7 +736,7 @@ ARM_OF = {
 # plant asserts is that the grammar stays narrow. Calling both "verified by
 # disabling its own exclusion" overstated three of the six.
 
-EXEMPTIONS = [
+EXEMPTIONS: list[tuple[str, Callable[[Change], Change]]] = [
     # ⛔ The rule's own carve-out, and the one this check exists inside: an
     # artifact's existing history is not this change's business. An exclusion,
     # verified by marking the line added and watching the arms redden.

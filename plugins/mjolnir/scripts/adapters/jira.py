@@ -780,7 +780,7 @@ def _list_item(text: str) -> dict:
     return {"type": "listItem", "content": [_paragraph(text)]}
 
 
-def as_document(text: str) -> dict:
+def as_document(text: str) -> dict[str, object]:
     """A body, as the document this tracker's interface takes.
 
     ⚠️ Blank-line separated blocks, each read as the one shape its first line

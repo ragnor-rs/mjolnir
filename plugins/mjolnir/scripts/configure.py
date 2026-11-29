@@ -73,7 +73,7 @@ from __future__ import annotations
 import argparse
 import copy
 import fnmatch
-import functools
+import importlib
 import json
 import os
 import re
@@ -81,13 +81,14 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+from typing import Callable, Iterator, Sequence, TypedDict, TypeVar
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config  # noqa: E402 -- the one reader of the surface
-from config import ConfigError  # noqa: E402
+from config import Block, ConfigError, Facts, Value  # noqa: E402
 
 # ⛔ Imported for two things and neither is a rule: the one seam a tracker is
 # reached through, and the words a vocabulary read answers with. Those words are
@@ -102,6 +103,20 @@ except ModuleNotFoundError:  # pragma: no cover - environment, not logic
         "configure.py needs PyYAML to read an answers file and render a configuration.\n"
         "Install it with: python3 -m pip install pyyaml"
     )
+
+
+def _loaded(text: str) -> Value:
+    """One YAML document as a `Value`, a parser error left to propagate as PyYAML raises it."""
+    loaded: object = yaml.safe_load(text)
+    return config.as_value(loaded)
+
+
+def _dumped(value: Value) -> str:
+    """One value written as YAML the way this module renders a configuration: in the order
+    given, unicode kept, and never folded."""
+    written: str = yaml.safe_dump(value, sort_keys=False, allow_unicode=True, width=10 ** 6)
+    return written
+
 
 # The exit status reserved for questions still standing, named for the reason
 # `release.py` names its own: a caller comparing against a literal is comparing
@@ -1890,7 +1905,7 @@ ENTRY_LINE = re.compile(r"^(?P<indent>\s*)-\s+(?P<key>[A-Za-z_][\w-]*):")
 KEY_LINE = re.compile(r"^(?P<indent>\s*)(?P<key>[A-Za-z_][\w-]*):")
 
 
-def walk(surface_text: str):
+def walk(surface_text: str) -> Iterator[tuple[str, str]]:
     """Yield `(the normalized path, the section it is stated under)` in file order.
 
     The walk is the reader's own -- indentation is the nesting -- and the one
@@ -2039,7 +2054,7 @@ def _collection_patterns() -> set[str]:
     return set(COLLECTIONS) | {absolute(known) for known in COLLECTIONS}
 
 
-def _shape(parts, patterns: set[str]) -> str:
+def _shape(parts: Sequence[str], patterns: set[str]) -> str:
     """A path with every project-chosen segment written as `*`."""
     out: list[str] = []
     for segment in parts:
@@ -2051,7 +2066,7 @@ def _shape(parts, patterns: set[str]) -> str:
     return ".".join(out)
 
 
-def _mapping_paths(node, keys: tuple[str, ...] = ()):
+def _mapping_paths(node: Value, keys: tuple[str, ...] = ()) -> Iterator[tuple[str, ...]]:
     """Every key path a parsed block states, a list's entries read as one entry."""
     if isinstance(node, dict):
         for key, value in node.items():
@@ -2063,8 +2078,24 @@ def _mapping_paths(node, keys: tuple[str, ...] = ()):
             yield from _mapping_paths(item, keys)
 
 
-@functools.lru_cache(maxsize=4)
-def declared_shapes(surface_text: str) -> tuple[frozenset, frozenset]:
+# What `declared_shapes` and `scopes` read, kept per surface text: each is read
+# once per question and the surface does not change within a run. ⚠️ Bounded, as
+# the cache it replaces was, so a suite planting surfaces does not keep them all.
+_REMEMBERED = 4
+_T = TypeVar("_T")
+_SHAPES: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
+_SCOPES: dict[str, dict[str, list[tuple[str, str] | None]]] = {}
+
+
+def _remember(cache: dict[str, _T], key: str, value: _T) -> _T:
+    """`value`, kept in `cache` under `key`, the oldest entry dropped past the bound."""
+    while len(cache) >= _REMEMBERED:
+        del cache[next(iter(cache))]
+    cache[key] = value
+    return value
+
+
+def declared_shapes(surface_text: str) -> tuple[frozenset[str], frozenset[str]]:
     """(the paths the surface declares from a configuration's head, the paths it
     declares relative to a block it does not name).
 
@@ -2074,6 +2105,8 @@ def declared_shapes(surface_text: str) -> tuple[frozenset, frozenset]:
     half a check written against the absolute set alone reports as a stray. ⚠️
     Where `ANCHORS` does name the block, the path is placed there as well.
     """
+    if surface_text in _SHAPES:
+        return _SHAPES[surface_text]
     patterns = _collection_patterns()
     head: set[str] = set()
     tail: set[str] = set()
@@ -2082,7 +2115,7 @@ def declared_shapes(surface_text: str) -> tuple[frozenset, frozenset]:
         if not lines:
             continue
         try:
-            node = yaml.safe_load(textwrap.dedent(block))
+            node = _loaded(textwrap.dedent(block))
         except yaml.YAMLError:
             node = None
         if isinstance(node, (dict, list)):
@@ -2098,10 +2131,10 @@ def declared_shapes(surface_text: str) -> tuple[frozenset, frozenset]:
             head |= {absolute(path) for path in found if path.split(".")[0] in ANCHORS}
         else:
             head |= found
-    return frozenset(head), frozenset(tail)
+    return _remember(_SHAPES, surface_text, (frozenset(head), frozenset(tail)))
 
 
-def undeclared(surface_text: str, data: config.Value, facts: config.Facts | None = None) -> list[str]:
+def undeclared(surface_text: str, data: Value, facts: Facts | None = None) -> list[str]:
     """Every key `data` carries that the surface declares nowhere, at any depth.
 
     ⛔ Reported, never refused, and what answers for a key no fence states at its
@@ -2122,8 +2155,14 @@ def undeclared(surface_text: str, data: config.Value, facts: config.Facts | None
     except ConfigError:
         named_groupings = False
 
-    @functools.lru_cache(maxsize=None)
+    answered: dict[tuple[str, ...], bool] = {}
+
     def known(parts: tuple[str, ...]) -> bool:
+        if parts not in answered:
+            answered[parts] = reads_as_known(parts)
+        return answered[parts]
+
+    def reads_as_known(parts: tuple[str, ...]) -> bool:
         shape = _shape(parts, patterns)
         if shape in head:
             return True
@@ -2156,7 +2195,7 @@ def undeclared(surface_text: str, data: config.Value, facts: config.Facts | None
 
     found: list[str] = []
 
-    def visit(node, parts: tuple[str, ...], spelled: str) -> None:
+    def visit(node: Value, parts: tuple[str, ...], spelled: str) -> None:
         if isinstance(node, list):
             for index, item in enumerate(node):
                 visit(item, parts, f"{spelled}[{index}]")
@@ -2164,9 +2203,10 @@ def undeclared(surface_text: str, data: config.Value, facts: config.Facts | None
         if not isinstance(node, dict):
             return
         for key, value in node.items():
-            here, said = parts + (str(key),), f"{spelled}.{key}" if spelled else str(key)
+            here = parts + (str(key),)
+            said = f"{spelled}.{key}" if spelled else str(key)
             named_grouping = (
-                named_groupings and len(here) == 3 and here[:2] == ("work_item", "grouping")
+                named_groupings and here[:2] == ("work_item", "grouping") and len(here) == 3
                 and here[2] not in single_grouping and isinstance(value, dict)
             )
             if not (named_grouping or known(here)):
@@ -2178,10 +2218,91 @@ def undeclared(surface_text: str, data: config.Value, facts: config.Facts | None
     return found
 
 
+# --- the shapes this module answers in --------------------------------------
+
+
+class Question(TypedDict):
+    """One question `questions` puts, carrying what the surface states about its key."""
+
+    key: str
+    section: str
+    question: str
+    detected_by: str | None
+    menu: Value | Sequence[Value]
+    menu_from: str | None
+    default: Value
+    has_default: bool
+    offered: str | None
+    required: bool
+    required_when: list[str]
+    private: bool
+    absent_case: str | None
+
+
+class _ReadingBase(TypedDict):
+    reading: str
+    answer: str
+    because: str
+
+
+class Reading(_ReadingBase, total=False):
+    """One reading the interrogation took, and what it answered."""
+
+    workflows: list[Block]
+    vocabularies: Value
+
+
+class Interrogation(TypedDict):
+    """What `interrogate` read: the detected values kept apart from the menus."""
+
+    code_root: str
+    detected: dict[str, Value]
+    menus: dict[str, Value]
+    report: list[Reading]
+
+
+class _WrittenBase(TypedDict):
+    skills_root: str
+    configuration: str
+    holds: bool
+    written: list[str]
+    changed: list[str]
+    report: list[str]
+
+
+class Written(_WrittenBase, total=False):
+    """What `write` did, and every reason it did not."""
+
+    unanswered: bool
+
+
+class Unmarked(TypedDict):
+    """What `unmark` did."""
+
+    holds: bool
+    report: list[str]
+
+
+class State(TypedDict):
+    """The state this project is in, as `state` reports it."""
+
+    skills_root: str
+    configured: bool
+    marked: bool
+    code_root: str
+    interrogation: list[Reading]
+    detected: dict[str, Value]
+    questions_standing: int
+    keys_in_the_surface: int
+    coverage: list[str]
+    shortfall: list[str]
+    report: list[str]
+
+
 # --- the question set -------------------------------------------------------
 
 
-def _at(data, path: str):
+def _at(data: Value, path: str) -> Value:
     """The value a nested answers block states at a dotted path, or `None`.
 
     ⚠️ A collection's `*` matches whatever key the project chose, so a path
@@ -2214,10 +2335,10 @@ def _at(data, path: str):
 
 def questions(
     surface_text: str,
-    answers: dict | None = None,
-    detected: dict | None = None,
-    menus: dict | None = None,
-) -> list[dict]:
+    answers: Block | None = None,
+    detected: dict[str, Value] | None = None,
+    menus: dict[str, Value] | None = None,
+) -> list[Question]:
     """Every question this project is asked, in the surface's own order.
 
     Each carries what the surface states about the key and nothing this module
@@ -2235,7 +2356,8 @@ def questions(
     declared = inventory(surface_text)
     detected = detected or {}
     menus = menus or {}
-    out = []
+    repo = detected.get("host.repo") or _at(answers or {}, "host.repo")
+    out: list[Question] = []
     for path in _in_surface_order(surface_text, declared):
         answer = ANSWERED_BY[path]
         if answer.how == NOT_ASKED:
@@ -2293,8 +2415,7 @@ def questions(
             "has_default": path in facts["defaults"],
             # § 40's directories: an offer and not a default, so silence does not take it.
             "offered": (
-                config.offered_directory(
-                    path, detected.get("host.repo") or _at(answers or {}, "host.repo"))
+                config.offered_directory(path, repo if isinstance(repo, str) else None)
                 if path in config.OFFERED_LEAF else None
             ),
             "required": path in {normalized(k) for k in facts["required"]},
@@ -2311,7 +2432,6 @@ DISCRIMINATORS = ("kind", "carrier")
 LITERAL = re.compile(r"^[A-Za-z][\w-]*$")
 
 
-@functools.lru_cache(maxsize=4)
 def scopes(surface_text: str) -> dict[str, list[tuple[str, str] | None]]:
     """`path -> the discriminator each fence declaring it is shown under`.
 
@@ -2326,6 +2446,8 @@ def scopes(surface_text: str) -> dict[str, list[tuple[str, str] | None]]:
     shapes: it is scoped only where **every** fence declaring it is scoped, and
     a key one unscoped fence declares stands whatever the kind.
     """
+    if surface_text in _SCOPES:
+        return _SCOPES[surface_text]
     found: dict[str, list[tuple[str, str] | None]] = {}
     for _heading, block in config._fences(surface_text):
         stack: list[tuple[int, str]] = []
@@ -2353,7 +2475,7 @@ def scopes(surface_text: str) -> dict[str, list[tuple[str, str] | None]]:
                 None,
             )
             found.setdefault(path, []).append(scope)
-    return found
+    return _remember(_SCOPES, surface_text, found)
 
 
 # Where a key the surface shows **relatively** sits in a configuration. ⛔
@@ -2381,7 +2503,7 @@ def absolute(path: str) -> str:
 # makes them unreachable is **another** facet's answer. ⛔ Each is a decision the
 # surface states in prose and no fence carries, which is why the reason sits
 # beside it -- the same placement `COLLECTIONS` above has for its grammar.
-UNREACHABLE: dict[str, tuple[str, object]] = {
+UNREACHABLE: dict[str, tuple[str, Callable[[Block, Facts], bool]]] = {
     "work_item.code_root": (
         "§ 4.7 answers which of several repositories an item belongs to, and the "
         "reader refuses the facet where `roots.code` carries one root",
@@ -2400,15 +2522,18 @@ UNREACHABLE: dict[str, tuple[str, object]] = {
     "language.artifacts.day_log": (
         "the day log is written by the role `carriers.day_log` maps, and a "
         "project whose `carriers` maps none keeps no day log",
-        lambda answers, facts: (
-            isinstance(_at(answers, "carriers"), dict)
-            and "day_log" not in _at(answers, "carriers")
-        ),
+        lambda answers, facts: _maps_no_day_log(answers),
     ),
 }
 
 
-def _one_root(answers: dict, facts: dict) -> bool:
+def _maps_no_day_log(answers: Block) -> bool:
+    """Whether the answers state a `carriers` block mapping no day log role."""
+    carriers = _at(answers, "carriers")
+    return isinstance(carriers, dict) and "day_log" not in carriers
+
+
+def _one_root(answers: Block, facts: Facts) -> bool:
     """Whether the answers state exactly one code root, read as the reader reads it."""
     if _at(answers, "roots.code") is None:
         return False
@@ -2419,7 +2544,7 @@ def _one_root(answers: dict, facts: dict) -> bool:
     return len(roots) < 2
 
 
-def _decided(surface_text: str, facts: dict, answers: dict, path: str) -> str | None:
+def _decided(surface_text: str, facts: Facts, answers: Block, path: str) -> str | None:
     """Why the answers already rule this key out, or `None` where it stands.
 
     ⛔ Each reading is about what the answers **state**, or what the surface's own
@@ -2479,16 +2604,17 @@ def _decided(surface_text: str, facts: dict, answers: dict, path: str) -> str | 
     # another host for a key the write then refuses as missing.
     declared = scopes(surface_text).get(declared_at) or [None]
     required = declared_at in {normalized(k) for k in facts["required"]}
-    if None not in declared and not required:
+    scoped = [one for one in declared if one is not None]
+    if len(scoped) == len(declared) and not required:
         stated = {
             on: _at(answers, on) if _at(answers, on) is not None
             else facts["defaults"].get(on)
-            for on, _value in declared
+            for on, _value in scoped
         }
         if all(v is not None for v in stated.values()) and not any(
-            str(stated[on]) == value for on, value in declared
+            str(stated[on]) == value for on, value in scoped
         ):
-            on = declared[0][0]
+            on = scoped[0][0]
             return f"every fence shows it under another `{on}` than `{stated[on]}`"
 
     for block, (reason, applies) in UNREACHABLE.items():
@@ -2497,7 +2623,7 @@ def _decided(surface_text: str, facts: dict, answers: dict, path: str) -> str | 
     return None
 
 
-def _owed(facts: dict, answers: dict, path: str) -> bool:
+def _owed(facts: Facts, answers: Block, path: str) -> bool:
     """Whether the surface requires this key of *these* answers.
 
     ⛔ Both markers, and the condition read against what the answers state: a key
@@ -2512,7 +2638,7 @@ def _owed(facts: dict, answers: dict, path: str) -> bool:
     )
 
 
-def _absent_facet(facts: dict, path: str) -> str | None:
+def _absent_facet(facts: Facts, path: str) -> str | None:
     """The facet this key's `carrier` governs, where the facet may be absent.
 
     ⛔ Read off the surface's own `# absent_reason` mark rather than listed: a
@@ -2526,7 +2652,7 @@ def _absent_facet(facts: dict, path: str) -> str | None:
     return facet if facet in {normalized(k) for k in facts["absent_reason"]} else None
 
 
-def _in_surface_order(surface_text: str, declared: dict) -> list[str]:
+def _in_surface_order(surface_text: str, declared: dict[str, str]) -> list[str]:
     """The declared keys in the order the surface states them.
 
     ⚠️ The order is the reader's experience of the file and is not a rule: a
@@ -2589,7 +2715,7 @@ VOCABULARY_FOR = {
 }
 
 
-def _reading(answer: str, values=None, because: str = "") -> dict:
+def _reading(answer: str, values: Value = None, because: str = "") -> Block:
     return {"answer": answer, "values": values, "because": because}
 
 
@@ -2644,7 +2770,7 @@ def _kind_from(domain: str) -> str:
     return label[-2] if len(label) > 1 else domain
 
 
-def interrogate(skills_root: str, answers: dict | None = None) -> dict:
+def interrogate(skills_root: str, answers: Block | None = None) -> Interrogation:
     """What the host and the tracker answer, and what could not be established.
 
     ⛔ Two phases rather than one, and the order is the rule: the code host can
@@ -2654,14 +2780,14 @@ def interrogate(skills_root: str, answers: dict | None = None) -> dict:
     not been asked yet.
     """
     answers = answers or {}
-    detected: dict[str, object] = {}
+    detected: dict[str, Value] = {}
     # ⛔ A menu is not a detected value, and the two are kept apart. A tracker
     # publishes a **candidate set** -- its status words, its labels, its types --
     # and which members of it this project means is the question, so a vocabulary
     # folded into `detected` would drop the question and write the tracker's whole
     # label list as this project's answer.
-    menus: dict[str, list] = {}
-    report: list[dict] = []
+    menus: dict[str, Value] = {}
+    report: list[Reading] = []
 
     code_root = os.path.abspath(skills_root)
     top = _git(code_root, "rev-parse", "--show-toplevel")
@@ -2697,7 +2823,7 @@ def interrogate(skills_root: str, answers: dict | None = None) -> dict:
 
     remote = _git(code_root, "remote", "get-url", "origin") if top else None
     domain, slug = _slug(remote) if remote else (None, None)
-    if slug:
+    if slug and domain is not None:
         detected["host.kind"] = _kind_from(domain)
         detected["host.repo"] = slug
         report.append({
@@ -2727,7 +2853,7 @@ def interrogate(skills_root: str, answers: dict | None = None) -> dict:
     }
 
 
-def _definitions(skills_root: str, detected: dict) -> dict:
+def _definitions(skills_root: str, detected: dict[str, Value]) -> Reading:
     """The host's own workflow definitions, read where this toolkit can open them.
 
     ⛔ Where a host keeps them is read from the one statement of it in this
@@ -2739,7 +2865,7 @@ def _definitions(skills_root: str, detected: dict) -> dict:
     import check_host_checks
 
     kind = detected.get("host.kind")
-    where = check_host_checks.DEFINITIONS.get(kind)
+    where = check_host_checks.DEFINITIONS.get(kind) if isinstance(kind, str) else None
     if where is None:
         return {
             "reading": HOST_CLIENT,
@@ -2763,7 +2889,10 @@ def _definitions(skills_root: str, detected: dict) -> dict:
                 "no workflow of its own yet and `host.checks` is an empty list "
                 "rather than a reading that failed",
         }
-    found = []
+    found: list[Block] = []
+    workflows: list[Value] = []
+    triggers_of: Block = {}
+    jobs_of: Block = {}
     for name in sorted(os.listdir(directory)):
         if not name.endswith(where.extensions):
             continue
@@ -2774,28 +2903,34 @@ def _definitions(skills_root: str, detected: dict) -> dict:
         except OSError as error:  # pragma: no cover -- a permission, not logic
             text = error
         definition = check_host_checks.read_definition(text, path)
-        if definition.name is check_host_checks.UNKNOWN:
+        # ⚠️ Each field is the value the file states or `UNKNOWN`, which is
+        # what the narrowing below reads: a name is a string, the triggers and
+        # the jobs a set.
+        workflow: object = definition.name
+        if workflow is check_host_checks.UNKNOWN or not isinstance(workflow, str):
             continue
+        stated_triggers: object = definition.triggers
+        stated_jobs: object = definition.jobs
+        triggers: Value = None
+        if isinstance(stated_triggers, (set, frozenset)):
+            shown: list[Value] = [check_host_checks.shown(one) for one in stated_triggers]
+            triggers = shown
+        jobs: Value = None
+        if isinstance(stated_jobs, (set, frozenset)):
+            jobs = [job for job in sorted(str(one) for one in _members(stated_jobs))]
         found.append({
-            "workflow": definition.name,
-            "triggers": (
-                None if definition.triggers is check_host_checks.UNKNOWN
-                else [check_host_checks.shown(one) for one in definition.triggers]
-            ),
-            "jobs": (
-                None if definition.jobs is check_host_checks.UNKNOWN
-                else sorted(definition.jobs)
-            ),
+            "workflow": workflow,
+            "triggers": triggers,
+            "jobs": jobs,
             "definition": os.path.relpath(path, skills_root),
         })
+        workflows.append(workflow)
+        triggers_of[workflow] = triggers
+        jobs_of[workflow] = jobs
     if found:
-        detected["host.checks.workflow"] = [one["workflow"] for one in found]
-        detected["host.checks.triggers"] = {
-            one["workflow"]: one["triggers"] for one in found
-        }
-        detected["host.checks.jobs.job"] = {
-            one["workflow"]: one["jobs"] for one in found
-        }
+        detected["host.checks.workflow"] = workflows
+        detected["host.checks.triggers"] = triggers_of
+        detected["host.checks.jobs.job"] = jobs_of
     return {
         "reading": HOST_CLIENT,
         "answer": READ if found else NONE_STATED,
@@ -2811,7 +2946,15 @@ def _definitions(skills_root: str, detected: dict) -> dict:
     }
 
 
-class _Provisional:
+def _members(stated: object) -> list[object]:
+    """The members of a set a definition states, each an `object` to be narrowed."""
+    if isinstance(stated, (set, frozenset)):
+        members: list[object] = list(stated)
+        return members
+    return []
+
+
+class _Provisional(config.Config):
     """The answers so far, read the way a configuration is read.
 
     ⛔ A dotted-path getter and nothing else. The port binds a configuration to
@@ -2822,7 +2965,9 @@ class _Provisional:
     ⚠️ **Deliberately not a `Config`.** A real one is refused until every
     required key is written, which is exactly the state this step is in: a
     provisional view that went through the reader would be refused for want of
-    the answers the interrogation is trying to make unnecessary.
+    the answers the interrogation is trying to make unnecessary. It is a
+    `Config` by type alone, so the port takes it: its constructor resolves
+    nothing, and the getter below is the only accessor it answers.
 
     ⛔ **What the first pass detected answers a key the answers do not.** A
     detected value is never put back as a question, so a view built from the
@@ -2831,18 +2976,20 @@ class _Provisional:
     An answer still wins over a detection, since it is the person's statement.
     """
 
-    def __init__(self, answers: dict, detected: dict | None = None):
+    def __init__(self, answers: Block, detected: dict[str, Value] | None = None):
         self._answers = answers
         self._detected = detected or {}
 
-    def get(self, path: str, default=None):
+    def get(self, path: str, default: Value = None) -> Value:
         found = _at(self._answers, path)
         if found is None:
             found = self._detected.get(path)
         return default if found is None else found
 
 
-def _vocabularies(answers: dict, menus: dict, detected: dict | None = None) -> dict:
+def _vocabularies(
+    answers: Block, menus: dict[str, Value], detected: dict[str, Value] | None = None,
+) -> Reading:
     """The vocabularies the tracker itself states, through the port.
 
     ⛔ Through the port and never around it: the operation is the one seam a
@@ -2886,7 +3033,7 @@ def _vocabularies(answers: dict, menus: dict, detected: dict | None = None) -> d
             "answer": UNESTABLISHED,
             "because": outcome.detail,
         }
-    published = outcome.result or {}
+    published = config.as_block(config.as_value(outcome.result))
     for key, vocabulary in VOCABULARY_FOR.items():
         reading = published.get(vocabulary)
         if isinstance(reading, dict) and reading.get("answer") == READ:
@@ -2921,7 +3068,7 @@ def _vocabularies(answers: dict, menus: dict, detected: dict | None = None) -> d
         "because":
             f"`{kind}` published "
             + ", ".join(
-                f"{name} ({one.get('answer')})"
+                f"{name} ({config.as_block(one).get('answer')})"
                 for name, one in sorted(published.items())
             ),
         "vocabularies": published,
@@ -2931,7 +3078,7 @@ def _vocabularies(answers: dict, menus: dict, detected: dict | None = None) -> d
 # --- what the answers have to carry before anything is written --------------
 
 
-def _answered_in(facts: dict, answers: dict):
+def _answered_in(facts: Facts, answers: Block) -> Callable[[str], bool]:
     """Whether one required key is answered, in either of the two places § 1 allows.
 
     ⛔ **Two places rather than one, and neither is this module's invention.** A
@@ -2949,7 +3096,7 @@ def _answered_in(facts: dict, answers: dict):
     """
     per_root = facts["per_root"]
     roots = _at(answers, "roots.code")
-    resolved_elsewhere = set(_at(answers, "private.keys") or [])
+    resolved_elsewhere = set(config.as_texts(_at(answers, "private.keys")))
     # ⛔ And every key under a block § 28's `blocks` names, which the private
     # file supplies whole -- the block's absence here is the facet working too.
     blocks = _named_blocks(answers)
@@ -2968,7 +3115,7 @@ def _answered_in(facts: dict, answers: dict):
     return answered
 
 
-def shortfall(surface_text: str, answers: dict) -> list[str]:
+def shortfall(surface_text: str, answers: Block) -> list[str]:
     """Every reason these answers cannot be written yet, each naming its key.
 
     ⛔ **All of them, then the refusal** -- the readiness gate's own discipline
@@ -3036,7 +3183,7 @@ def shortfall(surface_text: str, answers: dict) -> list[str]:
 A_PLACEHOLDER = re.compile(r"^(?:<.*>|[^\n]*[<…][^\n]*)$")
 
 
-def _all_placeholders(value) -> bool:
+def _all_placeholders(value: Value) -> bool:
     """Whether a whole answer is a statement of shape, at any depth.
 
     ⛔ **An empty container is not a statement of shape.** It names nothing, so
@@ -3059,12 +3206,12 @@ def _all_placeholders(value) -> bool:
     return _a_placeholder(value)
 
 
-def _a_placeholder(value) -> bool:
+def _a_placeholder(value: Value) -> bool:
     """Whether this value is a stand-in rather than somebody's own fact."""
     return isinstance(value, str) and bool(A_PLACEHOLDER.match(value.strip()))
 
 
-def routed(surface_text: str, answers: dict) -> tuple[dict, dict]:
+def routed(surface_text: str, answers: Block) -> tuple[Block, Block]:
     """`(what the tracked file carries, what § 28's own file carries)`.
 
     ⛔ Read off the surface's own `# private` mark rather than a list here, so a
@@ -3073,8 +3220,9 @@ def routed(surface_text: str, answers: dict) -> tuple[dict, dict]:
     moves is the value alone, which is § 28's own division.
     """
     facts = config.surface_facts(surface_text)
-    tracked = json.loads(json.dumps(answers))  # a deep copy through plain data
-    private: dict[str, object] = {}
+    copied: object = json.loads(json.dumps(answers))  # a deep copy through plain data
+    tracked = config.as_block(config.as_value(copied))
+    private: Block = {}
     blocks = _named_blocks(answers)
     for path in sorted(facts["private"]):
         # ⛔ A marked key inside a named block travels with the block, below, and
@@ -3126,7 +3274,7 @@ def routed(surface_text: str, answers: dict) -> tuple[dict, dict]:
     return tracked, private
 
 
-def _named_blocks(answers: dict) -> list[str]:
+def _named_blocks(answers: Block) -> list[str]:
     """The block paths § 28's `blocks` names in these answers, as written."""
     rows = _at(answers, "private.blocks") or []
     return [
@@ -3135,7 +3283,7 @@ def _named_blocks(answers: dict) -> list[str]:
     ] if isinstance(rows, list) else []
 
 
-def _unset(data: dict, path: str) -> None:
+def _unset(data: Value, path: str) -> None:
     """Take one dotted path out of a nested block, pruning nothing else.
 
     ⚠️ The block the key sat in is left in place even where it empties: a project
@@ -3160,7 +3308,7 @@ def _unset(data: dict, path: str) -> None:
 # with nothing reporting the loss.
 
 
-def render(surface_text: str, answers: dict, *, mark: bool = True) -> str:
+def render(surface_text: str, answers: Block, *, mark: bool = True) -> str:
     """A configuration this project has never had, in the surface's block order.
 
     ⚠️ The order is the surface's own and is not alphabetical: a file a person
@@ -3175,16 +3323,11 @@ def render(surface_text: str, answers: dict, *, mark: bool = True) -> str:
             seen.append(key)
     blocks = [key for key in seen if key in answers]
     blocks += [key for key in answers if key not in blocks]
-    body = "".join(
-        yaml.safe_dump(
-            {key: answers[key]}, sort_keys=False, allow_unicode=True, width=10 ** 6
-        )
-        for key in blocks
-    )
+    body = "".join(_dumped({key: answers[key]}) for key in blocks)
     return ("\n".join(HEAD) + "\n" + body) if mark else body
 
 
-def edited(text: str, answers: dict) -> tuple[str, list[str], list[str]]:
+def edited(text: str, answers: Block) -> tuple[str, list[str], list[str]]:
     """`(the new text, the paths that changed, the paths that could not be placed)`.
 
     ⛔ **Only the keys whose value differs are touched**, which is what makes a
@@ -3202,7 +3345,7 @@ def edited(text: str, answers: dict) -> tuple[str, list[str], list[str]]:
     reads the edit back: a file that loads and does not carry the change is
     the second condition, and it exists because this one cannot be made total.
     """
-    current = yaml.safe_load(text) or {}
+    current = _loaded(text) or {}
     changed: list[str] = []
     unplaced: list[str] = []
     lines = text.splitlines(keepends=True)
@@ -3221,10 +3364,7 @@ def edited(text: str, answers: dict) -> tuple[str, list[str], list[str]]:
             continue
         indent = len(lines[at]) - len(lines[at].lstrip())
         ends = "\r\n" if lines[at].endswith("\r\n") else "\n"
-        rendered = yaml.safe_dump(
-            {path.rpartition(".")[2]: wanted},
-            sort_keys=False, allow_unicode=True, width=10 ** 6,
-        ).rstrip("\n")
+        rendered = _dumped({path.rpartition(".")[2]: wanted}).rstrip("\n")
         block = "".join(
             " " * indent + one + ends for one in rendered.splitlines()
         )
@@ -3233,7 +3373,7 @@ def edited(text: str, answers: dict) -> tuple[str, list[str], list[str]]:
     return "".join(lines), changed, unplaced
 
 
-def _value_paths(data, prefix: str = ""):
+def _value_paths(data: Value, prefix: str = "") -> Iterator[str]:
     """Every dotted path in an answers block that carries a value rather than a block.
 
     ⚠️ A list is a value here even where its members are blocks: a list is edited
@@ -3283,12 +3423,13 @@ def _deepest(lines: list[str], path: str) -> tuple[int, int | None]:
             if not match:
                 continue
             indent = len(match.group("indent"))
+            key: str = match.group("key")
             if depth and indent <= outer:
                 break
-            if depth and indent > outer and match.group("key") == segment:
+            if depth and indent > outer and key == segment:
                 here, outer = index, indent
                 break
-            if not depth and indent == 0 and match.group("key") == segment:
+            if not depth and indent == 0 and key == segment:
                 here, outer = index, indent
                 break
         if here is None:
@@ -3297,7 +3438,7 @@ def _deepest(lines: list[str], path: str) -> tuple[int, int | None]:
     return len(want), found
 
 
-def _inserted(lines: list[str], path: str, wanted) -> list[str] | None:
+def _inserted(lines: list[str], path: str, wanted: Value) -> list[str] | None:
     """The lines with this path added, or `None` where adding it could state a key twice.
 
     ⛔ **Placed only where the absence is verifiable on both readings of the
@@ -3323,8 +3464,8 @@ def _inserted(lines: list[str], path: str, wanted) -> list[str] | None:
     matched, parent = _deepest(lines, path)
     if matched == len(want):  # pragma: no cover -- the caller found the line
         return None
-    now = yaml.safe_load("".join(lines)) or {}
-    held = now
+    now = _loaded("".join(lines)) or {}
+    held: Value = now
     for segment in want[:matched]:
         held = held.get(segment) if isinstance(held, dict) else None
     if not isinstance(held, dict) or want[matched] in held:
@@ -3333,22 +3474,22 @@ def _inserted(lines: list[str], path: str, wanted) -> list[str] | None:
     value = wanted
     for segment in reversed(want[matched + 1:]):
         value = {segment: value}
-    rendered = yaml.safe_dump(
-        {want[matched]: value}, sort_keys=False, allow_unicode=True, width=10 ** 6,
-    ).rstrip("\n").splitlines()
+    rendered = _dumped({want[matched]: value}).rstrip("\n").splitlines()
     sample = lines[parent] if parent is not None else (lines[0] if lines else "\n")
     ends = "\r\n" if sample.endswith("\r\n") else "\n"
     grown = list(lines)
 
     expected = copy.deepcopy(now)
-    place = expected
+    # ⚠️ Every block down the path is a mapping: the parsed file holds one at
+    # each segment `_deepest` matched, and each segment past them is created.
+    place = config.as_block(expected)
     for segment in want[:-1]:
-        place = place.setdefault(segment, {})
+        place = config.as_block(place.setdefault(segment, {}))
     place[want[-1]] = wanted
 
     def held_to(candidate: list[str]) -> list[str] | None:
         try:
-            return candidate if yaml.safe_load("".join(candidate)) == expected else None
+            return candidate if _loaded("".join(candidate)) == expected else None
         except yaml.YAMLError:
             return None
 
@@ -3358,6 +3499,8 @@ def _inserted(lines: list[str], path: str, wanted) -> list[str] | None:
         return held_to(grown + [one + ends for one in rendered])
 
     opener = KEY_LINE.match(grown[parent])
+    if opener is None:  # pragma: no cover -- `_deepest` matched this line as a key
+        return None
     after = grown[parent][opener.end():].strip()
     if after and not after.startswith("#"):
         return None
@@ -3418,7 +3561,7 @@ def _end_of(lines: list[str], at: int, indent: int) -> int:
     return len(lines) if ended is None else ended
 
 
-def write(skills_root: str, answers: dict, *, dry_run: bool = False) -> dict:
+def write(skills_root: str, answers: Block, *, dry_run: bool = False) -> Written:
     """The configuration, and § 28's own file where the answers carry one.
 
     ⛔ **Nothing is written unless every answer holds**, which is the release
@@ -3437,7 +3580,7 @@ def write(skills_root: str, answers: dict, *, dry_run: bool = False) -> dict:
     with open(surface, encoding="utf-8") as handle:
         surface_text = handle.read()
 
-    answer: dict = {
+    answer: Written = {
         "skills_root": os.path.abspath(skills_root),
         "configuration": config.CONFIG_PATH,
         "holds": False,
@@ -3550,9 +3693,10 @@ def write(skills_root: str, answers: dict, *, dry_run: bool = False) -> dict:
     # private layer. ⚠️ And a key the reader cannot resolve at all is reported as
     # unread rather than as wrong -- § 11's rule, and the write proceeds because
     # it is an act that can be made again.
-    resolved_elsewhere = set(_at(tracked, "private.keys") or [])
+    resolved_elsewhere = set(config.as_texts(_at(tracked, "private.keys")))
     blocks = _named_blocks(tracked)
-    missing, unread = [], []
+    missing: list[str] = []
+    unread: list[str] = []
     for key in answer["changed"]:
         if key in resolved_elsewhere or any(
             key == block or key.startswith(f"{block}.") for block in blocks
@@ -3597,11 +3741,13 @@ def write(skills_root: str, answers: dict, *, dry_run: bool = False) -> dict:
 
     if private:
         where = _at(tracked, "private.source")
+        if not isinstance(where, str):  # pragma: no cover -- the reader requires it
+            raise TypeError(f"private.source is {where!r}, not a path")
         full = where if os.path.isabs(where) else os.path.join(skills_root, where)
         full = os.path.expanduser(os.path.expandvars(full))
         os.makedirs(os.path.dirname(full) or ".", exist_ok=True)
         with open(full, "w", encoding="utf-8") as handle:
-            handle.write(yaml.safe_dump(
+            handle.write(config._dump_yaml(
                 {key: value for key, value in sorted(private.items())},
                 sort_keys=False, allow_unicode=True,
             ))
@@ -3613,7 +3759,7 @@ def write(skills_root: str, answers: dict, *, dry_run: bool = False) -> dict:
     return answer
 
 
-def unmark(skills_root: str) -> dict:
+def unmark(skills_root: str) -> Unmarked:
     """Take this module's head marker out, leaving the configuration itself.
 
     ⛔ **The marker and never the file.** Removing a project's configuration is
@@ -3650,7 +3796,7 @@ def unmark(skills_root: str) -> dict:
 # --- the state this project is in ------------------------------------------
 
 
-def state(skills_root: str) -> dict:
+def state(skills_root: str) -> State:
     """Whether this project is configured, what was read, and what still stands.
 
     ⚠️ A project that states no configuration is **told so** rather than left to
@@ -3661,12 +3807,12 @@ def state(skills_root: str) -> dict:
     with open(surface, encoding="utf-8") as handle:
         surface_text = handle.read()
     configured = config.configured(skills_root)
-    answers: dict = {}
+    answers: Block = {}
     if configured:
         path = os.path.join(skills_root, config.CONFIG_PATH)
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
-        answers = yaml.safe_load(text) or {}
+        answers = config.as_block(_loaded(text))
         marked = _marked(text)
     else:
         marked = False
@@ -3712,7 +3858,7 @@ def _a_tree(files: dict[str, str]) -> str:
     return root
 
 
-def _an_example(name: str) -> dict:
+def _an_example(name: str) -> Block:
     """One shipped example read as an answers block.
 
     ⛔ Composed off a shipped example rather than written here, for the reason
@@ -3721,15 +3867,15 @@ def _an_example(name: str) -> dict:
     of it that is a *fixture* would be invisible.
     """
     with open(os.path.join(config.EXAMPLES, name), encoding="utf-8") as handle:
-        return yaml.safe_load(handle.read())
+        return config._must_block(_loaded(handle.read()))
 
 
-def _drop(answers: dict, path: str) -> dict:
+def _drop(answers: Block, path: str) -> Block:
     """The answers with the key at a dotted path taken out, for an arm's red side."""
     *parents, leaf = path.split(".")
     node = answers
     for name in parents:
-        node = node.get(name) or {}
+        node = config.as_block(node.get(name) or {})
     node.pop(leaf, None)
     return answers
 
@@ -3820,8 +3966,8 @@ def self_test() -> int:
     offered = {one["key"]: one["offered"] for one in questions(
         surface_text, detected={"host.repo": "an-owner/a-name"})}
     check("each directory that outlives a checkout is offered one naming no account (§ 40)",
-          all(str(offered[key]).startswith("~/") and "an-owner/a-name" in offered[key]
-              and not config.derived_by_the_harness(offered[key])
+          all(str(offered[key]).startswith("~/") and "an-owner/a-name" in (offered[key] or "")
+              and not config.derived_by_the_harness(offered[key] or "")
               for key, _on, _words in config.OUTLIVING_DIRECTORIES)
           and len({offered[key] for key in config.OFFERED_LEAF}) == len(config.OFFERED_LEAF),
           f"offered {offered!r}")
@@ -3845,7 +3991,7 @@ def self_test() -> int:
 
     print("\nWhat the answers already decided is not put again:")
 
-    def standing(answers: dict) -> set[str]:
+    def standing(answers: Block) -> set[str]:
         return {one["key"] for one in questions(surface_text, answers)}
 
     def under(keys: set[str], *prefixes: str) -> list[str]:
@@ -3857,14 +4003,15 @@ def self_test() -> int:
     # tracker whose kind carries no block, and no day log or billing role.
     adopter = _an_example("github-issues.yaml")
     adopter["release"] = {"carrier": ABSENT, "absent_reason": "r"}
-    adopter["carriers"].pop("day_log")
-    adopter["day_log"]["destination"] = {"kind": ABSENT}
-    adopter.setdefault("language", {}).pop("artifacts", None)
+    config._block_at(adopter, "carriers").pop("day_log")
+    config._block_at(adopter, "day_log")["destination"] = {"kind": ABSENT}
+    config._block_under(adopter, "language").pop("artifacts", None)
     adopter["readiness"] = [
-        {**entry, "on_fail": "flag"} for entry in adopter["readiness"]]
+        {**config._must_block(entry), "on_fail": "flag"}
+        for entry in config._list_at(adopter, "readiness")]
     refusal = None
     try:
-        config.load_text(yaml.safe_dump(adopter, sort_keys=False), _a_tree({}),
+        config.load_text(config._dump_yaml(adopter, sort_keys=False), _a_tree({}),
                          check_paths=False)
     except ConfigError as refused:
         refusal = str(refused)
@@ -3902,7 +4049,7 @@ def self_test() -> int:
           "deploy.choices.name" in standing(no_deploy),
           f"put {under(standing(no_deploy), 'deploy')[:3]!r}")
     projects = _an_example("github-projects.yaml")
-    del projects["tracker"]["project"]
+    del config._block_at(projects, "tracker")["project"]
     check("a key one kind's block carries is put under that kind",
           "tracker.project.owner" in standing(projects),
           f"put {under(standing(projects), 'tracker')!r}")
@@ -3915,13 +4062,13 @@ def self_test() -> int:
     # ⚠️ Every fence shows `host.repo` beside `kind: github`, and the surface
     # marks it `# required` with no condition, so another host still owes it.
     hosted = copy.deepcopy(adopter)
-    hosted["host"]["kind"] = "gitlab"
-    del hosted["host"]["repo"]
+    config._block_at(hosted, "host")["kind"] = "gitlab"
+    del config._block_at(hosted, "host")["repo"]
     check("a key required of every kind is put whatever kind the fences show",
           "host.repo" in standing(hosted),
           f"put {under(standing(hosted), 'host')!r}")
     sheet = copy.deepcopy(adopter)
-    sheet["day_log"]["destination"] = {"kind": "google-sheet"}
+    config._block_at(sheet, "day_log")["destination"] = {"kind": "google-sheet"}
     check("and the kind that carries them still puts them",
           "day_log.destination.columns.date" in standing(sheet),
           f"put {under(standing(sheet), 'day_log.destination')!r}")
@@ -3929,7 +4076,7 @@ def self_test() -> int:
     check("a block every named root states is not asked of the project",
           not under(standing(trello), "host"),
           f"put {under(standing(trello), 'host')[:3]!r}")
-    first = next(iter(trello["roots"]["code"].values()))
+    first = config._must_block(next(iter(config._block_at(trello, "roots", "code").values())))
     del first["host"]
     check("and is asked where one root leaves it to the project",
           "host.repo" in standing(trello),
@@ -3939,7 +4086,7 @@ def self_test() -> int:
               _an_example("trello.yaml"), "work_item.code_root")),
           "it was dropped with one root's reason")
     withheld = copy.deepcopy(adopter)
-    del withheld["ordering"]["record"]["dir"]
+    del config._block_at(withheld, "ordering", "record")["dir"]
     check("a private key left out of the tracked file is asked",
           "ordering.record.dir" in standing(withheld), "it was dropped")
     withheld["private"] = {"carrier": "file", "source": "p.yaml",
@@ -3995,9 +4142,9 @@ def self_test() -> int:
 
     print("\nWhat the answers have to carry before anything is written:")
     for name in _examples():
-        standing = shortfall(surface_text, _an_example(name))
-        check(f"{name} carries everything the surface asks for", not standing,
-              "; ".join(standing[:3]))
+        short_of = shortfall(surface_text, _an_example(name))
+        check(f"{name} carries everything the surface asks for", not short_of,
+              "; ".join(short_of[:3]))
 
     short = _an_example("none.yaml")
     del short["environment"]
@@ -4006,13 +4153,13 @@ def self_test() -> int:
           f"said {shortfall(surface_text, short)[:2]!r}")
 
     short = _an_example("none.yaml")
-    del short["host"]["repo"]
+    del config._block_at(short, "host")["repo"]
     check("a key marked required and left unanswered is named",
           any("host.repo" in line for line in shortfall(surface_text, short)),
           f"said {shortfall(surface_text, short)[:2]!r}")
 
     short = _an_example("trello.yaml")
-    del short["tracker"]["board"]
+    del config._block_at(short, "tracker")["board"]
     check("a conditionally required key is named where its condition holds",
           any("tracker.board" in line for line in shortfall(surface_text, short)),
           f"said {shortfall(surface_text, short)[:2]!r}")
@@ -4040,18 +4187,21 @@ def self_test() -> int:
     sweep = os.path.join(config.REPO_ROOT, "tools", "check_no_project_names.py")
     if os.path.isfile(sweep):
         sys.path.insert(0, os.path.dirname(sweep))
-        import check_no_project_names  # noqa: E402 -- held to, not depended on
-
+        # Held to, not depended on: imported by name so this plugin's own
+        # checker does not reach for a tool no adopter has.
+        sweep_module = importlib.import_module("check_no_project_names")
+        placeholder: object = sweep_module.PLACEHOLDER
+        sweep_reads: object = getattr(placeholder, "pattern", None)
         check("the placeholder form is the one the private-value sweep reads",
-              check_no_project_names.PLACEHOLDER.pattern == A_PLACEHOLDER.pattern,
-              f"the sweep reads {check_no_project_names.PLACEHOLDER.pattern!r} "
+              sweep_reads == A_PLACEHOLDER.pattern,
+              f"the sweep reads {sweep_reads!r} "
               f"and this module reads {A_PLACEHOLDER.pattern!r}")
     else:  # pragma: no cover -- an adopter's tree rather than this repository
         print("  --    the private-value sweep is not beside this file, so the "
               "placeholder form is held to nothing here")
 
     answers = _an_example("none.yaml")
-    answers["day_log"]["attribute_to"] = "a person"
+    config._block_at(answers, "day_log")["attribute_to"] = "a person"
     answers["private"] = {
         "carrier": config.PRIVATE_FILE,
         "source": "private.yaml",
@@ -4086,8 +4236,9 @@ def self_test() -> int:
     # somebody's own client and rate is a value, and it moves. ⚠️ Asserted
     # because a shape test written only on the green side would pass with the
     # whole arm inverted.
-    real = json.loads(json.dumps(shaped))
-    real["billing"]["rates"] = {"a-client": 100}
+    real_copy: object = json.loads(json.dumps(shaped))
+    real = config._must_block(config.as_value(real_copy))
+    config._block_at(real, "billing")["rates"] = {"a-client": 100}
     real["private"] = {
         "carrier": config.PRIVATE_FILE,
         "source": "private.yaml",
@@ -4101,7 +4252,7 @@ def self_test() -> int:
     check("a mapping with a real client and a stand-in rate is routed too",
           "billing.rates" in routed(
               surface_text,
-              {**real, "billing": {**real["billing"],
+              {**real, "billing": {**config._block_at(real, "billing"),
                                    "rates": {"a-client": "<that client's rate>"}}},
           )[1],
           "a half-stated mapping stayed in the tracked file")
@@ -4126,7 +4277,7 @@ def self_test() -> int:
     # the one thing that must never happen is the value landing in the tracked
     # file for want of anywhere else to put it.
     answers = _an_example("none.yaml")
-    answers["day_log"]["attribute_to"] = "a person"
+    config._block_at(answers, "day_log")["attribute_to"] = "a person"
     root = _a_tree({})
     written = write(root, answers)
     check("a private value with no private layer stated refuses the write",
@@ -4158,12 +4309,13 @@ def self_test() -> int:
     # ⛔ A private-marked value inside the named block travels with the block and
     # is never a second entry of its own. ⚠️ Reproduced before the skip existed:
     # the file carried `day_log.attribute_to` beside the block holding it.
-    inside = json.loads(json.dumps(answers))
-    inside["day_log"]["attribute_to"] = "a person"
+    inside_copy: object = json.loads(json.dumps(answers))
+    inside = config._must_block(config.as_value(inside_copy))
+    config._block_at(inside, "day_log")["attribute_to"] = "a person"
     _tracked, private = routed(surface_text, inside)
     check("a marked value inside a named block is routed with the block, not beside it",
           sorted(private) == ["day_log"]
-          and private["day_log"].get("attribute_to") == "a person",
+          and config._block_at(private, "day_log").get("attribute_to") == "a person",
           f"routed {sorted(private)!r}")
     root = _a_tree({})
     written = write(root, answers)
@@ -4176,7 +4328,8 @@ def self_test() -> int:
         loaded = config.load_text(text, root, check_paths=False)
         check("the written tracked file states no day_log block, and the reader resolves one",
               not any(line.startswith("day_log:") for line in text.splitlines())
-              and loaded.get("day_log.round_to") == answers["day_log"]["round_to"],
+              and loaded.get("day_log.round_to")
+              == config._block_at(answers, "day_log")["round_to"],
               "the block is in the tracked file or did not resolve")
 
     print("\nA project that has never seen the toolkit, once per tracker:")
@@ -4222,7 +4375,7 @@ def self_test() -> int:
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(before.replace(
             "language:", "# the register below was argued out with the team\nlanguage:", 1))
-    answers["language"]["prose_width"] = 92
+    config._block_at(answers, "language")["prose_width"] = 92
     written = write(root, answers)
     with open(path, encoding="utf-8") as handle:
         after = handle.read()
@@ -4253,7 +4406,7 @@ def self_test() -> int:
         os.path.join(doubled, config.CONFIG_PATH), encoding="utf-8").read(), (
         "the plant did not go in, so this arm would assert nothing"
     )
-    answers["language"]["prose_width"] = 55
+    config._block_at(answers, "language")["prose_width"] = 55
     written = write(doubled, answers)
     check("a file that loads and does not carry the change refuses the write",
           not written["holds"], "the write held")
@@ -4281,7 +4434,7 @@ def self_test() -> int:
           and out == siblings.replace(
               "    method: squash\n",
               "    method: squash\n    kind: a-kind\n")
-          and yaml.safe_load(out)["host"]["runs"] == {"kind": "github"},
+          and config._block_at(_loaded(out), "host", "runs") == {"kind": "github"},
           f"changed {changed!r}, unplaced {unplaced!r}, left {out!r}")
     check("while the key the block does have is still reached",
           edited(siblings, {"host": {"runs": {"kind": "a-kind"}}})[1]
@@ -4294,16 +4447,16 @@ def self_test() -> int:
     # renderer writes -- so the child goes in, and nothing is stated twice.
     root = _a_tree({})
     answers = _an_example("github-issues.yaml")
-    assert "pull_request_title" not in answers["host"], (
+    assert "pull_request_title" not in config._block_at(answers, "host"), (
         "the example states the key, so this arm would assert nothing"
     )
     write(root, answers)
     path = os.path.join(root, config.CONFIG_PATH)
     with open(path, encoding="utf-8") as handle:
-        first = handle.read()
+        first_text = handle.read()
     with open(path, "w", encoding="utf-8") as handle:
-        handle.write(first.replace("host:\n", "host:  # argued out with the team\n", 1))
-    answers["host"]["pull_request_title"] = {
+        handle.write(first_text.replace("host:\n", "host:  # argued out with the team\n", 1))
+    config._block_at(answers, "host")["pull_request_title"] = {
         "reference": "#<number>", "repeated": False, "into": ["*"]}
     written = write(root, answers)
     with open(path, encoding="utf-8") as handle:
@@ -4316,7 +4469,7 @@ def self_test() -> int:
     resolved = config.load_text(grown, root, check_paths=False)
     check("and the reader resolves it inside that block",
           resolved.get("host.pull_request_title.reference") == "#<number>"
-          and resolved.get("host.kind") == answers["host"]["kind"]
+          and resolved.get("host.kind") == config._block_at(answers, "host")["kind"]
           and grown.count("\nhost:") == 1 and grown.count("pull_request_title:") == 1,
           f"left {grown!r}")
     check("with the file's own comment still there",
@@ -4339,7 +4492,7 @@ def self_test() -> int:
     out, changed, unplaced = edited(
         "host:\n  kind: github", {"tracker": {"kind": "a-kind"}})
     check("even where the file carries no terminator",
-          yaml.safe_load(out) == {"host": {"kind": "github"},
+          _loaded(out) == {"host": {"kind": "github"},
                                   "tracker": {"kind": "a-kind"}},
           f"left {out!r}")
 
@@ -4364,14 +4517,15 @@ def self_test() -> int:
     # rather than by a failing case: a keep-chomped scalar ending the parent's
     # block loses its trailing lines to the insertion, and a block appended
     # after a document's end marker is a file that no longer parses.
-    for shape, text, answers, path in (
+    placements: list[tuple[str, str, Block, str]] = [
         ("a placement that would change a sibling's value",
          "host:\n  note: |+\n    kept\n\n\ntracker:\n  kind: x\n",
          {"host": {"repo": "an/repo"}}, "host.repo"),
         ("a placement after a document's end marker",
          "host:\n  kind: github\n...\n", {"tracker": {"kind": "x"}}, "tracker.kind"),
-    ):
-        out, changed, unplaced = edited(text, answers)
+    ]
+    for shape, text, placed, path in placements:
+        out, changed, unplaced = edited(text, placed)
         check(f"{shape} is reported, never edited",
               unplaced == [path] and not changed and out == text,
               f"changed {changed!r}, left {out!r}")
@@ -4406,11 +4560,11 @@ def self_test() -> int:
     # here is the editor's and not the answers'.
     print("\nA list in the shape the renderer writes, edited by a second run:")
     rendered_lists = _an_example("jira.yaml")
-    rendered_lists.setdefault("already_run", {})["never_guard"] = [
+    config._block_under(rendered_lists, "already_run")["never_guard"] = [
         "a-mirrored-command", "another-mirrored-command"]
-    rendered_lists["tracker"].setdefault("policy", {})["forbid_on_item"] = [
+    config._block_under(rendered_lists, "tracker", "policy")["forbid_on_item"] = [
         "credentials", "file_paths"]
-    changes = {
+    changes: dict[str, Callable[[list[Value]], list[Value]]] = {
         "statuses": lambda entries: entries[::-1],
         "readiness": lambda entries: entries[:-1],
         "done": lambda entries: entries[:-1],
@@ -4423,33 +4577,34 @@ def self_test() -> int:
     }
     for key, change in changes.items():
         root = _a_tree({})
-        first = write(root, rendered_lists)
+        first_run = write(root, rendered_lists)
         path = os.path.join(root, config.CONFIG_PATH)
         before_text = open(path, encoding="utf-8").read()
         leaf = key.rpartition(".")[2]
         column = "  " * key.count(".")
-        assert first["holds"] and re.search(
+        assert first_run["holds"] and re.search(
             rf"^{column}{leaf}:\n{column}- ", before_text, re.M), (
             f"the first run did not render `{key}` with its entries at the key's "
             "own column, so this arm would assert nothing"
         )
         answers = copy.deepcopy(rendered_lists)
         parent, _, _ = key.rpartition(".")
-        holder = _at(answers, parent) if parent else answers
-        holder[leaf] = change(holder[leaf])
+        holder = config._must_block(_at(answers, parent)) if parent else answers
+        holder[leaf] = change(config._must_list(holder[leaf]))
         assert holder[leaf] != _at(rendered_lists, key), (
             f"the change to `{key}` changed nothing, so this arm would assert nothing"
         )
         second = write(root, answers)
         after = open(path, encoding="utf-8").read()
+        statements: list[str] = re.findall(rf"^{column}{leaf}:", after, re.M)
         check(f"`{key}` changed alone in a rendered file is written and read back",
               second["holds"] and second["changed"] == [key],
               f"held {second['holds']}, changed {second['changed']!r}, "
               f"said {second['report'][-1:]!r}")
         check(f"and the file states `{key}` once, carrying the new list",
-              len(re.findall(rf"^{column}{leaf}:", after, re.M)) == 1
-              and _at(yaml.safe_load(after), key) == holder[leaf],
-              f"left {_at(yaml.safe_load(after) or {}, key)!r}")
+              len(statements) == 1
+              and _at(_loaded(after), key) == holder[leaf],
+              f"left {_at(_loaded(after) or {}, key)!r}")
         third = write(root, answers)
         check(f"and a run after the edit of `{key}` leaves the bytes alone",
               third["holds"] and not third["changed"]
@@ -4466,12 +4621,12 @@ def self_test() -> int:
         ("between two entries of a nested list",
          "a: 1\nouter:\n  list:\n  - x\n  # a note\n  - y\n  k: 1\nb: 2\n"),
     ):
-        nested = "outer" in text
-        wanted = ({"a": 1, "outer": {"list": ["z"], "k": 1}, "b": 2} if nested
-                  else {"a": 1, "list": ["z"], "b": 2})
-        out, changed, _ = edited(text, wanted)
+        is_nested = "outer" in text
+        wanted_doc: Block = ({"a": 1, "outer": {"list": ["z"], "k": 1}, "b": 2} if is_nested
+                             else {"a": 1, "list": ["z"], "b": 2})
+        out, changed, _ = edited(text, wanted_doc)
         check(f"a comment {where} is taken with the list rather than ending it",
-              yaml.safe_load(out) == wanted, f"left {yaml.safe_load(out)!r}")
+              _loaded(out) == wanted_doc, f"left {_loaded(out)!r}")
     after_the_list = "a: 1\nlist:\n- x\n- y\n# about b\nb: 2\n"
     out, changed, _ = edited(after_the_list, {"a": 1, "list": ["z"], "b": 2})
     check("while a comment after the last entry stays with the key after it",
@@ -4506,7 +4661,7 @@ def self_test() -> int:
         print("  --    git is not on this path, so the root reading is held to "
               "nothing here")
 
-    for remote, wanted in (
+    remotes: list[tuple[str, tuple[str, str]]] = [
         ("https://a-host.example/an-owner/a-name.git", ("a-host", "an-owner/a-name")),
         # ⚠️ The two forms carrying a user before the host are **composed** rather
         # than written: the sweep that forbids an address in a tracked file reads
@@ -4519,11 +4674,12 @@ def self_test() -> int:
          ("a-host", "an-owner/a-name")),
         ("ssh://" + A_USER + "@a-host.example:22/an-owner/a-name",
          ("a-host", "an-owner/a-name")),
-    ):
+    ]
+    for remote, wanted_slug in remotes:
         domain, slug = _slug(remote)
         check(f"the slug is read out of {remote}",
-              (_kind_from(domain), slug) == wanted,
-              f"read {(_kind_from(domain), slug)!r}")
+              (_kind_from(domain or ""), slug) == wanted_slug,
+              f"read {(_kind_from(domain or ''), slug)!r}")
     check("a remote in no shape this reads leaves both unestablished",
           _slug("this is not a remote") == (None, None),
           f"read {_slug('this is not a remote')!r}")
@@ -4542,25 +4698,27 @@ def self_test() -> int:
     # is the code host's own is addressed by nothing else. Driven through
     # `interrogate` in a real tree, against a transport standing in for the host.
     from adapters import github_issues
-    addressing = {
+    addressing: Block = {
         "tracker": {"kind": "github-issues"},
         "branch_model": {"kind": "worktree"},
         "host": {"landing": {"method": "squash", "delete_branch": "host"}},
     }
 
-    def a_host(args, parse):
+    def a_host(args: list[str], parse: bool) -> object:
         if args[:2] == ["label", "list"]:
             return [{"name": "a-label"}, {"name": "another-label"}]
         if args[:2] == ["api", "graphql"]:
             return {"data": {"repository": {"issueTypes": None}}}
         raise tracker_port.HostUnavailable(f"no answer planted for {args!r}")
 
-    def tracker_reading(seen):
+    def tracker_reading(seen: Interrogation) -> Reading:
         return next(one for one in seen["report"]
                     if one["reading"] == TRACKER_VOCABULARY)
 
-    standing_transport = github_issues.TRANSPORT
-    github_issues.TRANSPORT = a_host
+    # ⚠️ Swapped and put back by name: the seam is the adapter's, and this
+    # suite stands a transport in for it without restating its type.
+    standing_transport: object = github_issues.TRANSPORT
+    setattr(github_issues, "TRANSPORT", a_host)
     try:
         remoted = _a_tree({"a-file": "a line\n"})
         _git(remoted, "init", "-q")
@@ -4579,52 +4737,54 @@ def self_test() -> int:
         check("and the statuses with them",
               bool(seen["menus"].get("statuses")), f"menus {seen['menus']!r}")
 
-        bare = _a_tree({"a-file": "a line\n"})
-        _git(bare, "init", "-q")
+        unremoted = _a_tree({"a-file": "a line\n"})
+        _git(unremoted, "init", "-q")
+        crashed: Exception | None = None
+        unremoted_seen: Interrogation | None = None
         try:
-            seen = interrogate(bare, addressing)
-            crashed = None
+            unremoted_seen = interrogate(unremoted, addressing)
         except Exception as error:  # the defect this holds: a traceback
-            seen, crashed = None, error
+            crashed = error
         check("with no remote and nothing answered, interrogation does not crash",
               crashed is None, f"raised {crashed!r}")
-        reading = tracker_reading(seen) if seen else {}
+        unremoted_reading = tracker_reading(unremoted_seen) if unremoted_seen else None
         check("and the tracker reading is unestablished",
-              reading.get("answer") == UNESTABLISHED, f"answered {reading!r}")
+              unremoted_reading is not None and unremoted_reading["answer"] == UNESTABLISHED,
+              f"answered {unremoted_reading!r}")
+        unremoted_because = unremoted_reading["because"] if unremoted_reading else None
         check("and its reason names `host.repo`",
-              "host.repo" in str(reading.get("because")),
-              f"said {reading.get('because')!r}")
+              "host.repo" in str(unremoted_because),
+              f"said {unremoted_because!r}")
     finally:
-        github_issues.TRANSPORT = standing_transport
+        setattr(github_issues, "TRANSPORT", standing_transport)
 
     # ⛔ The aggregate, held in both directions against the shapes trackers
     # publish: a part unestablished by design beside parts that came back is
     # still a reading taken, and a reading with no part established is not one.
-    class _Published:
-        performed, detail = True, "a stand-in for the port"
-
-        def __init__(self, result):
-            self.result = result
-
-    def through(published):
-        class APort:
-            def __init__(self, configuration):
+    def through(published: Block) -> Reading:
+        class APort(tracker_port.Port):
+            def __init__(self, configuration: config.Config) -> None:
                 pass
 
-            def implements(self, operation):
+            def implements(self, operation: str) -> bool:
                 return True
 
-            def invoke(self, operation):
-                return _Published(published)
+            def invoke(
+                self, operation: str, *args: object, **kwargs: object,
+            ) -> tracker_port.Outcome:
+                return tracker_port.Outcome(
+                    operation, performed=True, detail="a stand-in for the port",
+                    result=published)
 
-        standing_port = tracker_port.Port
-        tracker_port.Port = APort
+        # ⚠️ Swapped and put back by name, for the transport's reason above.
+        standing_port: object = tracker_port.Port
+        setattr(tracker_port, "Port", APort)
         try:
             return _vocabularies({"tracker": {"kind": "a-kind"}}, {}, {})
         finally:
-            tracker_port.Port = standing_port
+            setattr(tracker_port, "Port", standing_port)
 
-    def part(answer, values=None):
+    def part(answer: str, values: Value = None) -> Block:
         return {"answer": answer, "values": values, "because": f"a part {answer}"}
 
     designed = through({
@@ -4658,20 +4818,20 @@ def self_test() -> int:
           f"the marker carries {HEAD!r}")
     taken = unmark(root)
     with open(path, encoding="utf-8") as handle:
-        bare = handle.read()
-    check("unmarking takes the marker out", taken["holds"] and not _marked(bare),
-          f"left {bare.splitlines()[:2]!r}")
+        unmarked_text = handle.read()
+    check("unmarking takes the marker out", taken["holds"] and not _marked(unmarked_text),
+          f"left {unmarked_text.splitlines()[:2]!r}")
     check("and leaves the configuration itself loading",
-          config.load_text(bare, root, check_paths=False).get("tracker.kind")
+          config.load_text(unmarked_text, root, check_paths=False).get("tracker.kind")
           == config.load_text(text, root, check_paths=False).get("tracker.kind"),
           "the configuration changed")
     # ⚠️ A file a person wrote carries no marker, which is the ordinary state of
     # a project configured by hand -- so unmarking one is not a failure.
-    again = unmark(root)
+    unmarked_again = unmark(root)
     check("unmarking a file that carries none changes nothing and is not a failure",
-          again["holds"] and any("carries no marker" in line
-                                 for line in again["report"]),
-          f"said {again['report']!r}")
+          unmarked_again["holds"] and any("carries no marker" in line
+                                          for line in unmarked_again["report"]),
+          f"said {unmarked_again['report']!r}")
     check("a marker quoted anywhere but the head is not read as one",
           not _marked("tracker:\n  kind: none\n# " + MARKER + ": quoted\n"),
           "a quoted marker read as this module's own")
@@ -4702,25 +4862,31 @@ def self_test() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "what", nargs="?", choices=["questions", "interrogate", "write", "unmark"]
-    )
+    verbs: list[str] = ["questions", "interrogate", "write", "unmark"]
+    parser.add_argument("what", nargs="?", choices=verbs)
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--answers", default=None)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
+    # What the parser read, each narrowed where it is used.
+    what: object = args.what
+    skills_root: object = args.skills_root
+    answers_file: object = args.answers
+    dry_run: object = args.dry_run
+    wants_self_test: object = args.self_test
 
-    if args.self_test:
+    if wants_self_test:
         return self_test()
 
-    root = args.skills_root or os.getcwd()
-    answers: dict = {}
-    if args.answers:
-        with open(args.answers, encoding="utf-8") as handle:
-            answers = yaml.safe_load(handle.read()) or {}
-        if not isinstance(answers, dict):
-            parser.error(f"{args.answers} is not a block of keys.")
+    root = skills_root if isinstance(skills_root, str) and skills_root else os.getcwd()
+    answers: Block = {}
+    if isinstance(answers_file, str) and answers_file:
+        with open(answers_file, encoding="utf-8") as handle:
+            read = _loaded(handle.read()) or {}
+        if not isinstance(read, dict):
+            parser.error(f"{answers_file} is not a block of keys.")
+        answers = read
 
     try:
         surface = config.surface_for(root)
@@ -4730,36 +4896,37 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return 2
 
-    if args.what == "unmark":
-        answer = unmark(root)
-        print(json.dumps(answer, indent=2, ensure_ascii=False))
-        return 0 if answer["holds"] else 1
+    if what == "unmark":
+        unmarked = unmark(root)
+        print(json.dumps(unmarked, indent=2, ensure_ascii=False))
+        return 0 if unmarked["holds"] else 1
 
-    if args.what == "interrogate":
+    if what == "interrogate":
         print(json.dumps(interrogate(root, answers), indent=2, ensure_ascii=False))
         return 0
 
-    if args.what == "questions":
+    if what == "questions":
         seen = interrogate(root, answers)
         standing = questions(
             surface_text, answers or None, seen["detected"], seen["menus"]
         )
-        print(json.dumps({
+        put: dict[str, object] = {
             "keys_in_the_surface": len(inventory(surface_text)),
             "detected": seen["detected"],
             "interrogation": seen["report"],
             "questions": standing,
-        }, indent=2, ensure_ascii=False))
+        }
+        print(json.dumps(put, indent=2, ensure_ascii=False))
         return 0 if not standing else UNANSWERED
 
-    if args.what == "write":
-        if not args.answers:
+    if what == "write":
+        if not answers_file:
             parser.error("`write` needs the answers to write: --answers FILE")
-        answer = write(root, answers, dry_run=args.dry_run)
-        print(json.dumps(answer, indent=2, ensure_ascii=False))
-        if answer["holds"]:
+        written = write(root, answers, dry_run=dry_run is True)
+        print(json.dumps(written, indent=2, ensure_ascii=False))
+        if written["holds"]:
             return 0
-        return UNANSWERED if answer.get("unanswered") else 1
+        return UNANSWERED if written.get("unanswered") else 1
 
     answer = state(root)
     print(json.dumps(answer, indent=2, ensure_ascii=False))

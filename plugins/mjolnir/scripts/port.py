@@ -1853,7 +1853,9 @@ class Port:
             "(§ 33).",
         )
 
-    def short_of(self, role: str, items: list, excludes: dict | None = None) -> dict:
+    def short_of(
+        self, role: str, items: list[config.Value], excludes: config.Block | None = None
+    ) -> config.Block:
         """Which of `items` have not reached a role, in § 4.2's own order (§ 33).
 
         ⛔ **Here because the mapping is here.** § 4.2 puts role-to-word in the
@@ -2217,7 +2219,7 @@ def refusal_report(name: str, operation: str, error: ConfigError) -> dict:
 
 
 def load(
-    skills_root: str = ".", name: str = TRACKER, *, root: str | None = None, **kwargs
+    skills_root: str = ".", name: str = TRACKER, *, root: str | None = None, **kwargs: bool
 ) -> Port:
     """One port over the configuration at `skills_root`, read through #1's reader.
 

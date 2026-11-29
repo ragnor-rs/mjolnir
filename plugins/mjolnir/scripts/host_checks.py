@@ -91,6 +91,7 @@ import json
 import os
 import re
 import sys
+from typing import Iterable
 
 import config
 from config import ConfigError
@@ -196,7 +197,7 @@ def _glob(pattern: str) -> re.Pattern[str] | None:
     """
     if any(character in pattern for character in UNPARSEABLE_IN_A_GLOB):
         return None
-    out = []
+    out: list[str] = []
     index = 0
     while index < len(pattern):
         character = pattern[index]
@@ -238,7 +239,7 @@ AS_AN_ANSWER = {
 }
 
 
-def _within(filters, paths: list[str]) -> str:
+def _within(filters: config.Value, paths: list[str]) -> str:
     """How this filter stands to the paths a change touches, in its own sense.
 
     Four outcomes rather than a boolean with a `None`, because two of them are
@@ -263,8 +264,10 @@ def _within(filters, paths: list[str]) -> str:
     """
     if not filters:
         return ADMITS
-    expressions = [_glob(pattern) for pattern in filters["globs"]]
-    if any(expression is None for expression in expressions):
+    stated = config.as_block(filters)
+    globbed = [_glob(pattern) for pattern in config.as_texts(stated["globs"])]
+    expressions = [expression for expression in globbed if expression is not None]
+    if len(expressions) != len(globbed):
         return UNREADABLE_GLOB
     # ⛔ Before either sense is applied: both readings are about the *whole* set
     # of paths a change touches, so a change whose paths the caller did not
@@ -275,12 +278,14 @@ def _within(filters, paths: list[str]) -> str:
         path for path in paths
         if any(expression.match(path) for expression in expressions)
     ]
-    if filters[config.EXCLUDING]:
+    if stated[config.EXCLUDING]:
         return EXCLUDES if len(matched) == len(paths) else ADMITS
     return ADMITS if matched else EXCLUDES
 
 
-def _fires(parsed, event: str, ref: str, kind: str | None) -> str:
+def _fires(
+    parsed: tuple[str, list[str] | None, str], event: str, ref: str, kind: str | None
+) -> str:
     """How one parsed trigger stands to this change: the three parts in order.
 
     ⛔ An event this module does not recognise is **not** a non-match and not
@@ -311,8 +316,8 @@ def _fires(parsed, event: str, ref: str, kind: str | None) -> str:
 
 
 def _answer_for(
-    record: dict, event: str, ref: str, kind: str | None, paths: list[str]
-) -> dict:
+    record: config.Block, event: str, ref: str, kind: str | None, paths: list[str]
+) -> dict[str, str]:
     """§ 2's answer for one record of the facet, with what decided it."""
     triggers = record["triggers"]
     if triggers is None:
@@ -321,7 +326,8 @@ def _answer_for(
             "because": "the entry states no `triggers`, so there is nothing to "
                        "match this change against (§ 2)",
         }
-    patterns = triggers if isinstance(triggers, list) else [triggers]
+    patterns = (config.as_texts(triggers) if isinstance(triggers, list)
+                else [config.as_text(triggers)])
     parsed = [config.parse_trigger(pattern) for pattern in patterns]
     unreadable = [
         pattern for pattern, found in zip(patterns, parsed) if found is None
@@ -340,7 +346,7 @@ def _answer_for(
     # so a sibling pattern nobody can parse does not unmake it. ⚠️ Measured as a
     # contradiction before it was a rule: the same two triggers answered
     # `reached` across two entries and `unreadable` inside one.
-    fired = _ranked([_fires(found, event, ref, kind) for found in parsed])
+    fired = _ranked([_fires(found, event, ref, kind) for found in parsed if found is not None])
     if fired == UNREADABLE:
         return {
             "answer": UNREADABLE,
@@ -367,9 +373,10 @@ def _answer_for(
     # inherited and neither an override — so one level admitting says nothing
     # while the other excludes. What is ranked is only which of the three
     # non-admitting standings to report.
+    filtered = config.as_block(record["paths"])
     levels = {
         level: _within(filters, paths)
-        for level, filters in record["paths"].items()
+        for level, filters in filtered.items()
     }
     blocked = {
         level: standing for level, standing in levels.items()
@@ -385,7 +392,7 @@ def _answer_for(
         # than left to the reader: *admits no path this change touches* is a
         # sentence about one of § 2's two senses, and read against the other it
         # describes a filter the entry does not carry.
-        excluding = record["paths"][level][config.EXCLUDING]
+        excluding = config.as_block(filtered[level])[config.EXCLUDING]
         return {
             "answer": worst,
             "because": {
@@ -425,7 +432,7 @@ def _ranked(standings: list[str]) -> str:
 
 
 def mirrors(configuration: config.Config, command: str,
-            command_root: str | None = None) -> dict:
+            command_root: str | None = None) -> config.Block:
     """Where the host's runs mirror this command, read from the facet alone.
 
     The answer a guard's refusal names, so it carries the phrase § 2 keys the
@@ -487,8 +494,8 @@ def mirrors(configuration: config.Config, command: str,
         "mirrored": True,
         "answer": None,
         "mirrored_by": [r["mirrored_by"] for r in records],
-        "workflows": sorted({r["workflow"] for r in records}),
-        "jobs": sorted({r["job"] for r in records if r["job"]}),
+        "workflows": _sorted_texts(r["workflow"] for r in records),
+        "jobs": _sorted_texts(r["job"] for r in records if r["job"]),
         # ⚠️ The root is named rather than referred to, and the code root is
         # named by name where there is none: *in this command root* read as a
         # sentence about a project that declares none, which is every project
@@ -500,8 +507,13 @@ def mirrors(configuration: config.Config, command: str,
     }
 
 
+def _sorted_texts(values: Iterable[config.Value]) -> list[config.Value]:
+    """Each distinct name once, in order -- a record's names being the reader's strings."""
+    return [name for name in sorted({config.as_text(value) for value in values})]
+
+
 def _mirroring(configuration: config.Config, command: str,
-               command_root: str | None) -> list[dict]:
+               command_root: str | None) -> list[config.Block]:
     """Every record of § 2's facet that mirrors this command in this root.
 
     ⛔ One filter and not one per caller: `mirrors` and `covers` ask the same
@@ -517,7 +529,7 @@ def _mirroring(configuration: config.Config, command: str,
     return [
         record
         for record in configuration.mirrors()
-        if (record["normalised"] == wanted or wanted in record.get("parts", []))
+        if (record["normalised"] == wanted or wanted in config.as_list(record.get("parts", [])))
         and record[config.COMMAND_ROOT_REF] == command_root
     ]
 
@@ -530,7 +542,7 @@ def covers(
     kind: str | None = None,
     paths: list[str] | None = None,
     command_root: str | None = None,
-) -> dict:
+) -> config.Block:
     """Which of § 2's four answers this change gets about this command.
 
     The change is its three facts, which are the three a trigger states: the
@@ -549,7 +561,7 @@ def covers(
     other merely because the command is spelled the same.
     """
     paths = paths or []
-    change = {"event": event, "ref": ref, "type": kind, "paths": paths}
+    change: config.Block = {"event": event, "ref": ref, "type": kind, "paths": [*paths]}
     found = mirrors(configuration, command, command_root)
     # Both of that answer's negative values land here, and § 2's table is why
     # they land on the same verdict: an empty facet and a command nothing
@@ -563,9 +575,11 @@ def covers(
             "because": found["because"],
             "per_run": [],
         }
-    per_run = []
+    per_run: list[config.Value] = []
+    answers: list[dict[str, str]] = []
     for record in _mirroring(configuration, command, command_root):
         answer = _answer_for(record, event, ref, kind, paths)
+        answers.append(answer)
         per_run.append({
             "mirrored_by": record["mirrored_by"],
             "workflow": record["workflow"],
@@ -575,7 +589,7 @@ def covers(
     # The same ranking `_answer_for` applies inside one entry, for § 2's stated
     # reason: a run that reaches this change exists, so there is something to
     # read, whatever a sibling entry could not say.
-    answered = {r["answer"] for r in per_run}
+    answered = {a["answer"] for a in answers}
     verdict = next(
         (answer for answer in ANSWERS if answer in answered), NO_ANSWER
     )
@@ -584,12 +598,12 @@ def covers(
         config.COMMAND_ROOT_REF: command_root,
         "change": change,
         "verdict": verdict,
-        "because": next(r["because"] for r in per_run if r["answer"] == verdict),
+        "because": next(a["because"] for a in answers if a["answer"] == verdict),
         "per_run": per_run,
     }
 
 
-def conclusion(steps: int, passed: bool, superseded_by: str | None = None) -> dict:
+def conclusion(steps: object, passed: bool, superseded_by: str | None = None) -> config.Block:
     """Which of § 2's four readings a run that was `reached` concluded in.
 
     The three facts a caller reads off the host, and ⛔ **no fourth one read
@@ -686,7 +700,7 @@ def conclusion(steps: int, passed: bool, superseded_by: str | None = None) -> di
     }
 
 
-def runner(configuration: config.Config) -> dict:
+def runner(configuration: config.Config) -> config.Block:
     """Where this project's jobs run, or that the host kind's own default answers.
 
     The one place an installer reads the label, the budget and the supersession
@@ -722,11 +736,11 @@ def runner(configuration: config.Config) -> dict:
     }
 
 
-def facet(configuration: config.Config) -> dict:
+def facet(configuration: config.Config) -> config.Block:
     """The facet as a consumer reads it, with what an empty one means."""
     records = configuration.mirrors()
     return {
-        "checks": records,
+        "checks": [record for record in records],
         "empty": not configuration.get("host.checks"),
         # ⚠️ Carried for the reason `runner` below is: a reader printing the
         # facet is about to run a mirrored command or ask about one, and which
@@ -759,7 +773,9 @@ def _surface_text() -> str:
         return handle.read()
 
 
-def _a_configuration(checks, command_roots=None, *, one_root: bool = False) -> config.Config:
+def _a_configuration(
+    checks: config.Value, command_roots: config.Value = None, *, one_root: bool = False
+) -> config.Config:
     """A loadable configuration whose `host.checks` is the stated list.
 
     Built from an example rather than written here, so a facet this module reads
@@ -780,20 +796,24 @@ def _a_configuration(checks, command_roots=None, *, one_root: bool = False) -> c
         os.path.dirname(SURFACE), "examples", "github-issues.yaml"
     )
     with open(path, encoding="utf-8") as handle:
-        data = yaml.safe_load(handle)
-    data.setdefault("host", {})["checks"] = checks
+        loaded: object = yaml.safe_load(handle)
+    data = config.as_block(config.as_value(loaded))
+    host = data.setdefault("host", {})
+    if isinstance(host, dict):
+        host["checks"] = checks
     if command_roots is not None:
         data[config.COMMAND_ROOTS] = command_roots
     if one_root:
-        entry = {"path": data["roots"]["code"]}
+        roots = config.as_block(data["roots"])
+        entry: config.Block = {"path": roots["code"]}
         if config.COMMAND_ROOTS in data:
             entry[config.COMMAND_ROOTS] = data.pop(config.COMMAND_ROOTS)
-        data["roots"]["code"] = {"a-root": entry}
+        roots["code"] = {"a-root": entry}
     # § 17's refusal reads `host.checks` to find a local check the host already
     # runs, so a plant that happens to collide with one would be refused by the
     # reader rather than answered here.
     data["checks_local"] = []
-    return config.load_text(yaml.safe_dump(data), ".", check_paths=False)
+    return config.load_text(config._dump_yaml(data), ".", check_paths=False)
 
 
 # The events the fixtures below describe a change as having. ⚠️ Fixture data and
@@ -803,19 +823,19 @@ def _a_configuration(checks, command_roots=None, *, one_root: bool = False) -> c
 # the distinction honest.
 A_PULL_REQUEST, A_PUSH = "pull_request", "push"
 
-ONE_ENTRY = [{
+ONE_ENTRY: list[config.Value] = [{
     "workflow": "A workflow",
     "mirrors": "a-mirrored-command",
     "triggers": ["pull_request -> *", "push -> main"],
 }]
 
-TYPED = [{
+TYPED: list[config.Value] = [{
     "workflow": "A workflow",
     "mirrors": "a-mirrored-command",
     "triggers": "pull_request(opened, ready_for_review) -> *",
 }]
 
-FILTERED = [{
+FILTERED: list[config.Value] = [{
     "workflow": "A workflow",
     "mirrors": "a-mirrored-command",
     "triggers": "pull_request -> *",
@@ -830,7 +850,7 @@ FILTERED = [{
 # ⛔ Named for the fixture it is and not for the sense, because `config.EXCLUDING`
 # is the key's one spelling: a second `EXCLUDING` in this file would be one name
 # meaning a configuration here and a key one module over.
-EXCLUDING_FILTER = [{
+EXCLUDING_FILTER: list[config.Value] = [{
     "workflow": "A workflow",
     "mirrors": "a-mirrored-command",
     "triggers": "pull_request -> *",
@@ -841,7 +861,7 @@ EXCLUDING_FILTER = [{
 # job excludes a subtree of it. ⚠️ The two levels are a conjunction whichever
 # senses they are in, so the job's exclusion is what decides a change the
 # workflow's filter admits.
-EACH_SENSE = [{
+EACH_SENSE: list[config.Value] = [{
     "workflow": "A workflow",
     "triggers": "pull_request -> *",
     "paths": ["a-tree/**"],
@@ -851,7 +871,7 @@ EACH_SENSE = [{
     ],
 }]
 
-FOUR_JOBS = [{
+FOUR_JOBS: list[config.Value] = [{
     "workflow": "A workflow",
     "triggers": "pull_request -> *",
     "paths": ["a-tree/**"],
@@ -865,12 +885,12 @@ FOUR_JOBS = [{
 # two command roots, each mirrored by a workflow of its own. ⚠️ The two entries
 # are identical but for the root, which is the whole point -- keyed on the text
 # alone, one of them is unreachable.
-TWO_ROOTS = {
+TWO_ROOTS: config.Block = {
     "a-package-root": {"path": "a-tree/one"},
     "a-root-reached-through-a-form": {"invoke": "a-wrapper <command>"},
 }
 
-ONE_NAME_TWO_ROOTS = [
+ONE_NAME_TWO_ROOTS: list[config.Value] = [
     {
         "workflow": "A workflow",
         "mirrors": "a-mirrored-command",
@@ -926,7 +946,7 @@ def self_test() -> int:
     # read as covered.
     with open(os.path.abspath(__file__), encoding="utf-8") as handle:
         own_source = handle.read()
-    compiled = re.findall(r"re\.compile\(", own_source)
+    compiled = [found.start() for found in re.finditer(r"re\.compile\(", own_source)]
     check(
         "the reader's trigger parser is what this module calls",
         hasattr(config, "parse_trigger") and "config.parse_trigger(" in own_source,
@@ -1052,15 +1072,16 @@ def self_test() -> int:
     # rather than read as one. Both fail in the permissive direction: a negative
     # count falls past the never-started arm into a reading about the change, and
     # a blank successor reads as *no successor* and sends a reader to a verdict.
-    for label, args in (
+    refusable: tuple[tuple[str, tuple[object, bool, str | None]], ...] = (
         ("a step count below zero", (-1, False, None)),
         ("a step count that is not a count", ("4", False, None)),
         ("a step count written as a flag", (True, False, None)),
         ("a successor id given blank", (4, False, "   ")),
         ("a successor id given empty", (4, False, "")),
-    ):
+    )
+    for label, refused_args in refusable:
         try:
-            conclusion(*args)
+            conclusion(*refused_args)
             refused = False
         except ValueError:
             refused = True
@@ -1095,22 +1116,25 @@ def self_test() -> int:
 
     print("\nwhere this project's jobs run")
     stated = _a_configuration(ONE_ENTRY)
-    stated.data.setdefault("host", {})["runner"] = {
-        "label": "a-runner-label",
-        "concurrent_jobs": 1,
-        "budget_minutes": 30,
-        "supersedes": "a-supersession-group",
-    }
+    stated_host = stated.data.setdefault("host", {})
+    if isinstance(stated_host, dict):
+        stated_host["runner"] = {
+            "label": "a-runner-label",
+            "concurrent_jobs": 1,
+            "budget_minutes": 30,
+            "supersedes": "a-supersession-group",
+        }
     answered = runner(stated)
+    answered_runner = config.as_block(answered["runner"])
     check(
         "a stated runner is reported with its label",
-        answered["stated"] and answered["runner"]["label"] == "a-runner-label",
+        bool(answered["stated"]) and answered_runner["label"] == "a-runner-label",
         f"answered {answered!r}",
     )
     check(
         "and a single-runner account makes the budget a queue budget",
-        answered["runner"]["budget_is_a_queue_budget"]
-        and "queue budget" in answered["because"],
+        bool(answered_runner["budget_is_a_queue_budget"])
+        and "queue budget" in config.as_text(answered["because"]),
         "the pair § 2 says gives the budget its meaning was not read as one",
     )
     absent = runner(_a_configuration(ONE_ENTRY))
@@ -1133,20 +1157,20 @@ def self_test() -> int:
 
     print("\nthe facet's own absence")
     empty = _a_configuration([])
-    for label, got in (
+    for label, said in (
         ("mirrors", mirrors(empty, "a-mirrored-command")["answer"]),
         ("covers",
          covers(empty, "a-mirrored-command", A_PULL_REQUEST, "main")["verdict"]),
     ):
         check(
             f"`checks: []` answers no answer to `{label}`",
-            got == NO_ANSWER,
-            f"answered {got!r}, and § 2 makes an empty list no answer rather "
+            said == NO_ANSWER,
+            f"answered {said!r}, and § 2 makes an empty list no answer rather "
             "than a command the host does not run",
         )
     check(
         "`checks: []` is reported as a stated absence rather than an empty read",
-        facet(empty)["empty"] and facet(empty)["report"],
+        bool(facet(empty)["empty"]) and bool(facet(empty)["report"]),
         "an empty facet came back with nothing said about it",
     )
 
@@ -1227,8 +1251,8 @@ def self_test() -> int:
         ("an event no trigger of the entry names",
          "an-event-this-module-has-never-heard-of", "main", OUT_OF_SCOPE),
     ):
-        got = covers(one, "a-mirrored-command", event, ref)["verdict"]
-        check(f"{label} is {expected}", got == expected, f"answered {got!r}")
+        said = covers(one, "a-mirrored-command", event, ref)["verdict"]
+        check(f"{label} is {expected}", said == expected, f"answered {said!r}")
 
     print("\nwhat a type clause reaches")
     typed = _a_configuration(TYPED)
@@ -1272,7 +1296,7 @@ def self_test() -> int:
     # ⛔ Asserted in **both** senses, because the same translation answers
     # opposite ways under each and only the pair holds the glob rather than one
     # sense's arm.
-    for label, checks, paths, expected in (
+    either_sense: tuple[tuple[str, config.Value, list[str], str], ...] = (
         ("a root-level path inside a `**/` filter",
          [{"workflow": "A workflow", "mirrors": "a-mirrored-command",
            "triggers": "pull_request -> *", "paths": ["**/*.md"]}],
@@ -1290,7 +1314,8 @@ def self_test() -> int:
          [{"workflow": "A workflow", "mirrors": "a-mirrored-command",
            "triggers": "pull_request -> *", "paths": ["**/*.md"]}],
          ["a-file.txt"], OUT_OF_SCOPE),
-    ):
+    )
+    for label, checks, paths, expected in either_sense:
         got = covers(_a_configuration(checks), "a-mirrored-command",
                      A_PULL_REQUEST, "main", None, paths)
         check(f"{label} is {expected}", got["verdict"] == expected,
@@ -1317,8 +1342,8 @@ def self_test() -> int:
               f"answered {got['verdict']!r} -- {got['because']}")
     check(
         "and the reason names the sense the filter is in",
-        "excludes" in covers(excluding, "a-mirrored-command", A_PULL_REQUEST,
-                             "main", None, ["a-tree/a-file"])["because"],
+        "excludes" in config.as_text(covers(excluding, "a-mirrored-command", A_PULL_REQUEST,
+                                            "main", None, ["a-tree/a-file"])["because"]),
         "the reason reads as a watching filter admitting no path, which is a "
         "sentence about the other sense",
     )
@@ -1365,8 +1390,8 @@ def self_test() -> int:
               f"answered {got['verdict']!r} -- {got['because']}")
     check(
         "a job's own id is what the answer names",
-        covers(jobs, "a-mirrored-command", A_PULL_REQUEST, "main", None,
-               ["a-tree/one/a-file"])["per_run"][0]["job"] == "a-job",
+        config.as_blocks(covers(jobs, "a-mirrored-command", A_PULL_REQUEST, "main", None,
+                                ["a-tree/one/a-file"])["per_run"])[0]["job"] == "a-job",
         "the answer did not name the job that mirrors the command",
     )
     # ⛔ The levels need not agree on the sense (§ 2), and the conjunction is
@@ -1394,14 +1419,14 @@ def self_test() -> int:
         if says is not None:
             check(
                 f"and its reason names the sense that level's filter is in",
-                says in got["because"],
+                says in config.as_text(got["because"]),
                 f"said {got['because']!r}, which describes the other sense -- "
                 "the level that excluded this change and the level the sense "
                 "was read from are not the same one",
             )
 
     print("\na pattern no consumer can parse")
-    for label, entry in (
+    unparseable: tuple[tuple[str, config.Value], ...] = (
         ("a trigger written with no arrow",
          [{"workflow": "A workflow", "mirrors": "a-mirrored-command",
            "triggers": "pull_request"}]),
@@ -1413,7 +1438,8 @@ def self_test() -> int:
         ("a trigger whose ref pattern is no glob this module reads",
          [{"workflow": "A workflow", "mirrors": "a-mirrored-command",
            "triggers": "pull_request -> release/[0-9]*"}]),
-    ):
+    )
+    for label, entry in unparseable:
         got = covers(_a_configuration(entry), "a-mirrored-command",
                      A_PULL_REQUEST, "main", None, ["a-tree/a-file"])
         check(f"{label} is {UNREADABLE}", got["verdict"] == UNREADABLE,
@@ -1478,7 +1504,7 @@ def self_test() -> int:
     )
     check(
         "and both entries are reported, not only the one that decided it",
-        len(got["per_run"]) == 2,
+        len(config.as_list(got["per_run"])) == 2,
         "the answer named fewer runs than the facet states for this command",
     )
 
@@ -1489,17 +1515,17 @@ def self_test() -> int:
     # the second entry is unreachable and both of these answers come back as the
     # first entry's -- which is § 1's measured defect: one command name is a
     # verdict in one package root and work in the other.
-    answers = [mirrors(rooted, "a-mirrored-command", name) for name in names]
+    rooted_answers = [mirrors(rooted, "a-mirrored-command", name) for name in names]
     check(
         "each root gets its own answer about the same command text",
-        all(a["mirrored"] for a in answers)
-        and len({tuple(a["mirrored_by"]) for a in answers}) == 2,
-        f"answered {[a['mirrored_by'] for a in answers]!r}",
+        all(a["mirrored"] for a in rooted_answers)
+        and len({tuple(config.as_texts(a["mirrored_by"])) for a in rooted_answers}) == 2,
+        f"answered {[a['mirrored_by'] for a in rooted_answers]!r}",
     )
     check(
         "and each answer names the root it was asked about",
-        [a[config.COMMAND_ROOT_REF] for a in answers] == names,
-        f"answered {[a[config.COMMAND_ROOT_REF] for a in answers]!r}",
+        [a[config.COMMAND_ROOT_REF] for a in rooted_answers] == names,
+        f"answered {[a[config.COMMAND_ROOT_REF] for a in rooted_answers]!r}",
     )
     # ⚠️ And the two roots' runs are reached by different changes, which is what
     # makes the discrimination worth having: a change on the integration branch
@@ -1521,7 +1547,7 @@ def self_test() -> int:
     check(
         "while the same command asked with no root is not mirrored at the code root",
         unrooted["mirrored"] is False
-        and "the code root" in unrooted["because"],
+        and "the code root" in config.as_text(unrooted["because"]),
         f"answered {unrooted!r}",
     )
     # ⛔ And the green side of the absence: a project stating no command roots
@@ -1536,10 +1562,10 @@ def self_test() -> int:
     )
     check(
         "and the facet reading renders each command root rather than naming it",
-        set(facet(rooted)[config.COMMAND_ROOTS]) == set(names)
+        set(config.as_block(facet(rooted)[config.COMMAND_ROOTS])) == set(names)
         and all(
-            "runs_at" in each
-            for each in facet(rooted)[config.COMMAND_ROOTS].values()
+            "runs_at" in config.as_block(each)
+            for each in config.as_block(facet(rooted)[config.COMMAND_ROOTS]).values()
         ),
         f"reported {facet(rooted)[config.COMMAND_ROOTS]!r}",
     )
@@ -1560,8 +1586,9 @@ def self_test() -> int:
         all(answer is True for answer in answered.values()),
         f"answered {answered!r}",
     )
+    rendered: set[str] | str
     try:
-        rendered = set(facet(one_root)[config.COMMAND_ROOTS])
+        rendered = set(config.as_block(facet(one_root)[config.COMMAND_ROOTS]))
     except config.ConfigError as error:
         rendered = f"refused: {error}"
     check(
@@ -1614,7 +1641,8 @@ def self_test() -> int:
             all(
                 r["triggers"] is not None
                 and all(config.parse_trigger(p) for p in (
-                    r["triggers"] if isinstance(r["triggers"], list) else [r["triggers"]]
+                    config.as_texts(r["triggers"]) if isinstance(r["triggers"], list)
+                    else [config.as_text(r["triggers"])]
                 ))
                 for r in here.mirrors()
             ),
@@ -1634,6 +1662,25 @@ def self_test() -> int:
 
 
 # --- the command line ------------------------------------------------------
+
+
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument -- each
+    subcommand's own only where that subcommand was named."""
+
+    skills_root: str
+    root: str | None
+    self_test: bool
+    what: str | None
+    command: str
+    command_root: str | None
+    event: str
+    ref: str
+    kind: str | None
+    path: list[str]
+    steps: int
+    passed: str
+    superseded_by: str | None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1668,7 +1715,7 @@ def main(argv: list[str] | None = None) -> int:
     # position works. The value given before the subcommand is what survives a
     # subcommand that does not repeat it, and the suppressed default is what
     # stops the repeat from overwriting it with its own absence.
-    def also_rooted(which) -> None:
+    def also_rooted(which: argparse.ArgumentParser) -> None:
         which.add_argument("--skills-root", default=argparse.SUPPRESS)
         which.add_argument("--root", default=argparse.SUPPRESS, help=code_root_help)
 
@@ -1696,7 +1743,8 @@ def main(argv: list[str] | None = None) -> int:
         help="the type of that event, where the host sends one. Omitted, an "
              "entry that filters on types answers no answer rather than covered",
     )
-    reach.add_argument("--path", action="append", default=[],
+    no_paths: list[str] = []
+    reach.add_argument("--path", action="append", default=no_paths,
                        help="a path this change touches; repeatable")
     also_rooted(reach)
 
@@ -1728,7 +1776,7 @@ def main(argv: list[str] | None = None) -> int:
     where = sub.add_parser("runner", help="where this project's jobs run")
     also_rooted(where)
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
     # ⛔ Answered before the configuration is read, the three facts being the

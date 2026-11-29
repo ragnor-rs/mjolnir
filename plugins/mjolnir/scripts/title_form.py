@@ -64,6 +64,7 @@ import json
 import os
 import re
 import sys
+from typing import Sequence, Union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -105,7 +106,7 @@ def quoted(text: str) -> str:
     return "".join(f"\\{c}" if c in METACHARACTERS else c for c in text)
 
 
-def form(configuration: config.Config) -> dict | None:
+def form(configuration: config.Config) -> config.Block | None:
     """Everything this project states and this module derives, or None.
 
     `None` is the project's stated absence (§ 2) and never an empty form: a
@@ -115,7 +116,8 @@ def form(configuration: config.Config) -> dict | None:
     stated = configuration.pull_request_title()
     if stated is None:
         return None
-    one = quoted(stated["reference"]).replace(quoted(config.PLACEHOLDER), DIGITS)
+    reference = config.as_text(stated["reference"])
+    one = quoted(reference).replace(quoted(config.PLACEHOLDER), DIGITS)
     # ⚠️ The group is written in both arms and the quantifier is the whole
     # difference, which is deliberate: two gate files differing by the one
     # character the configuration decided read as one form configured two ways,
@@ -136,7 +138,7 @@ def form(configuration: config.Config) -> dict | None:
         "says": (
             ("one or more work-item references" if stated["repeated"]
              else "one work-item reference")
-            + f", each written {stated['reference']!r}, then a space, then the rest"
+            + f", each written {reference!r}, then a space, then the rest"
             + " of the title"
         ),
         "example": render(configuration, [1, 2] if stated["repeated"] else [1],
@@ -144,7 +146,7 @@ def form(configuration: config.Config) -> dict | None:
     }
 
 
-def render(configuration: config.Config, numbers, rest: str) -> str:
+def render(configuration: config.Config, numbers: Sequence[Union[int, str]], rest: str) -> str:
     """The title this project's form asks for, for the identifiers in hand.
 
     Raises `ValueError` where the project's own form cannot produce one, which
@@ -177,14 +179,15 @@ def render(configuration: config.Config, numbers, rest: str) -> str:
     if not rest or not rest.strip():
         raise ValueError("the rest of the title is what the reference precedes, and "
                          "a title that is references alone states nothing.")
+    reference = config.as_text(stated["reference"])
     references = BETWEEN.join(
-        stated["reference"].replace(config.PLACEHOLDER, str(number))
+        reference.replace(config.PLACEHOLDER, str(number))
         for number in numbers
     )
     return references + BEFORE_THE_REST + rest.strip()
 
 
-def _opens_with(found: dict, title: str) -> bool:
+def _opens_with(found: config.Block, title: str) -> bool:
     """Whether `title` opens with this form, read one reference at a time.
 
     ⛔ **The expression a gate carries is not run through this language's own
@@ -202,9 +205,10 @@ def _opens_with(found: dict, title: str) -> bool:
     ⚠️ **What holds this to the gate is the suite's own arm comparing the two**,
     over forms including the ambiguous one, rather than the two being one call.
     """
+    one = config.as_text(found["one"])
     at, seen = 0, 0
     while True:
-        matched = re.match(found["one"], title[at:])
+        matched = re.match(one, title[at:])
         if not matched or matched.end() == 0:
             break
         at += matched.end()
@@ -230,10 +234,11 @@ def items_in(configuration: config.Config, title: str) -> list[str] | None:
         return None
     if not _opens_with(found, title):
         return []
-    before, after = found["reference"].split(config.PLACEHOLDER)
-    at, numbers = 0, []
+    before, after = config.as_text(found["reference"]).split(config.PLACEHOLDER)
+    one = config.as_text(found["one"])
+    at, numbers = 0, list[str]()
     while True:
-        matched = re.match(found["one"], title[at:])
+        matched = re.match(one, title[at:])
         if not matched or matched.end() == 0:
             break
         text = matched.group(0)
@@ -244,7 +249,7 @@ def items_in(configuration: config.Config, title: str) -> list[str] | None:
     return numbers
 
 
-def holds(configuration: config.Config, title: str):
+def holds(configuration: config.Config, title: str) -> tuple[bool | None, str]:
     """(whether this title opens with the form, the reason) -- or (None, why not).
 
     ⛔ `None` is *no answer* and is never folded into either verdict (§ 11): a
@@ -268,29 +273,30 @@ def holds(configuration: config.Config, title: str):
 # --- the self-test ---------------------------------------------------------
 
 
-def _a_project(tmp: str, title=None) -> config.Config:
+def _a_project(tmp: str, title: config.Block | None = None) -> config.Config:
     """A loadable configuration in a tree of its own, stating `title` or nothing.
 
     Built from an example rather than written here, for the reason the sibling
     consumers' fixtures are: a planted configuration the shared reader would
     refuse makes every answer below an answer about nothing.
     """
-    import yaml
-
-    with open(os.path.join(config.EXAMPLES, "github-issues.yaml"), encoding="utf-8") as handle:
-        data = yaml.safe_load(handle)
+    example = os.path.join(config.EXAMPLES, "github-issues.yaml")
+    with open(example, encoding="utf-8") as handle:
+        data = config.as_block(config._load_yaml(handle.read(), example))
     data["roots"] = {"code": "."}
     if title is None:
-        data.get("host", {}).pop("pull_request_title", None)
+        config.as_block(data.get("host", {})).pop("pull_request_title", None)
     else:
-        data.setdefault("host", {})["pull_request_title"] = title
+        host = data.setdefault("host", {})
+        if isinstance(host, dict):
+            host["pull_request_title"] = title
     os.makedirs(os.path.join(tmp, ".claude"), exist_ok=True)
     with open(os.path.join(tmp, config.CONFIG_PATH), "w", encoding="utf-8") as handle:
-        handle.write(yaml.safe_dump(data, allow_unicode=True))
+        handle.write(config._dump_yaml(data, allow_unicode=True))
     return config.load(tmp)
 
 
-A_FORM = {
+A_FORM: config.Block = {
     "reference": f"[A-KEY-{config.PLACEHOLDER}]",
     "repeated": True,
     "into": ["release/*"],
@@ -298,12 +304,12 @@ A_FORM = {
 
 # The same form admitting one reference, which is the arm a project closing one
 # item at a time writes.
-ONE_ONLY = {**A_FORM, "repeated": False}
+ONE_ONLY: config.Block = {**A_FORM, "repeated": False}
 
 # A form whose reference is the identifier and nothing else, which is what a
 # tracker numbering its items plainly states. ⚠️ Here to assert the derivation
 # does not require a bracket or a prefix it was first written against.
-PLAIN = {**A_FORM, "reference": config.PLACEHOLDER}
+PLAIN: config.Block = {**A_FORM, "reference": config.PLACEHOLDER}
 
 # Titles the two engines are compared on below. ⛔ The expression this module
 # derives is run by `grep -E` inside a generated gate and by Python's own engine
@@ -334,7 +340,7 @@ PLAIN_TITLES = (
 )
 
 
-def _grep(expression: str, title: str):
+def _grep(expression: str, title: str) -> bool | None:
     """Whether `grep -E` matches, or None where it did not answer.
 
     ⚠️ **`grep` on `PATH` is this suite's one unchecked precondition**, which is
@@ -356,7 +362,7 @@ def _grep(expression: str, title: str):
     return done.returncode == 0
 
 
-def _answers_within(root: str, title: str, *, seconds: int):
+def _answers_within(root: str, title: str, *, seconds: int) -> bool | None:
     """Whether this command refuses `title` for `root` inside `seconds`.
 
     `True` refused, `False` held, `None` it did not answer in time or the
@@ -392,7 +398,7 @@ def _carries_the_placeholder(source: str) -> list[str]:
     import ast
 
     tree = ast.parse(source)
-    documentation = set()
+    documentation = set[int]()
     for node in ast.walk(tree):
         if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             first = node.body[0] if node.body else None
@@ -404,6 +410,18 @@ def _carries_the_placeholder(source: str) -> list[str]:
         if isinstance(node, ast.Constant) and isinstance(node.value, str)
         and id(node) not in documentation and config.PLACEHOLDER in node.value
     })
+
+
+def _stated(found: config.Block | None) -> config.Block:
+    """A form the suite planted, which a fixture stating none would have failed to read."""
+    if found is None:
+        raise TypeError("the fixture states a form and none was read")
+    return found
+
+
+def _expression(found: config.Block | None) -> str:
+    """The expression a planted form derives, for the suite's assertions."""
+    return config.as_text(_stated(found)["expression"])
 
 
 def self_test() -> int:  # noqa: C901 -- one assertion per property, read in order
@@ -454,19 +472,19 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check("a stated form is read", found is not None)
         check(
             "and its expression anchors both ends",
-            found["expression"].startswith("^") and found["expression"].endswith("$"),
-            found["expression"],
+            _expression(found).startswith("^") and _expression(found).endswith("$"),
+            _expression(found),
         )
         check(
             "and admits more than one reference, which is what the project stated",
             holds(project, "[A-KEY-1][A-KEY-2] The rest")[0] is True,
-            found["expression"],
+            _expression(found),
         )
         check(
             "and holds the reference's own characters as literals",
             holds(project, "[A-KEY-1]X The rest")[0] is False
             and holds(project, "XA-KEY-1X The rest")[0] is False,
-            found["expression"],
+            _expression(found),
         )
         # ⛔ The direction the whole facet exists for: a title carrying no
         # reference, and one carrying a reference and nothing after it.
@@ -477,7 +495,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check(
             "the identifier is a run of digits and not a wildcard",
             holds(project, "[A-KEY-prose] The rest")[0] is False,
-            found["expression"],
+            _expression(found),
         )
         # ⚠️ A trailing reference inside the rest of the title is a title with
         # one reference and a remainder, not a second match: asserted because a
@@ -485,14 +503,14 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check(
             "a reference later in the title is part of the rest",
             holds(project, "[A-KEY-1] and [A-KEY-2] after it")[0] is True,
-            found["expression"],
+            _expression(found),
         )
 
     print()
     print("a project admitting one reference refuses what one admitting many takes")
     with tempfile.TemporaryDirectory() as tmp:
         single = _a_project(tmp, ONE_ONLY)
-        expression = form(single)["expression"]
+        expression = _expression(form(single))
         check("one reference holds", holds(single, "[A-KEY-1] The rest")[0] is True)
         check(
             "two do not, which is the configured difference rather than a second shape",
@@ -514,7 +532,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
                   str(items_in(many, "[A-KEY-4][A-KEY-12] The rest")))
             check(
                 "changing the stated form changes what is enforced",
-                form(many)["expression"] != expression,
+                _expression(form(many)) != expression,
                 "the two forms derive one expression, so a project editing the "
                 "facet would change nothing a gate does",
             )
@@ -524,7 +542,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
                 "a reference that is the identifier alone derives a form too",
                 holds(plain, "12 The rest")[0] is True
                 and holds(plain, "The rest")[0] is False,
-                form(plain)["expression"],
+                _expression(form(plain)),
             )
             # ⛔ The form above is the shortest one whose sequence is **ambiguous**
             # — a reference ending in its own identifier — and that is where a
@@ -583,7 +601,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     print("the gate's engine and this module's walk decide the same titles")
     with tempfile.TemporaryDirectory() as tmp:
         project = _a_project(tmp, A_FORM)
-        answered = _grep(form(project)["expression"], BOTH_ENGINES[0])
+        answered = _grep(_expression(form(project)), BOTH_ENGINES[0])
         check(
             "grep answered, which is this suite's one unchecked precondition",
             answered is not None,
@@ -603,7 +621,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
                 found = form(_a_project(tmp, stated))
                 disagreed = [
                     title for title in titles
-                    if _grep(found["expression"], title) != _opens_with(found, title)
+                    if _grep(_expression(found), title) != _opens_with(_stated(found), title)
                 ]
                 check(
                     f"a form {label}: the two agree on every title",
@@ -711,6 +729,22 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
 NO_FORM = 3
 
 
+def _printed(answer: config.Block) -> None:
+    """One answer on standard output, as the JSON every reader of this command parses."""
+    print(json.dumps(answer, indent=2, ensure_ascii=False))
+
+
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    skills_root: str
+    self_test: bool
+    what: str | None
+    item: list[str]
+    rest: str
+    title: str
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="What a pull request title opens with, for this project.",
@@ -721,7 +755,7 @@ def main(argv: list[str] | None = None) -> int:
 
     rendering = sub.add_parser("render", help="the title this project's form asks for")
     rendering.add_argument("--skills-root", default=".")
-    rendering.add_argument("--item", action="append", default=[],
+    rendering.add_argument("--item", action="append", default=list[str](),
                            help="one work item's identifier; repeat for a title closing several")
     rendering.add_argument("--rest", required=True, help="the rest of the title")
 
@@ -729,7 +763,7 @@ def main(argv: list[str] | None = None) -> int:
     reading.add_argument("--skills-root", default=".")
     reading.add_argument("--title", required=True)
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
 
@@ -737,14 +771,14 @@ def main(argv: list[str] | None = None) -> int:
     # refused, per § 7: whoever invoked this by name is owed the answer that the
     # project states nothing.
     if not config.configured(args.skills_root):
-        print(json.dumps({
+        _printed({
             "form": None,
             "report": [
                 "This project states no configuration, so nothing is known about "
                 "its pull request titles. Write `.claude/mjolnir.yaml`; the keys "
                 "are stated in the configuration surface shipped with the toolkit."
             ],
-        }, indent=2, ensure_ascii=False))
+        })
         return NO_FORM
 
     try:
@@ -756,26 +790,24 @@ def main(argv: list[str] | None = None) -> int:
     found = form(configuration)
     if args.what == "check":
         verdict, why = holds(configuration, args.title)
-        print(json.dumps({"holds": verdict, "because": why, "form": found},
-                         indent=2, ensure_ascii=False))
+        _printed({"holds": verdict, "because": why, "form": found})
         return NO_FORM if verdict is None else (0 if verdict else 1)
 
     if args.what == "render":
         try:
             title = render(configuration, args.item, args.rest)
         except ValueError as exc:
-            print(json.dumps({"title": None, "because": str(exc), "form": found},
-                             indent=2, ensure_ascii=False))
+            _printed({"title": None, "because": str(exc), "form": found})
             return NO_FORM if found is None else 1
-        print(json.dumps({"title": title, "form": found}, indent=2, ensure_ascii=False))
+        _printed({"title": title, "form": found})
         return 0
 
-    report = [] if found is not None else [
+    report: list[config.Value] = [] if found is not None else [
         "This project states no `host.pull_request_title`, so a title here opens "
         "with no work-item reference: the finishing role renders none, no title "
         "gate is installed, and nothing holds a title to anything (§ 2)."
     ]
-    print(json.dumps({"form": found, "report": report}, indent=2, ensure_ascii=False))
+    _printed({"form": found, "report": report})
     return 0
 
 

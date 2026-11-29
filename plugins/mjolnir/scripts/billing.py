@@ -42,6 +42,7 @@ import json
 import os
 import sys
 from decimal import Decimal, InvalidOperation
+from typing import Callable, NoReturn, Optional, Sequence, TypedDict, Union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -51,6 +52,7 @@ import boundary as ingestion  # noqa: E402 -- § 11's step, run where the store 
 import config as reader  # noqa: E402 -- the one reader of the surface and of every project
 import port as ports  # noqa: E402 -- the one way into another project's store (§ 37)
 import hours_breakdown as breakdowns  # noqa: E402 -- `Duration` and `distribute`, not a copy
+from config import Block, Value  # noqa: E402 -- the reader's own vocabulary for a parsed value
 
 DESTINATION = "day_log.destination.kind"
 TRIPLE = "language.artifacts.billing_report"
@@ -71,7 +73,135 @@ class Stop(Exception):
         super().__init__(f"{root}: {detail}" if root else detail)
 
 
-def a_root_answers(root: str, first: str, last: str) -> dict:
+class _AnsweredRead(TypedDict):
+    root: str
+    hours: Block
+    unreadable: Block
+    unplaced: Block
+    detail: str
+    ingestion: str
+
+
+class Answered(_AnsweredRead, total=False):
+    """What one root's own store said about the period."""
+
+    answer_file: str
+
+
+class DayItem(TypedDict):
+    """One project's hours on one day."""
+
+    root: str
+    day: str
+    hours: float
+
+
+class ConvertedDay(DayItem):
+    """A day's item at the billed figure."""
+
+    billed: str
+
+
+class RootEntry(TypedDict):
+    """One root of the period, reported whether or not it answered with hours."""
+
+    root: str
+    days: int
+    hours: float
+    answered_with_no_hours: bool
+    answer_file: Optional[str]
+
+
+class Unreadable(TypedDict):
+    root: str
+    day: str
+    why: Value
+
+
+class Unplaced(TypedDict):
+    root: str
+    entry: str
+    why: Value
+
+
+class DeliverableLine(TypedDict):
+    """One deliverable's line, at the billed figure, unpriced."""
+
+    n: int
+    root: str
+    kind: Value
+    item: Value
+    summary: Value
+    day: Value
+    changes: int
+    units: int
+    hours: str
+
+
+class RootBilled(TypedDict):
+    root: str
+    worked: str
+    billed: str
+    breakdown: Optional[str]
+    breakdown_unused: bool
+
+
+class Deliverable(TypedDict):
+    """The second item shape, unpriced."""
+
+    deliverable_items: list[DeliverableLine]
+    deliverable_lines: int
+    billed_hours: str
+    by_root: list[RootBilled]
+    unsummarised: list[int]
+    ingestion: str
+    ingestion_surfaced: bool
+
+
+class Period(TypedDict, total=False):
+    """The period's unpriced half, and under `--per-deliverable` the second shape beside it."""
+
+    first: str
+    last: str
+    projects: list[RootEntry]
+    items: list[DayItem]
+    line_items: int
+    total_hours: float
+    unreadable: list[Unreadable]
+    unplaced: list[Unplaced]
+    artifact_triple: Value
+    deliverable_items: list[DeliverableLine]
+    deliverable_lines: int
+    billed_hours: str
+    by_root: list[RootBilled]
+    unsummarised: list[int]
+    ingestion: str
+    ingestion_surfaced: bool
+
+
+class Terms(TypedDict):
+    """A client's terms: its rate, its conversion and its line format."""
+
+    rate: Value
+    conversion: Value
+    line_format: Optional[str]
+
+
+class Breakdown(TypedDict):
+    """What this carrier reads out of an hours-breakdown report."""
+
+    skills_root: str
+    lines: list[Block]
+
+
+def _hours(value: Value) -> float:
+    """A store's figure as hours, the way `float` reads it."""
+    if isinstance(value, (int, float, str)):
+        return float(value)
+    raise TypeError(f"float() argument must be a string or a number, not {type(value).__name__!r}")
+
+
+def a_root_answers(root: str, first: str, last: str) -> Answered:
     """What one project's own store said about the period, or the stop it produced.
 
     ⛔ **The carrier is read before the store is asked**, and ⚠️ **that order is measured
@@ -83,7 +213,7 @@ def a_root_answers(root: str, first: str, last: str) -> dict:
         configuration = reader.load(root, check_paths=False)
     except (reader.ConfigError, OSError) as error:
         raise Stop(root, f"the reader refused it -- {error}") from error
-    if "day_log" not in (configuration.get("carriers") or {}):
+    if not breakdowns.carries_a_day_log(configuration):
         raise Stop(
             root,
             "resolved, and `carriers` names no `day_log`: it measures no days, so there are "
@@ -95,7 +225,8 @@ def a_root_answers(root: str, first: str, last: str) -> dict:
         raise Stop(root, f"its store could not be reached -- {outcome.detail}")
     if not outcome.performed:
         raise Stop(root, f"its store cannot be asked -- {outcome.detail}")
-    answer = outcome.result or {}
+    answer = reader.as_value(outcome.result or {})
+    read = reader.as_block(answer)
     # ⛔ **The ingestion step runs here, before anything is priced**, and ⚠️ **that placement is
     # the point**: this carrier is what reads the store, so it is what owes the step, and a pass
     # running it afterwards would be examining a period whose artifact was already written.
@@ -109,15 +240,15 @@ def a_root_answers(root: str, first: str, last: str) -> dict:
         raise Stop(root, f"its own answer did not pass the ingestion step --\n{report}")
     return {
         "root": root,
-        "hours": dict(answer.get("hours") or {}),
-        "unreadable": dict(answer.get("unreadable") or {}),
-        "unplaced": dict(answer.get("unplaced") or {}),
+        "hours": dict(reader.as_block(read.get("hours") or {})),
+        "unreadable": dict(reader.as_block(read.get("unreadable") or {})),
+        "unplaced": dict(reader.as_block(read.get("unplaced") or {})),
         "detail": outcome.detail,
         "ingestion": report,
     }
 
 
-def assemble(skills_root: str, first: str, last: str, answers_dir: str | None = None) -> dict:
+def assemble(skills_root: str, first: str, last: str, answers_dir: str | None = None) -> Period:
     """The period's **unpriced** half, over every root § 37 names.
 
     ⛔ Every root is reported, the ones that answered cleanly included: a report listing only
@@ -139,11 +270,11 @@ def assemble(skills_root: str, first: str, last: str, answers_dir: str | None = 
             f"{configuration.get('billing.carrier')!r}: this project bills nobody, which is a "
             "configuration and not a fault (§ 37).",
         )
-    items: list[dict] = []
-    roots: list[dict] = []
-    unreadable: list[dict] = []
-    unplaced: list[dict] = []
-    for index, root in enumerate(configuration.get("billing.projects") or ()):
+    items: list[DayItem] = []
+    roots: list[RootEntry] = []
+    unreadable: list[Unreadable] = []
+    unplaced: list[Unplaced] = []
+    for index, root in enumerate(reader.as_texts(configuration.get("billing.projects") or [])):
         answered = a_root_answers(root, first, last)
         if answers_dir:
             at = os.path.join(answers_dir, f"{index}-{os.path.basename(root.rstrip('/'))}.json")
@@ -151,7 +282,7 @@ def assemble(skills_root: str, first: str, last: str, answers_dir: str | None = 
                 json.dump(answered, handle, indent=2, ensure_ascii=False)
             answered["answer_file"] = at
         for day, hours in sorted(answered["hours"].items()):
-            items.append({"root": root, "day": day, "hours": float(hours)})
+            items.append({"root": root, "day": day, "hours": _hours(hours)})
         for day, why in sorted(answered["unreadable"].items()):
             unreadable.append({"root": root, "day": day, "why": why})
         for entry, why in sorted(answered["unplaced"].items()):
@@ -159,7 +290,7 @@ def assemble(skills_root: str, first: str, last: str, answers_dir: str | None = 
         roots.append({
             "root": root,
             "days": len(answered["hours"]),
-            "hours": round(sum(float(h) for h in answered["hours"].values()), 2),
+            "hours": round(sum(_hours(h) for h in answered["hours"].values()), 2),
             "answered_with_no_hours": not answered["hours"],
             # ⛔ The path § 11's ingestion step is run over for this root, or that nothing was
             # written for it -- never a root whose answer went unexamined without saying so.
@@ -178,7 +309,7 @@ def assemble(skills_root: str, first: str, last: str, answers_dir: str | None = 
     }
 
 
-def terms_for(skills_root: str, client: str) -> dict:
+def terms_for(skills_root: str, client: str) -> Terms:
     """That client's terms -- its rate, its conversion and its line format -- ⛔ **never printed
     by this function.**
 
@@ -189,7 +320,7 @@ def terms_for(skills_root: str, client: str) -> dict:
     """
     configuration = reader.load(skills_root, check_paths=False)
     facet = configuration.billing or {}
-    rates = facet.get("rates") or {}
+    rates = reader.as_block(facet.get("rates") or {})
     if client not in rates:
         raise Stop(
             None,
@@ -199,14 +330,16 @@ def terms_for(skills_root: str, client: str) -> dict:
         )
     entry = rates[client]
     terms = dict(entry) if isinstance(entry, dict) else {"rate": entry}
+    # `Config.billing` has held the entry's shape: a line format is a format string or absent.
+    line_format = terms.get("line_format")
     return {
         "rate": terms["rate"],
         "conversion": terms.get("conversion"),
-        "line_format": terms.get("line_format"),
+        "line_format": line_format if isinstance(line_format, str) else None,
     }
 
 
-def rate_for(skills_root: str, client: str):
+def rate_for(skills_root: str, client: str) -> Value:
     """That client's rate alone, out of its terms -- never printed by this function either."""
     return terms_for(skills_root, client)["rate"]
 
@@ -222,11 +355,11 @@ def rate_for(skills_root: str, client: str):
 HUNDREDTH = breakdowns.Duration()
 
 
-def _decimal(value) -> Decimal:
+def _decimal(value: Union[Value, Decimal]) -> Decimal:
     return Decimal(str(value))
 
 
-def billed(worked: Decimal, conversion) -> tuple[int, bool]:
+def billed(worked: Decimal, conversion: Value) -> tuple[int, bool]:
     """The billed total in hundredths, and whether a conversion produced it.
 
     ⛔ **The hours worked are never replaced**: what this returns is a second figure, derived
@@ -238,7 +371,7 @@ def billed(worked: Decimal, conversion) -> tuple[int, bool]:
     return HUNDREDTH.count(worked * _decimal(conversion)), True
 
 
-def converted_days(period: dict, conversion) -> list[dict] | None:
+def converted_days(period: Period, conversion: Value) -> list[ConvertedDay] | None:
     """The per-day items at the billed figure, or `None` where nothing is converted.
 
     ⚠️ **Divided, not multiplied day by day**: a conversion applied to each day and rounded
@@ -251,20 +384,31 @@ def converted_days(period: dict, conversion) -> list[dict] | None:
     if not converting or not items:
         return None
     parts = breakdowns.distribute(units, [_decimal(item["hours"]) for item in items])
-    return [dict(item, billed=HUNDREDTH.write(part)) for item, part in zip(items, parts)]
+    return [{"root": item["root"], "day": item["day"], "hours": item["hours"],
+             "billed": HUNDREDTH.write(part)} for item, part in zip(items, parts)]
 
 
-def _a_breakdown(path: str, first: str, last: str) -> dict:
+def _length(value: Value) -> int:
+    """`len(value)` for the values that have one, the way `len` refuses the rest."""
+    if isinstance(value, (list, dict, str)):
+        return len(value)
+    raise TypeError(f"object of type {type(value).__name__!r} has no len()")
+
+
+def _a_breakdown(path: str, first: str, last: str) -> Breakdown:
     """One hours-breakdown report, held to the shape this carrier reads, or a stop naming it."""
     try:
         with open(path, encoding="utf-8") as handle:
-            report = json.load(handle)
+            loaded: object = json.load(handle)
+        read = reader.as_value(loaded)
     except (OSError, ValueError) as error:
         raise Stop(None, f"--breakdown {path}: not a breakdown report this carrier can read "
                          f"-- {error}") from error
-    if not isinstance(report, dict) or not isinstance(report.get("lines"), list):
+    if not isinstance(read, dict) or not isinstance(read.get("lines"), list):
         raise Stop(None, f"--breakdown {path}: carries no `lines`, so it was not produced with "
                          "--per-item and names no deliverable (§ 37).")
+    report = read
+    lines = reader.as_list(report["lines"])
     if report.get("per_item") is not True:
         raise Stop(None, f"--breakdown {path}: was not produced with --per-item, so its lines "
                          "are changes rather than deliverables (§ 37).")
@@ -272,24 +416,29 @@ def _a_breakdown(path: str, first: str, last: str) -> dict:
         raise Stop(None, f"--breakdown {path}: covers {report.get('first')} to "
                          f"{report.get('last')}, not the period billed, {first} to {last}. ⛔ "
                          "Hours worked in one span are not spread over what another shipped.")
-    if not report["lines"]:
+    if not lines:
         raise Stop(None, f"--breakdown {path}: carries no line, so it names no deliverable to "
                          "spread hours over (§ 37).")
-    if not isinstance(report.get("skills_root"), str):
+    skills_root = report.get("skills_root")
+    if not isinstance(skills_root, str):
         raise Stop(None, f"--breakdown {path}: names no `skills_root`, so no root of "
                          "`billing.projects` can be matched to it (§ 37).")
-    for at, line in enumerate(report["lines"]):
+    held: list[Block] = []
+    for at, line in enumerate(lines):
         try:
+            if not isinstance(line, dict):
+                raise TypeError(f"line {at + 1} is not a mapping")
+            held.append(line)
             weight = _decimal(line["weight"])
             ok = weight.is_finite() and weight > 0
         except (KeyError, TypeError, InvalidOperation):
             ok = False
         if not ok:
             raise Stop(None, f"--breakdown {path}: line {at + 1} carries no positive weight.")
-    return report
+    return {"skills_root": skills_root, "lines": held}
 
 
-def deliverables(period: dict, paths: list[str], conversion) -> dict:
+def deliverables(period: Period, paths: list[str], conversion: Value) -> Deliverable:
     """The second item shape: one line per deliverable, at the billed figure, unpriced.
 
     ⛔ **Every root that worked in the period needs its own breakdown**, matched by the project
@@ -297,7 +446,7 @@ def deliverables(period: dict, paths: list[str], conversion) -> dict:
     span is a stop: hours placed on one project's deliverables from another's day log are hours
     nobody worked there.
     """
-    by_root: dict[str, tuple[str, dict]] = {}
+    by_root: dict[str, tuple[str, Breakdown]] = {}
     for path in paths:
         report = _a_breakdown(path, period["first"], period["last"])
         key = os.path.realpath(report["skills_root"])
@@ -314,8 +463,8 @@ def deliverables(period: dict, paths: list[str], conversion) -> dict:
     for item in period["items"]:
         key = os.path.realpath(item["root"])
         hours_by_root[key] = hours_by_root.get(key, Decimal(0)) + _decimal(item["hours"])
-    lines: list[dict] = []
-    roots: list[dict] = []
+    lines: list[DeliverableLine] = []
+    roots: list[RootBilled] = []
     text: list[str] = []
     for key, entry in spanned.items():
         worked = hours_by_root.get(key, Decimal(0))
@@ -344,7 +493,7 @@ def deliverables(period: dict, paths: list[str], conversion) -> dict:
                 "item": line.get("item"),
                 "summary": summary,
                 "day": line.get("day"),
-                "changes": len(line.get("changes") or ()),
+                "changes": _length(line.get("changes") or []),
                 "units": part,
                 "hours": HUNDREDTH.write(part),
             })
@@ -355,25 +504,25 @@ def deliverables(period: dict, paths: list[str], conversion) -> dict:
     # client's invoice: the step runs over exactly that text, and what it surfaces is carried
     # beside the lines for the role to read, the breakdown role's own placement for the same
     # imperative subjects (§ 14).
-    report, surfaced = ingestion.read_report("\n".join(text), "the breakdowns' line summaries")
+    ingested, surfaced = ingestion.read_report("\n".join(text), "the breakdowns' line summaries")
     return {
         "deliverable_items": lines,
         "deliverable_lines": len(lines),
         "billed_hours": HUNDREDTH.write(sum(line["units"] for line in lines)),
         "by_root": roots,
         "unsummarised": [line["n"] for line in lines if not line["summary"]],
-        "ingestion": report,
+        "ingestion": ingested,
         "ingestion_surfaced": bool(surfaced),
     }
 
 
-def _money(hours, rate) -> str | None:
+def _money(hours: Union[str, float, Decimal], rate: Value) -> str | None:
     if isinstance(rate, bool) or not isinstance(rate, (int, float)):
         return None
     return format((_decimal(hours) * _decimal(rate)).quantize(Decimal("0.01")), "f")
 
 
-def _render(form: str | None, fields: dict) -> str:
+def _render(form: str | None, fields: dict[str, object]) -> str:
     if form is None:
         return "  ".join(str(fields[key]) for key in ("root", "item", "summary", "day")
                          if fields[key] != "") + f"  {fields['hours']}h  {fields['amount']}"
@@ -385,8 +534,8 @@ def _render(form: str | None, fields: dict) -> str:
                          f"spec its fields do not take ({type(error).__name__}) (§ 37).") from None
 
 
-def artifact(client: str, period: dict, rate, triple: dict | None, *, conversion=None,
-             line_format: str | None = None, deliverable: dict | None = None) -> str:
+def artifact(client: str, period: Period, rate: Value, triple: Value, *, conversion: Value = None,
+             line_format: str | None = None, deliverable: Deliverable | None = None) -> str:
     """The priced half, as the text that goes to the destination and nowhere else."""
     # ⛔ The rate is stated here and in no other output. ⚠️ **The artifact is the one place it
     # belongs**: whoever pays is owed the figure their hours were multiplied by, and § 28 put it
@@ -399,14 +548,17 @@ def artifact(client: str, period: dict, rate, triple: dict | None, *, conversion
     days = converted_days(period, conversion)
     if days is not None or (deliverable and conversion is not None and _decimal(conversion) != 1):
         billed_total = deliverable["billed_hours"] if deliverable else HUNDREDTH.write(
-            sum(HUNDREDTH.count(_decimal(day["billed"])) for day in days))
+            sum(HUNDREDTH.count(_decimal(day["billed"])) for day in days or []))
         lines.append(f"Hours worked {period['total_hours']}h, billed as {billed_total}h at a "
                      f"conversion of {conversion} billed hours per hour worked")
     lines.append("")
     if deliverable is None:
         total = Decimal(0)
-        for at, item in enumerate(days or period["items"]):
-            hours = item.get("billed", item["hours"])
+        # A converted day is priced at its billed figure, any other at the hours it holds.
+        priced: list[tuple[DayItem, Union[str, float]]] = (
+            [(day, day["billed"]) for day in days] if days
+            else [(item, item["hours"]) for item in period["items"]])
+        for at, (item, hours) in enumerate(priced):
             total += _decimal(hours)
             money = _money(hours, rate)
             lines.append(_render(line_format, {
@@ -414,7 +566,8 @@ def artifact(client: str, period: dict, rate, triple: dict | None, *, conversion
                 "day": item["day"], "hours": hours, "rate": rate,
                 "amount": money if money is not None else f"{hours} × {rate}",
             }))
-        hours_total = format(total, "f") if days is not None else period["total_hours"]
+        hours_total: Union[str, float] = (format(total, "f") if days is not None
+                                          else period["total_hours"])
     else:
         lines.append("Hours worked, by day:")
         for item in period["items"]:
@@ -437,15 +590,30 @@ def artifact(client: str, period: dict, rate, triple: dict | None, *, conversion
         lines.append(f"Total {hours_total}h at {rate}")
     for entry in period["unreadable"]:
         lines.append(f"unreadable  {entry['root']}  {entry['day']}")
-    for entry in period["unplaced"]:
-        lines.append(f"unplaced  {entry['root']}  {entry['entry']}")
+    for placed in period["unplaced"]:
+        lines.append(f"unplaced  {placed['root']}  {placed['entry']}")
     if triple:
+        stated = reader.as_block(triple)
         lines.append("")
         lines.append(
-            f"Written for {triple.get('audience')} in {triple.get('language')}, "
-            f"{triple.get('register')} register (§ 8)."
+            f"Written for {stated.get('audience')} in {stated.get('language')}, "
+            f"{stated.get('register')} register (§ 8)."
         )
     return "\n".join(lines) + "\n"
+
+
+class _Arguments:
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    skills_root: str
+    client: str | None
+    first: str | None
+    last: str | None
+    to_file: str | None
+    answers_dir: str | None
+    per_deliverable: bool
+    breakdown: list[str]
+    self_test: bool
 
 
 def main(argv: list[str]) -> int:
@@ -474,25 +642,26 @@ def main(argv: list[str]) -> int:
         "period's billed hours over the lines of each root's --breakdown (§ 37)",
     )
     parser.add_argument(
-        "--breakdown", action="append", default=[], metavar="REPORT",
+        "--breakdown", action="append", default=list[str](), metavar="REPORT",
         help="an hours-breakdown report produced with --per-item for one root of the period, "
         "its lines' weights being the shares and its lines the deliverables. ⛔ Read for its "
         "lines only: this carrier reads no history",
     )
     parser.add_argument("--self-test", action="store_true", help="hold this carrier to § 37")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
 
     if args.self_test:
         print("Holding the billing carrier to § 37 and to § 28:")
         return self_test()
 
+    client, first, last, answers_dir = args.client, args.first, args.last, args.answers_dir
     missing = [
         name
-        for name, value in (("--client", args.client), ("--from", args.first),
-                            ("--to", args.last), ("--answers-dir", args.answers_dir))
+        for name, value in (("--client", client), ("--from", first),
+                            ("--to", last), ("--answers-dir", answers_dir))
         if not value
     ]
-    if missing:
+    if missing or not client or not first or not last or not answers_dir:
         print(f"{', '.join(missing)}: required (§ 37).", file=sys.stderr)
         return 1
     if args.breakdown and not args.per_deliverable:
@@ -501,15 +670,16 @@ def main(argv: list[str]) -> int:
         return 1
 
     try:
-        os.makedirs(args.answers_dir, exist_ok=True)
-        period = assemble(args.skills_root, args.first, args.last, args.answers_dir)
-        terms = terms_for(args.skills_root, args.client)
+        os.makedirs(answers_dir, exist_ok=True)
+        period = assemble(args.skills_root, first, last, answers_dir)
+        terms = terms_for(args.skills_root, client)
         deliverable = None
         if args.per_deliverable:
             deliverable = deliverables(period, args.breakdown, terms["conversion"])
             # ⛔ The unpriced half carries the deliverables at their billed hours, and never the
             # conversion that produced them nor the rate they are priced at.
-            period = dict(period, **deliverable)
+            merged: Period = {**period, **deliverable}
+            period = merged
     except Stop as stop:
         print(str(stop), file=sys.stderr)
         return 1
@@ -529,7 +699,7 @@ def main(argv: list[str]) -> int:
         )
         return 1
     with open(args.to_file, "w", encoding="utf-8") as handle:
-        handle.write(artifact(args.client, period, terms["rate"], period["artifact_triple"],
+        handle.write(artifact(client, period, terms["rate"], period["artifact_triple"],
                               conversion=terms["conversion"], line_format=terms["line_format"],
                               deliverable=deliverable))
     return 0
@@ -542,23 +712,22 @@ def main(argv: list[str]) -> int:
 # money it produces appears in what this process prints.
 
 
-def _a_project(base: str, name: str, days, *, carrier=True, destination="file",
-               store_name=None) -> str:
+def _a_project(base: str, name: str, days: Sequence[tuple[str, float]], *, carrier: bool = True,
+               destination: str = "file", store_name: str | None = None) -> str:
     """One real project: its own configuration, its own store outside it, its own days.
 
     ⚠️ **`store_name` exists for one arm**: the only prose a store's own answer carries is the
     path it names a day it could not read by, so a directive has to arrive as part of that path.
     """
-    import yaml
-
     root = os.path.join(base, name)
     os.makedirs(os.path.join(root, ".claude"))
     store = os.path.join(base, store_name or (name + "-hours"))
     os.makedirs(store)
     with open(os.path.join(reader.EXAMPLES, "none.yaml"), encoding="utf-8") as handle:
-        data = yaml.safe_load(handle.read())
+        data = reader._must_block(reader._load_yaml(handle.read(), "none.yaml"))
     if not carrier:
-        data["carriers"] = {key: value for key, value in data["carriers"].items()
+        data["carriers"] = {key: value
+                            for key, value in reader._must_block(data["carriers"]).items()
                             if key != "day_log"}
     data["day_log"] = {
         "day_start": "05:00",
@@ -575,7 +744,7 @@ def _a_project(base: str, name: str, days, *, carrier=True, destination="file",
                         if destination == "none" else {"kind": "file", "out_dir": store}),
     }
     with open(os.path.join(root, ".claude/mjolnir.yaml"), "w", encoding="utf-8") as handle:
-        handle.write(yaml.safe_dump(data, allow_unicode=True, sort_keys=False))
+        handle.write(reader._dump_yaml(data, allow_unicode=True, sort_keys=False))
     for day, hours in days:
         port = ports.load(root, DESTINATION, check_paths=False)
         port.invoke("append_day", day, str(hours), "a day of work")
@@ -585,34 +754,39 @@ def _a_project(base: str, name: str, days, *, carrier=True, destination="file",
 _BILLERS = [0]
 
 
-def _a_biller(base: str, roots, rates, *, listed=False) -> str:
+def _a_biller(base: str, roots: Sequence[str], rates: Value, *, listed: bool = False) -> str:
     """The assembling project, with its rate in the tracked file or in § 28's layer.
 
     ⚠️ **One directory per call**, since several of the arms below differ only in the project
     that assembles the period and a shared directory would have the first one answering for all
     of them.
     """
-    import yaml
-
     _BILLERS[0] += 1
     root = os.path.join(base, f"the-biller-{_BILLERS[0]}")
     os.makedirs(os.path.join(root, ".claude"))
     with open(os.path.join(reader.EXAMPLES, "none.yaml"), encoding="utf-8") as handle:
-        data = yaml.safe_load(handle.read())
-    data["billing"] = {"carrier": "period", "projects": list(roots)}
+        data = reader._must_block(reader._load_yaml(handle.read(), "none.yaml"))
+    billing: Block = {"carrier": "period", "projects": list[Value](roots)}
+    data["billing"] = billing
     if listed:
         with open(os.path.join(root, "private.yaml"), "w", encoding="utf-8") as handle:
-            handle.write(yaml.safe_dump({"billing.rates": rates}, allow_unicode=True))
+            handle.write(reader._dump_yaml({"billing.rates": rates}, allow_unicode=True))
         data["private"] = {
             "carrier": reader.PRIVATE_FILE,
             "source": os.path.join(root, "private.yaml"),
             "keys": ["billing.rates"],
         }
     else:
-        data["billing"]["rates"] = rates
+        billing["rates"] = rates
     with open(os.path.join(root, ".claude/mjolnir.yaml"), "w", encoding="utf-8") as handle:
-        handle.write(yaml.safe_dump(data, allow_unicode=True, sort_keys=False))
+        handle.write(reader._dump_yaml(data, allow_unicode=True, sort_keys=False))
     return root
+
+
+def _json(text: str) -> Value:
+    """A document this process printed or wrote, read back as the value it is."""
+    loaded: object = json.loads(text)
+    return reader.as_value(loaded)
 
 
 def self_test() -> int:
@@ -620,7 +794,7 @@ def self_test() -> int:
 
     failures = 0
 
-    def check(label: str, held: bool, said: str = "") -> None:
+    def check(label: str, held: object, said: str = "") -> None:
         nonlocal failures
         if held:
             print(f"  holds                  {label}")
@@ -628,7 +802,7 @@ def self_test() -> int:
             print(f"  FAILED                 {label}: {said}")
             failures += 1
 
-    def stopped(call) -> Stop | None:
+    def stopped(call: Callable[[], object]) -> Stop | None:
         try:
             call()
         except Stop as stop:
@@ -732,11 +906,9 @@ def self_test() -> int:
 
         # ⛔ The arm `Config.billing` was written for, reachable only through this carrier: a
         # rate the tracked file never held, refused by its shape and quoting neither half.
-        import yaml
-
         malformed = _a_biller(base, [one], {"a-client": ["250-an-hour"]}, listed=True)
         with open(os.path.join(malformed, "private.yaml"), "w", encoding="utf-8") as handle:
-            handle.write(yaml.safe_dump({"billing.rates": {"a-client": ["250-an-hour"]}}))
+            handle.write(reader._dump_yaml({"billing.rates": {"a-client": ["250-an-hour"]}}))
         stop = stopped(lambda: rate_for(malformed, "a-client"))
         check("a § 28-carried rate of the wrong shape is refused rather than crashing",
               stop is not None and "billing.rates" in stop.detail, f"stopped {stop!r}")
@@ -752,22 +924,24 @@ def self_test() -> int:
         printed = json.dumps(period, ensure_ascii=False)
         rate = rate_for(carried, "a-client")
         written = artifact("a-client", period, rate, period["artifact_triple"])
+        money = (round(period["total_hours"] * rate, 2)
+                 if isinstance(rate, (int, float)) else None)
         check("the priced artifact carries the rate and the money",
               str(rate) in written
-              and str(round(period["total_hours"] * rate, 2)) in written,
+              and str(money) in written,
               f"wrote {written!r}")
         check("and nothing this process prints carries the rate or the money",
               str(rate) not in printed
-              and str(round(period["total_hours"] * rate, 2)) not in printed,
+              and str(money) not in printed,
               f"printed {printed!r}")
 
         # ⛔ A project that bills nobody is a stop with the key named.
         nobody = _a_biller(base, [one], {"a-client": 100})
         with open(os.path.join(nobody, ".claude/mjolnir.yaml"), encoding="utf-8") as handle:
-            data = yaml.safe_load(handle.read())
+            data = reader._must_block(reader._load_yaml(handle.read(), "the biller's file"))
         data["billing"] = {"carrier": "none", "absent_reason": "nobody is invoiced here"}
         with open(os.path.join(nobody, ".claude/mjolnir.yaml"), "w", encoding="utf-8") as handle:
-            handle.write(yaml.safe_dump(data, allow_unicode=True, sort_keys=False))
+            handle.write(reader._dump_yaml(data, allow_unicode=True, sort_keys=False))
         stop = stopped(lambda: assemble(nobody, "2026-11-01", "2026-11-30"))
         check("a project that bills nobody is a stop with `billing.carrier` named",
               stop is not None and "billing.carrier" in stop.detail, f"stopped {stop!r}")
@@ -776,7 +950,7 @@ def self_test() -> int:
         # artifact is produced. ⚠️ Driven through `main`, that being where the rule lives --
         # and its two outputs are captured rather than printed, a suite's own log being the
         # one place a reader looks for the verdict.
-        def _ran(*argv) -> tuple[int, str, str]:
+        def _ran(*argv: str) -> tuple[int, str, str]:
             out, err = io.StringIO(), io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 code = main(list(argv))
@@ -794,16 +968,18 @@ def self_test() -> int:
 
         # ⛔ One answer file per root, which is what § 11's ingestion step is run over per root.
         # ⚠️ Asserted as a file on disk and not as a field: the step takes a path.
-        written = json.loads(printed)["projects"]
+        answered_roots = reader.as_blocks(reader.as_block(_json(printed))["projects"])
         check("every root's own answer is written out, one file per root",
-              len(written) == 2
-              and all(entry["answer_file"] and os.path.exists(entry["answer_file"])
-                      for entry in written),
-              f"reported {written!r}")
+              len(answered_roots) == 2
+              and all(entry["answer_file"]
+                      and os.path.exists(reader.as_text(entry["answer_file"]))
+                      for entry in answered_roots),
+              f"reported {answered_roots!r}")
         check("and each one carries that root's answer rather than the period's",
-              json.load(open(written[0]["answer_file"], encoding="utf-8"))["root"]
-              == written[0]["root"],
-              f"wrote {written[0]!r}")
+              reader.as_block(_json(open(reader.as_text(answered_roots[0]["answer_file"]),
+                                         encoding="utf-8").read()))["root"]
+              == answered_roots[0]["root"],
+              f"wrote {answered_roots[0]!r}")
 
         code, _, said = _ran("--skills-root", carried, "--client", "a-client",
                              "--from", "2026-11-01", "--to", "2026-11-30")
@@ -821,14 +997,17 @@ def self_test() -> int:
         # an hours-breakdown report and never from the history behind it. ⚠️ The reports are
         # written in the shape `hours_breakdown.py --per-item` prints -- that carrier's own
         # suite holds the shape it prints, this one holds what is read out of it.
-        def a_report(root, lines, *, first="2026-11-01", last="2026-11-30", per_item=True):
+        def a_report(root: str, lines: list[tuple[str, str | None, str, str]], *,
+                     first: str = "2026-11-01", last: str = "2026-11-30",
+                     per_item: bool = True) -> str:
             path = os.path.join(base, f"breakdown-{len(os.listdir(base))}.json")
+            report: Block = {"skills_root": root, "first": first, "last": last,
+                             "per_item": per_item, "lines": [
+                                 {"kind": kind, "item": item, "day": "2026-11-20",
+                                  "changes": ["abc"], "subject": subject, "weight": weight}
+                                 for kind, item, subject, weight in lines]}
             with open(path, "w", encoding="utf-8") as handle:
-                json.dump({"skills_root": root, "first": first, "last": last,
-                           "per_item": per_item, "lines": [
-                               {"kind": kind, "item": item, "day": "2026-11-20",
-                                "changes": ["abc"], "subject": subject, "weight": weight}
-                               for kind, item, subject, weight in lines]}, handle)
+                json.dump(report, handle)
             return path
 
         of_one = a_report(one, [("item", "41", "The first deliverable", "1"),
@@ -840,16 +1019,18 @@ def self_test() -> int:
                          "line_format": "{n}\t\t{summary}\t\t\t{rate}\t{hours}"},
             "another-firm": 300}, listed=True)
 
-        refused_git: list = []
+        refused_git: list[tuple[object, ...]] = []
 
-        def no_history(*args, **kwargs):
+        def no_history(*args: object, **kwargs: object) -> NoReturn:
             refused_git.append(args)
             raise AssertionError("the billing carrier asked git for something")
 
         import subprocess
 
-        held_run, held_git = subprocess.run, breakdowns._git
-        subprocess.run, breakdowns._git = no_history, no_history
+        held_run: object = subprocess.run
+        held_git = breakdowns._git
+        setattr(subprocess, "run", no_history)
+        breakdowns._git = no_history
         try:
             invoice = os.path.join(base, "a-deliverable-invoice.txt")
             code, printed, said = _ran("--skills-root", termed, "--client", "a-client",
@@ -858,17 +1039,19 @@ def self_test() -> int:
                                        "--per-deliverable", "--breakdown", of_one,
                                        "--breakdown", of_two)
         finally:
-            subprocess.run, breakdowns._git = held_run, held_git
+            setattr(subprocess, "run", held_run)
+            breakdowns._git = held_git
         check("a per-deliverable run is assembled with no git call at all",
               code == 0 and not refused_git, f"exited {code!r} saying {said!r}, {refused_git!r}")
-        half = json.loads(printed) if code == 0 else {}
-        lines = half.get("deliverable_items") or []
+        half = reader.as_block(_json(printed)) if code == 0 else {}
+        lines = reader.as_blocks(half.get("deliverable_items") or [])
         check("one line per shipped deliverable, across every root the period spans",
               len(lines) == 4 and [line["item"] for line in lines] == ["41", "42", None, "7"],
               f"lines {lines!r}")
         check("the conversion is applied to each root once, and the lines sum back to the billed total",
               half.get("billed_hours") == "9.20"
-              and sum(Decimal(line["hours"]) for line in lines) == Decimal("9.20"),
+              and sum((Decimal(str(line["hours"])) for line in lines), Decimal(0))
+              == Decimal("9.20"),
               f"half {half!r}")
         check("a root's billed hours are spread over its breakdown's weights",
               [line["hours"] for line in lines[:3]] == ["1.90", "1.90", "3.80"]
@@ -891,7 +1074,7 @@ def self_test() -> int:
               written.count("2026-11-0") >= 3 and "Hours worked, by day:" in written,
               f"wrote {written!r}")
 
-        def deliverable_stop(*paths, biller=termed):
+        def deliverable_stop(*paths: str, biller: str = termed) -> Stop | None:
             return stopped(lambda: deliverables(
                 assemble(biller, "2026-11-01", "2026-11-30"), list(paths), 0.8))
 
