@@ -73,7 +73,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import spend as position  # noqa: E402 -- the one reading of where a command is
 import live  # noqa: E402 -- § 21's one reading of who would answer a prompt
-from config import Config, as_block, as_blocks, as_list, as_text, as_texts, as_value  # noqa: E402
+try:
+    from config import (  # noqa: E402
+        Config, as_block, as_blocks, as_list, as_text, as_texts, as_value,
+    )
+except Exception:  # noqa: BLE001 -- what the reader failing to load leaves is decided below
+    # ⛔ An install whose own reader cannot be loaded holds nothing, and a hook arm says
+    # nothing about it: the silent direction `_states_a_configuration` states. Every other
+    # arm is somebody asking, so it stops on the reader by name.
+    if __name__ == "__main__" and sys.argv[1:2] in (["guard"], ["release"]):
+        sys.exit(0)
+    raise
 
 # --- the shapes a guard reads and the readers it is handed -----------------
 #
@@ -6727,6 +6737,30 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("and reddens when the guard's matcher stops selecting the guarded tool",
           bool(check_the_carrier_still_calls_this(
               carrier.replace(f'"matcher": "{GUARDED_TOOL}"', '"matcher": "Read"'))))
+
+    # ⛔ An install whose reader cannot be loaded: every hook arm answers nothing and
+    # exits clean, and an arm somebody asked for stops on the missing reader. Run from a
+    # copy of the scripts with no reader beside them, since the import is what is held.
+    with tempfile.TemporaryDirectory() as bare:
+        for script in Path(__file__).resolve().parent.glob("*.py"):
+            if script.name != "config.py":
+                (Path(bare) / script.name).write_bytes(script.read_bytes())
+        copied = str(Path(bare) / Path(__file__).name)
+        unread_payload = _dumps({"tool_name": GUARDED_TOOL,
+                                 "tool_input": {"command": "gh pr merge 1"}})
+        for arm in ("guard", "release"):
+            unread_arm: subprocess.CompletedProcess[str] = subprocess.run(
+                [sys.executable, copied, arm], input=unread_payload, capture_output=True, text=True,
+                check=False, timeout=60)
+            check(f"with no reader beside it, the `{arm}` arm answers nothing and exits clean",
+                  unread_arm.returncode == 0 and not unread_arm.stdout.strip()
+                  and not unread_arm.stderr.strip(),
+                  f"exit {unread_arm.returncode}: {unread_arm.stderr.strip()[-160:]}")
+        unread_held = subprocess.run([sys.executable, copied, "held"], capture_output=True,
+                                     text=True, check=False, timeout=60)
+        check("and an arm somebody asked for stops on the missing reader",
+              unread_held.returncode != 0 and "config" in unread_held.stderr,
+              f"exit {unread_held.returncode}: {unread_held.stderr.strip()[-160:]}")
 
     # ⛔ The base-reading arm rides the release registration and registers
     # nothing of its own, so each point it answers at has to be one of those
