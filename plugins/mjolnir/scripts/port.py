@@ -1824,6 +1824,20 @@ class Port:
         outcome.grouping = _word(block.get("name"))
         return outcome
 
+    def open_in(self, grouping: str | None = None) -> Outcome:
+        """Every open value of one of § 4.8's groupings, in the tracker's own order.
+
+        ⛔ **A method rather than a bare `invoke`, for `items_in`'s reason**: the
+        implementation is handed the *block*. ⚠️ What comes back is the listing
+        as the tracker ordered it, an unplaced value listed apart -- what an
+        order *is* is the caller's to read off that, never a sort made here.
+        """
+        self._stated(OPEN_GROUPINGS)
+        block = self.config.grouping(grouping)
+        outcome = self.invoke(OPEN_GROUPINGS, grouping=block)
+        outcome.grouping = _word(block.get("name"))
+        return outcome
+
     def current_in(self, grouping: str | None = None) -> Outcome:
         """The value the tracker marks open for one of § 4.8's groupings.
 

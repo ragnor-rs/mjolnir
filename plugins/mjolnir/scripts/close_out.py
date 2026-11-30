@@ -57,8 +57,13 @@ CARRIER = f"{RECORD}.carrier"
 GROUPING = f"{RECORD}.grouping"
 DIR = f"{RECORD}.dir"
 DOCUMENT = f"{RECORD}.document"
+ORDER = reader.ORDER_BETWEEN
+SEQUENCE = reader.ORDER_SEQUENCE
 
 A_GROUPING, A_DOCUMENT, NOTHING = "grouping", "document", "none"
+
+# § 40's `order`, the three readings of where an order between groupings comes from.
+BY_TRACKER, BY_SEQUENCE = "tracker", "stated"
 
 # The baseline's name, derived from the record rather than configured: § 40 states why there is no
 # key for it, and the derivation is what makes the two impossible to point at different places.
@@ -89,12 +94,40 @@ class Stop(Exception):
     """Something this pass reads did not answer, with the key or the operation named."""
 
 
-# The shapes this pass reads and writes. A record is § 40's keys resolved to text; a place is a
-# row's label against its issues cell and the items that cell places; an edge is
-# `(blocker, dependent)`.
-Record = dict[str, str]
+# The shapes this pass reads and writes. A place is a row's label against its issues cell and the
+# items that cell places -- or, on the grouping carrier, a label against the grouping's own value
+# and the items it holds; an edge is `(blocker, dependent)`.
 Places = dict[int, tuple[str, list[int]]]
 Edge = tuple[int, int]
+
+
+class Record(TypedDict, total=False):
+    """§ 40's keys, resolved."""
+
+    carrier: str
+    dir: str
+    baseline: str
+    document: str
+    names: str
+    grouping: str
+    order: str
+    sequence: list[str]
+
+
+class Layout(TypedDict):
+    """The places a record resolves to, and what is ordered among them.
+
+    `ranked` holds the labels whose places are ordered with respect to one another, earliest
+    first; `closed` the labels of groupings the tracker holds closed; `unordered` why no order
+    could be read, or `None` where one was; `notes` what the read found about the order itself,
+    each with whether it needs an edit.
+    """
+
+    places: Places
+    ranked: list[int]
+    closed: list[int]
+    unordered: Optional[str]
+    notes: list[tuple[str, bool]]
 
 
 class Backlog(TypedDict):
@@ -130,7 +163,7 @@ class State(TypedDict, total=False):
 
     live: list[int]
     edges: list[list[int]]
-    places: dict[str, list[int]]
+    places: dict[str, list[str]]
     record_sha: Optional[str]
     at: str
     clean: bool
@@ -207,8 +240,8 @@ def record_of(configuration: reader.Config) -> Record:
             "drift against has nowhere to stand (§ 40)."
         )
     resolved = os.path.expanduser(str(directory).strip())
-    out = {"carrier": str(carrier), "dir": resolved,
-           "baseline": os.path.join(resolved, BASELINE)}
+    out: Record = {"carrier": str(carrier), "dir": resolved,
+                   "baseline": os.path.join(resolved, BASELINE)}
     if carrier == A_DOCUMENT:
         name = str(configuration.get(DOCUMENT) or "").strip()
         if not name:
@@ -218,6 +251,11 @@ def record_of(configuration: reader.Config) -> Record:
     else:
         out["grouping"] = str(configuration.get(GROUPING) or "").strip()
         out["names"] = out["grouping"]
+        # ⚠️ `none` where the key is absent, which is § 40's default: a project that states no
+        # order between its groupings reads one grouping per pass, as it always has.
+        out["order"] = str(configuration.get(ORDER) or NOTHING)
+        out["sequence"] = [
+            str(one).strip() for one in reader.as_list(configuration.get(SEQUENCE) or [])]
     return out
 
 
@@ -488,8 +526,9 @@ def same_place_order(cell: str, blocker: int, dependent: int) -> str:
 def grouping_places(tracker: ports.Port, record: Record, value: str | None) -> Places:
     """The one grouping's membership, in the same shape a row table resolves to.
 
-    ⛔ One place and not several: § 40's `grouping` names *the* grouping the order is kept in, so
-    coverage here asks whether an item is in it rather than which of many it is in.
+    ⛔ One place and not several, **where the project states no order between its groupings**:
+    § 40's `grouping` names *the* grouping the order is kept in, so coverage here asks whether an
+    item is in it rather than which of many it is in.
 
     ⛔ **The grouping's own value arrives on this role's invocation**, which is § 4.8's `current`
     rule and not a choice here: the tracker's own mark for the open one is read by the filing role
@@ -504,51 +543,243 @@ def grouping_places(tracker: ports.Port, record: Record, value: str | None) -> P
             "invocation: under either value of § 4.8's `current` this role reads no tracker's "
             "mark for it. Name it with `--in <value>`."
         )
+    return {0: (str(value).strip(), _held_in(tracker, record, str(value).strip()))}
+
+
+def _held_in(tracker: ports.Port, record: Record, value: str) -> list[int]:
+    """The item numbers one grouping value holds, read through the port."""
+    return _read_grouping(tracker, record, value)[1]
+
+
+def _read_grouping(tracker: ports.Port, record: Record, value: str
+                   ) -> tuple[str, list[int], str]:
+    """`(the value as the tracker holds it, the item numbers in it, its state word)`.
+
+    ⚠️ **The value comes back as the tracker spells it**, which is not always the spelling asked
+    with: an implementation may match a title regardless of case. Two spellings of one grouping
+    read as two groupings would place every item in it twice.
+    """
     answer = reader.as_block(_answered(
-        tracker.items_in(record["grouping"], str(value).strip()),
-        f"the items in the grouping {record['grouping']!r}",
+        tracker.items_in(record["grouping"], value),
+        f"the items in the grouping {record['grouping']!r} = {value!r}",
     ))
-    held = [
+    numbers = sorted(
         whole(one["number"])
         for one in reader.as_blocks(answer.get("items"))
         if one.get("number") is not None
-    ]
-    return {0: (str(answer.get("value") or record["grouping"]), sorted(held))}
+    )
+    return str(answer.get("value") or value), numbers, str(answer.get("state") or "").lower()
+
+
+def tracker_order(tracker: ports.Port, record: Record
+                  ) -> tuple[list[str] | None, list[str] | None, str]:
+    """`(the tracker's order, every open value, what was read)` for the record's grouping.
+
+    The first is the open values in the tracker's own order, and `None` wherever that order does
+    not place every one of them. The second is every open value the listing named, placed or not,
+    and `None` where the listing went unread. ⛔ **Never a sort of the names** (§ 4.8): an open
+    value with no place in the tracker's order leaves the order unread rather than put at either
+    end, and a listing cut by its bound is a listing nobody read whole.
+
+    ⚠️ **A tracker refusing the shape is an answer here, not a crash**: an implementation raises
+    the configuration's own refusal for a grouping held where it keeps no order (a sprint field,
+    a board's option), and for this pass that is the tracker stating no order to read.
+    """
+    try:
+        outcome = tracker.open_in(record["grouping"])
+    except reader.ConfigError as error:
+        return None, None, f"the tracker keeps no order for this grouping -- {error}"
+    if outcome.failed:
+        return None, None, f"the open groupings could not be read -- {outcome.detail}"
+    if not outcome.performed:
+        return None, None, f"the open groupings cannot be asked of this tracker -- {outcome.detail}"
+    answer = reader.as_block(reader.as_value(outcome.result))
+
+    def values(key: str) -> list[str]:
+        return [str(one.get("value")) for one in reader.as_blocks(answer.get(key))
+                if one.get("value") is not None]
+
+    placed, unplaced = values("open"), values("unplaced")
+    by = str(answer.get("order") or "the tracker's own order")
+    if answer.get("at_limit"):
+        return None, None, f"the open groupings' listing was cut by its bound, so ordered by {by} " \
+            "it is a listing nobody read whole"
+    if unplaced:
+        return None, placed + unplaced, (
+            f"open groupings with no place in {by}: "
+            + ", ".join(repr(one) for one in unplaced))
+    return placed, placed, f"{by}, which places every open grouping"
+
+
+def _once(values: Iterable[str]) -> list[str]:
+    """`values` in their own order, each kept the first time it appears."""
+    kept: list[str] = []
+    for value in values:
+        if value not in kept:
+            kept.append(value)
+    return kept
+
+
+def grouping_layout(tracker: ports.Port, record: Record) -> Layout:
+    """Every grouping this pass knows of, ranked by the order § 40's `order` states.
+
+    ⛔ **Every grouping at once, and never the one a value named.** An item's grouping is its
+    place, and the groupings are ordered places: a pass over one of them reports every live item
+    in a later one as unplaced, and the real unplaced items are lost among them.
+
+    The groupings known are the open ones and the ones `sequence` names. ⚠️ A grouping neither open
+    nor named is not read, which the coverage line states rather than leaves to be inferred.
+
+    ⛔ **The tracker's own order wins wherever it places every open grouping**, and a disagreement
+    with `sequence` is reported as a conflict needing an edit -- to the sequence or to the
+    tracker's dates, which is the person's call. A closed grouping comes before every open one and
+    keeps its relative place in `sequence`.
+
+    ⚠️ **Every name is the tracker's spelling once it has been read**: the sequence and the open
+    listing are each mapped onto the value the grouping's own read answered with, so one grouping
+    spelt two ways is read once.
+    """
+    sequence = list(record.get("sequence") or [])
+    order, known, read = tracker_order(tracker, record)
+    by_tracker = record.get("order") == BY_TRACKER
+    if by_tracker and known is None:
+        raise Stop(
+            f"`{ORDER}` is `{BY_TRACKER}`, and {read}. The open groupings are what this pass reads "
+            f"under that value, so with the listing unread there is nothing to read (§ 40)."
+        )
+    notes: list[tuple[str, bool]] = []
+    spelt: dict[str, str] = {}
+    held: dict[str, list[int]] = {}
+    closed_word: set[str] = set()
+    for value in _once(sequence + list(known or [])):
+        try:
+            canonical, numbers, state = _read_grouping(tracker, record, value)
+        except reader.ConfigError as error:
+            notes.append((f"  NOT HELD           : {value!r} — the tracker does not answer for it "
+                          f"-- {error}", True))
+            continue
+        spelt[value] = canonical
+        held.setdefault(canonical, numbers)
+        if state == "closed":
+            closed_word.add(canonical)
+        # ⚠️ A tracker that answers an unknown value with an empty set makes a value it does not
+        # hold read as an empty grouping, so one the listing does not name either is said, not
+        # passed: a closed grouping keeps what shipped in it, and holding nothing is the odd case.
+        if not numbers and value in sequence and (known is None or value not in known):
+            notes.append((f"  ⚠️ {value!r} holds nothing and is not listed open — a value this "
+                          "tracker does not hold reads exactly like this where it answers an "
+                          "unknown value with an empty set", False))
+    in_sequence = _once(spelt[one] for one in sequence if one in spelt)
+    listed = None if known is None else _once(spelt.get(one, one) for one in known)
+    tracker_ranked = None if order is None else _once(spelt.get(one, one) for one in order)
+    closed = [one for one in in_sequence
+              if (listed is not None and one not in listed)
+              or (listed is None and one in closed_word)]
+
+    unordered: str | None = None
+    if by_tracker:
+        source = f"ordered by the tracker -- {read}"
+        if tracker_ranked is None:
+            unordered = f"`{ORDER}` is `{BY_TRACKER}`, and {read}"
+            # ⛔ An order the project stated and the tracker cannot place is an edit to make, not a
+            # check with nothing to compare -- which § 11 forbids reporting as passed.
+            notes.append((f"  UNORDERED          : {read} — give each a place in the tracker's "
+                          f"order, or state the order with `{ORDER}: stated`", True))
+        ranking = list(tracker_ranked or [])
+    elif tracker_ranked is not None:
+        source = f"ordered by the tracker -- {read}"
+        ranking = list(tracker_ranked)
+        open_sequence = [one for one in in_sequence if one not in closed]
+        in_both = [one for one in open_sequence if one in ranking]
+        missing = [one for one in ranking if one not in open_sequence]
+        if in_both != [one for one in ranking if one in open_sequence] or missing:
+            notes.append((
+                "  ORDER CONFLICT     : the tracker orders " + ", ".join(map(repr, ranking))
+                + "; the configured sequence orders "
+                + (", ".join(map(repr, in_both)) or "none of them")
+                + (f" and leaves out {', '.join(map(repr, missing))}" if missing else "")
+                + f" — the tracker's order is the one read. Edit `{SEQUENCE}` or the tracker so "
+                "the two agree", True))
+    else:
+        source = f"ordered by `{SEQUENCE}` -- the tracker's own order is not used: {read}"
+        ranking = [one for one in in_sequence if one not in closed]
+        if known is None:
+            notes.append(("  ⚠️ which groupings are open went unread, so a grouping the sequence "
+                          "names is read as open unless its own read says it is closed, and one "
+                          "it does not name is not read", False))
+
+    in_order = ([one for one in closed + ranking if one in held] if unordered is None else [])
+    outside = [one for one in held if one not in in_order]
+    if unordered is None:
+        for value in outside:
+            notes.append((f"  NOT IN THE ORDER   : {value!r} is open and the order does not "
+                          "place it — its items are held in it, and no violation is read "
+                          "through it", True))
+    places: Places = {
+        label: (value, held[value]) for label, value in enumerate(in_order + outside, 1)}
+    notes.insert(0, (f"groupings            : {len(held)} read, {source}", False))
+    return {
+        "places": places,
+        "ranked": list(range(1, len(in_order) + 1)),
+        "closed": [label for label, (value, _numbers) in places.items() if value in closed],
+        "unordered": unordered,
+        "notes": notes,
+    }
 
 
 def places_of(tracker: ports.Port, record: Record, value: str | None = None
-              ) -> tuple[Places, str | None]:
-    """`(the places, what could not be read)` -- one shape for both carriers.
+              ) -> tuple[Layout, str | None]:
+    """`(the layout, what could not be read)` -- one shape for both carriers.
 
     ⛔ **The carrier decides, and the pass that reads the answer does not branch again.** What
-    differs between a row table and a grouping is where the membership comes from; everything after
-    this -- coverage, the order, the landed record, the drift -- is the same reading.
+    differs between a row table and a grouping is where the membership comes from and which places
+    are ordered; everything after this -- coverage, the order, the drift -- is the same reading.
     """
     if record["carrier"] == A_GROUPING:
-        return grouping_places(tracker, record, value), None
+        if states_an_order(record):
+            if str(value or "").strip():
+                raise Stop(
+                    f"`{ORDER}` is `{record.get('order')}`, so a pass reads every grouping in "
+                    "that order and takes no value for one -- drop `--in` (§ 40)."
+                )
+            return grouping_layout(tracker, record), None
+        return {
+            "places": grouping_places(tracker, record, value), "ranked": [], "closed": [],
+            "unordered": "the record is a grouping, and the surface states no order between two "
+                         f"of them where `{ORDER}` states none (§ 4.8, § 40)",
+            "notes": [],
+        }, None
     try:
         with open(record["document"], encoding="utf-8") as handle:
-            return rows_of(handle.read()), None
+            rows = rows_of(handle.read())
     except FileNotFoundError:
-        return {}, (
+        return _no_layout(), (
             f"no {record['names']} in {record['dir']} -- the ordering record for this project "
             "does not exist yet, so there is nothing holding the backlog and the relations to each "
             "other. Draft it with `--bootstrap` (§ 40)."
         )
     except OSError as error:
-        return {}, f"{record['document']} could not be read -- {error}"
+        return _no_layout(), f"{record['document']} could not be read -- {error}"
+    return {"places": rows, "ranked": sorted(rows), "closed": [], "unordered": None,
+            "notes": []}, None
+
+
+def _no_layout() -> Layout:
+    return {"places": {}, "ranked": [], "closed": [], "unordered": None, "notes": []}
 
 
 def states_an_order(record: Record) -> bool:
-    """Whether the record's places are ordered with respect to one another.
+    """Whether the record's configuration states an order between its places.
 
-    ⛔ **A row table does and a grouping does not**, and that is § 4.8's shape rather than a
-    limitation chosen here: a grouping is a set an item is planned into and the surface states no
-    order between two of them, so *a blocker placed later than its dependent* is a question only
-    the document carrier can be asked. ⚠️ Reported as unavailable rather than answered, which is
-    § 11's rule: a check with nothing to compare is not a check that passed.
+    ⛔ **A row table does, and a grouping does where § 40's `order` says so.** A grouping is a set
+    an item is planned into, and § 4.8 states no order between two of them; a project that plans
+    them in sequence states that order, from the tracker or from a sequence. ⚠️ Where it states
+    none, the ordering checks are reported unavailable rather than answered, which is § 11's rule:
+    a check with nothing to compare is not a check that passed. ⚠️ A stated order can still be
+    unreadable at run time -- `tracker` over an open grouping the tracker places nowhere -- which
+    the layout's own `unordered` reports.
     """
-    return record["carrier"] == A_DOCUMENT
+    return record["carrier"] == A_DOCUMENT or record.get("order") in (BY_TRACKER, BY_SEQUENCE)
 
 
 # --- the baseline ----------------------------------------------------------
@@ -649,23 +880,51 @@ def _placement(places: Places) -> dict[int, list[int]]:
     return found
 
 
-def report_coverage(tracker: ports.Port, record: Record, places: Places, live: list[int],
+def report_coverage(tracker: ports.Port, record: Record, layout: Layout, live: list[int],
                     landed: list[int]
-                    ) -> tuple[dict[int, list[int]], list[int], dict[int, list[int]], list[int]]:
-    """Every live item placed exactly once, and every landed item the record still places."""
+                    ) -> tuple[dict[int, list[int]], list[int], dict[int, list[int]], list[int],
+                               list[int]]:
+    """Every live item placed exactly once, and every landed item the record still places.
+
+    ⛔ **A landed item in a grouping is not a finding** (§ 40): a grouping keeps its closed items
+    as the record of what shipped in it, so asking for one to be taken out would erase that
+    record. Retiring a landed item is the document carrier's edit alone, where a row places work
+    still to do. ⚠️ **A live item in a closed grouping is** -- the grouping shipped without it.
+    """
+    places = layout["places"]
     placement = _placement(places)
+    live_set = set(live)
     unplaced = [one for one in live if one not in placement]
     twice = {one: where for one, where in placement.items() if len(where) > 1}
-    still = sorted(one for one in placement if one not in set(live) and one in set(landed))
+    still = sorted(
+        one for one in placement if one not in live_set and one in set(landed)
+    ) if record["carrier"] == A_DOCUMENT else []
+    # ⚠️ An item a field also places in an open grouping is already replanned, which a grouping
+    # carried in a field holding several values allows.
+    stranded = sorted(
+        one for where in layout["closed"] for one in places[where][1]
+        if one in live_set and all(at in layout["closed"] for at in placement[one]))
+    for line, _needs_edit in layout["notes"]:
+        print(line)
     print(f"placed               : {len(live) - len(unplaced)}/{len(live)}")
     if unplaced:
-        print(f"  UNPLACED           : {unplaced}  — place each into a place the record already has")
+        scope = ""
+        if record["carrier"] == A_GROUPING and states_an_order(record):
+            scope = " — in none of the groupings read: the open ones" + (
+                " and those the sequence names" if record.get("order") == BY_SEQUENCE else
+                ", a closed grouping not being read under `order: tracker`")
+        print(f"  UNPLACED           : {unplaced}  — place each into a place the record already "
+              f"has{scope}")
     if twice:
         print(f"  PLACED TWICE       : {twice}")
+    for number in stranded:
+        named = [places[where][0] for where in placement[number] if where in layout["closed"]]
+        print(f"  LIVE IN A CLOSED GROUPING: #{number} in {', '.join(map(repr, named))} — the "
+              "grouping shipped without it; plan it into an open one")
     for number in still:
         landing = closed_by(tracker, number)
         where = placement[number][0]
-        others = [one for one in places[where][1] if one != number and one in set(live)]
+        others = [one for one in places[where][1] if one != number and one in live_set]
         said = (
             f"closed by #{landing['change']} `{str(landing['commit'] or '')[:7]}`"
             if landing["change"] is not None else
@@ -677,34 +936,51 @@ def report_coverage(tracker: ports.Port, record: Record, places: Places, live: l
                   "place's own argument as the record of what it cost")
         else:
             print(f"      the only item in its place → retire the place, keeping its argument")
-    return placement, unplaced, twice, still
+    return placement, unplaced, twice, still, stranded
 
 
-def report_order(record: Record, places: Places, placement: dict[int, list[int]],
+def report_order(record: Record, layout: Layout, placement: dict[int, list[int]],
                  live: list[int], edges: list[Edge]
                  ) -> tuple[list[tuple[int, int, int, int]], dict[str, list[tuple[int, int, int]]]]:
-    """A blocker placed after its dependent, and a same-place edge the record does not order."""
-    if not states_an_order(record):
-        print("ordering violations  : unavailable — the record is a grouping, and the surface "
-              "states no order between two of them (§ 4.8, § 40)")
+    """A blocker placed after its dependent, and a same-place edge the record does not order.
+
+    ⚠️ Only the ranked places are compared: a grouping the order does not place has no position
+    for a violation to be read against, and is reported as such by the layout. ⛔ **Within one
+    grouping the order is yield** (§ 40), so a same-place edge there is counted and never read for
+    a notation -- the cell grammar is the document carrier's.
+    """
+    places = layout["places"]
+    if layout["unordered"] is not None:
+        print(f"ordering violations  : unavailable — {layout['unordered']}")
         return [], {}
+    ranked = set(layout["ranked"])
     violations: list[tuple[int, int, int, int]] = []
     same: list[tuple[int, int, int]] = []
     live_set = set(live)
     for blocker, dependent in edges:
         if blocker not in live_set or dependent not in live_set:
             continue
-        where_b, where_n = placement.get(blocker), placement.get(dependent)
+        where_b = [one for one in placement.get(blocker, []) if one in ranked]
+        where_n = [one for one in placement.get(dependent, []) if one in ranked]
         if not where_b or not where_n:
             continue
         if min(where_b) > min(where_n):
             violations.append((blocker, min(where_b), dependent, min(where_n)))
         elif min(where_b) == min(where_n):
             same.append((blocker, dependent, min(where_b)))
+
+    def at(where: int) -> str:
+        if record["carrier"] == A_DOCUMENT:
+            return f"row {where}"
+        return f"in {places[where][0]!r}, place {where}"
+
     print(f"ordering violations  : {len(violations)}")
     for blocker, at_b, dependent, at_n in sorted(violations):
-        print(f"  VIOLATION          : #{blocker} (row {at_b}) blocks #{dependent} (row {at_n})")
+        print(f"  VIOLATION          : #{blocker} ({at(at_b)}) blocks #{dependent} ({at(at_n)})")
     readings: dict[str, list[tuple[int, int, int]]] = collections.defaultdict(list)
+    if record["carrier"] != A_DOCUMENT:
+        print(f"same-place edges     : {len(same)}  — the order within a grouping is yield (§ 40)")
+        return violations, readings
     for blocker, dependent, where in same:
         readings[same_place_order(places[where][0], blocker, dependent)].append(
             (blocker, dependent, where))
@@ -752,14 +1028,19 @@ def report_drift(record: Record, baseline: reader.Block | None, state: State, li
     # than guessed: neither a document outside version control nor a grouping a tracker holds
     # carries an author, so what is nameable is *which* placements changed under this pass and not
     # who changed them. Naming a session would be a fabricated attestation.
+    # ⚠️ Compared as text, so a baseline a row table wrote with integer labels reads the same as
+    # one naming each place by its own word.
     was_places = {
-        int(one): set(numbers_in(where))
+        int(one): {str(place) for place in reader.as_list(where)}
         for one, where in reader.as_block(baseline.get("places")).items()
     }
     now_places = {int(one): set(where) for one, where in (state.get("places") or {}).items()}
+    # ⚠️ Under a grouping only the live items are compared: a landed item stays in the grouping it
+    # shipped in, and that grouping stops being read once it closes -- which moves nothing.
     moved = sorted(
         one for one in set(was_places) | set(now_places)
         if was_places.get(one, set()) != now_places.get(one, set())
+        and (record["carrier"] != A_GROUPING or one in set(live))
     )
     if moved:
         print(f"  placements moved   : {moved}  — ⛔ another pass's edits: report them and leave "
@@ -903,7 +1184,8 @@ def create(configuration: reader.Config, tracker: ports.Port, record: Record,
 
 def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record, *,
               stamp: bool, tested: set[int],
-              value: str | None = None, quiet: bool = False) -> tuple[int, list[int]]:
+              value: str | None = None, quiet: bool = False, queue: bool = False
+              ) -> tuple[int, list[int]]:
     """One read of the backlog, the relations and the record. Returns (the exit, the queue)."""
     # ⛔ Before either carrier's record is read: an absent directory is an absent *baseline* on
     # both, and a pass that went ahead would report no drift for want of anything to compare.
@@ -912,9 +1194,22 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
             f"{said_of_missing(record)}. Where this is the project's first ordering, run "
             "`--bootstrap` and then create the directory (§ 40)."
         )
-    places, unread = places_of(tracker, record, value)
+    layout, unread = places_of(tracker, record, value)
     if unread is not None:
         raise Stop(unread)
+    # ⛔ A queue is refused where the stated order could not be read at run time, for the reason
+    # `--queue` refuses an unordered record: a queue this mode could not justify is the toolkit
+    # ordering the work on its own judgement (§ 12).
+    if queue and layout["unordered"] is not None:
+        raise Stop(f"there is no queue for this mode to read out: {layout['unordered']}.")
+    # ⛔ And where the order leaves a place out: its items would print after every placed one, an
+    # order neither the tracker nor the sequence states.
+    unranked = [layout["places"][one][0] for one in layout["places"]
+                if one not in set(layout["ranked"])]
+    if queue and unranked:
+        raise Stop("there is no queue for this mode to read out: the order does not place "
+                   + ", ".join(map(repr, unranked)) + " (§ 40).")
+    places = layout["places"]
     held = backlog(tracker)
     edges, unreadable = relations(tracker, held["live"])
     baseline = read_baseline(record["baseline"])
@@ -925,7 +1220,15 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
         # ⛔ Carried because the record has no author: a file outside version control and a
         # grouping a tracker holds neither say who edited them, so what another session's residue
         # can be reported *as* is the placements that changed -- never a name.
-        "places": {str(one): sorted(where) for one, where in _placement(places).items()},
+        # ⚠️ Each place by its own name -- a row's label, a grouping's value -- and never by its
+        # position: a grouping's label is where the order puts it, so a grouping planned ahead of
+        # the others would otherwise move every item behind it with nobody having moved one.
+        "places": {
+            str(one): sorted(
+                places[where][0] if record["carrier"] == A_GROUPING else str(where)
+                for where in held_at)
+            for one, held_at in _placement(places).items()
+        },
         "record_sha": digest_of(record.get("document", "")) if record["carrier"] == A_DOCUMENT
         else None,
     }
@@ -952,9 +1255,9 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
     outside = report_tiers(configuration, held["items"], held["live"])
     _strata, behind, isolated, fresh = report_relations(
         held["items"], held["live"], edges, unreadable, known, settled)
-    placement, unplaced, twice, still = report_coverage(
-        tracker, record, places, held["live"], held["landed"])
-    violations, readings = report_order(record, places, placement, held["live"], edges)
+    placement, unplaced, twice, still, stranded = report_coverage(
+        tracker, record, layout, held["live"], held["landed"])
+    violations, readings = report_order(record, layout, placement, held["live"], edges)
     report_drift(record, baseline, state, held["live"], edges)
 
     # Printed in the record's own order, because that order is the whole answer to *which item is
@@ -978,7 +1281,8 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
             print(f"  place {'—' if where is None else where!s:>3}  #{number}  {title[:66]}")
 
     dirty = bool(
-        unplaced or twice or still or violations or behind or outside or unreadable
+        unplaced or twice or still or stranded or violations or behind or outside or unreadable
+        or any(needs_edit for _line, needs_edit in layout["notes"])
         # ⚠️ Read with a default, because the grouping carrier returns no readings at all: the
         # order is unavailable there, and an index into an empty answer would make a pass over
         # that carrier die where its verdict belongs.
@@ -1014,9 +1318,11 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", default=".", help="the skills root; defaults to the working one")
     parser.add_argument("--in", dest="value", default="",
-                        help="the grouping's own value where the record is a grouping — which "
-                             "time box, which release. § 4.8's `current` is read by nothing in "
-                             "the procedure, so this arrives here under either of its values")
+                        help="the grouping's own value where the record is a grouping and states "
+                             "no order between groupings — which time box, which release. § 4.8's "
+                             "`current` is read by nothing in the procedure, so this arrives here "
+                             "under either of its values. Refused beside a stated order, where a "
+                             "pass reads every grouping; `--create` always takes one")
     parser.add_argument("--stamp", action="store_true",
                         help="write the baseline as the new one after reporting")
     parser.add_argument("--tested", default="",
@@ -1074,7 +1380,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.stamp or args.tested or args.queue:
                 raise Stop("--bootstrap writes nothing, so --stamp, --tested and --queue have "
                            "nothing to act on here")
-            places, unread = places_of(tracker, record, args.value)
+            layout, unread = places_of(tracker, record, args.value)
             # ⛔ **An ordering exists where the record places something, which is one reading for
             # both carriers and never a branch here.** A row table that is not there resolves to no
             # places at all, but a grouping always resolves to its own single place -- empty or not
@@ -1082,7 +1388,7 @@ def main(argv: list[str] | None = None) -> int:
             # telling a project whose ordering does not exist yet that it already orders its
             # backlog. ⚠️ A place that holds nothing is not an order of work: it is the set this
             # mode exists to report the layers of.
-            if unread is None and any(held for _cell, held in places.values()):
+            if unread is None and any(held for _cell, held in layout["places"].values()):
                 raise Stop(
                     f"this project already orders its backlog in {record['names']!r}, and "
                     "nothing here overwrites one. Run without --bootstrap (§ 40)."
@@ -1101,9 +1407,10 @@ def main(argv: list[str] | None = None) -> int:
             if not states_an_order(record):
                 raise Stop(
                     f"this project keeps its order of work in the grouping {record['names']!r}, "
-                    "and § 4.8 states no order between two groupings — so there is no queue for "
-                    "this mode to read out. What `ordering.command` names on such a project is a "
-                    "command against the tracker's own rank (§ 12, § 40)."
+                    f"and states no order between two groupings (`{ORDER}` is `none`) — so "
+                    "there is no queue for this mode to read out. What `ordering.command` names "
+                    "on such a project is a command against the tracker's own rank, or the "
+                    f"order is stated with `{ORDER}` (§ 12, § 40)."
                 )
             # The report is suppressed rather than made conditional on a flag threaded through
             # every print: a consumer reading this as data gets the items and nothing else, and a
@@ -1123,7 +1430,7 @@ def main(argv: list[str] | None = None) -> int:
                 sys.stdout = held
                 _exit, ready = pass_over(
                     configuration, tracker, record, stamp=False, tested=tested,
-                    value=args.value, quiet=True)
+                    value=args.value, quiet=True, queue=True)
             finally:
                 sys.stdout = standing
             for number in ready:

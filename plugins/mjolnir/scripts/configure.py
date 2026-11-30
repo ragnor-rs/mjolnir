@@ -1078,6 +1078,16 @@ ANSWERED_BY: dict[str, Answer] = {
     "ordering.record.document": ask(
         "And which document inside it?",
     ),
+    "ordering.record.order": ask(
+        "Where the record is a grouping: are the groupings taken in sequence, and where "
+        "is that order kept — the tracker's own (a milestone's due date, a version "
+        "list's position), a sequence written here, or nowhere? ⚠️ Never a sort of the "
+        "names (§ 40).",
+    ),
+    "ordering.record.sequence": ask(
+        "Which grouping values, earliest first? ⚠️ The tracker's own order still wins "
+        "wherever it places every open grouping, and a disagreement is reported.",
+    ),
 
     # --- § 11. Session context ---------------------------------------------
     "context.artifacts.carrier": ask(
