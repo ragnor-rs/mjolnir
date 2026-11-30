@@ -1,0 +1,41 @@
+name: Criteria ledger
+
+# The carrier that keeps an item's acceptance criteria as a ledger a loop, a critic and a merge can
+# read. What a gate can hold about it is every arm that needs no item of anybody's: every criterion
+# opens stated, evidence read at any state but the one § 44 binds it to reads stale rather than
+# passing, an uncovered criterion with no written reason is refused, a ledger edited out of the
+# format is refused when read, and the iteration count survives a fresh process, is never reset by
+# reopening and loses nothing to a concurrent count.
+#
+# ⚠️ The repository is one the suite builds. What stays unheld is stated rather than assumed away:
+# whether the commands a role records against a criterion test that criterion is the role's
+# reading, by § 44, so nothing here reads one against the other.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the suite builds its own repository and reads the configuration
+# examples in the checkout.
+permissions: {}
+
+jobs:
+  criteria-ledger:
+    name: Criteria ledger
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each refused ledger and stale reading, and assert the count survives
+        run: python3 plugins/mjolnir/scripts/ledger.py --self-test
