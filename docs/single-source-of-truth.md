@@ -55,8 +55,9 @@ repository; its assertion suite runs in an `Installer` workflow with its own `ho
 It is recorded in [its own section](#the-install-half-what-the-toolkit-writes-into-a-project) below.
 
 `plugins/mjolnir/scripts/check_reply_defers_nothing.py` holds that a role's reply names no work the
-turn does not do; what runs on the gate is its assertion suite, a reply being the one artifact a
-change does not carry. It is in
+turn does not do, and that a session does not stop in an item's tree while the item's goal is open;
+what runs on the gate is its assertion suite, a reply being the one artifact a change does not
+carry. It is in
 [its own section](#the-reply-defers-nothing-held-in-the-session-not-on-the-gate). A sibling that
 held three properties of file prose is retired, with the ruling and the measurement in
 [§ The file-prose floor, retired](#the-file-prose-floor-retired). No count of these scripts is
@@ -1413,9 +1414,11 @@ worktrees has no pointer to read — is told what would make the rule live, rath
 [schema § Nothing is deferred](../plugins/mjolnir/config/schema.md#nothing-is-deferred) over one
 artifact: the reply a role writes in the session.
 
-It has one arm, and it holds no property of prose: Work the reply names and the turn does not do.
-Every other property of a reply — its opening, its length, its register, its emphasis, how it
-states uncertainty — is a rule
+It has two arms, and neither holds a property of prose. The grammar arm holds work the reply names
+and the turn does not do. The goal arm holds the item's goal, and is
+[its own subsection](#the-goal-arm-read-from-the-ledger-never-from-the-reply). Every other property
+of a reply — its opening, its length, its register, its emphasis, how it states uncertainty — is a
+rule
 [§ 8](../plugins/mjolnir/config/schema.md#the-reply-to-the-person-running-a-role) states and a
 session reads, and no check in this tree reads one.
 
@@ -1492,12 +1495,57 @@ context costs a reply whether or not the answer blocks**.
   question a hook *can* answer would hold the first turn of a role and none after it. Held widely,
   the over-reach costs a reply no role produced being asked not to park work; narrowed, it costs
   every parking after a role's first turn.
-- **Whether the work actually got done.** The hand-back asks for it and the turn continues;
-  nothing here reads the tree afterwards. The gate on the change reads that.
+- **Whether the work actually got done, from the reply.** The grammar arm's hand-back asks for it
+  and the turn continues; the grammar arm reads no tree afterwards. Where the item keeps a criteria
+  ledger the goal arm reads it, and the gate on the change reads the rest.
 - **Two false-red shapes are planted in both directions**: the source marker is matched
   case-sensitively, so the ordinary English `todo queue` in a reply reporting that queue *empty*
   is green; and a section of open items accepts statements of absence beyond the bare word. Each
   carries a plant that must stay green, verified by reverting it.
+
+### The goal arm: read from the ledger, never from the reply
+
+The goal arm holds
+[schema § The loop](../plugins/mjolnir/config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s
+third reading that makes a return. Where the session stands in a tree whose branch is a claim on an
+item a criteria ledger is kept for — the ledger's own identifier matched against the branch, so a
+tracker key that is not a number is found as a number is — it reads that ledger
+([§ 44](../plugins/mjolnir/config/schema.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from))
+at the tree's state now, and runs the `goal.metric` command where
+[§ 46](../plugins/mjolnir/config/schema.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)
+states `goal.source: metric`. A criterion `stated`, `failing` or `stale`, or a metric exiting
+non-zero, hands the stop back with each open criterion and the tail of its latest evidence as the
+next iteration's brief, and spends one iteration in the ledger. Once the count has reached
+`goal.budget` the stop is not handed back: the person reads a stop naming the head, what is still
+open and the returns spent. The reply is not read at all, so a reply printing a completion phrase
+over an open ledger is handed back like any other.
+
+It is not held to the one-hand-back guard, because its bound is the budget, kept in the ledger
+rather than in a turn marker: a session that stops again over the same open goal is the loop
+working, and each stop spends one return. Where the grammar arm also has findings, they ride on the
+goal's hand-back and spend that turn's grammar hand-back.
+
+A goal that cannot be read hands nothing back and is reported to the person. That covers a reader
+that cannot be loaded, a configuration or ledger that does not read, a metric the shell cannot run
+or that outruns the hook, and a metric goal for an item no ledger is kept for, since a count that
+could not be read is never zero. An item with no ledger under a condition goal is answered with
+nothing. Until a role opens ledgers, that is every item.
+
+What it does not hold:
+
+- **Whether the ledger's criteria are the item's.** The ledger is held to its format by § 44's
+  carrier and nothing more; a ledger opened with weaker criteria than the item states reads as
+  met.
+- **A metric's figure.** The command's exit status is the verdict, and the figure is relayed as
+  printed. A metric slower than the hook's timeout reads as unread rather than short.
+- **`goal.on_spent: ask`.** The key is still marked `# unread`, so a spent budget is the stop.
+- **Whether a stop is a question.** A reply that ends on a question for the person is handed back
+  and spends a return like any other stop over an open goal. § The loop has the question asked
+  through the harness's question tool instead, which takes no stop. The person ruled it on
+  2026-12-01 over exempting a reply that ends in a question mark, which any reply could do to
+  slip the goal, and over handing it back uncounted, which goes on without the answer.
+- **A session outside the item's tree.** The item is the branch at the event's directory, so a
+  session that left the tree is not held to the item's goal.
 
 ## Prose line width: held on the gate for files, and nowhere for bodies
 

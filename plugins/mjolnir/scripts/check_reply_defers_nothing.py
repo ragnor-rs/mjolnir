@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hold a role's reply to leaving no work unfinished.
+"""Hold a role's reply to leaving no work unfinished, and the item to its goal.
 
 The surface's first rule binds every artifact a role produces, and the reply is
 the one artifact no later gate reads: no commit, no body, no thread, so work
@@ -30,6 +30,13 @@ this repository exists to delete, and nothing holds a docstring to a document.
 parked sentence and then asked for that sentence replaced had the writer delete
 the evidence rather than do the work -- measured, 3 real parkings caught and no
 work item moved. The patterns are grammar and live here.
+
+⛔ **A second arm reads the item's goal, and never the reply.** Where the
+session stands in an item's tree, the item's criteria ledger and § 46's metric
+say whether the goal is met; a stop over an open goal is handed back with what
+is open as the next iteration's brief, each hand-back spending one return of
+the budget. The rule is schema § The loop's third reading that makes a return,
+cited at the arm and not restated.
 
 Usage:
     check_reply_defers_nothing.py              read a hook payload on stdin, answer on stdout
@@ -722,19 +729,243 @@ def states_a_configuration(cwd: str | None) -> bool:
         return False
 
 
-def answer(payload: Mapping[str, object]) -> Answer:
-    reply = _text(payload.get("last_assistant_message"))
-    if not reply.strip():
+# --- the goal arm ------------------------------------------------------------
+#
+# The rule is schema § The loop's, at *A failed reading returns the work to the
+# implementing leg*: the goal, its budget and what a spent one does are stated
+# there and in § 46, the count is § 44's. None of it is restated here. What this
+# arm holds is the one reading a `Stop` event can take: whether the item the
+# session's tree is on still has its goal open, read from the ledger and the
+# metric rather than from anything the reply says.
+
+# How long the metric command may run before its figure reads as unread. ⚠️ Below
+# the carrier's own timeout for this hook, which is held by `--self-test`: a
+# metric that outran the hook would produce no answer at all, which reads as a
+# goal met.
+METRIC_TIMEOUT = 45
+# The lines of a command's output the brief carries, the tail.
+BRIEF_LINES = 6
+GOAL_CITATION = "schema § The loop, § 44, § 46"
+
+
+class Goal(TypedDict, total=False):
+    """One goal reading: hand the turn back, report, or say nothing."""
+
+    block: bool
+    reason: str
+    brief: str
+    report: str
+
+
+def _git_branch(cwd: str) -> str | None:
+    """The branch checked out at `cwd`; None where there is none to read."""
+    import subprocess  # noqa: PLC0415 -- only the goal arm runs a command
+
+    try:
+        done = subprocess.run(["git", "-C", cwd, "symbolic-ref", "--short", "-q", "HEAD"],
+                              capture_output=True, text=True, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return done.stdout.strip() or None
+
+
+def _tail(text: str) -> list[str]:
+    return [line for line in text.splitlines() if line.strip()][-BRIEF_LINES:]
+
+
+def _run_metric(command: str, root: str) -> tuple[int | None, str]:
+    """Run the metric in `root`: its exit status and output, or None and why it did not run."""
+    import subprocess  # noqa: PLC0415 -- only the goal arm runs a command
+
+    try:
+        done = subprocess.run(command, shell=True, cwd=root, capture_output=True, text=True,
+                              timeout=METRIC_TIMEOUT, check=False)
+    except subprocess.TimeoutExpired:
+        return None, f"it ran past {METRIC_TIMEOUT}s"
+    except (OSError, subprocess.SubprocessError) as error:
+        return None, f"it could not be run ({type(error).__name__})"
+    if done.returncode in (126, 127):
+        # The shell's own answers for a command it could not find or execute: no
+        # figure was printed, so none can be short.
+        return None, f"the shell could not run it (exit {done.returncode})"
+    return done.returncode, (done.stdout or "") + (done.stderr or "")
+
+
+def _criterion_lines(reading: Mapping[str, object], kept: Mapping[str, object]) -> list[str]:
+    """One open criterion, and the latest evidence kept for it, as the brief carries them."""
+    ident, state = _text(reading.get("id")), _text(reading.get("reading"))
+    lines = [f"- {ident} ({state}): {_text(reading.get('text'))}"]
+    if state == "stale":
+        moved = ", ".join(_text(part) for part in _items(reading.get("moved")))
+        lines.append(f"  its evidence was taken at {_text(reading.get('taken_at'))[:12]} and "
+                     f"no longer describes this tree: {moved} moved.")
+    for command in _items(_block(kept.get("evidence")).get("commands")):
+        ran = _block(command)
+        lines.append(f"  `{_text(ran.get('command'))}` exited {ran.get('status')}")
+        lines += [f"    {line}" for line in _tail(_text(ran.get("output")))]
+    return lines
+
+
+def goal_reading(cwd: str) -> Goal:
+    """Read the goal of the item the tree at `cwd` is on. ⛔ Never raises.
+
+    Nothing where no goal is held here: no branch naming an item, or an item no
+    criteria ledger is kept for under a goal read from its criteria. A goal that
+    could not be read is reported and never handed back, because a session
+    trapped by a reader it cannot fix is the failure #507's rule forbids.
+    """
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import claim  # noqa: PLC0415 -- the path is set one line up
+        import config as reader  # noqa: PLC0415
+        import ledger  # noqa: PLC0415
+    except Exception as error:  # noqa: BLE001 -- an unloadable reader is reported, per above
+        return {"report": f"the goal was not read: its readers could not be loaded "
+                          f"({type(error).__name__})."}
+    branch = _git_branch(cwd)
+    if not branch:
         return {}
+    # The number a branch carries, where it carries one plainly: what names the
+    # item in a report before any ledger is found, and what makes a reader
+    # failure worth reporting rather than a branch that is no item's at all.
+    named = claim.item_in_branch(branch)
+    try:
+        resolved = reader.load(reader.hook_root(cwd))
+        source = resolved.get("goal.source")
+        budget, metric = resolved.get("goal.budget"), _text(resolved.get("goal.metric"))
+        # ⛔ The item is the ledger whose identifier the branch is a claim on,
+        # never a number parsed out of the name alone: a tracker's key need not
+        # be numeric, and § 44 keys a ledger by whatever identifier it was
+        # opened for.
+        kept_dir = os.path.dirname(ledger.path_for(resolved, cwd, named or "0"))
+        listed = os.listdir(kept_dir) if os.path.isdir(kept_dir) else []
+        candidates = sorted(name[:-len(".json")] for name in listed
+                            if name.endswith(".json")
+                            and claim.ref_is_for_item(branch, name[:-len(".json")]))
+        if len(candidates) > 1:
+            return {"report": f"the branch {branch} is a claim on more than one item a criteria "
+                              f"ledger is kept for ({', '.join(candidates)}), so no goal was read "
+                              f"and nothing is handed back ({GOAL_CITATION})."}
+        item = candidates[0] if candidates else named
+        if not item:
+            return {}
+        path = ledger.path_for(resolved, cwd, item)
+        if not candidates:
+            if source != "metric":
+                return {}
+            # ⛔ A count that could not be read is never zero (§ The loop).
+            return {"report": f"item {item}'s goal is a metric, and no criteria ledger is kept "
+                              "for it, so the returns it has spent are unreadable and nothing is "
+                              f"handed back ({GOAL_CITATION})."}
+        kept = ledger.load(path, item)
+        now = ledger.binding(cwd, ledger.config_digest(resolved))
+        read = ledger.read(kept, now)
+    except Exception as error:  # noqa: BLE001 -- every reader failure is the same report
+        if not named:
+            return {}
+        detail = " ".join(str(error).split())[:200]
+        return {"report": f"item {named}'s goal was not read, so nothing is handed back: "
+                          f"{type(error).__name__}: {detail}"}
+
+    entries = {_text(_block(e).get("id")): _block(e) for e in _items(kept.get("criteria"))}
+    open_readings = [_block(r) for r in _items(read.get("criteria"))
+                     if _text(_block(r).get("id")) in [_text(i) for i in _items(read.get("open"))]]
+    lines: list[str] = []
+    for reading in open_readings:
+        lines += _criterion_lines(reading, entries.get(_text(reading.get("id")), {}))
+    if source == "metric":
+        try:
+            top = ledger.top(cwd)
+        except Exception as error:  # noqa: BLE001 -- the same report as every reader failure
+            return {"report": f"item {item}'s metric was not run, so nothing is handed back: "
+                              f"the tree's top could not be read ({type(error).__name__})."}
+        status, said = _run_metric(metric, top)
+        if status is None:
+            return {"report": f"item {item}'s metric `{metric}` was not read, so nothing is "
+                              f"handed back: {said}."}
+        if status != 0:
+            lines.append(f"- the metric `{metric}` exited {status}, short of its target:")
+            lines += [f"    {line}" for line in _tail(said)]
+    if not lines:
+        return {}
+
+    held = read.get("iterations")
+    spent = held if isinstance(held, int) else 0
+    at = _text(_block(read.get("at")).get("head"))[:12]
+    if isinstance(budget, int) and spent >= budget:
+        # ⚠️ `goal.on_spent` is marked unread in § 46, so the stop is the only answer.
+        return {"report": f"item {item}'s goal is still open at {at} and its budget is spent "
+                          f"({spent} of {budget} returns), so nothing is handed back: this is "
+                          f"a stop for the person ({GOAL_CITATION}). Still open:\n"
+                          + "\n".join(lines)}
+    try:
+        count = ledger.iterate(path, item)
+    except Exception as error:  # noqa: BLE001 -- a return that cannot be counted is not made
+        return {"report": f"item {item}'s goal is open at {at}, and the return could not be "
+                          f"counted in its ledger ({type(error).__name__}), so nothing is handed "
+                          f"back ({GOAL_CITATION}). Still open:\n" + "\n".join(lines)}
+    return {
+        "block": True,
+        "reason": (f"Item {item}'s goal is open at {at}: return {count} of {budget} "
+                   f"({GOAL_CITATION})."),
+        "brief": (f"Item {item}'s goal is not met at {at}, read from its criteria ledger and "
+                  f"not from this reply ({GOAL_CITATION}). This is return {count} of {budget}; "
+                  "the next iteration starts from what is still open, with its latest "
+                  "evidence:\n" + "\n".join(lines) + "\nWork these to passing, recording "
+                  "each through `ledger.py record`; a criterion with no test form is stood "
+                  "`uncovered` with its reason, never passed by word."),
+    }
+
+
+def answer(payload: Mapping[str, object]) -> Answer:
     # ⛔ Before the reply is read at all, and silent: a project that states no
     # configuration has adopted no rule about deferring, so neither the hand-back
     # nor the report belongs there — `schema.md § 7 → A hook in a project that
     # states no configuration`. ⚠️ Nothing is recorded either, so a project that
     # adopts the toolkit mid-session still has its one hand-back.
     cwd = payload.get("cwd")
-    if not states_a_configuration(cwd if isinstance(cwd, str) else None):
+    where = cwd if isinstance(cwd, str) else None
+    if not states_a_configuration(where):
         return {}
-    found = findings(reply)
+    # ⛔ The goal is read before the reply and whatever the reply says: a reply
+    # printing a completion phrase over an open ledger is still handed back.
+    goal = goal_reading(where or ".")
+    reply = _text(payload.get("last_assistant_message"))
+    found = findings(reply) if reply.strip() else []
+    if goal.get("block"):
+        return goal_answer(goal, found, payload)
+    graded = grammar_answer(found, payload)
+    report = goal.get("report")
+    if report:
+        line = f"Goal: {report}"
+        prior = graded.get("systemMessage")
+        graded["systemMessage"] = f"{prior}\n{line}" if prior else line
+    return graded
+
+
+def goal_answer(goal: Goal, found: list[str], payload: Mapping[str, object]) -> Answer:
+    """The goal arm's hand-back, carrying the grammar's findings where any stand.
+
+    ⚠️ Not held to the one-hand-back guard: the goal's bound is its budget, which
+    every hand-back here spends in the ledger, so a turn handed back for its goal
+    again is the loop working rather than a judgement repeated. The grammar's own
+    hand-back is spent when its findings ride along, so it is not asked twice.
+    """
+    brief = goal.get("brief", "")
+    turn = str(payload.get("prompt_id") or payload.get("session_id") or "")
+    if found and turn and not already_blocked(turn, record=True)[0]:
+        brief += "\n\n" + context(found, True)
+    return {
+        "decision": "block",
+        "reason": goal.get("reason", ""),
+        "hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": brief},
+    }
+
+
+def grammar_answer(found: list[str], payload: Mapping[str, object]) -> Answer:
+    """The grammar arm's answer over one reply's findings; empty where there are none."""
     if not found:
         return {}
 
@@ -1136,6 +1367,163 @@ def _a_configured_root(where: Path) -> str:
     return str(where)
 
 
+def _goal_project(where: Path, goal: str, branch: str = "feature/7-the-export") -> str:
+    """A repository on an item's branch, item 7's unless another is named, stating a configuration whose store is outside it.
+
+    Built from the reader's own example rather than a literal configuration, so
+    a key the reader comes to require reaches this fixture too.
+    """
+    import subprocess  # noqa: PLC0415 -- the suite alone builds a repository
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config as reader  # noqa: PLC0415 -- the path is set one line up
+
+    root, store = where / "repo", where / "store"
+    root.mkdir(parents=True)
+    text = (SURFACE.parent / "examples" / "none.yaml").read_text(encoding="utf-8")
+    for key in ("context", "roots", "goal"):
+        text = re.sub(rf"(?m)^{key}:\n(?:  .*\n)*", "", text)
+    text += (f'\nroots:\n  code: "."\ncontext:\n  artifacts:\n    carrier: file\n'
+             f"    dir: {json.dumps(str(store))}\n{goal}")
+    stated = root / reader.CONFIG_PATH
+    stated.parent.mkdir(parents=True)
+    stated.write_text(text, encoding="utf-8")
+    (root / "a.txt").write_text("one\n", encoding="utf-8")
+    steps: tuple[tuple[str, ...], ...] = (
+        ("init", "-q"), ("config", "user.email", "the-suite"),
+        ("config", "user.name", "suite"), ("config", "commit.gpgsign", "false"),
+        ("add", "-A"), ("commit", "-q", "-m", "one"), ("checkout", "-q", "-b", branch))
+    for args in steps:
+        subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+    return str(root)
+
+
+def _goal_suite() -> int:
+    """Assert the goal arm on planted ledgers and metrics: what blocks, what stops, what reports."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config as reader  # noqa: PLC0415 -- the path is set one line up
+    import ledger  # noqa: PLC0415
+
+    failures = 0
+
+    def check(label: str, ok: bool, detail: object = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if ok else 'FAIL'}                   {label}" + ("" if ok else f": {detail}"))
+        if not ok:
+            failures += 1
+
+    def brief(said: Answer) -> str:
+        return said.get("hookSpecificOutput", {}).get("additionalContext", "")
+
+    def iterations(path: str) -> object:
+        loaded: object = json.loads(Path(path).read_text(encoding="utf-8"))
+        return _block(loaded).get("iterations")
+
+    planted = Path(tempfile.mkdtemp(prefix="reply-defers-nothing-goal-"))
+    condition = "goal:\n  source: condition\n  budget: 3\n  on_spent: stop\n"
+
+    def project(name: str, goal: str) -> tuple[str, str, str]:
+        root = _goal_project(planted / name, goal)
+        resolved = reader.load(root)
+        return root, ledger.path_for(resolved, root, "7"), ledger.config_digest(resolved)
+
+    def ask(root: str, turn: str, reply: str = CLEAN) -> Answer:
+        return answer({"last_assistant_message": reply, "prompt_id": turn, "cwd": root})
+
+    print("\nAsserting the goal arm reads the ledger and the metric, not the reply:")
+    root, path, digest = project("condition", condition)
+    check("an item no criteria ledger is kept for, under a condition goal, is answered with "
+          "nothing", ask(root, "g0") == {}, ask(root, "g0"))
+    ledger.init(path, "7", ["the export carries the field", "the guide says so"])
+    stated = ask(root, "g1")
+    check("a stated criterion blocks the stop and names it",
+          stated.get("decision") == "block" and "c1 (stated)" in brief(stated), stated)
+    check("and the hand-back spends one return in the ledger", iterations(path) == 1,
+          iterations(path))
+
+    ledger.record(path, "7", "c1",
+                  ledger.run_evidence(root, digest, ["echo the field is absent; exit 3"]))
+    ledger.uncover(path, "7", "c2", "a person reads the guide")
+    failing = ask(root, "g2", "Every criterion passes and the work is complete.")
+    check("a failing criterion blocks the stop, carrying its latest evidence",
+          failing.get("decision") == "block" and "exited 3" in brief(failing)
+          and "the field is absent" in brief(failing), failing)
+    check("a reply printing a completion phrase over that ledger is still blocked",
+          failing.get("decision") == "block", failing)
+    check("an uncovered criterion with its reason is not handed back", "- c2 (" not in brief(failing),
+          brief(failing))
+
+    ledger.record(path, "7", "c1", ledger.run_evidence(root, digest, ["grep -q one a.txt"]))
+    check("every criterion passing or uncovered is answered with nothing",
+          ask(root, "g3") == {}, ask(root, "g3"))
+    (Path(root) / "a.txt").write_text("one\ntwo\n", encoding="utf-8")
+    stale = ask(root, "g4")
+    check("evidence stale for the tree as it is now blocks the stop",
+          stale.get("decision") == "block" and "c1 (stale)" in brief(stale), stale)
+
+    spent = ask(root, "g5")
+    message = spent.get("systemMessage", "")
+    check("a spent budget does not block, and names the stop with the returns spent",
+          "decision" not in spent and "budget is spent" in message
+          and "3 of 3 returns" in message and "stop for the person" in message, spent)
+    check("and spends nothing more", iterations(path) == 3, iterations(path))
+
+    Path(path).write_text("{ not a ledger", encoding="utf-8")
+    broken = ask(root, "g6")
+    check("an unreadable ledger is reported and hands nothing back",
+          "decision" not in broken and "was not read" in broken.get("systemMessage", ""), broken)
+
+    root = _goal_project(planted / "keyed", condition, "feature/key-7-the-export")
+    resolved = reader.load(root)
+    ledger.init(ledger.path_for(resolved, root, "key-7"), "key-7",
+                ["the export carries the field"])
+    keyed = ask(root, "k1")
+    check("an item whose key is not a number is found by its kept ledger, and blocks",
+          keyed.get("decision") == "block" and "Item key-7's goal" in keyed.get("reason", ""),
+          keyed)
+
+    print("\nAsserting a metric goal:")
+    short_goal = ('goal:\n  source: metric\n  metric: "echo 4 of 5 pass; exit 1"\n'
+                  "  budget: 3\n  on_spent: stop\n")
+    root, path, digest = project("short", short_goal)
+    check("a metric goal with no ledger keeping its count is reported, and hands nothing back",
+          "no criteria ledger is kept" in ask(root, "m0").get("systemMessage", ""),
+          ask(root, "m0"))
+    ledger.init(path, "7", ["the export carries the field"])
+    ledger.record(path, "7", "c1", ledger.run_evidence(root, digest, ["true"]))
+    short = ask(root, "m1")
+    check("a metric short of its target blocks the stop, carrying the figure it printed",
+          short.get("decision") == "block" and "4 of 5 pass" in brief(short), short)
+    both = ask(root, "m2", _plant_for_a_finding())
+    check("a grammar finding rides along on a goal hand-back, asking for the work",
+          both.get("decision") == "block" and "4 of 5 pass" in brief(both) and ASK in brief(both),
+          both)
+
+    root, path, digest = project("met", short_goal.replace("exit 1", "exit 0"))
+    ledger.init(path, "7", ["the export carries the field"])
+    ledger.record(path, "7", "c1", ledger.run_evidence(root, digest, ["true"]))
+    check("a metric that meets its target, over a holding ledger, is answered with nothing",
+          ask(root, "m3") == {}, ask(root, "m3"))
+
+    unrunnable = short_goal.replace("echo 4 of 5 pass; exit 1", "a-command-nobody-installed")
+    root, path, digest = project("unrunnable", unrunnable)
+    ledger.init(path, "7", ["the export carries the field"])
+    gone = ask(root, "m4")
+    check("a metric the shell cannot run is reported, and hands nothing back",
+          "decision" not in gone and "was not read" in gone.get("systemMessage", ""), gone)
+
+    print("\nAsserting the carrier gives the metric its time:")
+    loaded: object = json.loads(CARRIER.read_text(encoding="utf-8"))
+    timeouts = [_block(handler).get("timeout")
+                for entry in _items(_block(_block(loaded).get("hooks")).get(CARRIER_EVENT))
+                for handler in _items(_block(entry).get("hooks"))
+                if any("check_reply_defers_nothing.py" in _text(arg)
+                       for arg in _items(_block(handler).get("args")))]
+    given = timeouts[0] if len(timeouts) == 1 else None
+    check(f"the carrier's timeout for this hook exceeds the metric's {METRIC_TIMEOUT}s",
+          isinstance(given, int) and given > METRIC_TIMEOUT + 5, timeouts)
+    return failures
+
+
 def self_test() -> int:
     """Assert the arm reddens where it must, stays green where it must, and that
     the answer asks for the work rather than for text.
@@ -1262,6 +1650,8 @@ def self_test() -> int:
         print(f"  FAIL                   the turn arrived already handed back: {spent}")
         failures += 1
 
+    failures += _goal_suite()
+
     print("\nAsserting the carrier still calls this script on the event carrying a reply:")
     carrier = CARRIER.read_text()
     if not check_the_carrier_still_calls_this(carrier):
@@ -1319,8 +1709,10 @@ def main(argv: list[str]) -> int:
     # other property of a reply is a rule the surface states and a session
     # loads, and no check in this tree reads one.
     print(
-        f"\n{len(HELD)} arm held: work the reply names and the turn does not do. "
+        f"\n{len(HELD)} grammar arm held: work the reply names and the turn does not do. "
         f"{len(REDDENS)} planted parkings redden, {len(STAY_GREEN)} carved senses stay green. "
+        "The goal arm held on planted ledgers and metrics: open criteria and a short metric "
+        "hand back, a spent budget stops, an unreadable goal reports. "
         "No property of prose is held by anything here."
     )
     return 0

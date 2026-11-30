@@ -194,8 +194,8 @@
             "type": "command",
             "command": "python3",
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/check_reply_defers_nothing.py"],
-            "timeout": 10,
-            "statusMessage": "Holding the reply to leaving no work unfinished"
+            "timeout": 60,
+            "statusMessage": "Holding the reply to leaving no work unfinished, and the item to its goal"
           },
           {
             "type": "command",
