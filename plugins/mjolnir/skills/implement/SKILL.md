@@ -268,7 +268,8 @@ the assertion back in one place. The next reader the discipline names — the re
 the diff that adds the test — partially recovers the separation; a project mapping no reviewing role
 has no second reader at all, which is
 [`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s
-argument for mapping one.
+argument for mapping one. Where the item keeps a ledger, the separation is structural rather than
+partial: step 6's test writer never saw the code, and the test critic reads what it wrote.
 
 ## 6. The work
 
@@ -279,6 +280,56 @@ worker's transcript.
 
 Every edit lands in `<work-root>` and nowhere else, by step 2 — including a file written through a
 tool that takes no root, which lands wherever the session is standing.
+
+**Where the item keeps a ledger, the test each criterion is read by is not this role's to write.**
+[§ 44 → The test a criterion is read by](../../config/schema.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)
+states the steps and what refuses each. Whether a ledger is kept is the carrier's answer:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" path --item <the item> --root <work-root>
+```
+
+Where it reports one kept, this role runs, per criterion with a test form:
+
+1. The brief. The interface statement is this role's, and it says how a caller reaches the behaviour
+   and nothing of how the code does it.
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" brief --item <the item> --criterion <id> \
+     --interface <a file stating how the behaviour is called> --path <each file to create> \
+     --root <work-root>
+   ```
+
+2. Dispatch `mjolnir:test-writer` with the brief as its whole prompt, its definition held first by
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" writer`.
+3. The red, taken with `--base <the branch the claim was cut from>` where the work is already in the
+   tree:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" test --item <the item> --criterion <id> \
+     --file <each file it wrote> --command <its command> --root <work-root>
+   ```
+
+4. Dispatch `mjolnir:critic` in its `test` use, handed the criterion, the brief, the test and the
+   red's output. Run its probes as
+   [§ 45](../../config/schema.md#a-finding-counts-only-where-it-was-reproduced) states, then:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" confirm --item <the item> --criterion <id> \
+     --findings <the file> --root <work-root>
+   ```
+
+   A test the critic caught is never patched here. It is removed and written again from step 1,
+   with `--findings <the file>` on the brief so the writer is handed what the last test missed.
+5. Whenever the tree is to be read against the criterion:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" record --item <the item> --criterion <id> \
+     --root <work-root>
+   ```
+
+⛔ **Nothing fixes when this happens in the pass**: before the work or after it, a criterion at a
+time or all at once. The order changes only where step 3 takes the red.
 
 Nothing this pass writes carries a record of the pass that wrote it
 ([`§ An artifact states what is true now`](../../config/schema.md#an-artifact-states-what-is-true-now)).
@@ -293,7 +344,9 @@ never on a boundary the window happened to hit.
 
 Read the condition back against the tree, one bullet at a time, and name the command that answers
 each. A bullet nothing was run against is unanswered, by
-[`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish).
+[`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish). Where the item keeps
+a ledger, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" read --item <the item> --root <work-root>`
+is that reading, and a criterion it reports open is a bullet unanswered.
 
 **Handed over** ⇒ ⛔ **enter the finishing role in the same pass, as this role's last act.** The
 session holding the item enters it and nobody is asked to —
