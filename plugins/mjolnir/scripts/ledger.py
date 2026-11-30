@@ -577,7 +577,7 @@ def _copy(ledger: reader.Block) -> reader.Block:
 def _scratch_repository(where: str) -> str:
     root = os.path.join(where, "repo")
     os.makedirs(root)
-    for args in (("init", "-q"), ("config", "user.email", "suite@example.invalid"),
+    for args in (("init", "-q"), ("config", "user.email", "the-suite"),
                  ("config", "user.name", "suite"), ("config", "commit.gpgsign", "false")):
         _git(root, *args)
     with open(os.path.join(root, "a.txt"), "w", encoding="utf-8") as handle:
