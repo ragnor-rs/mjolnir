@@ -11112,6 +11112,94 @@ one the route gave itself. `read` reads the latest record back and exits zero on
 The carrier never decides the approach and never answers the ask: what the plan is belongs to the
 role, and whether it is approved belongs to the person.
 
+## 44. The criteria ledger, and the evidence each criterion is read from
+
+An item's acceptance condition ([§ 4.4](#44-template)) is prose a person wrote. A loop that drives
+an item to that condition, a critic that checks it and a merge that waits on it all need the same
+answer to one question: which criteria hold, at this state of the tree, on what evidence. A
+transcript cannot answer it. [§ 11](#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)
+makes a role boundary a window boundary, so a reading kept in a session is gone at the next
+compaction, and a budget counted there starts again from zero. The ledger is where the answer is
+kept instead.
+
+This is no facet and no further leg of [§ The loop](#the-loop): no key states it and no `carriers`
+entry answers for it. Its store is § 11's, and which role opens it, records into it and reads it is
+each role's own file. A role that reads a ledger names this section.
+
+### What the ledger holds
+
+One JSON file per item, opened with every criterion of the item's condition in the order the item
+states them. JSON rather than prose, because a model rewriting a Markdown list corrupts it more
+often than one rewriting a JSON document, and a reader that has to parse prose is one more place a
+state is misread.
+
+| state | what it means | what it carries |
+|---|---|---|
+| `stated` | opened, and nothing recorded against it | nothing more |
+| `failing` | the latest evidence ran, and a command exited non-zero | the evidence |
+| `passing` | the latest evidence ran, and every command exited zero | the evidence |
+| `uncovered` | no command can test it | the written reason it has no test form |
+
+Every criterion opens `stated`, so a ledger nobody recorded into does not hold. ⛔ **A state is the
+evidence's, never somebody's word**: `failing` and `passing` are written only by running the
+commands, and a ledger whose `passing` sits over a command that exited non-zero is refused when it
+is read. ⛔ **A criterion stands as `uncovered` only with a written reason**, and one without a
+reason is refused, both when it is recorded and when a ledger edited by hand is read. An item is
+not closed by declaring its hard criteria untestable: the reason is there for a person to read and
+dispute.
+
+### Evidence, and the state of the tree it is bound to
+
+Each piece of evidence is bound to what produced it:
+
+| part | what it is |
+|---|---|
+| `head` | the commit the tree stood at |
+| `worktree` | a digest of what the tree held beyond that commit: the diff, and every file git does not ignore and does not track |
+| `config` | a digest of the configuration file the commands ran under |
+| `commands` | each command as it was run, with its exit status and the tail of its output |
+| `taken` | when, in UTC |
+
+⛔ **Evidence taken at any other state reads `stale`, never as the state it recorded.** A reading
+compares the binding against the tree and the configuration as they are now, and a moved head, a
+changed working state or a changed configuration each make the evidence stale. Stale is a reading,
+not a stored state: the file keeps what the commands said and when, and the reading says it no
+longer describes this tree. A commit made after the evidence makes it stale too, even where the
+commit holds exactly what the evidence ran over. That is deliberate: what was tested and what is
+about to merge have to be read as one state, and the commit is the moment they could stop being
+one. [§ 17](#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s refusal to accept a
+replayed pass as an answer is the same rule, kept per criterion.
+
+Evidence over a tree that changed while its commands ran is refused and nothing is recorded,
+because it describes no one state. ⚠️ [§ 28](#28-a-configured-value-a-repository-may-not-hold)'s
+private file is outside the configuration digest, so moving a value into it stales nothing.
+
+### The iteration count, kept outside every window
+
+The ledger counts the iterations spent on the item's goal. The count is in the file, so a new
+window or a compaction does not reset it. ⛔ **An existing ledger is never reopened**: reopening is
+how the count would go back to zero by another route, and the evidence with it. What a budget is,
+and what happens when it is spent, is not this section's.
+
+### Where it is kept
+
+In § 11's store, resolved through `config.run_record_store`, under `ledger/` and a name for the
+repository that every work tree of one checkout shares. The file stays outside every tree, so the
+teardown that removes a tree does not remove the ledger. It is also never committed, because a
+ledger committed into the tree it describes would move the head it is bound to. ⚠️ A second clone of
+the same remote is a second repository here. Where § 11 states no store, the ledger goes to the
+system temporary directory, which does not survive a reboot.
+
+### What the ledger's carrier holds, and what it never decides
+
+`plugins/mjolnir/scripts/ledger.py` is the one carrier. `init` opens the ledger and refuses to
+reopen one. `record` runs the commands it is handed in the tree, binds what came back and takes the
+state from their exit codes. `uncover` refuses a blank reason. `iterate` counts. `read` reports
+every criterion's reading at the tree's state now and exits zero only where every criterion is
+`passing` on fresh evidence or `uncovered` with a reason. `form` prints the format. Which commands
+answer a criterion is the role's reading of it, and whether a criterion truly has no test form is
+the person's to dispute. The carrier holds neither: it holds the shape, the binding and the count.
+
 ## What the toolkit installs into a project, and what takes it out
 
 Adoption costs one file a project writes, and a short list of files the toolkit writes; the second

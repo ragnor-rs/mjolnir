@@ -4027,3 +4027,43 @@ by reading that skill against the shipped surface, and nothing was run.
   An unattended run is exactly where nobody receives the question. A record it wrote for itself
   would turn the ask into a formality, so it stops instead, the way § 21's guard denies a prompt
   the session could clear on its own behalf.
+
+## The criteria ledger: the reading a loop, a critic and a merge share
+
+Nothing kept an item's acceptance criteria in a form a later step could read. Whether a criterion
+held lived in a reply, a reply lives in a window, and a window is summarised without being asked.
+So a loop driving an item to its condition had no state to stop on, and a budget counted in a
+session started again at every compaction. Two outside sources shaped the remedy. Anthropic's
+write-up of its long-running harness (*Effective harnesses for long-running agents*) keeps
+requirements as a JSON list that all start failing and may only be flipped to passing. Proof-or-Stop
+(arXiv:2607.14890) accepts "tested" and "done" only with fresh evidence bound to the code state.
+The rule is
+[`schema.md § 44`](../plugins/mjolnir/config/schema.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from).
+
+- **The ledger is JSON, and every criterion opens `stated`**, at
+  [`schema.md § 44 → What the ledger holds`](../plugins/mjolnir/config/schema.md#what-the-ledger-holds).
+  The harness above chose JSON because models corrupt it less often than Markdown. A ledger that
+  opened with its criteria assumed met would hold before anything was run.
+- **A state is the evidence's, and evidence is bound to the state of the tree**, at
+  [`schema.md § 44 → Evidence`](../plugins/mjolnir/config/schema.md#evidence-and-the-state-of-the-tree-it-is-bound-to).
+  The carrier runs the commands and takes the state from their exit codes, so no criterion reads
+  `passing` because somebody wrote that it does. Evidence taken at another head, another working
+  state or another configuration reads `stale`, which is § 17's refusal of a replayed pass kept per
+  criterion.
+- **An uncovered criterion stands only with a written reason**, at the same section. Declaring the
+  hard criteria untestable is the cheapest way to close an item, and the reason is what lets a
+  person dispute that.
+- **The iteration count is in the file and the file is never reopened**, at
+  [`schema.md § 44 → The iteration count`](../plugins/mjolnir/config/schema.md#the-iteration-count-kept-outside-every-window).
+  A count kept in a session resets at every compaction, and reopening the ledger would reset it by
+  another route.
+- **It is kept outside every tree and never committed**, at
+  [`schema.md § 44 → Where it is kept`](../plugins/mjolnir/config/schema.md#where-it-is-kept).
+  Teardown removes a tree. A ledger committed into the tree it describes would move the head its
+  own evidence is bound to.
+- **The carrier holds the shape, the binding and the count, and never which commands answer a
+  criterion**, at
+  [`schema.md § 44 → What the ledger's carrier holds`](../plugins/mjolnir/config/schema.md#what-the-ledgers-carrier-holds-and-what-it-never-decides).
+  Whether a command tests what a criterion says is a reading only the role can take, and whether a
+  criterion truly has no test form is the person's to dispute. A script can hold that the state
+  came from exit codes, that the evidence still describes the tree, and that the count only grows.
