@@ -487,6 +487,12 @@ ordering:
     # where work is ordered.
     carrier: grouping
     grouping: "time_box"
+    # § 40's order between groupings. The time boxes are planned in sequence and a sprint field
+    # carries no order this tracker keeps, so the sequence is stated here, earliest first. A
+    # blocker planned into a later time box than the item it blocks is then a violation, and a
+    # pass reads every time box at once rather than the one named on its invocation.
+    order: stated
+    sequence: ["<the time box taken first>", "<the one after it>"]
     # ⛔ Still a directory, under the carrier that keeps no document: what sits here is the
     # baseline a pass measures drift against, and a relation added or removed is readable from
     # nothing this tracker holds — no item's modification time moves when an edge changes.

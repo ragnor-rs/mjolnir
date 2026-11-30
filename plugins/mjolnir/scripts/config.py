@@ -12343,6 +12343,68 @@ def _whole(value: Value) -> int:
     return value if isinstance(value, int) else 0
 
 
+ORDER_BETWEEN = "ordering.record.order"
+ORDER_SEQUENCE = "ordering.record.sequence"
+
+
+def _ordering_between_groupings(data: Block) -> None:
+    """§ 40's order between groupings, refused where nothing could read it.
+
+    ⛔ **Under `carrier: grouping` and nowhere else.** A row table orders its own
+    places and `none` keeps no record, so either key under those is an order no
+    pass reads -- refused rather than ignored, since a project that wrote one
+    believes its groupings are ordered.
+
+    ⛔ **A sequence is a list of distinct, non-empty grouping values.** A value
+    named twice gives one grouping two places, and an empty one names nothing a
+    tracker could hold.
+    """
+    carrier = _get(data, "ordering.record.carrier")
+    order = _get(data, ORDER_BETWEEN)
+    sequence = _get(data, ORDER_SEQUENCE)
+    if carrier != "grouping":
+        for key, stated in ((ORDER_BETWEEN, order not in (None, "none")),
+                            (ORDER_SEQUENCE, sequence is not None)):
+            if stated:
+                raise ConfigError(
+                    key,
+                    f"is stated under `ordering.record.carrier: {carrier}`. An order "
+                    "between groupings is read only where the record is a grouping: "
+                    "a row table orders its own places, and `none` keeps no record "
+                    "(§ 40).",
+                )
+        return
+    if sequence is None:
+        return
+    if not isinstance(sequence, list):
+        raise ConfigError(
+            ORDER_SEQUENCE,
+            f"is {sequence!r}, and a sequence is a list of grouping values, earliest "
+            "first (§ 40).",
+        )
+    seen: set[str] = set()
+    for index, value in enumerate(sequence):
+        if not isinstance(value, str) or not value.strip():
+            raise ConfigError(
+                f"{ORDER_SEQUENCE}[{index}]",
+                f"is {value!r}, and each entry is a grouping's own value as the "
+                "tracker holds it (§ 40).",
+            )
+        if value.strip() in seen:
+            raise ConfigError(
+                f"{ORDER_SEQUENCE}[{index}]",
+                f"names {value!r} a second time, which would give one grouping two "
+                "places in the order (§ 40).",
+            )
+        seen.add(value.strip())
+    if order != "stated":
+        raise ConfigError(
+            ORDER_SEQUENCE,
+            f"is stated while `{ORDER_BETWEEN}` is {order or 'none'!r}, so nothing "
+            "reads it. Write `order: stated`, or delete the sequence (§ 40).",
+        )
+
+
 ITEM_AUDIENCE = "language.artifacts.work_item"
 ITEM_AUDIENCE_KEYS = ("language", "register", "audience", "exempt")
 
@@ -13296,6 +13358,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
             "⚠️ The other direction is legitimate -- a record kept by hand with no "
             "role mapped is § The loop's absent-leg case.",
         )
+    _ordering_between_groupings(data)
 
     # § 15. The two keys of this facet whose *shape* the comparisons walk, held
     # here for the reason `environment.inherits` is: requiredness is marked on
@@ -15399,6 +15462,7 @@ MARKED_REQUIRED_WHEN = [
     ("ordering.record.dir", "ordering.record.carrier", "grouping"),
     ("ordering.record.document", "ordering.record.carrier", "document"),
     ("ordering.record.grouping", "ordering.record.carrier", "grouping"),
+    ("ordering.record.sequence", "ordering.record.order", "stated"),
     # § 27's two, each meaningless where the project keeps no map: the pointer
     # the lookup opens, and where on an item a person is read from. ⚠️ That
     # axis's own discriminators -- `field` and `label_prefix` -- are **not**
@@ -17894,6 +17958,46 @@ def self_test() -> int:
             "the shipped collection's own record names a grouping it carries, and loads",
             _refused(_must_block(_a_grouping_collection())) is None,
             f"refused {_refused(_must_block(_a_grouping_collection()))!r}",
+        )
+        # ⛔ § 40's order between groupings: read under a grouping record alone,
+        # and a sequence is distinct, non-empty values that `order: stated` reads.
+        # ⚠️ Each plant starts from the shipped collection, which states both keys
+        # and loads -- the green side asserted just above.
+        order_leaf = ORDER_BETWEEN.rpartition(".")[2]
+        sequence_leaf = ORDER_SEQUENCE.rpartition(".")[2]
+        order_plants: list[tuple[str, str, Value, str]] = [
+            ("a value named twice in the sequence", sequence_leaf, ["a", "a"],
+             f"{ORDER_SEQUENCE}[1]"),
+            ("an empty value in the sequence", sequence_leaf, [" "], f"{ORDER_SEQUENCE}[0]"),
+            ("a sequence that is not a list", sequence_leaf, "a", ORDER_SEQUENCE),
+            ("a sequence beside `order: tracker`, which reads none", order_leaf, "tracker",
+             ORDER_SEQUENCE),
+            # `None` is the key taken out rather than a value written.
+            ("`order: stated` with no sequence", sequence_leaf, None, ORDER_SEQUENCE),
+        ]
+        for order_label, order_key, order_value, order_refusal in order_plants:
+            data = _must_block(_a_grouping_collection())
+            if order_value is None:
+                got_block(data, "ordering.record").pop(order_key, None)
+            else:
+                got_block(data, "ordering.record")[order_key] = order_value
+            broken = _refused(data)
+            check(f"{order_label} is refused, with the key named", broken == order_refusal,
+                  f"reported {broken!r}")
+        documented = _must_block(_a_grouping_collection())
+        got_block(documented, "ordering.record").update(
+            {"carrier": "document", "document": "the-order.md"})
+        documented_record = got_block(documented, "ordering.record")
+        documented_record.pop(sequence_leaf, None)
+        documented_record.pop(GROUPING_ENTRY_KEY, None)
+        # `tracker` and not the shipped `stated`, which would be refused for the
+        # sequence it then lacks before this rule is reached.
+        documented_record[order_leaf] = "tracker"
+        broken = _refused(documented)
+        check(
+            "an order between groupings under a document record is refused, with the key named",
+            broken == ORDER_BETWEEN,
+            f"reported {broken!r}",
         )
         # ⛔ § 25's carrier-against-the-third shape, one facet over: a role whose
         # whole subject is the record, mapped against a project stating there is
