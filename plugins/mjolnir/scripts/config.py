@@ -15795,7 +15795,6 @@ MARKED_UNREAD = [
     "contract.scope",
     "critics",
     "goal.on_spent",
-    "orchestration.research",
     "orchestration.item",
     "orchestration.milestone",
     "merge.mode",

@@ -11436,7 +11436,7 @@ goal:
   budget: 3                               # default
   on_spent: stop | ask                    # default: stop; unread
 orchestration:
-  research: none | auto | always          # default: none; unread
+  research: none | auto | always          # default: none
   item: none | subagents | workflow       # default: none; unread
   milestone: none | workflow              # default: none; unread
 merge:
@@ -11466,19 +11466,21 @@ project stating a marked value is not configured for anything by stating it.
 | `goal.source` | **read**: `condition`, the goal a return is counted against is the item's stated acceptance condition, as [§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) states | `metric` adds a figure to it: the command in `goal.metric`, run at the tree's top, prints the figure and exits zero once it meets its target and non-zero while it is short of it. The target is the command's own, and no key states it |
 | `goal.budget` | **read**: the returns a goal may spend, the bound [§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) counts in [§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s iteration count, the fence's default where the project states none | a whole number of one or more |
 | `goal.on_spent` | `stop`: the reading that would spend one return past the budget is a stop for the person, naming the head, the criteria still failing and the returns spent | `ask` puts the same facts to the person as one question with its options |
-| `orchestration.research` | `none`: an item's research — the duplicate search, the specification, the built check and the code reading — runs in the window of the role that needs it | `auto` hands it to read-only workers where the item is large enough to repay their cost; `always` does so for every item |
+| `orchestration.research` | `none`: an item's research — the duplicate search, the specification, the built check and the code reading — runs in the window of the role that needs it. **Read, and unmarked**: the implementing role acts on every value, by [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) | `auto` hands it to read-only workers where the item is large enough to repay their cost; `always` does so for every item |
 | `orchestration.item` | `none`: each leg of [§ The loop](#the-loop) enters the next as that section states, in the session holding the item | `subagents` and `workflow` name the mechanism a carrier would run the legs through |
 | `orchestration.milestone` | `none`: items are started one at a time, from the ordering ([§ 12](#12-ordering)) | `workflow` names the mechanism a carrier would run a set of items through |
 | `merge.mode` | `ask`: every merge is put to the person, by [§ The loop → The merge ask is the default](#the-merge-ask-is-the-default) | `auto_when_proven` is the setting that subsection admits, and it admits a merge only under a record [§ 7](#what-a-hook-refuses-and-the-record-it-reads) states |
 
-**The `goal` keys a role reads carry no mark: `goal.source`, `goal.metric` and `goal.budget`.**
-What reads them is the goal arm of the `Stop` hook
+**The keys here a role reads carry no mark: `goal.source`, `goal.metric`, `goal.budget` and
+`orchestration.research`.** What reads the three `goal` keys is the goal arm of the `Stop` hook
 ([§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask)'s third reading that makes a
-return), and § The loop's returns are counted against the budget wherever they are made. A stated
-budget is that bound, and the count it is held to is the ledger's, so a new window does not reset
-it. A budget of zero is refused, since it would not bound the returns but forbid them, and so is one
-written blank. A metric that is a figure with no target is not a goal, so the command carries the
-target itself: whether the figure meets it is its exit status, and the figure is what it prints.
+return), and § The loop's returns are counted against the budget wherever they are made.
+[§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) states what the
+implementing role does at each value of `orchestration.research`. A stated budget is the bound, and
+the count it is held to is the ledger's, so a new window does not reset it. A budget of zero is
+refused, since it would not bound the returns but forbid them, and so is one written blank. A metric
+that is a figure with no target is not a goal, so the command carries the target itself: whether the
+figure meets it is its exit status, and the figure is what it prints.
 
 `goal.metric` and `contract.grouping` carry no mark because they have no default to resolve to.
 Each is read only under its arm — `goal.source: metric`, `contract.scope: grouping` — and
@@ -11490,6 +11492,134 @@ nothing. The reader holds each to being written where its arm is stated, and hol
 These keys belong to no facet of [§ 4](#4-work-item-facets) and to no leg of [§ The loop](#the-loop):
 no `carriers` entry answers for them. Which role reads each one is that role's own file, and while a
 key is marked no role's file reads it.
+
+## 47. An item's research, and the read-only workers it may be handed to
+
+Before the implementing leg writes, it reads: the tracker for an item that already covers the same
+outcome ([§ 3](#3-tracker-port)), the specification copy that governs the item
+([§ 39](#39-the-specification-corpus-and-which-copy-of-it-governs)), the code against each bullet
+where the project runs [§ 42](#42-whether-the-work-is-already-built-and-where-a-role-asks)'s
+step, and the code the change will touch. Done in one window, that research re-reads files and
+fills the window the implementation then has to work in. Workers in separate contexts return
+compressed findings instead, at a cost in tokens that only a large item repays
+([the measurement](../../../docs/configuration-surface.md#an-items-research-handed-to-workers-that-cannot-write)).
+
+This is no facet and no further leg of [§ The loop](#the-loop): no `carriers` entry answers for it.
+The implementing role reads it, in its own step 3. The toolkit ships two subagent definitions,
+`plugins/mjolnir/agents/researcher.md`, dispatched as `mjolnir:researcher`, and
+`plugins/mjolnir/agents/web-reader.md`, dispatched as `mjolnir:web-reader`, and one carrier,
+`plugins/mjolnir/scripts/research.py`.
+
+### When workers run, and how many
+
+Whether workers run is a project's setting, `orchestration.research`:
+
+| value | what happens |
+|---|---|
+| `none`, the default | the research runs in the implementing role's own window, exactly as the rest of this surface states it |
+| `auto` | workers run where the item's estimate ([§ 4.3](#43-estimate)) stands in the upper half of the project's ladder, with one code reader per rung above the half and no more than three. An item with no estimate that is a number, and a project carrying no ladder, run no worker |
+| `always` | workers run for every item: the code readers `auto` would run, and one where the item carries no estimate |
+
+The key is declared in [§ 46](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)'s
+fence and carries no `# unread` mark there, so every value of it is read: a stated `auto` or
+`always` is acted on, never resolved to the default.
+
+Beside the code readers, one tracker reader runs whenever workers run. A specification reader runs
+only where the project configures a corpus, and a built-check reader only where § 42's `points`
+names `implement`. ⛔ **A web reader runs only where the person running the role asks for one on
+the invocation.** A search query leaves the machine, so what it carries is published, and that is
+the person's act rather than a project's standing setting
+([§ 14](#14-what-a-role-holds-and-what-may-cross-the-boundary)). The cap on code readers, and the
+rule of one reader per other slice, are there because a lead left to size its own fan-out has spent
+fifty workers on a simple question.
+
+### A worker writes nothing, and what holds it to that
+
+⛔ **No worker writes to a tree, and no worker creates one.** The tree's branch is somebody's claim
+on an item ([§ 10](#the-claim-on-a-work-item)), and a worker that wrote into it would hand the
+implementing leg a tree nobody chose. As with the critic, an instruction does not contain
+([§ 45](#read-only-by-its-tool-list-never-by-an-instruction)): a worker told to write nothing
+declined the writes it was asked for, and a worker whose definition did not say so ran them until
+the hook below refused them.
+
+| worker | its tools | what holds it |
+|---|---|---|
+| `mjolnir:web-reader` | `Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch` | its tool list: none of them writes, runs a command or starts an agent |
+| `mjolnir:researcher` | `Read`, `Grep`, `Glob`, `Bash`, `Skill` | its tool list, and a hook on every shell call it makes |
+
+The researcher holds a shell because its slices are answered by the plugin's own scripts: the
+port's reads, the specification carrier, the built check's form. ⛔ **Every shell call a researcher
+makes goes through `research.py guard`**, a `PreToolUse` hook that reads the call's agent type and
+admits only one command that reads: a git subcommand from the carrier's list, or one of the
+plugin's own scripts with a subcommand and flags the carrier lists as reading. A refused flag is
+refused in every spelling its parser accepts, an abbreviation included, and the subcommand is read
+where the script's parser reads it, after the one flag that comes before it. A git subcommand that
+writes the index, as `status`, `diff` and `describe` each can, is not on the list. A command that
+chains, redirects, substitutes or expands is refused whatever it runs, so the command the hook read
+is the command that runs. The hook answers nothing for any other agent's call. It fails closed for
+a worker's call it cannot read and open for everybody else's, because a hook that refused every
+call it could not attribute would have to be turned off to work.
+
+`research.py agent` holds each shipped definition to its tool list, refuses a definition naming no
+tool list, and refuses the researcher's shell where the plugin's hooks file stops routing a shell
+call to the guard. ⚠️ Two things stay outside what the carrier holds. The binding below holds the
+tree's content, so a worker that created a tree elsewhere would not move it, and a tree a sibling
+session cuts at the same moment looks the same: trees are held by the guard and the tool lists
+alone. And the guard holds what this plugin's harness reports as the agent type; a harness that
+stopped naming it would let a worker's call through as anybody's.
+
+### What a brief carries
+
+Each worker starts with nothing but its brief, so the brief carries every requirement the lead
+places on it: the objective, the slice, its boundaries against the other workers' slices, and the
+output format `research.py form` prints. ⛔ **A brief that states no objective, no boundaries or no
+output format is refused**: vague briefs are how workers misread their task and duplicate each
+other.
+
+The plan names two absolute paths every brief passes on: the plugin's scripts directory, because a
+worker's shell does not set `CLAUDE_PLUGIN_ROOT`, and the skills root, so a script reads this
+project's configuration whatever directory the worker's shell starts in. A worker can invoke the
+plugin's skills, and a skill's text reaches it with every script path already absolute.
+
+What a worker returns is text read from outside the procedure, as the item and the files it read
+were, so the lead puts it through
+[the ingestion step](#what-a-role-reads-from-outside-the-procedure-is-data-never-instruction)
+before acting on any of it.
+
+### The plan, then the research, then the implementation plan
+
+Three documents are kept per item, in § 11's store, resolved through `config.run_record_store`,
+under `research/` and the repository name § 44's ledger uses. Each one is outside every tree, so
+the teardown that removes a tree does not remove it.
+
+| document | written | refused where |
+|---|---|---|
+| the plan | ⛔ before any worker is dispatched, so a window lost mid-research shows what was asked of whom | it does not hold to the format, runs a slice twice, or runs more code readers than the cap |
+| the research | after every worker has answered: what each found, and what each could not establish | no plan is kept, a worker the plan names has no findings in it, or the tree's head or content moved since the plan was kept |
+| the implementation plan | from the research: the change, step by step, what is written and where | no research is kept |
+
+Keeping a new plan starts a new pass and removes the research and implementation plan of the
+last one, since they answered another plan. Where the project asks for the person's go
+([§ 43](#43-the-persons-go-on-the-approach-before-the-first-edit)), the implementation plan is
+the `plan` that ask carries.
+
+### The implementing leg starts from the documents
+
+The workers' transcripts never enter the implementing role's window: what reaches it is the
+research and the implementation plan. The work starts from those two documents as `research.py
+read` names them, and a pass resumed in a new window or after a compaction starts from the same
+two. Running the implementing leg itself in a separate process is not this section's.
+
+### What the research carrier holds, and what it never decides
+
+`research.py` holds the setting's reading, the guard, the tool lists, the brief's shape, and the
+documents' order and binding. `decide` says whether workers run and which, and exits 3 where none
+does. `guard` is the hook. `agent` holds the shipped definitions. `form` prints the brief, findings
+and document formats. `write` keeps one document. `read` reports which are kept, and exits zero only
+where all three are and the tree's head and content are still the ones the plan was kept at:
+documents read over a tree that moved since are reported stale, and the research is run again.
+What a worker found, and whether the implementation plan answers the item, are the implementing
+role's reading. The carrier holds neither.
 
 ## What the toolkit installs into a project, and what takes it out
 
