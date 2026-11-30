@@ -370,7 +370,8 @@ per goal** — the goal being the item's stated acceptance condition, so an item
 goal and no return is made for it — and the reading that would be the fourth is a **stop for the
 person**, naming the head, the criteria still failing and the returns already spent. Three is §2's
 own cap carried across rather than a measured figure. **The count is kept in the item's criteria
-ledger**, a record of the item's own kept outside every tree and every session — not [§
+ledger** ([§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s iteration
+count), a record of the item's own kept outside every tree and every session — not [§
 22](#22-what-enters-the-window-bounded-where-the-call-is-made)'s read ledger, which is per session —
 and never in a session or per head: a count kept in a session starts again in the next one, and a
 count kept per head starts again at every push, so either way a route hands itself a fresh cap every
