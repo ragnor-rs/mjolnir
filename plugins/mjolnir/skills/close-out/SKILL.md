@@ -1,7 +1,7 @@
 ---
 name: close-out
 description: Bring a project's backlog, dependency relations and ordering record back into agreement after work has landed — one read of the live state, then the edits it names, with every judgement asked rather than taken. Use after a batch of items closes or is filed, at the end of a session, or when asked to update the ordering, check the relations, say what is takeable next, or bring a project to its first ordering.
-argument-hint: "[--in <the grouping's own value, where the record is a grouping>]"
+argument-hint: "[--in <the grouping's own value, where the record is a grouping with no order between groupings>]"
 ---
 
 # Close out a batch
@@ -41,11 +41,17 @@ The facets this role reads: where the record is kept, the tiers an ordering may 
 ([`§ 3`](../../config/schema.md#the-operations-and-what-an-absent-capability-does)), and whether
 this role is mapped at all.
 
-Where the record is a grouping, which grouping arrives on this role's invocation —
+Where the record is a grouping and states no order between groupings, which grouping arrives on
+this role's invocation —
 [`§ 4.8`](../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s `current` is
 read by this role under neither of its values, so the value is handed over with `--in`
 and a pass given none **stops naming what it needs**. ⛔ Never resolved to whatever the tracker
 answered with: an order read off the wrong time box is the one wrong answer that looks right.
+
+Where the record states an order between its groupings (`ordering.record.order`), a pass reads every
+grouping at once and refuses `--in`. Where the order comes from, and what a pass over the groupings
+reports, are
+[`§ 40 → The order between groupings`](../../config/schema.md#the-order-between-groupings-and-what-a-pass-over-them-reports).
 
 ## 2. One read
 
@@ -175,6 +181,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/close_out.py" --stamp --tested <the numbe
 | `CELL CONTRADICTS` | the record says the opposite of the relations — fix one of them, and say which was wrong |
 | `arrow absent` | write the order the relations already require; where that would claim an order the relations do not state, group instead and say what the grouping means |
 | `VIOLATION` | a blocker placed after its dependent: move one, and argue it |
+| `LIVE IN A CLOSED GROUPING` | the grouping shipped without it: plan it into an open one, and argue it |
+| `ORDER CONFLICT`, `NOT IN THE ORDER`, `NOT HELD` | the stated order and the tracker disagree. Which side is wrong is the person's call, asked in step 6 |
+
+Under a grouping record, a landed item in its grouping is not a finding and is never taken out
+([`§ 40`](../../config/schema.md#40-the-record-a-projects-ordering-is-kept-in-and-what-brings-one-into-existence)).
+The grouping keeps it as the record of what shipped.
 
 Only the membership places an item; naming it in an argument places nothing. Record the cost where a
 placement is forced or late.
@@ -214,7 +226,8 @@ Register, and the language, are
 - every reading that could not be established, named rather than omitted
   ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)): an item whose
   blockers went unread, a closing change the tracker holds nothing about, an item no status maps, a
-  read that filled its bound, and the ordering question a grouping-carried record cannot be asked;
+  read that filled its bound, and the ordering question a grouping-carried record states no order
+  for, or whose stated order the tracker left unreadable;
 - every relation test run, with its answer **either way**;
 - another session's residue, as the placements that moved, with whose it is stated as
   unestablished;

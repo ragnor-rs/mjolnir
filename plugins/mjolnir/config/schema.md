@@ -10519,6 +10519,8 @@ ordering:
     grouping: "<the § 4.8 grouping the order is kept in>"   # required_when: ordering.record.carrier = grouping
     dir: "<the directory outside every tree the baseline sits in>"   # required_when: ordering.record.carrier = grouping; required_when: ordering.record.carrier = document; private
     document: "<the document inside it, where the record is one>"   # required_when: ordering.record.carrier = document
+    order: none | tracker | stated         # default: none
+    sequence: []                           # required_when: ordering.record.order = stated
     absent_reason: "…"                     # required when carrier is none
     revisit_when: "…"
 ```
@@ -10562,10 +10564,46 @@ grouping it has told the surface it does not have. It is the grouping's key and 
 iteration is current is § 4.8's `current` question, so this key says *which grouping the order lives
 in* and nothing about which one is open.
 
-⛔ **Under this carrier the grouping's own value arrives on the role's invocation, and a pass given
-none stops.** § 4.8 states that the `discoverable` read is the filing role's alone, so that holds
-under either value of `current`: an order read off whichever grouping a tracker answered with is
-wrong while every figure in the report is correct about the wrong set.
+⛔ **Under this carrier, where `order` is `none`, the grouping's own value arrives on the role's
+invocation, and a pass given none stops.** § 4.8 states that the `discoverable` read is the filing
+role's alone, so that holds under either value of `current`: an order read off whichever grouping a
+tracker answered with is wrong while every figure in the report is correct about the wrong set.
+
+⛔ **Under this carrier a landed item in its grouping is not a finding.** A grouping keeps its closed
+items as the record of what shipped in it, so asking for one to be taken out would erase that
+record. Retiring a landed item is the `document` carrier's edit, where a row places work still to
+do.
+
+### The order between groupings, and what a pass over them reports
+
+A grouping is a set, and § 4.8 states no order between two of them. A project that plans its
+groupings in sequence states that order with `order`, and only under `carrier: grouping`. The reader
+refuses the key, and `sequence`, under any other carrier.
+
+| `order` | where the order between groupings comes from |
+|---|---|
+| `none` | nowhere. A pass reads the one grouping named on its invocation, and the ordering checks are reported unavailable. This is the reading where the key is absent |
+| `tracker` | the tracker's own order, as [§ 3](#the-operations-and-what-an-absent-capability-does)'s `open_groupings` returns it (a version list's position, a milestone's due date). ⚠️ An open grouping with no place in that order, a listing cut by its bound, or the capability absent leaves the order **unavailable**. The pass reports why and states no order |
+| `stated` | `sequence`, the grouping values in the order they are taken, earliest first. ⛔ **The tracker's own order wins wherever it places every open grouping**, and any disagreement with `sequence` is reported as a conflict. A disagreement means the two order two open groupings differently, or `sequence` leaves out an open grouping the tracker places |
+
+⛔ **The order is never a sort of the names.** It comes from the tracker or from `sequence`, and
+nothing here derives one.
+
+Where an order is stated, a pass reads every grouping it knows of, takes no value on its invocation,
+and refuses one. The groupings it knows of are the open ones and the ones `sequence` names. A closed
+grouping comes before every open one and keeps its relative place in `sequence`.
+
+| what the pass finds | what it reports |
+|---|---|
+| a live blocker in a later grouping than the live item it blocks | `VIOLATION`, because the earlier grouping cannot finish |
+| a live item in none of the groupings read | `UNPLACED`, with the scope stated. A grouping that is neither open nor named in `sequence` is not read |
+| a live item in a closed grouping | its own finding |
+| an open grouping the order does not place | reported, and its items are held in it rather than counted unplaced or dropped |
+| a value in `sequence` the tracker does not hold | reported with the tracker's own answer |
+| two live items with a relation inside one grouping | nothing. The order within a grouping is yield, and the relations' layers already state all there is to state there |
+
+`--queue` prints the takeable items grouping by grouping in that order. Within a grouping it prints
+them by identifier, which states no preference.
 
 The reader refuses `carrier: none` beside a mapped closing-out role, which is
 [§ 25](#the-carrier-and-the-third-have-to-agree-in-both-directions)'s shape between a carrier and

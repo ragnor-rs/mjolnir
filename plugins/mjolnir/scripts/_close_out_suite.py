@@ -178,6 +178,53 @@ class _Tracker:
         return {"number": int(number)}
 
 
+class _Planned(_Tracker):
+    """A tracker holding several groupings, each by its own value, and an open listing.
+
+    `groupings` maps a value to the items it holds; a value outside it is one the tracker does not
+    hold, refused as an implementation refuses it. `dated` is the open values the tracker places
+    in its own order and `undated` the open ones it places nowhere -- which is how the two
+    readings of § 40's tracker order are reached.
+    """
+
+    def __init__(
+        self,
+        items: Iterable[_Item],
+        groupings: dict[str, list[int]],
+        *,
+        dated: Iterable[str] = (),
+        undated: Iterable[str] = (),
+        blockers: Optional[dict[int, list[int]]] = None,
+        closing: Optional[dict[int, dict[str, object]]] = None,
+    ) -> None:
+        super().__init__(items, blockers=blockers, closing=closing)
+        self.groupings = dict(groupings)
+        self.dated = list(dated)
+        self.undated = list(undated)
+
+    def _operations(self) -> dict[str, object]:
+        every = super()._operations()
+        every["open_groupings"] = self._open_groupings
+        return every
+
+    def _grouping_items(
+        self, value: str, *, grouping: Optional[dict[str, object]]
+    ) -> dict[str, object]:
+        self.asked.append(("grouping_items", value))
+        if value not in self.groupings:
+            raise config.ConfigError(
+                "work_item.grouping", f"names the grouping {value!r}, which is not held here")
+        return {"grouping": (grouping or {}).get("name"), "value": value,
+                "items": [one for one in self.items if one["number"] in self.groupings[value]]}
+
+    def _open_groupings(self, *, grouping: Optional[dict[str, object]]) -> dict[str, object]:
+        self.asked.append(("open_groupings",))
+        return {"grouping": (grouping or {}).get("name"), "order": "the milestone's due date",
+                "at_limit": False,
+                "open": [{"value": one, "name": one} for one in self.dated],
+                "unplaced": [{"value": one, "name": one} for one in self.undated]}
+
+
 def _items_of(configuration: config.Config) -> _ItemFactory:
     """An item factory carrying *this example's* own status words (§ 4.2).
 
@@ -675,6 +722,158 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         check(
             "and on a grouping that holds an item it is refused by name, as on a document",
             code == 2 and "already orders its backlog" in said,
+            f"exit {code}: {said}",
+        )
+
+    # --- the order between groupings (§ 40) ----------------------------------
+    #
+    # ⛔ Three milestones taken in sequence, named so that a sort of the names would put them in
+    # the opposite order to the one stated: an implementation that sorted would pass nothing below.
+    LATE, MIDDLE, EARLY = "c-first", "b-second", "a-third"
+    STATED = [LATE, MIDDLE, EARLY]
+    with tempfile.TemporaryDirectory() as store:
+        ordered = _configuration(close_out.A_GROUPING, store, order="stated",
+                                 sequence=list[config.Value](STATED))
+        an_item = _items_of(ordered)
+        live = [an_item(FIRST), an_item(SECOND), an_item(THIRD)]
+
+        # A blocker in the third milestone holding an item in the first: the first cannot finish.
+        planned = _Planned(live, {LATE: [SECOND], MIDDLE: [], EARLY: [FIRST]},
+                           undated=STATED, blockers={SECOND: [FIRST]})
+        code, said = _ran(ordered, planned, [])
+        check(
+            "a blocker in a later milestone than its dependent is a VIOLATION, and the pass exits 1",
+            code == 1
+            and f"VIOLATION          : #{FIRST} (in {EARLY!r}, place 3) blocks #{SECOND} "
+                f"(in {LATE!r}, place 1)" in said,
+            f"exit {code}:\n{said}",
+        )
+        check(
+            "every milestone is read at once, and none of them through a value on the invocation",
+            all(("grouping_items", one) in planned.asked for one in STATED),
+            f"asked {planned.asked!r}",
+        )
+        check(
+            "an item in no milestone is UNPLACED, scoped to the groupings read, and no item in a "
+            "later milestone is",
+            f"UNPLACED           : [{THIRD}]" in said
+            and "the open ones and those the sequence names" in said,
+            said,
+        )
+        # Moving either item so the blocker is no later than its dependent clears it.
+        for label, groupings in (
+            ("the blocker moved up", {LATE: [SECOND, FIRST], MIDDLE: [], EARLY: [THIRD]}),
+            ("the dependent moved down", {LATE: [], MIDDLE: [], EARLY: [FIRST, SECOND, THIRD]}),
+        ):
+            code, said = _ran(ordered, _Planned(live, groupings, undated=STATED,
+                                                blockers={SECOND: [FIRST]}), [])
+            check(
+                f"and {label}, the violation clears and the pass exits 0",
+                code == 0 and "ordering violations  : 0" in said and "nothing to change" in said,
+                f"exit {code}:\n{said}",
+            )
+
+        # ⛔ A milestone keeps its closed items as the record of what shipped in it: none of them
+        # is a finding, and the pass over a correct milestone exits 0.
+        landed = an_item(LANDED, landed=True)
+        shipped = _Planned(
+            [*live, landed], {LATE: [LANDED, FIRST, SECOND], MIDDLE: [THIRD], EARLY: []},
+            undated=STATED, blockers={SECOND: [FIRST]},
+            closing={LANDED: {"change": A_CHANGE, "commit": A_COMMIT}})
+        code, said = _ran(ordered, shipped, [])
+        check(
+            "a milestone holding closed and open items, every open one placed, exits 0 and reports "
+            "no closed item as still placed",
+            code == 0 and "LANDED, still placed" not in said
+            and not any(one[0] == "read_closing_change" for one in shipped.asked),
+            f"exit {code}:\n{said}",
+        )
+        # The same holds with no order stated: the scope the item widened to.
+        unordered = _configuration(close_out.A_GROUPING, store)
+        code, said = _ran(unordered, _Planned([*live, landed], {LATE: [LANDED, FIRST, SECOND,
+                                                                       THIRD]}),
+                          ["--in", LATE])
+        check(
+            "with no order stated, a closed item in the grouping is not reported as still placed",
+            code == 0 and "LANDED, still placed" not in said,
+            f"exit {code}:\n{said}",
+        )
+
+        # The tracker's own order wins where it places every open milestone; a disagreement with
+        # the sequence is reported as a conflict, and the violation is read by the tracker's order.
+        dated = _Planned(live, {LATE: [FIRST], MIDDLE: [THIRD], EARLY: [SECOND]},
+                         dated=[EARLY, MIDDLE, LATE], blockers={SECOND: [FIRST]})
+        code, said = _ran(ordered, dated, [])
+        check(
+            "where every open milestone is dated, the due-date order is read and a conflict with "
+            "the sequence is reported",
+            code == 1 and "ORDER CONFLICT" in said
+            and "ordered by the tracker" in said
+            and f"VIOLATION          : #{FIRST} (in {LATE!r}, place 3) blocks #{SECOND} "
+                f"(in {EARLY!r}, place 1)" in said,
+            f"exit {code}:\n{said}",
+        )
+        agreeing = _configuration(close_out.A_GROUPING, store, order="stated",
+                                  sequence=[EARLY, MIDDLE, LATE])
+        code, said = _ran(agreeing, _Planned(live, {EARLY: [FIRST, SECOND], MIDDLE: [THIRD],
+                                                    LATE: []},
+                                             dated=[EARLY, MIDDLE, LATE],
+                                             blockers={SECOND: [FIRST]}), [])
+        check(
+            "and where the two agree, no conflict is reported and the pass exits 0",
+            code == 0 and "ORDER CONFLICT" not in said,
+            f"exit {code}:\n{said}",
+        )
+        # ⚠️ `order: tracker` over an open milestone with no date has no order to read, and says
+        # so rather than placing the undated one at either end.
+        by_tracker = _configuration(close_out.A_GROUPING, store, order="tracker")
+        code, said = _ran(by_tracker, _Planned(live, {EARLY: [FIRST], LATE: [SECOND, THIRD]},
+                                               dated=[EARLY], undated=[LATE],
+                                               blockers={SECOND: [FIRST]}), [])
+        check(
+            "`order: tracker` over an undated open milestone reports the order unavailable, naming it",
+            "ordering violations  : unavailable" in said and repr(LATE) in said
+            and "VIOLATION   " not in said and "UNPLACED" not in said,
+            f"exit {code}:\n{said}",
+        )
+
+        # A live item in a closed milestone, a value the tracker does not hold, and an open
+        # milestone the order does not place -- each reported, none silently placed or dropped.
+        GONE, STRAY = "z-shipped", "y-unplanned"
+        odd = _configuration(close_out.A_GROUPING, store, order="stated",
+                             sequence=[GONE, LATE, "x-not-held"])
+        tangled = _Planned(live, {GONE: [FIRST], LATE: [SECOND], STRAY: [THIRD]},
+                           undated=[LATE, STRAY])
+        code, said = _ran(odd, tangled, [])
+        check(
+            "a live item in a closed milestone is reported as its own finding",
+            code == 1 and f"LIVE IN A CLOSED GROUPING: #{FIRST} in {GONE!r}" in said,
+            f"exit {code}:\n{said}",
+        )
+        check(
+            "a value the sequence names and the tracker does not hold is reported",
+            "NOT HELD           : 'x-not-held'" in said,
+            said,
+        )
+        check(
+            "an open milestone the order does not place is reported, and its items are not unplaced",
+            f"NOT IN THE ORDER   : {STRAY!r}" in said and "UNPLACED" not in said,
+            said,
+        )
+
+        # The queue, grouping by grouping in the stated order; and a value on the invocation is
+        # refused beside a stated order rather than narrowing the pass to one grouping.
+        queued = _Planned(live, {LATE: [THIRD], MIDDLE: [], EARLY: [FIRST]}, undated=STATED)
+        code, said = _ran(ordered, queued, ["--queue"])
+        check(
+            "--queue prints the takeable items in the stated order of their milestones",
+            code == 0 and said.split() == [str(THIRD), str(FIRST), str(SECOND)],
+            f"exit {code}: {said!r}",
+        )
+        code, said = _ran(ordered, queued, ["--in", LATE])
+        check(
+            "a value on the invocation beside a stated order is refused, naming the key",
+            code == 2 and close_out.ORDER in said and "--in" in said,
             f"exit {code}: {said}",
         )
 
