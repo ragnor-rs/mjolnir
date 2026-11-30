@@ -2,10 +2,10 @@ name: Criteria ledger
 
 # The carrier that keeps an item's acceptance criteria as a ledger a loop, a critic and a merge can
 # read. What a gate can hold about it is every arm that needs no item of anybody's: every criterion
-# opens stated, evidence taken at an earlier head, another working state or another configuration
-# reads stale rather than passing, an uncovered criterion with no written reason is refused, a state
-# written over the evidence is refused, and the iteration count survives a fresh process and is
-# never reset by reopening.
+# opens stated, evidence read at any state but the one § 44 binds it to reads stale rather than
+# passing, an uncovered criterion with no written reason is refused, a ledger edited out of the
+# format is refused when read, and the iteration count survives a fresh process, is never reset by
+# reopening and loses nothing to a concurrent count.
 #
 # ⚠️ The repository is one the suite builds. What stays unheld is stated rather than assumed away:
 # whether the commands a role records against a criterion test that criterion is the role's

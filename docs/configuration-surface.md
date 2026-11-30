@@ -4046,17 +4046,20 @@ The rule is
   opened with its criteria assumed met would hold before anything was run.
 - **A state is the evidence's, and evidence is bound to the state of the tree**, at
   [`schema.md § 44 → Evidence`](../plugins/mjolnir/config/schema.md#evidence-and-the-state-of-the-tree-it-is-bound-to).
-  The carrier runs the commands and takes the state from their exit codes, so no criterion reads
-  `passing` because somebody wrote that it does. Evidence taken at another head, another working
-  state or another configuration reads `stale`, which is § 17's refusal of a replayed pass kept per
-  criterion.
+  The carrier writes a state only from the exit codes of commands it ran, so no role reaches
+  `passing` by saying so; a person editing the file by hand is outside what a format can hold, and
+  the section says so. Evidence read at a state other than the one it was bound to reads `stale`,
+  because a pass over different code is not an answer about this code. A replay from a command's
+  own cache is left to that command's § 17 invalidation rather than duplicated here.
 - **An uncovered criterion stands only with a written reason**, at the same section. Declaring the
   hard criteria untestable is the cheapest way to close an item, and the reason is what lets a
   person dispute that.
 - **The iteration count is in the file and the file is never reopened**, at
   [`schema.md § 44 → The iteration count`](../plugins/mjolnir/config/schema.md#the-iteration-count-kept-outside-every-window).
   A count kept in a session resets at every compaction, and reopening the ledger would reset it by
-  another route.
+  another route. A store resolved differently in another window would too, which the section states
+  rather than claims away: the ledger is kept where the item asked for it, beside the save artifact,
+  and is exactly as durable as that store.
 - **It is kept outside every tree and never committed**, at
   [`schema.md § 44 → Where it is kept`](../plugins/mjolnir/config/schema.md#where-it-is-kept).
   Teardown removes a tree. A ledger committed into the tree it describes would move the head its

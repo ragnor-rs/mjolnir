@@ -5312,16 +5312,22 @@ yet is created by the first role that writes to it: unlike `roots.code` (§ 1), 
 stop.
 
 ⛔ **A command that writes a run's own records into the store resolves `dir` through one resolver,
-`config.run_record_store`, and never expands it itself** — the background deploy run and the live
-data step ([§ 33](#33-the-deploy-targets-and-what-reaching-one-invokes)) are the two. It expands `~` and a
-shell variable, refuses a variable the environment does not set, reads a relative value against the
-skills root, and falls back to the system temporary directory where `dir` is absent. ⛔ **A
+`config.run_record_store`, and never expands it itself** — the background deploy run, the live
+data step ([§ 33](#33-the-deploy-targets-and-what-reaching-one-invokes)) and the criteria ledger
+([§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)) are the three. It
+expands `~` and a shell variable, refuses a variable the environment does not set, reads a relative
+value against the skills root, and falls back to the system temporary directory where `dir` is
+absent. ⛔ **A
 directory that resolves inside any code root, real paths compared on both sides, is not written
 into**: the records go to the same temporary directory. A run record is process state rather than a
 plan, so the in-tree arm above does not cover it: inside a repository it dirties the tree a target's
 `clean` condition reads, and a carrier that expanded `$VAR` but not `~` once wrote its records under
 a literal `./~` in the code root for exactly that reason. It is a fallback and not a refusal, because
 a committed in-tree store is legal for the plans it holds and its project still runs these steps.
+A ledger is state that crosses windows rather than process state, and goes the same way for a reason
+of its own: written inside a tree, its own writes would move the working-tree digest its evidence is
+bound to. Under `carrier: none` the ledger is still written, to the same temporary directory, since
+nothing else holds the count a goal has spent.
 
 `carrier: none` is a real configuration: a project that maps one role, so nothing is handed from one
 role to another, writes none, states why, and is not misconfigured for it. It accepts a cost: a
@@ -11141,12 +11147,18 @@ state is misread.
 | `uncovered` | no command can test it | the written reason it has no test form |
 
 Every criterion opens `stated`, so a ledger nobody recorded into does not hold. ⛔ **A state is the
-evidence's, never somebody's word**: `failing` and `passing` are written only by running the
+evidence's, never somebody's word**: the carrier writes `failing` and `passing` only by running the
 commands, and a ledger whose `passing` sits over a command that exited non-zero is refused when it
 is read. ⛔ **A criterion stands as `uncovered` only with a written reason**, and one without a
 reason is refused, both when it is recorded and when a ledger edited by hand is read. An item is
 not closed by declaring its hard criteria untestable: the reason is there for a person to read and
 dispute.
+
+A ledger read back is held to the format whole: a key the format does not carry, a criterion out of
+position, and a ledger read for an item other than the one it names are each refused. ⚠️ What that
+holds is the shape, never authorship. The file is plain JSON outside every tree, so an edit that
+rewrites a state and every exit status beneath it together is a consistent ledger, and nothing short
+of a signature tells it from one the carrier wrote.
 
 ### Evidence, and the state of the tree it is bound to
 
@@ -11154,41 +11166,54 @@ Each piece of evidence is bound to what produced it:
 
 | part | what it is |
 |---|---|
+| `criterion` and `text` | the criterion it was recorded against, and a digest of that criterion's wording then |
 | `head` | the commit the tree stood at |
-| `worktree` | a digest of what the tree held beyond that commit: the diff, and every file git does not ignore and does not track |
+| `worktree` | a digest of what the tree held beyond that commit: the diff, and every file git neither ignores nor tracks, read at the tree's top whichever directory the carrier was run from |
 | `config` | a digest of the configuration file the commands ran under |
 | `commands` | each command as it was run, with its exit status and the tail of its output |
 | `taken` | when, in UTC |
 
 ⛔ **Evidence taken at any other state reads `stale`, never as the state it recorded.** A reading
-compares the binding against the tree and the configuration as they are now, and a moved head, a
-changed working state or a changed configuration each make the evidence stale. Stale is a reading,
+compares the binding against the tree and the configuration as they are now. Stale is a reading,
 not a stored state: the file keeps what the commands said and when, and the reading says it no
 longer describes this tree. A commit made after the evidence makes it stale too, even where the
 commit holds exactly what the evidence ran over. That is deliberate: what was tested and what is
 about to merge have to be read as one state, and the commit is the moment they could stop being
-one. [§ 17](#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s refusal to accept a
-replayed pass as an answer is the same rule, kept per criterion.
+one. Evidence moved onto another criterion, or kept under a criterion whose wording changed, is
+refused rather than read: it answered a different question.
 
 Evidence over a tree that changed while its commands ran is refused and nothing is recorded,
-because it describes no one state. ⚠️ [§ 28](#28-a-configured-value-a-repository-may-not-hold)'s
-private file is outside the configuration digest, so moving a value into it stales nothing.
+because it describes no one state. ⚠️ Three things fall outside the binding. A file the repository
+ignores is outside it, as it is outside every commit, so a change confined to one stales nothing.
+A command's own cache is outside it too: a runner that replays an old pass over an unchanged tree
+records `passing` on fresh evidence, and defeating that is the command's own
+[§ 17](#what-a-pass-does-not-prove-and-the-command-that-defeats-a-stale-one) `invalidate`, run as
+one of the recorded commands. [§ 28](#28-a-configured-value-a-repository-may-not-hold)'s private
+file is outside the configuration digest, so moving a value into it stales nothing.
 
 ### The iteration count, kept outside every window
 
-The ledger counts the iterations spent on the item's goal. The count is in the file, so a new
-window or a compaction does not reset it. ⛔ **An existing ledger is never reopened**: reopening is
-how the count would go back to zero by another route, and the evidence with it. What a budget is,
-and what happens when it is spent, is not this section's.
+The ledger counts the iterations spent on the item's goal, and records when it last counted. The
+count is in the file, so a new window or a compaction does not reset it. Every write holds the
+ledger's lock from its read to its replace, so two windows counting at once lose no iteration.
+⛔ **An existing ledger is never reopened**: reopening is how the count would go back to zero by
+another route, and the evidence with it. What a budget is, and what happens when it is spent, is
+not this section's.
 
 ### Where it is kept
 
 In § 11's store, resolved through `config.run_record_store`, under `ledger/` and a name for the
 repository that every work tree of one checkout shares. The file stays outside every tree, so the
 teardown that removes a tree does not remove the ledger. It is also never committed, because a
-ledger committed into the tree it describes would move the head it is bound to. ⚠️ A second clone of
-the same remote is a second repository here. Where § 11 states no store, the ledger goes to the
-system temporary directory, which does not survive a reboot.
+ledger committed into the tree it describes would move the head it is bound to.
+
+⚠️ The count is exactly as durable as that resolution. A window that resolves the store elsewhere —
+a store naming a variable its environment sets differently, or a configuration read at another
+skills root — finds no ledger, and `read` reports none kept rather than an empty one. An `init` there
+opens a second ledger counting from zero. The resolver's own fallbacks hold here as they hold for
+every record it places: where § 11 states no store, where its `carrier` is `none`, and where the
+store resolves inside a code root, the ledger goes to the system temporary directory, which does not
+survive a reboot. A second clone of the same remote is a second repository here.
 
 ### What the ledger's carrier holds, and what it never decides
 
@@ -11196,9 +11221,11 @@ system temporary directory, which does not survive a reboot.
 reopen one. `record` runs the commands it is handed in the tree, binds what came back and takes the
 state from their exit codes. `uncover` refuses a blank reason. `iterate` counts. `read` reports
 every criterion's reading at the tree's state now and exits zero only where every criterion is
-`passing` on fresh evidence or `uncovered` with a reason. `form` prints the format. Which commands
-answer a criterion is the role's reading of it, and whether a criterion truly has no test form is
-the person's to dispute. The carrier holds neither: it holds the shape, the binding and the count.
+`passing` on fresh evidence or `uncovered` with a reason; a ledger that does not hold to the format
+exits as unreadable rather than as open. `path` says where the item's ledger is kept, and `form`
+prints the format. Which commands answer a criterion is the role's reading of it, and whether a
+criterion truly has no test form is the person's to dispute. The carrier holds neither: it holds
+the shape, the binding and the count.
 
 ## What the toolkit installs into a project, and what takes it out
 
