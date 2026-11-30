@@ -103,6 +103,11 @@ host:
     - workflow: "Approach ask carrier"
       mirrors: "python3 plugins/mjolnir/scripts/approach.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # § 44's carrier. ⚠️ No role here opens a ledger yet. What this run holds is every shape § 44
+    # refuses and every stale reading, against a repository the suite builds.
+    - workflow: "Criteria ledger"
+      mirrors: "python3 plugins/mjolnir/scripts/ledger.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     - workflow: "Claim carrier"
       mirrors: "python3 plugins/mjolnir/scripts/claim.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
