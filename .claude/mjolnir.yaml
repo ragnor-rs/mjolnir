@@ -926,8 +926,8 @@ context_guard:
 
 release:
   # The version lives in the manifests an install reads — the plugin's own and the marketplace's —
-  # and each cut writes a section at the head of the changelog. `v0.1.0` was tagged on 2026-11-30, by hand, before this list existed; every version
-  # after it goes through the release role.
+  # and each cut writes a section at the head of the changelog. `v0.1.0` was tagged on 2026-11-30,
+  # by hand, before this list existed; every version after it goes through the release role.
   #
   # ⚠️ Nothing is published to a registry: the marketplace is this repository, read by git, so a
   # version spends nothing that cannot be moved and § 34 asks for no go per release.
