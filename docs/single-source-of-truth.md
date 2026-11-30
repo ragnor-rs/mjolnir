@@ -1507,8 +1507,9 @@ context costs a reply whether or not the answer blocks**.
 
 The goal arm holds
 [schema § The loop](../plugins/mjolnir/config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s
-third reading that makes a return. Where the session stands in a tree whose branch names an item,
-it reads the item's criteria ledger
+third reading that makes a return. Where the session stands in a tree whose branch is a claim on an
+item a criteria ledger is kept for — the ledger's own identifier matched against the branch, so a
+tracker key that is not a number is found as a number is — it reads that ledger
 ([§ 44](../plugins/mjolnir/config/schema.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from))
 at the tree's state now, and runs the `goal.metric` command where
 [§ 46](../plugins/mjolnir/config/schema.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)
@@ -1538,6 +1539,11 @@ What it does not hold:
 - **A metric's figure.** The command's exit status is the verdict, and the figure is relayed as
   printed. A metric slower than the hook's timeout reads as unread rather than short.
 - **`goal.on_spent: ask`.** The key is still marked `# unread`, so a spent budget is the stop.
+- **Whether a stop is a question.** A reply that ends on a question for the person is handed back
+  and spends a return like any other stop over an open goal. § The loop has the question asked
+  through the harness's question tool instead, which takes no stop. The person ruled it on
+  2026-12-01 over exempting a reply that ends in a question mark, which any reply could do to
+  slip the goal, and over handing it back uncounted, which goes on without the answer.
 - **A session outside the item's tree.** The item is the branch at the event's directory, so a
   session that left the tree is not held to the item's goal.
 

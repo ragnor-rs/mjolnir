@@ -825,15 +825,34 @@ def goal_reading(cwd: str) -> Goal:
         return {"report": f"the goal was not read: its readers could not be loaded "
                           f"({type(error).__name__})."}
     branch = _git_branch(cwd)
-    item = claim.item_in_branch(branch) if branch else None
-    if not item:
+    if not branch:
         return {}
+    # The number a branch carries, where it carries one plainly: what names the
+    # item in a report before any ledger is found, and what makes a reader
+    # failure worth reporting rather than a branch that is no item's at all.
+    named = claim.item_in_branch(branch)
     try:
         resolved = reader.load(reader.hook_root(cwd))
         source = resolved.get("goal.source")
         budget, metric = resolved.get("goal.budget"), _text(resolved.get("goal.metric"))
+        # ⛔ The item is the ledger whose identifier the branch is a claim on,
+        # never a number parsed out of the name alone: a tracker's key need not
+        # be numeric, and § 44 keys a ledger by whatever identifier it was
+        # opened for.
+        kept_dir = os.path.dirname(ledger.path_for(resolved, cwd, named or "0"))
+        listed = os.listdir(kept_dir) if os.path.isdir(kept_dir) else []
+        candidates = sorted(name[:-len(".json")] for name in listed
+                            if name.endswith(".json")
+                            and claim.ref_is_for_item(branch, name[:-len(".json")]))
+        if len(candidates) > 1:
+            return {"report": f"the branch {branch} is a claim on more than one item a criteria "
+                              f"ledger is kept for ({', '.join(candidates)}), so no goal was read "
+                              f"and nothing is handed back ({GOAL_CITATION})."}
+        item = candidates[0] if candidates else named
+        if not item:
+            return {}
         path = ledger.path_for(resolved, cwd, item)
-        if not os.path.exists(path):
+        if not candidates:
             if source != "metric":
                 return {}
             # ⛔ A count that could not be read is never zero (§ The loop).
@@ -844,8 +863,10 @@ def goal_reading(cwd: str) -> Goal:
         now = ledger.binding(cwd, ledger.config_digest(resolved))
         read = ledger.read(kept, now)
     except Exception as error:  # noqa: BLE001 -- every reader failure is the same report
+        if not named:
+            return {}
         detail = " ".join(str(error).split())[:200]
-        return {"report": f"item {item}'s goal was not read, so nothing is handed back: "
+        return {"report": f"item {named}'s goal was not read, so nothing is handed back: "
                           f"{type(error).__name__}: {detail}"}
 
     entries = {_text(_block(e).get("id")): _block(e) for e in _items(kept.get("criteria"))}
@@ -1346,8 +1367,8 @@ def _a_configured_root(where: Path) -> str:
     return str(where)
 
 
-def _goal_project(where: Path, goal: str) -> str:
-    """A repository on item 7's branch, stating a configuration whose store is outside it.
+def _goal_project(where: Path, goal: str, branch: str = "feature/7-the-export") -> str:
+    """A repository on an item's branch, item 7's unless another is named, stating a configuration whose store is outside it.
 
     Built from the reader's own example rather than a literal configuration, so
     a key the reader comes to require reaches this fixture too.
@@ -1367,10 +1388,11 @@ def _goal_project(where: Path, goal: str) -> str:
     stated.parent.mkdir(parents=True)
     stated.write_text(text, encoding="utf-8")
     (root / "a.txt").write_text("one\n", encoding="utf-8")
-    for args in (("init", "-q"), ("config", "user.email", "the-suite"),
-                 ("config", "user.name", "suite"), ("config", "commit.gpgsign", "false"),
-                 ("add", "-A"), ("commit", "-q", "-m", "one"),
-                 ("checkout", "-q", "-b", "feature/7-the-export")):
+    steps: tuple[tuple[str, ...], ...] = (
+        ("init", "-q"), ("config", "user.email", "the-suite"),
+        ("config", "user.name", "suite"), ("config", "commit.gpgsign", "false"),
+        ("add", "-A"), ("commit", "-q", "-m", "one"), ("checkout", "-q", "-b", branch))
+    for args in steps:
         subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
     return str(root)
 
@@ -1449,6 +1471,15 @@ def _goal_suite() -> int:
     broken = ask(root, "g6")
     check("an unreadable ledger is reported and hands nothing back",
           "decision" not in broken and "was not read" in broken.get("systemMessage", ""), broken)
+
+    root = _goal_project(planted / "keyed", condition, "feature/key-7-the-export")
+    resolved = reader.load(root)
+    ledger.init(ledger.path_for(resolved, root, "key-7"), "key-7",
+                ["the export carries the field"])
+    keyed = ask(root, "k1")
+    check("an item whose key is not a number is found by its kept ledger, and blocks",
+          keyed.get("decision") == "block" and "Item key-7's goal" in keyed.get("reason", ""),
+          keyed)
 
     print("\nAsserting a metric goal:")
     short_goal = ('goal:\n  source: metric\n  metric: "echo 4 of 5 pass; exit 1"\n'

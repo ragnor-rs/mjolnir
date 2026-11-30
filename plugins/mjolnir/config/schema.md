@@ -370,7 +370,11 @@ pass on a head the reviewing leg has already returned green on. The third is the
 `stated`, `failing` or `stale`, or while § 46's metric is short, is handed back with what is open
 and its latest evidence as where the next iteration starts — read from the ledger and the metric and
 never from the reply, so a reply calling the work finished is handed back all the same. Where the
-goal cannot be read, the hook reports that and hands nothing back. **The bound counts returns, the
+goal cannot be read, the hook reports that and hands nothing back. ⛔ **While a goal is open, a
+question for the person is asked through the harness's own question tool**, which waits for the
+answer without ending the turn, so no stop is taken and no return is spent; a question written into
+a reply instead ends the turn, and is handed back and counted like any other stop. **The bound
+counts returns, the
 project's `goal.budget` per goal and § 46's default where it states none**
 ([§ 45](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)) — the goal being
 the item's stated acceptance condition, with § 46's metric beside it where the project states
