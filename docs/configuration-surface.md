@@ -4102,10 +4102,9 @@ a critic which proposes a fix and then grades it is grading itself. The rule is
   [`schema.md § 45 → The four uses`](../plugins/mjolnir/config/schema.md#the-four-uses). The
   contract, the tests, the running behaviour and the diff are judged by the same kind of reader
   under the same rules. Four definitions would be four tool lists to hold and four formats to
-  count, and one of them would drift. Two uses have a dispatcher: the diff use, which carries what
-  the reviewing role already delegated, and the test use, which the implementing role dispatches
-  over each criterion's test where a ledger is kept. The other two wait for the roles that will
-  hand them their inputs.
+  count, and one of them would drift. The diff use has a dispatcher today, because it carries what
+  the reviewing role already delegated. The test use has one wherever an item keeps a ledger, which
+  no role opens yet. The other two wait for the roles that will hand them their inputs.
 - **Read-only by its tool list**, at
   [`schema.md § 45 → Read-only by its tool list`](../plugins/mjolnir/config/schema.md#read-only-by-its-tool-list-never-by-an-instruction).
   The reviewing role had already measured that verifiers told not to write planted files anyway,

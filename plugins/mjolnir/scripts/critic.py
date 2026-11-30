@@ -63,6 +63,7 @@ READ_ONLY = ("Read", "Grep", "Glob")
 
 OUTPUT_LINES = 20
 FINDING_ID = re.compile(r"^f[1-9][0-9]*$")
+CRITERION = re.compile(r"^c[1-9][0-9]*$")
 SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 NONZERO = "nonzero"
 
@@ -72,6 +73,8 @@ FORM: reader.Block = {
         "format": FORMAT,
         "use": " | ".join(USES),
         "head": "the commit the critic was handed and read at",
+        "criterion": "the use `test` only, and required there: the id of the criterion whose "
+                     "test was judged (§ 44), so one pass confirms one criterion's test",
         "findings": "one entry per finding; an empty list is a pass that found nothing",
     },
     "finding": {
@@ -104,7 +107,7 @@ FORM: reader.Block = {
     },
 }
 
-DOCUMENT_KEYS = {"format", "use", "head", "findings"}
+DOCUMENT_KEYS = {"format", "use", "head", "criterion", "findings"}
 FINDING_KEYS = {"id", "claim", "where", "firing", "dormancy", "probe", "reproduction"}
 PROBE_KEYS = {"command", "expect_exit"}
 REPRODUCTION_KEYS = {"command", "expect_exit", "head", "worktree", "status", "output", "taken"}
@@ -227,6 +230,13 @@ def validate(value: reader.Value) -> reader.Block:
         raise Malformed(f"the document's use is not one of {', '.join(USES)} ({CITATION}).")
     if not SHA.fullmatch(_text(document.get("head"), "the document's head")):
         raise Malformed(f"the document's head is not a commit ({CITATION}).")
+    if document.get("use") == "test":
+        named = document.get("criterion")
+        if not isinstance(named, str) or not CRITERION.fullmatch(named):
+            raise Malformed(f"a `test` pass names no criterion it judged; one pass confirms one "
+                            f"criterion's test, which it names (§ 44, {CITATION}).")
+    elif "criterion" in document:
+        raise Malformed(f"only a `test` pass names a criterion ({CITATION}).")
     findings = document.get("findings")
     if not isinstance(findings, list):
         raise Malformed(f"the document's findings are not a list ({CITATION}).")
@@ -590,6 +600,8 @@ def self_test() -> int:
 
         print("the findings format")
         check_that("a well-formed document holds", bool(validate(good)))
+        check_that("a test pass naming the criterion it judged holds",
+                   bool(validate({**good, "use": "test", "criterion": "c2"})))
         printed = reader.as_block(FORM["fields"]).get("format")
         try:
             validate({**good, "format": printed})
@@ -627,6 +639,12 @@ def self_test() -> int:
             "a stored reproduced flag": (
                 lambda d: first(d).update({"reproduced": True}), "never fixes"),
             "a head that is no commit": (lambda d: d.update({"head": "main"}), "commit"),
+            "a test pass naming no criterion": (lambda d: d.update({"use": "test"}),
+                                                "names no criterion"),
+            "a test pass naming no criterion id": (
+                lambda d: d.update({"use": "test", "criterion": "the first"}), "names no criterion"),
+            "a diff pass naming a criterion": (lambda d: d.update({"criterion": "c1"}),
+                                               "only a `test` pass"),
         }
         def validating(edit: Callable[[reader.Block], object]) -> Callable[[], object]:
             return lambda: validate(planted(edit))

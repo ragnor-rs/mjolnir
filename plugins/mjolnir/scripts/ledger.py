@@ -22,8 +22,10 @@ Usage:
                                                    where the item's ledger is kept
     ledger.py [--skills-root S] init --item N --criterion TEXT... [--root R]
                                                    open the ledger, every criterion `stated`
-    ledger.py [--skills-root S] brief --item N --criterion ID --interface FILE --path P... [--root R]
-                                                   what the test writer is handed for one criterion
+    ledger.py [--skills-root S] brief --item N --criterion ID [--findings F]
+                                     --interface FILE --path P... [--root R]
+                                                   what the test writer is handed for one criterion,
+                                                   with what a refused test's critic reproduced
     ledger.py [--skills-root S] test --item N --criterion ID --file P... --command CMD
                                     [--base REF] [--root R]
                                                    register the criterion's test and observe its red
@@ -59,6 +61,7 @@ import io
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tarfile
@@ -726,6 +729,42 @@ def observe_red(root: str, config: str, files: list[reader.Value], command: str,
             "output": _tail(done.stdout + done.stderr), "taken": _now()}
 
 
+def command_names(root: str, command: str, files: list[reader.Value]) -> None:
+    """Refuse a command that is not bound to the test's files.
+
+    ⛔ The command has to name one of the files, and every untracked file it
+    names has to be one of them. An untracked file is where a test lives, and
+    one the command runs without registering could be edited after the red and
+    the confirmation while `record` still read the result as that same test. A
+    tracked file it names is bound by the head instead.
+    """
+    registered = {reader.as_text(reader.as_block(held).get("path")) for held in files}
+    tree = top(root)
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        words = command.split()
+    named: set[str] = set()
+    for word in words:
+        full = os.path.realpath(word if os.path.isabs(word) else os.path.join(root, word))
+        relative = os.path.relpath(full, os.path.realpath(tree))
+        if relative.split(os.sep)[0] == os.pardir or not os.path.isfile(full):
+            continue
+        tracked = subprocess.run(["git", "-C", tree, "ls-files", "--error-unmatch", "--", relative],
+                                 capture_output=True, check=False).returncode == 0
+        if relative in registered:
+            named.add(relative)
+        elif not tracked:
+            raise LedgerError(
+                f"the command runs {relative}, an untracked file the test does not register; it "
+                f"could change after the red unseen, so it is registered with `--file` or not run "
+                f"({CITATION})."
+            )
+    if not named:
+        raise LedgerError(f"the command names none of the test's files {sorted(registered)}; a "
+                          f"test's command runs the test ({CITATION}).")
+
+
 def register_test(path: str, item: str, ident: str, root: str, files: list[reader.Value],
                   command: str, red: reader.Block) -> reader.Block:
     """Register the criterion's test over the red it gave.
@@ -734,6 +773,7 @@ def register_test(path: str, item: str, ident: str, root: str, files: list[reade
     since the red, and registering drops any earlier confirmation and evidence:
     they were about another test, and a state is read only off this one.
     """
+    command_names(root, command, files)
     with _locked(path):
         ledger = load(path, item)
         entry = _criterion(ledger, ident)
@@ -782,6 +822,11 @@ def confirm(path: str, item: str, ident: str, root: str, findings: reader.Block)
     if findings.get("use") != "test":
         raise LedgerError(f"the findings are the critic's {findings.get('use')!r} use; a test is "
                           f"confirmed only by the `test` use (§ 45, {CITATION}).")
+    if findings.get("criterion") != ident:
+        raise LedgerError(
+            f"the critic's pass judged criterion {findings.get('criterion')!r}, not {ident}; one "
+            f"pass confirms the one criterion's test it names ({CITATION})."
+        )
     tally = critic.tally(findings, root)
     if not tally.get("read_at_this_head"):
         raise LedgerError(
@@ -1045,6 +1090,7 @@ def main(argv: list[str]) -> int:
             _criterion(load(path, item), ident)
             files = file_digests(root, _args(args, "file"))
             command = _arg(args, "command") or ""
+            command_names(root, command, files)
             red = observe_red(root, config, files, command, _arg(args, "base"), limit)
             _print(register_test(path, item, ident, root, files, command, red))
             return 0
@@ -1158,7 +1204,7 @@ def self_test() -> int:
     def a_pass(findings: list[reader.Value] | None = None, at: str | None = None) -> reader.Block:
         """The test critic's pass, read at the head now unless `at` names another."""
         return {"format": critic.FORMAT, "use": "test", "head": at or head(root),
-                "findings": findings or []}
+                "criterion": "c1", "findings": findings or []}
 
     def register(ident: str, files: list[str], command: str, base: str | None = None) -> None:
         held = file_digests(root, files)
@@ -1244,6 +1290,14 @@ def self_test() -> int:
         check_that("⛔ a test file the repository ignores is refused, the binding not reading it",
                    ok, said)
         os.remove(os.path.join(root, "ignored.sh"))
+        plant("helper.sh", "exit 1\n")
+        ok, said = refused(lambda: register("c1", ["check1.sh"], "sh check1.sh && sh helper.sh"),
+                           "does not register")
+        check_that("⛔ a command running an untracked file the test does not register is refused",
+                   ok, said)
+        ok, said = refused(lambda: register("c1", ["check1.sh"], "false"), "names none")
+        check_that("⛔ a command that runs none of the test's files is refused", ok, said)
+        os.remove(os.path.join(root, "helper.sh"))
         register("c1", ["check1.sh"], "sh check1.sh")
         test = test_of()
         check_that("a test red at the head is registered with its red, and the criterion stays stated",
@@ -1258,6 +1312,9 @@ def self_test() -> int:
         ok, said = refused(lambda: confirm(path, "7", "c1", root, {**a_pass(), "use": "diff"}),
                            "only by the `test` use")
         check_that("⛔ a pass of another use confirms nothing", ok, said)
+        ok, said = refused(
+            lambda: confirm(path, "7", "c1", root, {**a_pass(), "criterion": "c2"}), "not c1")
+        check_that("⛔ a pass over another criterion's test confirms nothing here", ok, said)
         ok, said = refused(lambda: confirm(path, "7", "c1", root, a_pass(at="0" * 40)),
                            "not at the head")
         check_that("⛔ a pass read at another head confirms nothing", ok, said)
@@ -1557,9 +1614,11 @@ def self_test() -> int:
                    _quiet_main([*common, "brief", *at, "--criterion", "c1", "--interface",
                                 interface, "--path", "a.txt"]) == 1)
         plant("cli.sh", "grep -q three a.txt\n")
+        plant("cli0.sh", "true\n")
         check_that("`test` over a test that passes already exits 1",
-                   _quiet_main([*common, "test", *at, "--criterion", "c1", "--file", "cli.sh",
-                                "--command", "true"]) == 1)
+                   _quiet_main([*common, "test", *at, "--criterion", "c1", "--file", "cli0.sh",
+                                "--command", "sh cli0.sh"]) == 1)
+        os.remove(os.path.join(root, "cli0.sh"))
         check_that("`test` over a test red at the head exits 0",
                    _quiet_main([*common, "test", *at, "--criterion", "c1", "--file", "cli.sh",
                                 "--command", "sh cli.sh"]) == 0)

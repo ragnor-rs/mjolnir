@@ -11299,7 +11299,7 @@ reading tool cannot. This subsection is how a ledger holds that rule.
 | brief | `ledger.py brief` composes what the writer is handed: the criterion as the ledger holds it, an interface statement the dispatching role writes, and the paths to create | a path the tree already holds, since a writer that cannot read can only create a file |
 | write | the test writer, the subagent `mjolnir:test-writer` (`plugins/mjolnir/agents/test-writer.md`), writes the test from the brief alone | its tool list, which holds `Write` and nothing that reads |
 | red | `ledger.py test` registers the test on a red it observes: at the head, where the work is not done yet, or where it is, at the commit the branch shares with its base, with the test's files laid over it | a run that exited zero or timed out, and a file outside the tree or one the repository ignores |
-| confirm | the critic in its `test` use ([§ 45](#45-the-critic-and-the-reader-that-judges-work-it-did-not-write)) reads the criterion, the brief, the test and the red's output, and `ledger.py confirm` records a pass that counted no finding | a pass of another use, one read at another head, one whose probes were not all run at the tree's state now, and one with a finding counted |
+| confirm | the critic in its `test` use ([§ 45](#45-the-critic-and-the-reader-that-judges-work-it-did-not-write)) reads the criterion, the brief, the test and the red's output, and `ledger.py confirm` records a pass that names the criterion and counted no finding | a pass of another use, one naming another criterion than the one it is recorded against, one read at another head, one whose probes were not all run at the tree's state now, and one with a finding counted |
 
 Only then does `record` run the test, and the criterion reads `failing` or `passing` by its exit
 code. ⛔ **`failing` is reached only over a confirmed test, and `passing` only over that same test
@@ -11311,6 +11311,17 @@ other than `Write`. `Edit` is refused too, because an edit reads the file first.
 writer's whole knowledge of the work, and the interface statement in it is the dispatching role's
 to write. A statement that quotes the implementation hands the implementation over, and nothing
 mechanical reads for that.
+
+⛔ **The command runs the test's files, and no untracked file besides.** `test` refuses a command
+that names none of the files it registers, and one that names an untracked file it does not: that
+file could change after the red and the confirmation, and `record` would read the result as the same
+test. A tracked file the command names is bound by the head instead.
+
+⛔ **A pass confirms the one criterion it names.** A findings document in the `test` use names the
+criterion whose test it judged, and `confirm` refuses one naming another. ⚠️ A pass names the
+criterion and the head, never the test's content, so a test registered again under the same
+criterion at the same head can be confirmed by the earlier pass replayed. That is the shape a file
+holds and not its authorship, as § 44 states above for the ledger.
 
 ⛔ **A test edited after its red is a new test.** `confirm` and `record` both refuse a test whose
 files moved since the red, and registering a test again drops its confirmation and its evidence.
@@ -11394,9 +11405,9 @@ critic names this section.
 | `qa` | the running behaviour against the criteria | the readings the dispatching role took of the running work. The critic runs nothing itself |
 | `diff` | the change against its item and against this surface | the diff at the change's head as the host reports it, which is the reviewing role's delegated read |
 
-Two uses are dispatched today: the diff use by the reviewing role's step 4b, and the test use by
-the implementing role wherever the item keeps a ledger. The other two are stated here so that a role
-dispatching one is held to the same rules.
+The diff use is dispatched today, by the reviewing role's step 4b. The test use is dispatched by
+the implementing role wherever an item keeps a ledger, and no role opens one yet. The other two are
+stated here so that a role dispatching one is held to the same rules.
 
 ### Read-only by its tool list, never by an instruction
 
