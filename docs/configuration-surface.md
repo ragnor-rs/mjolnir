@@ -85,7 +85,7 @@ and no invocation preamble for it was ever injected.
 
 What the figures are evidence for is not that the roles are wrong but that **nothing carried the
 item between them.** Each role's description was keyed on being asked; the route was stated in prose
-that named no mechanism; and the leg from implemented work to an open change belonged to no role in
+that named no mechanism; and the leg from handed-over work to an open change belonged to no role in
 the pattern above, implementing being absent from the list this section's own opening cites. A
 session that had just finished the work therefore had nothing instructing it to continue, and every
 role it skipped was skipped silently.

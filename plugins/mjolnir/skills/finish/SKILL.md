@@ -334,16 +334,17 @@ while a red stands, and to say which precondition failed.
 A red met here on a head the reviewing role has already returned green on is a **return**, and
 both the return and its bound are § The loop's, as is why §2's cap on fix cycles does not supply
 the bound. Within it, this role enters the implementing role on the same tree with the failing
-criteria. Past it, or where the item's ledger could not be read, the person is told both facts —
-the head, and that the review passed on it — and nothing is handed over again.
+criteria. Past it, or where the item carries no criteria ledger or it could not be read, the
+person is told both facts — the head, and that the review passed on it — and nothing is handed
+over again.
 
 The first pass ends here, and this role enters the reviewing role itself — the leg and what it is
 entered on are
 [`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s.
-Not only on a red: the hand-over is on the change being *open and unreviewed*. Where the project
-maps no reviewing role, that section's absent-leg rule applies and this pass continues into step 7
-instead — read from `carriers`, never from this role finding no review on the change, since a review
-nobody has done yet and a role nobody installed are the same silence.
+Not only on a red: the hand-over is on the change being *open and unreviewed at its head*. Where
+the project maps no reviewing role, that section's absent-leg rule applies and this pass continues
+into step 7 instead — read from `carriers`, never from this role finding no review on the change,
+since a review nobody has done yet and a role nobody installed are the same silence.
 
 The first pass replies before it hands over, and step 11 is the second pass's. Three steps above owe
 the person a fact that nothing else will print, and the next role reads the change rather than this

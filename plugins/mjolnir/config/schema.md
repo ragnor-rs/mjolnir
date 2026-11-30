@@ -342,7 +342,7 @@ check the skipped role owns, as measured on this repository
 | the first finishing pass | the session holding the item | the work **handed over**, below |
 | the reviewing role | the first finishing pass | a change open with no review recorded at its head |
 | the work itself, again | the leg that read a criterion failing | a **return**, within the bound below |
-| the second finishing pass | the reviewing role | the review recorded |
+| the second finishing pass | the reviewing role | the review recorded at the change's head |
 
 The table runs from a started item to a merged change and claims nothing outside that. Filing and
 gating are entered by a person, and so is whatever a project puts after a merge. Closing out a
@@ -359,25 +359,26 @@ a project stating no class sends every change through all of them.
 A role carried by a hook is entered by its event and not by the leg before it (§7's invocation
 rule). The leg before it hands over by producing the record the hook reads.
 
-**A failed reading returns the work to the implementing leg, and the returns are bounded per
-goal.** A **return** is the work sent back to the implementing leg, on the same item and in the same
-tree, with the criteria read failing as where it starts. Two readings make one. The first is a
-criterion read failing at the change's head by a critic that reports and fixes nothing; the
-reviewing role's own findings are not this reading, since that role fixes what it finds inside its
-own pass under §2's cap. The second is a red met by a finishing pass on a head the reviewing leg
-has already returned green on. **The bound counts returns, three per goal** — the goal being the
-item's stated acceptance condition, so an item stating none has no goal and no return is made for
-it — and the reading that would be the fourth is a **stop for the person**, naming the head, the
-criteria still failing and the returns already spent. Three is §2's own cap carried across rather
-than a measured figure. **The count is kept in the item's criteria ledger**, a record of the item's
-own kept outside every tree and every session — not [§ 22](#22-what-enters-the-window-bounded-where-the-call-is-made)'s read
-ledger, which is per session — and never in a session or per head: a count kept in a session starts
-again in the next one, and a count kept per head starts again at every push, so either way a route
-hands itself a fresh cap every time and is unbounded while every individual pass stays within its
-own. ⛔ **A count that could not be read is never zero**: where the item carries no criteria ledger
-or it could not be read, no return is made, and a red met by a finishing pass on a head the
-reviewing leg returned green on is a stop for the person naming both. This bound is separate from
-§2's, which counts the fix cycles *inside* one reviewing pass and is unchanged by it.
+**A failed reading returns the work to the implementing leg, and the returns are bounded per goal.**
+A **return** is the work sent back to the implementing leg, on the same item and in the same tree,
+with the criteria read failing as where it starts. Two readings make one. The first is a criterion
+read failing at the change's head by a critic outside the reviewing pass, one that reports and fixes
+nothing; a finding read inside the reviewing pass, a delegated reader's included, is not this
+reading, since that pass fixes what it finds under §2's cap. The second is a red met by a finishing
+pass on a head the reviewing leg has already returned green on. **The bound counts returns, three
+per goal** — the goal being the item's stated acceptance condition, so an item stating none has no
+goal and no return is made for it — and the reading that would be the fourth is a **stop for the
+person**, naming the head, the criteria still failing and the returns already spent. Three is §2's
+own cap carried across rather than a measured figure. **The count is kept in the item's criteria
+ledger**, a record of the item's own kept outside every tree and every session — not [§
+22](#22-what-enters-the-window-bounded-where-the-call-is-made)'s read ledger, which is per session —
+and never in a session or per head: a count kept in a session starts again in the next one, and a
+count kept per head starts again at every push, so either way a route hands itself a fresh cap every
+time and is unbounded while every individual pass stays within its own. ⛔ **A count that could not
+be read is never zero**: where the item carries no criteria ledger or it could not be read, no
+return is made, and a red met by a finishing pass on a head the reviewing leg returned green on is a
+stop for the person naming both. This bound is separate from §2's, which counts the fix cycles
+*inside* one reviewing pass and is unchanged by it.
 
 **What follows a return is the route from the hand-over again**: the implementing leg hands over on
 the whole condition, the first finishing pass pushes to the same change, and the reviewing role is
@@ -3637,9 +3638,9 @@ refused wherever it is reachable; this guard cannot check it and does not claim 
 ⛔ **`waive_review` is a key this surface will never declare, and a configuration stating it is
 refused with the key named.** It is the switch an adopting project reaches for first, and the one
 that cannot exist: § The loop admits no merge that rests on no record — the ask is the default, and
-[the one setting it admits in the ask's place](#the-merge-ask-is-the-default) writes a record of its
-own — so a project that could turn the guard off would have a loop that merges on nothing at all.
-What a project does decide is which checks a person answers at all —
+[the one setting it admits in the ask's place](#the-merge-ask-is-the-default) admits nothing without
+a record § 7 states — so a project that could turn the guard off would have a loop that merges on
+nothing at all. What a project does decide is which checks a person answers at all —
 [§ 13](#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list — a
 different question from whether the ask that reaches a person is made.
 
