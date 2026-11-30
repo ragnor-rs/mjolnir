@@ -1884,8 +1884,8 @@ ANSWERED_BY: dict[str, Answer] = {
     "orchestration.research": ask(
         "Should an item's research — the duplicate search, the specification, the "
         "built check, the code reading — be handed to read-only workers, for large "
-        "items or for every item? Unstated, it runs in the role's own window. "
-        + UNREAD_NOTE,
+        "items or for every item? Unstated, it runs in the role's own window. A web "
+        "reader runs only when you ask for one on an invocation (§ 47).",
     ),
     "orchestration.item": ask(
         "Should one carrier run an item's legs end to end, through subagents or a "

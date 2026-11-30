@@ -15796,7 +15796,6 @@ MARKED_UNREAD = [
     "critics",
     "goal.source",
     "goal.on_spent",
-    "orchestration.research",
     "orchestration.item",
     "orchestration.milestone",
     "merge.mode",

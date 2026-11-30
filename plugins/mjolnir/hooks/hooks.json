@@ -31,6 +31,13 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py", "guard"],
             "timeout": 30,
             "statusMessage": "Reading the record this act is refused without"
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/research.py", "guard"],
+            "timeout": 10,
+            "statusMessage": "Holding a research worker to commands that write nothing"
           }
         ]
       },

@@ -1,0 +1,43 @@
+name: Research carrier
+
+# The carrier that holds an item's research workers to writing nothing. What a gate can hold about
+# it is every arm that needs no live session: a command that chains, redirects, substitutes or
+# expands is refused, a git subcommand or a plugin script that writes is refused, a worker's call
+# the guard cannot read is denied while anybody else's is answered with nothing, each shipped
+# worker definition's tool list holds, a definition holding a shell is refused where no hook routes
+# the shell to the guard, the setting decides who runs and how many, and the research documents
+# are kept in order and refused over a tree that changed while the workers ran.
+#
+# ⚠️ The repository is one the suite builds. What stays unheld is stated rather than assumed away:
+# that the harness fires the plugin's hook on a worker's shell call and names the worker's agent
+# type in the payload is a live reading, taken once and recorded in docs/configuration-surface.md,
+# and no run here repeats it.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the suite builds its own repository and reads the agent definitions
+# and the hooks file in the checkout.
+permissions: {}
+
+jobs:
+  research-carrier:
+    name: Research carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each refused command, tool list and document, and assert the refusal
+        run: python3 plugins/mjolnir/scripts/research.py --self-test
