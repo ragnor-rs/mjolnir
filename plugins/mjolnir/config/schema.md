@@ -361,15 +361,25 @@ rule). The leg before it hands over by producing the record the hook reads.
 
 **A failed reading returns the work to the implementing leg, and the returns are bounded per goal.**
 A **return** is the work sent back to the implementing leg, on the same item and in the same tree,
-with the criteria read failing as where it starts. Two readings make one. The first is a criterion
+with the criteria read failing as where it starts. Three readings make one. The first is a criterion
 read failing at the change's head by a critic outside the reviewing pass, one that reports and fixes
 nothing; a finding read inside the reviewing pass, a delegated reader's included, is not this
 reading, since that pass fixes what it finds under §2's cap. The second is a red met by a finishing
-pass on a head the reviewing leg has already returned green on. **The bound counts returns, the
+pass on a head the reviewing leg has already returned green on. The third is the goal arm of the
+`Stop` hook: a session stopping in an item's tree while the item's criteria ledger holds a criterion
+`stated`, `failing` or `stale`, or while § 46's metric is short, is handed back with what is open
+and its latest evidence as where the next iteration starts — read from the ledger and the metric and
+never from the reply, so a reply calling the work finished is handed back all the same. Where the
+goal cannot be read, the hook reports that and hands nothing back. ⛔ **While a goal is open, a
+question for the person is asked through the harness's own question tool**, which waits for the
+answer without ending the turn, so no stop is taken and no return is spent; a question written into
+a reply instead ends the turn, and is handed back and counted like any other stop. **The bound
+counts returns, the
 project's `goal.budget` per goal and § 46's default where it states none**
 ([§ 45](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)) — the goal being
-the item's stated acceptance condition, so an item stating none has no goal and no return is made
-for it — and the reading that would spend one more than the budget is a **stop for the person**,
+the item's stated acceptance condition, with § 46's metric beside it where the project states
+one, so an item stating no condition and no metric has no goal and no return is made for it —
+and the reading that would spend one more than the budget is a **stop for the person**,
 naming the head, the criteria still failing and the returns already spent. That default is §2's
 own cap carried across rather than a measured figure. **The count is kept in the item's
 criteria ledger** ([§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s iteration
@@ -11421,8 +11431,8 @@ contract:
   grouping: <a grouping § 4.8 carries>    # required_when: contract.scope = grouping
 critics: 1                                # default; unread
 goal:
-  source: condition | metric              # default: condition; unread
-  metric: <the command printing the figure> # required_when: goal.source = metric
+  source: condition | metric              # default: condition
+  metric: <a command exiting zero once the goal is met> # required_when: goal.source = metric
   budget: 3                               # default
   on_spent: stop | ask                    # default: stop; unread
 orchestration:
@@ -11453,7 +11463,7 @@ project stating a marked value is not configured for anything by stating it.
 |---|---|---|
 | `contract.scope` | `none`: the item's own acceptance condition ([§ 4.4](#44-template)) is the only statement of what done means, and no criteria are written before the work for anything wider | `item` writes the item's criteria before the work begins; `grouping` writes them for a set of items, the one `contract.grouping` names, out of the groupings [§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into) carries |
 | `critics` | `1`: one critic runs at each point a role dispatches one, which for the diff use is the reviewing role's one delegated read, by [§ 45](#how-many-critics-run) | a larger whole number, the critics run at each such point |
-| `goal.source` | `condition`: the goal a return is counted against is the item's stated acceptance condition, as [§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) states | `metric` is a figure the command in `goal.metric` prints |
+| `goal.source` | **read**: `condition`, the goal a return is counted against is the item's stated acceptance condition, as [§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) states | `metric` adds a figure to it: the command in `goal.metric`, run at the tree's top, prints the figure and exits zero once it meets its target and non-zero while it is short of it. The target is the command's own, and no key states it |
 | `goal.budget` | **read**: the returns a goal may spend, the bound [§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) counts in [§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s iteration count, the fence's default where the project states none | a whole number of one or more |
 | `goal.on_spent` | `stop`: the reading that would spend one return past the budget is a stop for the person, naming the head, the criteria still failing and the returns spent | `ask` puts the same facts to the person as one question with its options |
 | `orchestration.research` | `none`: an item's research — the duplicate search, the specification, the built check and the code reading — runs in the window of the role that needs it. **Read, and unmarked**: the implementing role acts on every value, by [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) | `auto` hands it to read-only workers where the item is large enough to repay their cost; `always` does so for every item |
@@ -11461,19 +11471,23 @@ project stating a marked value is not configured for anything by stating it.
 | `orchestration.milestone` | `none`: items are started one at a time, from the ordering ([§ 12](#12-ordering)) | `workflow` names the mechanism a carrier would run a set of items through |
 | `merge.mode` | `ask`: every merge is put to the person, by [§ The loop → The merge ask is the default](#the-merge-ask-is-the-default) | `auto_when_proven` is the setting that subsection admits, and it admits a merge only under a record [§ 7](#what-a-hook-refuses-and-the-record-it-reads) states |
 
-**`goal.budget` and `orchestration.research` are the keys here a role reads**, and neither carries
-a mark. [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) states what the implementing role does at each value of the
-second. A stated budget is the
-bound [§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) counts returns against,
-and the count it is held to is the ledger's, so a new window does not reset it. A budget of zero is
-refused, since it would not bound the returns but forbid them, and so is one written blank.
+**The keys here a role reads carry no mark: `goal.source`, `goal.metric`, `goal.budget` and
+`orchestration.research`.** What reads the three `goal` keys is the goal arm of the `Stop` hook
+([§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask)'s third reading that makes a
+return), and § The loop's returns are counted against the budget wherever they are made.
+[§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) states what the
+implementing role does at each value of `orchestration.research`. A stated budget is the bound, and
+the count it is held to is the ledger's, so a new window does not reset it. A budget of zero is
+refused, since it would not bound the returns but forbid them, and so is one written blank. A metric
+that is a figure with no target is not a goal, so the command carries the target itself: whether the
+figure meets it is its exit status, and the figure is what it prints.
 
 `goal.metric` and `contract.grouping` carry no mark because they have no default to resolve to.
-Each is read only under an arm of a marked key — `goal.source: metric`, `contract.scope: grouping` —
-so while that key is marked, neither is read, and a value stated for either does nothing. The
-reader holds each to being written where its arm is stated, and holds `contract.grouping` to
-nothing more: whether it names a grouping [§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into)
-carries is unchecked.
+Each is read only under its arm — `goal.source: metric`, `contract.scope: grouping` — and
+`contract.scope` is still marked, so `contract.grouping` is not read and a value stated for it does
+nothing. The reader holds each to being written where its arm is stated, and holds
+`contract.grouping` to nothing more: whether it names a grouping
+[§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into) carries is unchecked.
 
 These keys belong to no facet of [§ 4](#4-work-item-facets) and to no leg of [§ The loop](#the-loop):
 no `carriers` entry answers for them. Which role reads each one is that role's own file, and while a
