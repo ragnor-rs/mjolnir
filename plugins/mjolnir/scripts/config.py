@@ -15794,7 +15794,6 @@ MARKED_PRIVATE_BLOCKS = ["day_log", "carriers.day_log", "language.artifacts.day_
 MARKED_UNREAD = [
     "contract.scope",
     "critics",
-    "goal.source",
     "goal.on_spent",
     "orchestration.research",
     "orchestration.item",

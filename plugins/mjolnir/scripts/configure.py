@@ -1864,12 +1864,12 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "goal.source": ask(
         "What is the goal a failed reading is counted against: the item's acceptance "
-        "condition, or a figure a command prints? Unstated, the condition. "
-        + UNREAD_NOTE,
+        "condition alone, or a figure a command prints beside it? Unstated, the "
+        "condition (§ 46).",
     ),
     "goal.metric": ask(
-        "Which command prints that figure? ⛔ Asked only where the goal is a metric "
-        "(§ 46).",
+        "Which command prints that figure, exiting zero once it meets its target and "
+        "non-zero while it is short? ⛔ Asked only where the goal is a metric (§ 46).",
     ),
     "goal.budget": ask(
         "How many times may a failed reading send the work back to be implemented "

@@ -4175,8 +4175,34 @@ is
 
 ### What this does not establish
 
-No role reads `contract`, `critics`, `goal.source`, `goal.metric`, `goal.on_spent` or
-`orchestration`, and `merge.mode`'s `auto_when_proven` admits nothing until § 7 states the record
-such a merge carries. `contract.grouping` is held only to being written where the scope is a
-grouping. Whether it names a grouping the project carries is unchecked, because the scope it serves
-resolves to `none`.
+No role reads `contract`, `critics`, `goal.on_spent` or `orchestration`, and `merge.mode`'s
+`auto_when_proven` admits nothing until § 7 states the record such a merge carries.
+`contract.grouping` is held only to being written where the scope is a grouping. Whether it names a
+grouping the project carries is unchecked, because the scope it serves resolves to `none`.
+
+## The goal arm: a metric's target is its exit status, and every hand-back is a return
+
+The `Stop` hook's goal arm reads `goal.source`, `goal.metric` and `goal.budget`, so the first two
+lost their `# unread` mark in the change that taught the hook to read them. The rule is
+[`schema.md § The loop`](../plugins/mjolnir/config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s
+third reading that makes a return, with the keys in
+[`§ 46`](../plugins/mjolnir/config/schema.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps).
+Two questions the declared keys left open were put to the person on 2026-12-01.
+
+- **A metric is short while its command exits non-zero.** § 46 declared a command printing a
+  figure and no target, and a figure with no target cannot be short of anything. A `goal.target`
+  key was weighed: one more key for setup and every example, plus a rule for parsing whatever a
+  command prints. The exit status puts the target in the command, the one place that already
+  knows what the figure means. The figure is relayed as printed, and a command the shell cannot
+  run (exit 126 or 127) reads as unread rather than short.
+- **Every goal-arm hand-back spends one return.** A read-only arm was weighed. Nothing else spends
+  the count while no role opens a ledger, so a read-only arm would hand the turn back once a turn
+  for as long as a criterion stayed open, and the budget would never stop it. Ruling 75 already
+  made the budget the loop's one bound, so the hook's hand-backs join § The loop's returns in the
+  ledger's count rather than a second count of their own.
+
+### What this does not establish
+
+The arm has run on planted ledgers and metrics only, in its own suite. No role opens a ledger yet,
+so in a live session it answers with nothing. The record of what it holds and what it does not is
+[`docs/single-source-of-truth.md`](single-source-of-truth.md#the-goal-arm-read-from-the-ledger-never-from-the-reply).
