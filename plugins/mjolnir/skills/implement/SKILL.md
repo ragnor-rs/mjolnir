@@ -113,9 +113,9 @@ weighed; on this leg the item's text is what the work is derived from.
 | neither | a stop: there is nothing to drive the work to, and the remedy is a person's wording rather than this role's reading |
 
 **Then whether the research is handed to read-only workers, where the project says so.**
-[`§ 46`](../../config/schema.md#46-an-items-research-and-the-read-only-workers-it-may-be-handed-to)
-states when workers run, what holds them to writing nothing and the three documents they leave. A
-pass resumed on an item reads what an earlier pass kept first:
+[`§ 47`](../../config/schema.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to)
+states when workers run, what holds them to writing nothing and the three documents they leave.
+The documents already kept for the item are read first:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" read --item <the item> --root <work-root>

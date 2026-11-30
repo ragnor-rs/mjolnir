@@ -284,6 +284,13 @@ GIT_REMOTE, GIT_TREE, HOST_CLIENT, TRACKER_VOCABULARY = (
 #     vocabulary.** The menu is read off the surface's own alternation, so a
 #     value added there reaches the question without this table changing.
 
+# What every § 46 question says of a key marked `# unread`.
+UNREAD_NOTE = (
+    "⚠️ No role acts on any value but the default: another value is "
+    "accepted, resolves to the default, and is reported as doing nothing (§ 46)."
+)
+
+
 ANSWERED_BY: dict[str, Answer] = {
     # --- § 1. Roots --------------------------------------------------------
     "roots.code.*.path": detect(
@@ -1837,6 +1844,64 @@ ANSWERED_BY: dict[str, Answer] = {
         "Should the implementing leg show you how it read the item and what it plans to "
         "change, and wait for your go, before it writes its first edit? Unstated, it asks "
         "nothing and starts writing once the item is claimed (§ 43).",
+    ),
+
+    # --- § 46. The settings a verified loop reads --------------------------
+    "contract.scope": ask(
+        "Should criteria be written before the work begins — for each item, or for "
+        "a whole sprint, milestone or version? Unstated, none are: the item's own "
+        "acceptance condition is the only statement of what done means. "
+        + UNREAD_NOTE,
+    ),
+    "contract.grouping": ask(
+        "Which of this project's groupings are those criteria written for? ⛔ Asked "
+        "only where the scope is a grouping (§ 46, § 4.8).",
+    ),
+    "critics": ask(
+        "How many critics should run at each point a role dispatches one — the "
+        "reviewing role's delegated read of the diff among them? Unstated, one (§ 45). "
+        + UNREAD_NOTE,
+    ),
+    "goal.source": ask(
+        "What is the goal a failed reading is counted against: the item's acceptance "
+        "condition, or a figure a command prints? Unstated, the condition. "
+        + UNREAD_NOTE,
+    ),
+    "goal.metric": ask(
+        "Which command prints that figure? ⛔ Asked only where the goal is a metric "
+        "(§ 46).",
+    ),
+    "goal.budget": ask(
+        "How many times may a failed reading send the work back to be implemented "
+        "again before it stops for you? Unstated, three. The count survives a new "
+        "session, so it bounds the item and not one window (§ 46, § The loop).",
+    ),
+    "goal.on_spent": ask(
+        "When that budget is spent, should the route stop and report, or ask you "
+        "what to do with the options named? Unstated, it stops. "
+        + UNREAD_NOTE,
+    ),
+    "orchestration.research": ask(
+        "Should an item's research — the duplicate search, the specification, the "
+        "built check, the code reading — be handed to read-only workers, for large "
+        "items or for every item? Unstated, it runs in the role's own window. A web "
+        "reader runs only when you ask for one on an invocation (§ 47).",
+    ),
+    "orchestration.item": ask(
+        "Should one carrier run an item's legs end to end, through subagents or a "
+        "workflow? Unstated, each leg enters the next in the session holding the "
+        "item. "
+        + UNREAD_NOTE,
+    ),
+    "orchestration.milestone": ask(
+        "Should a set of items be run together through a workflow? Unstated, items "
+        "are started one at a time from the ordering. "
+        + UNREAD_NOTE,
+    ),
+    "merge.mode": ask(
+        "Should a change whose criteria the gate and the critics have read passing be "
+        "merged without asking you? Unstated, every merge is asked. "
+        + UNREAD_NOTE,
     ),
 
     # --- § 5. An item filed with its questions open ------------------------
@@ -3721,7 +3786,11 @@ def write(skills_root: str, answers: Block, *, dry_run: bool = False) -> Written
         ):
             continue
         try:
-            got = loaded.get(key)
+            # ⚠️ A key § 46 marks `# unread` resolves to its default whatever the
+            # file states, so what the file carries is read off the reader's
+            # record of the stated value: the file is what this step wrote, and
+            # the resolution is the reader's act on top of it.
+            got = loaded.unread[key] if key in loaded.unread else loaded.get(key)
         except (ConfigError, OSError) as refused:
             unread.append(f"`{key}` ({refused})")
             continue

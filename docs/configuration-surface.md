@@ -109,7 +109,7 @@ carried it.
 
 | the statement | the reason it gives | what was measured | what keeps the reason |
 |---|---|---|---|
-| a red reaches the reviewing leg once per head | a route free to enter a fresh pass per red hands itself a fresh cap every time | read off the surface: the property is *no fresh cap*, and a count per head starts again at every push, so the same argument rules out a count per head as soon as a fix is pushed. Externally, an evaluator loop that returns work to its generator took 5 to 15 rounds to converge ([Anthropic, *Harness design for long-running apps*](https://www.anthropic.com/engineering/harness-design-long-running-apps)), so one round per head forbids the loop outright | a budget of returns per goal, kept in the item's criteria ledger outside every session and head; an unread count never reads as zero, so with no ledger the stop stands. The budget of three is § 2's cap carried across, not a figure measured here, and it stops below the cited range on purpose: past three, the person is asked rather than the loop continued |
+| a red reaches the reviewing leg once per head | a route free to enter a fresh pass per red hands itself a fresh cap every time | read off the surface: the property is *no fresh cap*, and a count per head starts again at every push, so the same argument rules out a count per head as soon as a fix is pushed. Externally, an evaluator loop that returns work to its generator took 5 to 15 rounds to converge ([Anthropic, *Harness design for long-running apps*](https://www.anthropic.com/engineering/harness-design-long-running-apps)), so one round per head forbids the loop outright | a budget of returns per goal, kept in the item's criteria ledger outside every session and head; an unread count never reads as zero, so with no ledger the stop stands. The default budget of three is § 2's cap carried across, not a figure measured here, and it stops below the cited range on purpose: past the budget, the loop stops for the person rather than continuing, and a project may state another budget through `goal.budget` |
 | *implemented* is the session's own answer about its work | what the self-answer licenses is a change being opened and nothing being merged | read off the surface: the admission rests on that licence alone, and both a loop that ends on the reading and a merge that acts on it remove it. Externally, agents grading their own work skew positive (same source) | the session's reading is kept as *handed over*, licensing only the opening of a change; *implemented* is the criteria passing at the head, read by the gate and by critics that did not write the work, and it ends the returns and gates a merge nobody was asked about. An asked merge is not held to it |
 | the ask is not configuration | a project able to turn the ask off has a loop that merges unasked | the person ruled on 2026-11-30 that a merge setting exists and that the ask is its default. | the ask is the default and all a project stating nothing gets; a stated setting admits only an implemented change, under a record the guard reads |
 
@@ -4142,6 +4142,45 @@ a critic which proposes a fix and then grades it is grading itself. The rule is
   only, that nothing carries a fix, and that a counted finding stands on an exit status taken at
   the state being judged.
 
+## The settings a verified loop reads, declared before the roles that read them
+
+The verified-loop plan reads five settings: what criteria are written against, how many critics
+read them, what the goal is and what it may spend, how far the legs run on their own, and whether a
+proven change merges unasked. The roles that act on most of them do not exist yet. The keys are
+declared first anyway, because every later item reads one of them, setup has to reach each, and a
+key a configuration states that the surface does not declare is reported rather than read. The rule
+is
+[`schema.md § 46`](../plugins/mjolnir/config/schema.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps).
+
+- **Every default is today's behaviour**, by the person's ruling that old behaviour is the default
+  for every new setting. The reader's suite holds it directly: a configuration stating none of the
+  keys resolves to the same facts and the same report as one stating each at its default.
+- **A value no role acts on resolves to the default and is reported**, through the `# unread`
+  mark, by the person's ruling of 2026-12-01. Two other shapes were weighed. Declaring only each
+  default would have left setup asking questions with one answer and the plan's values undeclared.
+  Accepting every value silently would have let a project state `merge.mode: auto_when_proven` and
+  see nothing say that it did nothing, which
+  [`§ 11`](../plugins/mjolnir/config/schema.md#a-report-names-what-it-could-not-establish) forbids.
+  The mark sits on the key, so the role that starts reading a key removes it in the same change,
+  and no list in the reader can go on calling a key unread after its reader has landed.
+- **`goal.budget` is § The loop's bound on returns**, by the same ruling, not a second counter for
+  the Stop hook. Two figures that both default to three would be the same fact stated twice. So the
+  budget carries no mark: a stated budget is read, and the count it is held to is
+  [`§ 44`](../plugins/mjolnir/config/schema.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s
+  iteration count, which a new window does not reset. Zero is refused, since it would forbid the
+  returns rather than bound them.
+- **The empty arm is spelled `none`, never `off`.** The configuration is YAML, and a YAML 1.1
+  reader takes a bare `off` as the boolean false, which would then be refused as a value outside the
+  alternation it was written from.
+
+### What this does not establish
+
+No role reads `contract`, `critics`, `goal.source`, `goal.metric`, `goal.on_spent` or
+`orchestration`, and `merge.mode`'s `auto_when_proven` admits nothing until § 7 states the record
+such a merge carries. `contract.grouping` is held only to being written where the scope is a
+grouping. Whether it names a grouping the project carries is unchecked, because the scope it serves
+resolves to `none`.
+
 ## An item's research, handed to workers that cannot write
 
 Before this, an item's research ran in one window: the duplicate search, the specification copy,
@@ -4153,15 +4192,16 @@ using sub-agents and structured notes for long tasks. And Anthropic's account of
 research system records the costs: vague briefs made subagents misread and duplicate each other,
 early versions spawned fifty subagents for simple questions, and multi-agent runs cost about
 fifteen times the tokens of a single chat. The rule is
-[`schema.md § 46`](../plugins/mjolnir/config/schema.md#46-an-items-research-and-the-read-only-workers-it-may-be-handed-to).
+[`schema.md § 47`](../plugins/mjolnir/config/schema.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to).
 
 - **Off by default, and sized by the estimate under `auto`**, at
-  [`schema.md § 46 → When workers run`](../plugins/mjolnir/config/schema.md#when-workers-run-and-how-many).
+  [`schema.md § 47 → When workers run`](../plugins/mjolnir/config/schema.md#when-workers-run-and-how-many).
   The token cost is why the default is the old behaviour and why `auto` runs workers only in the
   upper half of a project's estimate ladder. The fifty-subagent failure is why the carrier caps the
   code readers at three and runs one reader per other slice, rather than leaving the lead to size
-  its own fan-out. The section names the key without declaring it, as § 45 does for `critics`, so a
-  configuration stating it is reported rather than silently obeyed.
+  its own fan-out. The key is declared in § 46's fence with `none` as its default, and it is the
+  first of that fence's `# unread` keys to lose the mark: the implementing role acts on every value
+  of it, so a stated `auto` is obeyed rather than resolved to `none`.
 - **The web reader is the person's opt-in, per invocation.** A search query is published, so a
   standing project setting would publish an item's text on every run that nobody chose.
 - **Measured on 2026-12-01, what a worker's shell holds.** A headless session loaded the plugin from
@@ -4172,10 +4212,10 @@ fifteen times the tokens of a single chat. The rule is
   `mjolnir:load` through the `Skill` tool, and the skill's text arrived with every script path
   already absolute. Each recorded payload carried `agent_type: mjolnir:researcher` and an
   `agent_id`. So the plan carries the scripts directory and the skills root as absolute paths, at
-  [`schema.md § 46 → What a brief carries`](../plugins/mjolnir/config/schema.md#what-a-brief-carries), and the guard keys on the
+  [`schema.md § 47 → What a brief carries`](../plugins/mjolnir/config/schema.md#what-a-brief-carries), and the guard keys on the
   agent type.
 - **Measured the same day, what holds a worker's shell**, at
-  [`schema.md § 46 → A worker writes nothing`](../plugins/mjolnir/config/schema.md#a-worker-writes-nothing-and-what-holds-it-to-that).
+  [`schema.md § 47 → A worker writes nothing`](../plugins/mjolnir/config/schema.md#a-worker-writes-nothing-and-what-holds-it-to-that).
   The shipped worker, asked to run one read
   and three writes into the item's tree (a file, a branch, a work tree), ran the read and declined
   the three writes on its definition's instruction, so the hook was never reached. A probe copy of
@@ -4185,18 +4225,18 @@ fifteen times the tokens of a single chat. The rule is
   rewrote one measurement command on its own, adding `; echo exit=$?`, which is the drift that
   makes the guard refuse a chained command whatever it chains.
 - **The plan is kept before any worker runs, and the research is bound to the tree**, at
-  [`schema.md § 46 → The plan, then the research, then the implementation plan`](../plugins/mjolnir/config/schema.md#the-plan-then-the-research-then-the-implementation-plan).
+  [`schema.md § 47 → The plan, then the research, then the implementation plan`](../plugins/mjolnir/config/schema.md#the-plan-then-the-research-then-the-implementation-plan).
   The lead writing its plan first is the research system's own practice: a context that is lost
   shows what was asked of whom. The research is refused where the tree moved since the plan,
   because nothing but a worker was meant to be running, and no worker writes.
 - **The fresh context is the documents, not a new process**, at
-  [`schema.md § 46 → The implementing leg starts from the documents`](../plugins/mjolnir/config/schema.md#the-implementing-leg-starts-from-the-documents).
+  [`schema.md § 47 → The implementing leg starts from the documents`](../plugins/mjolnir/config/schema.md#the-implementing-leg-starts-from-the-documents).
   The implementing role reads the
   research and the implementation plan, never the workers' transcripts. Running the implementing
-  leg itself in a separate process is a carrier choice for the whole item, and § 46 leaves it to
+  leg itself in a separate process is a carrier choice for the whole item, and § 47 leaves it to
   the section that states one.
 - **The carrier holds the shape, the order and the binding, and never the findings**, at
-  [`schema.md § 46 → What the research carrier holds`](../plugins/mjolnir/config/schema.md#what-the-research-carrier-holds-and-what-it-never-decides).
+  [`schema.md § 47 → What the research carrier holds`](../plugins/mjolnir/config/schema.md#what-the-research-carrier-holds-and-what-it-never-decides).
   Whether a worker found the right thing is a reading. What a script can hold is that the worker's
   shell ran nothing that writes, that the plan was kept first, and that the research describes the
   tree the implementation starts from.

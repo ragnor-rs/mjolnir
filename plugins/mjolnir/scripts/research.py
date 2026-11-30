@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Hand an item's research to read-only workers, and hold them to writing nothing.
 
-The rule is `plugins/mjolnir/config/schema.md § 46`, which states it and the
+The rule is `plugins/mjolnir/config/schema.md § 47`, which states it and the
 argument behind it. Neither is restated here.
 
 ⛔ **This module never does the research and never judges it.** It holds the
-parts of § 46 a carrier can hold: whether a project's setting runs workers for
+parts of § 47 a carrier can hold: whether a project's setting runs workers for
 this item and how many, that a worker's shell runs only the read-only commands
 listed here, that each shipped worker definition names only the tools listed
 here, that the plan is written before the research and the research before the
@@ -66,7 +66,7 @@ if TYPE_CHECKING:
 # arm is a hook, and the rest of this file is the carrier the implementing role calls.
 CARRIER_CLASS = "guard"
 
-CITATION = "§ 46"
+CITATION = "§ 47"
 FORMAT = 1
 AGENTS = os.path.join(HERE, "..", "agents")
 HOOKS = os.path.join(HERE, "..", "hooks", "hooks.json")
@@ -360,7 +360,7 @@ def _guarded(hooks_file: str) -> bool:
 
 
 class ResearchError(Exception):
-    """A request § 46 refuses, named so the role can fix it."""
+    """A request § 47 refuses, named so the role can fix it."""
 
 
 class Unreadable(Exception):
@@ -604,7 +604,7 @@ def _plan_at(directory: str, item: str) -> dict[str, object]:
 
 
 def write(directory: str, root: str, item: str, kind: str, text: str) -> dict[str, object]:
-    """Keep one document, in the order § 46 states, and refuse what the order forbids."""
+    """Keep one document, in the order § 47 states, and refuse what the order forbids."""
     if kind not in KINDS:
         raise ResearchError(f"`{kind}` is none of {', '.join(KINDS)} ({CITATION}).")
     if not text.strip():

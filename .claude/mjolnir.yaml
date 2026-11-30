@@ -113,7 +113,7 @@ host:
     - workflow: "Critic carrier"
       mirrors: "python3 plugins/mjolnir/scripts/critic.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
-    # § 46's carrier. What this run holds is the read-only command list a research worker's shell
+    # § 47's carrier. What this run holds is the read-only command list a research worker's shell
     # is held to, each shipped worker definition's tool list, and the order the research
     # documents are kept in.
     - workflow: "Research carrier"
@@ -1068,7 +1068,7 @@ documents:
     # surface alone, like every role carrier, because what admits it and every rule it follows
     # are stated there — and it is derived from the surface for the same reason.
     # ⚠️ The subagent definitions, and no role carrier: the surface names each as what § 45's critic
-    # and § 46's research workers are dispatched as, and each names the surface's section in prose
+    # and § 47's research workers are dispatched as, and each names the surface's section in prose
     # rather than by a link.
     - document: "plugins/mjolnir/agents/critic.md"
       may_name: []
@@ -1205,4 +1205,22 @@ verify:
 open_questions:
   # § 5 at its default. Requests here come from the person running the session, who answers a
   # question in the same sitting, so nothing waits days for an answer.
+  mode: ask
+
+# § 46 at its defaults, written out so a reader sees each was considered: no criteria are written
+# before the work, one critic reads it at each point a role dispatches one, the goal is the item's condition and
+# may spend three returns, every leg enters the next in the session holding the item, and every
+# merge is asked.
+contract:
+  scope: none
+critics: 1
+goal:
+  source: condition
+  budget: 3
+  on_spent: stop
+orchestration:
+  research: none
+  item: none
+  milestone: none
+merge:
   mode: ask
