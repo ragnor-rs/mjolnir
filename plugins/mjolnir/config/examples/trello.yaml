@@ -747,3 +747,21 @@ verify:
   # The widths a handover may name, by value. ⛔ Never a device-class name — a name reads like one
   # and is not one, and this project's own layout switches at these two numbers.
   breakpoints: [640, 1024]
+
+# § 46 at its defaults, written out so a reader sees each was considered: no criteria are written
+# before the work, one critic reads it at each point a role dispatches one, the goal is the item's condition and
+# may spend three returns, every leg enters the next in the session holding the item, and every
+# merge is asked.
+contract:
+  scope: none
+critics: 1
+goal:
+  source: condition
+  budget: 3
+  on_spent: stop
+orchestration:
+  research: none
+  item: none
+  milestone: none
+merge:
+  mode: ask
