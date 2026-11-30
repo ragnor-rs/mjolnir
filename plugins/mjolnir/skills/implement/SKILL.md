@@ -7,9 +7,15 @@ argument-hint: "[<item number or item url>]"
 # Carry the implementing leg
 
 The outcome is one state and the surface defines it:
-[**implemented**](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask) —
-the item's own stated acceptance condition answered in the tree, with nothing that condition raised
-waiting on a person. Two legs read that state, so it is defined only there.
+[**handed over**](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask) —
+the item's own stated acceptance condition read by this session as answered in the tree, with
+nothing that condition raised waiting on a person. Two legs read that state, so it is defined only
+there. It is not *implemented*, which the same section reserves for the criteria read passing at
+the change's head by readers other than this session, and which this role never claims.
+
+This role is also entered on a **return** — a criterion read failing after the hand-over, sent back
+within the bound the same section states. On a return the condition is the item's, and the criteria
+the return names failing are where the pass starts; the hand-over is again on the whole condition.
 
 This role's key is `implement`, whatever this carrier is named —
 [`§ 7`](../../config/schema.md#7-carrier)'s `carriers` maps the key, and the carrier's own name is a
@@ -252,13 +258,13 @@ Read the condition back against the tree, one bullet at a time, and name the com
 each. A bullet nothing was run against is unanswered, by
 [`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish).
 
-**Implemented** ⇒ ⛔ **enter the finishing role in the same pass, as this role's last act.** The
+**Handed over** ⇒ ⛔ **enter the finishing role in the same pass, as this role's last act.** The
 session holding the item enters it and nobody is asked to —
 [`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s own
 rule. Where the project maps no finishing role, the route ends with the work in the tree and nothing
 to open a change, and the reply says so.
 
-**Not implemented** ⇒ a stop that names what is unanswerable, never a hand-over. Its three shapes,
+**Not handed over** ⇒ a stop that names what is unanswerable, never a hand-over. Its three shapes,
 each reported with the bullet it is about:
 
 - **a bullet nobody can answer yet** — a reading nothing in this project can take, a dependency
