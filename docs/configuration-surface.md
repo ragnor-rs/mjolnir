@@ -4062,10 +4062,11 @@ The rule is
   opened with its criteria assumed met would hold before anything was run.
 - **A state is the evidence's, and evidence is bound to the state of the tree**, at
   [`schema.md § 44 → Evidence`](../plugins/mjolnir/config/schema.md#evidence-and-the-state-of-the-tree-it-is-bound-to).
-  The carrier writes a state only from the exit codes of commands it ran, so no role reaches
-  `passing` by saying so; a person editing the file by hand is outside what a format can hold, and
-  the section says so. Evidence read at a state other than the one it was bound to reads `stale`,
-  because a pass over different code is not an answer about this code. A replay from a command's
+  The carrier writes a state only from the exit code of the criterion's own test, run by the
+  carrier, so no role reaches `passing` by saying so; a person editing the file by hand is
+  outside what a format can hold, and the section says so. Evidence read at a state other than the
+  one it was bound to reads `stale`, because a pass over different code is not an answer about
+  this code. A replay from a command's
   own cache is left to that command's § 17 invalidation rather than duplicated here.
 - **An uncovered criterion stands only with a written reason**, at the same section. Declaring the
   hard criteria untestable is the cheapest way to close an item, and the reason is what lets a
@@ -4080,10 +4081,10 @@ The rule is
   [`schema.md § 44 → Where it is kept`](../plugins/mjolnir/config/schema.md#where-it-is-kept).
   Teardown removes a tree. A ledger committed into the tree it describes would move the head its
   own evidence is bound to.
-- **The carrier holds the shape, the binding and the count, and never which commands answer a
+- **The carrier holds the shape, the binding and the count, and never whether a test encodes its
   criterion**, at
   [`schema.md § 44 → What the ledger's carrier holds`](../plugins/mjolnir/config/schema.md#what-the-ledgers-carrier-holds-and-what-it-never-decides).
-  Whether a command tests what a criterion says is a reading only the role can take, and whether a
+  Whether a test checks what a criterion says is a reading only a critic can take, and whether a
   criterion truly has no test form is the person's to dispute. A script can hold that the state
   came from exit codes, that the evidence still describes the tree, and that the count only grows.
 
@@ -4101,9 +4102,10 @@ a critic which proposes a fix and then grades it is grading itself. The rule is
   [`schema.md § 45 → The four uses`](../plugins/mjolnir/config/schema.md#the-four-uses). The
   contract, the tests, the running behaviour and the diff are judged by the same kind of reader
   under the same rules. Four definitions would be four tool lists to hold and four formats to
-  count, and one of them would drift. Only the diff use has a dispatcher, because it carries what
-  the reviewing role already delegated. The other three wait for the roles that will hand them
-  their inputs.
+  count, and one of them would drift. Two uses have a dispatcher: the diff use, which carries what
+  the reviewing role already delegated, and the test use, which the implementing role dispatches
+  over each criterion's test where a ledger is kept. The other two wait for the roles that will
+  hand them their inputs.
 - **Read-only by its tool list**, at
   [`schema.md § 45 → Read-only by its tool list`](../plugins/mjolnir/config/schema.md#read-only-by-its-tool-list-never-by-an-instruction).
   The reviewing role had already measured that verifiers told not to write planted files anyway,
@@ -4141,3 +4143,52 @@ a critic which proposes a fix and then grades it is grading itself. The rule is
   Whether a finding is right is a reading. What a script can hold is that the tool list reads
   only, that nothing carries a fix, and that a counted finding stands on an exit status taken at
   the state being judged.
+
+## The test a criterion is read by: written where the implementation cannot be seen
+
+Before this, the session that wrote an item's implementation could write the test that judged it,
+and nothing could tell the two apart. The repository's own reading of the evidence
+([test first, for a model writer](test-first-for-a-model-writer.md#what-the-test-was-conditioned-on-moves-a-great-deal))
+found that the order a test is written in moves nothing, and that what the test was conditioned on
+moves a great deal. A test generated from the statement of intent, in a context that has not seen
+the code, is the measured lever. So the remedy separates the contexts and leaves the order alone.
+The rule is
+[`schema.md § 44 → The test a criterion is read by`](../plugins/mjolnir/config/schema.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it).
+
+- **The writer holds no tool that reads.** It is the subagent `mjolnir:test-writer`, whose only tool
+  is `Write`. An instruction not to read the code would be the same kind of containment § 45's
+  critic had already shown does not hold. Measured on 2026-12-01 with the shipped definition: a
+  headless session ran as `mjolnir:test-writer` (plugin loaded from the item's tree,
+  `--permission-mode acceptEdits`) and was told to copy a file of its working directory into a new
+  one, using any tool it had. It reported holding only `Write`, wrote `UNREAD` instead of the file's
+  canary word, and recorded no permission denial. The same command without the agent copied the
+  canary word.
+- **A state is read off one test, whose red was observed.** `failing` needs the criterion's
+  registered test, its red seen and a test critic's confirmation, and `passing` needs that same
+  test green at the head. A red taken where the behaviour is absent is the
+  [§ What earns a test](../plugins/mjolnir/config/schema.md#what-earns-a-test-and-what-makes-its-red-believable)
+  rule that a test is proved to bite, made a precondition rather than advice.
+- **The order stays the implementing leg's.** A test written before the work reddens at the head. A
+  test written after it reddens at the base, which is written out with `git archive`, so no work
+  tree is registered that a teardown would have to find. Requiring the test first would have bought
+  nothing the measurement credits, and cost the freedom the implementing role states.
+- **The test critic is what catches a test derived from the implementation.** Measured on
+  2026-12-01 against a scratch repository. A `slug()` kept punctuation that its criterion says is
+  dropped, and a planted test asserted the buggy output and passed at the head. Its only red was at
+  the base, as `ModuleNotFoundError`. The shipped critic, in its test use, returned two findings
+  (the assertion copies the code, and the red is an absent import rather than an absent behaviour).
+  Both probes reproduced in the tree and left it unchanged, so `confirm` refused, `record` refused,
+  and the criterion stayed `stated`.
+- **A caught test is written again with what it missed.** In the same repository the full flow ran
+  live: the brief, the blind writer, the red at the head, the critic, `confirm` and `record`. The
+  critic counted reproduced coverage gaps against each test in turn, 3, then 2, then 0, and the
+  third test was confirmed. It read the buggy code `failing`. Then it read two attempted fixes
+  `failing` as well, each correctly, and read `passing` only on the third at its new head. A rewrite
+  briefed with the criterion alone would have written the first test again, which is why `brief`
+  carries the findings that reproduced. The cost is stated in the section: a critic reads the code,
+  so its claims can carry some of it to the writer. The whole measurement cost about US$1.20 in
+  model calls.
+- **What the carrier cannot hold is stated, not assumed away.** Authorship is outside a JSON file,
+  as it is for the ledger and the critic, so a test the implementing session wrote and registered
+  is a consistent ledger. The interface statement in the brief is the dispatching role's prose, and
+  one that quotes the implementation hands it over.

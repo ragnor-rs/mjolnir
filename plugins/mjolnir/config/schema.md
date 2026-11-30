@@ -756,10 +756,13 @@ no mechanism behind it. The **design** claim usually made for writing the test f
 wanting to call something that is not there is what exposes a bad interface — rests on an
 experience a model writer does not have, is unmeasured for one, and is not what this rules on
 ([the gaps](../../../docs/test-first-for-a-model-writer.md#what-no-source-answers-for-a-model-writer)).
-Nothing decides this rule: no check reads where a test's text came from, the one record of what a
-session has already read is [§ 22](#22-what-enters-the-window-bounded-where-the-call-is-made)'s and
-is kept for deduplication, and the reader named at the top of this subsection is frequently the
-session that wrote the test.
+Where an item keeps no ledger, nothing decides this rule: no check reads where a test's text came
+from, the one record of what a session has already read is
+[§ 22](#22-what-enters-the-window-bounded-where-the-call-is-made)'s and is kept for deduplication,
+and the reader named at the top of this subsection is frequently the session that wrote the test.
+Where an item keeps one, the test each criterion is read by is written in a context holding no
+reading tool and confirmed by a critic that did not write it, which
+[§ 44](#the-test-a-criterion-is-read-by-and-the-context-that-writes-it) states.
 
 **Assert values, never key sets.** A parity check written over key sets passes on the very defect
 it exists to catch: two structures whose keys agree and whose values do not. **A fixture thinner
@@ -11223,15 +11226,20 @@ state is misread.
 
 | state | what it means | what it carries |
 |---|---|---|
-| `stated` | opened, and nothing recorded against it | nothing more |
-| `failing` | the latest evidence ran, and a command exited non-zero | the evidence |
-| `passing` | the latest evidence ran, and every command exited zero | the evidence |
+| `stated` | opened, or its test registered and not yet run under a confirmation | the test, where one is registered |
+| `failing` | the latest evidence ran the criterion's confirmed test, and it exited non-zero | the test and the evidence |
+| `passing` | the latest evidence ran that same test, and it exited zero | the test and the evidence |
 | `uncovered` | no command can test it | the written reason it has no test form |
 
 Every criterion opens `stated`, so a ledger nobody recorded into does not hold. ⛔ **A state is the
 evidence's, never somebody's word**: the carrier writes `failing` and `passing` only by running the
-commands, and a ledger whose `passing` sits over a command that exited non-zero is refused when it
-is read. ⛔ **A criterion stands as `uncovered` only with a written reason**, and one without a
+criterion's test, and a ledger whose `passing` sits over a run that exited non-zero is refused when
+it is read. ⛔ **The test is one whose red was observed and which a test critic confirmed**, which
+[the subsection below](#the-test-a-criterion-is-read-by-and-the-context-that-writes-it) states. A
+ledger whose `failing` or `passing` sits over no confirmed test, or over evidence that ran another
+command or other files than that test's, is refused when it is read.
+
+⛔ **A criterion stands as `uncovered` only with a written reason**, and one without a
 reason is refused, both when it is recorded and when a ledger edited by hand is read. An item is
 not closed by declaring its hard criteria untestable: the reason is there for a person to read and
 dispute.
@@ -11252,7 +11260,8 @@ Each piece of evidence is bound to what produced it:
 | `head` | the commit the tree stood at |
 | `worktree` | a digest of what the tree held beyond that commit: the diff, and every file git neither ignores nor tracks, read at the tree's top whichever directory the carrier was run from |
 | `config` | a digest of the configuration file the commands ran under |
-| `commands` | each command as it was run, with its exit status and the tail of its output |
+| `files` | each file of the criterion's test, with a digest of what it held when it ran |
+| `commands` | the test's command as it was run, with its exit status and the tail of its output |
 | `taken` | when, in UTC |
 
 ⛔ **Evidence taken at any other state reads `stale`, never as the state it recorded.** A reading
@@ -11272,6 +11281,55 @@ records `passing` on fresh evidence, and defeating that is the command's own
 [§ 17](#what-a-pass-does-not-prove-and-the-command-that-defeats-a-stale-one) `invalidate`, run as
 one of the recorded commands. [§ 28](#28-a-configured-value-a-repository-may-not-hold)'s private
 file is outside the configuration digest, so moving a value into it stales nothing.
+
+### The test a criterion is read by, and the context that writes it
+
+Each criterion is read by one test, and the test is written in a context that has not seen the
+implementation. [§ What earns a test](#what-earns-a-test-and-what-makes-its-red-believable) states
+why: the order a test is written in measured no effect, and what the test was conditioned on
+measured a large one
+([the reading](../../../docs/test-first-for-a-model-writer.md#what-the-test-was-conditioned-on-moves-a-great-deal)).
+A writer that has read the code asserts what the code does. A separate context that holds no
+reading tool cannot. This subsection is how a ledger holds that rule.
+
+| step | what happens | what refuses it |
+|---|---|---|
+| brief | `ledger.py brief` composes what the writer is handed: the criterion as the ledger holds it, an interface statement the dispatching role writes, and the paths to create | a path the tree already holds, since a writer that cannot read can only create a file |
+| write | the test writer, the subagent `mjolnir:test-writer` (`plugins/mjolnir/agents/test-writer.md`), writes the test from the brief alone | its tool list, which holds `Write` and nothing that reads |
+| red | `ledger.py test` registers the test on a red it observes: at the head, where the work is not done yet, or where it is, at the commit the branch shares with its base, with the test's files laid over it | a run that exited zero or timed out, and a file outside the tree or one the repository ignores |
+| confirm | the critic in its `test` use ([§ 45](#45-the-critic-and-the-reader-that-judges-work-it-did-not-write)) reads the criterion, the brief, the test and the red's output, and `ledger.py confirm` records a pass that counted no finding | a pass of another use, one read at another head, one whose probes were not all run at the tree's state now, and one with a finding counted |
+
+Only then does `record` run the test, and the criterion reads `failing` or `passing` by its exit
+code. ⛔ **`failing` is reached only over a confirmed test, and `passing` only over that same test
+green at the head the evidence is bound to.**
+
+⛔ **The writer reads nothing, by its tool list.** `ledger.py writer` holds the definition to it,
+parsing the frontmatter as § 45's check does, and refuses a missing list, an empty one and any tool
+other than `Write`. `Edit` is refused too, because an edit reads the file first. ⚠️ The brief is the
+writer's whole knowledge of the work, and the interface statement in it is the dispatching role's
+to write. A statement that quotes the implementation hands the implementation over, and nothing
+mechanical reads for that.
+
+⛔ **A test edited after its red is a new test.** `confirm` and `record` both refuse a test whose
+files moved since the red, and registering a test again drops its confirmation and its evidence.
+They were about the test before. So a test the critic caught is not patched by the role that
+dispatched the writer. It is removed and written again, and `brief --findings` hands the new writer
+the claim and place of every finding that reproduced against the old one. ⚠️ A claim is the critic's
+prose, and a critic reads the implementation, so a claim that quotes what the code does carries
+that into the writer's context. The claims are handed over anyway, since a writer briefed with the
+criterion alone writes the test it wrote before.
+
+**The order is the implementing leg's.** The only thing the order changes is where the red is
+taken. A test written before the work reddens at the head. A test written after it reddens at the
+base, which is read by writing the base commit out with `git archive` rather than registering a
+second work tree. Neither order is preferred, and nothing records which one was taken.
+
+⚠️ Two things fall outside what the carrier holds. Authorship is the first: a test the implementing
+session wrote and registered makes a consistent ledger, and only the test critic's reading can tell
+a test derived from the implementation from one derived from the criterion. The second is the cause
+of a red. The base is written out with no `.git`, so a test that needs a repository reddens there
+for that reason alone, and a stub or an absent import reddens anywhere. The critic is handed the
+red's output because only a reader can tell a missing behaviour from a missing import.
 
 ### The iteration count, kept outside every window
 
@@ -11300,14 +11358,16 @@ survive a reboot. A second clone of the same remote is a second repository here.
 ### What the ledger's carrier holds, and what it never decides
 
 `plugins/mjolnir/scripts/ledger.py` is the one carrier. `init` opens the ledger and refuses to
-reopen one. `record` runs the commands it is handed in the tree, binds what came back and takes the
-state from their exit codes. `uncover` refuses a blank reason. `iterate` counts. `read` reports
+reopen one. `brief` composes what the test writer is handed, `writer` holds the writer's tool list,
+`test` registers a criterion's test on its observed red, and `confirm` records the test critic's pass
+over it. `record` runs the confirmed test in the tree, binds what came back and takes the state from
+its exit code. `uncover` refuses a blank reason. `iterate` counts. `read` reports
 every criterion's reading at the tree's state now and exits zero only where every criterion is
 `passing` on fresh evidence or `uncovered` with a reason; a ledger that does not hold to the format
 exits as unreadable rather than as open. `path` says where the item's ledger is kept, and `form`
-prints the format. Which commands answer a criterion is the role's reading of it, and whether a
+prints the format. Whether a test encodes its criterion is the test critic's reading, and whether a
 criterion truly has no test form is the person's to dispute. The carrier holds neither: it holds
-the shape, the binding and the count.
+the shape, the binding, the test each state is read from, and the count.
 
 ## 45. The critic, and the reader that judges work it did not write
 
@@ -11328,12 +11388,13 @@ critic names this section.
 | use | what it judges | what the dispatching role hands it |
 |---|---|---|
 | `contract` | the proposed acceptance criteria: whether each one can be read passing or failing, and whether together they answer the item's outcome | the item, and the criteria proposed for it |
-| `test` | whether each test encodes the criterion it is recorded against, held to [§ What earns a test](#what-earns-a-test-and-what-makes-its-red-believable) | the criteria, the tests, and the item's ledger ([§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)) |
+| `test` | whether each test encodes the criterion it is recorded against rather than the implementation, and whether its red is the behaviour's absence, held to [§ What earns a test](#what-earns-a-test-and-what-makes-its-red-believable) | the criterion, the brief the test writer was handed, the test, and the red's output from the item's ledger ([§ 44](#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)) |
 | `qa` | the running behaviour against the criteria | the readings the dispatching role took of the running work. The critic runs nothing itself |
 | `diff` | the change against its item and against this surface | the diff at the change's head as the host reports it, which is the reviewing role's delegated read |
 
-The diff use is the one a role dispatches today: the reviewing role's step 4b. The other three are
-stated here so that a role dispatching one is held to the same rules as the diff use.
+Two uses are dispatched today: the diff use by the reviewing role's step 4b, and the test use by
+the implementing role wherever the item keeps a ledger. The other two are stated here so that a role
+dispatching one is held to the same rules.
 
 ### Read-only by its tool list, never by an instruction
 

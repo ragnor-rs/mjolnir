@@ -104,7 +104,9 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/approach.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
     # § 44's carrier. ⚠️ No role here opens a ledger yet. What this run holds is every shape § 44
-    # refuses and every stale reading, against a repository the suite builds.
+    # refuses, every stale reading, that a state is read only off a test whose red was observed and
+    # which a test critic confirmed, and the shipped test writer's tool list, against a repository
+    # the suite builds.
     - workflow: "Criteria ledger"
       mirrors: "python3 plugins/mjolnir/scripts/ledger.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
@@ -1055,13 +1057,18 @@ documents:
         - "docs/single-source-of-truth.md"
         - "docs/test-first-for-a-model-writer.md"
         - "plugins/mjolnir/agents/critic.md"
+        - "plugins/mjolnir/agents/test-writer.md"
       derived_from: ["docs/configuration-surface.md", "docs/divergences-and-rulings.md"]
     # ⚠️ The one carrier that is no leg of the loop, and the row is where that sits: it names the
     # surface alone, like every role carrier, because what admits it and every rule it follows
     # are stated there — and it is derived from the surface for the same reason.
-    # ⚠️ The one subagent definition, and no role carrier: the surface names it as what § 45's critic
-    # is dispatched as, and it names the surface's section in prose rather than by a link.
+    # ⚠️ The two subagent definitions, and no role carrier: the surface names each as what § 45's
+    # critic and § 44's test writer are dispatched as, and each names the surface's section in prose
+    # rather than by a link.
     - document: "plugins/mjolnir/agents/critic.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/agents/test-writer.md"
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/adoption/SKILL.md"

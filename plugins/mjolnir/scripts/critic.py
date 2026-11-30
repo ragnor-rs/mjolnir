@@ -69,7 +69,7 @@ NONZERO = "nonzero"
 FORM: reader.Block = {
     "format": f"JSON, one document per critic's pass, `format: {FORMAT}`",
     "fields": {
-        "format": f"{FORMAT}",
+        "format": FORMAT,
         "use": " | ".join(USES),
         "head": "the commit the critic was handed and read at",
         "findings": "one entry per finding; an empty list is a pass that found nothing",
@@ -169,17 +169,23 @@ def tools_of(held: reader.Block) -> list[str] | None:
     return [repr(value)]
 
 
-def check_agent(text: str) -> list[str]:
-    """Every reason the agent definition's tool list is refused; empty where it holds."""
+def check_agent(text: str, allowed: tuple[str, ...] = READ_ONLY, holder: str = "a critic",
+                kind: str = "read-only", citation: str = CITATION) -> list[str]:
+    """Every reason the agent definition's tool list is refused; empty where it holds.
+
+    The list a critic may hold is the default. Another role holding its agent to
+    a list of its own -- § 44's test writer, which holds a writer and nothing
+    that reads -- passes that list, and what the refusal names it by.
+    """
     named = tools_of(frontmatter(text))
     if named is None:
         return [f"the definition names no `tools`, and an agent naming none inherits every tool "
-                f"its session holds, the writing ones included ({CITATION})."]
+                f"its session holds ({citation})."]
     if not named:
         return [f"the definition's `tools` is empty, which a harness may read as every tool "
-                f"rather than none ({CITATION})."]
-    return [f"`{tool}` is not a read-only tool; a critic holds only {', '.join(READ_ONLY)} "
-            f"({CITATION})." for tool in named if tool not in READ_ONLY]
+                f"rather than none ({citation})."]
+    return [f"`{tool}` is not a {kind} tool; {holder} holds only {', '.join(allowed)} "
+            f"({citation})." for tool in named if tool not in allowed]
 
 
 # --- the findings file ------------------------------------------------------
@@ -584,6 +590,14 @@ def self_test() -> int:
 
         print("the findings format")
         check_that("a well-formed document holds", bool(validate(good)))
+        printed = reader.as_block(FORM["fields"]).get("format")
+        try:
+            validate({**good, "format": printed})
+            copied = ""
+        except Malformed as error:
+            copied = str(error)
+        check_that("⛔ the format `form` prints is one the document is held to, since a critic "
+                   "copies it", not copied, f"{printed!r}: {copied}")
 
         def planted(edit: Callable[[reader.Block], object]) -> reader.Block:
             loaded: object = json.loads(json.dumps(good))

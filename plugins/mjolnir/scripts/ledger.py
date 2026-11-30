@@ -5,13 +5,16 @@ The rule is `plugins/mjolnir/config/schema.md § 44`, which states it and the
 argument behind it. Neither is restated here.
 
 ⛔ **This module never decides whether a criterion is met.** A criterion moves
-to `failing` or `passing` only through `record`, which runs the commands it is
-handed in the tree and takes the state from how they exited. No subcommand
-writes `passing` from a word somebody typed. What it holds is the part a
-carrier can: the ledger's shape, the binding every piece of evidence carries,
-the reading that turns evidence taken at another state of the tree into
-`stale`, the written reason an uncovered criterion cannot stand without, and an
-iteration count kept outside every window.
+to `failing` or `passing` only through `record`, which runs the criterion's own
+test in the tree and takes the state from how it exited. No subcommand writes
+`passing` from a word somebody typed. ⛔ **`record` runs only a test whose red
+was observed and which a test critic confirmed**: `test` registers the test and
+observes its red, and `confirm` reads the critic's pass over it. What this
+module holds is the part a carrier can: the ledger's shape, the binding every
+piece of evidence carries, the reading that turns evidence taken at another
+state of the tree into `stale`, the test each state is read from, the written
+reason an uncovered criterion cannot stand without, and an iteration count kept
+outside every window.
 
 Usage:
     ledger.py [--skills-root S] form               the ledger's format and readings
@@ -19,21 +22,30 @@ Usage:
                                                    where the item's ledger is kept
     ledger.py [--skills-root S] init --item N --criterion TEXT... [--root R]
                                                    open the ledger, every criterion `stated`
-    ledger.py [--skills-root S] record --item N --criterion ID --command CMD... [--root R]
-                                                   run the commands in R and record the evidence
+    ledger.py [--skills-root S] brief --item N --criterion ID --interface FILE --path P... [--root R]
+                                                   what the test writer is handed for one criterion
+    ledger.py [--skills-root S] test --item N --criterion ID --file P... --command CMD
+                                    [--base REF] [--root R]
+                                                   register the criterion's test and observe its red
+    ledger.py [--skills-root S] confirm --item N --criterion ID --findings F [--root R]
+                                                   record the test critic's pass over that test
+    ledger.py [--skills-root S] record --item N --criterion ID [--root R]
+                                                   run the confirmed test in R and record the evidence
     ledger.py [--skills-root S] uncover --item N --criterion ID --reason TEXT [--root R]
                                                    stand a criterion with no test form as uncovered
     ledger.py [--skills-root S] iterate --item N [--root R]
                                                    count one more iteration spent on the goal
     ledger.py [--skills-root S] read --item N [--root R]
                                                    every criterion's reading at the tree's state now
+    ledger.py writer [--file F]                    hold the test writer's tool list: no tool that reads
     ledger.py --self-test                          plant each refused shape and assert the refusal
 
 Exit status: 0 the answer was produced (for `read`: every criterion passing on
-fresh evidence or uncovered with a reason; for `record`: every command exited
-zero), 1 a request was refused, or `read` or `record` found a criterion open,
-2 the configuration, the tree or the ledger could not be read, or the ledger
-on disk does not hold to the format.
+fresh evidence or uncovered with a reason; for `record`: the test exited zero;
+for `test`: a red was observed; for `writer`: the tool list holds), 1 a request
+was refused, or `read` or `record` found a criterion open, 2 the configuration,
+the tree, the ledger, a findings file or an agent definition could not be read,
+or the ledger on disk does not hold to the format.
 """
 
 from __future__ import annotations
@@ -43,11 +55,13 @@ import contextlib
 import datetime
 import fcntl
 import hashlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 from typing import Callable, Iterator
 
@@ -58,8 +72,17 @@ if HERE not in sys.path:
 import config as reader  # noqa: E402 -- the one reader, never a second parser
 
 CITATION = "§ 44"
-FORMAT = 1
+FORMAT = 2
 SUBDIR = "ledger"
+WRITER = os.path.join(HERE, "..", "agents", "test-writer.md")
+
+# The tools the test writer may hold: it writes a new file and reads nothing,
+# so nothing of the implementation can reach the context the test is written
+# in. ⛔ Anything else is refused, `Edit` included, since an edit reads first.
+WRITER_TOOLS = ("Write",)
+# Where a test's red may be observed: the tree as it stands, or the base the
+# item's branch was cut from with the test laid over it.
+RED_AT = ("head", "base")
 
 # The states a ledger stores. ⛔ Each one's meaning is § 44's; what is written
 # here is only the spelling the file carries.
@@ -80,7 +103,7 @@ CRITERION_ID = re.compile(r"^c[1-9][0-9]*$")
 FORM: reader.Block = {
     "format": f"JSON, one file per item, `format: {FORMAT}`",
     "fields": {
-        "format": f"{FORMAT}",
+        "format": FORMAT,
         "item": "the item, by identifier; a ledger read for another item is refused",
         "iterations": "how many iterations the goal has spent, counted by `iterate`",
         "last_iteration": "when `iterate` last counted, UTC; absent before the first",
@@ -91,7 +114,17 @@ FORM: reader.Block = {
         "text": "the criterion as the item states it",
         "state": " | ".join(STATES),
         "reason": "why no test form exists; required where the state is uncovered, absent otherwise",
+        "test": "the test the criterion is read by, registered by `test`; absent before one is",
         "evidence": "required where the state is failing or passing, absent otherwise",
+    },
+    "test": {
+        "files": "each file of the test, {path, digest}, the path relative to the tree's top",
+        "command": "the one command that runs the test",
+        "red": "{at, commit, status, output, taken}: the run that observed it fail, at the head "
+               "or at the base with the test laid over it; its status is never zero",
+        "confirmed": "{findings, head, worktree, taken}: the test critic's pass that counted no "
+                     "finding, written by `confirm`; absent until then, and dropped when the test "
+                     "is registered again",
     },
     "evidence": {
         "criterion": "the id of the criterion it was recorded against",
@@ -99,22 +132,27 @@ FORM: reader.Block = {
         "head": "the commit the tree stood at",
         "worktree": "a digest of what the tree held beyond that commit",
         "config": "a digest of the configuration file the commands ran under",
-        "commands": "the commands run, verbatim, each with its exit status and its output's tail",
+        "files": "the test's files as they were when it ran; the confirmed test's, or refused",
+        "commands": "the test's command, verbatim, with its exit status and its output's tail",
         "taken": "when, UTC",
     },
     "readings": {
-        STATED: "opened and never recorded",
-        FAILING: "the latest evidence is fresh and a command exited non-zero",
-        PASSING: "the latest evidence is fresh and every command exited zero",
+        STATED: "opened, or a test registered and not yet run under its confirmation",
+        FAILING: "the latest evidence is fresh and the confirmed test exited non-zero",
+        PASSING: "the latest evidence is fresh and the confirmed test exited zero",
         STALE: "evidence bound to a state other than the one the reading is taken at",
         UNCOVERED: "no test form, with the written reason",
     },
 }
 
 LEDGER_KEYS = {"format", "item", "iterations", "last_iteration", "criteria"}
-CRITERION_KEYS = {"id", "text", "state", "reason", "evidence"}
-EVIDENCE_KEYS = {"criterion", "text", *BOUND, "commands", "taken"}
+CRITERION_KEYS = {"id", "text", "state", "reason", "test", "evidence"}
+EVIDENCE_KEYS = {"criterion", "text", *BOUND, "files", "commands", "taken"}
 COMMAND_KEYS = {"command", "status", "output"}
+TEST_KEYS = {"files", "command", "red", "confirmed"}
+FILE_KEYS = {"path", "digest"}
+RED_KEYS = {"at", "commit", "status", "output", "taken"}
+CONFIRMED_KEYS = {"findings", "head", "worktree", "taken"}
 
 
 class LedgerError(Exception):
@@ -296,6 +334,7 @@ def _evidence(value: reader.Value, where: str, ident: str, text: str) -> reader.
         if not isinstance(held, str) or not shape.match(held):
             raise LedgerError(f"{where}'s evidence carries no `{part}` it is bound to ({CITATION}).")
     _text(value.get("taken"), f"{where}'s evidence `taken`")
+    _files(value.get("files"), f"{where}'s evidence")
     commands = value.get("commands")
     if not isinstance(commands, list) or not commands:
         raise LedgerError(f"{where}'s evidence ran no command ({CITATION}).")
@@ -306,6 +345,62 @@ def _evidence(value: reader.Value, where: str, ident: str, text: str) -> reader.
         _text(entry.get("command"), f"{where}'s command {index + 1}")
         if not _count(entry.get("status")):
             raise LedgerError(f"{where}'s command {index + 1} carries no exit status ({CITATION}).")
+    return value
+
+
+def _files(value: reader.Value, where: str) -> list[reader.Block]:
+    if not isinstance(value, list) or not value:
+        raise LedgerError(f"{where} names no file ({CITATION}).")
+    held: list[reader.Block] = []
+    for index, entry in enumerate(value):
+        if not isinstance(entry, dict):
+            raise LedgerError(f"{where}'s file {index + 1} is not a mapping ({CITATION}).")
+        _keys(entry, FILE_KEYS, f"{where}'s file {index + 1}")
+        _text(entry.get("path"), f"{where}'s file {index + 1} `path`")
+        digest = entry.get("digest")
+        if not isinstance(digest, str) or not DIGEST.match(digest):
+            raise LedgerError(f"{where}'s file {index + 1} carries no digest ({CITATION}).")
+        held.append(entry)
+    return held
+
+
+def _test(value: reader.Value, where: str) -> reader.Block:
+    """The criterion's test where it holds to the format; a refusal naming what does not."""
+    if not isinstance(value, dict):
+        raise LedgerError(f"{where}'s test is not a mapping ({CITATION}).")
+    _keys(value, TEST_KEYS, f"{where}'s test")
+    _files(value.get("files"), f"{where}'s test")
+    _text(value.get("command"), f"{where}'s test `command`")
+    red = value.get("red")
+    if not isinstance(red, dict):
+        raise LedgerError(
+            f"{where}'s test carries no observed red; a test is registered only on a red it was "
+            f"seen to give ({CITATION})."
+        )
+    _keys(red, RED_KEYS, f"{where}'s red")
+    if red.get("at") not in RED_AT:
+        raise LedgerError(f"{where}'s red was taken at {red.get('at')!r}, not one of "
+                          f"{', '.join(RED_AT)} ({CITATION}).")
+    commit = red.get("commit")
+    if not isinstance(commit, str) or not SHA.match(commit):
+        raise LedgerError(f"{where}'s red carries no commit it ran at ({CITATION}).")
+    status = red.get("status")
+    if not _count(status) or status == 0:
+        raise LedgerError(
+            f"{where}'s red exited {status!r}; a red is a run that exited non-zero, never one "
+            f"written over a pass ({CITATION})."
+        )
+    _text(red.get("taken"), f"{where}'s red `taken`")
+    confirmed = value.get("confirmed")
+    if confirmed is not None:
+        if not isinstance(confirmed, dict):
+            raise LedgerError(f"{where}'s confirmation is not a mapping ({CITATION}).")
+        _keys(confirmed, CONFIRMED_KEYS, f"{where}'s confirmation")
+        for part, shape in (("findings", DIGEST), ("head", SHA), ("worktree", DIGEST)):
+            held = confirmed.get(part)
+            if not isinstance(held, str) or not shape.match(held):
+                raise LedgerError(f"{where}'s confirmation carries no `{part}` ({CITATION}).")
+        _text(confirmed.get("taken"), f"{where}'s confirmation `taken`")
     return value
 
 
@@ -356,8 +451,22 @@ def validate(value: reader.Value) -> reader.Block:
                 )
         elif "reason" in entry:
             raise LedgerError(f"{where} carries a reason but is {state}, not uncovered ({CITATION}).")
+        test = _test(entry["test"], where) if "test" in entry else None
         if state in (FAILING, PASSING):
             evidence = _evidence(entry.get("evidence"), where, f"c{index + 1}", text)
+            if test is None or not isinstance(test.get("confirmed"), dict):
+                raise LedgerError(
+                    f"{where} reads {state} with no confirmed test; a criterion moves to failing "
+                    f"or passing only on a test whose red was observed and which a test critic "
+                    f"confirmed ({CITATION})."
+                )
+            ran = [reader.as_text(command.get("command"))
+                   for command in reader.as_blocks(evidence.get("commands"))]
+            if ran != [test.get("command")] or evidence.get("files") != test.get("files"):
+                raise LedgerError(
+                    f"{where}'s evidence ran {ran} over other files than its confirmed test; "
+                    f"a state is read off that same test and nothing else ({CITATION})."
+                )
             statuses = _statuses(evidence)
             if (state == PASSING) != all(status == 0 for status in statuses):
                 raise LedgerError(
@@ -474,17 +583,272 @@ def run_evidence(root: str, config: str, commands: list[str],
     return {**before, "commands": ran, "taken": _now()}
 
 
-def record(path: str, item: str, ident: str, evidence: reader.Block) -> reader.Block:
-    """Record evidence against one criterion; its state is what the commands exited."""
+def _inside(root: str, given: str) -> str:
+    """`given` as a path relative to the tree's top, refused where it leaves the tree."""
+    tree = os.path.realpath(top(root))
+    full = os.path.realpath(given if os.path.isabs(given) else os.path.join(root, given))
+    relative = os.path.relpath(full, tree)
+    if relative == os.curdir or relative.split(os.sep)[0] == os.pardir:
+        raise LedgerError(f"{given} is outside the tree {tree}; a test is a file of the item's "
+                          f"tree ({CITATION}).")
+    return relative
+
+
+def file_digests(root: str, paths: list[str]) -> list[reader.Value]:
+    """Each test file, by its path from the tree's top, with a digest of what it holds now.
+
+    ⛔ A file the repository ignores is refused: the binding reads no ignored
+    file, so an ignored test could change under a passing reading unseen.
+    """
+    if not paths:
+        raise LedgerError(f"a test names one file or more ({CITATION}).")
+    tree = top(root)
+    held: list[reader.Value] = []
+    for given in paths:
+        relative = _inside(root, given)
+        full = os.path.join(tree, relative)
+        if not os.path.isfile(full):
+            raise LedgerError(f"the test file {relative} is not a file in the tree ({CITATION}).")
+        ignored = subprocess.run(["git", "-C", tree, "check-ignore", "-q", "--", relative],
+                                 capture_output=True, check=False)
+        if ignored.returncode == 0:
+            raise LedgerError(
+                f"the test file {relative} is one the repository ignores, which the binding does "
+                f"not read, so it could change under a reading unseen ({CITATION})."
+            )
+        with open(full, "rb") as handle:
+            held.append({"path": relative, "digest": hashlib.sha256(handle.read()).hexdigest()})
+    return held
+
+
+def missed(findings: reader.Block) -> list[reader.Value]:
+    """What a refused test failed to encode: each finding whose probe reproduced, by claim and place.
+
+    Read off the exit status each run gave and never off the binding, since the
+    test it was about is gone by the time its successor is briefed.
+    """
+    import critic  # noqa: E402 -- imported here, since the critic's carrier imports this one
+
+    return [{"claim": finding.get("claim"), "where": finding.get("where")}
+            for finding in reader.as_blocks(findings.get("findings")) if critic.reproduced(finding)]
+
+
+def brief(ledger: reader.Block, ident: str, interface: str, root: str,
+          paths: list[str], previous: list[reader.Value] | None = None) -> reader.Block:
+    """What the test writer is handed for one criterion, and nothing of the implementation.
+
+    The criterion is the ledger's own text, verbatim. ⛔ Each path is a file the
+    tree does not hold yet: the writer holds no tool that reads, so it can only
+    create a file, and a path that exists would have to be read to be replaced.
+    Where a test was refused, what its critic reproduced goes with the brief, so
+    the next test is written against what the last one missed.
+    """
+    entry = _criterion(ledger, ident)
+    _text(interface, "the interface statement")
+    if not paths:
+        raise LedgerError(f"the writer is handed one path or more to write ({CITATION}).")
+    tree = top(root)
+    write: list[reader.Value] = []
+    for given in paths:
+        relative = _inside(root, given)
+        if os.path.lexists(os.path.join(tree, relative)):
+            raise LedgerError(
+                f"{relative} already exists; the test writer reads nothing, so it writes only a "
+                f"file the tree does not hold yet ({CITATION})."
+            )
+        write.append(relative)
+    handed: reader.Block = {"item": ledger.get("item"), "criterion": ident,
+                            "text": entry.get("text"), "interface": interface, "write": write}
+    if previous:
+        handed["missed"] = [*previous]
+    return handed
+
+
+def _export(root: str, commit: str, where: str) -> None:
+    """The tree at `commit`, written out under `where` without registering a work tree."""
+    archive = _git(top(root), "archive", "--format=tar", commit)
+    with tarfile.open(fileobj=io.BytesIO(archive)) as held:
+        if hasattr(tarfile, "data_filter"):
+            held.extractall(where, filter="data")
+        else:  # pragma: no cover -- a Python older than the filter
+            held.extractall(where)
+
+
+def observe_red(root: str, config: str, files: list[reader.Value], command: str,
+                base: str | None = None, timeout: float | None = None) -> reader.Block:
+    """Run the test where its behaviour is absent, and return the red it gave.
+
+    Without `base`, at the tree as it stands, which is where a test written
+    before the work reddens. With it, at the commit the item's branch shares with
+    `base`, the test's files laid over it, which is where a test written after
+    the work reddens: the order a test is written in is the implementing leg's,
+    and either one has a place its red is observed. ⛔ A run that exited zero, or
+    timed out, observed no red, and nothing is registered.
+    """
+    _text(command, "the test's command")
+    tree = top(root)
+    offset = os.path.relpath(os.path.realpath(root), os.path.realpath(tree))
+    with tempfile.TemporaryDirectory() as scratch:
+        if base is None:
+            at, commit, cwd = "head", head(root), root
+            before = binding(root, config)
+        else:
+            at = "base"
+            commit = _git(tree, "merge-base", "HEAD", base).decode("ascii").strip()
+            _export(root, commit, scratch)
+            for entry in reader.as_blocks(files):
+                relative = reader.as_text(entry.get("path"))
+                target = os.path.join(scratch, relative)
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with open(os.path.join(tree, relative), "rb") as source, \
+                        open(target, "wb") as out:
+                    out.write(source.read())
+            cwd = os.path.join(scratch, offset) if offset != os.curdir else scratch
+            before = None
+        try:
+            done = subprocess.run(command, shell=True, cwd=cwd, capture_output=True,
+                                  timeout=timeout, check=False)
+        except subprocess.TimeoutExpired as expired:
+            raise LedgerError(
+                f"the test timed out at the {at} after {expired.timeout}s; a run that settled "
+                f"nothing observed no red, and nothing was registered ({CITATION})."
+            ) from expired
+    if before is not None and stale_by(before, binding(root, config)):
+        raise LedgerError(f"the tree changed while the test ran, so its red is about no one "
+                          f"state of it; nothing was registered ({CITATION}).")
+    if done.returncode == 0:
+        raise LedgerError(
+            f"the test exited 0 at the {at} ({commit[:12]}), so no red was observed; a test is "
+            f"registered only on a red, taken where its behaviour is absent -- at the head "
+            f"before the work, or at the base after it ({CITATION})."
+        )
+    return {"at": at, "commit": commit, "status": done.returncode,
+            "output": _tail(done.stdout + done.stderr), "taken": _now()}
+
+
+def register_test(path: str, item: str, ident: str, root: str, files: list[reader.Value],
+                  command: str, red: reader.Block) -> reader.Block:
+    """Register the criterion's test over the red it gave.
+
+    ⛔ The files are read again under the lock and refused where they moved
+    since the red, and registering drops any earlier confirmation and evidence:
+    they were about another test, and a state is read only off this one.
+    """
     with _locked(path):
         ledger = load(path, item)
         entry = _criterion(ledger, ident)
+        now = file_digests(root, [reader.as_text(reader.as_block(held).get("path"))
+                                  for held in files])
+        if now != files:
+            raise LedgerError(f"the test's files changed after its red was observed; nothing was "
+                              f"registered ({CITATION}).")
+        for dropped in ("reason", "evidence"):
+            entry.pop(dropped, None)
+        entry["state"] = STATED
+        entry["test"] = {"files": files, "command": command, "red": red}
+        save(path, ledger)
+    return entry
+
+
+def _registered(entry: reader.Block, root: str, ident: str) -> reader.Block:
+    """The criterion's test, refused where none is registered or its files moved since."""
+    test = entry.get("test")
+    if not isinstance(test, dict):
+        raise LedgerError(
+            f"criterion {ident} has no registered test; `test` registers one on its observed red "
+            f"({CITATION})."
+        )
+    held = reader.as_block(test)
+    files = reader.as_blocks(held.get("files"))
+    now = file_digests(root, [reader.as_text(entry.get("path")) for entry in files])
+    if now != held.get("files"):
+        raise LedgerError(
+            f"criterion {ident}'s test files changed since its red was observed; a changed test "
+            f"is a new test, registered again on its own red ({CITATION})."
+        )
+    return held
+
+
+def confirm(path: str, item: str, ident: str, root: str, findings: reader.Block) -> reader.Block:
+    """Record the test critic's pass over the criterion's test, where that pass counted nothing.
+
+    ⛔ Refused unless the pass is the critic's `test` use, read at the head the
+    tree stands at, with every probe run at the tree's state now and none of
+    them counted. A probe left unrun is no confirmation: an unrun probe counts
+    nothing, and a pass that never ran its probes would confirm by omission.
+    """
+    import critic  # noqa: E402 -- imported here, since the critic's carrier imports this one
+
+    if findings.get("use") != "test":
+        raise LedgerError(f"the findings are the critic's {findings.get('use')!r} use; a test is "
+                          f"confirmed only by the `test` use (§ 45, {CITATION}).")
+    tally = critic.tally(findings, root)
+    if not tally.get("read_at_this_head"):
+        raise LedgerError(
+            f"the critic read at {findings.get('head')!r}, not at the head the tree stands at; "
+            f"it confirmed another state of the test ({CITATION})."
+        )
+    unrun = [reader.as_text(entry.get("id")) for entry in reader.as_blocks(tally.get("unreproduced"))
+             if entry.get("why") == "probe not run"]
+    stale = [reader.as_text(entry.get("id")) for entry in reader.as_blocks(tally.get("stale"))]
+    if unrun or stale:
+        raise LedgerError(
+            f"the critic's probes {unrun + stale} were not run at the tree's state now; "
+            f"`critic.py reproduce` runs them before a pass can confirm anything ({CITATION})."
+        )
+    counted = [reader.as_text(entry.get("id")) for entry in reader.as_blocks(tally.get("counted"))]
+    if counted:
+        raise LedgerError(
+            f"the test critic's findings {counted} reproduced against this test, so it is not "
+            f"confirmed: fix the test, or write it again from the criterion ({CITATION})."
+        )
+    digest = hashlib.sha256(json.dumps(findings, sort_keys=True).encode("utf-8")).hexdigest()
+    with _locked(path):
+        ledger = load(path, item)
+        entry = _criterion(ledger, ident)
+        test = _registered(entry, root, ident)
+        test["confirmed"] = {"findings": digest, "head": head(root),
+                             "worktree": worktree_digest(root), "taken": _now()}
+        save(path, ledger)
+    return entry
+
+
+def record(path: str, item: str, ident: str, root: str, config: str,
+           timeout: float | None = None) -> reader.Block:
+    """Run the criterion's confirmed test, and record what it exited as the criterion's state.
+
+    ⛔ Refused where the criterion has no test, where its test was never
+    confirmed, and where the test's files moved since: `failing` is reached only
+    over a confirmed test, and `passing` only over that same test green at the
+    head the evidence is bound to.
+    """
+    test = _registered(_criterion(load(path, item), ident), root, ident)
+    if not isinstance(test.get("confirmed"), dict):
+        raise LedgerError(
+            f"criterion {ident}'s test was never confirmed; a criterion moves to failing or "
+            f"passing only on a test a test critic confirmed (`confirm`, {CITATION})."
+        )
+    evidence = run_evidence(root, config, [reader.as_text(test.get("command"))], timeout)
+    with _locked(path):
+        ledger = load(path, item)
+        entry = _criterion(ledger, ident)
+        if entry.get("test") != test:
+            raise LedgerError(f"criterion {ident}'s test was registered again while it ran; "
+                              f"nothing was recorded ({CITATION}).")
         entry.pop("reason", None)
         entry["evidence"] = {"criterion": ident,
-                             "text": text_digest(reader.as_text(entry.get("text"))), **evidence}
+                             "text": text_digest(reader.as_text(entry.get("text"))),
+                             **evidence, "files": test.get("files")}
         entry["state"] = PASSING if all(status == 0 for status in _statuses(evidence)) else FAILING
         save(path, ledger)
     return entry
+
+
+def check_writer(text: str) -> list[str]:
+    """Every reason the test writer's definition is refused; empty where it holds."""
+    import critic  # noqa: E402 -- imported here, since the critic's carrier imports this one
+
+    return critic.check_agent(text, WRITER_TOOLS, "the test writer", "writing", CITATION)
 
 
 def uncover(path: str, item: str, ident: str, reason: str) -> reader.Block:
@@ -576,18 +940,35 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
     sub.add_parser("form")
-    for name in ("path", "init", "record", "uncover", "iterate", "read"):
+    writer = sub.add_parser("writer")
+    writer.add_argument("--file", default=WRITER, help="the test writer's definition to hold")
+    for name in ("path", "init", "brief", "test", "confirm", "record", "uncover", "iterate",
+                 "read"):
         command = sub.add_parser(name)
         command.add_argument("--item", required=True)
         command.add_argument("--root", default=".", help="the tree the item's work is in")
         if name == "init":
             command.add_argument("--criterion", action="append", required=True,
                                  help="a criterion as the item states it, once per criterion")
-        if name in ("record", "uncover"):
+        if name in ("brief", "test", "confirm", "record", "uncover"):
             command.add_argument("--criterion", required=True, help="the criterion's id")
-        if name == "record":
-            command.add_argument("--command", action="append", required=True,
-                                 help="a command to run in the tree, once per command")
+        if name == "brief":
+            command.add_argument("--interface", required=True,
+                                 help="a file stating how the behaviour is called, and no more")
+            command.add_argument("--path", action="append", required=True,
+                                 help="a file the writer is to create, once per file")
+            command.add_argument("--findings", default=None,
+                                 help="the test critic's findings over the test this one replaces")
+        if name == "test":
+            command.add_argument("--file", action="append", required=True,
+                                 help="a file of the test, once per file")
+            command.add_argument("--command", required=True, help="the command that runs it")
+            command.add_argument("--base", default=None,
+                                 help="observe the red at the commit shared with this ref")
+        if name == "confirm":
+            command.add_argument("--findings", required=True,
+                                 help="the test critic's findings file, its probes run")
+        if name in ("test", "record"):
             command.add_argument("--timeout", type=float, default=None)
         if name == "uncover":
             command.add_argument("--reason", required=True)
@@ -608,30 +989,67 @@ def main(argv: list[str]) -> int:
     if chosen is None:
         parser.print_usage(sys.stderr)
         return 2
+    import critic  # noqa: E402 -- imported here, since the critic's carrier imports this one
+    # The copy of this module the critic's carrier imported, whose refusals reach `main` from
+    # inside `critic.tally` under that copy's classes when this file runs as a script.
+    import ledger as imported  # noqa: E402
+
+    if chosen == "writer":
+        definition = _arg(args, "file") or WRITER
+        try:
+            with open(definition, encoding="utf-8") as handle:
+                reasons = check_writer(handle.read())
+        except (OSError, critic.Unreadable) as error:
+            print(f"{definition}: {error}", file=sys.stderr)
+            return 2
+        _print({"file": definition, "holds": not reasons, "refused": [*reasons]})
+        return 0 if not reasons else 1
     item, root = _arg(args, "item") or "", os.path.abspath(_arg(args, "root") or ".")
+    timeout: object = getattr(args, "timeout", None)
+    limit = timeout if isinstance(timeout, float) else None
     try:
         resolved = reader.load(_arg(args, "skills_root") or ".")
         path = path_for(resolved, root, item)
+        ident = _arg(args, "criterion") or ""
         if chosen == "path":
             _print({"item": item, "path": path, "kept": os.path.exists(path)})
             return 0
         if chosen == "init":
             _print({"path": path, **init(path, item, _args(args, "criterion"))})
             return 0
+        if chosen == "brief":
+            interface = _arg(args, "interface") or ""
+            try:
+                with open(interface, encoding="utf-8") as handle:
+                    stated = handle.read()
+            except OSError as error:
+                raise Unreadable(f"the interface statement {interface} could not be read: "
+                                 f"{error}") from error
+            refused_by = _arg(args, "findings")
+            previous = missed(critic.load(refused_by)) if refused_by else None
+            _print(brief(load(path, item), ident, stated, root, _args(args, "path"), previous))
+            return 0
         if chosen == "uncover":
-            _print(uncover(path, item, _arg(args, "criterion") or "", _arg(args, "reason") or ""))
+            _print(uncover(path, item, ident, _arg(args, "reason") or ""))
             return 0
         if chosen == "iterate":
             _print({"item": item, "iterations": iterate(path, item)})
             return 0
-        config = config_digest(resolved)
-        if chosen == "record":
-            ident = _arg(args, "criterion") or ""
+        if chosen == "confirm":
             _criterion(load(path, item), ident)
-            timeout: object = getattr(args, "timeout", None)
-            evidence = run_evidence(root, config, _args(args, "command"),
-                                    timeout if isinstance(timeout, float) else None)
-            entry = record(path, item, ident, evidence)
+            findings = critic.load(_arg(args, "findings") or "")
+            _print(confirm(path, item, ident, root, findings))
+            return 0
+        config = config_digest(resolved)
+        if chosen == "test":
+            _criterion(load(path, item), ident)
+            files = file_digests(root, _args(args, "file"))
+            command = _arg(args, "command") or ""
+            red = observe_red(root, config, files, command, _arg(args, "base"), limit)
+            _print(register_test(path, item, ident, root, files, command, red))
+            return 0
+        if chosen == "record":
+            entry = record(path, item, ident, root, config, limit)
             _print(entry)
             return 0 if entry["state"] == PASSING else 1
         answer = read(load(path, item), binding(root, config))
@@ -640,10 +1058,10 @@ def main(argv: list[str]) -> int:
     except reader.ConfigError as error:
         print(str(error), file=sys.stderr)
         return 2
-    except Unreadable as error:
+    except (Unreadable, critic.Unreadable, imported.Unreadable) as error:
         print(str(error), file=sys.stderr)
         return 2
-    except LedgerError as error:
+    except (LedgerError, imported.LedgerError) as error:
         _print({"holds": False, "refused": str(error)})
         return 1
 
@@ -700,6 +1118,8 @@ def _write(path: str, ledger: reader.Block) -> None:
 
 
 def self_test() -> int:
+    import critic  # noqa: E402 -- imported here, since the critic's carrier imports this one
+
     failures = 0
 
     def check_that(name: str, ok: bool, detail: str = "") -> None:
@@ -725,16 +1145,55 @@ def self_test() -> int:
     def reading_of(ledger: reader.Block, now: reader.Block, index: int = 0) -> reader.Value:
         return reader.as_blocks(read(ledger, now)["criteria"])[index]["reading"]
 
+    def state_of(index: int = 0) -> reader.Value:
+        return reader.as_blocks(load(path, "7").get("criteria"))[index].get("state")
+
+    def test_of(index: int = 0) -> reader.Block:
+        return reader.as_block(reader.as_blocks(load(path, "7").get("criteria"))[index].get("test"))
+
+    def plant(relative: str, text: str) -> None:
+        with open(os.path.join(root, relative), "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def a_pass(findings: list[reader.Value] | None = None, at: str | None = None) -> reader.Block:
+        """The test critic's pass, read at the head now unless `at` names another."""
+        return {"format": critic.FORMAT, "use": "test", "head": at or head(root),
+                "findings": findings or []}
+
+    def register(ident: str, files: list[str], command: str, base: str | None = None) -> None:
+        held = file_digests(root, files)
+        register_test(path, "7", ident, root, held,
+                      command, observe_red(root, config, held, command, base))
+
     config = hashlib.sha256(b"a configuration").hexdigest()
     other_config = hashlib.sha256(b"another configuration").hexdigest()
 
+    print("The test writer's tool list:")
+    with open(WRITER, encoding="utf-8") as handle:
+        shipped = check_writer(handle.read())
+    check_that("the shipped test writer holds a writer and nothing that reads",
+               shipped == [], f"{shipped}")
+    for name, frontmatter_text, fragment in (
+        ("a definition naming no tools, which inherits every tool", "name: w\n", "inherits"),
+        ("an empty tool list", "name: w\ntools: []\n", "is empty"),
+        ("a reader beside the writer", "name: w\ntools: Write, Read\n", "`Read` is not"),
+        ("an editor, which reads before it writes", "name: w\ntools: Edit\n", "`Edit` is not"),
+        ("a shell hidden on a continuation line", "name: w\ntools: Write,\n  Bash\n",
+         "`Bash` is not"),
+        ("a search tool in a block list", "name: w\ntools:\n- Write\n- Grep\n", "`Grep` is not"),
+    ):
+        reasons = check_writer(f"---\n{frontmatter_text}---\nbody\n")
+        check_that(f"⛔ {name} is refused", any(fragment in reason for reason in reasons),
+                   f"{reasons}")
+
     with tempfile.TemporaryDirectory() as scratch:
         root = _scratch_repository(scratch)
+        first_commit = head(root)
         store = os.path.join(scratch, "store")
         path = item_file(store, repository_key(root), "7")
 
-        print("Opening the ledger:")
-        opened = init(path, "7", ["the export carries the field", "the guide says so"])
+        print("\nOpening the ledger:")
+        opened = init(path, "7", ["a.txt says two", "the guide says so"])
         check_that("every criterion opens `stated`",
                    [reader.as_text(entry.get("state")) for entry in reader.as_blocks(opened.get("criteria"))]
                    == [STATED, STATED], f"{opened}")
@@ -751,36 +1210,119 @@ def self_test() -> int:
                    repository_key(second_tree) == repository_key(root),
                    f"{repository_key(second_tree)} against {repository_key(root)}")
 
-        print("\nEvidence, and the head it is bound to:")
-        failing = record(path, "7", "c1", run_evidence(root, config, ["true", "exit 3"]))
-        check_that("a command exiting non-zero records `failing`",
-                   failing["state"] == FAILING, f"{failing}")
-        passing = record(path, "7", "c1", run_evidence(root, config, ["grep -q one a.txt"]))
-        check_that("every command exiting zero records `passing`",
-                   passing["state"] == PASSING, f"{passing}")
-        check_that("evidence taken at the head the reading is taken at reads passing",
-                   reading_of(load(path, "7"), binding(root, config)) == PASSING)
+        print("\nWhat the test writer is handed:")
+        handed = brief(load(path, "7"), "c1", "a.txt is read with grep", root, ["checks/c1.sh"])
+        check_that("the brief carries the criterion as the ledger holds it, and the path to write",
+                   handed.get("text") == "a.txt says two" and handed.get("write") == ["checks/c1.sh"],
+                   f"{handed}")
+        ok, said = refused(lambda: brief(load(path, "7"), "c1", "x", root, ["a.txt"]),
+                           "already exists")
+        check_that("⛔ a path the tree holds is refused, since the writer cannot read to replace it",
+                   ok, said)
+        ok, said = refused(lambda: brief(load(path, "7"), "c1", "x", root, ["../out.sh"]),
+                           "outside the tree")
+        check_that("⛔ a path outside the tree is refused", ok, said)
 
+        print("\nThe red a test is registered on:")
+        plant("check1.sh", "grep -q two a.txt\n")
+        plant("check0.sh", "grep -q one a.txt\n")
+        ok, said = refused(lambda: record(path, "7", "c1", root, config), "no registered test")
+        check_that("⛔ a criterion with no test cannot be recorded", ok, said)
+        ok, said = refused(lambda: register("c1", ["check0.sh"], "sh check0.sh"),
+                           "no red was observed")
+        check_that("⛔ a test that passes where its behaviour is absent is never registered",
+                   ok and "test" not in reader.as_blocks(load(path, "7").get("criteria"))[0], said)
+        ok, said = refused(lambda: observe_red(root, config, file_digests(root, ["check1.sh"]),
+                                               "sleep 5", None, 0.5), "timed out")
+        check_that("⛔ a test that timed out observed no red", ok, said)
+        ok, said = refused(lambda: file_digests(root, ["absent.sh"]), "not a file")
+        check_that("a test file the tree does not hold is refused", ok, said)
+        with open(os.path.join(root, ".git", "info", "exclude"), "a", encoding="utf-8") as handle:
+            handle.write("ignored.sh\n")
+        plant("ignored.sh", "true\n")
+        ok, said = refused(lambda: file_digests(root, ["ignored.sh"]), "ignores")
+        check_that("⛔ a test file the repository ignores is refused, the binding not reading it",
+                   ok, said)
+        os.remove(os.path.join(root, "ignored.sh"))
+        register("c1", ["check1.sh"], "sh check1.sh")
+        test = test_of()
+        check_that("a test red at the head is registered with its red, and the criterion stays stated",
+                   state_of() == STATED and reader.as_block(test.get("red")).get("at") == "head"
+                   and reader.as_block(test.get("red")).get("status") == 1
+                   and "confirmed" not in test, f"{test}")
+        ok, said = refused(lambda: record(path, "7", "c1", root, config), "never confirmed")
+        check_that("⛔ a criterion cannot reach failing on a test no critic confirmed",
+                   ok and state_of() == STATED, said)
+
+        print("\nThe test critic's confirmation:")
+        ok, said = refused(lambda: confirm(path, "7", "c1", root, {**a_pass(), "use": "diff"}),
+                           "only by the `test` use")
+        check_that("⛔ a pass of another use confirms nothing", ok, said)
+        ok, said = refused(lambda: confirm(path, "7", "c1", root, a_pass(at="0" * 40)),
+                           "not at the head")
+        check_that("⛔ a pass read at another head confirms nothing", ok, said)
+        derived: reader.Block = {"id": "f1", "claim": "the test asserts what the code prints, not the criterion",
+                   "where": "check1.sh:1", "firing": True,
+                   "probe": {"command": "true", "expect_exit": 0}}
+        ok, said = refused(lambda: confirm(path, "7", "c1", root, a_pass([derived])),
+                           "were not run")
+        check_that("⛔ a pass whose probe was never run confirms nothing", ok, said)
+        caught = critic.reproduce(a_pass([derived]), root)
+        ok, said = refused(lambda: confirm(path, "7", "c1", root, caught),
+                           "reproduced against this test")
+        check_that("⛔ a test the critic caught -- its finding reproduced -- is not confirmed",
+                   ok and "confirmed" not in test_of(), said)
+        plant("check1.sh", "grep -q two a.txt # edited\n")
+        ok, said = refused(lambda: confirm(path, "7", "c1", root, a_pass()), "changed since")
+        check_that("⛔ a test edited since its red cannot be confirmed", ok, said)
+        plant("check1.sh", "grep -q two a.txt\n")
+        cleared = critic.reproduce(
+            a_pass([{**derived, "probe": {"command": "false", "expect_exit": 0}}]), root)
+        check_that("what a refused test missed is each finding that reproduced, and no other",
+                   missed(caught) == [{"claim": derived["claim"], "where": derived["where"]}]
+                   and missed(cleared) == [], f"{missed(caught)} {missed(cleared)}")
+        again = brief(load(path, "7"), "c1", "x", root, ["checks/c1.sh"], missed(caught))
+        check_that("and it goes with the brief for the test written in its place",
+                   again.get("missed") == missed(caught) and "missed" not in handed, f"{again}")
+        confirm(path, "7", "c1", root, cleared)
+        check_that("a pass whose every probe ran and none reproduced confirms the test",
+                   isinstance(test_of().get("confirmed"), dict), f"{test_of()}")
+
+        print("\nEvidence, read off the confirmed test, and the head it is bound to:")
+        failing = record(path, "7", "c1", root, config)
+        check_that("the confirmed test exiting non-zero records `failing`",
+                   failing["state"] == FAILING, f"{failing}")
         with open(os.path.join(root, "a.txt"), "a", encoding="utf-8") as handle:
             handle.write("two\n")
         check_that("⛔ an uncommitted change after the evidence reads it stale",
                    reading_of(load(path, "7"), binding(root, config)) == STALE)
+        passing = record(path, "7", "c1", root, config)
+        check_that("the same test exiting zero records `passing`",
+                   passing["state"] == PASSING
+                   and reader.as_block(passing.get("evidence")).get("files") == test_of().get("files"),
+                   f"{passing}")
         _git(root, "commit", "-q", "-am", "two")
         later = read(load(path, "7"), binding(root, config))
         c1 = reader.as_blocks(later["criteria"])[0]
         check_that("⛔ evidence taken at an earlier head reads stale, not passing",
                    c1["reading"] == STALE and "head" in reader.as_texts(c1.get("moved"))
                    and later["holds"] is False, f"{later}")
-        record(path, "7", "c1", run_evidence(root, config, ["grep -q two a.txt"]))
-        check_that("evidence taken again at the new head reads passing",
+        record(path, "7", "c1", root, config)
+        check_that("the same test run again at the new head reads passing",
                    reading_of(load(path, "7"), binding(root, config)) == PASSING)
         check_that("⛔ evidence taken under another configuration reads stale",
                    reading_of(load(path, "7"), binding(root, other_config)) == STALE)
-        with open(os.path.join(root, "new.txt"), "w", encoding="utf-8") as handle:
-            handle.write("untracked\n")
+        plant("new.txt", "untracked\n")
         check_that("⛔ an untracked file added after the evidence reads it stale",
                    reading_of(load(path, "7"), binding(root, config)) == STALE)
         os.remove(os.path.join(root, "new.txt"))
+        plant("check1.sh", "grep -q . a.txt\n")
+        ok, said = refused(lambda: record(path, "7", "c1", root, config), "changed since")
+        check_that("⛔ a test edited after its confirmation is not run: passing is read off that "
+                   "same test", ok, said)
+        check_that("and the edit reads the passing evidence stale",
+                   reading_of(load(path, "7"), binding(root, config)) == STALE)
+        plant("check1.sh", "grep -q two a.txt\n")
 
         sub = os.path.join(root, "sub")
         os.makedirs(sub)
@@ -796,8 +1338,7 @@ def self_test() -> int:
         check_that("⛔ read from a subdirectory, an untracked file's content still binds",
                    worktree_digest(sub) != from_sub)
         before_outside = worktree_digest(sub)
-        with open(os.path.join(root, "outside.txt"), "w", encoding="utf-8") as handle:
-            handle.write("outside\n")
+        plant("outside.txt", "outside\n")
         check_that("⛔ read from a subdirectory, an untracked file outside it still binds",
                    worktree_digest(sub) != before_outside)
         check_that("a subdirectory and the tree's top read one binding",
@@ -810,16 +1351,31 @@ def self_test() -> int:
         check_that("⛔ evidence over a tree that changed while the commands ran is refused",
                    ok, said)
         _git(root, "checkout", "-q", "--", "a.txt")
-        ok, said = refused(lambda: record(path, "7", "c9", run_evidence(root, config, ["true"])),
-                           "no criterion")
+        ok, said = refused(lambda: record(path, "7", "c9", root, config), "no criterion")
         check_that("evidence for a criterion the ledger does not carry is refused", ok, said)
-        record(path, "7", "c1", run_evidence(root, config, ["grep -q two a.txt"]))
+
+        print("\nA test written after the work, its red observed at the base:")
+        ok, said = refused(lambda: register("c1", ["check1.sh"], "sh check1.sh"),
+                           "no red was observed")
+        check_that("⛔ once the work is in, the test gives no red at the head", ok, said)
+        register("c1", ["check1.sh"], "sh check1.sh", first_commit)
+        test = test_of()
+        red = reader.as_block(test.get("red"))
+        check_that("its red is observed at the base it shares with the work, the test laid over it",
+                   red.get("at") == "base" and red.get("commit") == first_commit
+                   and red.get("status") == 1, f"{red}")
+        check_that("⛔ registering a test again drops its confirmation and its evidence",
+                   state_of() == STATED and "confirmed" not in test
+                   and "evidence" not in reader.as_blocks(load(path, "7").get("criteria"))[0],
+                   f"{load(path, '7')}")
+        confirm(path, "7", "c1", root, a_pass())
+        check_that("confirmed again, the same test green at the head records passing",
+                   record(path, "7", "c1", root, config)["state"] == PASSING)
 
         print("\nA criterion with no test form:")
         ok, said = refused(lambda: uncover(path, "7", "c2", "  "), "no written reason")
         check_that("⛔ uncovered with no written reason is refused", ok, said)
-        check_that("and the refused request wrote nothing",
-                   reader.as_blocks(load(path, "7").get("criteria"))[1]["state"] == STATED)
+        check_that("and the refused request wrote nothing", state_of(1) == STATED)
         uncover(path, "7", "c2", "prose for a person; no command reads whether a guide is clear")
         held = read(load(path, "7"), binding(root, config))
         check_that("uncovered with a reason stands, and with c1 passing the ledger holds",
@@ -843,6 +1399,9 @@ def self_test() -> int:
         def evidence_of(ledger: reader.Block) -> reader.Block:
             return reader.as_block(entry(ledger, 0).get("evidence"))
 
+        def test_in(ledger: reader.Block) -> reader.Block:
+            return reader.as_block(entry(ledger, 0).get("test"))
+
         planted(lambda ledger: entry(ledger, 1).pop("reason"), "no written reason",
                 "an uncovered criterion whose reason was deleted")
 
@@ -855,6 +1414,27 @@ def self_test() -> int:
                 "`passing` with no evidence")
         planted(lambda ledger: evidence_of(ledger).pop("head"), "no `head`",
                 "evidence bound to no head")
+        planted(lambda ledger: test_in(ledger).pop("confirmed"), "no confirmed test",
+                "`passing` over a test no critic confirmed")
+        planted(lambda ledger: entry(ledger, 0).pop("test"), "no confirmed test",
+                "`passing` with no test at all")
+
+        def another_command(ledger: reader.Block) -> None:
+            reader.as_blocks(evidence_of(ledger).get("commands"))[0]["command"] = "true"
+
+        planted(another_command, "that same test", "`passing` read off a command other than the test")
+
+        def another_file(ledger: reader.Block) -> None:
+            reader.as_blocks(evidence_of(ledger).get("files"))[0]["digest"] = "0" * 64
+
+        planted(another_file, "that same test", "`passing` read off files other than the test's")
+
+        def green_red(ledger: reader.Block) -> None:
+            reader.as_block(test_in(ledger).get("red"))["status"] = 0
+
+        planted(green_red, "never one written over a pass", "a red written as exit 0")
+        planted(lambda ledger: test_in(ledger).pop("red"), "no observed red",
+                "a test with no observed red")
 
         def moved_evidence(ledger: reader.Block) -> None:
             moved = _copy(evidence_of(ledger))
@@ -873,6 +1453,13 @@ def self_test() -> int:
                 "a state outside the four")
         planted(lambda ledger: ledger.update({"format": True}), "format",
                 "a format written as `true`")
+        planted(lambda ledger: ledger.update({"format": f"{FORMAT}"}), "format",
+                "a format written as text")
+        check_that("⛔ the format `form` prints is the one a ledger is held to",
+                   reader.as_block(FORM["fields"]).get("format") == FORMAT,
+                   f"{reader.as_block(FORM['fields']).get('format')!r}")
+        planted(lambda ledger: ledger.update({"format": 1}), "format",
+                "a ledger of the format before tests were registered")
         planted(lambda ledger: ledger.update({"verdict": "fine"}), "the format does not",
                 "a key the format does not carry")
         ok, said = malformed(lambda: load(path, "8"), "read as item")
@@ -918,33 +1505,81 @@ def self_test() -> int:
 
         print("\nThe command line:")
         for argv, operation in (
-            (["record", "--item", "7", "--criterion", "c1", "--command", "true"], "record"),
+            (["record", "--item", "7", "--criterion", "c1"], "record"),
             (["init", "--item", "7", "--criterion", "a", "--criterion", "b"], "init"),
+            (["test", "--item", "7", "--criterion", "c1", "--file", "t", "--command", "c"], "test"),
+            (["confirm", "--item", "7", "--criterion", "c1", "--findings", "f"], "confirm"),
+            (["brief", "--item", "7", "--criterion", "c1", "--interface", "i", "--path", "p"],
+             "brief"),
             (["uncover", "--item", "7", "--criterion", "c1", "--reason", "r"], "uncover"),
             (["read", "--item", "7"], "read"),
             (["iterate", "--item", "7"], "iterate"),
+            (["writer"], "writer"),
         ):
             parsed = build_parser().parse_args(argv)
             check_that(f"`{argv[0]}` is read as the `{operation}` operation",
                        _arg(parsed, "operation") == operation, f"{parsed}")
-        recording = build_parser().parse_args(
-            ["record", "--item", "7", "--criterion", "c1", "--command", "a", "--command", "b"])
-        check_that("`record`'s commands are kept apart from the operation's name",
-                   _args(recording, "command") == ["a", "b"], f"{recording}")
+        testing = build_parser().parse_args(
+            ["test", "--item", "7", "--criterion", "c1", "--file", "a", "--file", "b",
+             "--command", "c"])
+        check_that("`test`'s command is kept apart from the operation's name",
+                   _args(testing, "file") == ["a", "b"] and _arg(testing, "command") == "c",
+                   f"{testing}")
+
+        check_that("`writer` over the shipped definition exits 0", _quiet_main(["writer"]) == 0)
+        reader_agent = os.path.join(scratch, "reader.md")
+        with open(reader_agent, "w", encoding="utf-8") as handle:
+            handle.write("---\nname: w\ntools: Write, Read\n---\n")
+        check_that("`writer` over a definition holding a reader exits 1",
+                   _quiet_main(["writer", "--file", reader_agent]) == 1)
+        check_that("`writer` over no definition exits 2",
+                   _quiet_main(["writer", "--file", os.path.join(scratch, "absent.md")]) == 2)
 
         project = _scratch_project(scratch, root, os.path.join(scratch, "cli-store"))
         common = ["--skills-root", project]
         at = ["--item", "9", "--root", root]
         check_that("`init` exits 0",
-                   _quiet_main([*common, "init", *at, "--criterion", "a.txt holds two"]) == 0)
+                   _quiet_main([*common, "init", *at, "--criterion", "a.txt holds three"]) == 0)
         check_that("`read` over a stated criterion exits 1",
                    _quiet_main([*common, "read", *at]) == 1)
-        check_that("`record` over a failing command exits 1",
-                   _quiet_main([*common, "record", *at, "--criterion", "c1",
-                                "--command", "grep -q three a.txt"]) == 1)
-        check_that("`record` over a passing command exits 0",
-                   _quiet_main([*common, "record", *at, "--criterion", "c1",
-                                "--command", "grep -q two a.txt"]) == 0)
+        interface = os.path.join(scratch, "interface.txt")
+        with open(interface, "w", encoding="utf-8") as handle:
+            handle.write("a.txt is a text file at the tree's top\n")
+        check_that("`brief` exits 0",
+                   _quiet_main([*common, "brief", *at, "--criterion", "c1", "--interface",
+                                interface, "--path", "cli.sh"]) == 0)
+        refusal = os.path.join(scratch, "refusal.json")
+        _write(refusal, caught)
+        check_that("`brief` handed the findings a refused test drew exits 0",
+                   _quiet_main([*common, "brief", *at, "--criterion", "c1", "--interface",
+                                interface, "--path", "cli.sh", "--findings", refusal]) == 0)
+        check_that("`brief` naming a path the tree holds exits 1",
+                   _quiet_main([*common, "brief", *at, "--criterion", "c1", "--interface",
+                                interface, "--path", "a.txt"]) == 1)
+        plant("cli.sh", "grep -q three a.txt\n")
+        check_that("`test` over a test that passes already exits 1",
+                   _quiet_main([*common, "test", *at, "--criterion", "c1", "--file", "cli.sh",
+                                "--command", "true"]) == 1)
+        check_that("`test` over a test red at the head exits 0",
+                   _quiet_main([*common, "test", *at, "--criterion", "c1", "--file", "cli.sh",
+                                "--command", "sh cli.sh"]) == 0)
+        check_that("`record` before any confirmation exits 1",
+                   _quiet_main([*common, "record", *at, "--criterion", "c1"]) == 1)
+        findings = os.path.join(scratch, "findings.json")
+        _write(findings, a_pass())
+        check_that("`confirm` over a pass that counted nothing exits 0",
+                   _quiet_main([*common, "confirm", *at, "--criterion", "c1",
+                                "--findings", findings]) == 0)
+        _write(findings, {"format": critic.FORMAT, "use": "test"})
+        check_that("`confirm` over a findings file that does not hold to its format exits 2",
+                   _quiet_main([*common, "confirm", *at, "--criterion", "c1",
+                                "--findings", findings]) == 2)
+        check_that("`record` over the confirmed test failing exits 1",
+                   _quiet_main([*common, "record", *at, "--criterion", "c1"]) == 1)
+        with open(os.path.join(root, "a.txt"), "a", encoding="utf-8") as handle:
+            handle.write("three\n")
+        check_that("`record` over the confirmed test passing exits 0",
+                   _quiet_main([*common, "record", *at, "--criterion", "c1"]) == 0)
         check_that("`read` over fresh passing evidence exits 0",
                    _quiet_main([*common, "read", *at]) == 0)
         check_that("`uncover` with a blank reason exits 1",
