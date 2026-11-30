@@ -122,8 +122,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" read --item <the item> --roo
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" decide --point implement [--estimate <the item's estimate>] [--web]
 ```
 
-- **`read` exits 0** ⇒ this item's research and implementation plan are kept. The work starts from
-  those two documents, and the steps below take their readings from the research rather than again.
+- **`read` exits 0** ⇒ this item's research and implementation plan are kept, over the tree as it
+  stands. The work starts from those two documents, and the steps below take their readings from
+  the research rather than again. A `read` naming the documents `stale` means the tree moved since
+  the plan was kept, and the research is run again from `decide`.
 - **`decide` exits 3** ⇒ no worker runs. Every step below runs in this window, as it always has, and
   the reply mentions no research. `--web` is passed only where the person running this role asked
   for a web reader on the invocation, never because an item looks like it needs one.

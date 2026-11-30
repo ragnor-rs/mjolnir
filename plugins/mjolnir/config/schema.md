@@ -11537,7 +11537,10 @@ The researcher holds a shell because its slices are answered by the plugin's own
 port's reads, the specification carrier, the built check's form. ⛔ **Every shell call a researcher
 makes goes through `research.py guard`**, a `PreToolUse` hook that reads the call's agent type and
 admits only one command that reads: a git subcommand from the carrier's list, or one of the
-plugin's own scripts with a subcommand and flags the carrier lists as reading. A command that
+plugin's own scripts with a subcommand and flags the carrier lists as reading. A refused flag is
+refused in every spelling its parser accepts, an abbreviation included, and the subcommand is read
+where the script's parser reads it, after the one flag that comes before it. A git subcommand that
+writes the index, as `status`, `diff` and `describe` each can, is not on the list. A command that
 chains, redirects, substitutes or expands is refused whatever it runs, so the command the hook read
 is the command that runs. The hook answers nothing for any other agent's call. It fails closed for
 a worker's call it cannot read and open for everybody else's, because a hook that refused every
@@ -11598,9 +11601,11 @@ two. Running the implementing leg itself in a separate process is not this secti
 `research.py` holds the setting's reading, the guard, the tool lists, the brief's shape, and the
 documents' order and binding. `decide` says whether workers run and which, and exits 3 where none
 does. `guard` is the hook. `agent` holds the shipped definitions. `form` prints the brief, findings
-and document formats. `write` keeps one document, and `read` reports which are kept and exits zero
-only where all three are. What a worker found, and whether the implementation plan answers the
-item, are the implementing role's reading. The carrier holds neither.
+and document formats. `write` keeps one document. `read` reports which are kept, and exits zero only
+where all three are and the tree's head and content are still the ones the plan was kept at:
+documents read over a tree that moved since are reported stale, and the research is run again.
+What a worker found, and whether the implementation plan answers the item, are the implementing
+role's reading. The carrier holds neither.
 
 ## What the toolkit installs into a project, and what takes it out
 

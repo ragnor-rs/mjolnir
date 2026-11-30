@@ -4175,8 +4175,10 @@ is
 
 ### What this does not establish
 
-No role reads `contract`, `critics`, `goal.source`, `goal.metric`, `goal.on_spent` or
-`orchestration`, and `merge.mode`'s `auto_when_proven` admits nothing until § 7 states the record
+No role reads `contract`, `critics`, `goal.source`, `goal.metric`, `goal.on_spent`,
+`orchestration.item` or `orchestration.milestone`. `orchestration.research` is read by the
+implementing role, by [`schema.md § 47`](../plugins/mjolnir/config/schema.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to),
+and `merge.mode`'s `auto_when_proven` admits nothing until § 7 states the record
 such a merge carries. `contract.grouping` is held only to being written where the scope is a
 grouping. Whether it names a grouping the project carries is unchecked, because the scope it serves
 resolves to `none`.

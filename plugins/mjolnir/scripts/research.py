@@ -124,9 +124,19 @@ SCRIPTS: dict[str, tuple[str, ...] | None] = {
 }
 
 # Flags refused on every script: a suite builds scratch repositories, and the
-# rest each write through the tracker, the baseline or the grouping.
+# rest each write through the tracker, the baseline or the grouping. ⛔ Refused
+# in every spelling the script's parser accepts, and argparse accepts any
+# unique prefix of a long flag, so an abbreviation of one is refused too.
 REFUSED_FLAGS = ("--self-test", "--stamp", "--create", "--advance-to", "--revert-on",
                  "--mark-released", "--intend", "--landing-text", "--as-writer")
+
+# A script's own flag that is also a prefix of a refused one, admitted because a
+# parser matches a flag spelled whole before it tries it as an abbreviation.
+WHOLE_FLAGS = ("--in",)
+
+# The one flag a script takes before its subcommand. Its value is skipped when
+# the subcommand is read, or the value would be read as the subcommand.
+GLOBAL_FLAG = "--skills-root"
 
 # The port operations that read. ⛔ Every other operation writes, or reports a
 # write it would make, and is refused.
@@ -135,11 +145,16 @@ READ_OPERATIONS = ("read_item", "read_comments", "read_blockers", "read_relation
                    "read_vocabulary", "search_items", "grouping_items", "open_groupings",
                    "checklist_read", "item_number")
 
-# The git subcommands that read. `status` is not one: it refreshes the index,
-# which is a write into the repository.
-GIT_READS = ("log", "show", "diff", "blame", "ls-files", "ls-tree", "rev-parse", "grep",
-             "cat-file", "merge-base", "describe", "shortlog", "rev-list")
-GIT_REFUSED = ("--output", "-O", "--open-files-in-pager", "--ext-diff", "--textconv")
+# The git subcommands that read and never write the index. `status`, `diff` and
+# `describe --dirty` are none of them: each refreshes the index and writes it
+# back where an entry's cached stat is out of date. A worker reads a commit's
+# change through `show` or `log -p` instead.
+GIT_READS = ("log", "show", "blame", "ls-files", "ls-tree", "rev-parse", "grep",
+             "cat-file", "merge-base", "shortlog", "rev-list")
+# Long flags that write a file or run a program, refused whole and abbreviated,
+# since git accepts any unique prefix of a long option. `grep`'s `-O` takes the
+# program attached, so it is refused in any short spelling that carries the letter.
+GIT_REFUSED = ("--output", "--open-files-in-pager", "--ext-diff", "--textconv", "--filters")
 
 
 def _block(loaded: object) -> dict[str, object]:
@@ -163,27 +178,40 @@ def _flag(arg: str) -> str:
     return arg.split("=", 1)[0]
 
 
+def _spells(arg: str, flag: str) -> bool:
+    """Whether `arg` is `flag` as a parser reads it: whole, or a prefix of it, with or without `=`."""
+    name = _flag(arg)
+    return name.startswith("--") and len(name) > 2 and flag.startswith(name)
+
+
 def _script_reason(script: str, args: list[str]) -> str | None:
     """Why a plugin script with these arguments is refused, or None where it reads only."""
     if script not in SCRIPTS:
         return f"`{script}` is not one of the scripts a worker may run"
     for arg in args:
-        if _flag(arg) in REFUSED_FLAGS:
-            return f"`{_flag(arg)}` writes, or builds a scratch repository"
+        if _flag(arg) in WHOLE_FLAGS:
+            continue
+        hit = next((flag for flag in REFUSED_FLAGS if _spells(arg, flag)), None)
+        if hit is not None:
+            return f"`{_flag(arg)}` is `{hit}`, which writes or builds a scratch repository"
     allowed = SCRIPTS[script]
     if allowed is not None:
-        first = next((arg for arg in args if not arg.startswith("-")), None)
+        at = 0
+        while at < len(args) and (args[at] == GLOBAL_FLAG
+                                  or args[at].startswith(GLOBAL_FLAG + "=")):
+            at += 1 if "=" in args[at] else 2
+        first = args[at] if at < len(args) else None
         if first not in allowed:
-            return f"`{script}` is admitted only as {', '.join(allowed)}"
+            return (f"`{script}` is admitted only as {', '.join(allowed)}, named first after "
+                    f"`{GLOBAL_FLAG}` and its value")
     if script == "port.py":
-        operation = None
         for at, arg in enumerate(args):
-            if arg == "--invoke" and at + 1 < len(args):
-                operation = args[at + 1]
-            elif arg.startswith("--invoke="):
-                operation = arg.split("=", 1)[1]
-        if "--invoke" in [_flag(arg) for arg in args] and operation not in READ_OPERATIONS:
-            return f"the port operation `{operation}` is not one that only reads"
+            if not _spells(arg, "--invoke"):
+                continue
+            operation = arg.split("=", 1)[1] if "=" in arg else (
+                args[at + 1] if at + 1 < len(args) else None)
+            if operation not in READ_OPERATIONS:
+                return f"the port operation `{operation}` is not one that only reads"
     return None
 
 
@@ -202,9 +230,13 @@ def _git_reason(args: list[str]) -> str | None:
     if rest[0] not in GIT_READS:
         return f"`git {rest[0]}` is not a subcommand that only reads"
     for arg in rest[1:]:
-        if any(_flag(arg) == refused or (refused.startswith("--") and arg.startswith(refused))
-               for refused in GIT_REFUSED):
-            return f"`{_flag(arg)}` writes a file or runs a program"
+        hit = next((flag for flag in GIT_REFUSED if _spells(arg, flag)
+                    or _flag(arg).startswith(flag)), None)
+        if hit is not None:
+            return f"`{_flag(arg)}` is `{hit}`, which writes a file or runs a program"
+        if rest[0] == "grep" and arg.startswith("-") and not arg.startswith("--") \
+                and "O" in arg:
+            return f"`{arg}` carries `-O`, which runs a program on the matching files"
     return None
 
 
@@ -385,7 +417,8 @@ def decide(data: reader.Block, undeclared: list[str], point: str, estimate: str 
     orchestration = data.get("orchestration")
     stated = reader.as_block(orchestration).get("research") if isinstance(orchestration, dict) \
         else None
-    held_back = [path for path in undeclared if path.split(".")[0] == "orchestration"]
+    held_back = [path for path in undeclared
+                 if path in ("orchestration", "orchestration.research")]
     if held_back:
         mode, why = DEFAULT_MODE, (f"`{held_back[0]}` is a key the surface declares nowhere yet, "
                                    "so it resolves nothing and research stays in the role's window")
@@ -651,15 +684,25 @@ def write(directory: str, root: str, item: str, kind: str, text: str) -> dict[st
     return {"item": item, "kept": kind, "path": path}
 
 
-def read(directory: str, item: str) -> dict[str, object]:
-    """Which documents are kept for the item, and their paths."""
+def read(directory: str, root: str, item: str) -> dict[str, object]:
+    """Which documents are kept for the item, and whether the tree is still the one they read.
+
+    ⛔ Three kept documents over a tree that moved since the plan do not hold: the
+    documents outlive the tree, so a later pass on the same item would otherwise
+    start from research about a tree that is no longer there.
+    """
     kept = {kind: os.path.exists(os.path.join(directory, FILES[kind])) for kind in KINDS}
-    answer: dict[str, object] = {"item": item, "directory": directory,
-                                 "holds": all(kept.values())}
+    answer: dict[str, object] = {"item": item, "directory": directory}
     for kind in KINDS:
         answer[kind] = os.path.join(directory, FILES[kind]) if kept[kind] else None
+    moved: list[str] = []
     if kept["plan"]:
         _plan_at(directory, item)
+        before: object = json.loads(_read_text(os.path.join(directory, FILES["binding"])))
+        then, now = _block(before), binding(root)
+        moved = [part for part in ("head", "worktree") if then.get(part) != now.get(part)]
+    answer["stale"] = moved
+    answer["holds"] = all(kept.values()) and not moved
     return answer
 
 
@@ -741,7 +784,7 @@ def main(argv: list[str]) -> int:
             _print(write(directory, root, item, _arg(args, "kind") or "",
                          _read_text(_arg(args, "file") or "")))
             return 0
-        held = read(directory, item)
+        held = read(directory, root, item)
         _print(held)
         return 0 if held["holds"] is True else 1
     except reader.ConfigError as error:
@@ -813,6 +856,11 @@ def self_test() -> int:
         "git log --oneline -5",
         "git -C /somewhere show HEAD:a.txt",
         "git --no-pager grep -n needle",
+        "git log -p -3",
+        f"python3 {os.path.join(HERE, 'close_out.py')} --queue --in x",
+        f"python3 {os.path.join(HERE, 'ledger.py')} --skills-root /p read --item 7",
+        f"python3 {os.path.join(HERE, 'research.py')} --skills-root=/p decide --point implement",
+        f"python3 {script} --invoke=read_item --argument 7",
         f"python3 {os.path.relpath(script, here)} --invoke read_comments --argument 7",
     ]
     for command in admitted:
@@ -830,8 +878,38 @@ def self_test() -> int:
         "a worktree": ("git worktree add ../t", "only reads"),
         "a fetch": ("git fetch origin", "only reads"),
         "git status, which writes the index": ("git status", "only reads"),
-        "git diff --output": ("git diff --output=patch", "writes a file"),
-        "git grep -O": ("git grep -O needle", "writes a file"),
+        "git diff, which writes the index": ("git diff", "only reads"),
+        "git describe, which writes the index": ("git describe --dirty", "only reads"),
+        "git log --output": ("git log --output=patch", "writes a file"),
+        "git log --out, an abbreviation of --output": ("git log --out=patch", "writes a file"),
+        "git grep -O": ("git grep -O needle", "runs a program"),
+        "git grep -O with the program attached": ("git grep -Otouch needle", "runs a program"),
+        "git grep -O bundled": ("git grep -nOtouch needle", "runs a program"),
+        "git grep --open, an abbreviation": ("git grep --open=touch needle", "runs a program"),
+        "git cat-file --filters": ("git cat-file --filters HEAD:a.txt", "runs a program"),
+        "a refused flag abbreviated": (f"python3 {os.path.join(HERE, 'close_out.py')} --sta",
+                                       "writes"),
+        "another refused flag abbreviated": (
+            f"python3 {os.path.join(HERE, 'close_out.py')} --cr --in x", "writes"),
+        "a port write flag abbreviated": (f"python3 {script} --mark", "writes"),
+        "a port write flag abbreviated with a value": (f"python3 {script} --adv done",
+                                                       "writes"),
+        "--invoke abbreviated to a write": (f"python3 {script} --inv comment --argument 7",
+                                           "only reads"),
+        "--invoke abbreviated with =": (f"python3 {script} --invo=set_state", "only reads"),
+        "a suite abbreviated": (f"python3 {os.path.join(HERE, 'config.py')} --self-tes",
+                                "writes"),
+        "a writing subcommand behind the global flag's value": (
+            f"python3 {os.path.join(HERE, 'ledger.py')} --skills-root read record --item 7 "
+            "--criterion c1 --command x", "admitted only as"),
+        "a go record behind the global flag's value": (
+            f"python3 {os.path.join(HERE, 'approach.py')} --skills-root decide record --item 7",
+            "admitted only as"),
+        "a document write behind the global flag's value": (
+            f"python3 {os.path.join(HERE, 'research.py')} --skills-root read write --item 7",
+            "admitted only as"),
+        "a subcommand after an end-of-options marker": (
+            f"python3 {os.path.join(HERE, 'ledger.py')} -- record", "admitted only as"),
         "a script elsewhere": ("python3 /tmp/port.py --invoke read_item", "own scripts"),
         "python -c": ("python3 -c print", "with a flag"),
         "a writing port operation": (f"python3 {script} --invoke comment --argument 7",
@@ -969,6 +1047,8 @@ def self_test() -> int:
                    "built_check": {"points": ["implement"]}}).get("workers"))
                and "built" not in json.dumps(decided("always", None, data={
                    "built_check": {"points": ["start"]}}).get("workers")))
+    check_that("an undeclared sibling under orchestration does not hold the stated mode back",
+               decided("always", None, undeclared=["orchestration.typo"]).get("runs") is True)
     ok, detail = refused(lambda: decided("sometimes", None), "none of")
     check_that("a mode outside the alternation is refused", ok, detail)
 
@@ -1016,13 +1096,20 @@ def self_test() -> int:
         _git(root, "checkout", "--", "a.txt")
         write(directory, root, "7", "research", "## w1\nfound it at a.txt:1")
         check_that("the read is open before the implementation plan",
-                   read(directory, "7").get("holds") is False)
+                   read(directory, root, "7").get("holds") is False)
         write(directory, root, "7", "implementation", "1. edit a.txt")
         check_that("all three documents kept read as holding",
-                   read(directory, "7").get("holds") is True)
+                   read(directory, root, "7").get("holds") is True)
+        with open(os.path.join(root, "a.txt"), "a", encoding="utf-8") as handle:
+            handle.write("the tree moved after the research\n")
+        moved = read(directory, root, "7")
+        check_that("documents over a tree that moved since the plan read as stale, not holding",
+                   moved.get("holds") is False and moved.get("stale") == ["worktree"],
+                   str(moved))
+        _git(root, "checkout", "--", "a.txt")
         write(directory, root, "7", "plan", plan)
         check_that("a new plan clears what an earlier pass assembled",
-                   read(directory, "7").get("research") is None)
+                   read(directory, root, "7").get("research") is None)
         with open(os.path.join(root, "new.txt"), "w", encoding="utf-8") as handle:
             handle.write("untracked\n")
         ok, detail = refused(lambda: write(directory, root, "7", "research", "w1 found"),
