@@ -115,6 +115,12 @@ host:
     - workflow: "Critic carrier"
       mirrors: "python3 plugins/mjolnir/scripts/critic.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # § 47's carrier. What this run holds is the read-only command list a research worker's shell
+    # is held to, each shipped worker definition's tool list, and the order the research
+    # documents are kept in.
+    - workflow: "Research carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/research.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     - workflow: "Claim carrier"
       mirrors: "python3 plugins/mjolnir/scripts/claim.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
@@ -1057,18 +1063,27 @@ documents:
         - "docs/single-source-of-truth.md"
         - "docs/test-first-for-a-model-writer.md"
         - "plugins/mjolnir/agents/critic.md"
+        - "plugins/mjolnir/agents/researcher.md"
         - "plugins/mjolnir/agents/test-writer.md"
+        - "plugins/mjolnir/agents/web-reader.md"
       derived_from: ["docs/configuration-surface.md", "docs/divergences-and-rulings.md"]
     # ⚠️ The one carrier that is no leg of the loop, and the row is where that sits: it names the
     # surface alone, like every role carrier, because what admits it and every rule it follows
     # are stated there — and it is derived from the surface for the same reason.
-    # ⚠️ The two subagent definitions, and no role carrier: the surface names each as what § 45's
-    # critic and § 44's test writer are dispatched as, and each names the surface's section in prose
+    # ⚠️ The subagent definitions, and no role carrier: the surface names each as what § 45's critic,
+    # § 44's test writer and § 47's research workers are dispatched as, and each names the surface's
+    # section in prose
     # rather than by a link.
     - document: "plugins/mjolnir/agents/critic.md"
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/agents/test-writer.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/agents/researcher.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/agents/web-reader.md"
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/adoption/SKILL.md"

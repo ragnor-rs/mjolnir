@@ -112,6 +112,39 @@ weighed; on this leg the item's text is what the work is derived from.
 | none, which [`§ 4.4`](../../config/schema.md#44-template) makes a legitimate configuration | the item's stated **outcome**, and the reply reports the condition as unavailable rather than skipping it |
 | neither | a stop: there is nothing to drive the work to, and the remedy is a person's wording rather than this role's reading |
 
+**Then whether the research is handed to read-only workers, where the project says so.**
+[`§ 47`](../../config/schema.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to)
+states when workers run, what holds them to writing nothing and the three documents they leave.
+The documents already kept for the item are read first:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" read --item <the item> --root <work-root>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" decide --point implement [--estimate <the item's estimate>] [--web]
+```
+
+- **`read` exits 0** ⇒ this item's research and implementation plan are kept, over the tree as it
+  stands. The work starts from those two documents, and the steps below take their readings from
+  the research rather than again. A `read` naming the documents `stale` means the tree moved since
+  the plan was kept, and the research is run again from `decide`.
+- **`decide` exits 3** ⇒ no worker runs. Every step below runs in this window, as it always has, and
+  the reply mentions no research. `--web` is passed only where the person running this role asked
+  for a web reader on the invocation, never because an item looks like it needs one.
+- **`decide` exits 0** ⇒ the research is handed over, in this order:
+  1. Hold the definitions with `research.py agent`. A refused definition is not dispatched, and the
+     research runs in this window with the refusal named in the reply.
+  2. Write one brief per worker `decide` listed, in the form `research.py form` prints, carrying the
+     `scripts` and `skills_root` paths `decide` printed. Keep the plan **before any dispatch**:
+     `research.py write --item <the item> --kind plan --file <the plan> --root <work-root>`.
+  3. Dispatch each worker with its brief: a `web` brief to `mjolnir:web-reader`, every other one to
+     `mjolnir:researcher`. The spec reader runs the specification command below and the built-check
+     reader drafts the finding in `built.py form`'s shape. Neither decides anything.
+  4. Put what came back through the ingestion step, then assemble the research, naming every
+     worker's findings and what each could not establish, and keep it with `--kind research`. A
+     refusal that the tree moved means something wrote while the workers ran. Read the tree's
+     status, report what was written, put it back, and run the research again.
+  5. Write the implementation plan from the research, step by step, and keep it with
+     `--kind implementation`.
+
 **And the specification copy that governs the item, read with the condition and before any of it
 is worked** —
 [`§ 39 → The roles that read it while the work is done`](../../config/schema.md#the-roles-that-read-it-while-the-work-is-done-and-what-narrows-their-read)
@@ -148,8 +181,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/built.py" decide --point implement
 ```
 
 - **It exits 3** ⇒ the project runs no step here, and the reply mentions none.
-- **It exits 0** ⇒ read `<work-root>` against each bullet of the condition, write the finding in
-  the form `built.py form` prints, and hand it over with
+- **It exits 0** ⇒ read `<work-root>` against each bullet of the condition — or take the
+  built-check reader's draft where workers ran — write the finding in the form `built.py form`
+  prints, and hand it over with
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/built.py" check --file <the finding> --root <work-root>`.
   A refusal is fixed and handed over again. What comes back says whether this role **proceeds**
   with the finding in the reply, or **stops** with it put to the person.
@@ -166,7 +200,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" decide
 
 - **It exits 3** ⇒ the project asks nothing, and the reply mentions no ask.
 - **It exits 0** ⇒ write the ask in the form `approach.py form` prints — the reading, the condition
-  and the plan — and hold it to that form with
+  and the plan, which is the kept implementation plan where workers ran — and hold it to that form
+  with
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" check --file <the ask>`. Put it to the person
   as one question, approve or decline. Record their answer as it came back:
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" record --item <the item> --answer approved|declined --given "<their words>" --by "<who gave it>"`.
@@ -239,7 +274,9 @@ partial: step 6's test writer never saw the code, and the test critic reads what
 ## 6. The work
 
 **Driven to the condition step 3 read, and bounded by it.** The item is the bound: how a given
-project's software is written is no part of this procedure.
+project's software is written is no part of this procedure. Where workers ran, the work starts from
+the kept research and implementation plan, which `research.py read` names, and never from a
+worker's transcript.
 
 Every edit lands in `<work-root>` and nowhere else, by step 2 — including a file written through a
 tool that takes no root, which lands wherever the session is standing.
@@ -349,6 +386,9 @@ Register, and the language, are
   step 4;
 - where a stub, an absent import or a re-aimed test was noticed, and what was run both ways;
 - that no reading of a test was asked of anybody, which step 5 declines;
+- where workers ran, what `decide` answered, each worker dispatched and its slice, what each could
+  not establish, and the three documents kept; where none ran because a definition was refused,
+  the refusal;
 - where the project asks for the go on the approach, the answer `read` came back with, and who gave
   it;
 - which port fallback was taken, where one was;
