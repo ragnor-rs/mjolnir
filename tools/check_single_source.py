@@ -85,6 +85,7 @@ ROLE_RULES = [
     (RULINGS, RECORDS),
     ("docs/building-itself.md", RECORDS),
     ("docs/test-first-for-a-model-writer.md", RECORDS),
+    ("CHANGELOG.md", RECORDS),
     (READER, EXPLAINS),
     ("docs/build-surface.md", EXPLAINS),
     ("docs/configuration-surface.md", EXPLAINS),
@@ -94,7 +95,7 @@ ROLE_RULES = [
     # file's own first check: with every `*.md` falling under a default, a new
     # store of prose could never be *unclassified*, and the two plants asserting
     # that a new document fails rather than being skipped both stayed green. The
-    # eight names above are each a statement of a **kind**, which lives nowhere
+    # names above are each a statement of a **kind**, which lives nowhere
     # else -- not a second copy of `documents.graph`, which states what each one
     # may name.
 ]

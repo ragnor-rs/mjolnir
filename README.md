@@ -101,6 +101,9 @@ description does not stop being read when the local copies go, and the toolkit c
 take it out. What is owed there, ruling by ruling, and which half of it a check can hold at all, is
 [stated rather than left to you to discover](plugins/mjolnir/config/schema.md#what-a-project-already-holds-that-states-the-loop-and-what-adopting-it-does-to-that).
 
+**Versions are tagged.** An install takes the tree at its default branch. Each tagged version, and
+what it carries, is listed in [`CHANGELOG.md`](CHANGELOG.md).
+
 ## What you type
 
 Skills are addressed **namespaced, with no alias** — the rule, and why it is procedure rather than
