@@ -3319,12 +3319,12 @@ so the version patterns, the replacements and the file list are a project's and 
 module's — which lets the skill beside it carry no version pattern, no version-carrying path and no
 build-file syntax at all. That property is held by a grep over the carrier roots.
 
-**What this repository is not a subject of.** `release.carrier` here is `none` — nothing in this
-tree is versioned for a consumer, the plugin being installed from the tree at its default branch —
-so pointed at this project the carrier answers that it has no subject and exits 3. The suite's
-behavioural arms are therefore asserted against trees it builds itself, the position
+**What this repository is a subject of, and what it is not.** `release.carrier` here is `list`:
+pointed at this project the carrier reads the current version out of each file the list names.
+That reading is all this project exercises — no edit is planted in it — so the suite's behavioural
+arms are asserted against trees it builds itself, the position
 [the title-form module](#what-a-pull-request-title-opens-with-derived-once) occupies for a facet
-this project also does not state.
+this project does not state at all.
 
 What it holds: the current version read out of each file's own capture; a plan that writes nothing;
 an apply that writes every file or none, asserted with the blocked file first *and* second, since a

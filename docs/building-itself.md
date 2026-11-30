@@ -157,8 +157,8 @@ role's prose performed and reported rather than a test asserting it.
   is where the roles are stated.
 - **Nothing here groups work into anything**, so this repository is the project the grouping
   facet's flat-backlog arm was written for. What is takeable next is the dependency graph and the
-  tier above it, read one item at a time; and there is no release either, what ships being the
-  plugin in the tree, continuously. Every role in the loop runs here against a facet whose carrier
+  tier above it, read one item at a time; and a version is cut from whatever has landed rather
+  than planned into. Every role in the loop runs here against a facet whose carrier
   is `none`, so *a project that plans in no grouping* is a shape the toolkit is exercised on. The
   key is
   [`schema.md § 4.8`](../plugins/mjolnir/config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s.

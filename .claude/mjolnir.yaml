@@ -925,9 +925,8 @@ context_guard:
   reread: refuse
 
 release:
-  # The version lives in the two manifests an install reads — the plugin's own and the
-  # marketplace's, which states it twice — and each cut writes a section at the head of the
-  # changelog. `v0.1.0` was tagged on 2026-11-30, by hand, before this list existed; every version
+  # The version lives in the manifests an install reads — the plugin's own and the marketplace's —
+  # and each cut writes a section at the head of the changelog. `v0.1.0` was tagged on 2026-11-30, by hand, before this list existed; every version
   # after it goes through the release role.
   #
   # ⚠️ Nothing is published to a registry: the marketplace is this repository, read by git, so a
@@ -1136,13 +1135,14 @@ spec_corpus:
   absent_reason: >-
     The specification of this toolkit is `plugins/mjolnir/config/schema.md`, read at the tree a
     role is standing in and held by the `documents` facet above. There is no second copy per
-    version: nothing here is versioned (`release.carrier` is `none`), so no branch carries the
-    surface as it stood for a version and there is no ref for a filing role to read it at.
+    version: a version is a tag cut from the default branch, never a branch of its own, so no
+    branch carries the surface as it stood for a version and no grouping names a ref for a filing
+    role to read it at.
   revisit_when: >-
-    This toolkit starts being versioned for consumers, which is the first moment a branch carries
-    a copy of the surface that differs from the default branch's — or a project adopting these
-    roles keeps its specification in its own repository, which is the shape § 39 was written from
-    and which this project is not.
+    A version of this toolkit is maintained on a branch of its own, which is the first moment a
+    branch carries a copy of the surface that differs from the default branch's — or a project
+    adopting these roles keeps its specification in its own repository, which is the shape § 39
+    was written from and which this project is not.
 
 built_check:
   # § 42 at its defaults. Items here are filed against the code as it stands and taken within the
