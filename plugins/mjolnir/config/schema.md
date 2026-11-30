@@ -301,7 +301,8 @@ the subsection below. The reviewing role conducts the review, drives the change'
 what it finds and drives the host's runs to an answer; the finishing role commits, pushes and opens
 the change, and later merges it, moves the item and releases the tree. **A finishing pass that
 meets an open change does not open a second one**, and one that meets a red does not fix it — it
-hands the red to the leg that does, within the bound on returns below.
+hands the red to the reviewing leg, or, on a head that leg has already returned green on, back to
+the implementing leg within the bound on returns below.
 
 **Procedure produces a record and enforcement reads it.** A role that assumes it owns the gate
 fights the hooks; a role that assumes a hook will stop it skips the record the hook reads. So the
@@ -339,7 +340,7 @@ check the skipped role owns, as measured on this repository
 | the starting role | a person, or the ordering (§ 12) | an item the project makes available |
 | the work itself | the starting role, as its last act | the tree cut and entered |
 | the first finishing pass | the session holding the item | the work **handed over**, below |
-| the reviewing role | the first finishing pass | a change open with no review recorded |
+| the reviewing role | the first finishing pass | a change open with no review recorded at its head |
 | the work itself, again | the leg that read a criterion failing | a **return**, within the bound below |
 | the second finishing pass | the reviewing role | the review recorded |
 
@@ -360,24 +361,31 @@ rule). The leg before it hands over by producing the record the hook reads.
 
 **A failed reading returns the work to the implementing leg, and the returns are bounded per
 goal.** A **return** is the work sent back to the implementing leg, on the same item and in the same
-tree, with the criteria read failing as what it is driven to. Two readings make one: a criterion
-read failing at the change's head by a critic that fixes nothing itself — the reviewing role is not
-one, since it fixes what it finds inside its own pass under §2's cap — and a red met by a finishing
-pass on a head the reviewing leg has already returned green on. **The bound counts returns, three
-per goal** — the goal being the item's stated acceptance condition — and the reading that would be
-the fourth is a **stop for the person**, naming the head, the criteria still failing and the returns
-already spent. **The count is kept in the item's ledger**, the item's own record outside every tree
-and every session, and never in a session or per head: a count kept in a session starts again in
-the next one, and a count kept per head starts again at every push — either way a route hands
-itself a fresh cap every time and is unbounded while every individual pass stays within its own.
-⛔ **A count that could not be read is never zero**: where the item's ledger is absent or could not
-be read, no return is made, and a red met by a finishing pass on a head the reviewing leg returned
-green on is a stop for the person naming both. This bound is separate from §2's, which counts the
-fix cycles *inside* one reviewing pass and is unchanged by it.
+tree, with the criteria read failing as where it starts. Two readings make one. The first is a
+criterion read failing at the change's head by a critic that reports and fixes nothing; the
+reviewing role's own findings are not this reading, since that role fixes what it finds inside its
+own pass under §2's cap. The second is a red met by a finishing pass on a head the reviewing leg
+has already returned green on. **The bound counts returns, three per goal** — the goal being the
+item's stated acceptance condition, so an item stating none has no goal and no return is made for
+it — and the reading that would be the fourth is a **stop for the person**, naming the head, the
+criteria still failing and the returns already spent. Three is §2's own cap carried across rather
+than a measured figure. **The count is kept in the item's criteria ledger**, a record of the item's
+own kept outside every tree and every session — not [§ 22](#22-what-enters-the-window-bounded-where-the-call-is-made)'s read
+ledger, which is per session — and never in a session or per head: a count kept in a session starts
+again in the next one, and a count kept per head starts again at every push, so either way a route
+hands itself a fresh cap every time and is unbounded while every individual pass stays within its
+own. ⛔ **A count that could not be read is never zero**: where the item carries no criteria ledger
+or it could not be read, no return is made, and a red met by a finishing pass on a head the
+reviewing leg returned green on is a stop for the person naming both. This bound is separate from
+§2's, which counts the fix cycles *inside* one reviewing pass and is unchanged by it.
+
+**What follows a return is the route from the hand-over again**: the implementing leg hands over on
+the whole condition, the first finishing pass pushes to the same change, and the reviewing role is
+entered on the new head, which carries no review of its own.
 
 Two states are stated here, because several legs read them: the one the implementing leg hands
-over on, and the one the loop ends on and a merge acts on. **The first is the session's own
-reading and the second is never.**
+over on, and the one that ends the returns and that a merge the project's setting admits acts on.
+**The first is the session's own reading and the second is never.**
 
 **Handed over** means: **the implementing session reads the item's own stated acceptance condition
 as answered in the tree, and nothing that condition raised is waiting on a person.** What that
@@ -387,24 +395,31 @@ the session says so rather than continuing. Where the item states no such condit
 makes a legitimate configuration, that is reported as unavailable rather than skipped and the state
 is held against the item's stated outcome instead. This is the one reading on the route the session
 gives about its own work, which the surface refuses for a `done:` check by name (§13). It is
-admissible because **what it licenses is a change being opened, and nothing being merged and no
-loop being ended** — this leg opens none itself.
+admissible because **what it licenses is a change being opened, and nothing being merged unasked
+and no return being ended** — this leg opens none itself.
 
 **Implemented** means: **every criterion of the item's stated acceptance condition passes at the
 change's head, as read by the gate and by the critics** — the gate being the host's runs at that
 head ([§ 2](#reading-a-runs-answer-and-what-a-failure-is),
 [§ 13](#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)), and a critic
-any reader that is not the session that wrote the work: the reviewing role, and whatever reader a
-project carries beside it. A criterion that no reader but the implementing session read is
-**unanswered**, never passing ([§ 11](#a-report-names-what-it-could-not-establish)), and a
-criterion read failing is either fixed inside the reviewing pass or a return, bounded above. **This
-is the state the loop ends on and the only
-one a merge acts on**, whether the merge is asked for or a project's merge setting admits it below —
-so neither the loop's end nor a merge rests on the session's reading of its own work. Agents grading
-their own output skew positive, and the self-reading was admissible only while it merged nothing
+being a reader that did not write the work: a delegated reviewing pass, or whatever reader a project
+carries beside the reviewing role. The reviewing role's own read is a critic's only where the
+session carrying it is not the one that wrote the work, which on a route one session carries end to
+end it is not. A criterion that no reader but the writing session read is **unanswered**, never
+passing ([§ 11](#a-report-names-what-it-could-not-establish)). A criterion read failing is fixed
+inside the reviewing pass, or is a return, or — past the bound, or with no count to read — is a stop
+for the person. An item stating no acceptance condition is never implemented: the state is a
+reading of criteria, and an outcome is not one.
+
+**This is the state that ends the returns, and the only one a merge the project's setting admits
+acts on** — so neither the end of the returns nor a merge nobody was asked about rests on the
+session's reading of its own work. Agents grading their own output skew positive, and the
+self-reading was admissible only while it merged nothing
 ([the measurement](../../../docs/configuration-surface.md#three-rulings-a-verified-loop-could-not-pass-and-what-each-one-kept)).
-In a project mapping no reviewing role and carrying no other critic, the gate is the only reader,
-which is a reason to map one rather than a reason to trust the gate further.
+**An asked merge is not held to it**: the person decides on what the merge ask discloses, exactly as
+below, and a project stating no merge setting has its merge asked whether or not its change has
+reached this state. In a project mapping no reviewing role and carrying no other critic, the gate is
+the only reader, which is a reason to map one rather than a reason to trust the gate further.
 
 **A leg whose role a project does not map, stated per leg:**
 
@@ -482,24 +497,29 @@ nothing is noted for later. The same rule governs the answers a role gives itsel
 what the role does rather than licensing anything, so the role proceeds at its fullest and records
 the answer it gave.
 
-**The answer is recorded rather than reported** — a record in a reply is one the next leg cannot
-read.
+**The person's answer to the merge ask is recorded rather than reported** — a record in a reply is
+one the next leg cannot read.
 
 #### The merge ask is the default
 
 **The ask is the default, and the only behaviour a project that states no merge setting gets.**
 The setting is `merge.mode`; a project stating none has every merge put to the person exactly as
-this section describes, and nothing else on the route reads its absence. What the setting may admit
-in the ask's place is narrow, and it passes the test above for the reason § 43's go does — the
-project states it, so the delegation is the person's own act:
+this section describes, and nothing else on the route reads its absence. ⛔ **Until a fence on this
+surface declares the key and its values, a configuration stating it is reported under
+[§ A key the surface declares nowhere](#a-key-the-surface-declares-nowhere) and the reader resolves
+nothing from it** — so every merge is still asked. What the setting may admit in the ask's place is
+narrow, and it passes the test above for the reason § 43's go does — the project states it, so the
+delegation is the person's own act:
 
 - **Only a change that is implemented at its head**, by the state above. A merge resting on the
   session's reading of its own work, or on how thoroughly the route says it worked, is admitted by
   no value of the setting.
-- **Only with a record.** A merge the setting admits is held to a recorded approval exactly as an
-  asked one is ([§ 7 → What a hook refuses](#what-a-hook-refuses-and-the-record-it-reads)), written
-  by the policy and naming the policy rather than a person, so the guard reads a record either way.
-  This is why the setting is not `waive_review`, which would merge on no record at all.
+- **Only under a record the guard holds.** A merge the setting admits is held to a recorded
+  approval as an asked one is ([§ 7 → What a hook refuses](#what-a-hook-refuses-and-the-record-it-reads)),
+  so the guard reads a record either way, and the record names the setting rather than a person.
+  What that record carries and what writes it are § 7's to state; ⛔ **a merge whose record § 7 does
+  not state is not admitted**, and is asked. This is why the setting is not `waive_review`, which
+  would merge on no record at all.
 - **Anything the setting does not admit is asked**, as though no setting were stated: a change
   outside what it admits falls back to this section's ask, never to a refusal and never to a merge.
 
@@ -507,7 +527,10 @@ The case against any such setting is the reason §6 gives for authorship — a p
 the ask off has a loop that merges unasked. That reason binds the shape rather than forbidding the
 key: the default asks, a project that states nothing cannot reach a merge without the ask, and what
 a stated setting merges unasked is only what the gate and the critics have already read passing at
-the head, under a record the guard holds.
+the head, under a record the guard holds. The reason forbids the key only where no such reading
+exists for the act, which is why [§ 35](#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)'s
+go on a live write keeps none: nothing read at a head stands to a write on a live store as
+*implemented* stands to a merge.
 
 ### Nothing is deferred
 
@@ -5542,8 +5565,10 @@ itself and records it, by [§ The loop](#what-carries-the-item-forward-and-where
 a project configuring it here could turn a route's own thoroughness down. What belongs here is a
 check a machine *cannot* answer about the work itself.
 
-**Nor is the merge ask a check on this list**: it is procedure no project configures, and an entry
-here would let a configuration answer the one question that licenses the irreversible act.
+**Nor is the merge ask a check on this list**: an entry here would let a configuration answer the
+one question that licenses the irreversible act. The one thing that may stand in the ask's place is
+[§ The loop's merge setting](#the-merge-ask-is-the-default), held to what that subsection states,
+and never an entry here.
 
 ### In progress is not done, and a role that stops mid-list says what is left
 
