@@ -100,6 +100,22 @@ the instance above, where what the session read is itself on the record.
 The route is stated, with each leg and what enters it, in
 [`schema.md § The loop → What carries the item forward`](../plugins/mjolnir/config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask).
 
+### Three rulings a verified loop could not pass, and what each one kept
+
+A loop in which a failed reading sends the work back to the implementing leg, and a setting under
+which a proven change merges without the ask, met three statements of § The loop. Each was read for
+the reason it gives, and each reason was found to bind a property rather than the sentence that
+carried it.
+
+| the statement | the reason it gives | what was measured | what keeps the reason |
+|---|---|---|---|
+| a red reaches the reviewing leg once per head | a route free to enter a fresh pass per red hands itself a fresh cap every time | read off the surface: the property is *no fresh cap*, and a count per head starts again at every push, so the same argument rules out a count per head as soon as a fix is pushed. Externally, an evaluator loop that returns work to its generator took 5 to 15 rounds to converge (Anthropic, *Harness design for long-running apps*, 2026), so one round per head forbids the loop outright | a budget of returns per goal, kept in the item's ledger outside every session and head; an unread count never reads as zero |
+| *implemented* is the session's own answer about its work | what the self-answer licenses is a change being opened and nothing being merged | read off the surface: the admission rests on that licence alone, and both a loop that ends on the reading and a merge that acts on it remove it. Externally, agents grading their own work skew positive (same source) | the session's reading is kept as *handed over*, licensing only the opening of a change; *implemented* is the criteria passing at the head, read by the gate and by critics |
+| the ask is not configuration | a project able to turn the ask off has a loop that merges unasked | the person ruled on 2026-11-30 that a merge setting exists and that the ask is its default. Every surveyed auto-merge implementation ships off by default | the ask is the default and all a project stating nothing gets; a stated setting admits only an implemented change, under a record the guard reads |
+
+What this does not establish: the 5-to-15 figure and the self-grading skew are external and were not
+reproduced on this repository, and no project here has yet run a loop that returns work.
+
 ## Three findings that reshaped the surface rather than confirming it
 
 ### A role's carrier is an axis beside its name

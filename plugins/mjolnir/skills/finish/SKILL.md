@@ -14,7 +14,7 @@ role's judgement but the project's own statement of what counts as done
 one of whose checks may be a person's to answer.
 
 This role is entered by the route and not only by being asked. Which leg enters it, what each leg
-is entered on, and what *implemented* means are
+is entered on, and what *handed over* and *implemented* mean are
 [`§ The loop → What carries the item forward`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s
 — named here and not restated: a route written in one role's skill is a second authority for the
 other. This file holds where each of its two passes begins and ends: the first runs steps 1 to 6
@@ -331,10 +331,11 @@ A red answer is not this role's to fix. The fix loop is the reviewing role's at
 [`skills/review/`](../review/), and the cap on it is § 2's; what this role owes is to not merge
 while a red stands, and to say which precondition failed.
 
-Once per head, and the second time is a stop. A red met here on a head the reviewing role has
-already returned green on is reported to the person with both facts — the head, and that the review
-passed on it — and not handed over again: § The loop states that bound, and why §2's cap on fix
-cycles does not supply it.
+A red met here on a head the reviewing role has already returned green on is a **return**, and
+both the return and its bound are § The loop's, as is why §2's cap on fix cycles does not supply
+the bound. Within it, this role enters the implementing role on the same tree with the failing
+criteria. Past it, or where the item's ledger could not be read, the person is told both facts —
+the head, and that the review passed on it — and nothing is handed over again.
 
 The first pass ends here, and this role enters the reviewing role itself — the leg and what it is
 entered on are
@@ -442,7 +443,8 @@ These are established before the merge, because each is cheap now and expensive 
    absent and true where the host did not answer.
 
 Then the merge is asked for, with those established and before the merge call. The question, that
-*later* is an answer rather than a failure, and that it is procedure no project can turn off are
+*later* is an answer rather than a failure, and that the ask is the default only a project's merge
+setting may replace are
 [`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s,
 and the asking form is the same section's citation of
 [`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred).
