@@ -914,7 +914,8 @@ def goal_reading(cwd: str) -> Goal:
                   f"not from this reply ({GOAL_CITATION}). This is return {count} of {budget}; "
                   "the next iteration starts from what is still open, with its latest "
                   "evidence:\n" + "\n".join(lines) + "\nWork these to passing, recording "
-                  "each through `ledger.py record`; a criterion with no test form is stood "
+                  "each through `ledger.py record` over its confirmed test (§ 44); a criterion "
+                  "with no test form is stood "
                   "`uncovered` with its reason, never passed by word."),
     }
 
@@ -1429,6 +1430,20 @@ def _goal_suite() -> int:
     def ask(root: str, turn: str, reply: str = CLEAN) -> Answer:
         return answer({"last_assistant_message": reply, "prompt_id": turn, "cwd": root})
 
+    def confirmed(root: str, path: str, digest: str) -> None:
+        """Give c1 the confirmed test § 44 reads a state off: red until `done.txt` exists."""
+        (Path(root) / "c1.sh").write_text(
+            "test -f done.txt || { echo the field is absent; exit 3; }\n", encoding="utf-8")
+        files = ledger.file_digests(root, ["c1.sh"])
+        ledger.register_test(path, "7", "c1", root, files, "sh c1.sh",
+                             ledger.observe_red(root, digest, files, "sh c1.sh"))
+        passed: reader.Block = {"format": 1, "use": "test", "head": ledger.head(root),
+                                "criterion": "c1", "findings": []}
+        ledger.confirm(path, "7", "c1", root, passed)
+
+    def satisfied(root: str) -> None:
+        (Path(root) / "done.txt").write_text("done\n", encoding="utf-8")
+
     print("\nAsserting the goal arm reads the ledger and the metric, not the reply:")
     root, path, digest = project("condition", condition)
     check("an item no criteria ledger is kept for, under a condition goal, is answered with "
@@ -1440,8 +1455,8 @@ def _goal_suite() -> int:
     check("and the hand-back spends one return in the ledger", iterations(path) == 1,
           iterations(path))
 
-    ledger.record(path, "7", "c1",
-                  ledger.run_evidence(root, digest, ["echo the field is absent; exit 3"]))
+    confirmed(root, path, digest)
+    ledger.record(path, "7", "c1", root, digest)
     ledger.uncover(path, "7", "c2", "a person reads the guide")
     failing = ask(root, "g2", "Every criterion passes and the work is complete.")
     check("a failing criterion blocks the stop, carrying its latest evidence",
@@ -1452,7 +1467,8 @@ def _goal_suite() -> int:
     check("an uncovered criterion with its reason is not handed back", "- c2 (" not in brief(failing),
           brief(failing))
 
-    ledger.record(path, "7", "c1", ledger.run_evidence(root, digest, ["grep -q one a.txt"]))
+    satisfied(root)
+    ledger.record(path, "7", "c1", root, digest)
     check("every criterion passing or uncovered is answered with nothing",
           ask(root, "g3") == {}, ask(root, "g3"))
     (Path(root) / "a.txt").write_text("one\ntwo\n", encoding="utf-8")
@@ -1489,7 +1505,9 @@ def _goal_suite() -> int:
           "no criteria ledger is kept" in ask(root, "m0").get("systemMessage", ""),
           ask(root, "m0"))
     ledger.init(path, "7", ["the export carries the field"])
-    ledger.record(path, "7", "c1", ledger.run_evidence(root, digest, ["true"]))
+    confirmed(root, path, digest)
+    satisfied(root)
+    ledger.record(path, "7", "c1", root, digest)
     short = ask(root, "m1")
     check("a metric short of its target blocks the stop, carrying the figure it printed",
           short.get("decision") == "block" and "4 of 5 pass" in brief(short), short)
@@ -1500,7 +1518,9 @@ def _goal_suite() -> int:
 
     root, path, digest = project("met", short_goal.replace("exit 1", "exit 0"))
     ledger.init(path, "7", ["the export carries the field"])
-    ledger.record(path, "7", "c1", ledger.run_evidence(root, digest, ["true"]))
+    confirmed(root, path, digest)
+    satisfied(root)
+    ledger.record(path, "7", "c1", root, digest)
     check("a metric that meets its target, over a holding ledger, is answered with nothing",
           ask(root, "m3") == {}, ask(root, "m3"))
 
