@@ -394,3 +394,21 @@ verify:
 # filed until it is answered.
 open_questions:
   mode: ask
+
+# § 45 at its defaults, written out so a reader sees each was considered: no criteria are written
+# before the work, no critic beyond the reviewing role reads it, the goal is the item's condition and
+# may spend three returns, every leg enters the next in the session holding the item, and every
+# merge is asked.
+contract:
+  scope: none
+critics: []
+goal:
+  source: condition
+  budget: 3
+  on_spent: stop
+orchestration:
+  research: none
+  item: none
+  milestone: none
+merge:
+  mode: ask

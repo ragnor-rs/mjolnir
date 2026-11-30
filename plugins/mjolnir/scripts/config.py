@@ -117,6 +117,7 @@ class Facts(TypedDict):
     absent_reason: dict[str, str]
     private: dict[str, str]
     private_blocks: dict[str, str]
+    unread: dict[str, str]
     procedure: dict[str, str]
     ports: dict[str, tuple[str, str]]
     per_root: list[str]
@@ -369,6 +370,21 @@ PRIVATE_NONE = "none"
 PRIVATE_BLOCK_CLAUSE = re.compile(r"^private_block$")
 PRIVATE_BLOCKS_PATH = f"{PRIVATE_KEY}.blocks"
 
+# `# unread` beside a key declares that no role on the surface acts on any value
+# of it but its default. A stated value is still held to the key's alternation,
+# so a misspelling is refused as it is anywhere else; one that differs from the
+# default is then resolved to the default and reported in `unavailable`, naming
+# the value and the section that says nothing reads it. § 45 states the rule.
+#
+# ⛔ The mark is the whole statement of which keys are unread, and a role that
+# starts reading a key removes it there. A list here would be the second
+# statement every marker in this module exists to delete, and would go on
+# reporting a key as unread after its reader landed.
+UNREAD_CLAUSE = re.compile(r"^unread$")
+# ⛔ The complement, for `# procedure`'s reason: a clause meaning to be the mark
+# and not parsing would leave a stated value acting as though it were read.
+UNREAD_NEAR_MISS = re.compile(r"^unread\b", re.I)
+
 # `# port: <directory>` beside a `kind` declares that key as a port's kind, and
 # the clause's value as the directory the implementations behind it live in. The
 # section the marked block sits under is the third fact it carries, and it is not
@@ -573,6 +589,7 @@ def surface_facts(surface_text: str) -> Facts:
     absent_reason: dict[str, str] = {}
     private: dict[str, str] = {}
     private_blocks: dict[str, str] = {}
+    unread: dict[str, str] = {}
     procedure: dict[str, str] = {}
     ports: dict[str, tuple[str, str]] = {}
     declared: set[str] = set()
@@ -715,6 +732,26 @@ def surface_facts(surface_text: str) -> Facts:
                             "delete it.",
                         )
                     private_blocks.setdefault(path, heading)
+                if UNREAD_CLAUSE.match(clause):
+                    # ⛔ Only on a key with a default: the mark resolves a
+                    # stated value to the default, and a key the surface gives
+                    # none leaves nothing to resolve it to.
+                    if path not in defaults:
+                        raise ConfigError(
+                            path,
+                            "carries `# unread`, which resolves a stated value to the "
+                            "key's default, and the key is marked with no default. "
+                            "Mark the default on the same line, or delete the mark.",
+                        )
+                    unread.setdefault(path, heading)
+                elif UNREAD_NEAR_MISS.match(clause):
+                    raise ConfigError(
+                        path,
+                        f"carries `# {clause}`, which means to be the unread marker "
+                        "and does not parse as one. The form is the bare word "
+                        "`unread`. Left unparsed, a stated value would act as though "
+                        "some role read it.",
+                    )
 
             # A closed set, written either as the value or as a comment beside
             # it -- `key: a | b | c` is the first shape, and a line whose value
@@ -852,6 +889,9 @@ def surface_facts(surface_text: str) -> Facts:
         "private": private,
         # ⚠️ Not in the `missing` refusal either, for the reason `private` is not.
         "private_blocks": private_blocks,
+        # ⚠️ Nor this: a surface marking no key unread is one whose every value
+        # some role reads, which is the state the mark exists to reach.
+        "unread": unread,
         "procedure": procedure,
         # `the kind's dotted path -> (the section its operation list is under,
         # the directory its implementations live in)`. Read by the contract beside
@@ -1004,6 +1044,32 @@ def _dump_yaml(value: Value, *, sort_keys: bool = True, allow_unicode: bool = Fa
 
     written: str = yaml.safe_dump(value, sort_keys=sort_keys, allow_unicode=allow_unicode)
     return written
+
+
+def _resolve_unread(data: Block, facts: Facts) -> dict[str, Value]:
+    """Each `# unread` key stated as other than its default, set back to it.
+
+    Returns `the path -> the value the configuration stated`, for the report.
+    ⛔ Run after validation, so a stated value has already been held to the key's
+    alternation: a misspelt value is refused rather than quietly resolved, and
+    only a value the surface admits reaches this. § 45 states the rule.
+    """
+    stated: dict[str, Value] = {}
+    for path in sorted(facts.get("unread", {})):
+        default = facts["defaults"][path]
+        if not _has(data, path) or _get(data, path) == default:
+            continue
+        stated[path] = _get(data, path)
+        parts = path.split(".")
+        node = data
+        for part in parts[:-1]:
+            child = node.get(part)
+            if not isinstance(child, dict):
+                break
+            node = child
+        else:
+            node[parts[-1]] = default
+    return stated
 
 
 def _set_default(data: Block, path: str, value: Value) -> None:
@@ -2199,6 +2265,10 @@ class Config:
         # § 28's named blocks, already in `data` by the time this object exists.
         # Set by `_resolve`, which is what put them there.
         self.private_blocks: list[str] = []
+        # § 45: each `# unread` key the file stated as other than its default,
+        # with the value it stated -- the configuration itself now holds the
+        # default, so this is the only place the stated value survives.
+        self.unread: dict[str, Value] = {}
 
     # -- the roots. The skills root is where the role ran (§ 1); the code root is
     # read from the file found there and is never inferred.
@@ -5038,6 +5108,13 @@ class Config:
                 f"not be written by the procedure (`writer: {writer}`), whatever "
                 "that status's forward writer is: the move is reported for "
                 f"`{writer}` to make rather than made (§ 32)."
+            )
+        for path, value in sorted(self.unread.items()):
+            out.append(
+                f"`{path}` is stated as {value!r}, and no role on this surface acts "
+                "on any value of it but its default, "
+                f"{self.facts['defaults'][path]!r}: the default is what resolves, "
+                f"and the stated value does nothing (§ {self.facts['unread'][path]})."
             )
         for path in self.undeclared():
             out.append(
@@ -9137,6 +9214,51 @@ def _validate_built_check(data: Block, facts: Facts) -> None:
         if point in seen:
             raise ConfigError(key, f"names {point!r} twice; it is a set (§ 42).")
         seen.add(point)
+
+
+# § 45's two keys whose values no marker constrains: the critics, a set drawn
+# from the list the surface shows, and the budget, a count.
+CRITICS_KEY = "critics"
+GOAL_BUDGET_PATH = "goal.budget"
+
+
+def _validate_loop_settings(data: Block, facts: Facts) -> None:
+    """§ 45's `critics` and `goal.budget`, which the markers leave open.
+
+    The alternations, the defaults and the `# unread` resolution are the
+    markers'. What is here is what a list and a count have to be: `critics` a
+    list of members the surface shows, none twice, and `goal.budget` a whole
+    number of one or more. ⛔ Run before the unread resolution, so a misspelt
+    critic is refused rather than resolved away with the rest of the list.
+    """
+    critics = _get(data, CRITICS_KEY)
+    if critics is not None and critics != []:
+        if not isinstance(critics, list):
+            raise ConfigError(
+                CRITICS_KEY,
+                f"is {critics!r}; it is a list of the critics that read the work "
+                "(§ 45), and `[]` where there are none beyond the reviewing role.",
+            )
+        allowed = vocabulary_list(facts, CRITICS_KEY, "the critics")
+        seen: set[str] = set()
+        for critic in critics:
+            if not isinstance(critic, str) or critic not in allowed:
+                raise ConfigError(
+                    CRITICS_KEY,
+                    f"names {critic!r}; a critic is one of {' | '.join(allowed)} (§ 45).",
+                )
+            if critic in seen:
+                raise ConfigError(CRITICS_KEY, f"names {critic!r} twice; it is a set (§ 45).")
+            seen.add(critic)
+    budget = _get(data, GOAL_BUDGET_PATH)
+    if budget is not None and (
+        isinstance(budget, bool) or not isinstance(budget, int) or budget < 1
+    ):
+        raise ConfigError(
+            GOAL_BUDGET_PATH,
+            f"is {budget!r}; it is the returns a goal may spend, a whole number of "
+            "one or more (§ 45). Zero would not bound the returns but forbid them.",
+        )
 
 
 def _validate_open_questions(data: Block) -> None:
@@ -13615,6 +13737,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     # block, so it runs in `_grouping_facet` where the set exists.
     _validate_spec_corpus(data)
     _validate_built_check(data, facts)
+    _validate_loop_settings(data, facts)
     _validate_open_questions(data)
     # § 41's block, and ⛔ **after § 33's rather than beside it**: the names its
     # `identity` is keyed on are a target's own, so this reads a list the arm
@@ -15202,6 +15325,7 @@ def _resolve(
             # the project's and `host` is a root's, so a view-local reading
             # would refuse a suite naming a sibling root's workflow.
             validate(view, facts, _workflows_anywhere(data, facts))
+            unread = _resolve_unread(view, facts)
         except ConfigError as error:
             if not collection:
                 raise
@@ -15228,6 +15352,7 @@ def _resolve(
         views[key] = Config(
             view, skills_root, facts, source, surface, root_key=key
         )
+        views[key].unread = unread
         # A view is the whole of its own answer, so it reports itself as the one
         # root there is. ⛔ Without this a root resolved by name reports no root
         # at all, which is the one output § 1 forbids: a role names the
@@ -15252,6 +15377,12 @@ def _resolve(
 
     config = Config(
         data, skills_root, facts, source, surface, views=views, overridden=overridden
+    )
+    # ⚠️ The single form's view is this same dict, already resolved, so the
+    # record is carried over from it rather than read again off a value that is
+    # now the default.
+    config.unread = _resolve_unread(data, facts) or next(
+        (each.unread for each in views.values() if each.unread), {}
     )
     config.groupings = groupings
     config.private_blocks = blocks
@@ -15400,6 +15531,9 @@ PER_ROOT_BLOCKS = ["branch_model", "code_root_runs_nothing", "command_roots", "h
 RELATIVELY_DECLARED = ("work_item.type_branch_prefix.bug", "bugfix")
 
 MARKED_REQUIRED_WHEN = [
+    # § 45's two, each naming what the non-default arm of its key reads.
+    ("contract.grouping", "contract.scope", "grouping"),
+    ("goal.metric", "goal.source", "metric"),
     # § 37's two, each meaningless where the project bills nobody. ⚠️ `rates` is
     # also `# private`, which is the pairing `day_log.evidence.chat.path` below
     # already demonstrates: the condition fires, and what satisfies it is § 28's
@@ -15647,6 +15781,22 @@ SHOWN_LISTS = {
 # mapping its role and its artifact's language -- the three places that tooling is
 # stated. Held against the surface by the comparison that holds `MARKED_PRIVATE`.
 MARKED_PRIVATE_BLOCKS = ["day_log", "carriers.day_log", "language.artifacts.day_log"]
+
+# The keys the surface marks `# unread`: § 45's, each acted on at its default and
+# at no other value. ⛔ Held against the surface by the comparison that holds the
+# lists above, so a role that starts reading a key and removes the mark is a
+# change to this list too -- and a mark dropped without a reader is one that
+# reddens here rather than leaving a stated value silently doing nothing.
+MARKED_UNREAD = [
+    "contract.scope",
+    "critics",
+    "goal.source",
+    "goal.on_spent",
+    "orchestration.research",
+    "orchestration.item",
+    "orchestration.milestone",
+    "merge.mode",
+]
 
 MARKED_PRIVATE = [
     "day_log.attribute_to",
@@ -16568,6 +16718,7 @@ def self_test() -> int:
         # mark added to a loop facet is the one edit that moves a rule out of
         # review, and this is what reddens on it.
         ("private block", set(surface["private_blocks"]), set(MARKED_PRIVATE_BLOCKS)),
+        ("unread", set(surface["unread"]), set(MARKED_UNREAD)),
         ("procedure-only", set(surface["procedure"]), set(MARKED_PROCEDURE)),
         # ⛔ The kind and its directory together, which is what the clause states:
         # comparing the kinds alone would leave the directory -- the half a
@@ -20830,6 +20981,7 @@ def self_test() -> int:
     _not_implemented_suite(check, surface)
 
     _undeclared_suite(check)
+    _unread_suite(check)
     _untracked_in_tree_suite(check)
     _open_questions_suite(check)
 
@@ -26863,7 +27015,8 @@ def _no_facts() -> Facts:
     """A `Facts` that states nothing, for a reading held apart from the surface's."""
     return {
         "defaults": {}, "enums": {}, "lists": {}, "required": {}, "required_when": {},
-        "absent_reason": {}, "private": {}, "private_blocks": {}, "procedure": {},
+        "absent_reason": {}, "private": {}, "private_blocks": {}, "unread": {},
+        "procedure": {},
         "ports": {}, "per_root": [], "declared": set(),
     }
 
@@ -26871,6 +27024,110 @@ def _no_facts() -> Facts:
 def _opens_with_a_mapping(value: Value) -> bool:
     """Whether `value` is a list whose first entry is a mapping."""
     return isinstance(value, list) and bool(value) and isinstance(value[0], dict)
+
+
+def _unread_suite(check: _Check) -> None:
+    """§ 45: the settings a verified loop reads, and the `# unread` mark.
+
+    ⛔ The first arm is the item's own acceptance: a configuration stating none
+    of § 45's keys reads exactly as one stating every one at its default, which
+    is the state every configuration written before § 45 is in. The rest hold
+    the mark both ways -- a stated non-default resolves to the default and is
+    reported, a misspelt one is refused rather than resolved -- and the two
+    values no marker reaches, the critics and the budget.
+    """
+    print("\n§ 45, the settings a verified loop reads, and the default each one keeps:")
+    section_keys = ("contract", "critics", "goal", "orchestration", "merge")
+    with open(os.path.join(EXAMPLES, "none.yaml"), encoding="utf-8") as handle:
+        stated = _must_block(_load_yaml(handle.read(), "none.yaml"))
+    check("the example the plants start from states every § 45 key",
+          all(key in stated for key in section_keys), f"carries {sorted(stated)!r}")
+    silent = {key: value for key, value in stated.items() if key not in section_keys}
+
+    def loaded(document: Block) -> Config:
+        return load_text(_dump_yaml(document, sort_keys=False), EXAMPLES)
+
+    at_defaults, unstated = loaded(copy.deepcopy(stated)), loaded(copy.deepcopy(silent))
+    check("a configuration stating none of § 45's keys resolves to the same facts "
+          "as one stating each at its default",
+          unstated.data == at_defaults.data,
+          f"read {unstated.data!r}")
+    check("and reports the same, so no role reads it differently",
+          unstated.unavailable() == at_defaults.unavailable())
+    check("and nothing is reported as unread", unstated.unread == {} and at_defaults.unread == {},
+          f"reported {unstated.unread!r} and {at_defaults.unread!r}")
+    check("the budget a project states nothing about is three",
+          unstated.get("goal.budget") == 3, f"read {unstated.get('goal.budget')!r}")
+
+    planted = copy.deepcopy(stated)
+    _must_block(planted["merge"])["mode"] = "auto_when_proven"
+    planted["critics"] = ["qa"]
+    held = loaded(planted)
+    check("a stated non-default resolves to the default",
+          held.get("merge.mode") == "ask" and held.get("critics") == [],
+          f"read {held.get('merge.mode')!r} and {held.get('critics')!r}")
+    check("and the value it stated is kept for the report",
+          held.unread == {"critics": ["qa"], "merge.mode": "auto_when_proven"},
+          f"kept {held.unread!r}")
+    check("and the report reaches `unavailable`, naming the value and § 45",
+          any("`merge.mode` is stated as 'auto_when_proven'" in line and "§ 45" in line
+              for line in held.unavailable()))
+
+    budget = copy.deepcopy(stated)
+    _must_block(budget["goal"])["budget"] = 5
+    read = loaded(budget)
+    check("a stated budget is read rather than resolved, the key carrying no mark",
+          read.get("goal.budget") == 5 and read.unread == {},
+          f"read {read.get('goal.budget')!r}, unread {read.unread!r}")
+
+    refusals: tuple[tuple[str, Callable[[Block], None], str], ...] = (
+        ("a value outside the key's alternation, which no mark resolves away",
+         lambda d: _must_block(d["merge"]).__setitem__("mode", "auto"), "merge.mode"),
+        ("a critic the surface does not show",
+         lambda d: d.__setitem__("critics", ["diff"]), "critics"),
+        ("a critic named twice",
+         lambda d: d.__setitem__("critics", ["qa", "qa"]), "critics"),
+        ("critics written as one word rather than a list",
+         lambda d: d.__setitem__("critics", "qa"), "critics"),
+        ("a budget of zero, which forbids the returns rather than bounding them",
+         lambda d: _must_block(d["goal"]).__setitem__("budget", 0), "goal.budget"),
+        ("a budget written as a boolean",
+         lambda d: _must_block(d["goal"]).__setitem__("budget", True), "goal.budget"),
+        ("a budget written as text",
+         lambda d: _must_block(d["goal"]).__setitem__("budget", "3"), "goal.budget"),
+        ("a metric goal naming no command",
+         lambda d: _must_block(d["goal"]).__setitem__("source", "metric"), "goal.metric"),
+        ("a grouping contract naming no grouping",
+         lambda d: _must_block(d["contract"]).__setitem__("scope", "grouping"),
+         "contract.grouping"),
+    )
+    for label, plant, key in refusals:
+        document = copy.deepcopy(stated)
+        plant(document)
+        try:
+            loaded(document)
+        except ConfigError as exc:
+            check(f"{label} is refused, with the key named", exc.key == key,
+                  f"named {exc.key!r}: {exc}")
+        else:
+            check(f"{label} is refused, with the key named", False, "loaded")
+
+    with open(SURFACE, encoding="utf-8") as handle:
+        surface = handle.read()
+    marks: tuple[tuple[str, str], ...] = (
+        ("the mark on a key with no default", "planted: a | b  # unread"),
+        ("a clause meaning to be the mark and not parsing",
+         "planted: a | b  # default: a; Unread: yes"),
+    )
+    for label, line in marks:
+        try:
+            surface_facts(f"{surface}\n## Planted\n\n```yaml\n{line}\n```\n")
+        except ConfigError as exc:
+            check(f"{label} is refused on the surface, with the key named",
+                  exc.key == "planted", f"named {exc.key!r}")
+        else:
+            check(f"{label} is refused on the surface, with the key named", False,
+                  "read as a surface")
 
 
 def _undeclared_suite(check: _Check) -> None:
