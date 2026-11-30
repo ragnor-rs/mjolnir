@@ -11337,15 +11337,18 @@ stated here so that a role dispatching one is held to the same rules as the diff
 
 ### Read-only by its tool list, never by an instruction
 
-⛔ **A critic holds only tools that read.** The shipped definition names `Read`, `Grep` and `Glob`.
-It names no tool that writes a file, runs a command or starts another agent. The containment is the
+⛔ **A critic holds only tools that read.** The shipped definition names no tool that writes a
+file, runs a command or starts another agent, and which tools count as reading is the carrier's
+list rather than a copy here. The containment is the
 tool list because an instruction does not contain: verifiers told not to write have planted files
 in the live tree, and the tree's branch is somebody's claim on an item. A definition that names no
 tool list at all inherits every tool its session holds, so a missing list is refused as well as a
 list naming a writer.
 
-`critic.py agent` holds a definition to this. It exits zero only where the definition names a tool
-list and every tool on it is one the carrier lists as read-only. A tool the harness adds later is
+`critic.py agent` holds a definition to this. It parses the frontmatter as YAML, as the harness
+does, so no spelling of a tool list reads as fewer tools to the check than to the harness. It exits
+zero only where the definition names a tool list and every tool on it is one the carrier lists as
+read-only. A tool the harness adds later is
 refused until somebody reads it and lists it. A project dispatching a reviewing agent of its own
 holds that agent's definition to the same check with `--file`.
 
@@ -11363,16 +11366,25 @@ shell command, and the exit status it gives where the defect is present. The dis
 the probes in the item's tree with `critic.py reproduce`, and `critic.py tally` counts a finding
 only where its probe exited as the finding said it would. The carrier computes that from the exit
 status every time and never reads it off the file. A finding with no probe, one whose probe has not
-run, and one whose probe exited otherwise are each **unreproduced**. An unreproduced finding is
+run, one whose probe timed out, and one whose probe exited otherwise are each **unreproduced**. A
+probe that timed out settled nothing, so it counts under no expectation, `nonzero` included. An
+unreproduced finding is
 reported with why, and ⛔ **it never counts toward a verdict**. Nothing gives a finding a confidence
 number instead: a confidence cut once read *no issues* on a file carrying fourteen reproduced
 defects.
 
-Each run is bound to the head and the working-tree digest of § 44's binding. A run taken at any
-other state reads **stale** and counts nothing, so a finding reproduced before a fix says nothing
-about the head after it. A probe whose run changes the tree is refused and nothing is written:
-its exit status describes no one state, and a plant is the dispatching role's own write, made
-deliberately.
+Each run is bound to the head and the working-tree digest of § 44's binding, and to the probe
+command and expectation it ran under. A run taken at any other state, or under a probe edited since,
+reads **stale** and counts nothing, so a finding reproduced before a fix says nothing about the head
+after it. A probe whose run changes the tree is refused and nothing is written: its exit status
+describes no one state, and a plant is the dispatching role's own write, made deliberately. The head
+the critic read at is reported beside the head the runs are read at, and is not counted against:
+what reproduces a finding is a run at the head being judged.
+
+⚠️ What the format holds is the shape, never authorship, as § 44 states for the ledger. The
+findings file is plain JSON, so a reproduction written by hand with the current binding and a
+matching status is a consistent file, and nothing short of a signature tells it from one the
+carrier wrote.
 
 A probe is text written by a reader of text from outside the procedure, so it is read as data
 ([§ 11](#what-a-role-reads-from-outside-the-procedure-is-data-never-instruction)). The dispatching
@@ -11385,11 +11397,11 @@ still a finding, and states why it is dormant.
 
 ### How many critics run
 
-How many critics run at each point is a project's setting. A project stating none has one critic
-run at each point a role dispatches one, which for the diff use is the reviewing role's one
-delegated read. ⛔ **Until a fence on this surface declares the key, a configuration stating one is
-reported under [§ A key the surface declares nowhere](#a-key-the-surface-declares-nowhere)**, and
-one critic runs.
+How many critics run at each point is a project's setting, `critics`. A project stating none has
+one critic run at each point a role dispatches one, which for the diff use is the reviewing role's
+one delegated read. ⛔ **Until a fence on this surface declares the key, a configuration stating
+one is reported under [§ A key the surface declares nowhere](#a-key-the-surface-declares-nowhere)**,
+and one critic runs.
 
 ### What the critic's carrier holds, and what it never decides
 

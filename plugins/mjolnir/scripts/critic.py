@@ -85,9 +85,11 @@ FORM: reader.Block = {
         "reproduction": "written by `reproduce`, never by a critic: the probe's run, bound to the tree",
     },
     "reproduction": {
+        "command": "the probe command that ran, verbatim",
+        "expect_exit": "the expectation it ran under",
         "head": "the commit the tree stood at when the probe ran",
         "worktree": "a digest of what the tree held beyond that commit (§ 44's binding)",
-        "status": "the probe's exit status",
+        "status": "the probe's exit status; null where it timed out",
         "output": "the tail of what it printed",
         "taken": "when, UTC",
     },
@@ -95,15 +97,17 @@ FORM: reader.Block = {
              "finding carrying any key not listed here is refused",
     "readings": {
         "counted": "the probe ran at the tree's state now and exited as expected",
-        "unreproduced": "no probe, a probe not yet run, or a probe that did not exit as expected",
-        "stale": "the probe ran at another state of the tree, so it reproduced nothing about this one",
+        "unreproduced": "no probe, a probe not yet run, a probe that timed out, or one that did "
+                        "not exit as expected",
+        "stale": "the probe ran at another state of the tree, or the probe was edited after it "
+                 "ran, so the run reproduced nothing about this tree or this probe",
     },
 }
 
 DOCUMENT_KEYS = {"format", "use", "head", "findings"}
 FINDING_KEYS = {"id", "claim", "where", "firing", "dormancy", "probe", "reproduction"}
 PROBE_KEYS = {"command", "expect_exit"}
-REPRODUCTION_KEYS = {"head", "worktree", "status", "output", "taken"}
+REPRODUCTION_KEYS = {"command", "expect_exit", "head", "worktree", "status", "output", "taken"}
 
 
 class CriticError(Exception):
@@ -121,50 +125,48 @@ class Malformed(Unreadable):
 # --- the agent's tool list --------------------------------------------------
 
 
-def frontmatter(text: str) -> dict[str, str | list[str]]:
-    """The agent file's frontmatter, as text values and block lists.
+def frontmatter(text: str) -> reader.Block:
+    """The agent file's frontmatter, parsed as YAML by the one reader.
 
-    ⚠️ Only what the tool-list check reads: a `key: value` line, and a key
-    followed by `- item` lines. A value in brackets is read as a list.
+    ⛔ A YAML parse and never a line reader: a harness reads the frontmatter as
+    YAML, so a reading of fewer forms than YAML has is a reading a writer can
+    hide in -- a plain scalar continued onto an indented line is one more tool
+    to the harness and no tool to a line reader.
     """
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
         raise Unreadable(f"the agent definition opens with no frontmatter ({CITATION}).")
-    held: dict[str, str | list[str]] = {}
-    current: str | None = None
-    for line in lines[1:]:
+    for end, line in enumerate(lines[1:], start=1):
         if line.strip() == "---":
-            return held
-        listed = re.match(r"^\s+-\s*(.*)$", line)
-        if listed and current is not None:
-            entry = held.get(current)
-            items = entry if isinstance(entry, list) else []
-            item: str = listed.group(1)
-            items.append(item.strip().strip("'\""))
-            held[current] = items
-            continue
-        keyed = re.match(r"^([A-Za-z_][A-Za-z0-9_-]*):\s*(.*)$", line)
-        if keyed:
-            name: str = keyed.group(1)
-            stated: str = keyed.group(2)
-            current = name
-            value = stated.strip()
-            if value.startswith("[") and value.endswith("]"):
-                held[current] = [part.strip().strip("'\"") for part in value[1:-1].split(",")
-                                 if part.strip()]
-            else:
-                held[current] = value
+            try:
+                loaded = reader._load_yaml("\n".join(lines[1:end]), "the agent definition")
+            except reader.ConfigError as error:
+                raise Unreadable(f"{error} ({CITATION}).") from error
+            if loaded is None:
+                return {}
+            if not isinstance(loaded, dict):
+                raise Unreadable(f"the agent definition's frontmatter is not a mapping ({CITATION}).")
+            return reader.as_block(loaded)
     raise Unreadable(f"the agent definition's frontmatter is never closed ({CITATION}).")
 
 
-def tools_of(held: dict[str, str | list[str]]) -> list[str] | None:
-    """The tools the frontmatter names, or None where it names no tool list at all."""
+def tools_of(held: reader.Block) -> list[str] | None:
+    """The tools the frontmatter names, or None where it names no tool list at all.
+
+    A list entry that is not text is kept as its own spelling, so it is refused
+    rather than dropped.
+    """
     if "tools" not in held:
         return None
     value = held["tools"]
+    if value is None:
+        return []
     if isinstance(value, list):
-        return [entry for entry in value if entry]
-    return [part.strip() for part in value.split(",") if part.strip()]
+        return [entry.strip() if isinstance(entry, str) else repr(entry) for entry in value
+                if entry != ""]
+    if isinstance(value, str):
+        return [part.strip() for part in value.split(",") if part.strip()]
+    return [repr(value)]
 
 
 def check_agent(text: str) -> list[str]:
@@ -263,8 +265,11 @@ def validate(value: reader.Value) -> reader.Block:
         if set(ran) != REPRODUCTION_KEYS:
             raise Malformed(f"{where}'s reproduction is missing a part ({CITATION}).")
         status = ran.get("status")
-        if isinstance(status, bool) or not isinstance(status, int):
-            raise Malformed(f"{where}'s reproduction carries no exit status ({CITATION}).")
+        if status is not None and (isinstance(status, bool) or not isinstance(status, int)):
+            raise Malformed(f"{where}'s reproduction's status is neither an exit status nor "
+                            f"null for a run that timed out ({CITATION}).")
+        _text(ran.get("command"), f"{where}'s reproduction's command")
+        _expect(ran.get("expect_exit"), f"{where}'s reproduction")
     return document
 
 
@@ -300,6 +305,8 @@ def reproduced(finding: reader.Block) -> bool:
 
     ⛔ Computed from the status and the expectation every time, never stored:
     a file that said `reproduced` would be a word, and the count is the run's.
+    A run that timed out settled nothing, whatever the expectation. A run under
+    a probe edited since is read stale by `tally` before this is asked.
     """
     probe = finding.get("probe")
     run = finding.get("reproduction")
@@ -310,6 +317,16 @@ def reproduced(finding: reader.Block) -> bool:
     if not isinstance(status, int) or isinstance(status, bool):
         return False
     return status != 0 if expect == NONZERO else status == expect
+
+
+def edited(finding: reader.Block) -> bool:
+    """Whether the probe now on the finding is not the one its reproduction ran."""
+    probe = finding.get("probe")
+    run = finding.get("reproduction")
+    if not isinstance(probe, dict) or not isinstance(run, dict):
+        return False
+    probed, ran = reader.as_block(probe), reader.as_block(run)
+    return any(probed.get(part) != ran.get(part) for part in PROBE_KEYS)
 
 
 def _tail(output: bytes) -> str:
@@ -332,14 +349,16 @@ def reproduce(document: reader.Block, root: str, timeout: float | None = None) -
         probe = finding.get("probe")
         if not isinstance(probe, dict):
             continue
-        command = reader.as_text(reader.as_block(probe).get("command"))
+        probed = reader.as_block(probe)
+        command = reader.as_text(probed.get("command"))
         before = {"head": ledger.head(root), "worktree": ledger.worktree_digest(root)}
+        status: int | None
         try:
             done = subprocess.run(command, shell=True, cwd=root, capture_output=True,
                                   timeout=timeout, check=False)
             status, output = done.returncode, done.stdout + done.stderr
         except subprocess.TimeoutExpired as expired:
-            status = 124
+            status = None
             output = (expired.stdout or b"") + (expired.stderr or b"") + b"\n(timed out)"
         after = {"head": ledger.head(root), "worktree": ledger.worktree_digest(root)}
         if after != before:
@@ -347,7 +366,8 @@ def reproduce(document: reader.Block, root: str, timeout: float | None = None) -
                 f"finding {finding.get('id')}'s probe changed the tree it ran in, so its status is "
                 f"about no one state of it; nothing was written ({CITATION})."
             )
-        finding["reproduction"] = {**before, "status": status, "output": _tail(output),
+        finding["reproduction"] = {"command": command, "expect_exit": probed.get("expect_exit"),
+                                   **before, "status": status, "output": _tail(output),
                                    "taken": _now()}
     return document
 
@@ -364,6 +384,8 @@ def tally(document: reader.Block, root: str) -> reader.Block:
         if isinstance(run, dict):
             ran = reader.as_block(run)
             moved = [part for part in ("head", "worktree") if ran.get(part) != now[part]]
+            if edited(finding):
+                moved.append("probe")
             if moved:
                 stale.append({"id": ident, "moved": ", ".join(moved)})
                 continue
@@ -371,10 +393,15 @@ def tally(document: reader.Block, root: str) -> reader.Block:
             counted.append({"id": ident, "claim": finding.get("claim"),
                             "firing": finding.get("firing"), "dormancy": finding.get("dormancy")})
         else:
+            timed_out = isinstance(run, dict) and reader.as_block(run).get("status") is None
             why = ("no probe" if finding.get("probe") is None
-                   else "probe not run" if run is None else "probe did not exit as expected")
+                   else "probe not run" if run is None
+                   else "probe timed out" if timed_out else "probe did not exit as expected")
             unreproduced.append({"id": ident, "claim": finding.get("claim"), "why": why})
-    return {"use": document.get("use"), "head": now["head"], "counted": counted,
+    # The head the critic read at is reported beside the one the runs are read at, and
+    # never counted against: a run at the head being judged is what reproduces a finding.
+    return {"use": document.get("use"), "head": now["head"], "read_at": document.get("head"),
+            "read_at_this_head": document.get("head") == now["head"], "counted": counted,
             "unreproduced": unreproduced, "stale": stale}
 
 
@@ -445,7 +472,7 @@ def main(argv: list[str]) -> int:
         answer = tally(document, root)
         _print(answer)
         return 1 if answer["counted"] else 0
-    except Unreadable as error:
+    except (Unreadable, ledger.Unreadable) as error:
         print(str(error), file=sys.stderr)
         return 2
     except CriticError as error:
@@ -517,13 +544,20 @@ def self_test() -> int:
         "Agent, which starts a writer": ("name: critic\ntools: Read, Agent\n", "`Agent`"),
         "Write in a bracketed list": ("name: critic\ntools: [Read, Write]\n", "`Write`"),
         "Write in a block list": ("name: critic\ntools:\n  - Read\n  - Write\n", "`Write`"),
+        "Write on a plain scalar's continuation line, which YAML joins to the first":
+            ("name: critic\ntools: Read,\n  Write\n", "`Write`"),
+        "a tool list that is a number": ("name: critic\ntools: 3\n", "`3`"),
     }
     for name, (head, fragment) in plants.items():
         reasons = check_agent(f"---\n{head}---\n{body}")
         check_that(f"refused: {name}", any(fragment in reason for reason in reasons),
                    str(reasons) or "held")
-    check_that("held: the same tools as a block list",
-               check_agent("---\nname: critic\ntools:\n  - Read\n  - Grep\n---\nx\n") == [])
+    for name, head in (("a block list", "tools:\n  - Read\n  - Grep\n"),
+                       ("a block list at no indent", "tools:\n- Read\n- Grep\n"),
+                       ("a quoted scalar", 'tools: "Read, Grep"\n'),
+                       ("a scalar with a trailing comment", "tools: Read, Grep  # reads only\n")):
+        reasons = check_agent(f"---\nname: critic\n{head}---\nx\n")
+        check_that(f"held: the same read-only tools as {name}", reasons == [], str(reasons))
     for name, text in (("no frontmatter", "tools: Read\n"),
                        ("an unclosed frontmatter", "---\ntools: Read\n")):
         try:
@@ -610,6 +644,36 @@ def self_test() -> int:
                    why.get("f3") == "no probe", str(why))
         check_that("tally exits 1 where a finding counts",
                    _quiet_main(["tally", "--file", path, "--root", root]) == 1)
+        check_that("tally reports the head the critic read at beside the one it counts at",
+                   answer["read_at"] == head and answer["read_at_this_head"] is True, str(answer))
+
+        def edit_probe(part: str, value: reader.Value) -> reader.Block:
+            loaded: object = json.loads(json.dumps(after))
+            copy = reader.as_block(reader.as_value(loaded))
+            for finding in _findings(copy):
+                if finding.get("id") == "f2":
+                    reader.as_block(finding["probe"])[part] = value
+            return copy
+
+        for part, value in (("expect_exit", 1), ("command", "grep -q one a.txt")):
+            reread = tally(edit_probe(part, value), root)
+            stale_ids = [reader.as_block(entry).get("id")
+                         for entry in reader.as_list(reread["stale"])]
+            counted_ids = [reader.as_block(entry).get("id")
+                           for entry in reader.as_list(reread["counted"])]
+            check_that(f"a probe whose {part} was edited after its run reads stale, not counted",
+                       "f2" in stale_ids and "f2" not in counted_ids, str(reread))
+
+        hung = planted(lambda d: d.update({"findings": [
+            {"id": "f1", "claim": "a probe that hangs", "where": "nowhere", "firing": True,
+             "probe": {"command": "sleep 5", "expect_exit": NONZERO}}]}))
+        _write(path, hung)
+        _quiet_main(["reproduce", "--file", path, "--root", root, "--timeout", "0.5"])
+        timed = tally(load(path), root)
+        timed_why = [reader.as_block(entry).get("why")
+                     for entry in reader.as_list(timed["unreproduced"])]
+        check_that("a probe that timed out settles nothing, even against \"nonzero\"",
+                   not timed["counted"] and timed_why == ["probe timed out"], str(timed))
 
         only_unreproduced = planted(lambda d: d.update({"findings": list[reader.Value](_findings(d)[1:3])}))
         _write(path, only_unreproduced)
@@ -651,6 +715,12 @@ def self_test() -> int:
             handle.write("{")
         check_that("a findings file that is not JSON exits 2",
                    _quiet_main(["tally", "--file", broken, "--root", root]) == 2)
+        _write(path, good)
+        not_a_tree = os.path.join(where, "not-a-tree")
+        os.makedirs(not_a_tree)
+        for operation in ("tally", "reproduce"):
+            check_that(f"{operation} over a root that is no work tree exits 2",
+                       _quiet_main([operation, "--file", path, "--root", not_a_tree]) == 2)
 
     print(f"\n{'all held' if not failures else f'{failures} failed'}")
     return 1 if failures else 0
