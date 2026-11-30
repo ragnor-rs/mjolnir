@@ -1,0 +1,1082 @@
+#!/usr/bin/env python3
+"""Hand an item's research to read-only workers, and hold them to writing nothing.
+
+The rule is `plugins/mjolnir/config/schema.md § 46`, which states it and the
+argument behind it. Neither is restated here.
+
+⛔ **This module never does the research and never judges it.** It holds the
+parts of § 46 a carrier can hold: whether a project's setting runs workers for
+this item and how many, that a worker's shell runs only the read-only commands
+listed here, that each shipped worker definition names only the tools listed
+here, that the plan is written before the research and the research before the
+implementation plan, and that the research is refused where the tree changed
+while the workers ran. What a worker found, and whether the plan answers the
+item, are the dispatching role's reading.
+
+Usage:
+    research.py [--skills-root S] decide --point P [--estimate V] [--web]
+                                                   whether workers run for this item, and which
+    research.py form                               the brief, findings and document formats
+    research.py agent                              hold each shipped worker definition's tool list
+    research.py guard                              the `PreToolUse` arm, payload on stdin
+    research.py [--skills-root S] path --item N [--root R]
+                                                   where the item's research documents are kept
+    research.py [--skills-root S] write --item N --kind K --file F [--root R]
+                                                   keep one document: plan, research, implementation
+    research.py [--skills-root S] read --item N [--root R]
+                                                   which documents are kept, and whether they hold
+    research.py --self-test                        plant each refused shape and assert the refusal
+
+Exit status: 0 the answer was produced (for `decide`: workers run; for
+`agent`: every tool list holds; for `read`: all three documents are kept and
+the research holds), 1 a request was refused, a tool list was refused, or
+`read` found a document missing, 2 the configuration, the tree or a document
+could not be read, 3 `decide`: no worker runs, and the research stays in the
+role's own window.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from typing import TYPE_CHECKING, Callable, Protocol
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+if TYPE_CHECKING:
+    import config as reader
+
+# ⛔ Nothing at module level imports the reader: the guard arm runs on every
+# shell call of every session, and an import failure there must not turn into a
+# crash. The arms that read a configuration import it where they run.
+
+# What this carrier is, read from this file and declared nowhere else, by schema.md
+# § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own: the guard
+# arm is a hook, and the rest of this file is the carrier the implementing role calls.
+CARRIER_CLASS = "guard"
+
+CITATION = "§ 46"
+FORMAT = 1
+AGENTS = os.path.join(HERE, "..", "agents")
+HOOKS = os.path.join(HERE, "..", "hooks", "hooks.json")
+
+# The agent type the harness reports for a worker's tool call, measured live in
+# a hook payload (docs/configuration-surface.md records the measurement).
+WORKER = "mjolnir:researcher"
+
+# Each shipped worker definition, and the only tools it may name. ⛔ Anything
+# else is refused, so a tool the harness adds later is refused until somebody
+# reads it and adds it here. `Bash` is admitted for the researcher only because
+# the guard below holds every command it runs, and `agent` refuses the list
+# where the hooks file stops routing a shell call to the guard.
+DEFINITIONS: dict[str, tuple[str, ...]] = {
+    "researcher.md": ("Read", "Grep", "Glob", "Bash", "Skill"),
+    "web-reader.md": ("Read", "Grep", "Glob", "WebFetch", "WebSearch"),
+}
+
+MODES: tuple[str, ...] = ("none", "auto", "always")
+RUNNING: tuple[str, ...] = ("auto", "always")
+DEFAULT_MODE = "none"
+SLICES: tuple[str, ...] = ("code", "tracker", "spec", "built", "web")
+SINGLE: tuple[str, ...] = ("tracker", "spec", "built", "web")
+MAX_CODE = 3
+KINDS = ("plan", "research", "implementation")
+SUBDIR = "research"
+WORKER_ID = re.compile(r"^w[1-9][0-9]*$")
+SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
+
+# --- what a worker's shell may run ------------------------------------------
+
+# ⛔ Refused wherever it appears, quoted or not: each one chains, redirects,
+# substitutes or expands, and a command carrying one is no longer the one
+# command the list below admits.
+REFUSED_CHARACTERS = (";", "&", "|", "<", ">", "`", "$", "(", ")", "\n", "\r")
+
+INTERPRETERS = ("python3", "python")
+
+# The plugin's own scripts a worker may run, and the subcommands of each that
+# write nothing. `None` admits the script with any arguments but the refused
+# flags below; a tuple admits only those first arguments.
+SCRIPTS: dict[str, tuple[str, ...] | None] = {
+    "config.py": None,
+    "port.py": None,
+    "spec_corpus.py": None,
+    "close_out.py": None,
+    "built.py": ("decide", "form", "check"),
+    "boundary.py": ("read", "env"),
+    "claim.py": ("status", "name"),
+    "load.py": ("where", "session", "replay"),
+    "ledger.py": ("read", "path", "form"),
+    "critic.py": ("form",),
+    "approach.py": ("decide", "form", "read"),
+    "research.py": ("decide", "form", "path", "read"),
+}
+
+# Flags refused on every script: a suite builds scratch repositories, and the
+# rest each write through the tracker, the baseline or the grouping.
+REFUSED_FLAGS = ("--self-test", "--stamp", "--create", "--advance-to", "--revert-on",
+                 "--mark-released", "--intend", "--landing-text", "--as-writer")
+
+# The port operations that read. ⛔ Every other operation writes, or reports a
+# write it would make, and is refused.
+READ_OPERATIONS = ("read_item", "read_comments", "read_blockers", "read_relations",
+                   "read_closing_change", "read_closing_list", "read_current_grouping",
+                   "read_vocabulary", "search_items", "grouping_items", "open_groupings",
+                   "checklist_read", "item_number")
+
+# The git subcommands that read. `status` is not one: it refreshes the index,
+# which is a write into the repository.
+GIT_READS = ("log", "show", "diff", "blame", "ls-files", "ls-tree", "rev-parse", "grep",
+             "cat-file", "merge-base", "describe", "shortlog", "rev-list")
+GIT_REFUSED = ("--output", "-O", "--open-files-in-pager", "--ext-diff", "--textconv")
+
+
+def _block(loaded: object) -> dict[str, object]:
+    """`loaded` where it is a mapping, else an empty one."""
+    if isinstance(loaded, dict):
+        pairs: dict[str, object] = loaded
+        return pairs
+    return {}
+
+
+def _items(loaded: object) -> list[object]:
+    """`loaded` where it is a list, else an empty one."""
+    if isinstance(loaded, list):
+        items: list[object] = loaded
+        return items
+    return []
+
+
+def _flag(arg: str) -> str:
+    """A flag's name, without a value joined to it by `=`."""
+    return arg.split("=", 1)[0]
+
+
+def _script_reason(script: str, args: list[str]) -> str | None:
+    """Why a plugin script with these arguments is refused, or None where it reads only."""
+    if script not in SCRIPTS:
+        return f"`{script}` is not one of the scripts a worker may run"
+    for arg in args:
+        if _flag(arg) in REFUSED_FLAGS:
+            return f"`{_flag(arg)}` writes, or builds a scratch repository"
+    allowed = SCRIPTS[script]
+    if allowed is not None:
+        first = next((arg for arg in args if not arg.startswith("-")), None)
+        if first not in allowed:
+            return f"`{script}` is admitted only as {', '.join(allowed)}"
+    if script == "port.py":
+        operation = None
+        for at, arg in enumerate(args):
+            if arg == "--invoke" and at + 1 < len(args):
+                operation = args[at + 1]
+            elif arg.startswith("--invoke="):
+                operation = arg.split("=", 1)[1]
+        if "--invoke" in [_flag(arg) for arg in args] and operation not in READ_OPERATIONS:
+            return f"the port operation `{operation}` is not one that only reads"
+    return None
+
+
+def _git_reason(args: list[str]) -> str | None:
+    """Why a git call is refused, or None where it reads only."""
+    rest = list(args)
+    while rest and rest[0] in ("--no-pager", "-C"):
+        if rest[0] == "-C":
+            if len(rest) < 2:
+                return "`-C` names no directory"
+            rest = rest[2:]
+        else:
+            rest = rest[1:]
+    if not rest:
+        return "git with no subcommand"
+    if rest[0] not in GIT_READS:
+        return f"`git {rest[0]}` is not a subcommand that only reads"
+    for arg in rest[1:]:
+        if any(_flag(arg) == refused or (refused.startswith("--") and arg.startswith(refused))
+               for refused in GIT_REFUSED):
+            return f"`{_flag(arg)}` writes a file or runs a program"
+    return None
+
+
+def refusal(command: str, cwd: str, scripts: str = HERE) -> str | None:
+    """Why a worker may not run `command`, or None where it is one read-only command."""
+    text = command.strip()
+    if not text:
+        return "an empty command"
+    found = [character for character in REFUSED_CHARACTERS if character in text]
+    if found:
+        shown = ", ".join(repr(character) for character in found)
+        return f"it carries {shown}, which chains, redirects, substitutes or expands"
+    try:
+        argv = shlex.split(text)
+    except ValueError as error:
+        return f"it does not parse as one command ({error})"
+    if not argv:
+        return "an empty command"
+    if argv[0] == "git":
+        return _git_reason(argv[1:])
+    if argv[0] in INTERPRETERS:
+        if len(argv) < 2 or argv[1].startswith("-"):
+            return "the interpreter is run with a flag rather than a script"
+        path = os.path.realpath(os.path.join(cwd, argv[1]))
+        if os.path.dirname(path) != os.path.realpath(scripts):
+            return f"`{argv[1]}` is not one of this plugin's own scripts"
+        return _script_reason(os.path.basename(path), argv[2:])
+    return f"`{argv[0]}` is neither git nor one of this plugin's own scripts"
+
+
+def guard_answer(payload: dict[str, object], scripts: str = HERE) -> dict[str, object]:
+    """The `PreToolUse` answer for one tool call: a denial for a worker's write, else nothing."""
+    if payload.get("agent_type") != WORKER or payload.get("tool_name") != "Bash":
+        return {}
+    command = _block(payload.get("tool_input")).get("command")
+    cwd = payload.get("cwd")
+    reason = refusal(command if isinstance(command, str) else "",
+                     cwd if isinstance(cwd, str) else os.getcwd(), scripts)
+    if reason is None:
+        return {}
+    return _deny(f"A research worker writes nothing and runs only the read-only commands "
+                 f"{CITATION} admits: {reason}. Do not run it in another shape; report what "
+                 "you could not establish instead.")
+
+
+def _deny(reason: str) -> dict[str, object]:
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                   "permissionDecision": "deny",
+                                   "permissionDecisionReason": reason}}
+
+
+class Readable(Protocol):
+    def read(self) -> str: ...
+
+
+class Writable(Protocol):
+    def write(self, text: str, /) -> int: ...
+
+
+Answer = Callable[[dict[str, object], str], dict[str, object]]
+
+
+def hook(stream: Readable, out: Writable | None = None, scripts: str = HERE,
+         answer: Answer | None = None) -> int:
+    """Answer one payload.
+
+    ⛔ **Fails closed for a worker and open for everybody else.** A payload that
+    names the worker and could not be answered is denied, because the worker's
+    containment is this arm. One that does not parse cannot be told to be a
+    worker's, so it is answered with nothing and a message, as the other guards
+    answer a failure: a hook that refused every call it could not read would have
+    to be turned off to work.
+    """
+    out = out if out is not None else sys.stdout
+    text = stream.read()
+    try:
+        loaded: object = json.loads(text)
+    except ValueError as error:
+        message: dict[str, object] = {"systemMessage": f"research guard: the payload did not "
+                                                       f"parse ({error}); nothing was held "
+                                                       f"({CITATION})."}
+        out.write(json.dumps(message))
+        return 0
+    payload = _block(loaded)
+    try:
+        answered = (answer or guard_answer)(payload, scripts)
+    except Exception as error:  # noqa: BLE001 -- a worker's call fails closed, never crashes
+        if payload.get("agent_type") == WORKER:
+            answered = _deny(f"the research guard could not read this call ({error}), and a "
+                             f"worker's call it cannot read is refused ({CITATION}).")
+        else:
+            answered = {}
+    if answered:
+        out.write(json.dumps(answered))
+    return 0
+
+
+# --- the worker definitions -------------------------------------------------
+
+
+def check_definitions(agents: str = AGENTS, hooks_file: str = HOOKS) -> list[str]:
+    """Every reason a shipped worker definition is refused; empty where all hold."""
+    import critic  # the one frontmatter reading, never a second one
+
+    reasons: list[str] = []
+    for name, admitted in sorted(DEFINITIONS.items()):
+        path = os.path.join(agents, name)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                held = critic.frontmatter(handle.read())
+        except (OSError, critic.Unreadable) as error:
+            reasons.append(f"{name}: could not be read ({error}).")
+            continue
+        named = critic.tools_of(held)
+        if named is None:
+            reasons.append(f"{name} names no `tools`, and an agent naming none inherits every "
+                           f"tool its session holds ({CITATION}).")
+            continue
+        if not named:
+            reasons.append(f"{name}'s `tools` is empty, which a harness may read as every tool "
+                           f"({CITATION}).")
+            continue
+        reasons += [f"{name}: `{tool}` is not a tool this worker may hold; it holds only "
+                    f"{', '.join(admitted)} ({CITATION})." for tool in named if tool not in admitted]
+        if "Bash" in named and not _guarded(hooks_file):
+            reasons.append(f"{name} holds `Bash`, and the hooks file routes no shell call to "
+                           f"`research.py guard`, so nothing holds what it runs ({CITATION}).")
+    return reasons
+
+
+def _guarded(hooks_file: str) -> bool:
+    """Whether the hooks file routes every `PreToolUse` shell call through the guard."""
+    try:
+        with open(hooks_file, encoding="utf-8") as handle:
+            loaded: object = json.load(handle)
+    except (OSError, ValueError):
+        return False
+    entries = _block(_block(loaded).get("hooks")).get("PreToolUse")
+    for entry in _items(entries):
+        held = _block(entry)
+        matcher = held.get("matcher")
+        if not isinstance(matcher, str) or "Bash" not in matcher.split("|"):
+            continue
+        listed = held.get("hooks")
+        for one in _items(listed):
+            args = _items(_block(one).get("args"))
+            if [str(arg).rsplit("/", 1)[-1] for arg in args] == ["research.py", "guard"]:
+                return True
+    return False
+
+
+# --- whether workers run ----------------------------------------------------
+
+
+class ResearchError(Exception):
+    """A request § 46 refuses, named so the role can fix it."""
+
+
+class Unreadable(Exception):
+    """A file, the configuration or the tree could not be read."""
+
+
+def _rung(estimate: str, ladder: list[float]) -> int | None:
+    """The 1-based rung `estimate` stands on, or None where it is no number."""
+    try:
+        value = float(estimate)
+    except ValueError:
+        return None
+    below = len([rung for rung in ladder if rung < value])
+    return min(below + 1, len(ladder))
+
+
+def decide(data: reader.Block, undeclared: list[str], point: str, estimate: str | None,
+           web: bool) -> reader.Block:
+    """Whether workers run for this item, how many read code, and which other slices run."""
+    import config as reader
+
+    orchestration = data.get("orchestration")
+    stated = reader.as_block(orchestration).get("research") if isinstance(orchestration, dict) \
+        else None
+    held_back = [path for path in undeclared if path.split(".")[0] == "orchestration"]
+    if held_back:
+        mode, why = DEFAULT_MODE, (f"`{held_back[0]}` is a key the surface declares nowhere yet, "
+                                   "so it resolves nothing and research stays in the role's window")
+    elif stated is None:
+        mode, why = DEFAULT_MODE, "the project states no `orchestration.research`"
+    elif stated not in MODES:
+        raise ResearchError(f"`orchestration.research` is {stated!r}, which is none of "
+                            f"{', '.join(MODES)} ({CITATION}).")
+    else:
+        mode, why = str(stated), f"the project states `orchestration.research: {stated}`"
+    answer: reader.Block = {"mode": mode, "point": point}
+    if mode == "none":
+        answer.update({"runs": False, "reason": f"{why}; no worker runs ({CITATION})."})
+        return answer
+
+    work_item = reader.as_block(data.get("work_item"))
+    scale = reader.as_block(work_item.get("estimate"))
+    values = scale.get("values")
+    ladder = sorted(float(rung) for rung in values if isinstance(rung, (int, float))
+                    and not isinstance(rung, bool)) if isinstance(values, list) else []
+    rung = _rung(estimate, ladder) if estimate is not None and ladder else None
+    code: int | None = None
+    if rung is not None:
+        half = len(ladder) // 2
+        code = min(MAX_CODE, rung - half) if rung > half else 0
+    if mode == "auto":
+        if scale.get("carrier") in (None, "none") or not ladder:
+            answer.update({"runs": False, "reason": (
+                f"{why}, and the project carries no estimate ladder to scale by, so no worker "
+                f"runs ({CITATION}).")})
+            return answer
+        if code is None:
+            answer.update({"runs": False, "reason": (
+                f"{why}, and the item carries no estimate that is a number, so no worker runs "
+                f"({CITATION}).")})
+            return answer
+        if code == 0:
+            answer.update({"runs": False, "reason": (
+                f"{why}, and the item's estimate stands in the lower half of the ladder, where "
+                f"workers cost more than they save ({CITATION}).")})
+            return answer
+    if not code:
+        code = 1
+    workers: list[reader.Value] = [{"slice": "code", "count": code}, {"slice": "tracker"}]
+    corpus = reader.as_block(data.get("spec_corpus"))
+    if corpus and corpus.get("carrier") not in (None, "none"):
+        workers.append({"slice": "spec"})
+    built = reader.as_block(data.get("built_check"))
+    points = built.get("points")
+    if isinstance(points, list) and point in points:
+        workers.append({"slice": "built"})
+    if web:
+        workers.append({"slice": "web"})
+    answer.update({"runs": True, "workers": workers, "estimate": estimate,
+                   "scripts": HERE,
+                   "reason": f"{why}; {code} code reader(s) and the slices listed run "
+                             f"({CITATION})."})
+    return answer
+
+
+# --- the documents ----------------------------------------------------------
+
+FORM: dict[str, object] = {
+    "brief": {
+        "id": "w1, w2, ... unique within the plan",
+        "slice": " | ".join(SLICES),
+        "objective": "the one question this worker answers",
+        "boundaries": "what is this worker's and what is another's: the files or areas for a "
+                      "code reader, the operations for the tracker reader",
+        "output": "the findings format below, which the worker returns as one JSON document",
+    },
+    "plan": {
+        "format": FORMAT,
+        "item": "the item, by identifier",
+        "mode": " | ".join(RUNNING),
+        "scripts": "the absolute path of the plugin's scripts directory, which every brief "
+                   "names because a worker's shell does not set CLAUDE_PLUGIN_ROOT",
+        "skills_root": "the absolute path of the skills root, which every brief names so a "
+                       "worker's script reads this project's configuration whatever directory "
+                       "its shell starts in",
+        "workers": "one brief per worker, the fields above",
+    },
+    "findings": {
+        "worker": "the brief's id",
+        "findings": "a list of {what, where}: what was found, and the file and line, item, or "
+                    "command and output it was read from",
+        "unestablished": "a list of what the slice could not answer, each with why",
+        "outside": "a list of one-line notes about what lies outside the slice, unfollowed",
+    },
+    "research": "Markdown: what the workers found, assembled by the role, naming every worker "
+                "id in the plan, with each worker's unestablished items kept",
+    "implementation": "Markdown: the intended change, step by step, what is written and where; "
+                      "the plan § 43's ask carries where the project asks for one",
+}
+
+PLAN_KEYS = {"format", "item", "mode", "scripts", "skills_root", "workers"}
+BRIEF_KEYS = {"id", "slice", "objective", "boundaries", "output"}
+
+
+def validate_plan(value: object, item: str) -> dict[str, object]:
+    """The research plan, held to the format whole; refused otherwise."""
+    plan = _block(value)
+    if not plan:
+        raise ResearchError(f"a research plan is one JSON object ({CITATION}).")
+    extra = sorted(set(plan) - PLAN_KEYS)
+    missing = sorted(PLAN_KEYS - set(plan))
+    if extra or missing:
+        raise ResearchError(f"the plan carries {extra or 'nothing extra'} and lacks "
+                            f"{missing or 'nothing'} ({CITATION}).")
+    if plan.get("format") != FORMAT or isinstance(plan.get("format"), bool):
+        raise ResearchError(f"the plan is not `format: {FORMAT}` ({CITATION}).")
+    if str(plan.get("item")) != item:
+        raise ResearchError(f"the plan names item {plan.get('item')!r}, not {item} ({CITATION}).")
+    if plan.get("mode") not in RUNNING:
+        raise ResearchError(f"the plan's mode is not one that runs workers ({CITATION}).")
+    scripts = plan.get("scripts")
+    if not isinstance(scripts, str) or not os.path.isabs(scripts) \
+            or not os.path.isfile(os.path.join(scripts, "research.py")):
+        raise ResearchError(f"the plan's scripts is not the absolute path of the plugin's scripts "
+                            f"directory, which a worker's shell cannot resolve for itself "
+                            f"({CITATION}).")
+    skills_root = plan.get("skills_root")
+    if not isinstance(skills_root, str) or not os.path.isabs(skills_root):
+        raise ResearchError(f"the plan's skills_root is not an absolute path ({CITATION}).")
+    workers = plan.get("workers")
+    if not isinstance(workers, list) or not workers:
+        raise ResearchError(f"the plan names no worker ({CITATION}).")
+    seen: set[str] = set()
+    slices: list[str] = []
+    for entry in workers:
+        brief = _block(entry)
+        ident = brief.get("id")
+        if not isinstance(ident, str) or not WORKER_ID.fullmatch(ident) or ident in seen:
+            raise ResearchError(f"a brief's id is not w1, w2, ... or repeats one ({CITATION}).")
+        seen.add(ident)
+        if set(brief) != BRIEF_KEYS:
+            raise ResearchError(f"brief {ident} carries {sorted(brief)}, not "
+                                f"{sorted(BRIEF_KEYS)} ({CITATION}).")
+        for key in ("objective", "boundaries", "output"):
+            text = brief.get(key)
+            if not isinstance(text, str) or not text.strip():
+                raise ResearchError(f"brief {ident} states no {key}: a vague brief is how "
+                                    f"workers misread and duplicate each other ({CITATION}).")
+        slice_name = brief.get("slice")
+        if slice_name not in SLICES:
+            raise ResearchError(f"brief {ident}'s slice is none of {', '.join(SLICES)} "
+                                f"({CITATION}).")
+        slices.append(str(slice_name))
+    if slices.count("code") > MAX_CODE:
+        raise ResearchError(f"the plan runs {slices.count('code')} code readers, past the cap of "
+                            f"{MAX_CODE} ({CITATION}).")
+    for name in SINGLE:
+        if slices.count(name) > 1:
+            raise ResearchError(f"the plan runs the {name} slice twice ({CITATION}).")
+    return plan
+
+
+def _git(root: str, *args: str) -> str:
+    try:
+        done = subprocess.run(["git", "-C", root, *args], capture_output=True, check=False)
+    except OSError as error:
+        raise Unreadable(f"git could not be run: {error}") from error
+    if done.returncode != 0:
+        raise Unreadable(f"`git {' '.join(args)}` in {root} failed: "
+                         f"{done.stderr.decode('utf-8', 'replace').strip()}")
+    return done.stdout.decode("utf-8", "replace").strip()
+
+
+def binding(root: str) -> dict[str, str]:
+    """The state of the tree the workers read: its head and what it holds beyond it (§ 44)."""
+    import ledger  # § 44's binding, never a second one
+
+    try:
+        return {"head": ledger.head(root), "worktree": ledger.worktree_digest(root)}
+    except ledger.Unreadable as error:
+        raise Unreadable(str(error)) from error
+
+
+def item_dir(store: str, root: str, item: str) -> str:
+    """The directory the item's research documents are kept in, outside every tree."""
+    import ledger
+
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", item):
+        raise ResearchError(f"the item {item!r} is not an identifier a directory can be named "
+                            f"for ({CITATION}).")
+    try:
+        repository = ledger.repository_key(root)
+    except ledger.Unreadable as error:
+        raise Unreadable(str(error)) from error
+    return os.path.join(store, SUBDIR, repository, item)
+
+
+FILES = {"plan": "plan.json", "research": "research.md", "implementation": "implementation.md",
+         "binding": "binding.json"}
+
+
+def _read_text(path: str) -> str:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+    except OSError as error:
+        raise Unreadable(f"{path} could not be read: {error}") from error
+
+
+def _replace(path: str, text: str) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    handle, temporary = tempfile.mkstemp(dir=os.path.dirname(path))
+    with os.fdopen(handle, "w", encoding="utf-8") as out:
+        out.write(text)
+    os.replace(temporary, path)
+
+
+def _plan_at(directory: str, item: str) -> dict[str, object]:
+    loaded: object = json.loads(_read_text(os.path.join(directory, FILES["plan"])))
+    return validate_plan(loaded, item)
+
+
+def write(directory: str, root: str, item: str, kind: str, text: str) -> dict[str, object]:
+    """Keep one document, in the order § 46 states, and refuse what the order forbids."""
+    if kind not in KINDS:
+        raise ResearchError(f"`{kind}` is none of {', '.join(KINDS)} ({CITATION}).")
+    if not text.strip():
+        raise ResearchError(f"the {kind} document is empty ({CITATION}).")
+    if kind == "plan":
+        try:
+            loaded: object = json.loads(text)
+        except ValueError as error:
+            raise ResearchError(f"the plan is not JSON ({error}) ({CITATION}).") from error
+        validate_plan(loaded, item)
+        # A new plan is a new pass: what an earlier pass assembled describes another plan.
+        for name in ("research", "implementation"):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(os.path.join(directory, FILES[name]))
+        _replace(os.path.join(directory, FILES["binding"]), json.dumps(binding(root)))
+        _replace(os.path.join(directory, FILES["plan"]), text)
+        return {"item": item, "kept": "plan", "path": os.path.join(directory, FILES["plan"])}
+    if not os.path.exists(os.path.join(directory, FILES["plan"])):
+        raise ResearchError(f"no plan is kept for item {item}: the plan is written before any "
+                            f"worker is dispatched, and before the {kind} document ({CITATION}).")
+    plan = _plan_at(directory, item)
+    if kind == "research":
+        before: object = json.loads(_read_text(os.path.join(directory, FILES["binding"])))
+        then, now = _block(before), binding(root)
+        moved = [part for part in ("head", "worktree") if then.get(part) != now.get(part)]
+        if moved:
+            raise ResearchError(
+                f"the tree's {' and '.join(moved)} changed between the plan and the research, so "
+                f"something wrote while the workers ran, and no worker writes ({CITATION}). Read "
+                "the tree's status, put back what was written, and run the research again.")
+        workers = plan.get("workers")
+        ids = [str(_block(entry).get("id")) for entry in workers] if isinstance(workers, list) \
+            else []
+        silent = [ident for ident in ids if not re.search(rf"\b{ident}\b", text)]
+        if silent:
+            raise ResearchError(f"the research names no findings for {', '.join(silent)}: a "
+                                f"worker whose answer is not kept is a silence ({CITATION}).")
+    if kind == "implementation" and not os.path.exists(os.path.join(directory,
+                                                                    FILES["research"])):
+        raise ResearchError(f"no research is kept for item {item}: the implementation plan is "
+                            f"written from the research ({CITATION}).")
+    path = os.path.join(directory, FILES[kind])
+    _replace(path, text)
+    return {"item": item, "kept": kind, "path": path}
+
+
+def read(directory: str, item: str) -> dict[str, object]:
+    """Which documents are kept for the item, and their paths."""
+    kept = {kind: os.path.exists(os.path.join(directory, FILES[kind])) for kind in KINDS}
+    answer: dict[str, object] = {"item": item, "directory": directory,
+                                 "holds": all(kept.values())}
+    for kind in KINDS:
+        answer[kind] = os.path.join(directory, FILES[kind]) if kept[kind] else None
+    if kept["plan"]:
+        _plan_at(directory, item)
+    return answer
+
+
+# --- the command line -------------------------------------------------------
+
+
+def _arg(args: argparse.Namespace, name: str) -> str | None:
+    value: object = getattr(args, name, None)
+    return value if isinstance(value, str) else None
+
+
+def _print(answer: object) -> None:
+    print(json.dumps(answer, indent=2, ensure_ascii=False))
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--skills-root", default=".")
+    parser.add_argument("--self-test", action="store_true")
+    sub = parser.add_subparsers(dest="operation")
+    one = sub.add_parser("decide", help="whether workers run for this item, and which")
+    one.add_argument("--point", required=True, choices=("implement",))
+    one.add_argument("--estimate")
+    one.add_argument("--web", action="store_true")
+    sub.add_parser("form", help="the brief, findings and document formats")
+    sub.add_parser("agent", help="hold each shipped worker definition's tool list")
+    sub.add_parser("guard", help="the PreToolUse arm, payload on stdin")
+    for name, about in (("path", "where the item's research documents are kept"),
+                        ("read", "which documents are kept, and whether they hold")):
+        each = sub.add_parser(name, help=about)
+        each.add_argument("--item", required=True)
+        each.add_argument("--root", default=".")
+    keep = sub.add_parser("write", help="keep one document: plan, research, implementation")
+    keep.add_argument("--item", required=True)
+    keep.add_argument("--kind", required=True, choices=KINDS)
+    keep.add_argument("--file", required=True)
+    keep.add_argument("--root", default=".")
+    return parser
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["guard"]:
+        return hook(sys.stdin)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    testing: object = args.self_test
+    if testing:
+        return self_test()
+    chosen = _arg(args, "operation")
+    if chosen == "form":
+        _print(FORM)
+        return 0
+    if chosen == "agent":
+        reasons = check_definitions()
+        _print({"holds": not reasons, "refused": reasons})
+        return 0 if not reasons else 1
+    if chosen is None:
+        parser.print_usage(sys.stderr)
+        return 2
+    import config as reader
+
+    try:
+        resolved = reader.load(_arg(args, "skills_root") or ".")
+        if chosen == "decide":
+            web: object = getattr(args, "web", False)
+            answer = decide(resolved.data, resolved.undeclared(), _arg(args, "point") or "",
+                            _arg(args, "estimate"), web is True)
+            if answer.get("runs") is True:
+                answer["skills_root"] = os.path.abspath(resolved.skills_root)
+            _print(answer)
+            return 0 if answer.get("runs") is True else 3
+        item = _arg(args, "item") or ""
+        root = os.path.abspath(_arg(args, "root") or ".")
+        directory = item_dir(reader.run_record_store(resolved), root, item)
+        if chosen == "path":
+            _print({"item": item, "directory": directory})
+            return 0
+        if chosen == "write":
+            _print(write(directory, root, item, _arg(args, "kind") or "",
+                         _read_text(_arg(args, "file") or "")))
+            return 0
+        held = read(directory, item)
+        _print(held)
+        return 0 if held["holds"] is True else 1
+    except reader.ConfigError as error:
+        print(str(error), file=sys.stderr)
+        return 2
+    except (Unreadable, ValueError) as error:
+        print(str(error), file=sys.stderr)
+        return 2
+    except ResearchError as error:
+        _print({"refused": str(error)})
+        return 1
+
+
+# --- the suite --------------------------------------------------------------
+
+
+def _scratch_repository(where: str) -> str:
+    root = os.path.join(where, "repo")
+    os.makedirs(root)
+    for args in (("init", "-q"), ("config", "user.email", "the-suite"),
+                 ("config", "user.name", "suite"), ("config", "commit.gpgsign", "false")):
+        _git(root, *args)
+    with open(os.path.join(root, "a.txt"), "w", encoding="utf-8") as handle:
+        handle.write("one\n")
+    _git(root, "add", "a.txt")
+    _git(root, "commit", "-q", "-m", "one")
+    return root
+
+
+def _plan(item: str, workers: list[dict[str, object]] | None = None) -> dict[str, object]:
+    brief: dict[str, object] = {"id": "w1", "slice": "code", "objective": "where X is read",
+                                "boundaries": "scripts/ only", "output": "the findings format"}
+    return {"format": FORMAT, "item": item, "mode": "always", "scripts": HERE,
+            "skills_root": os.path.dirname(HERE), "workers": workers if workers is not None else [brief]}
+
+
+def self_test() -> int:
+    import config as reader
+
+    failures = 0
+
+    def check_that(name: str, ok: bool, detail: str = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if ok else 'FAIL'}  {name}" + ("" if ok else f": {detail}"))
+        if not ok:
+            failures += 1
+
+    def refused(call: Callable[[], object], fragment: str) -> tuple[bool, str]:
+        try:
+            answer = call()
+        except ResearchError as error:
+            return fragment in str(error), str(error)
+        return False, f"held: {answer}"
+
+    print("research.py self-test")
+    here = os.getcwd()
+    script = os.path.join(HERE, "port.py")
+
+    # --- the guard: what a worker's shell may run ---
+    admitted = [
+        f"python3 {script} --invoke read_item --argument 7",
+        f"python3 {script} --invoke search_items --argument 'a phrase'",
+        f"python3 {script}",
+        f"python3 {os.path.join(HERE, 'config.py')} --root-for 'a label'",
+        f"python3 {os.path.join(HERE, 'built.py')} decide --point implement",
+        f"python3 {os.path.join(HERE, 'claim.py')} status --repo-root /x --item 7",
+        f"python3 {os.path.join(HERE, 'spec_corpus.py')} --role implement",
+        f"python3 {os.path.join(HERE, 'close_out.py')} --queue",
+        "git log --oneline -5",
+        "git -C /somewhere show HEAD:a.txt",
+        "git --no-pager grep -n needle",
+        f"python3 {os.path.relpath(script, here)} --invoke read_comments --argument 7",
+    ]
+    for command in admitted:
+        check_that(f"a worker may run: {command[-60:]}", refusal(command, here) is None,
+                   str(refusal(command, here)))
+    planted = {
+        "a chain": (f"python3 {script} --invoke read_item; touch x", "chains"),
+        "a pipe": ("git log | tee out", "chains"),
+        "a redirect": ("git log > out", "chains"),
+        "an expansion": ("python3 ${CLAUDE_PLUGIN_ROOT}/scripts/port.py", "expands"),
+        "a substitution": ("git show $(git rev-parse HEAD)", "expands"),
+        "a newline": ("git log\ntouch x", "chains"),
+        "a writer": ("touch x", "neither git nor"),
+        "a branch": ("git branch new", "only reads"),
+        "a worktree": ("git worktree add ../t", "only reads"),
+        "a fetch": ("git fetch origin", "only reads"),
+        "git status, which writes the index": ("git status", "only reads"),
+        "git diff --output": ("git diff --output=patch", "writes a file"),
+        "git grep -O": ("git grep -O needle", "writes a file"),
+        "a script elsewhere": ("python3 /tmp/port.py --invoke read_item", "own scripts"),
+        "python -c": ("python3 -c print", "with a flag"),
+        "a writing port operation": (f"python3 {script} --invoke comment --argument 7",
+                                     "only reads"),
+        "a writing port operation after =": (f"python3 {script} --invoke=set_state",
+                                             "only reads"),
+        "a port write by flag": (f"python3 {script} --mark-released", "writes"),
+        "a suite": (f"python3 {os.path.join(HERE, 'built.py')} --self-test", "writes"),
+        "a claim taken": (f"python3 {os.path.join(HERE, 'claim.py')} take --item 7",
+                          "admitted only as"),
+        "a baseline stamped": (f"python3 {os.path.join(HERE, 'close_out.py')} --stamp",
+                               "writes"),
+        "an unlisted script": (f"python3 {os.path.join(HERE, 'configure.py')}", "not one of"),
+        "a research document written": (f"python3 {os.path.join(HERE, 'research.py')} write "
+                                        "--item 7 --kind plan --file p", "admitted only as"),
+        "an environment prefix": ("A=1 git log", "neither git nor"),
+        "an unbalanced quote": ("git log 'x", "does not parse"),
+    }
+    for name, (command, fragment) in planted.items():
+        reason = refusal(command, here)
+        check_that(f"a worker is refused {name}", reason is not None and fragment in reason,
+                   str(reason))
+
+    def answered(payload: dict[str, object]) -> dict[str, object]:
+        out = _Sink()
+        hook(_Source(json.dumps(payload)), out)
+        if not out.text:
+            return {}
+        loaded: object = json.loads(out.text)
+        return _block(loaded)
+
+    def denied(payload: dict[str, object]) -> bool:
+        return _block(answered(payload).get("hookSpecificOutput")).get("permissionDecision") \
+            == "deny"
+
+    worker_write: dict[str, object] = {"tool_name": "Bash", "agent_type": WORKER, "cwd": here,
+                    "tool_input": {"command": "touch x"}}
+    check_that("the guard denies a worker's write", denied(worker_write))
+    check_that("the guard answers nothing for the same command outside a worker",
+               answered({**worker_write, "agent_type": None}) == {}
+               and answered({k: v for k, v in worker_write.items() if k != "agent_type"}) == {})
+    check_that("the guard answers nothing for another agent type",
+               answered({**worker_write, "agent_type": "mjolnir:critic"}) == {})
+    check_that("the guard answers nothing for a worker's read",
+               answered({**worker_write, "tool_input": {"command": "git log -1"}}) == {})
+    check_that("the guard denies a worker's call that carries no command",
+               denied({**worker_write, "tool_input": {}}))
+    check_that("the guard answers a payload that does not parse with a message and no denial",
+               "systemMessage" in _answer_text("not json"))
+    check_that("the guard denies a worker's call it cannot read",
+               _block(_block(_crashing(worker_write)).get("hookSpecificOutput"))
+               .get("permissionDecision") == "deny")
+    check_that("the guard answers nothing for another's call it cannot read",
+               _crashing({**worker_write, "agent_type": None}) == {})
+
+    # --- the definitions ---
+    check_that("the shipped worker definitions hold", check_definitions() == [],
+               "; ".join(check_definitions()))
+    with tempfile.TemporaryDirectory() as where:
+        agents = os.path.join(where, "agents")
+        os.makedirs(agents)
+        hooks_file = os.path.join(where, "hooks.json")
+        shutil.copy(HOOKS, hooks_file)
+        for name in DEFINITIONS:
+            shutil.copy(os.path.join(AGENTS, name), os.path.join(agents, name))
+        researcher = os.path.join(agents, "researcher.md")
+        original = _read_text(researcher)
+
+        def plant(tools_line: str | None) -> list[str]:
+            text = re.sub(r"(?m)^tools:.*\n", "" if tools_line is None else tools_line + "\n",
+                          original)
+            _replace(researcher, text)
+            return check_definitions(agents, hooks_file)
+
+        check_that("a definition naming a writer is refused",
+                   any("`Write`" in reason for reason in plant("tools: Read, Bash, Write")))
+        check_that("a definition naming an agent is refused",
+                   any("`Agent`" in reason for reason in plant("tools: Read, Agent")))
+        check_that("a definition naming no tools is refused",
+                   any("inherits every tool" in reason for reason in plant(None)))
+        check_that("a definition naming an empty list is refused",
+                   any("empty" in reason for reason in plant("tools:")))
+        plant("tools: Read, Grep, Glob, Bash, Skill")
+        unrouted: dict[str, object] = {"hooks": {"PreToolUse": []}}
+        _replace(hooks_file, json.dumps(unrouted))
+        check_that("a definition holding Bash is refused where no hook routes Bash to the guard",
+                   any("routes no shell call" in reason
+                       for reason in check_definitions(agents, hooks_file)))
+
+    # --- whether workers run ---
+    ladder: reader.Block = {"work_item": {"estimate": {"carrier": "field", "unit": "points",
+                                                       "values": [1, 2, 5, 8, 13]}}}
+
+    def decided(mode: str | None, estimate: str | None, data: reader.Block | None = None,
+                undeclared: list[str] | None = None, web: bool = False) -> reader.Block:
+        base: reader.Block = dict(data if data is not None else ladder)
+        if mode is not None:
+            base["orchestration"] = {"research": mode}
+        return decide(base, undeclared or [], "implement", estimate, web)
+
+    check_that("a project stating nothing runs no worker",
+               decided(None, "13").get("runs") is False
+               and decided(None, "13").get("mode") == "none")
+    check_that("`none` runs no worker", decided("none", "13").get("runs") is False)
+    check_that("an undeclared key resolves nothing and runs no worker",
+               decided("always", "13", undeclared=["orchestration.research"]).get("runs")
+               is False)
+    check_that("auto runs no worker on a small item", decided("auto", "2").get("runs") is False)
+    check_that("auto runs no worker on an item with no estimate",
+               decided("auto", None).get("runs") is False)
+    check_that("auto runs no worker where the project carries no estimate ladder",
+               decided("auto", "13", data={}).get("runs") is False)
+
+    def code_of(answer: reader.Block) -> object:
+        workers = answer.get("workers")
+        first = workers[0] if isinstance(workers, list) and workers else None
+        return reader.as_block(first).get("count") if isinstance(first, dict) else None
+
+    check_that("auto scales code readers with the estimate",
+               [code_of(decided("auto", value)) for value in ("5", "8", "13", "40")]
+               == [1, 2, 3, 3])
+    check_that("always runs on an item with no estimate, with one code reader",
+               decided("always", None).get("runs") is True
+               and code_of(decided("always", None)) == 1)
+    check_that("a web reader runs only where the invocation asks for one",
+               "web" not in json.dumps(decided("always", None).get("workers"))
+               and "web" in json.dumps(decided("always", None, web=True).get("workers")))
+    check_that("a spec reader runs only where the project configures a corpus",
+               "spec" not in json.dumps(decided("always", None).get("workers"))
+               and "spec" in json.dumps(decided(
+                   "always", None, data={"spec_corpus": {"carrier": "repository"}})
+                   .get("workers")))
+    check_that("a built-check reader runs only where the project runs that step here",
+               "built" in json.dumps(decided("always", None, data={
+                   "built_check": {"points": ["implement"]}}).get("workers"))
+               and "built" not in json.dumps(decided("always", None, data={
+                   "built_check": {"points": ["start"]}}).get("workers")))
+    ok, detail = refused(lambda: decided("sometimes", None), "none of")
+    check_that("a mode outside the alternation is refused", ok, detail)
+
+    # --- the documents ---
+    with tempfile.TemporaryDirectory() as where:
+        root = _scratch_repository(where)
+        directory = os.path.join(where, "store", "7")
+        plan = json.dumps(_plan("7"))
+        ok, detail = refused(lambda: write(directory, root, "7", "research", "w1 found"),
+                             "no plan is kept")
+        check_that("the research is refused before a plan is kept", ok, detail)
+        for name, bad, fragment in (
+                ("a plan for another item", _plan("8"), "not 7"),
+                ("a plan with no worker", _plan("7", []), "no worker"),
+                ("a plan whose brief states no boundaries",
+                 _plan("7", [{"id": "w1", "slice": "code", "objective": "x", "boundaries": " ",
+                              "output": "y"}]), "boundaries"),
+                ("a plan past the code-reader cap",
+                 _plan("7", [{"id": f"w{n}", "slice": "code", "objective": "x",
+                              "boundaries": "y", "output": "z"} for n in range(1, 5)]), "cap"),
+                ("a plan running a slice twice",
+                 _plan("7", [{"id": f"w{n}", "slice": "tracker", "objective": "x",
+                              "boundaries": "y", "output": "z"} for n in (1, 2)]), "twice"),
+                ("a plan whose brief carries an extra key",
+                 _plan("7", [{"id": "w1", "slice": "code", "objective": "x", "boundaries": "y",
+                              "output": "z", "write": "a.txt"}]), "carries"),
+                ("a plan with a relative scripts path",
+                 {**_plan("7"), "scripts": "plugins/mjolnir/scripts"}, "absolute"),
+                ("a plan with a relative skills root",
+                 {**_plan("7"), "skills_root": "."}, "skills_root")):
+            ok, detail = refused(_writer(directory, root, json.dumps(bad)), fragment)
+            check_that(f"{name} is refused", ok, detail)
+        write(directory, root, "7", "plan", plan)
+        ok, detail = refused(lambda: write(directory, root, "7", "implementation", "step 1"),
+                             "no research is kept")
+        check_that("the implementation plan is refused before the research", ok, detail)
+        ok, detail = refused(lambda: write(directory, root, "7", "research", "nothing named"),
+                             "w1")
+        check_that("research that names no findings for a worker is refused", ok, detail)
+        with open(os.path.join(root, "a.txt"), "a", encoding="utf-8") as handle:
+            handle.write("written while the workers ran\n")
+        ok, detail = refused(lambda: write(directory, root, "7", "research", "w1 found it"),
+                             "changed between the plan and the research")
+        check_that("research over a tree that changed since the plan is refused", ok, detail)
+        _git(root, "checkout", "--", "a.txt")
+        write(directory, root, "7", "research", "## w1\nfound it at a.txt:1")
+        check_that("the read is open before the implementation plan",
+                   read(directory, "7").get("holds") is False)
+        write(directory, root, "7", "implementation", "1. edit a.txt")
+        check_that("all three documents kept read as holding",
+                   read(directory, "7").get("holds") is True)
+        write(directory, root, "7", "plan", plan)
+        check_that("a new plan clears what an earlier pass assembled",
+                   read(directory, "7").get("research") is None)
+        with open(os.path.join(root, "new.txt"), "w", encoding="utf-8") as handle:
+            handle.write("untracked\n")
+        ok, detail = refused(lambda: write(directory, root, "7", "research", "w1 found"),
+                             "worktree")
+        check_that("an untracked file written while the workers ran is refused", ok, detail)
+
+    print(f"{'FAILED' if failures else 'passed'}: {failures} failure(s)")
+    return 1 if failures else 0
+
+
+def _writer(directory: str, root: str, text: str) -> Callable[[], object]:
+    """A plan write for the suite to hand `refused`, bound now rather than when it runs."""
+    return lambda: write(directory, root, "7", "plan", text)
+
+
+class _Sink:
+    """A stream the guard writes its answer to, kept for the suite to read."""
+
+    def __init__(self) -> None:
+        self.text = ""
+
+    def write(self, text: str) -> int:
+        self.text += text
+        return len(text)
+
+
+class _Source:
+    """A stream holding one payload, for the suite to hand the guard."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    def read(self) -> str:
+        return self.text
+
+
+def _answer_text(text: str) -> str:
+    out = _Sink()
+    hook(_Source(text), out)
+    return out.text
+
+
+def _crashing(payload: dict[str, object]) -> object:
+    """The guard's answer where reading the call raised, standing in for any failure in it."""
+    def explode(payload: dict[str, object], scripts: str) -> dict[str, object]:
+        raise RuntimeError("planted")
+
+    out = _Sink()
+    hook(_Source(json.dumps(payload)), out, answer=explode)
+    if not out.text:
+        return {}
+    loaded: object = json.loads(out.text)
+    return loaded
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
