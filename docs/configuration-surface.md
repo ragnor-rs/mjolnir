@@ -109,7 +109,7 @@ carried it.
 
 | the statement | the reason it gives | what was measured | what keeps the reason |
 |---|---|---|---|
-| a red reaches the reviewing leg once per head | a route free to enter a fresh pass per red hands itself a fresh cap every time | read off the surface: the property is *no fresh cap*, and a count per head starts again at every push, so the same argument rules out a count per head as soon as a fix is pushed. Externally, an evaluator loop that returns work to its generator took 5 to 15 rounds to converge ([Anthropic, *Harness design for long-running apps*](https://www.anthropic.com/engineering/harness-design-long-running-apps)), so one round per head forbids the loop outright | a budget of returns per goal, kept in the item's criteria ledger outside every session and head; an unread count never reads as zero, so with no ledger the stop stands. The budget of three is § 2's cap carried across, not a figure measured here, and it stops below the cited range on purpose: past three, the person is asked rather than the loop continued |
+| a red reaches the reviewing leg once per head | a route free to enter a fresh pass per red hands itself a fresh cap every time | read off the surface: the property is *no fresh cap*, and a count per head starts again at every push, so the same argument rules out a count per head as soon as a fix is pushed. Externally, an evaluator loop that returns work to its generator took 5 to 15 rounds to converge ([Anthropic, *Harness design for long-running apps*](https://www.anthropic.com/engineering/harness-design-long-running-apps)), so one round per head forbids the loop outright | a budget of returns per goal, kept in the item's criteria ledger outside every session and head; an unread count never reads as zero, so with no ledger the stop stands. The default budget of three is § 2's cap carried across, not a figure measured here, and it stops below the cited range on purpose: past the budget, the loop stops for the person rather than continuing, and a project may state another budget through `goal.budget` |
 | *implemented* is the session's own answer about its work | what the self-answer licenses is a change being opened and nothing being merged | read off the surface: the admission rests on that licence alone, and both a loop that ends on the reading and a merge that acts on it remove it. Externally, agents grading their own work skew positive (same source) | the session's reading is kept as *handed over*, licensing only the opening of a change; *implemented* is the criteria passing at the head, read by the gate and by critics that did not write the work, and it ends the returns and gates a merge nobody was asked about. An asked merge is not held to it |
 | the ask is not configuration | a project able to turn the ask off has a loop that merges unasked | the person ruled on 2026-11-30 that a merge setting exists and that the ask is its default. | the ask is the default and all a project stating nothing gets; a stated setting admits only an implemented change, under a record the guard reads |
 
@@ -4192,3 +4192,42 @@ The rule is
   as it is for the ledger and the critic, so a test the implementing session wrote and registered
   is a consistent ledger. The interface statement in the brief is the dispatching role's prose, and
   one that quotes the implementation hands it over.
+
+## The settings a verified loop reads, declared before the roles that read them
+
+The verified-loop plan reads five settings: what criteria are written against, how many critics
+read them, what the goal is and what it may spend, how far the legs run on their own, and whether a
+proven change merges unasked. The roles that act on most of them do not exist yet. The keys are
+declared first anyway, because every later item reads one of them, setup has to reach each, and a
+key a configuration states that the surface does not declare is reported rather than read. The rule
+is
+[`schema.md § 46`](../plugins/mjolnir/config/schema.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps).
+
+- **Every default is today's behaviour**, by the person's ruling that old behaviour is the default
+  for every new setting. The reader's suite holds it directly: a configuration stating none of the
+  keys resolves to the same facts and the same report as one stating each at its default.
+- **A value no role acts on resolves to the default and is reported**, through the `# unread`
+  mark, by the person's ruling of 2026-12-01. Two other shapes were weighed. Declaring only each
+  default would have left setup asking questions with one answer and the plan's values undeclared.
+  Accepting every value silently would have let a project state `merge.mode: auto_when_proven` and
+  see nothing say that it did nothing, which
+  [`§ 11`](../plugins/mjolnir/config/schema.md#a-report-names-what-it-could-not-establish) forbids.
+  The mark sits on the key, so the role that starts reading a key removes it in the same change,
+  and no list in the reader can go on calling a key unread after its reader has landed.
+- **`goal.budget` is § The loop's bound on returns**, by the same ruling, not a second counter for
+  the Stop hook. Two figures that both default to three would be the same fact stated twice. So the
+  budget carries no mark: a stated budget is read, and the count it is held to is
+  [`§ 44`](../plugins/mjolnir/config/schema.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s
+  iteration count, which a new window does not reset. Zero is refused, since it would forbid the
+  returns rather than bound them.
+- **The empty arm is spelled `none`, never `off`.** The configuration is YAML, and a YAML 1.1
+  reader takes a bare `off` as the boolean false, which would then be refused as a value outside the
+  alternation it was written from.
+
+### What this does not establish
+
+No role reads `contract`, `critics`, `goal.source`, `goal.metric`, `goal.on_spent` or
+`orchestration`, and `merge.mode`'s `auto_when_proven` admits nothing until § 7 states the record
+such a merge carries. `contract.grouping` is held only to being written where the scope is a
+grouping. Whether it names a grouping the project carries is unchecked, because the scope it serves
+resolves to `none`.
