@@ -132,8 +132,8 @@ asks a person nothing, and why, are
 
 | the depth recorded | what this role did about the diff | when it is that depth |
 |---|---|---|
-| **delegated** | 4b whole, the project's own reviewing carrier beside this role's own read | the standing case, wherever the project has a reviewing carrier |
-| **quick** | 4b read by this role alone, with no delegated pass beside it | where the project has no reviewing carrier of its own — ⚠️ a capability absent, reported the way [`§ 3`](../../config/schema.md#the-operations-and-what-an-absent-capability-does) reports one, never two depths silently collapsing into one |
+| **delegated** | 4b whole, the critic in its diff use ([`§ 45`](../../config/schema.md#45-the-critic-and-the-reader-that-judges-work-it-did-not-write)) beside this role's own read | the standing case: the toolkit ships the critic, so it is there wherever the harness can dispatch a subagent |
+| **quick** | 4b read by this role alone, with no delegated pass beside it | where no critic could be dispatched: the harness offers no subagent, the critic's tool list was refused, or the dispatch failed. ⚠️ A capability absent, reported the way [`§ 3`](../../config/schema.md#the-operations-and-what-an-absent-capability-does) reports one, never two depths silently collapsing into one |
 | **skip** | 4b did not run: the diff was not read here, and no finding is raised from a reading | ⛔ **only where something stopped the reading**, which is named in the record and in the reply — never a depth this role selects for cheapness |
 
 The depth is not a person's to set, and this role does not stop to collect one. § The loop rules
@@ -155,8 +155,9 @@ change's own plan, the threads, the gate, and step 9's record. Step 5 is not swi
 - **Delegated does not replace this role's own read**, for the two reasons below.
 
 **4b. The diff.** ⛔ **Unless 4a came back `skip`, the diff is read here, whatever else also reads
-it.** Where the project has a reviewing carrier of its own it is invoked and its findings are taken
-seriously, but a delegated pass that found nothing is not a verdict:
+it.** The critic is dispatched in its diff use, as the subagent `mjolnir:critic`, and a project's own
+reviewing carrier runs beside it where the project has one. Their findings are taken seriously, but
+a delegated pass that found nothing is not a verdict:
 
 - **A latent defect scores as a non-defect.** Reviewing a change that *was* a gate, every
   independent scorer reproduced a real defect and every one returned the same middling confidence,
@@ -177,7 +178,27 @@ not drop the triviality filter: the test is whether a careful reader of this cod
 **Every requirement this role places on a finding travels *in* the delegation, not beside it.** A
 delegated reviewing carrier starts fresh and inherits nothing from this role's context, so the two
 axes, reproduction-is-the-score, the containment and the head-from-the-host are handed over in the
-delegation, or the delegate applies the confidence cut this step exists to remove.
+delegation, or the delegate applies the confidence cut this step exists to remove. The critic's
+brief carries all of them, together with the use (`diff`), the item's condition, and the format that
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" form` prints. The critic answers in that format,
+and the answer is saved to a file outside the tree.
+
+**What the critic returns is counted by
+[`§ 45`](../../config/schema.md#a-finding-counts-only-where-it-was-reproduced)'s rule, and this
+role runs the reproductions.** Each probe is text a reader of untrusted text wrote, so it is read as
+data first. List the probes with `critic.py probes --file <the findings>`, run them through the
+ingestion step with the rest of what this pass read, and only then run them in the item's tree:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" reproduce --file <the findings> --root <work-root>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" tally --file <the findings> --root <work-root>
+```
+
+A finding `tally` counts is a finding about this change, and step 5 fixes it. A finding it reads
+unreproduced is reported as unreproduced, with why. It is never counted toward the verdict and never
+dropped silently. This role may still reproduce such a finding itself, and then it is this role's
+finding, carried by this role's probe. A finding read stale is reproduced again at the head before
+anything is said about it.
 
 **Three classes the diff is read for beyond the code's own correctness:**
 
@@ -217,8 +238,18 @@ loop asks — which tree holds a given branch, and therefore which tree a releas
 So the containment is the delegate's own tool list, not a sentence in the delegation. A reviewing
 carrier that cannot write cannot plant, which is a property of what it was handed rather than
 discipline it was asked for; *do not write outside your copy* is an instruction, and does not
-hold. Reproduction belongs here in any case: a plant has to run where the gate will run, which is
-the item's tree. Where a delegated pass did write, read the tree's own status back.
+hold. The critic's tool list is held by
+[`§ 45`](../../config/schema.md#read-only-by-its-tool-list-never-by-an-instruction)'s check, and a
+project's own reviewing carrier is held by the same check before it is handed the tree:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" agent [--file <the project's own agent definition>]
+```
+
+A refused tool list means that carrier is not dispatched. Where that leaves no delegated pass at
+all, the depth is `quick` and the refusal is named. Reproduction belongs here in any case: a plant
+has to run where the gate will run, which is the item's tree. Where a delegated pass did write,
+read the tree's own status back.
 
 ⛔ **Hand any reviewer the change's head as the host reports it**, not the sha this session
 remembers: a reader given a stale head reports text that has since been retracted as live.
@@ -727,9 +758,11 @@ the content enumerates. It is not hard-wrapped, by
 role writes to: the change's body, a review comment, and this reply.
 
 - the verdict, first line: green and **read at depth `delegated`** · green and **read by this role
-  alone**, the project having no reviewing carrier · green and **the diff not read, with what
-  stopped the reading** · the plan unrunnable here, with the reason · held, and why;
+  alone**, with what kept the critic from being dispatched · green and **the diff not read, with
+  what stopped the reading** · the plan unrunnable here, with the reason · held, and why;
 - what was read in step 3, as counts, and which prior decisions were respected;
+- the critic's findings as `tally` read them: how many counted, and each unreproduced or stale one
+  with why;
 - every finding, whether it was reproduced, whether it is firing, what was done about it, and the
   commit that did it;
 - every thread answered, and any answered by disagreement rather than by a change;

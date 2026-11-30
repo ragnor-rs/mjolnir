@@ -1,0 +1,41 @@
+name: Critic carrier
+
+# The carrier that holds a critic to a read-only tool list and counts only its reproduced findings.
+# What a gate can hold about it is every arm that needs no live session: the shipped definition's
+# tool list holds, a definition naming no tools or naming a writer is refused, a finding carrying a
+# fix is refused, a finding with no probe or a probe that did not exit as expected never counts, a
+# run taken at another state of the tree reads stale, and a probe that writes into the tree is
+# refused.
+#
+# ⚠️ The repository is one the suite builds. What stays unheld is stated rather than assumed away:
+# that the harness gives the agent exactly the tools its definition names is a live reading, taken
+# once and recorded in docs/configuration-surface.md, and no run here repeats it.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the suite builds its own repository and reads the agent definition in
+# the checkout.
+permissions: {}
+
+jobs:
+  critic-carrier:
+    name: Critic carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each refused tool list and finding, and assert only reproduced findings count
+        run: python3 plugins/mjolnir/scripts/critic.py --self-test

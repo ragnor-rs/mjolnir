@@ -852,14 +852,14 @@ verify:
 open_questions:
   mode: ask
 
-# § 45 with the two conditional arms stated: criteria written for the time box, and a goal read off
+# § 46 with the two conditional arms stated: criteria written for the time box, and a goal read off
 # a figure. ⚠️ Both keys are marked `# unread`, so each value resolves to its default and is reported
 # as doing nothing; what is exercised here is that the keys each arm requires are written and held.
 # The budget is the one key a role reads, and five returns is what this project allows a goal.
 contract:
   scope: grouping
   grouping: time_box
-critics: [contract, test]
+critics: 2
 goal:
   source: metric
   metric: "<the command printing the figure>"

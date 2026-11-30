@@ -374,7 +374,7 @@ PRIVATE_BLOCKS_PATH = f"{PRIVATE_KEY}.blocks"
 # of it but its default. A stated value is still held to the key's alternation,
 # so a misspelling is refused as it is anywhere else; one that differs from the
 # default is then resolved to the default and reported in `unavailable`, naming
-# the value and the section that says nothing reads it. § 45 states the rule.
+# the value and the section that says nothing reads it. § 46 states the rule.
 #
 # ⛔ The mark is the whole statement of which keys are unread, and a role that
 # starts reading a key removes it there. A list here would be the second
@@ -1054,7 +1054,7 @@ def _resolve_unread(data: Block, facts: Facts) -> dict[str, Value]:
     Returns `the path -> the value the configuration stated`, for the report.
     ⛔ Run after validation, so a stated value has already been held to the key's
     alternation: a misspelt value is refused rather than quietly resolved, and
-    only a value the surface admits reaches this. § 45 states the rule.
+    only a value the surface admits reaches this. § 46 states the rule.
     """
     stated: dict[str, Value] = {}
     for path in sorted(facts.get("unread", {})):
@@ -2277,7 +2277,7 @@ class Config:
         # § 28's named blocks, already in `data` by the time this object exists.
         # Set by `_resolve`, which is what put them there.
         self.private_blocks: list[str] = []
-        # § 45: each `# unread` key the file stated as other than its default,
+        # § 46: each `# unread` key the file stated as other than its default,
         # with the value it stated -- the configuration itself now holds the
         # default, so this is the only place the stated value survives.
         self.unread: dict[str, Value] = {}
@@ -9229,40 +9229,30 @@ def _validate_built_check(data: Block, facts: Facts) -> None:
         seen.add(point)
 
 
-# § 45's two keys whose values no marker constrains: the critics, a set drawn
-# from the list the surface shows, and the budget, a count.
+# § 46's two keys whose values no marker constrains: how many critics run, and
+# the budget. Both are counts.
 CRITICS_KEY = "critics"
 GOAL_BUDGET_PATH = "goal.budget"
 
 
 def _validate_loop_settings(data: Block, facts: Facts) -> None:
-    """§ 45's `critics` and `goal.budget`, which the markers leave open.
+    """§ 46's `critics` and `goal.budget`, which the markers leave open.
 
-    The alternations, the defaults and the `# unread` resolution are the
-    markers'. What is here is what a list and a count have to be: `critics` a
-    list of members the surface shows, none twice, and `goal.budget` a whole
-    number of one or more. ⛔ Run before the unread resolution, so a misspelt
-    critic is refused rather than resolved away with the rest of the list.
+    The defaults and the `# unread` resolution are the markers'. What is here is
+    what a count has to be: a whole number of one or more, and not a boolean,
+    which YAML reads as a number. ⛔ Run before the unread resolution, so a
+    count that is no count is refused rather than resolved away.
     """
     critics = _get(data, CRITICS_KEY)
-    if critics is not None and critics != []:
-        if not isinstance(critics, list):
-            raise ConfigError(
-                CRITICS_KEY,
-                f"is {critics!r}; it is a list of the critics that read the work "
-                "(§ 45), and `[]` where there are none beyond the reviewing role.",
-            )
-        allowed = vocabulary_list(facts, CRITICS_KEY, "the critics")
-        seen: set[str] = set()
-        for critic in critics:
-            if not isinstance(critic, str) or critic not in allowed:
-                raise ConfigError(
-                    CRITICS_KEY,
-                    f"names {critic!r}; a critic is one of {' | '.join(allowed)} (§ 45).",
-                )
-            if critic in seen:
-                raise ConfigError(CRITICS_KEY, f"names {critic!r} twice; it is a set (§ 45).")
-            seen.add(critic)
+    if critics is not None and (
+        isinstance(critics, bool) or not isinstance(critics, int) or critics < 1
+    ):
+        raise ConfigError(
+            CRITICS_KEY,
+            f"is {critics!r}; it is how many critics run at each point a role "
+            "dispatches one, a whole number of one or more (§ 46, § 45). None at "
+            "all would take away the reviewing role's delegated read.",
+        )
     budget = _get(data, GOAL_BUDGET_PATH)
     if _has(data, GOAL_BUDGET_PATH) and (
         isinstance(budget, bool) or not isinstance(budget, int) or budget < 1
@@ -9270,7 +9260,7 @@ def _validate_loop_settings(data: Block, facts: Facts) -> None:
         raise ConfigError(
             GOAL_BUDGET_PATH,
             f"is {budget!r}; it is the returns a goal may spend, a whole number of "
-            "one or more (§ 45). Zero would not bound the returns but forbid them.",
+            "one or more (§ 46). Zero would not bound the returns but forbid them.",
         )
 
 
@@ -15545,7 +15535,7 @@ PER_ROOT_BLOCKS = ["branch_model", "code_root_runs_nothing", "command_roots", "h
 RELATIVELY_DECLARED = ("work_item.type_branch_prefix.bug", "bugfix")
 
 MARKED_REQUIRED_WHEN = [
-    # § 45's two, each naming what the non-default arm of its key reads.
+    # § 46's two, each naming what the non-default arm of its key reads.
     ("contract.grouping", "contract.scope", "grouping"),
     ("goal.metric", "goal.source", "metric"),
     # § 37's two, each meaningless where the project bills nobody. ⚠️ `rates` is
@@ -15796,7 +15786,7 @@ SHOWN_LISTS = {
 # stated. Held against the surface by the comparison that holds `MARKED_PRIVATE`.
 MARKED_PRIVATE_BLOCKS = ["day_log", "carriers.day_log", "language.artifacts.day_log"]
 
-# The keys the surface marks `# unread`: § 45's, each acted on at its default and
+# The keys the surface marks `# unread`: § 46's, each acted on at its default and
 # at no other value. ⛔ Held against the surface by the comparison that holds the
 # lists above, so a role that starts reading a key and removes the mark is a
 # change to this list too -- and a mark dropped without a reader is one that
@@ -27041,20 +27031,20 @@ def _opens_with_a_mapping(value: Value) -> bool:
 
 
 def _unread_suite(check: _Check) -> None:
-    """§ 45: the settings a verified loop reads, and the `# unread` mark.
+    """§ 46: the settings a verified loop reads, and the `# unread` mark.
 
     ⛔ The first arm is the item's own acceptance: a configuration stating none
-    of § 45's keys reads exactly as one stating every one at its default, which
-    is the state every configuration written before § 45 is in. The rest hold
+    of § 46's keys reads exactly as one stating every one at its default, which
+    is the state every configuration written before § 46 is in. The rest hold
     the mark both ways -- a stated non-default resolves to the default and is
     reported, a misspelt one is refused rather than resolved -- and the two
     values no marker reaches, the critics and the budget.
     """
-    print("\n§ 45, the settings a verified loop reads, and the default each one keeps:")
+    print("\n§ 46, the settings a verified loop reads, and the default each one keeps:")
     section_keys = ("contract", "critics", "goal", "orchestration", "merge")
     with open(os.path.join(EXAMPLES, "none.yaml"), encoding="utf-8") as handle:
         stated = _must_block(_load_yaml(handle.read(), "none.yaml"))
-    check("the example the plants start from states every § 45 key",
+    check("the example the plants start from states every § 46 key",
           all(key in stated for key in section_keys), f"carries {sorted(stated)!r}")
     silent = {key: value for key, value in stated.items() if key not in section_keys}
 
@@ -27062,7 +27052,7 @@ def _unread_suite(check: _Check) -> None:
         return load_text(_dump_yaml(document, sort_keys=False), EXAMPLES)
 
     at_defaults, unstated = loaded(copy.deepcopy(stated)), loaded(copy.deepcopy(silent))
-    check("a configuration stating none of § 45's keys resolves to the same facts "
+    check("a configuration stating none of § 46's keys resolves to the same facts "
           "as one stating each at its default",
           unstated.data == at_defaults.data,
           f"read {unstated.data!r}")
@@ -27075,16 +27065,16 @@ def _unread_suite(check: _Check) -> None:
 
     planted = copy.deepcopy(stated)
     _must_block(planted["merge"])["mode"] = "auto_when_proven"
-    planted["critics"] = ["qa"]
+    planted["critics"] = 2
     held = loaded(planted)
     check("a stated non-default resolves to the default",
-          held.get("merge.mode") == "ask" and held.get("critics") == [],
+          held.get("merge.mode") == "ask" and held.get("critics") == 1,
           f"read {held.get('merge.mode')!r} and {held.get('critics')!r}")
     check("and the value it stated is kept for the report",
-          held.unread == {"critics": ["qa"], "merge.mode": "auto_when_proven"},
+          held.unread == {"critics": 2, "merge.mode": "auto_when_proven"},
           f"kept {held.unread!r}")
-    check("and the report reaches `unavailable`, naming the value and § 45 by its number",
-          any("`merge.mode` is stated as 'auto_when_proven'" in line and line.endswith("(§ 45).")
+    check("and the report reaches `unavailable`, naming the value and § 46 by its number",
+          any("`merge.mode` is stated as 'auto_when_proven'" in line and line.endswith("(§ 46).")
               for line in held.unavailable()))
 
     blank = copy.deepcopy(stated)
@@ -27092,7 +27082,7 @@ def _unread_suite(check: _Check) -> None:
     blank["critics"] = None
     silent_blank = loaded(blank)
     check("a marked key written blank takes the default, with nothing reported as stated",
-          silent_blank.get("merge.mode") == "ask" and silent_blank.get("critics") == []
+          silent_blank.get("merge.mode") == "ask" and silent_blank.get("critics") == 1
           and silent_blank.unread == {},
           f"read {silent_blank.get('merge.mode')!r}, {silent_blank.get('critics')!r}, "
           f"unread {silent_blank.unread!r}")
@@ -27108,8 +27098,8 @@ def _unread_suite(check: _Check) -> None:
         several = copy.deepcopy(_must_block(collection))
         several["merge"] = {"mode": "auto_when_proven"}
         several["goal"] = {**_must_block(several.get("goal") or {}), "on_spent": "ask"}
-        several["critics"] = ["qa"]
-        wanted = {"critics": ["qa"], "goal.on_spent": "ask", "merge.mode": "auto_when_proven"}
+        several["critics"] = 2
+        wanted = {"critics": 2, "goal.on_spent": "ask", "merge.mode": "auto_when_proven"}
         project = loaded(several)
         check("in the collection form the project's record holds every stated value",
               project.unread == wanted, f"kept {project.unread!r}")
@@ -27130,12 +27120,12 @@ def _unread_suite(check: _Check) -> None:
     refusals: tuple[tuple[str, Callable[[Block], None], str], ...] = (
         ("a value outside the key's alternation, which no mark resolves away",
          lambda d: _must_block(d["merge"]).__setitem__("mode", "auto"), "merge.mode"),
-        ("a critic the surface does not show",
-         lambda d: d.__setitem__("critics", ["diff"]), "critics"),
-        ("a critic named twice",
-         lambda d: d.__setitem__("critics", ["qa", "qa"]), "critics"),
-        ("critics written as one word rather than a list",
-         lambda d: d.__setitem__("critics", "qa"), "critics"),
+        ("no critic at all, which would take away the reviewing role's read",
+         lambda d: d.__setitem__("critics", 0), "critics"),
+        ("a count of critics written as a list of uses",
+         lambda d: d.__setitem__("critics", ["qa"]), "critics"),
+        ("a count of critics written as a boolean",
+         lambda d: d.__setitem__("critics", True), "critics"),
         ("a budget of zero, which forbids the returns rather than bounding them",
          lambda d: _must_block(d["goal"]).__setitem__("budget", 0), "goal.budget"),
         ("a budget written as a boolean",

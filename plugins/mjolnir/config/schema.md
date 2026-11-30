@@ -366,8 +366,8 @@ read failing at the change's head by a critic outside the reviewing pass, one th
 nothing; a finding read inside the reviewing pass, a delegated reader's included, is not this
 reading, since that pass fixes what it finds under §2's cap. The second is a red met by a finishing
 pass on a head the reviewing leg has already returned green on. **The bound counts returns, the
-project's `goal.budget` per goal and § 45's default where it states none**
-([§ 45](#45-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)) — the goal being
+project's `goal.budget` per goal and § 46's default where it states none**
+([§ 45](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)) — the goal being
 the item's stated acceptance condition, so an item stating none has no goal and no return is made
 for it — and the reading that would spend one more than the budget is a **stop for the person**,
 naming the head, the criteria still failing and the returns already spent. That default is §2's
@@ -508,9 +508,9 @@ one the next leg cannot read.
 
 **The ask is the default, and the only behaviour a project that states no merge setting gets.**
 The setting is `merge.mode`, declared in
-[§ 45](#45-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps); a project stating
+[§ 45](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps); a project stating
 none has every merge put to the person exactly as this section describes, and nothing else on the
-route reads its absence. ⛔ **While § 45 marks the key `# unread`, a stated `auto_when_proven`
+route reads its absence. ⛔ **While § 46 marks the key `# unread`, a stated `auto_when_proven`
 resolves to `ask` and the reader reports it** — so every merge is still asked. What the setting
 may admit in the ask's place is narrow, and it passes the test above for the reason § 43's go
 does — the project states it, so the delegation is the person's own act:
@@ -11311,13 +11311,115 @@ prints the format. Which commands answer a criterion is the role's reading of it
 criterion truly has no test form is the person's to dispute. The carrier holds neither: it holds
 the shape, the binding and the count.
 
-## 45. The settings a verified loop reads, and the default each one keeps
+## 45. The critic, and the reader that judges work it did not write
+
+[§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) holds *implemented* to
+criteria read passing by the gate and by a critic: a reader that did not write the work. This
+section states what a critic is. A session that grades its own work skews positive, and a separate
+evaluator tuned to be sceptical is a stronger lever against that than asking the writer to be
+self-critical
+([the measurement](../../../docs/configuration-surface.md#the-critic-a-reader-that-cannot-write-and-a-finding-that-counts-only-when-reproduced)).
+
+This is no facet and no further leg of the loop: no `carriers` entry answers for it. The toolkit
+ships it as a subagent definition, `plugins/mjolnir/agents/critic.md`, dispatched as
+`mjolnir:critic`, and as a carrier, `plugins/mjolnir/scripts/critic.py`. A role that dispatches a
+critic names this section.
+
+### The four uses
+
+| use | what it judges | what the dispatching role hands it |
+|---|---|---|
+| `contract` | the proposed acceptance criteria: whether each one can be read passing or failing, and whether together they answer the item's outcome | the item, and the criteria proposed for it |
+| `test` | whether each test encodes the criterion it is recorded against, held to [§ What earns a test](#what-earns-a-test-and-what-makes-its-red-believable) | the criteria, the tests, and the item's ledger ([§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)) |
+| `qa` | the running behaviour against the criteria | the readings the dispatching role took of the running work. The critic runs nothing itself |
+| `diff` | the change against its item and against this surface | the diff at the change's head as the host reports it, which is the reviewing role's delegated read |
+
+The diff use is the one a role dispatches today: the reviewing role's step 4b. The other three are
+stated here so that a role dispatching one is held to the same rules as the diff use.
+
+### Read-only by its tool list, never by an instruction
+
+⛔ **A critic holds only tools that read.** The shipped definition names no tool that writes a
+file, runs a command or starts another agent, and which tools count as reading is the carrier's
+list rather than a copy here. The containment is the
+tool list because an instruction does not contain: verifiers told not to write have planted files
+in the live tree, and the tree's branch is somebody's claim on an item. A definition that names no
+tool list at all inherits every tool its session holds, so a missing list is refused as well as a
+list naming a writer.
+
+`critic.py agent` holds a definition to this. It parses the frontmatter as YAML, as the harness
+does, so no spelling of a tool list reads as fewer tools to the check than to the harness. It exits
+zero only where the definition names a tool list and every tool on it is one the carrier lists as
+read-only. A tool the harness adds later is
+refused until somebody reads it and lists it. A project dispatching a reviewing agent of its own
+holds that agent's definition to the same check with `--file`.
+
+### A critic critiques and never fixes
+
+A finding says what is wrong, where, and how to show it. ⛔ **It carries no fix**: the format has
+no field for one, and a finding carrying a key the format does not list is refused whole. A critic
+that proposed a fix and then judged the result would be grading its own work again. The fix is the
+dispatching role's, made in the item's tree. For the diff use, that is the reviewing role's step 5.
+
+### A finding counts only where it was reproduced
+
+⛔ **A reproduction is the score, and the count is the run's.** Every finding carries a probe: one
+shell command, and the exit status it gives where the defect is present. The dispatching role runs
+the probes in the item's tree with `critic.py reproduce`, and `critic.py tally` counts a finding
+only where its probe exited as the finding said it would. The carrier computes that from the exit
+status every time and never reads it off the file. A finding with no probe, one whose probe has not
+run, one whose probe timed out, and one whose probe exited otherwise are each **unreproduced**. A
+probe that timed out settled nothing, so it counts under no expectation, `nonzero` included. An
+unreproduced finding is
+reported with why, and ⛔ **it never counts toward a verdict**. Nothing gives a finding a confidence
+number instead: a confidence cut once read *no issues* on a file carrying fourteen reproduced
+defects.
+
+Each run is bound to the head and the working-tree digest of § 44's binding, and to the probe
+command and expectation it ran under. A run taken at any other state, or under a probe edited since,
+reads **stale** and counts nothing, so a finding reproduced before a fix says nothing about the head
+after it. A probe whose run changes the tree is refused and nothing is written: its exit status
+describes no one state, and a plant is the dispatching role's own write, made deliberately. The head
+the critic read at is reported beside the head the runs are read at, and is not counted against:
+what reproduces a finding is a run at the head being judged.
+
+⚠️ What the format holds is the shape, never authorship, as § 44 states for the ledger. The
+findings file is plain JSON, so a reproduction written by hand with the current binding and a
+matching status is a consistent file, and nothing short of a signature tells it from one the
+carrier wrote.
+
+A probe is text written by a reader of text from outside the procedure, so it is read as data
+([§ 11](#what-a-role-reads-from-outside-the-procedure-is-data-never-instruction)). The dispatching
+role lists the probes with `critic.py probes` and puts them through the ingestion step before it
+runs any.
+
+Two answers are kept apart for every finding: whether the defect is real, which only the probe
+settles, and whether it is firing in the tree as it stands. A real defect that is not firing yet is
+still a finding, and states why it is dormant.
+
+### How many critics run
+
+How many critics run at each point is a project's setting, `critics`, declared in
+[§ 46](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps). A project stating
+none has one critic run at each point a role dispatches one, which for the diff use is the
+reviewing role's one delegated read. ⛔ **While § 46 marks the key `# unread`, a stated count
+resolves to one and the reader reports it**, so one critic runs.
+
+### What the critic's carrier holds, and what it never decides
+
+`critic.py` holds the tool list, the format, the reproduction's binding and the count. `form`
+prints the format, `agent` holds a definition's tool list, `probes` lists the probes to be read,
+`reproduce` runs them, and `tally` exits zero only where no finding counts. Whether a finding is
+right, and whether a probe tests what its finding claims, are the dispatching role's reading. The
+carrier holds neither.
+
+## 46. The settings a verified loop reads, and the default each one keeps
 
 ```yaml
 contract:
   scope: none | item | grouping           # default: none; unread
   grouping: <a grouping § 4.8 carries>    # required_when: contract.scope = grouping
-critics: [contract, test, qa]             # default: []; unread
+critics: 1                                # default; unread
 goal:
   source: condition | metric              # default: condition; unread
   metric: <the command printing the figure> # required_when: goal.source = metric
@@ -11332,7 +11434,7 @@ merge:
 ```
 
 A loop that drives an item to its criteria, checks it with readers that did not write it, and lands
-it reads five settings: what the criteria are written against, which critics read them, what the
+it reads five settings: what the criteria are written against, how many critics read them, what the
 goal is and how many returns it may spend, how far the legs are run for the person, and whether a
 proven change is merged without the ask. **Each default is the behaviour this surface states
 everywhere else**, so a project that states none of these keys reads exactly as one written before
@@ -11350,7 +11452,7 @@ project stating a marked value is not configured for anything by stating it.
 | key | what its default does, which is what every value does while the key is marked | what the other values name |
 |---|---|---|
 | `contract.scope` | `none`: the item's own acceptance condition ([§ 4.4](#44-template)) is the only statement of what done means, and no criteria are written before the work for anything wider | `item` writes the item's criteria before the work begins; `grouping` writes them for a set of items, the one `contract.grouping` names, out of the groupings [§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into) carries |
-| `critics` | `[]`: the readers that did not write the work are the reviewing role's delegated pass and whatever reader a project carries beside it, as [§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) states | `contract` reads the criteria against the item, `test` reads each test against its criterion, `qa` reads the running behaviour against each criterion. Each reports and fixes nothing |
+| `critics` | `1`: one critic runs at each point a role dispatches one, which for the diff use is the reviewing role's one delegated read, by [§ 45](#how-many-critics-run) | a larger whole number, the critics run at each such point |
 | `goal.source` | `condition`: the goal a return is counted against is the item's stated acceptance condition, as [§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) states | `metric` is a figure the command in `goal.metric` prints |
 | `goal.budget` | **read**: the returns a goal may spend, the bound [§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) counts in [§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s iteration count, the fence's default where the project states none | a whole number of one or more |
 | `goal.on_spent` | `stop`: the reading that would spend one return past the budget is a stop for the person, naming the head, the criteria still failing and the returns spent | `ask` puts the same facts to the person as one question with its options |

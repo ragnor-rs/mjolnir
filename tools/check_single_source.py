@@ -82,6 +82,8 @@ ROLE_RULES = [
     # was a copy: each of them is a carrier because of where it sits, and one
     # more would have had to be written down twice.
     (f"{CARRIERS}/*/SKILL.md", PROCEDURE),
+    # A subagent a role dispatches is procedure for that dispatch, by the same boundary rule.
+    ("plugins/mjolnir/agents/*.md", PROCEDURE),
     (RULINGS, RECORDS),
     ("docs/building-itself.md", RECORDS),
     ("docs/test-first-for-a-model-writer.md", RECORDS),
