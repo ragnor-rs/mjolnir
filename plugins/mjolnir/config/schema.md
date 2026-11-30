@@ -10583,7 +10583,7 @@ refuses the key, and `sequence`, under any other carrier.
 | `order` | where the order between groupings comes from |
 |---|---|
 | `none` | nowhere. A pass reads the one grouping named on its invocation, and the ordering checks are reported unavailable. This is the reading where the key is absent |
-| `tracker` | the tracker's own order, as [§ 3](#the-operations-and-what-an-absent-capability-does)'s `open_groupings` returns it (a version list's position, a milestone's due date). ⚠️ An open grouping with no place in that order, a listing cut by its bound, or the capability absent leaves the order **unavailable**. The pass reports why and states no order |
+| `tracker` | the tracker's own order, as [§ 3](#the-operations-and-what-an-absent-capability-does)'s `open_groupings` returns it (a version list's position, a milestone's due date). ⚠️ An open grouping with no place in that order leaves the order **unavailable**: the pass reports it as an edit to make, names the grouping and states no order. ⛔ A listing that went unread (the capability absent, a failed read, a shape the tracker keeps no order for, a listing cut by its bound) stops the pass, since the open groupings are what it reads |
 | `stated` | `sequence`, the grouping values in the order they are taken, earliest first. ⛔ **The tracker's own order wins wherever it places every open grouping**, and any disagreement with `sequence` is reported as a conflict. A disagreement means the two order two open groupings differently, or `sequence` leaves out an open grouping the tracker places |
 
 ⛔ **The order is never a sort of the names.** It comes from the tracker or from `sequence`, and
@@ -10591,19 +10591,25 @@ nothing here derives one.
 
 Where an order is stated, a pass reads every grouping it knows of, takes no value on its invocation,
 and refuses one. The groupings it knows of are the open ones and the ones `sequence` names. A closed
-grouping comes before every open one and keeps its relative place in `sequence`.
+grouping comes before every open one and keeps its relative place in `sequence`. Every grouping is
+named as the tracker spells it once read, so a value matched regardless of case is one grouping.
 
 | what the pass finds | what it reports |
 |---|---|
 | a live blocker in a later grouping than the live item it blocks | `VIOLATION`, because the earlier grouping cannot finish |
-| a live item in none of the groupings read | `UNPLACED`, with the scope stated. A grouping that is neither open nor named in `sequence` is not read |
-| a live item in a closed grouping | its own finding |
+| a live item in none of the groupings read | `UNPLACED`, with the scope stated. A grouping that is neither open nor named in `sequence` is not read, so under `tracker` a closed grouping never is |
+| a live item in a closed grouping `sequence` names, and in no open one | its own finding |
 | an open grouping the order does not place | reported, and its items are held in it rather than counted unplaced or dropped |
-| a value in `sequence` the tracker does not hold | reported with the tracker's own answer |
+| a value in `sequence` the tracker does not hold | reported with the tracker's own answer. ⚠️ A tracker that answers an unknown value with an empty set cannot say so, so a value that holds nothing and is not listed open is reported as possibly not held |
 | two live items with a relation inside one grouping | nothing. The order within a grouping is yield, and the relations' layers already state all there is to state there |
 
 `--queue` prints the takeable items grouping by grouping in that order. Within a grouping it prints
-them by identifier, which states no preference.
+them by identifier, which states no preference. It refuses where the order is unavailable or leaves
+an open grouping out, since either would print items in an order nobody stated.
+
+The drift compares each live item's grouping by the grouping's value, never by its position. A
+grouping planned ahead of the others moves nothing, and neither does a grouping that closes and
+stops being read.
 
 The reader refuses `carrier: none` beside a mapped closing-out role, which is
 [§ 25](#the-carrier-and-the-third-have-to-agree-in-both-directions)'s shape between a carrier and

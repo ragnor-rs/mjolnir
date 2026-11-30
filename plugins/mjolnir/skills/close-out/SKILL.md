@@ -182,7 +182,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/close_out.py" --stamp --tested <the numbe
 | `arrow absent` | write the order the relations already require; where that would claim an order the relations do not state, group instead and say what the grouping means |
 | `VIOLATION` | a blocker placed after its dependent: move one, and argue it |
 | `LIVE IN A CLOSED GROUPING` | the grouping shipped without it: plan it into an open one, and argue it |
-| `ORDER CONFLICT`, `NOT IN THE ORDER`, `NOT HELD` | the stated order and the tracker disagree. Which side is wrong is the person's call, asked in step 6 |
+| `ORDER CONFLICT`, `NOT IN THE ORDER`, `NOT HELD`, `UNORDERED` | the stated order and the tracker disagree. Which side is wrong is the person's call, asked in step 6 |
 
 Under a grouping record, a landed item in its grouping is not a finding and is never taken out
 ([`§ 40`](../../config/schema.md#40-the-record-a-projects-ordering-is-kept-in-and-what-brings-one-into-existence)).
