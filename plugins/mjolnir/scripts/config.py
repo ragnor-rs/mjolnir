@@ -733,16 +733,6 @@ def surface_facts(surface_text: str) -> Facts:
                         )
                     private_blocks.setdefault(path, heading)
                 if UNREAD_CLAUSE.match(clause):
-                    # ⛔ Only on a key with a default: the mark resolves a
-                    # stated value to the default, and a key the surface gives
-                    # none leaves nothing to resolve it to.
-                    if path not in defaults:
-                        raise ConfigError(
-                            path,
-                            "carries `# unread`, which resolves a stated value to the "
-                            "key's default, and the key is marked with no default. "
-                            "Mark the default on the same line, or delete the mark.",
-                        )
                     unread.setdefault(path, heading)
                 elif UNREAD_NEAR_MISS.match(clause):
                     raise ConfigError(
@@ -752,6 +742,18 @@ def surface_facts(surface_text: str) -> Facts:
                         "`unread`. Left unparsed, a stated value would act as though "
                         "some role read it.",
                     )
+
+            # ⛔ Only on a key with a default: the mark resolves a stated value
+            # to the default, and a key the surface gives none leaves nothing to
+            # resolve it to. Asked once every clause of the line is read, so the
+            # order the clauses are written in decides nothing.
+            if path in unread and path not in defaults:
+                raise ConfigError(
+                    path,
+                    "carries `# unread`, which resolves a stated value to the "
+                    "key's default, and the key is marked with no default. "
+                    "Mark the default on the same line, or delete the mark.",
+                )
 
             # A closed set, written either as the value or as a comment beside
             # it -- `key: a | b | c` is the first shape, and a line whose value
@@ -1059,13 +1061,23 @@ def _resolve_unread(data: Block, facts: Facts) -> dict[str, Value]:
         default = facts["defaults"][path]
         if not _has(data, path) or _get(data, path) == default:
             continue
-        stated[path] = _get(data, path)
+        value = _get(data, path)
+        # A key written blank states nothing, so it takes the default with
+        # nothing to report: "stated as None" names no value anybody wrote.
+        if value is not None:
+            stated[path] = value
         parts = path.split(".")
         node = data
         for part in parts[:-1]:
             child = node.get(part)
             if not isinstance(child, dict):
                 break
+            # ⛔ Copied before it is written into. A view of one root shares
+            # every block with the project's own dict and with each sibling
+            # view, so writing in place resolved the key for all of them at
+            # the first root, and the others then found nothing to record.
+            child = dict(child)
+            node[part] = child
             node = child
         else:
             node[parts[-1]] = default
@@ -5114,7 +5126,8 @@ class Config:
                 f"`{path}` is stated as {value!r}, and no role on this surface acts "
                 "on any value of it but its default, "
                 f"{self.facts['defaults'][path]!r}: the default is what resolves, "
-                f"and the stated value does nothing (§ {self.facts['unread'][path]})."
+                "and the stated value does nothing "
+                f"(§ {self.facts['unread'][path].partition('.')[0]})."
             )
         for path in self.undeclared():
             out.append(
@@ -9251,7 +9264,7 @@ def _validate_loop_settings(data: Block, facts: Facts) -> None:
                 raise ConfigError(CRITICS_KEY, f"names {critic!r} twice; it is a set (§ 45).")
             seen.add(critic)
     budget = _get(data, GOAL_BUDGET_PATH)
-    if budget is not None and (
+    if _has(data, GOAL_BUDGET_PATH) and (
         isinstance(budget, bool) or not isinstance(budget, int) or budget < 1
     ):
         raise ConfigError(
@@ -15379,11 +15392,12 @@ def _resolve(
         data, skills_root, facts, source, surface, views=views, overridden=overridden
     )
     # ⚠️ The single form's view is this same dict, already resolved, so the
-    # record is carried over from it rather than read again off a value that is
-    # now the default.
-    config.unread = _resolve_unread(data, facts) or next(
-        (each.unread for each in views.values() if each.unread), {}
-    )
+    # record is carried over from the views rather than read again off a value
+    # that is now the default; the collection form's dict is still as stated.
+    config.unread = {
+        path: value for each in views.values() for path, value in each.unread.items()
+    }
+    config.unread.update(_resolve_unread(data, facts))
     config.groupings = groupings
     config.private_blocks = blocks
     for each in views.values():
@@ -27069,9 +27083,42 @@ def _unread_suite(check: _Check) -> None:
     check("and the value it stated is kept for the report",
           held.unread == {"critics": ["qa"], "merge.mode": "auto_when_proven"},
           f"kept {held.unread!r}")
-    check("and the report reaches `unavailable`, naming the value and § 45",
-          any("`merge.mode` is stated as 'auto_when_proven'" in line and "§ 45" in line
+    check("and the report reaches `unavailable`, naming the value and § 45 by its number",
+          any("`merge.mode` is stated as 'auto_when_proven'" in line and line.endswith("(§ 45).")
               for line in held.unavailable()))
+
+    blank = copy.deepcopy(stated)
+    _must_block(blank["merge"])["mode"] = None
+    blank["critics"] = None
+    silent_blank = loaded(blank)
+    check("a marked key written blank takes the default, with nothing reported as stated",
+          silent_blank.get("merge.mode") == "ask" and silent_blank.get("critics") == []
+          and silent_blank.unread == {},
+          f"read {silent_blank.get('merge.mode')!r}, {silent_blank.get('critics')!r}, "
+          f"unread {silent_blank.unread!r}")
+
+    # ⛔ The collection form, whose views share every block with the project's
+    # dict and with each other: a key resolved in place at the first root left
+    # the rest nothing to record. Nested and top-level keys both, since only
+    # the nested ones are shared.
+    collection = _a_collection_example()
+    check("an example carries named roots, so the collection arm has a subject",
+          bool(collection))
+    if collection:
+        several = copy.deepcopy(_must_block(collection))
+        several["merge"] = {"mode": "auto_when_proven"}
+        several["goal"] = {**_must_block(several.get("goal") or {}), "on_spent": "ask"}
+        several["critics"] = ["qa"]
+        wanted = {"critics": ["qa"], "goal.on_spent": "ask", "merge.mode": "auto_when_proven"}
+        project = loaded(several)
+        check("in the collection form the project's record holds every stated value",
+              project.unread == wanted, f"kept {project.unread!r}")
+        check("and so does every root's own view, each resolved to the default",
+              len(project.views) > 1 and all(
+                  view.unread == wanted and view.get("merge.mode") == "ask"
+                  and view.get("goal.on_spent") == "stop"
+                  for view in project.views.values()),
+              f"kept {[(k, v.unread) for k, v in project.views.items()]!r}")
 
     budget = copy.deepcopy(stated)
     _must_block(budget["goal"])["budget"] = 5
@@ -27095,6 +27142,8 @@ def _unread_suite(check: _Check) -> None:
          lambda d: _must_block(d["goal"]).__setitem__("budget", True), "goal.budget"),
         ("a budget written as text",
          lambda d: _must_block(d["goal"]).__setitem__("budget", "3"), "goal.budget"),
+        ("a budget written blank, which would hand the reading role nothing",
+         lambda d: _must_block(d["goal"]).__setitem__("budget", None), "goal.budget"),
         ("a metric goal naming no command",
          lambda d: _must_block(d["goal"]).__setitem__("source", "metric"), "goal.metric"),
         ("a grouping contract naming no grouping",
@@ -27119,6 +27168,12 @@ def _unread_suite(check: _Check) -> None:
         ("a clause meaning to be the mark and not parsing",
          "planted: a | b  # default: a; Unread: yes"),
     )
+    ordered = surface_facts(
+        f"{surface}\n## Planted\n\n```yaml\nplanted: a | b  # unread; default: a\n```\n"
+    )
+    check("the mark read before the default on the same line is still a mark",
+          ordered["unread"].get("planted") == "Planted" and ordered["defaults"].get("planted") == "a",
+          f"read {ordered['unread'].get('planted')!r}")
     for label, line in marks:
         try:
             surface_facts(f"{surface}\n## Planted\n\n```yaml\n{line}\n```\n")

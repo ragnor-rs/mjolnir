@@ -109,7 +109,7 @@ carried it.
 
 | the statement | the reason it gives | what was measured | what keeps the reason |
 |---|---|---|---|
-| a red reaches the reviewing leg once per head | a route free to enter a fresh pass per red hands itself a fresh cap every time | read off the surface: the property is *no fresh cap*, and a count per head starts again at every push, so the same argument rules out a count per head as soon as a fix is pushed. Externally, an evaluator loop that returns work to its generator took 5 to 15 rounds to converge ([Anthropic, *Harness design for long-running apps*](https://www.anthropic.com/engineering/harness-design-long-running-apps)), so one round per head forbids the loop outright | a budget of returns per goal, kept in the item's criteria ledger outside every session and head; an unread count never reads as zero, so with no ledger the stop stands. The budget of three is § 2's cap carried across, not a figure measured here, and it stops below the cited range on purpose: past three, the person is asked rather than the loop continued |
+| a red reaches the reviewing leg once per head | a route free to enter a fresh pass per red hands itself a fresh cap every time | read off the surface: the property is *no fresh cap*, and a count per head starts again at every push, so the same argument rules out a count per head as soon as a fix is pushed. Externally, an evaluator loop that returns work to its generator took 5 to 15 rounds to converge ([Anthropic, *Harness design for long-running apps*](https://www.anthropic.com/engineering/harness-design-long-running-apps)), so one round per head forbids the loop outright | a budget of returns per goal, kept in the item's criteria ledger outside every session and head; an unread count never reads as zero, so with no ledger the stop stands. The default budget of three is § 2's cap carried across, not a figure measured here, and it stops below the cited range on purpose: past the budget, the loop stops for the person rather than continuing, and a project may state another budget through `goal.budget` |
 | *implemented* is the session's own answer about its work | what the self-answer licenses is a change being opened and nothing being merged | read off the surface: the admission rests on that licence alone, and both a loop that ends on the reading and a merge that acts on it remove it. Externally, agents grading their own work skew positive (same source) | the session's reading is kept as *handed over*, licensing only the opening of a change; *implemented* is the criteria passing at the head, read by the gate and by critics that did not write the work, and it ends the returns and gates a merge nobody was asked about. An asked merge is not held to it |
 | the ask is not configuration | a project able to turn the ask off has a loop that merges unasked | the person ruled on 2026-11-30 that a merge setting exists and that the ask is its default. | the ask is the default and all a project stating nothing gets; a stated setting admits only an implemented change, under a record the guard reads |
 
@@ -4120,7 +4120,8 @@ is
 
 ### What this does not establish
 
-No role reads `contract`, `critics`, `goal.source`, `goal.on_spent` or `orchestration`, and
-`merge.mode`'s `auto_when_proven` admits nothing until § 7 states the record such a merge carries.
-`contract.grouping` is held only to being written where the scope is a grouping. Whether it names
-a grouping the project carries is unchecked, because the scope it serves resolves to `none`.
+No role reads `contract`, `critics`, `goal.source`, `goal.metric`, `goal.on_spent` or
+`orchestration`, and `merge.mode`'s `auto_when_proven` admits nothing until § 7 states the record
+such a merge carries. `contract.grouping` is held only to being written where the scope is a
+grouping. Whether it names a grouping the project carries is unchecked, because the scope it serves
+resolves to `none`.
