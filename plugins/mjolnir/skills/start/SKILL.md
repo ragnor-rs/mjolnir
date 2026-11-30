@@ -14,7 +14,7 @@ role's to *do*, but entering it is:
 makes the work a leg of the route and names this role as what enters it, which step 7 performs.
 This file does not say how to implement an item, and the pass does not end at the reply.
 
-The same section states what *implemented* means and that the session holding the item enters the
+The same section states what *handed over* means and that the session holding the item enters the
 finishing role on it; step 6 is where this role names that leg.
 
 ⛔ **The gate and the claim are the whole of what this role is for, so neither is skipped for an
@@ -438,7 +438,7 @@ is standing in, and a session that then asked whether to use them holds a claim 
 the orphaned claim step 4 treats as a fault, produced deliberately.
 
 What the work is bounded by is the item. The item's stated acceptance condition is what the work is
-driven to — § The loop's *implemented*. ⛔ **Nothing is carved out of it for later**
+driven to — § The loop's *handed over*. ⛔ **Nothing is carved out of it for later**
 ([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)): the leg after this one is
 entered on the condition **answered**, so a pass that implements part of an item has not reached the
 next leg and does not hand to it.

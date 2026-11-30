@@ -1,6 +1,6 @@
 ---
 name: review
-description: Review an open change and drive its gate green — the whole conversation read first, the diff read whatever else reads it, every finding reproduced and fixed under the same work item, the change's own plan driven rather than published, every thread answered, the host's runs read against their preconditions, and a record of who verified what. Use as soon as a change is open on the host with no review recorded against it — the first finishing pass enters this role itself, rather than waiting to be asked — and whenever asked to review a pull request, address review comments, fix what a review found, work a change's test plan, or get the checks green on an open change.
+description: Review an open change and drive its gate green — the whole conversation read first, the diff read whatever else reads it, every finding reproduced and fixed under the same work item, the change's own plan driven rather than published, every thread answered, the host's runs read against their preconditions, and a record of who verified what. Use as soon as a change is open on the host with no review recorded against its head — the first finishing pass enters this role itself, rather than waiting to be asked — and whenever asked to review a pull request, address review comments, fix what a review found, work a change's test plan, or get the checks green on an open change.
 argument-hint: "[<pull request url or number, item number, or item url>]"
 ---
 
