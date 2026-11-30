@@ -74,8 +74,10 @@ EXAMPLES = "plugins/mjolnir/config/examples/"
 # carrier is a skill, a command or a hook, and each kind lives in a directory
 # named for it. Keying on the directory name rather than on one plugin's layout
 # is what stops a sweep of skill directories undercounting a slash-command
-# project by six roles, which § 7 records as measured.
-CARRIERS = ["skills", "commands", "hooks"]
+# project by six roles, which § 7 records as measured. A subagent definition a
+# role dispatches (schema § 45's critic) is procedure too, so its directory is in
+# the strict set rather than unclassified beside it.
+CARRIERS = ["skills", "commands", "hooks", "agents"]
 
 # Where a carrier directory can sit. A root that does not exist yet is still
 # matched by shape rather than declared by hand, and `check_no_carrier_escapes`

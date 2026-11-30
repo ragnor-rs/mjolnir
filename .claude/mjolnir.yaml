@@ -108,6 +108,11 @@ host:
     - workflow: "Criteria ledger"
       mirrors: "python3 plugins/mjolnir/scripts/ledger.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # § 45's carrier. What this run holds is the shipped critic's read-only tool list, every
+    # refused definition and finding, and that only a reproduced finding counts.
+    - workflow: "Critic carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/critic.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     - workflow: "Claim carrier"
       mirrors: "python3 plugins/mjolnir/scripts/claim.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
@@ -1049,10 +1054,16 @@ documents:
         - "docs/divergences-and-rulings.md"
         - "docs/single-source-of-truth.md"
         - "docs/test-first-for-a-model-writer.md"
+        - "plugins/mjolnir/agents/critic.md"
       derived_from: ["docs/configuration-surface.md", "docs/divergences-and-rulings.md"]
     # ⚠️ The one carrier that is no leg of the loop, and the row is where that sits: it names the
     # surface alone, like every role carrier, because what admits it and every rule it follows
     # are stated there — and it is derived from the surface for the same reason.
+    # ⚠️ The one subagent definition, and no role carrier: the surface names it as what § 45's critic
+    # is dispatched as, and it names the surface's section in prose rather than by a link.
+    - document: "plugins/mjolnir/agents/critic.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/adoption/SKILL.md"
       may_name: ["plugins/mjolnir/config/schema.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]

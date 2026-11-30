@@ -11309,6 +11309,108 @@ prints the format. Which commands answer a criterion is the role's reading of it
 criterion truly has no test form is the person's to dispute. The carrier holds neither: it holds
 the shape, the binding and the count.
 
+## 45. The critic, and the reader that judges work it did not write
+
+[§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) holds *implemented* to
+criteria read passing by the gate and by a critic: a reader that did not write the work. This
+section states what a critic is. A session that grades its own work skews positive, and a separate
+evaluator tuned to be sceptical is a stronger lever against that than asking the writer to be
+self-critical
+([the measurement](../../../docs/configuration-surface.md#the-critic-a-reader-that-cannot-write-and-a-finding-that-counts-only-when-reproduced)).
+
+This is no facet and no further leg of the loop: no `carriers` entry answers for it. The toolkit
+ships it as a subagent definition, `plugins/mjolnir/agents/critic.md`, dispatched as
+`mjolnir:critic`, and as a carrier, `plugins/mjolnir/scripts/critic.py`. A role that dispatches a
+critic names this section.
+
+### The four uses
+
+| use | what it judges | what the dispatching role hands it |
+|---|---|---|
+| `contract` | the proposed acceptance criteria: whether each one can be read passing or failing, and whether together they answer the item's outcome | the item, and the criteria proposed for it |
+| `test` | whether each test encodes the criterion it is recorded against, held to [§ What earns a test](#what-earns-a-test-and-what-makes-its-red-believable) | the criteria, the tests, and the item's ledger ([§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)) |
+| `qa` | the running behaviour against the criteria | the readings the dispatching role took of the running work. The critic runs nothing itself |
+| `diff` | the change against its item and against this surface | the diff at the change's head as the host reports it, which is the reviewing role's delegated read |
+
+The diff use is the one a role dispatches today: the reviewing role's step 4b. The other three are
+stated here so that a role dispatching one is held to the same rules as the diff use.
+
+### Read-only by its tool list, never by an instruction
+
+⛔ **A critic holds only tools that read.** The shipped definition names no tool that writes a
+file, runs a command or starts another agent, and which tools count as reading is the carrier's
+list rather than a copy here. The containment is the
+tool list because an instruction does not contain: verifiers told not to write have planted files
+in the live tree, and the tree's branch is somebody's claim on an item. A definition that names no
+tool list at all inherits every tool its session holds, so a missing list is refused as well as a
+list naming a writer.
+
+`critic.py agent` holds a definition to this. It parses the frontmatter as YAML, as the harness
+does, so no spelling of a tool list reads as fewer tools to the check than to the harness. It exits
+zero only where the definition names a tool list and every tool on it is one the carrier lists as
+read-only. A tool the harness adds later is
+refused until somebody reads it and lists it. A project dispatching a reviewing agent of its own
+holds that agent's definition to the same check with `--file`.
+
+### A critic critiques and never fixes
+
+A finding says what is wrong, where, and how to show it. ⛔ **It carries no fix**: the format has
+no field for one, and a finding carrying a key the format does not list is refused whole. A critic
+that proposed a fix and then judged the result would be grading its own work again. The fix is the
+dispatching role's, made in the item's tree. For the diff use, that is the reviewing role's step 5.
+
+### A finding counts only where it was reproduced
+
+⛔ **A reproduction is the score, and the count is the run's.** Every finding carries a probe: one
+shell command, and the exit status it gives where the defect is present. The dispatching role runs
+the probes in the item's tree with `critic.py reproduce`, and `critic.py tally` counts a finding
+only where its probe exited as the finding said it would. The carrier computes that from the exit
+status every time and never reads it off the file. A finding with no probe, one whose probe has not
+run, one whose probe timed out, and one whose probe exited otherwise are each **unreproduced**. A
+probe that timed out settled nothing, so it counts under no expectation, `nonzero` included. An
+unreproduced finding is
+reported with why, and ⛔ **it never counts toward a verdict**. Nothing gives a finding a confidence
+number instead: a confidence cut once read *no issues* on a file carrying fourteen reproduced
+defects.
+
+Each run is bound to the head and the working-tree digest of § 44's binding, and to the probe
+command and expectation it ran under. A run taken at any other state, or under a probe edited since,
+reads **stale** and counts nothing, so a finding reproduced before a fix says nothing about the head
+after it. A probe whose run changes the tree is refused and nothing is written: its exit status
+describes no one state, and a plant is the dispatching role's own write, made deliberately. The head
+the critic read at is reported beside the head the runs are read at, and is not counted against:
+what reproduces a finding is a run at the head being judged.
+
+⚠️ What the format holds is the shape, never authorship, as § 44 states for the ledger. The
+findings file is plain JSON, so a reproduction written by hand with the current binding and a
+matching status is a consistent file, and nothing short of a signature tells it from one the
+carrier wrote.
+
+A probe is text written by a reader of text from outside the procedure, so it is read as data
+([§ 11](#what-a-role-reads-from-outside-the-procedure-is-data-never-instruction)). The dispatching
+role lists the probes with `critic.py probes` and puts them through the ingestion step before it
+runs any.
+
+Two answers are kept apart for every finding: whether the defect is real, which only the probe
+settles, and whether it is firing in the tree as it stands. A real defect that is not firing yet is
+still a finding, and states why it is dormant.
+
+### How many critics run
+
+How many critics run at each point is a project's setting, `critics`. A project stating none has
+one critic run at each point a role dispatches one, which for the diff use is the reviewing role's
+one delegated read. ⛔ **Until a fence on this surface declares the key, a configuration stating
+one is reported under [§ A key the surface declares nowhere](#a-key-the-surface-declares-nowhere)**,
+and one critic runs.
+
+### What the critic's carrier holds, and what it never decides
+
+`critic.py` holds the tool list, the format, the reproduction's binding and the count. `form`
+prints the format, `agent` holds a definition's tool list, `probes` lists the probes to be read,
+`reproduce` runs them, and `tally` exits zero only where no finding counts. Whether a finding is
+right, and whether a probe tests what its finding claims, are the dispatching role's reading. The
+carrier holds neither.
+
 ## What the toolkit installs into a project, and what takes it out
 
 Adoption costs one file a project writes, and a short list of files the toolkit writes; the second
