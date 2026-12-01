@@ -375,7 +375,7 @@ It is asked here because the evidence did not exist when step 5's question was p
 and a rehearsal's output. The test is
 [`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s —
 the write cannot be taken back — and ⛔ **no key turns it off**, `apply_by` deciding only who runs
-the command once it is recorded.
+the command once it is recorded. The one go not asked is for a write that will not happen, below.
 
 **Show, in the question:** the target, that the entry states it live, the dump's path or name and
 that it was read back, or that the step takes no backup with the reason the plan quotes —
@@ -392,6 +392,14 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/live_data.py" apply --target "<the entry'
   [--step "<the step's name>"] --given "<the option they picked, verbatim, or what they typed>" \
   [--choose "<a choice's name>=<a value>"] [--grouping-value "<the grouping's own value>"]
 ```
+
+**Where the preparation reports nothing pending, the go is not asked.** The step's preview stated
+it by its own exit status or by a command
+([`§ 35`](../../config/schema.md#a-preview-that-establishes-nothing-is-pending-and-the-go-that-is-then-not-asked)),
+so `apply` runs with no `--given` and records the step as `written: no-op`, writing nothing. The
+reply names the step and says no go was asked because nothing was pending. ⛔ That is the
+carrier's reading, never this role's: a preview whose text *looks* empty of writes is still asked
+for its go, and `apply` with no `--given` on a step with writes pending is refused.
 
 ⛔ **One go per write, asked once that step's own dump, preview and rehearsal are on record** — never
 one go for every step of a target, and never before the rehearsal a later side still owes. The
@@ -425,8 +433,8 @@ labelled with a verdict word, never on a step that states none.
 - **Where the write ran and failed, what the store is left holding is named rather than
   omitted**, along with the dump a recovery reads. A command that exited zero is still a fact
   about the invocation and not about the store.
-- **Where the target lists several steps, any stop names every step by name as written, handed
-  over or not made** — the carrier's `writes`, read from this deploy — above all a stop after
+- **Where the target lists several steps, any stop names every step by name as written, a no-op,
+  handed over or not made** — the carrier's `writes`, read from this deploy — above all a stop after
   step 6, where the new code is already serving.
 
 ## 6. Invoke what the target states

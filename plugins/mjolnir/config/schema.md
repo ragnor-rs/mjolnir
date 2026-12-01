@@ -9221,7 +9221,7 @@ be checked out on. Two derivations nothing compares are how a go approving `5.7`
 | `batch` | [the batch's own placements](#what-the-batch-command-is-handed-and-what-its-answer-is-matched-against) |
 | each `after_verified` step's `command` | [a step's own placements](#what-runs-after-a-verified-deploy-and-what-a-failed-step-leaves-standing) |
 | each `figures` entry's `reads` | nothing else |
-| a live data step's `backup.run`, `backup.verify`, `preview.run`, `rehearse` and `apply` | nothing else |
+| a live data step's `backup.run`, `backup.verify`, `preview.run`, `preview.nothing_pending_run`, `rehearse` and `apply` | nothing else |
 
 ⛔ **A placement on a target whose `grouping` is `none` is refused at the load**, with its path
 named: no run has a value to hand it, so the command would run with the placement's own text where
@@ -9547,6 +9547,8 @@ deploy:
       preview:
         run:    "<a read-only command printing the writes this deploy would make, where the project has one>"
         at:     "<the file that command writes its preview to, where it prints none>"
+        nothing_pending_exit: "<the exit status, 3 to 125, the preview exits with when nothing is pending>"
+        nothing_pending_run:  "<a command whose exit zero says nothing is pending, stated in place of the status>"
       rehearse: "<the apply command's dry variant, where the project has one>"
       apply:    "<the command that writes irreversibly to the live store>"
       apply_by: procedure | person
@@ -9688,6 +9690,37 @@ surface states no format for the output and reads no word of it.
 below holds it: it runs after the verified dump and before the rehearsal, and a write is not
 reached while a stated preview is not on record.
 
+### A preview that establishes nothing is pending, and the go that is then not asked
+
+⛔ **The go authorizes a write, so a preview that has established there is none leaves nothing for
+it to authorize.** Asking anyway spends the one interruption
+[§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) allows on a question whose
+two answers leave the store the same, and teaches the person to approve live writes without reading
+them. ⚠️ **Whether nothing is pending is stated, never read out of the preview's words**, for the
+reason above: this surface reads no word of the output.
+
+| what the preview states | what answers *nothing pending* |
+|---|---|
+| `nothing_pending_exit` | the preview's own exit status equal to it. ⛔ It is 3 to 125: never 0, which is the preview listing writes, and never a status a failure also produces — 1 and 2 from a program that failed or a command misused, 126 and above from a shell that could not run the command or a signal. Any other non-zero exit is a failed preview, as above |
+| `nothing_pending_run` | that command, run after a preview that succeeded, exiting zero. Any other exit, or a command that could not be run, reads as **writes pending** |
+| neither | nothing: the go is asked whatever the preview printed, exactly as above |
+
+A step states one of the two or neither, and stating both is refused at the load. Where the answer
+is *nothing pending*, the reading is kept with the rest of the preparation, and the write is entered
+with **no go**: nothing is run against the store, and the step is recorded as `written: no-op`. The
+deploy's reply names the step and says no go was asked because nothing was pending, and a later
+pass reads the record the same way.
+
+- ⛔ **A preview that failed is never read as nothing pending.** A non-zero exit other than the
+  stated one, a command that could not be run, an empty output and an `at` naming no file still
+  stop the step. The output must say something when the status says nothing is pending, because the
+  record carries what the preview said.
+- ⛔ **A step whose preview listed writes, or stated neither key, is asked for its go exactly as
+  before.** A write entered without one is refused, naming the go it lacks.
+- ⚠️ **The rest of the sequence still runs.** The dump is taken, and a stated rehearsal still has
+  to come back clean, because what a deploy turns out to write is not fully known until it has run.
+  What is skipped is the go and the write, nothing before them.
+
 ### Who performs the apply, and the go that is never the command's own prompt
 
 | `apply_by` | what the role does |
@@ -9707,7 +9740,9 @@ the rehearsal are what it is decided on. No key turns it off, for the reason
 [§ 6](#authorship-is-procedure-not-configuration) gives for authorship — a project that could
 configure the go away is a project whose live store is written unasked. It is a second ask inside
 one deploy: § 33's is about reaching the target at all, this one is about a write whose evidence did
-not exist when that one was put.
+not exist when that one was put. ⚠️ A preview stating nothing pending does not turn the go off:
+there is then no write for it to be about, and none is made
+([above](#a-preview-that-establishes-nothing-is-pending-and-the-go-that-is-then-not-asked)).
 
 ⛔ **What the go names is values, never a phrase.** It names the target by its name and the
 rehearsal's verdict in one of a small accepted set of words — *clean*, *passed*, *ok*, *no
@@ -9874,8 +9909,8 @@ licenses nothing.
 
 A stop names the writes made and the writes not made. Where a target lists several steps, a stop
 anywhere in them — above all one after the invocation, where the new code is already serving —
-reports each step by name as written, handed over or not made, read from what was performed in this
-deploy rather than from what an earlier one left behind.
+reports each step by name as written, a no-op, handed over or not made, read from what was performed
+in this deploy rather than from what an earlier one left behind.
 
 A project that states neither a list nor `sides` gets exactly the step the sections above describe,
 and nothing about it is reported differently.
@@ -9913,8 +9948,8 @@ order:
 | 3 | `preview.run`, where one is stated | stops the deploy, naming the exit status or the empty preview |
 | 4 | `rehearse`, where one is stated | stops the deploy, naming divergence or the exit status |
 | 5 | the rehearsal's output, **read** | stops the deploy where it could not be read |
-| 6 | the go, showing the preview whole or at its path | silence is not a yes: nothing happens and the deploy stays unmade |
-| 7 | `apply`, or the hand-over where `apply_by` is `person` | stops the deploy, naming what the store now holds |
+| 6 | the go, showing the preview whole or at its path, and not asked where the preview stated nothing pending | silence is not a yes: nothing happens and the deploy stays unmade |
+| 7 | `apply`, or the hand-over where `apply_by` is `person`, or `written: no-op` where nothing was pending | stops the deploy, naming what the store now holds |
 
 ⛔ **The order is performed and not documented**: a role free to take step 7 before step 2 is a role
 with no rail at all, and the sequence is asserted where the step is performed.
@@ -9924,9 +9959,10 @@ The report names what it could not establish, by
 was verified and by what, or that the step takes none and why, whether a preview ran and where its
 output is, whether a rehearsal ran at all, what its output was read as, which order was taken and
 whether the configured one was overruled — or, where the side is a choice, the value taken and
-whether the run chose it — whether the apply ran or was handed over, and — where it
+whether the run chose it — whether the apply ran, was handed over, or was recorded as a no-op with
+no go asked because nothing was pending, and — where it
 ran and failed — what the store is left holding, and — where the target lists several steps — each
-of them by name as written, handed over or not made.
+of them by name as written, a no-op, handed over or not made.
 
 ## 36. A skill that is no leg of the loop, and why none is carried here
 
