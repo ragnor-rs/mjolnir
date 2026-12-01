@@ -26,11 +26,13 @@ perform twice:
   * **The changelog's refusal**, where the project states CI owns it: reported
     as a refusal naming the file, never as a file quietly skipped.
 
-⚠️ **What it does not decide is the version.** There is no rule here for what the
-next version of anything is: the increment depends on what landed, which is a
-judgement this module has no input for. The version is handed in, and what this
-module answers is what is written now -- so a caller can say which version it is
-replacing rather than only which one it wrote.
+⚠️ **What it does not decide is the version being cut.** The increment a release
+takes depends on what landed, which is a judgement this module has no input for.
+The version is handed in, and what this module answers is what is written now --
+so a caller can say which version it is replacing rather than only which one it
+wrote. ⚠️ The one version it can produce is the *development* version a cut is
+followed by, and only by a rule the project states (`release.development.next`,
+§ 34) -- never by a rule of its own, and the report names which produced it.
 
 ⛔ **And it writes nothing outside the files the facet names.** No tag, no
 commit, no push, no publish: each is an act somebody else performs, and two of
@@ -41,12 +43,16 @@ Usage:
                                           version each of its files carries now
     release.py plan --version X.Y.Z       every edit, with nothing written
     release.py apply --version X.Y.Z      the same edits, performed together
-    release.py --self-test                assert every answer against planted
+    release.py develop [--next X.Y.Z]     after the tag: every pattern file at
+                                          the next development version, where
+                                          the project states the step
+    release.py --self-test               assert every answer against planted
                                           trees, then report this project's own
 
 Exit status, and ⛔ **four values rather than two**: 0 the answer was produced,
 1 the plan cannot be carried out and names why, 2 the configuration could not be
-read, 3 this project states that no file carries a version. ⚠️ The last is
+read, 3 this project states that no file carries a version -- or, for `develop`,
+that no development step follows a cut. ⚠️ The last is
 § 11's rule at a command line -- *no answer* collapsed into 0 reads as a release
 that was cut, and into 1 as a project whose files are all wrong.
 
@@ -66,7 +72,7 @@ import os
 import re
 import sys
 import tempfile
-from typing import Callable, Optional, Protocol, TypedDict
+from typing import Callable, Optional, Protocol, TextIO, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -173,6 +179,7 @@ class FileReading(TypedDict):
 class ReleaseReading(TypedDict):
     publishes_packages: config.Value
     changelog_ci_owned: config.Value
+    development: config.Value
     files: list[FileReading]
 
 
@@ -432,6 +439,204 @@ def apply(configuration: _Releasing, version: str) -> Plan | None:
     return answer
 
 
+# The increment rules § 34's `development.next` states beside `given`, each
+# naming the dotted part it increments; the parts after it are zeroed.
+INCREMENTS = {"major": 0, "minor": 1, "patch": 2}
+
+
+def _numbers(version: str) -> tuple[int, int, int] | None:
+    """A version of three dotted numbers, or `None` for any other scheme."""
+    parts = version.split(".")
+    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        return None
+    return int(parts[0]), int(parts[1]), int(parts[2])
+
+
+def _incremented(version: str, rule: str) -> str | None:
+    """The version with the rule's part incremented, or `None` off-scheme."""
+    numbers = _numbers(version)
+    if numbers is None:
+        return None
+    at = INCREMENTS[rule]
+    moved = [
+        part + 1 if index == at else (0 if index > at else part)
+        for index, part in enumerate(numbers)
+    ]
+    return ".".join(str(part) for part in moved)
+
+
+def develop(configuration: _Releasing, given: str | None) -> Plan | None:
+    """The post-cut step (§ 34): every `regex` file at the next development version.
+
+    `None` where no file carries a version. Where the project states no
+    `development` block the answer holds nothing and writes nothing, which is
+    the key's absent reading: a cut writes the version cut and nothing after it.
+
+    ⛔ **The next version is never derived silently**: the one handed in is
+    written whatever `next` states, otherwise the stated increment rule
+    produces it, and `source` names which. ⛔ **All files or none**, as `apply`:
+    every file's new text is composed and read back through its own pattern,
+    and every file opened for writing, before anything is written, so a capture
+    that would not read the suffix back, or a file that cannot be written, stops
+    the step instead of leaving a file the next cut refuses.
+
+    ⚠️ Not atomic against a crash, for `apply`'s reason: the write loop can be
+    interrupted between two files.
+    """
+    stated = configuration.release()
+    if stated is None:
+        return None
+    root = configuration.code_root
+    answer: Plan = {
+        "version": "",
+        "code_root": root,
+        "publishes_packages": stated["publishes_packages"],
+        "changelog_ci_owned": stated["changelog_ci_owned"],
+        "files": [],
+        "holds": False,
+        "report": [],
+        "written": [],
+    }
+    development = stated.get("development")
+    if not isinstance(development, dict):
+        answer["report"].append(
+            "This project states no development step (`release.development` is "
+            "absent), so a cut writes the version cut and nothing after it, and "
+            "nothing was written (§ 34)."
+        )
+        return answer
+    suffix = config.as_text(development["suffix"])
+    rule = config.as_text(development["next"])
+    entries = [
+        entry for entry in config.as_blocks(stated["files"]) if entry["kind"] == "regex"
+    ]
+    for entry in config.as_blocks(stated["files"]):
+        if entry["kind"] != "regex":
+            answer["report"].append(
+                f"{config.as_text(entry['path'])}: a {config.as_text(entry['kind'])} "
+                "file, so it is not written; nothing was released, so the "
+                "changelog gains no entry (§ 34)."
+            )
+    readings = [_plan_entry(root, entry, _NO_VERSION, reading=True) for entry in entries]
+    answer["files"] = readings
+    blocked = [reading for reading in readings if not reading["holds"]]
+    for reading in blocked:
+        answer["report"].append(f"{reading['path']}: {reading['because']}")
+    if blocked:
+        answer["report"].insert(0, "Nothing was written: a file could not be read (§ 34).")
+        return answer
+    carried = sorted({
+        reading["current"] for reading in readings
+        if not reading.get("skipped") and reading["current"] is not None
+    })
+    if len(carried) != 1:
+        answer["report"].insert(0, (
+            "Nothing was written: the files carry "
+            + (", ".join(carried) if carried else "no version")
+            + ", so there is no one released version to follow (§ 34)."
+        ))
+        return answer
+    current = carried[0]
+    if current.endswith(suffix):
+        answer["report"].insert(0, (
+            f"Nothing was written: the files already carry {current}, a development "
+            "version. The step follows a cut, and this tree has had it (§ 34)."
+        ))
+        return answer
+    if given and given.endswith(suffix):
+        answer["report"].insert(0, (
+            f"Nothing was written: {given} already ends in the suffix {suffix!r}, which "
+            "the step appends itself; hand in the version without it (§ 34)."
+        ))
+        return answer
+    if given:
+        following, source = given, "handed in on the invocation"
+    elif rule == "given":
+        answer["report"].insert(0, (
+            "Nothing was written: this project states `next: given`, so the next "
+            f"version is handed in with --next; the files carry {current} (§ 34)."
+        ))
+        return answer
+    else:
+        produced = _incremented(current, rule)
+        if produced is None:
+            answer["report"].insert(0, (
+                f"Nothing was written: {current} is not three dotted numbers, so "
+                f"the rule `next: {rule}` cannot produce the next version; hand "
+                "it in with --next (§ 34)."
+            ))
+            return answer
+        following, source = produced, f"the project's rule `next: {rule}`"
+    before, after = _numbers(current), _numbers(following)
+    if before is not None and after is not None and after <= before:
+        answer["report"].insert(0, (
+            f"Nothing was written: {following} is not after {current}, the version "
+            "the files carry (§ 34)."
+        ))
+        return answer
+    written_version = f"{following}{suffix}"
+    answer["version"] = written_version
+    answer["report"].append(
+        f"The next version is {following}, from {source}; the files are written "
+        f"at {written_version}, replacing {current}."
+    )
+    if before is None or after is None:
+        # ⚠️ Said rather than passed over (§ 11): only three dotted numbers are
+        # ordered here, so for any other scheme the check is unanswered.
+        answer["report"].append(
+            f"Whether {following} is after {current} is not established: only "
+            "versions of three dotted numbers are compared (§ 34)."
+        )
+    composed: list[tuple[str, str]] = []
+    for entry, reading in zip(entries, readings):
+        if reading.get("skipped"):
+            continue
+        full = os.path.join(root, reading["path"])
+        text = _read(full)
+        if text is None:
+            answer["report"].insert(0, (
+                f"Nothing was written: {reading['path']} was there when it was read "
+                "and is not there now."
+            ))
+            return answer
+        new_text = _applied(entry, text, written_version)
+        pattern = re.compile(config.as_text(entry["pattern"]))
+        read_back = {match.group(VERSION_CAPTURE) for match in pattern.finditer(new_text)}
+        if read_back != {written_version}:
+            answer["report"].insert(0, (
+                f"Nothing was written: {reading['path']}'s pattern would read "
+                f"{', '.join(sorted(read_back)) or 'nothing'} back rather than "
+                f"{written_version}, so the next cut could not read the file. Its "
+                f"`version` capture must accept the suffix {suffix!r} (§ 34)."
+            ))
+            return answer
+        composed.append((full, new_text))
+    # ⛔ Every file is opened for writing before any is written, so a file that
+    # can be read and not written stops the step with nothing moved, rather than
+    # after the files before it were rewritten.
+    handles: list[tuple[str, str, TextIO]] = []
+    try:
+        for full, text in composed:
+            try:
+                handles.append((full, text, open(full, "r+", encoding="utf-8")))
+            except OSError as refused:
+                answer["report"].insert(0, (
+                    f"Nothing was written: {os.path.relpath(full, root)} cannot be "
+                    f"opened for writing ({refused.strerror}) (§ 34)."
+                ))
+                return answer
+        for full, text, handle in handles:
+            handle.seek(0)
+            handle.write(text)
+            handle.truncate()
+            answer["written"].append(os.path.relpath(full, root))
+    finally:
+        for _, _, handle in handles:
+            handle.close()
+    answer["holds"] = True
+    return answer
+
+
 def _report(configuration: _Releasing) -> Report:
     """What this project states, and what each of its files carries now.
 
@@ -474,6 +679,7 @@ def _report(configuration: _Releasing) -> Report:
         "release": {
             "publishes_packages": stated["publishes_packages"],
             "changelog_ci_owned": stated["changelog_ci_owned"],
+            "development": stated.get("development"),
             "files": files,
         },
         "report": [],
@@ -771,6 +977,163 @@ def self_test() -> int:
     check("while a plan against a version already there is still refused",
           not planned(_Stated(root, **log), _NO_VERSION)["holds"], "the plan held")
 
+    print("\nThe development version a cut is followed by (§ 34's `development`):")
+    # A pattern whose capture accepts the suffix, which is the form § 34 states,
+    # and the facet's files: two pattern files and a changelog.
+    suffixed = f'version = "(?P<{VERSION_CAPTURE}>[0-9]+\\.[0-9]+\\.[0-9]+(?:-dev)?)"'
+    dev_files: list[config.Value] = [
+        {"path": "build.txt", "kind": "regex", "pattern": suffixed,
+         "replace": 'version = "{version}"'},
+        {"path": "manifest.txt", "kind": "regex", "pattern": suffixed,
+         "replace": 'version = "{version}"'},
+        {"path": "CHANGELOG.md", "kind": "changelog"},
+    ]
+    minor = a_facet(files=dev_files, development={"suffix": "-dev", "next": "minor"})
+
+    def dev_tree(version: str) -> str:
+        return _a_tree({
+            "build.txt": f'version = "{version}"\n',
+            "manifest.txt": f'name = "m"\nversion = "{version}"\n',
+            "CHANGELOG.md": "# Changelog\n\n## 0.1.0\n",
+        })
+
+    def carried(root: str) -> tuple[str | None, str | None, str | None]:
+        return (_read(os.path.join(root, "build.txt")),
+                _read(os.path.join(root, "manifest.txt")),
+                _read(os.path.join(root, "CHANGELOG.md")))
+
+    # ⛔ The absent key first: a cut does exactly what it did before the key, and
+    # the step writes nothing.
+    root = dev_tree("0.1.0")
+    plain = a_facet(files=dev_files)
+    applied_to(_Stated(root, **plain), "0.2.0")
+    check("with no development step a cut writes the version cut and nothing else",
+          carried(root) == ('version = "0.2.0"\n', 'name = "m"\nversion = "0.2.0"\n',
+                            "# Changelog\n\n## 0.2.0\n\n## 0.1.0\n"),
+          f"left {carried(root)!r}")
+    before_step = carried(root)
+    developed = develop(_Stated(root, **plain), None)
+    check("and the step, asked anyway, holds nothing and writes nothing",
+          developed is not None and not developed["holds"]
+          and carried(root) == before_step
+          and any("states no development step" in line for line in developed["report"]),
+          f"answered {developed!r}")
+
+    # ⛔ The cut read off a tree between two releases: the current version is the
+    # development one, and the cut writes the release with no suffix left.
+    root = dev_tree("0.2.0-dev")
+    answer = planned(_Stated(root, **minor), "0.2.0")
+    check("a plan over files carrying 0.2.0-dev reports that as the current version",
+          answer["holds"] and [entry["current"] for entry in answer["files"][:2]]
+          == ["0.2.0-dev", "0.2.0-dev"], f"read {answer['files']!r}")
+    applied_to(_Stated(root, **minor), "0.2.0")
+    build, manifest, logged = carried(root)
+    check("and the cut writes 0.2.0 over it, the suffix dropped",
+          build == 'version = "0.2.0"\n' and manifest == 'name = "m"\nversion = "0.2.0"\n',
+          f"left {carried(root)!r}")
+    developed = develop(_Stated(root, **minor), None)
+    build, manifest, _ = carried(root)
+    check("the step after the cut writes 0.3.0-dev in every pattern file",
+          developed is not None and developed["holds"]
+          and build == 'version = "0.3.0-dev"\n'
+          and manifest == 'name = "m"\nversion = "0.3.0-dev"\n'
+          and developed["written"] == ["build.txt", "manifest.txt"],
+          f"left {carried(root)!r}, answered {developed!r}")
+    check("and the changelog gains no entry for it",
+          carried(root)[2] == logged, f"left {carried(root)[2]!r}")
+    check("and the report names the rule that produced the version",
+          developed is not None
+          and any("the project's rule `next: minor`" in line for line in developed["report"]),
+          f"said {developed['report'] if developed else None!r}")
+
+    root = dev_tree("0.2.0")
+    developed = develop(_Stated(root, **minor), "1.0.0")
+    check("a version handed in is written whatever the rule states, and named as handed in",
+          developed is not None and developed["holds"]
+          and carried(root)[0] == 'version = "1.0.0-dev"\n'
+          and any("handed in on the invocation" in line for line in developed["report"]),
+          f"left {carried(root)!r}, answered {developed!r}")
+
+    # The stops, each writing nothing.
+    for label, facet_used, version, given in (
+        ("a `next: given` project handing in no version",
+         a_facet(files=dev_files, development={"suffix": "-dev", "next": "given"}),
+         "0.2.0", None),
+        ("a version handed in that is not after the one the files carry",
+         minor, "0.2.0", "0.1.9"),
+        ("files already carrying a development version", minor, "0.2.0-dev", None),
+        ("a version handed in that already carries the suffix", minor, "0.2.0", "0.3.0-dev"),
+        ("an increment rule over a version that is not three dotted numbers",
+         a_facet(files=[{"path": "build.txt", "kind": "regex",
+                         "pattern": f'version = "(?P<{VERSION_CAPTURE}>[^"]+)"',
+                         "replace": 'version = "{version}"'}],
+                 development={"suffix": "-dev", "next": "patch"}),
+         "2026.12", None),
+    ):
+        root = dev_tree(version)
+        before_step = carried(root)
+        developed = develop(_Stated(root, **facet_used), given)
+        check(f"{label} stops and writes nothing",
+              developed is not None and not developed["holds"]
+              and carried(root) == before_step
+              and developed["report"][0].startswith("Nothing was written"),
+              f"answered {developed!r}")
+
+    # ⛔ A post-cut write that fails on one file leaves every file unchanged, in
+    # both ways it can fail: the second file's capture would not read the suffix
+    # back, or the second file is not there.
+    narrow: list[config.Value] = [
+        dict(config.as_block(dev_files[0])),
+        {"path": "manifest.txt", "kind": "regex",
+         "pattern": f'version = "(?P<{VERSION_CAPTURE}>[0-9.]+)"',
+         "replace": 'version = "{version}"'},
+    ]
+    root = dev_tree("0.2.0")
+    before_step = carried(root)
+    developed = develop(_Stated(root, **a_facet(
+        files=narrow, development={"suffix": "-dev", "next": "minor"})), None)
+    check("a capture that would not read the suffix back stops before any file is written",
+          developed is not None and not developed["holds"]
+          and carried(root) == before_step
+          and "manifest.txt" in developed["report"][0],
+          f"answered {developed!r}")
+    root = dev_tree("0.2.0")
+    os.remove(os.path.join(root, "manifest.txt"))
+    before_step = carried(root)
+    developed = develop(_Stated(root, **minor), None)
+    check("a pattern file missing stops the step with the first file unwritten",
+          developed is not None and not developed["holds"]
+          and carried(root) == before_step,
+          f"answered {developed!r}")
+    # ⛔ The third way: a file that reads and cannot be written, which only the
+    # write loop meets. ⚠️ A user that writes read-only files anyway has no such
+    # file to plant, which the arm reports as a failure rather than a pass.
+    root = dev_tree("0.2.0")
+    locked = os.path.join(root, "manifest.txt")
+    os.chmod(locked, 0o444)
+    before_step = carried(root)
+    developed = develop(_Stated(root, **minor), None)
+    os.chmod(locked, 0o644)
+    check("a pattern file that cannot be written stops the step with no file rewritten",
+          developed is not None and not developed["holds"]
+          and carried(root) == before_step
+          and "manifest.txt" in developed["report"][0],
+          f"answered {developed!r}")
+
+    # ⚠️ An ordering nothing here can read is said, never passed over: a scheme
+    # other than three dotted numbers is written, and the report names the
+    # unanswered comparison.
+    root = _a_tree({"build.txt": 'version = "2026.12"\n'})
+    calendar = a_facet(files=[{"path": "build.txt", "kind": "regex",
+                               "pattern": f'version = "(?P<{VERSION_CAPTURE}>[^"]+)"',
+                               "replace": 'version = "{version}"'}],
+                       development={"suffix": "-dev", "next": "given"})
+    developed = develop(_Stated(root, **calendar), "2025.01")
+    check("an ordering of another scheme is reported as not established",
+          developed is not None
+          and any("is not established" in line for line in developed["report"]),
+          f"answered {developed!r}")
+
     print("\nWhat a publishing project is told, and what the facet's absence is:")
     root = _a_tree({"build.txt": 'version = "1.0.0"\n'})
     answer = planned(_Stated(root, **a_facet(publishes_packages=True)), "1.1.0")
@@ -801,6 +1164,8 @@ def self_test() -> int:
         ])),
         ("a facet whose CI owns the changelog", a_facet(changelog_ci_owned=True)),
         ("a facet that publishes packages", a_facet(publishes_packages=True)),
+        ("a facet stating a development step",
+         a_facet(development={"suffix": "-dev", "next": "minor"})),
     ):
         refusal = None
         try:
@@ -912,14 +1277,16 @@ class _Arguments:
     what: str | None
     skills_root: str | None
     version: str | None
+    next: str | None
     self_test: bool
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("what", nargs="?", choices=("plan", "apply"))
+    parser.add_argument("what", nargs="?", choices=("plan", "apply", "develop"))
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--version", dest="version")
+    parser.add_argument("--next", dest="next")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv, namespace=_Arguments())
 
@@ -951,6 +1318,21 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(reported, indent=2, ensure_ascii=False))
         return 0 if reported["release"] is not None else NO_FILES
 
+    if args.what == "develop":
+        if args.version:
+            parser.error("`develop` takes the next version as --next, never --version")
+        developed = develop(configuration, args.next)
+        if developed is None:
+            print(json.dumps(_report(configuration), indent=2, ensure_ascii=False))
+            return NO_FILES
+        print(json.dumps(developed, indent=2, ensure_ascii=False))
+        if developed["holds"]:
+            return 0
+        stated = configuration.release() or {}
+        return NO_FILES if stated.get("development") is None else 1
+
+    if args.next:
+        parser.error(f"`{args.what}` takes --version; --next belongs to `develop`")
     if not args.version:
         parser.error(f"`{args.what}` needs the version to cut: --version X.Y.Z")
 

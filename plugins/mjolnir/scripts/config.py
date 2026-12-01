@@ -3749,6 +3749,13 @@ class Config:
             "files": [dict(entry) for entry in as_blocks(self.get("release.files"))],
             "publishes_packages": self.get("release.publishes_packages"),
             "changelog_ci_owned": self.get("release.changelog_ci_owned"),
+            # ⚠️ `None` where the project states no post-cut step, which is the
+            # key's absent reading on the surface: a cut writes the version cut
+            # and nothing after it (§ 34).
+            "development": (
+                dict(as_block(self.get("release.development")))
+                if self.get("release.development") is not None else None
+            ),
         }
 
     def verify(self) -> Block | None:
@@ -8305,7 +8312,7 @@ def _validate_release(data: Block, facts: Facts) -> None:
         # reads none is a release somebody configured and nothing performs.
         stated = [
             key
-            for key in ("files", "publishes_packages", "changelog_ci_owned")
+            for key in ("files", "publishes_packages", "changelog_ci_owned", "development")
             if _states(_get(data, "release"), key)
         ]
         if stated:
@@ -8468,6 +8475,56 @@ def _validate_release(data: Block, facts: Facts) -> None:
                 "reads, so a word read as truthy would move the ask or the "
                 "changelog without anything saying so.",
             )
+    _validate_release_development(data, facts)
+
+
+def _validate_release_development(data: Block, facts: Facts) -> None:
+    """§ 34's `development`, the one key under `release` that may go unstated.
+
+    ⛔ **Absent is admitted and every stated form is held**, the rule `box_diagrams`
+    has for the same reason: the key arrived after every configuration had been
+    written, so requiring it would refuse each of them, while a block that *is*
+    stated and could not be read is a post-cut step somebody turned on and
+    nothing performs. ⚠️ `next` is held to its alternation by the generic rule;
+    what is here is the shape no marker reaches.
+    """
+    block = _get(data, "release.development")
+    if block is None:
+        return
+    if not isinstance(block, dict):
+        raise ConfigError(
+            "release.development",
+            "must be a mapping stating `suffix` and `next` (§ 34), or be left out "
+            "where a cut is followed by no development version.",
+        )
+    prefix = "release.development."
+    own = {
+        path[len(prefix):] for path in facts["declared"] if path.startswith(prefix)
+    }
+    for stated_key in block:
+        if stated_key not in own:
+            raise ConfigError(
+                f"release.development.{stated_key}",
+                "is a key § 34 does not declare on this block, so it is a fact "
+                "about the development version that nothing reads. The keys it "
+                f"declares are: {', '.join(sorted(own))}.",
+            )
+    for needed in sorted(own):
+        if needed not in block:
+            raise ConfigError(
+                f"release.development.{needed}",
+                "required once the block is stated (§ 34). The block may be left "
+                "out whole; stated, it says what marks a development version and "
+                "where the next version comes from.",
+            )
+    suffix = block.get("suffix")
+    if not isinstance(suffix, str) or not suffix.strip():
+        raise ConfigError(
+            "release.development.suffix",
+            f"is {suffix!r}; it must be a non-empty string (§ 34). A development "
+            "version with no suffix is the release it follows, which is the "
+            "confusion the step exists to remove.",
+        )
 
 
 def _validate_verify(data: Block) -> None:
@@ -21696,6 +21753,10 @@ def self_test() -> int:
         ("a project whose changelog CI owns, stating no changelog entry, loads",
          {"changelog_ci_owned": True}),
         ("a project that publishes packages loads", {"publishes_packages": True}),
+        ("a project whose cut is followed by a development version loads",
+         {"development": {"suffix": "-dev", "next": "minor"}}),
+        ("and one whose next version is always handed in loads",
+         {"development": {"suffix": "-SNAPSHOT", "next": "given"}}),
         # ⚠️ The ordered list with every shape in it at once, which is the
         # configuration § 34's own fence shows and the one an adopter copies.
         ("the three-file list the surface shows loads",
@@ -21775,6 +21836,16 @@ def self_test() -> int:
                 for entry in files
             )),
             f"carries {files!r}",
+        )
+        # ⚠️ The post-cut step reads back as stated, and as `None` where it is
+        # not -- the absent reading § 34 gives it, a cut writing nothing after it.
+        released_facet = resolved_config.release()
+        check(
+            "and the development step reads back as stated, or as none where unstated",
+            released_facet is not None
+            and (released_facet.get("development") is None)
+            == (_get(releasing_example, "release.development") is None),
+            f"read {released_facet!r}",
         )
         # ⛔ The capture this module performs, held to the surface's own example
         # pattern rather than to the constant alone: `VERSION_CAPTURE` is the one
@@ -23739,6 +23810,32 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("the changelog's ownership written as a word rather than a boolean",
          "release.changelog_ci_owned",
          at("release", _a_release_of(changelog_ci_owned="yes"))),
+        # § 34's `development`, the one key under `release` a project may leave
+        # unstated. ⛔ Every arm is a block somebody **did** state: a post-cut
+        # step turned on and read by nothing is the failure, while the block left
+        # out is admitted on the green side.
+        ("a development step stated beside a carrier that reads none",
+         "release.development",
+         at("release", {"carrier": "none", "absent_reason": "nothing is versioned",
+                        "development": {"suffix": "-dev", "next": "minor"}})),
+        ("a development step that is not a block", "release.development",
+         at("release", _a_release_of(development="-dev"))),
+        ("a key § 34 declares on no development step",
+         "release.development.prefix",
+         at("release", _a_release_of(
+             development={"suffix": "-dev", "next": "minor", "prefix": "v"}))),
+        ("a development step with no suffix", "release.development.suffix",
+         at("release", _a_release_of(development={"next": "minor"}))),
+        ("a development step not saying where the next version comes from",
+         "release.development.next",
+         at("release", _a_release_of(development={"suffix": "-dev"}))),
+        # ⚠️ The blank suffix is its own arm: a development version carrying no
+        # suffix reads as the release it follows, which is the defect the step
+        # exists to remove.
+        ("a development suffix written blank", "release.development.suffix",
+         at("release", _a_release_of(development={"suffix": "  ", "next": "minor"}))),
+        ("a next-version rule outside its alternation", "release.development.next",
+         at("release", _a_release_of(development={"suffix": "-dev", "next": "auto"}))),
         # § 37, and the arms no marker reaches. ⛔ Every one of them fails in the
         # same direction if it is not held: a root that is dropped, read twice or
         # resolved against the wrong directory changes what somebody is billed,
