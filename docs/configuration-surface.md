@@ -4434,6 +4434,26 @@ stable path. The rule is
   each one as a dispatch or an ask, and has the pipeline dispatch the shipped readers alone, at
   [`schema.md § 49 → What a leg holds`](../plugins/mjolnir/config/schema.md#what-a-leg-holds-and-what-is-dispatched-for-it).
   It is also why the merge ask is the session's and never a leg's.
+- **Measured on 2026-12-01 and 2026-12-02, one item carried from the claim to the merge ask.** A
+  private scratch repository, built for this from the shipped examples and stating
+  `orchestration.item: workflow`, held one feature issue with three acceptance bullets and a CI
+  run. A headless session was started in it with `/mjolnir:start 1` alone, loading the plugin from
+  the item's tree, with the payload recorder beside it. It made one `Workflow` call. Inside it,
+  separate workflow agents invoked `mjolnir:implement`, `mjolnir:finish` and `mjolnir:review`, and
+  the review leg's critic came back as a dispatch: the pipeline ran it as a `mjolnir:critic` agent
+  and entered the review leg again with its findings, so the depth recorded was `delegated`.
+  - **The first run stopped at a red gate, as it should.** The probe's own CI workflow stated
+    `permissions: {}`, which leaves a private repository's checkout unable to fetch. The gate leg
+    read the red, the review leg recorded nothing on a red head, and the run stopped there and
+    reported it rather than reaching the merge ask.
+  - **The second run, after that setting was fixed on the probe's base and the issue reset,
+    reached the merge ask.** After the goal reading, the session entered the finishing role's
+    second pass itself and put the merge ask. No person entered a leg. `orchestrate.py records`
+    then read the claim, the change at its head and both review answers present, with the ledger,
+    the bundle and the research not due, and exited zero.
+  - ⚠️ The run was headless, so no person was there to answer the merge ask, and the ask was put
+    as the reply's last line rather than through the question tool. That the question tool is
+    reached from the session owning a pipeline is the one part not measured.
 - **The goal is the `Stop` hook's own reading**, at
   [`schema.md § 49 → The goal, and the returns`](../plugins/mjolnir/config/schema.md#the-goal-and-the-returns).
   A second derivation would be a second count. The hook's reading already counts a return in the
