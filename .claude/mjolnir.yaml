@@ -127,6 +127,12 @@ host:
     - workflow: "QA carrier"
       mirrors: "python3 plugins/mjolnir/scripts/qa.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # § 49's carrier. What this run holds is that a change outside every tier, over a bundle that
+    # does not hold, or with no recorded critic falls back to the ask, and that the guard allows
+    # the policy's record only under the setting and at its head.
+    - workflow: "Merge policy"
+      mirrors: "python3 plugins/mjolnir/scripts/merge_policy.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     - workflow: "Claim carrier"
       mirrors: "python3 plugins/mjolnir/scripts/claim.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]

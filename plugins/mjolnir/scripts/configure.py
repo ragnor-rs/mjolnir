@@ -1929,8 +1929,25 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "merge.mode": ask(
         "Should a change whose criteria the gate and the critics have read passing be "
-        "merged without asking you? Unstated, every merge is asked. "
-        + UNREAD_NOTE,
+        "merged without asking you, where it falls inside a tier you state? Unstated, "
+        "every merge is asked, and anything a tier does not hold is asked either way "
+        "(§ 49).",
+    ),
+    "merge.tiers.name": ask(
+        "What is each tier of changes that may merge without the ask called? The name "
+        "is what the record of such a merge carries. ⛔ Asked only where merges are "
+        "admitted without the ask, and one tier at least is required there (§ 49).",
+    ),
+    "merge.tiers.paths": ask(
+        "Which globs must every path a change in that tier touches match, read from the "
+        "repository's top? `*` stays within a directory and `**` crosses them (§ 49).",
+    ),
+    "merge.tiers.max_changed_lines": ask(
+        "How many lines may a change in that tier add and delete together (§ 49)?",
+    ),
+    "merge.tiers.max_deleted_lines": ask(
+        "How many lines may a change in that tier delete, a removed file's counting "
+        "(§ 49)?",
     ),
 
     # --- § 5. An item filed with its questions open ------------------------

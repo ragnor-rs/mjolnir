@@ -518,11 +518,11 @@ one the next leg cannot read.
 
 **The ask is the default, and the only behaviour a project that states no merge setting gets.**
 The setting is `merge.mode`, declared in
-[§ 45](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps); a project stating
+[§ 46](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps); a project stating
 none has every merge put to the person exactly as this section describes, and nothing else on the
-route reads its absence. ⛔ **While § 46 marks the key `# unread`, a stated `auto_when_proven`
-resolves to `ask` and the reader reports it** — so every merge is still asked. What the setting
-may admit in the ask's place is narrow, and it passes the test above for the reason § 43's go
+route reads its absence. What a stated `auto_when_proven` reads, and the record it writes, are
+[§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)'s. What the setting may admit
+in the ask's place is narrow, and it passes the test above for the reason § 43's go
 does — the project states it, so the delegation is the person's own act:
 
 - **Only a change that is implemented at its head**, by the state above. A merge resting on the
@@ -3646,6 +3646,16 @@ stated by the pass that put the question and never read when the answer is writt
 between the two would be recorded as approved. A project widens this in one way, by
 [§ 2's `approval_covers`](#how-a-pull-request-lands). ⚠️ What is compared is the head when the guard
 reads it: a push landing between that read and the host's merge is not seen.
+
+⛔ **A record [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)'s merge policy
+wrote is held more narrowly than a person's approval, never more widely.** It names the policy in
+`answered by` rather than a person, and the guard allows it only where the project states
+`merge.mode: auto_when_proven`, only where its answer names the digest of the evidence bundle it was
+admitted on, and only at exactly the commit it was written at — `approval_covers: content` does not
+widen it, since the bundle is bound to that commit. Anything else about it is refused as an approval
+that covers nothing, and the refusal names the policy's `admit` and the ask as the two ways past it.
+⛔ The command that records an answer refuses the policy's name, so only the policy's carrier writes
+such a record.
 
 Keyed on anything else, a guard refuses a merge its own authorization already covers — measured on
 this repository, where a recorded, authorized merge was refused on a key about a question nobody had
@@ -11674,6 +11684,14 @@ describes no one state, and a plant is the dispatching role's own write, made de
 the critic read at is reported beside the head the runs are read at, and is not counted against:
 what reproduces a finding is a run at the head being judged.
 
+A findings file may carry `agent`: the id the harness returned for the critic's dispatch, written
+by the dispatching role. It decides nothing here, and
+[§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads it against the harness's
+own record of that agent ending, which is how a merge policy tells a critic's pass from one the
+implementing session wrote itself. `critic.py` holds the id's shape, and the digest of what the
+critic itself wrote — its use, head, criterion and findings, without the reproductions or the `agent`
+the dispatching role adds — that both sides compare.
+
 ⚠️ What the format holds is the shape, never authorship, as § 44 states for the ledger. The
 findings file is plain JSON, so a reproduction written by hand with the current binding and a
 matching status is a consistent file, and nothing short of a signature tells it from one the
@@ -11721,7 +11739,12 @@ orchestration:
   item: none | subagents | workflow       # default: none; unread
   milestone: none | workflow              # default: none; unread
 merge:
-  mode: ask | auto_when_proven            # default: ask; unread
+  mode: ask | auto_when_proven            # default: ask
+  tiers:                                  # required_when: merge.mode = auto_when_proven
+    - name: "<the name a record carries>"
+      paths: ["<a glob every path the change touches matches>"]
+      max_changed_lines: <lines added plus lines deleted, across the change>
+      max_deleted_lines: <lines deleted, across the change>
 ```
 
 A loop that drives an item to its criteria, checks it with readers that did not write it, and lands
@@ -11750,10 +11773,13 @@ project stating a marked value is not configured for anything by stating it.
 | `orchestration.research` | `none`: an item's research — the duplicate search, the specification, the built check and the code reading — runs in the window of the role that needs it. **Read, and unmarked**: the implementing role acts on every value, by [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) | `auto` hands it to read-only workers where the item is large enough to repay their cost; `always` does so for every item |
 | `orchestration.item` | `none`: each leg of [§ The loop](#the-loop) enters the next as that section states, in the session holding the item | `subagents` and `workflow` name the mechanism a carrier would run the legs through |
 | `orchestration.milestone` | `none`: items are started one at a time, from the ordering ([§ 12](#12-ordering)) | `workflow` names the mechanism a carrier would run a set of items through |
-| `merge.mode` | `ask`: every merge is put to the person, by [§ The loop → The merge ask is the default](#the-merge-ask-is-the-default) | `auto_when_proven` is the setting that subsection admits, and it admits a merge only under a record [§ 7](#what-a-hook-refuses-and-the-record-it-reads) states |
+| `merge.mode` | **read**: `ask`, every merge is put to the person, by [§ The loop → The merge ask is the default](#the-merge-ask-is-the-default) | `auto_when_proven` admits a change inside one of `merge.tiers` without the ask, where everything [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads admits it, under the record that section writes |
 
-**The keys here a role reads carry no mark: `goal.source`, `goal.metric`, `goal.budget` and
-`orchestration.research`.** What reads the three `goal` keys is the goal arm of the `Stop` hook
+**The keys here a role reads carry no mark: `goal.source`, `goal.metric`, `goal.budget`,
+`orchestration.research`, `merge.mode` and `merge.tiers`.** What reads the two `merge` keys is the
+finishing role, through [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)'s
+carrier, and the guard on a merge, which holds the record that carrier writes. What reads the
+three `goal` keys is the goal arm of the `Stop` hook
 ([§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask)'s third reading that makes a
 return), and § The loop's returns are counted against the budget wherever they are made.
 [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) states what the
@@ -11763,11 +11789,12 @@ refused, since it would not bound the returns but forbid them, and so is one wri
 that is a figure with no target is not a goal, so the command carries the target itself: whether the
 figure meets it is its exit status, and the figure is what it prints.
 
-`goal.metric` and `contract.grouping` carry no mark because they have no default to resolve to.
-Each is read only under its arm — `goal.source: metric`, `contract.scope: grouping` — and
-`contract.scope` is still marked, so `contract.grouping` is not read and a value stated for it does
-nothing. The reader holds each to being written where its arm is stated, and holds
-`contract.grouping` to nothing more: whether it names a grouping
+`goal.metric`, `contract.grouping` and `merge.tiers` carry no mark because they have no default to
+resolve to. Each is read only under its arm — `goal.source: metric`, `contract.scope: grouping`,
+`merge.mode: auto_when_proven` — and `contract.scope` is still marked, so `contract.grouping` is not
+read and a value stated for it does nothing. The reader holds each to being written where its arm is
+stated, holds `merge.tiers` to the shape § 49 states, and holds `contract.grouping` to nothing more:
+whether it names a grouping
 [§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into) carries is unchecked.
 
 These keys belong to no facet of [§ 4](#4-work-item-facets) and to no leg of [§ The loop](#the-loop):
@@ -11986,9 +12013,12 @@ The bundle is handed to the critic in its `qa` use as the readings it judges, wi
 from the ledger. Its findings are reproduced and counted as § 45 states, and `qa.py confirm` records
 a pass only where it is the `qa` use, read at the head the tree stands at, with every probe run at
 the tree's state now and none of them counted, over a bundle holding at least one reading or
-reason. The pass is bound to § 44's binding and to a digest of the readings it judged, so a commit
-made after it unseats it, and so does a reading taken or a criterion uncovered after it at the same
-head: the critic never saw either.
+reason. Where the findings name the critic's `agent`
+([§ 45](#a-finding-counts-only-where-it-was-reproduced)), the pass carries it and that digest of
+what the critic wrote. The pass is bound to § 44's binding and to a digest of the readings it
+judged, so a commit made after it unseats it,
+and so does a reading taken or a criterion uncovered after it at the same head: the critic never saw
+either.
 
 ⛔ **The bundle holds only where every criterion of the ledger reads `passing` at the tree's state
 now or `uncovered` with a reason, under a QA critic's pass taken at that same state.** A criterion
@@ -12050,6 +12080,114 @@ reading exercises the behaviour its criterion names, whether a criterion is abou
 owes an artifact, and whether one truly has no reading are the QA critic's and the person's to
 judge. The carrier holds the shape, the binding, the count a pass cannot stand without, and the
 environment.
+
+## 49. A merge a project's policy admits, and the record it writes
+
+`merge.mode: auto_when_proven` ([§ 46](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps))
+is the one setting [§ The loop → The merge ask is the default](#the-merge-ask-is-the-default) admits
+in the merge ask's place. This section states what it admits, what it reads to admit it, and the
+record it writes. ⛔ **A project stating `ask`, or nothing, reads none of it**: the finishing role
+asks, exactly as § The loop states, and the carrier below exits before it reads anything.
+
+```yaml
+merge:
+  mode: auto_when_proven
+  tiers:
+    - name: "<the name a record carries>"
+      paths: ["<a glob every path the change touches matches>"]
+      max_changed_lines: <lines added plus lines deleted, across the change>
+      max_deleted_lines: <lines deleted, across the change>
+```
+
+A tier is a deterministic rule over the change as the host lists it. A path is read from the
+repository's top; `*` and `?` stay within one directory and `**` crosses any number of them. A
+renamed file's old path is held to the tier as well as its new one, and a removed file's lines count
+as deleted. ⛔ **A file the host lists with no line added and none deleted is unmeasured, not zero**:
+a binary or a mode change has a size no line bound reads, and a rename is no exception, since the
+host lists a rename whose content changed the same way. A change carrying one is asked about.
+⛔ **The reader refuses at load** a policy stating no tier, a tier with no name or a name stated
+twice, one with no glob, and a bound that is not a whole number of zero or more.
+
+### What the policy reads
+
+Five readings, each taken about the change at its head on the host. ⛔ **Every one is taken whatever
+another answers**, so a change the policy does not admit is asked about with every reason named:
+
+| reading | admits where | read from |
+|---|---|---|
+| `tier` | one tier, the first in the order stated, holds every path the change touches and both of its bounds | the host's list of the change's files, read whole: a list shorter than the host's own count is unread |
+| `bundle` | the bundle is the evidence of an item in the change's own repository that the host says the change closes, it holds at the tree's state now ([§ 48](#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)), and the tree stands at the change's head on the host | the change's closing references, and `qa.py`'s reading |
+| `critic` | the bundle's QA pass names the critic's agent, and the harness recorded that agent ending as `mjolnir:critic`, at the pass's head, answering in its `qa` use with what the pass records | the record below |
+| `done` | every check [§ 13](#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list stands before `merged` is `gate_green`, `host.checks` is not empty, every workflow it states that a change's own event starts is reported at the head, and every check reported there finished and none failed | the host's checks at the head |
+| `threads` | no review thread on the change is unresolved | the host's review threads, read whole |
+
+⛔ **The host's checks are read whatever `done` states.** The setting admits only what the gate has
+read passing at the head, so a `done` list naming no `gate_green`, or none at all, does not make the
+gate's verdict unnecessary. ⚠️ A workflow whose path filter keeps it off a change is still expected:
+a run the host did not report is unread, and the policy falls back rather than read its absence as a
+pass.
+
+⛔ **A reading that could not be taken admits nothing**: a host that did not answer, a change that is
+not open or is a draft, a host the carrier does not read. Each falls back to the ask, which is
+§ The loop's rule for anything the setting does not admit — never a refusal and never a merge.
+
+A `done:` check a person answers, or a gate whose verdict is local, is not answered by the host, so a
+project carrying either is asked about every merge: the policy stands in for the person only where
+everything it reads is a record somebody other than this route wrote.
+
+### The critic is not the implementing session
+
+The QA critic's findings are written down by the role that dispatched it, which may be the session
+that implemented the item, so the file alone cannot say whether a critic wrote it. The harness can:
+it reports each subagent's end to the `SubagentStop` hook, with the agent's id and type, and the
+carrier records an ending of type `mjolnir:critic` in
+[§ 11](#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)'s store under
+`critics/`. The record carries the head the tree stood at, and the use and
+[§ 45](#a-finding-counts-only-where-it-was-reproduced)'s digest of the findings document the critic
+ended on — as text, or inside a tool call it handed its answer back through — so the critic's own
+answer and the file the role kept of it answer the same digest.
+
+The dispatching role writes the id the harness returned into the findings as `agent`
+([§ 45](#a-finding-counts-only-where-it-was-reproduced)), and the QA pass carries the id and the
+same digest ([§ 48](#the-qa-critics-pass)). ⛔ **A pass naming no agent, or naming one no record shows
+ending as a critic at the pass's head in its `qa` use with the findings the pass records, is a pass
+the session wrote itself**, and the change is asked about. A critic dispatched for the diff or for a
+test cannot stand in for the QA critic, and nor can findings the session wrote under a real critic's
+id.
+
+⚠️ What this holds is the shape, never authorship, as § 44 states for the ledger: a record written
+into the store by hand with the right type, head, use and digest is a consistent record. Where the
+harness hands the hook the critic's answer — the transcript's text, a tool call's input, the
+payload's last message — is unmeasured, so all three are read. ⛔ Only the transcript's final
+answering entry is read — its last assistant line carrying text or a tool call, blank or not — being
+the one place that records what the critic ended on. A draft before it is not its answer, nor is the
+input of a tool it reads with, and an ending that is no findings document, a blank one included,
+yields none rather than reaching back to one. The payload's message is read only where the
+transcript holds no answering entry at all. An answer none of them yields leaves the
+record with no use and no digest, which admits nothing. And it holds the QA pass alone. The diff
+critic's and the test critics' passes are not read here.
+
+### The record the policy writes
+
+Where every reading admits, the carrier writes
+[§ 7](#what-a-hook-refuses-and-the-record-it-reads)'s `merge_now` record through § 7's own writer:
+verdict `approved`, at the head the readings were taken at, `answered by` the policy's name —
+`policy merge.mode auto_when_proven`, never a person — and the answer naming the tier, the bundle's
+digest and the critic's agent. The finishing role then merges without asking, and the guard holds
+the record as § 7 states. Where any reading does not admit, nothing is written and the finishing
+role asks, quoting the reasons the carrier printed.
+
+⚠️ What is compared is the head when the readings were taken and when the guard reads it, as § 7
+states for every approval: a push landing between the guard's read and the host's merge is not seen.
+
+### What the policy's carrier holds, and what it never decides
+
+`plugins/mjolnir/scripts/merge_policy.py` is the one carrier. `decide` takes the five readings and
+says whether they admit the change, and writes nothing. `admit` takes them again and writes the
+record where they admit. `critic-ran` is the `SubagentStop` hook, which never stops a subagent:
+whatever it cannot read, it records nothing. `form` prints the format. Whether a tier is a wise one
+is the project's, stated by stating it. Whether the readings in the bundle exercise their criteria
+is the QA critic's. The carrier holds the readings, the fall-back and the record.
 
 ## What the toolkit installs into a project, and what takes it out
 

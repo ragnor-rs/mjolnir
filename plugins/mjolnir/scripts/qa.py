@@ -98,9 +98,11 @@ FORM: reader.Block = {
         "item": "the item, by identifier; a bundle read for another item is refused",
         "criteria": "one entry per criterion the bundle has evidence or a reason for, by the "
                     "ledger's id",
-        "confirmed": "{findings, bundle, head, worktree, config, taken}: the QA critic's pass that "
-                     "counted no finding, written by `confirm`, with a digest of the readings it "
-                     "judged; a reading taken or a criterion uncovered since unseats it",
+        "confirmed": "{findings, bundle, head, worktree, config, taken, agent, claims}: the QA "
+                     "critic's pass that counted no finding, written by `confirm`, with a digest of "
+                     "the readings it judged and, where its findings name the critic's agent, that "
+                     "agent and a digest of what the critic itself wrote; a reading taken or a "
+                     "criterion uncovered since unseats it",
     },
     "criterion": {
         "id": "the ledger's id for it, c1, c2, ...",
@@ -142,7 +144,7 @@ READING_KEYS = {"text", *ledger.BOUND, "environment", "command", "status", "exec
 ENVIRONMENT_KEYS = {"kind", "tree", "platform", "inherited"}
 SKIP_KEYS = {"count", "wanted"}
 ARTIFACT_KEYS = {"path", "digest"}
-CONFIRMED_KEYS = {"findings", "bundle", *ledger.BOUND, "taken"}
+CONFIRMED_KEYS = {"findings", "bundle", *ledger.BOUND, "taken", "agent", "claims"}
 
 
 class Reads(Protocol):
@@ -331,6 +333,16 @@ def validate(value: reader.Value) -> reader.Block:
                             ("config", ledger.DIGEST)):
             _digest(confirmed.get(part), shape, f"the bundle's confirmation `{part}`")
         _text(confirmed.get("taken"), "the bundle's confirmation `taken`")
+        if "agent" in confirmed:
+            import critic  # noqa: PLC0415 -- imported here, as `confirm` imports it
+
+            if not critic.AGENT_ID.fullmatch(_text(confirmed.get("agent"),
+                                                   "the bundle's confirmation `agent`")):
+                raise QAError(f"the bundle's confirmation `agent` is not an agent id the harness "
+                              f"returns (§ 49, {CITATION}).")
+            _digest(confirmed.get("claims"), ledger.DIGEST, "the bundle's confirmation `claims`")
+        elif "claims" in confirmed:
+            raise QAError(f"the bundle's confirmation carries `claims` and no `agent` ({CITATION}).")
     return value
 
 
@@ -591,9 +603,16 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
         if not reader.as_blocks(bundle.get("criteria")):
             raise QAError(f"the bundle holds no reading and no reason, so a pass over it judged "
                           f"nothing ({CITATION}).")
-        bundle["confirmed"] = {"findings": digest, "bundle": judged(bundle),
-                               **ledger.binding(root, config),
-                               "taken": ledger._now()}  # noqa: SLF001
+        pass_record: reader.Block = {"findings": digest, "bundle": judged(bundle),
+                                     **ledger.binding(root, config),
+                                     "taken": ledger._now()}  # noqa: SLF001
+        # The agent the dispatching role says it dispatched, and a digest of what
+        # that critic wrote, carried so a merge policy can hold both against the
+        # harness's own record of the agent ending (§ 49).
+        if isinstance(findings.get("agent"), str):
+            pass_record["agent"] = findings.get("agent")
+            pass_record["claims"] = critic.claims_digest(findings)
+        bundle["confirmed"] = pass_record
         save(path, bundle)
     return reader.as_block(bundle.get("confirmed"))
 
@@ -687,6 +706,8 @@ def read(bundle: reader.Block, item_ledger: reader.Block, now: reader.Block) -> 
             moved.append("readings")
         critic_reading = {"confirmed": not moved, "taken": confirmed.get("taken"),
                           "head": confirmed.get("head")}
+        if "agent" in confirmed:
+            critic_reading["agent"] = confirmed.get("agent")
         if moved:
             critic_reading["moved"] = [*moved]
     return {
@@ -1246,6 +1267,27 @@ def self_test() -> int:
                    reader.as_block(answer["critic"]).get("confirmed") is False
                    and answer["holds"] is False, str(answer["critic"]))
         confirm(path, "7", repo, config, critic.load(findings))
+
+        # § 49 reads the agent and the digest a pass carries.
+        written: reader.Block = {"format": critic.FORMAT, "use": "qa", "head": head,
+                                 "findings": []}
+        critic.save(findings, {**written, "agent": "agent-7"})
+        named_pass = confirm(path, "7", repo, config, critic.load(findings))
+        check_that("a pass whose findings name the critic's agent carries it, and the digest of "
+                   "what the critic wrote", named_pass.get("agent") == "agent-7"
+                   and named_pass.get("claims") == critic.claims_digest(written), str(named_pass))
+        kept_bundle = load(path, "7")
+        kept_pass = reader.as_block(kept_bundle.get("confirmed"))
+        for shape, mutated, wanted in (
+            ("an agent that is no agent id", {**kept_pass, "agent": "../x"}, "agent id"),
+            ("an agent with no digest beside it",
+             {key: value for key, value in kept_pass.items() if key != "claims"}, "claims"),
+            ("a digest with no agent beside it",
+             {key: value for key, value in kept_pass.items() if key != "agent"}, "no `agent`"),
+        ):
+            planted_pass: reader.Block = {**kept_bundle, "confirmed": mutated}
+            ok, detail = refused(lambda: validate(planted_pass), wanted)
+            check_that(f"a pass carrying {shape} is refused", ok, detail)
 
         print("the body's section, rendered from the ledger")
         holding = current(resolved, repo, "7")
