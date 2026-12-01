@@ -196,6 +196,10 @@ COLLECTIONS = {
         "each key is a deploy target's own name (§ 33), chosen by the project, "
         "so the question is asked once per target it judges on rather than once "
         "per name",
+    "verify.browser":
+        "each key is a deploy target's own name (§ 33) that `verify.identity` "
+        "judges on, so the instrument is asked once per target rather than once "
+        "per name",
     "tracker.relations":
         "each key is the project's own word for a relation that blocks nothing "
         "(§ 3), so the question is asked once per relation it links",
@@ -1973,6 +1977,25 @@ ANSWERED_BY: dict[str, Answer] = {
         "Which widths may a handover name? ⛔ Widths and never device-class "
         "names -- a name reads like one and is not one. `[]` is the answer for a "
         "project whose handover says nothing about geometry (§ 41).",
+    ),
+    "verify.browser.*.launch": ask(
+        "For this target, which command drives a browser and writes one "
+        "screenshot? It is handed MJOLNIR_ORIGIN, MJOLNIR_WIDTH and MJOLNIR_OUT "
+        "through its environment, and answers the target's gate itself (§ 41). "
+        "Left unstated, the target has no browser reading.",
+    ),
+    "verify.browser.*.origin": ask(
+        "Which origin are its readings taken on? ⚠️ Where the platform gives the "
+        "frontend several hostnames, the one the target allows (§ 41).",
+    ),
+    "verify.browser.*.allowed": ask(
+        "Which command prints the origins the target itself allows, one per "
+        "line? ⛔ Read off the running target's own configuration: an origin it "
+        "does not allow is refused before any reading is taken (§ 41).",
+    ),
+    "verify.browser.*.gate.credential": ask(
+        "Where the target has a gate, which environment variable holds its "
+        "credential? ⛔ The variable's name and never its value (§ 14, § 41).",
     ),
 }
 

@@ -10956,6 +10956,13 @@ verify:
     ref: "<the ref the comparison calls before>"  # required_when: verify.carrier = list
     harness: "<durable; never a temp directory>"  # required_when: verify.carrier = list
   breakpoints: []                  # required_when: verify.carrier = list
+  browser:                         # default: {}
+    staging:
+      launch: "<the command that drives a browser and writes one screenshot>"
+      origin: "<the origin the readings are taken on>"
+      allowed: "<the command printing the origins the target itself allows>"
+      gate:
+        credential: "<the variable the gate's credential is read from>"
   absent_reason: "…"               # required where the carrier is none
   revisit_when: "…"
 ```
@@ -11085,6 +11092,51 @@ is the statement that no width may be named.
 
 A width no drawing covers is unspecified rather than wrong, and the gap is reported: this key states
 which widths a handover may be *about* and says nothing about what any of them should show.
+
+### `browser`, and how a screenshot reaches a gated target
+
+`browser` maps a target's own `name` to the instrument a screenshot reading on that target is taken
+with. The names are § 33's and must be ones `identity` judges on, since a reading on a target no
+pass may be taken against reads nothing. What makes a reading on a deployed target work is a set of
+facts about the target, not about the change: which hostname is an allowed origin, how the gate in
+front of it is answered, how a browser is started at all. Stated once, those facts are not
+rediscovered by trial on every pass.
+
+| key | what it states |
+|---|---|
+| `launch` | the whole command that drives a browser and writes one screenshot, run in the repository the target's act is in |
+| `origin` | the origin every reading on the target is taken on, `http://` or `https://` and a host |
+| `allowed` | the command printing the origins the target itself allows, one per line, read off the running target's own configuration |
+| `gate.credential` | where the target has a gate, the **name** of the environment variable its credential is read from |
+
+**The command is handed the reading it is to take through its environment**, never through its
+arguments: `MJOLNIR_ORIGIN`, `MJOLNIR_WIDTH`, `MJOLNIR_OUT` (the file to write the screenshot to)
+and, where a gate is stated, `MJOLNIR_GATE_CREDENTIAL`, which carries the variable's name. How the
+gate is answered is the command's own: one measured gate hung a browser library's built-in
+credentials and answered only to a header sent on the frontend origin, which is a fact the project
+writes into its command once. A reading is one width. Its file and what the command printed are kept
+under `baseline.harness`, which is durable by the rule above.
+
+⛔ **The credential is named and never valued.** § 28 states that a credential is not a private
+value to move out of the tracked file, and § 14 holds every credential out of every configured
+value. So `gate.credential` is a variable name. A value carrying a credential's shape anywhere in
+this block is refused, as is a name that `environment.inherits` does not list. A variable the gate
+names and the shell does not hold stops the pass before any reading is taken. That is a
+precondition, not a defect in the subject.
+
+⛔ **An origin the target does not allow is refused before any reading is taken.** The `allowed`
+command runs first, and the stated origin has to be one of the lines it printed. A target answers
+a disallowed origin with a page that looks broken: requests refused across origins, and sign-in
+buttons that do nothing. A reading taken there is about the origin, not the change. A command that
+prints nothing leaves the allowed set unestablished, and that stops the pass too.
+
+⛔ **A target with no instrument stated has no browser reading, and the record says so.** That is
+not a pass: the record carries `browser.instrument: null` and the sentence saying no screenshot was
+taken. Where an instrument is stated, the record holds each reading against it. A reading taken with
+another command or on another origin is refused, as is a width `breakpoints` does not carry. A width
+it does carry with no reading holds the item. Each reading carries the instrument and the origin
+beside it, with its date held to the commit the target serves by the same arithmetic as every other
+reading.
 
 ### What the role records, and what it may not record
 

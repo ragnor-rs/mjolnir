@@ -3793,6 +3793,9 @@ class Config:
             "identity": dict(as_block(self.get("verify.identity"))),
             "baseline": dict(as_block(self.get("verify.baseline"))),
             "breakpoints": list(as_list(self.get("verify.breakpoints"))),
+            # ⚠️ `{}` where no target states an instrument, which the carrier
+            # reports as no browser reading rather than as one that passed.
+            "browser": dict(as_block(self.get("verify.browser"))),
         }
 
     @property
@@ -8639,6 +8642,11 @@ def _validate_verify(data: Block) -> None:
             for key in ("identity", "baseline", "breakpoints")
             if _states(_get(data, "verify"), key)
         ]
+        # ⚠️ `browser` is marked with a default of `{}`, which lands on the key
+        # whether the project wrote it or not, so only an instrument stated is a
+        # judgement configured beside an absent carrier.
+        if _get(data, "verify.browser"):
+            stated.append("browser")
         if stated:
             raise ConfigError(
                 f"verify.{stated[0]}",
@@ -8745,6 +8753,104 @@ def _validate_verify(data: Block) -> None:
                 "handover reading the list would offer it twice.",
             )
         seen[width] = index
+
+    _validate_browser(data, sorted(identity))
+
+
+# The one shape an origin has here: a scheme a browser drives and a host, with no
+# path, since an origin carrying a path is a page and two of those on one host are
+# one origin to the target's allow list.
+ORIGIN = re.compile(r"^https?://[^/\s]+$")
+
+# The keys one target's instrument states (§ 41), and the ones it must.
+BROWSER_KEYS = ("launch", "origin", "allowed", "gate")
+BROWSER_REQUIRED = ("launch", "origin", "allowed")
+
+
+def _validate_browser(data: Block, judged: list[str]) -> None:
+    """§ 41's `browser`: per judged target, how a screenshot reading reaches it.
+
+    ⛔ **The credential is named and never valued.** § 14 holds every credential
+    out of every configured value, so `gate.credential` is a variable name. A
+    credential's shape anywhere in the block is refused through the boundary
+    carrier's own grammar rather than a copy of it here, which would be a second
+    grammar free to disagree with the one that runs.
+    """
+    browser = _absent_as(_get(data, "verify.browser"), {})
+    if not isinstance(browser, dict):
+        raise ConfigError(
+            "verify.browser",
+            "must be a mapping from a judged target's own `name` to the instrument "
+            "a screenshot reading on it is taken with (§ 41). `{}` states none.",
+        )
+    import boundary  # noqa: PLC0415 -- the credential grammar's one home (§ 14)
+
+    inherited = _get(data, "environment.inherits")
+    for target, entry in browser.items():
+        where = f"verify.browser.{target}"
+        if target not in judged:
+            raise ConfigError(
+                where,
+                "names no target `verify.identity` judges on, so no pass would take "
+                "the reading (§ 41). The targets it judges on are: "
+                f"{', '.join(repr(name) for name in judged)}.",
+            )
+        if not isinstance(entry, dict):
+            raise ConfigError(
+                where, "must be a mapping stating `launch`, `origin` and `allowed` (§ 41)."
+            )
+        stray = sorted(key for key in entry if key not in BROWSER_KEYS)
+        if stray:
+            raise ConfigError(
+                f"{where}.{stray[0]}",
+                f"is no key of a target's instrument; § 41 states {', '.join(BROWSER_KEYS)}.",
+            )
+        for key in BROWSER_REQUIRED:
+            value = entry.get(key)
+            if not isinstance(value, str) or not value.strip():
+                raise ConfigError(f"{where}.{key}", "required, and a non-empty string (§ 41).")
+        # ⚠️ The gate's variable is scanned as the reference it is, `$NAME`: read
+        # bare, a name assigned to `credential` is the grammar's own false
+        # positive, while a token's shape written there is still found.
+        scanned: Block = dict(entry)
+        gate_stated = entry.get("gate")
+        if isinstance(gate_stated, dict) and isinstance(gate_stated.get("credential"), str):
+            scanned["gate"] = {**gate_stated, "credential": f"${gate_stated['credential']}"}
+        found = boundary.credentials(_dump_yaml({target: scanned}, allow_unicode=True))
+        if found:
+            raise ConfigError(
+                where,
+                "carries a credential's shape, which § 14 holds out of every configured "
+                "value: the gate's credential is named by `gate.credential` and read from "
+                f"the environment, never written here (§ 41). Found: {'; '.join(found)}.",
+            )
+        origin = str(entry["origin"]).strip()
+        if not ORIGIN.match(origin):
+            raise ConfigError(
+                f"{where}.origin",
+                f"is {origin!r}; an origin is `http://` or `https://` and a host, with no "
+                "path (§ 41).",
+            )
+        gate = entry.get("gate")
+        if gate is None:
+            continue
+        if not isinstance(gate, dict) or set(gate) != {"credential"}:
+            raise ConfigError(
+                f"{where}.gate",
+                "must be a mapping stating `credential` alone: the name of the variable "
+                "the gate's credential is read from (§ 41).",
+            )
+        # ⚠️ One rule answers both a value and an unlisted name: `inherits` is
+        # required and holds variable names only, so a string it lists is a name.
+        name = gate["credential"]
+        if not isinstance(name, str) or name not in as_list(inherited):
+            raise ConfigError(
+                f"{where}.gate.credential",
+                f"is {name!r}, which is no variable `environment.inherits` lists. The "
+                "credential is named and never valued, and it reaches the run through the "
+                "environment, so this key carries a variable the project states it hands a "
+                "role (§ 14, § 41).",
+            )
 
 
 def _one_root(root: str) -> str:
@@ -22004,6 +22110,108 @@ def self_test() -> int:
     ):
         refusal = _refused(judging_data)
         check(label, refusal == outcome, f"reported {refusal!r}")
+
+    # § 41's `browser`: how a screenshot reading reaches a judged target. ⛔ The
+    # credential plants are assembled from pieces at run time, for the boundary
+    # carrier's reason: a literal of the shape in this file is the leak itself.
+    judged_name = as_text(_a_deploy_target()["name"])
+    token_shape = "gh" + "p_" + "Q7" * 18
+    assigned_shape = "pass" + "word=" + "k3Rf9wQz" + "Lm2xVb7T"
+
+    def with_browser(entry: Value, **data_overrides: Value) -> Block:
+        planted = _judging_one_target(browser={judged_name: entry})
+        planted.update(data_overrides)
+        return planted
+
+    def an_instrument(**overrides: Value | _Absent) -> Block:
+        entry: dict[str, Value | _Absent] = {
+            "launch": "a-browser-command",
+            "origin": "https://a-frontend.invalid",
+            "allowed": "an-allowed-origins-command",
+        }
+        entry.update(overrides)
+        return _stated(entry)
+
+    browser_beside_none: Block = {**_a_valid_example(), "verify": {
+        "carrier": "none", "absent_reason": "a reason",
+        "browser": {judged_name: an_instrument()}}}
+    browser_plants: list[tuple[str, Block, str]] = [
+        (
+            "an instrument for a target `identity` does not judge on is refused",
+            _judging_one_target(browser={"not-a-target": an_instrument()}),
+            "verify.browser.not-a-target",
+        ),
+        (
+            "an instrument stating no launch command is refused",
+            with_browser(an_instrument(launch=_ABSENT)),
+            f"verify.browser.{judged_name}.launch",
+        ),
+        (
+            "an instrument stating no allowed-origins command is refused",
+            with_browser(an_instrument(allowed=_ABSENT)),
+            f"verify.browser.{judged_name}.allowed",
+        ),
+        (
+            "an origin carrying a path is refused, an origin being a scheme and a host",
+            with_browser(an_instrument(origin="https://a-frontend.invalid/a-page")),
+            f"verify.browser.{judged_name}.origin",
+        ),
+        (
+            "a key no instrument has is refused, naming it",
+            with_browser(an_instrument(headers="a-header")),
+            f"verify.browser.{judged_name}.headers",
+        ),
+        (
+            "a literal token planted in the launch command is refused",
+            with_browser(an_instrument(launch=f"a-browser-command --header {token_shape}")),
+            f"verify.browser.{judged_name}",
+        ),
+        (
+            "a literal value assigned to a credential's name is refused",
+            with_browser(an_instrument(launch=f"a-browser-command {assigned_shape}")),
+            f"verify.browser.{judged_name}",
+        ),
+        (
+            "a gate whose credential is a value rather than a variable name is refused",
+            with_browser(an_instrument(gate={"credential": "user:" + "k3Rf9wQz"})),
+            f"verify.browser.{judged_name}.gate.credential",
+        ),
+        (
+            "a token's shape written where the variable's name goes is refused",
+            with_browser(an_instrument(gate={"credential": token_shape})),
+            f"verify.browser.{judged_name}",
+        ),
+        (
+            "an instrument stated beside an absent carrier is refused, naming it",
+            browser_beside_none,
+            "verify.browser",
+        ),
+        (
+            "a gate stating anything beside the credential's name is refused",
+            with_browser(an_instrument(gate={"credential": "A_GATE_CREDENTIAL",
+                                             "user": "a-user"})),
+            f"verify.browser.{judged_name}.gate",
+        ),
+        (
+            "a gate naming a variable `environment.inherits` does not list is refused",
+            with_browser(an_instrument(gate={"credential": "A_GATE_CREDENTIAL"}),
+                         environment={"inherits": ["ANOTHER_VARIABLE"]}),
+            f"verify.browser.{judged_name}.gate.credential",
+        ),
+    ]
+    for browser_label, browser_data, browser_outcome in browser_plants:
+        refusal = _refused(browser_data)
+        check(browser_label, refusal == browser_outcome, f"reported {refusal!r}")
+    browser_loads: list[tuple[str, Block]] = [
+        ("an instrument with no gate loads", with_browser(an_instrument())),
+        ("an instrument naming its gate's credential variable loads",
+         with_browser(an_instrument(gate={"credential": "A_GATE_CREDENTIAL"}),
+                      environment={"inherits": ["A_GATE_CREDENTIAL"]})),
+        ("a project stating no instrument at all loads", _judging_one_target()),
+    ]
+    for browser_label, browser_data in browser_loads:
+        refusal = _refused(browser_data)
+        check(browser_label, refusal is None, f"refused on {refusal!r}")
 
     # ⛔ The complement, which is the arm that makes the absence a statement
     # rather than silence: a key stated beside `carrier: none` is a judgement
