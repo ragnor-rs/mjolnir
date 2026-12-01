@@ -4515,6 +4515,46 @@ f-string, so an inline script meets the fourth row whatever its heredoc delimite
 where it is long enough to want lines of its own, it is written through the file tools and run as
 `python3 <path>`.
 
+### What entering a tree does to the agents a session dispatched
+
+**The pinning reaches every agent the session dispatched, and it reaches them at the moment of the
+entry, wherever they were started.** Measured 2026-12-01 on one adopter's pre-release pass: four
+read-only agents dispatched from the shared checkout were still running when the session entered an
+item's tree, and from that call on every shell call they made from the checkout was refused as
+resolving outside it. One of them could not finish its cleanup, and a staging test document stood
+until the parent deleted it by hand; another worked again only once it moved its own working
+directory into the tree. The same failure stalled an earlier entry on the same project. An agent
+holding no shell tool loses nothing, since the file tools are held by none of the table above.
+
+⛔ **So no session enters a tree silently over an agent it dispatched that is still running with a
+shell.** Before the entry, the entering role reads whether any is running, and where one is it
+either waits for the agent's completion notification or stops it and names in the reply what the
+agent leaves unfinished. Entering over it is not a third answer. The reading is a carrier's and not
+the role's memory: `scripts/entering.py`, matched before the tool that enters a tree, reads the
+session's own transcript and refuses the entry while it names one.
+
+| what the transcript holds | what the carrier reads |
+|---|---|
+| an agent dispatched with a result marking it launched in the background | running |
+| a task notification naming that launch or that agent, with any status | stopped. `completed`, `failed` and `killed` were each read out of a session store, and a stopped agent holds no shell whichever it was |
+| a message sent to a stopped agent after its notification | running again: the harness resumes the agent that receives one |
+| an agent whose type resolves to a definition whose `tools:` names no shell tool | nothing to lose, and not counted |
+| an agent whose type resolves to no definition, or to one naming no `tools:` at all | counted: unknown is not shell-less, and a definition naming none inherits the shell |
+| a transcript that cannot be read | the entry refused, on the terms of a removal whose machine cannot be asked: unreadable is not idle |
+
+⛔ **A role dispatching an agent while it stands in a tree hands it that tree as its working
+directory, and the brief says so.** An agent works from the directory the brief names, by absolute
+path, and a brief naming none leaves it to resolve one for itself. Where the carrier composing the
+brief is this plugin's, the brief carries the tree as a field and the carrier refuses a brief whose
+tree is not the one the role stands in. That is [§ 47](#what-a-brief-carries)'s plan for the
+research workers, the one shell-holding agent this plugin dispatches.
+
+⛔ **A role dispatching from the shared checkout before any tree exists is dispatching agents an
+entry will cut.** Where its own route enters a tree next, it waits for them before the entry, which
+the carrier holds, and the brief it hands each one says that a shell call refused as resolving
+outside a tree is this cause and not a finding about the work: the agent reports it as that and
+stops, rather than reporting the work as broken or retrying in another shape.
+
 ### The claim on a work item
 
 **The claim is the branch, and *publishing the ref* is what makes it a claim rather than a local
@@ -11690,10 +11730,13 @@ output format `research.py form` prints. ⛔ **A brief that states no objective,
 output format is refused**: vague briefs are how workers misread their task and duplicate each
 other.
 
-The plan names two absolute paths every brief passes on: the plugin's scripts directory, because a
-worker's shell does not set `CLAUDE_PLUGIN_ROOT`, and the skills root, so a script reads this
-project's configuration whatever directory the worker's shell starts in. A worker can invoke the
-plugin's skills, and a skill's text reaches it with every script path already absolute.
+The plan names three absolute paths every brief passes on: the plugin's scripts directory, because
+a worker's shell does not set `CLAUDE_PLUGIN_ROOT`; the skills root, so a script reads this
+project's configuration whatever directory the worker's shell starts in; and the tree the
+dispatching role stands in, which is the worker's working directory by
+[§ 10](#what-entering-a-tree-does-to-the-agents-a-session-dispatched). ⛔ A plan whose tree is not
+the root it is kept against is refused. A worker can invoke the plugin's skills, and a skill's text
+reaches it with every script path already absolute.
 
 What a worker returns is text read from outside the procedure, as the item and the files it read
 were, so the lead puts it through
