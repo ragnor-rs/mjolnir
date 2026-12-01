@@ -25,9 +25,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # The interpreter is the repository's one Python version, read from .python-version and
-      # stated nowhere else. mypy runs on it and checks against it, and the script gives no
-      # verdict under any other interpreter.
+      # The interpreter is the repository's one Python version, read from .python-version. mypy
+      # runs on it and checks against it, and the script gives no verdict under any other
+      # interpreter.
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version

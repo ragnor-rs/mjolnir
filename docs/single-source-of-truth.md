@@ -4050,11 +4050,14 @@ tree around it:
 - **One Python version, stated once.** `.python-version` holds the repository's one version as a
   single `MAJOR.MINOR` line, and it is the version every hook and script requires. mypy runs on it
   and checks against it, and a run under any other interpreter, or with no such file tracked,
-  stops with no verdict. Every workflow that runs Python installs it through
+  stops with no verdict. Every job of every workflow that runs Python installs it through
   `actions/setup-python` with `python-version-file: .python-version` before its first Python
-  command. A workflow stating a `python-version` of its own, running Python with no such step or
-  before it, or calling an interpreter by a versioned name such as `python3.12` reddens, and so
-  does a `--python-version` in the script's flag set.
+  command, Python being counted by name, by a `shell: python` key and by a command whose first
+  word is a `.py` script. A workflow stating a `python-version` of its own, a job running Python
+  with no such step or before it, and an interpreter called by a versioned name such as
+  `python3.12` or by a path each redden, and so does a `--python-version` in the script's flag
+  set. The install requirement in `README.md` is the one copy outside the file, and it reddens
+  unless every `Python 3.N` it names is that version.
 
 The flag set is carried by the script and nowhere else. mypy runs with its configuration file
 switched off and is handed every tracked module, so none of the carriers above could exempt a
@@ -4071,10 +4074,13 @@ It plants both sides in one checker run: a type error, an implicit `Any`, an exp
 carrier has a red plant, the baseline both with an entry and empty and `tool.mypy` in each TOML
 form; a `setup.cfg` and a `pyproject.toml` carrying no mypy section, and a `pyproject.toml` naming
 `mypy` as a dependency, are green plants beside them, and so is the script's own flag set. Each way
-a workflow's Python can differ from the version file has a red plant, a run block included, beside
-green plants for a workflow reading the file before its Python, one running no Python, and a
-comment naming a version; the version file reddens with a patch level, with two lines, untracked
-and against another interpreter. The tree is held only after every plant answers as planted.
+a workflow's Python can differ from the version file has a red plant, a run block and a second job
+included, beside green plants for a workflow reading the file before its Python, one running no
+Python, a comment naming a version, a step key after a run block, and two jobs each with their own
+setup step. The install requirement has a green plant naming the version and red ones naming
+another, two, or none. The version file gives no verdict with a patch level, with two lines,
+untracked, and against another interpreter, each planted through the same reading a run takes.
+The tree is held only after every plant answers as planted.
 
 ### What this check deliberately does not hold
 

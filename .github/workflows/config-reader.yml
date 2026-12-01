@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
 
       # The interpreter is the repository's one Python version, read from .python-version and
-      # stated nowhere else; tools/check_typing.py reddens a workflow that names its own.
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version

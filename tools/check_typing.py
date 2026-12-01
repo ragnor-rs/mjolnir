@@ -24,12 +24,15 @@ stops following its imports.
 A run under any other installed version stops rather than reporting a verdict, because a
 checker that moved under the gate reddens a tree nobody changed.
 
-⛔ **The repository has one Python version, stated in `.python-version` and nowhere else.** mypy
-checks against it, and a run under any other interpreter stops rather than reporting a verdict.
-Every workflow that runs Python is held to installing that version through
-`actions/setup-python` with `python-version-file: .python-version` before its first Python
-command, and a workflow that states a `python-version` of its own, runs Python with no such step,
-runs it before the step, or calls an interpreter by a versioned name reddens.
+⛔ **The repository has one Python version, stated in `.python-version`.** mypy checks against it,
+and a run under any other interpreter stops rather than reporting a verdict. Every job of every
+workflow that runs Python is held to installing that version through `actions/setup-python` with
+`python-version-file: .python-version` before its first Python command. A workflow reddens where
+it states a `python-version` of its own, where a job runs Python with no such step or before it,
+or where it calls an interpreter by a versioned name or by a path. Python is counted by name, by a
+`shell: python` key, and by a command whose first word is a `.py` script. The one copy outside the
+file, the install requirement in `README.md`, reddens unless every `Python 3.N` it names is that
+version.
 
 Usage:
     check_typing.py              hold every tracked module
@@ -108,8 +111,17 @@ SETUP_PYTHON = re.compile(r"^\s*(?:-\s+)?uses:\s*actions/setup-python@")
 FROM_VERSION_FILE = re.compile(r"^\s*python-version-file:\s*([\"']?)\.python-version\1\s*$")
 VERSION_KEY = re.compile(r"^\s*(?:-\s+)?python-version:")
 RUN_KEY = re.compile(r"^\s*(?:-\s+)?run:(?P<value>.*)$")
+SHELL_PYTHON = re.compile(r"^\s*(?:-\s+)?shell:\s*python\b")
+# A job's own key, two columns under `jobs:`.
+JOB_KEY = re.compile(r"^  (?P<name>[A-Za-z0-9_-]+):\s*$")
 PYTHON_CALL = re.compile(r"\bpython(?:3(?:\.\d+)?)?\b")
 VERSIONED_CALL = re.compile(r"\bpython3\.\d+\b")
+PATH_CALL = re.compile(r"(?<![\w.-])\S*/python(?:3(?:\.\d+)?)?\b")
+
+# The one document that states the version to an adopter, and how it names it: each
+# `Python 3.N` it carries must be the version file's.
+REQUIREMENT_DOC = "README.md"
+REQUIREMENT = re.compile(r"\bPython (3\.\d+)\b")
 
 
 class CannotRun(Exception):
@@ -262,73 +274,120 @@ def running_python() -> str:
     return f"{sys.version_info.major}.{sys.version_info.minor}"
 
 
-def held_interpreter(root: str, files: list[str]) -> str:
-    """The stated version, once the interpreter running this script is shown to be it."""
+def held_interpreter(root: str, files: list[str], running: str) -> str:
+    """The stated version, once the interpreter `running` is shown to be it."""
     version = pinned_python(root, files)
-    if running_python() != version:
-        raise CannotRun(
-            f"this interpreter is Python {running_python()} and {VERSION_FILE} states {version}"
-        )
+    if running != version:
+        raise CannotRun(f"this interpreter is Python {running} and {VERSION_FILE} states {version}")
     return version
 
 
-def workflow_problems(path: str, text: str) -> list[str]:
-    """Every way one workflow's Python could differ from the version file's."""
-    problems: list[str] = []
-    setups: list[int] = []
-    from_file = 0
+@dataclass
+class _Job:
+    """What one job of a workflow was read to hold: each job starts on a fresh runner."""
+
+    name: str
+    setups: list[int] = field(default_factory=list)
     first_call: int | None = None
-    block_indent: int | None = None
+
+
+def _python_call(command: str) -> bool:
+    """Whether a step's command starts Python: by name, by path, or as a script run directly."""
+    words = command.split()
+    return bool(PYTHON_CALL.search(command)) or bool(words and words[0].endswith(".py"))
+
+
+def workflow_problems(path: str, text: str) -> list[str]:
+    """Every way one workflow's Python could differ from the version file's, job by job."""
+    problems: list[str] = []
+    jobs: list[_Job] = []
+    from_file = 0
+    setups_total = 0
+    block_column: int | None = None
+    in_jobs = False
     for number, line in enumerate(text.splitlines(), 1):
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
         indent = len(line) - len(line.lstrip())
-        if block_indent is not None and indent <= block_indent:
-            block_indent = None
+        if indent == 0:
+            in_jobs = stripped == "jobs:"
+            block_column = None
+            continue
+        job = JOB_KEY.match(line)
+        if in_jobs and job:
+            jobs.append(_Job(job.group("name")))
+            block_column = None
+            continue
+        if block_column is not None and indent <= block_column:
+            block_column = None
         command: str | None = None
         run = RUN_KEY.match(line)
         if run:
             raw: str = run.group("value")
             value = raw.strip()
             if value.startswith(("|", ">")):
-                block_indent = indent
+                block_column = line.index("run:")
             else:
                 command = value
-        elif block_indent is not None:
+        elif block_column is not None:
             command = stripped
+        if not jobs:
+            jobs.append(_Job(""))
+        current = jobs[-1]
         if SETUP_PYTHON.match(line):
-            setups.append(number)
+            current.setups.append(number)
+            setups_total += 1
         if FROM_VERSION_FILE.match(line):
             from_file += 1
         if VERSION_KEY.match(line):
             problems.append(
                 f"{path}: line {number} states `python-version`; the version is {VERSION_FILE}'s"
             )
-        if command is not None and PYTHON_CALL.search(command):
-            if first_call is None:
-                first_call = number
-            if VERSIONED_CALL.search(command):
-                problems.append(
-                    f"{path}: line {number} calls a versioned interpreter; the version is "
-                    f"{VERSION_FILE}'s"
-                )
-    if first_call is not None and not setups:
-        problems.append(
-            f"{path}: runs Python (line {first_call}) with no actions/setup-python step, so the "
-            "runner image decides the version"
+        called = SHELL_PYTHON.match(line) is not None or (
+            command is not None and _python_call(command)
         )
-    elif first_call is not None and setups[0] > first_call:
+        if called and current.first_call is None:
+            current.first_call = number
+        if command is not None and VERSIONED_CALL.search(command):
+            problems.append(
+                f"{path}: line {number} calls a versioned interpreter; the version is "
+                f"{VERSION_FILE}'s"
+            )
+        if command is not None and PATH_CALL.search(command):
+            problems.append(
+                f"{path}: line {number} calls an interpreter by its path, past the version "
+                "setup-python installs"
+            )
+    for current in jobs:
+        where = f"job `{current.name}`" if current.name else "it"
+        if current.first_call is not None and not current.setups:
+            problems.append(
+                f"{path}: {where} runs Python (line {current.first_call}) with no "
+                "actions/setup-python step, so the runner image decides the version"
+            )
+        elif current.first_call is not None and current.setups[0] > current.first_call:
+            problems.append(
+                f"{path}: {where} runs Python (line {current.first_call}) before its "
+                f"actions/setup-python step (line {current.setups[0]})"
+            )
+    if setups_total != from_file:
         problems.append(
-            f"{path}: runs Python (line {first_call}) before its actions/setup-python step "
-            f"(line {setups[0]})"
-        )
-    if len(setups) != from_file:
-        problems.append(
-            f"{path}: {len(setups)} actions/setup-python step(s) and {from_file} reading "
+            f"{path}: {setups_total} actions/setup-python step(s) and {from_file} reading "
             f"`python-version-file: {VERSION_FILE}`; each step must read it"
         )
     return problems
+
+
+def requirement_problems(path: str, text: str, version: str) -> list[str]:
+    """Whether the install requirement names the version file's version, and only that one."""
+    named = sorted({str(match.group(1)) for match in REQUIREMENT.finditer(text)})
+    if named == [version]:
+        return []
+    return [
+        f"{path}: names Python {', '.join(named) or 'no version'} as the requirement; "
+        f"{VERSION_FILE} states {version}"
+    ]
 
 
 def workflows_problems(root: str, files: list[str]) -> list[str]:
@@ -341,6 +400,14 @@ def workflows_problems(root: str, files: list[str]) -> list[str]:
             except (OSError, UnicodeDecodeError) as error:
                 problems.append(f"{path}: could not be read for its Python version ({error})")
     return problems
+
+
+def requirement_doc_problems(root: str, version: str) -> list[str]:
+    try:
+        with open(os.path.join(root, REQUIREMENT_DOC), encoding="utf-8") as handle:
+            return requirement_problems(REQUIREMENT_DOC, handle.read(), version)
+    except (OSError, UnicodeDecodeError) as error:
+        return [f"{REQUIREMENT_DOC}: could not be read for its Python version ({error})"]
 
 
 def pinned_version(root: str) -> str:
@@ -417,11 +484,16 @@ def hold(root: str) -> int:
         if have != pin:
             raise CannotRun(f"mypy {have} is installed and {WORKFLOW} pins {pin}")
         files = tracked_files(root)
-        version = held_interpreter(root, files)
+        version = held_interpreter(root, files, running_python())
         modules = [path for path in files if path.endswith(".py")]
         if not modules:
             raise CannotRun("no tracked Python module: a check that holds nothing is no verdict")
-        skips = flag_problems(FLAGS) + skip_carriers(root, files) + workflows_problems(root, files)
+        skips = (
+            flag_problems(FLAGS)
+            + skip_carriers(root, files)
+            + workflows_problems(root, files)
+            + requirement_doc_problems(root, version)
+        )
         found = measure(root, modules, version)
     except CannotRun as error:
         print(f"Strict typing: no verdict. {error}", file=sys.stderr)
@@ -543,6 +615,31 @@ WORKFLOW_CASES: tuple[tuple[str, str, bool], ...] = (
      "          python-version-file: other-version\n" + _RUN, True),
     ("a versioned interpreter call reddens",
      _CHECKOUT + _SETUP + "      - run: python3.12 tools/check_typing.py\n", True),
+    ("an interpreter called by its path reddens",
+     _CHECKOUT + _SETUP + "      - run: /usr/bin/python3 x.py\n", True),
+    ("a step keyed `shell: python` with no setup step reddens",
+     _CHECKOUT + "      - shell: python\n        run: print(1)\n", True),
+    ("a script run directly with no setup step reddens",
+     _CHECKOUT + "      - run: ./tools/check_typing.py --self-test\n", True),
+    ("a step key after a run block is not read as its command",
+     _CHECKOUT + "      - run: |\n          echo hi\n        working-directory: python3.12\n", False),
+    ("a second job running Python with no setup step of its own reddens",
+     "jobs:\n  a:\n    runs-on: x\n" + _CHECKOUT + _SETUP + _RUN
+     + "  b:\n    runs-on: x\n" + _CHECKOUT + _RUN, True),
+    ("two jobs each with their own setup step are green",
+     "jobs:\n  a:\n    runs-on: x\n" + _CHECKOUT + _SETUP + _RUN
+     + "  b:\n    runs-on: x\n" + _CHECKOUT + _SETUP + _RUN, False),
+)
+
+# (what is asserted, the requirement document's text, red?), against a version file of 3.14.
+REQUIREMENT_CASES: tuple[tuple[str, str, bool], ...] = (
+    ("an install requirement naming the version file's version is green",
+     "You need Python 3.14 as `python3`.\n", False),
+    ("an install requirement naming another version reddens",
+     "You need Python 3.13 as `python3`.\n", True),
+    ("an install requirement naming two versions reddens",
+     "You need Python 3.14, or Python 3.9 on macOS.\n", True),
+    ("an install requirement naming no version reddens", "You need `python3`.\n", True),
 )
 
 # (what is asserted, the version file's text or None for untracked, the interpreter, red?)
@@ -564,10 +661,10 @@ def planted_version(text: str | None, running: str) -> list[str]:
                 handle.write(text)
             files.append(VERSION_FILE)
         try:
-            version = pinned_python(planted, files)
+            held_interpreter(planted, files, running)
         except CannotRun as error:
             return [str(error)]
-        return [] if version == running else [f"Python {running} against {version}"]
+        return []
 
 
 def planted_skips(name: str, text: str) -> list[str]:
@@ -586,7 +683,7 @@ def self_test(root: str) -> int:
         have = installed_version()
         if have != pin:
             raise CannotRun(f"mypy {have} is installed and {WORKFLOW} pins {pin}")
-        version = held_interpreter(root, tracked_files(root))
+        version = held_interpreter(root, tracked_files(root), running_python())
         with tempfile.TemporaryDirectory() as planted:
             for name, source in PLANTS.items():
                 with open(os.path.join(planted, name), "w", encoding="utf-8") as handle:
@@ -611,6 +708,8 @@ def self_test(root: str) -> int:
         outcomes.append((what, workflow_problems(f"{WORKFLOW_DIR}planted.yml", text), red))
     for what, version_text, running, red in VERSION_CASES:
         outcomes.append((what, planted_version(version_text, running), red))
+    for what, text, red in REQUIREMENT_CASES:
+        outcomes.append((what, requirement_problems(REQUIREMENT_DOC, text, "3.14"), red))
     failed = 0
     for what, problems, red in outcomes:
         ok = bool(problems) == red
