@@ -16,7 +16,8 @@ the measurement behind it. Neither is restated here. ⛔ The two comparisons are
 
 ⛔ Every value is **read from the configuration**: the suite root, the glob a
 case matches, the register and the heading its table sits under, the heading the
-written-down gaps sit under, and the trees a change is judged over. Nothing of
+written-down gaps sit under, the trees a change is judged over, and the column
+naming the trees a row covers where one is stated. Nothing of
 any project is written in this file, and a project that carries no
 `e2e_register` has no subject here -- which is reported as *no subject* rather
 than as a verdict, because a check that holds nothing reports green.
@@ -479,31 +480,95 @@ def scenarios_in(text: str) -> Optional[set[str]]:
     ⛔ Read from the source and never from the runner's own collection: a
     collection imports the suite, and an end-to-end suite's imports are where
     the stack, the credential and the spend live. The rule read is pytest's
-    default -- a `test`-prefixed function at module level, and a `test`-prefixed
-    method of a `Test`-prefixed class that defines no `__init__`, nested classes
-    joined by `::`. None where the text is not Python a parser reads: a node-id
-    row naming such a case has nothing it can be held against.
+    default -- a `test`-prefixed function the module binds, and a `test`-prefixed
+    method a `Test`-prefixed class defines or inherits, where neither it nor a
+    base defines `__init__`, nested classes joined by `::`. A definition under a
+    module-level `if`, `try` or `with` is read, both branches, and a
+    `test`-prefixed name a `from … import` binds is a scenario.
+
+    None where the text is not Python a parser reads, and where a scenario the
+    module states is out of this file's sight: a base class or a `Test` class
+    imported from elsewhere. A node-id row naming such a case has nothing it can
+    be held against whole, so it is reported unreadable rather than held against
+    a list that is short.
     """
     import ast
     try:
         module = ast.parse(text)
     except (SyntaxError, ValueError):
         return None
-    found: set[str] = set()
 
-    def within(body: list[ast.stmt], prefix: str) -> None:
+    class OutOfSight(Exception):
+        """A scenario this source states and this file cannot read."""
+
+    def statements(body: list[ast.stmt]) -> list[ast.stmt]:
+        """Every statement a body binds names with, through `if`, `try` and `with` blocks."""
+        out: list[ast.stmt] = []
         for node in body:
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
-                found.add(prefix + node.name)
-            elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
-                if any(
-                    isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == "__init__"
-                    for item in node.body
-                ):
-                    continue
-                within(node.body, f"{prefix}{node.name}{NODE_SEPARATOR}")
+            if isinstance(node, ast.If):
+                out += statements(node.body) + statements(node.orelse)
+            # ⚠️ `TryStar` exists from 3.11, and a rendered copy runs on whatever
+            # interpreter an adopter's runner carries.
+            elif isinstance(node, ast.Try) or (
+                sys.version_info >= (3, 11) and isinstance(node, ast.TryStar)
+            ):
+                out += statements(node.body) + statements(node.orelse) + statements(node.finalbody)
+                for handler in node.handlers:
+                    out += statements(handler.body)
+            elif isinstance(node, (ast.With, ast.AsyncWith)):
+                out += statements(node.body)
+            else:
+                out.append(node)
+        return out
 
-    within(module.body, "")
+    top = statements(module.body)
+    classes = {node.name: node for node in top if isinstance(node, ast.ClassDef)}
+
+    def defines_init(cls: ast.ClassDef) -> bool:
+        return any(
+            isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == "__init__"
+            for item in statements(cls.body)
+        )
+
+    def read_class(cls: ast.ClassDef, seen: frozenset[str]) -> tuple[set[str], bool]:
+        """The scenarios a class carries, own and inherited, and whether it has an `__init__`."""
+        found: set[str] = set()
+        has_init = defines_init(cls)
+        for base in cls.bases:
+            if isinstance(base, ast.Name) and base.id == "object":
+                continue
+            if not (isinstance(base, ast.Name) and base.id in classes and base.id not in seen):
+                raise OutOfSight
+            inherited, base_init = read_class(classes[base.id], seen | {base.id})
+            found |= inherited
+            has_init = has_init or base_init
+        for node in statements(cls.body):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+                found.add(node.name)
+            elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+                nested, nested_init = read_class(node, seen | {node.name})
+                if not nested_init:
+                    found |= {f"{node.name}{NODE_SEPARATOR}{name}" for name in nested}
+        return found, has_init
+
+    found: set[str] = set()
+    try:
+        for node in top:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+                found.add(node.name)
+            elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+                scenarios, has_init = read_class(node, frozenset({node.name}))
+                if not has_init:
+                    found |= {f"{node.name}{NODE_SEPARATOR}{name}" for name in scenarios}
+            elif isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    bound = alias.asname or alias.name
+                    if bound.startswith("Test"):
+                        raise OutOfSight
+                    if bound.startswith("test"):
+                        found.add(bound)
+    except OutOfSight:
+        return None
     return found
 
 
@@ -618,12 +683,16 @@ def check_the_register_and_the_suite_agree(subject: Subject) -> list[str]:
                         f"{subject.register}: a row names the scenario `{named}`, and the "
                         f"scenarios of `{case}` cannot be read from its source: {shown}. A "
                         "node-id row is held against the scenarios the source states (§ 15), "
-                        "so a case no parser reads can only be listed whole."
+                        "so a case no parser reads, or one whose base class or `Test` class is "
+                        "imported from elsewhere, can only be listed whole."
                     )
                 elif scenario not in stated:
+                    # The case is still named by scenario, so what else it
+                    # states is held per scenario below, not as an unnamed case.
+                    by_scenario.setdefault(case, set())
                     problems.append(
                         f"{subject.register}: a row names the scenario `{named}`, which "
-                        f"`{case}` no longer states: {shown}. A row naming a scenario that is "
+                        f"`{case}` does not state: {shown}. A row naming a scenario that is "
                         "not there records coverage that is gone."
                     )
                 else:
@@ -744,8 +813,9 @@ def reported(subject: Subject) -> list[str]:
         out.append(
             "a name holding `::` is one scenario, held against the scenarios the case's "
             "source states by pytest's default collection rule, read without running it: "
-            "a scenario a project's own collection settings add is not seen, and a "
-            "parametrised id is held as the function it instantiates."
+            "a scenario a project's own collection settings add is not seen, a "
+            "parametrised id is held as the function it instantiates, and a case whose "
+            "base class or `Test` class is imported from elsewhere is unreadable."
         )
     return out
 
@@ -1331,10 +1401,56 @@ def self_test() -> int:
         f"read {sorted(scenarios_in(_FLOWS) or [])}",
     )
     check("a source no parser reads states no scenarios", scenarios_in("not python {") is None)
+    inherited = scenarios_in(
+        "class Base:\n    def test_a(self):\n        pass\n\n"
+        "class TestB(Base):\n    def test_b(self):\n        pass\n\n"
+        "class WithInit:\n    def __init__(self):\n        pass\n\n"
+        "class TestC(WithInit):\n    def test_c(self):\n        pass\n"
+    )
+    check(
+        "a method a Test class inherits from a class the module defines is a scenario, and a "
+        "class inheriting an `__init__` is not collected",
+        inherited == {"TestB::test_a", "TestB::test_b"},
+        f"read {sorted(inherited or [])}",
+    )
+    guarded = scenarios_in(
+        "import sys\nfrom helpers import test_shared, helper\n"
+        "if sys.platform:\n    def test_x():\n        pass\nelse:\n    def test_y():\n        pass\n"
+        "try:\n    def test_z():\n        pass\nexcept ImportError:\n    pass\n"
+    )
+    check(
+        "a definition under a module-level `if` or `try`, and an imported test, are scenarios",
+        guarded == {"test_shared", "test_x", "test_y", "test_z"},
+        f"read {sorted(guarded or [])}",
+    )
+    check(
+        "a base class or a Test class imported from elsewhere leaves the scenarios out of sight",
+        scenarios_in("from base import Base\nclass TestB(Base):\n    pass\n") is None
+        and scenarios_in("from other import TestShared\n") is None,
+    )
     check(
         "a node id splits into its case and its scenario, the parameters dropped",
         node_id("a/b.py::TestX::test_y[1-2]") == ("a/b.py", "TestX::test_y")
         and node_id("a/b.py") == ("a/b.py", None),
+    )
+
+    # A case whose every node-id row names a scenario that is gone is still named
+    # by scenario: no message calls it unnamed, and what it does state is held one
+    # scenario at a time.
+    all_gone = _scenario_rows(subject.copy())
+    all_gone.texts["a-suite/flows.case"] = "def test_other():\n    pass\n"
+    gone_problems = check_the_register_and_the_suite_agree(all_gone)
+    check(
+        "a case named only by scenarios that are gone is never reported as unnamed",
+        not any(p.startswith("a-suite/flows.case: is a case") for p in gone_problems)
+        and any(p.startswith("a-suite/flows.case::test_other:") for p in gone_problems),
+        f"{gone_problems}",
+    )
+
+    # The report says how a scenario is read wherever a node-id row is there.
+    check(
+        "a register carrying node-id rows reports how a scenario is read",
+        any("`::`" in line for line in reported(_scenario_rows(subject.copy()))),
     )
 
     # A register of file rows reads no case's source and reports nothing new.

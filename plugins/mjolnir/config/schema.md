@@ -5690,7 +5690,7 @@ e2e_register:
   heading: "<the heading that table sits under>"       # required_when: e2e_register.carrier = file
   exemptions: "<the heading the written-down gaps sit under>"   # required_when: e2e_register.carrier = file
   judged: ["<a tree a change is judged over>"]         # required_when: e2e_register.carrier = file
-  covers: "<the header of the column naming the trees a row covers>"   # optional: absent, no change is read as reaching any scenario
+  covers: "<the header of the column naming the trees a row covers>"   # optional: absent, what a change reaches is unavailable, never empty
   absent_reason: "…"      # required where the carrier is none
 ```
 
@@ -5737,7 +5737,7 @@ and reports it as a file that is missing.
 `path::name`, or `path::Class::name` — and names the one scenario; any other name is the whole case.
 The grain is the row's, because one case file can hold a dozen scenarios, each minutes long and each
 spending, and a row naming the file claims all of them: deleting eleven leaves it green. A node-id
-row is held both ways, like a file row. A scenario it names that the case no longer states reddens,
+row is held both ways, like a file row. A scenario it names that the case does not state reddens,
 naming the row. A case that some row lists by scenario and no row lists whole is held per scenario,
 so each scenario it states with no row is reported. A case listed whole is held as a whole, whatever
 node-id rows sit beside it.
@@ -5745,13 +5745,16 @@ node-id rows sit beside it.
 ⛔ **The scenarios are read from the case's source, never from the runner's collection.** Collecting
 imports the suite, and an end-to-end suite's imports are where the stack, the credential and the
 spend live, so a collection would take this comparison off the host where it runs. What is read is
-the runner's default collection rule, as pytest states it. A `test`-prefixed function at module
-level is a scenario. So is a `test`-prefixed method of a `Test`-prefixed class that defines no
-`__init__`, with nested classes joined by `::`. A parametrised id's `[…]` names an instance of a
-function the source states once, and is held as that function. ⚠️ A scenario a project's own
-collection settings add is not seen, and a node-id row in a case no parser reads is reported as
-unreadable. Such a case can be listed whole and nothing else, and the run's report says so wherever
-a register carries node-id rows.
+the runner's default collection rule, as pytest states it. A `test`-prefixed function the module
+binds is a scenario, including one defined under a module-level `if`, `try` or `with` and one a
+`from … import` binds. So is a `test`-prefixed method a `Test`-prefixed class defines or inherits
+from a class the module defines, where neither the class nor a base defines `__init__`, with nested
+classes joined by `::`. A parametrised id's `[…]` names an instance of a function the source states
+once, and is held as that function. ⚠️ A scenario a project's own collection settings add is not
+seen. A case whose scenarios are partly out of this file's sight — a base class or a `Test` class
+imported from elsewhere — is reported as unreadable, like a case no parser reads, rather than held
+against a list that is short. Such a case can be listed whole and nothing else, and the run's report
+says how a scenario is read wherever a register carries node-id rows.
 
 **A row can name the trees its scenario covers**, in the column `covers` names, by code span or link
 target as a case is named. A covered tree holding no tracked file reddens: it would make every

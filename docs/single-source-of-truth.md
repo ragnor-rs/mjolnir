@@ -1848,10 +1848,11 @@ configuration reader refuses the other pairing, naming the facet and the entry.
 What it holds, on a project that carries the facet: the register against the case list **both
 ways**, and the change against both. Every value is read from the configuration — the suite root,
 the glob a case matches, the register and the heading its table sits under, the heading the
-written-down gaps sit under, and the trees a change is judged over — so the script carries no path
-and no name of any project. The kind is **computed**: two file lists, the register at each end of
-the change, and the diff. It never runs a case and never asks whether one passes
-([schema § 15](../plugins/mjolnir/config/schema.md#15-end-to-end-coverage-recorded)).
+written-down gaps sit under, the trees a change is judged over, and the column naming the trees a
+row covers where one is stated — so the script carries no path and no name of any project. The kind
+is **computed**: two file lists, the register at each end of the change, and the diff. It never runs
+a case and never asks whether one passes ([schema §
+15](../plugins/mjolnir/config/schema.md#15-end-to-end-coverage-recorded)).
 
 It plants both sides. Violations that must redden — a case no row
 names, a row naming a case that is gone, a row naming no case at all, an absent register, an
@@ -1878,8 +1879,13 @@ The reach listing is asserted in both directions: a touched file in a covered tr
 covering it, a touched case reaches the row naming it, a node-id row reaches as the node id a runner
 is handed, and a touched file no row covers — or one only a row naming no case covers — is listed as
 reaching no scenario rather than dropped. Scenario discovery is asserted on a source holding a
-helper, a setup method and a class with `__init__`, none of which is a scenario, and on a text no
-parser reads.
+helper, a setup method and a class with `__init__`, none of which is a scenario; on methods
+inherited from a class the module defines, and an `__init__` inherited the same way; on definitions
+under a module-level `if` and `try` and an imported test; on a base class and a `Test` class
+imported from elsewhere, each of which makes the case unreadable; and on a text no parser reads. A
+case whose node-id rows all name scenarios that are gone is asserted to be held per scenario, never
+reported as unnamed, and a register carrying node-id rows is asserted to report how a scenario is
+read.
 
 The glob, the two file lists, the base and the diff are exercised against a repository the suite
 creates in a temporary directory, since an in-memory subject never calls the matching — in both
