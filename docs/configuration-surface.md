@@ -4359,9 +4359,12 @@ showed it and their results. The rule is
 - **No live environment, held by what the carrier can read**, at
   [`schema.md § 48 → Nothing is driven against a live environment`](../plugins/mjolnir/config/schema.md#nothing-is-driven-against-a-live-environment).
   The environment is always the item's tree. The command is handed only § 14's stated variables,
-  less every deploy target's credentials, and a deploy invocation or a § 21 session command naming a
-  machine not stated local is refused. ⚠️ An endpoint named another way, and needing no credential,
-  is still reachable, and § 48 says so rather than claiming a containment it does not have.
+  less every name § 14's report reads as credential-shaped, and a deploy invocation or a § 21
+  session command naming a machine not stated local is refused. A deploy target's `requires` was
+  the first source for the withheld names, and was dropped: § 33 states it as prose preconditions,
+  not variable names, so it withheld nothing on any configuration shaped like the examples.
+  ⚠️ An endpoint named another way, and needing no credential, is still reachable, and § 48 says
+  so rather than claiming a containment it does not have.
 - **Kept beside the ledger, criteria by the ledger's ids**, at
   [`schema.md § 48 → Where the bundle is kept`](../plugins/mjolnir/config/schema.md#where-the-bundle-is-kept).
   The bundle carries no copy of a criterion's wording, only a digest per reading. The list of

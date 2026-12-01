@@ -84,8 +84,9 @@ FORM: reader.Block = {
         "item": "the item, by identifier; a bundle read for another item is refused",
         "criteria": "one entry per criterion the bundle has evidence or a reason for, by the "
                     "ledger's id",
-        "confirmed": "{findings, head, worktree, config, taken}: the QA critic's pass that counted "
-                     "no finding, written by `confirm`; absent until then",
+        "confirmed": "{findings, bundle, head, worktree, config, taken}: the QA critic's pass that "
+                     "counted no finding, written by `confirm`, with a digest of the readings it "
+                     "judged; a reading taken or a criterion uncovered since unseats it",
     },
     "criterion": {
         "id": "the ledger's id for it, c1, c2, ...",
@@ -103,6 +104,8 @@ FORM: reader.Block = {
         "status": "its exit status",
         "executed": "the count it printed as `executed N` (§ 16); null where it printed none",
         "skipped": "[{count, wanted}] for each `skipped N <what it wanted>` it printed",
+        "report": "every line of its output § 16's grammar matched, verbatim; `executed` and "
+                  "`skipped` are read off these lines and refused where they disagree",
         "output": "the tail of its output",
         "artifact": "{path, digest}: a copy kept in the store of a file the run wrote; optional",
         "state": "passing only where it exited zero, executed one case or more and every skip "
@@ -121,11 +124,11 @@ FORM: reader.Block = {
 BUNDLE_KEYS = {"format", "item", "criteria", "confirmed"}
 CRITERION_KEYS = {"id", "reason", "readings"}
 READING_KEYS = {"text", *ledger.BOUND, "environment", "command", "status", "executed",
-                "skipped", "output", "artifact", "state", "taken"}
+                "skipped", "report", "output", "artifact", "state", "taken"}
 ENVIRONMENT_KEYS = {"kind", "tree", "platform", "inherited"}
 SKIP_KEYS = {"count", "wanted"}
 ARTIFACT_KEYS = {"path", "digest"}
-CONFIRMED_KEYS = {"findings", *ledger.BOUND, "taken"}
+CONFIRMED_KEYS = {"findings", "bundle", *ledger.BOUND, "taken"}
 
 
 class Reads(Protocol):
@@ -254,6 +257,14 @@ def _reading(value: reader.Value, where: str) -> reader.Block:
             f"{where} reads {state} over a run that exited {status!r} having executed {count!r}; "
             f"the state is the run's, never written over it ({CITATION})."
         )
+    report = value.get("report")
+    if not isinstance(report, list) or not all(isinstance(line, str) for line in report):
+        raise QAError(f"{where} carries no `report`, the § 16 lines it printed ({CITATION}).")
+    if counts("\n".join(reader.as_texts(report))) != (count, skipped):
+        raise QAError(
+            f"{where}'s `executed` {count!r} and `skipped` are not what its § 16 lines say; the "
+            f"count is read off what the run printed, never written beside it ({CITATION})."
+        )
     _text(value.get("taken"), f"{where}'s `taken`")
     return value
 
@@ -301,11 +312,18 @@ def validate(value: reader.Value) -> reader.Block:
         if not isinstance(confirmed, dict):
             raise QAError(f"the bundle's confirmation is not a mapping ({CITATION}).")
         _keys(confirmed, CONFIRMED_KEYS, "the bundle's confirmation")
-        for part, shape in (("findings", ledger.DIGEST), ("head", ledger.SHA),
-                            ("worktree", ledger.DIGEST), ("config", ledger.DIGEST)):
+        for part, shape in (("findings", ledger.DIGEST), ("bundle", ledger.DIGEST),
+                            ("head", ledger.SHA), ("worktree", ledger.DIGEST),
+                            ("config", ledger.DIGEST)):
             _digest(confirmed.get(part), shape, f"the bundle's confirmation `{part}`")
         _text(confirmed.get("taken"), "the bundle's confirmation `taken`")
     return value
+
+
+def judged(bundle: reader.Block) -> str:
+    """A digest of what a QA critic's pass judged: every criterion's readings and reasons."""
+    return hashlib.sha256(json.dumps(bundle.get("criteria"), sort_keys=True)
+                          .encode("utf-8")).hexdigest()
 
 
 def empty(item: str) -> reader.Block:
@@ -361,32 +379,36 @@ def _ledger_text(item_ledger: reader.Block, ident: str) -> str:
 
 
 def handed(resolved: Reads, environ: dict[str, str]) -> dict[str, str]:
-    """The variables a reading's command is handed: § 14's list, less every deploy credential.
+    """The variables a reading's command is handed: § 14's list, less every credential-shaped name.
 
-    ⛔ A variable the project has not said a role holds is not handed, and
-    neither is one any deploy target names as what it requires, so a credential
-    that reaches a live environment is not in the reading's shell even where
-    the role's own shell holds it.
+    ⛔ A variable the project has not said a role holds is not handed, and `[]`
+    hands nothing. Nor is one whose name § 14's report reads as credential-shaped:
+    a reading runs in the item's own tree and needs no credential, and one it
+    held could reach a live environment.
     """
-    stated = reader.as_texts(resolved.get("environment.inherits")) or ["PATH", "HOME", "TMPDIR"]
-    withheld: set[str] = set()
-    for target in reader.as_blocks(resolved.get("deploy")):
-        withheld.update(reader.as_texts(target.get("requires")))
-    return {name: environ[name] for name in stated if name in environ and name not in withheld}
+    import boundary  # noqa: E402 -- § 14's reading of a name, never a second grammar
+
+    stated = reader.as_texts(resolved.get("environment.inherits"))
+    return {name: environ[name] for name in stated
+            if name in environ and not boundary.CREDENTIAL_NAME.search(name)}
 
 
 def refuse_live(resolved: Reads, command: str) -> None:
     """Refuse a command that would drive a live environment.
 
     Two shapes are read from the configuration: a deploy target's own command,
-    and a command § 21 says opens a session on a machine the project has not
-    named local. ⚠️ What a command reaches by an address written some other way
-    is not read here; the variables withheld by `handed` are what keep a live
-    credential out of its reach.
+    matched on its text up to its first placeholder with whitespace folded, and
+    a command § 21 says opens a session on a machine the project has not named
+    local. ⚠️ A target command that opens with a placeholder has no literal to
+    match, and what a command reaches by an address written some other way is
+    not read here; the credentials withheld by `handed` are what keep a live
+    environment out of its reach.
     """
+    spoken = " ".join(command.split())
     for target in reader.as_blocks(resolved.get("deploy")):
         invocation = target.get("command")
-        if isinstance(invocation, str) and invocation.strip() and invocation.strip() in command:
+        literal = " ".join(invocation.split("{", 1)[0].split()) if isinstance(invocation, str) else ""
+        if literal and literal in spoken:
             raise QAError(
                 f"the command runs deploy target {target.get('name')!r}'s own invocation; a "
                 f"reading is taken in the item's tree and never against an environment a deploy "
@@ -424,7 +446,16 @@ def counts(output: str) -> tuple[int | None, list[reader.Value]]:
     return count, [{"count": number, "wanted": wanted} for number, wanted in skips]
 
 
-def keep_artifact(path: str, root: str, given: str, started: float) -> reader.Block:
+def _file_digest(given: str) -> str | None:
+    """A digest of the file at `given`, None where there is none."""
+    try:
+        with open(given, "rb") as handle:
+            return hashlib.sha256(handle.read()).hexdigest()
+    except OSError:
+        return None
+
+
+def keep_artifact(path: str, root: str, given: str, before: str | None) -> reader.Block:
     """Copy a file the run wrote into the bundle's store, and name it by its digest.
 
     ⛔ Refused where the file was not written by this run, since an artifact
@@ -439,11 +470,11 @@ def keep_artifact(path: str, root: str, given: str, started: float) -> reader.Bl
     if os.path.commonpath([full, tree]) == tree:
         raise QAError(f"the artifact {given} is inside the tree; a reading writes its artifact "
                       f"outside it, or the tree it is evidence about has moved ({CITATION}).")
-    if os.path.getmtime(full) < started:
-        raise QAError(f"the artifact {given} was not written by this run; an earlier run's "
-                      f"artifact is evidence about an earlier state ({CITATION}).")
-    with open(full, "rb") as handle:
-        digest = hashlib.sha256(handle.read()).hexdigest()
+    digest = _file_digest(full)
+    if digest is None or digest == before:
+        raise QAError(f"the artifact {given} was not written by this run: it held the same bytes "
+                      f"before the run began, and an earlier run's artifact is evidence about an "
+                      f"earlier state ({CITATION}).")
     target_dir = artifact_dir(path)
     os.makedirs(target_dir, exist_ok=True)
     kept = os.path.join(target_dir, f"{digest[:16]}-{os.path.basename(full)}")
@@ -465,7 +496,7 @@ def take(path: str, resolved: reader.Config, item: str, ident: str, root: str, c
     shell = handed(resolved, dict(os.environ) if environ is None else environ)
     config = ledger.config_digest(resolved)
     before = ledger.binding(root, config)
-    started = time.time() - 1
+    artifact_before = _file_digest(os.path.realpath(artifact)) if artifact else None
     try:
         done = subprocess.run(command, shell=True, cwd=root, capture_output=True, env=shell,
                               timeout=timeout, check=False)
@@ -478,18 +509,22 @@ def take(path: str, resolved: reader.Config, item: str, ident: str, root: str, c
         raise QAError(f"the tree's {', '.join(moved)} changed while the reading ran, so it is "
                       f"evidence about no one state of it; nothing was kept ({CITATION}).")
     output = raw.decode("utf-8", "replace")
-    count, skipped = counts(output)
+    report = [line.strip() for line in output.splitlines()
+              if executed.EXECUTED_LINE.match(line.strip())
+              or executed.SKIPPED_LINE.match(line.strip())]
+    count, skipped = counts("\n".join(report))
     reading: reader.Block = {
         "text": ledger.text_digest(text), **before,
         "environment": {"kind": LOCAL, "tree": ledger.top(root), "platform": platform.platform(),
                         "inherited": [*sorted(shell)]},
         "command": command, "status": status, "executed": count, "skipped": skipped,
+        "report": [*report],
         "output": "\n".join(output.rstrip("\n").splitlines()[-ledger.OUTPUT_LINES:]),
         "state": PASSING if passes(status, count, skipped) else FAILING,
         "taken": ledger._now(),  # noqa: SLF001 -- one clock for every record of § 44's binding
     }
     if artifact:
-        reading["artifact"] = keep_artifact(path, root, artifact, started)
+        reading["artifact"] = keep_artifact(path, root, artifact, artifact_before)
     with ledger._locked(path):  # noqa: SLF001 -- one lock discipline for every store record
         bundle = load(path, item)
         entry = _entry(bundle, ident)
@@ -539,7 +574,11 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
     digest = hashlib.sha256(json.dumps(findings, sort_keys=True).encode("utf-8")).hexdigest()
     with ledger._locked(path):  # noqa: SLF001
         bundle = load(path, item)
-        bundle["confirmed"] = {"findings": digest, **ledger.binding(root, config),
+        if not reader.as_blocks(bundle.get("criteria")):
+            raise QAError(f"the bundle holds no reading and no reason, so a pass over it judged "
+                          f"nothing ({CITATION}).")
+        bundle["confirmed"] = {"findings": digest, "bundle": judged(bundle),
+                               **ledger.binding(root, config),
                                "taken": ledger._now()}  # noqa: SLF001
         save(path, bundle)
     return reader.as_block(bundle.get("confirmed"))
@@ -608,6 +647,8 @@ def read(bundle: reader.Block, item_ledger: reader.Block, now: reader.Block) -> 
     critic_reading: reader.Block = {"confirmed": False}
     if isinstance(confirmed, dict):
         moved = ledger.stale_by(reader.as_block(confirmed), now)
+        if confirmed.get("bundle") != judged(bundle):
+            moved.append("readings")
         critic_reading = {"confirmed": not moved, "taken": confirmed.get("taken"),
                           "head": confirmed.get("head")}
         if moved:
@@ -751,7 +792,16 @@ def self_test() -> int:
         repo = ledger._scratch_repository(where)  # noqa: SLF001 -- the ledger suite's own scratch
         store = os.path.join(where, "store")
         project = ledger._scratch_project(where, repo, store)  # noqa: SLF001
+        stated = os.path.join(project, ".claude", "mjolnir.yaml")
+        with open(stated, encoding="utf-8") as handle:
+            text = handle.read()
+        with open(stated, "w", encoding="utf-8") as handle:
+            handle.write(text.replace("inherits: []",
+                                      'inherits: ["PATH", "HOME", "TMPDIR", "QA_SUITE_TOKEN"]', 1))
         resolved = reader.load(project)
+        check_that("the suite's project states its own inherited list",
+                   "QA_SUITE_TOKEN" in reader.as_texts(resolved.get("environment.inherits")),
+                   str(resolved.get("environment.inherits")))
         ledger_path = ledger.path_for(resolved, repo, "7")
         ledger.init(ledger_path, "7", ["the page lists every order", "the export is a CSV file",
                                        "nothing is sent to a customer"])
@@ -800,15 +850,24 @@ def self_test() -> int:
             del os.environ["QA_SUITE_SECRET"]
         check_that("a variable § 14 does not list is not handed to the command",
                    leaked["state"] == PASSING, str(leaked))
+        shell = handed(resolved, {"PATH": "/bin", "HOME": "/h", "QA_SUITE_TOKEN": "t"})
+        check_that("a credential-shaped name § 14 lists is withheld, the rest handed",
+                   "QA_SUITE_TOKEN" not in shell and shell.get("HOME") == "/h", str(shell))
+        nothing = handed(_Shim(resolved, {"environment": {"inherits": []}}),
+                         {"PATH": "/bin", "HOME": "/h", "TMPDIR": "/t"})
+        check_that("a stated `[]` hands nothing", nothing == {}, str(nothing))
         deploying = dict(resolved.data)
-        deploying["deploy"] = [{"name": "production", "command": "make ship-it",
-                                "requires": ["PATH"]}]
+        deploying["deploy"] = [{"name": "production", "command": "make  ship-it",
+                                "requires": []},
+                               {"name": "staging", "command": "./ship.sh --env {choose:env}"}]
         ok, detail = refused(lambda: refuse_live(_Shim(resolved, deploying),
                                                  "make ship-it && echo done"), "deploy target")
-        check_that("a deploy target's own invocation is refused", ok, detail)
-        shell = handed(_Shim(resolved, deploying), {"PATH": "/bin", "HOME": "/h"})
-        check_that("a variable a deploy target requires is withheld", "PATH" not in shell
-                   and shell.get("HOME") == "/h", str(shell))
+        check_that("a deploy target's own invocation is refused, whatever its spacing", ok,
+                   detail)
+        ok, detail = refused(lambda: refuse_live(_Shim(resolved, deploying),
+                                                 "./ship.sh   --env production"), "deploy target")
+        check_that("a deploy command with a placeholder is refused once its value is filled", ok,
+                   detail)
         sessions = dict(resolved.data)
         sessions["live_guard"] = {"session_tools": [{"command": "ssh"}],
                                   "local_names": ["localhost"]}
@@ -844,6 +903,18 @@ def self_test() -> int:
                                           "printf 'executed 1\\n'", artifact=old),
                              "not written by this run")
         check_that("an artifact an earlier run wrote is refused", ok, detail)
+        fresh = os.path.join(where, "fresh.png")
+        with open(fresh, "w", encoding="utf-8") as handle:
+            handle.write("left a moment before")
+        ok, detail = refused(lambda: take(path, resolved, "7", "c1", repo,
+                                          "printf 'executed 1\n'", artifact=fresh),
+                             "not written by this run")
+        check_that("a file left just before the run, which it never wrote, is refused", ok,
+                   detail)
+        rewritten = take(path, resolved, "7", "c1", repo,
+                         f"printf new > {fresh}; printf 'executed 1\n'", artifact=fresh)
+        check_that("an existing file the run rewrote is kept", "artifact" in rewritten,
+                   str(rewritten))
 
         print("uncovered, and its reason")
         item_ledger = ledger.load(ledger_path, "7")
@@ -868,6 +939,10 @@ def self_test() -> int:
 
         findings = os.path.join(where, "findings.json")
         head = ledger.head(repo)
+        ok, detail = refused(lambda: confirm(path_for(resolved, repo, "8"), "8", repo, config,
+                                             {"format": critic.FORMAT, "use": "qa",
+                                              "head": head, "findings": []}), "judged nothing")
+        check_that("a pass over an empty bundle confirms nothing", ok, detail)
         critic.save(findings, {"format": critic.FORMAT, "use": "test", "criterion": "c1",
                                "head": head, "findings": []})
         ok, detail = refused(lambda: confirm(path, "7", repo, config, critic.load(findings)),
@@ -893,6 +968,12 @@ def self_test() -> int:
         answer = read(load(path, "7"), item_ledger, now)
         check_that("every criterion passing or uncovered under a fresh pass holds",
                    answer["holds"] is True, str(answer))
+        take(path, resolved, "7", "c2", repo, "printf 'executed 4\n'")
+        answer = read(load(path, "7"), item_ledger, now)
+        check_that("a reading taken after the pass, at the same head, unseats it",
+                   reader.as_block(answer["critic"]).get("confirmed") is False
+                   and answer["holds"] is False, str(answer["critic"]))
+        confirm(path, "7", repo, config, critic.load(findings))
 
         print("evidence from an earlier head")
         with open(os.path.join(repo, "a.txt"), "w", encoding="utf-8") as handle:
@@ -940,6 +1021,13 @@ def self_test() -> int:
                 if entry.get("id") == "c2":
                     reader.as_blocks(entry.get("readings"))[0]["state"] = PASSING
 
+        def count_not_printed(bundle: reader.Block) -> None:
+            for entry in reader.as_blocks(bundle.get("criteria")):
+                if entry.get("id") == "c2":
+                    first_reading = reader.as_blocks(entry.get("readings"))[0]
+                    first_reading["executed"] = 1
+                    first_reading["state"] = PASSING
+
         def reasonless(bundle: reader.Block) -> None:
             for entry in reader.as_blocks(bundle.get("criteria")):
                 if entry.get("id") == "c3":
@@ -956,6 +1044,8 @@ def self_test() -> int:
         plant(passing_over_red, "the state is the run's", "passing over a non-zero exit is refused")
         plant(failing_made_passing, "no executed count",
               "a failing reading rewritten as passing is refused")
+        plant(count_not_printed, "not what its § 16 lines say",
+              "an executed count its own § 16 lines never printed is refused")
         plant(reasonless, "no written reason", "an uncovered criterion with no reason is refused")
         plant(live_env, "never against a live environment",
               "a reading naming another environment than the local tree is refused")

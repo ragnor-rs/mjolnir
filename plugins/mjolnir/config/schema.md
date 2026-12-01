@@ -11416,9 +11416,9 @@ critic names this section.
 | `diff` | the change against its item and against this surface | the diff at the change's head as the host reports it, which is the reviewing role's delegated read |
 
 The diff use is dispatched today, by the reviewing role's step 4b. The test use is dispatched by
-the implementing role wherever an item keeps a ledger, and the qa use by the reviewing role's step 8
-wherever an item keeps one; no role opens a ledger yet. The contract use is stated here so that a
-role dispatching one is held to the same rules.
+the implementing role wherever an item keeps a ledger, and the qa use by the reviewing role's step
+8b wherever an item keeps one; no role opens a ledger yet. The contract use is stated here so that
+a role dispatching one is held to the same rules.
 
 ### Read-only by its tool list, never by an instruction
 
@@ -11723,7 +11723,8 @@ running work stood up from that tree. Each one is kept with:
 | `head`, `worktree`, `config` | § 44's binding, read before and after the run |
 | `environment` | where it ran: always `local`, the tree, the platform, and the names of the variables the command was handed |
 | `command`, `status`, `output` | the command verbatim, its exit status, and its output's tail |
-| `executed`, `skipped` | the count it printed in [§ 16](#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s form, and each skip with what it wanted |
+| `report` | every line of its output § 16's grammar matched, verbatim |
+| `executed`, `skipped` | the count those lines state in [§ 16](#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s form, and each skip with what it wanted |
 | `artifact` | where one is named: a copy, kept in the store by its digest, of a file the run wrote outside the tree |
 | `state` | `passing` or `failing`, taken from the run |
 
@@ -11731,18 +11732,20 @@ running work stood up from that tree. Each one is kept with:
 it wanted.** § 16's executed count is the only evidence a run ran, so a command printing no
 `executed` line reads `failing`, and a bundle edited to read `passing` with no executed count is
 refused when it is read. The count is read off the lines of the output that § 16's grammar matches,
-so a runner's own output beside them is not refused. A command driving the running work prints the
-count itself, one case per behaviour it exercised. A count stated twice settles nothing and reads as
-none.
+so a runner's own output beside them is not refused, and those lines are kept: a bundle whose count
+is not what its own lines say is refused when it is read. A command driving the running work prints
+the count itself, one case per behaviour it exercised. A count stated twice settles nothing and
+reads as none. ⚠️ What that holds is the shape, never authorship, as § 44 states for the ledger: an
+edit that rewrites the lines and the count together is a consistent bundle.
 
 ⛔ **A criterion reads its latest reading, and only at the state of the tree that reading was taken
 at.** A reading at an earlier head, tree or configuration is **refused**: it is reported as stale
 and named, and it never reads `passing`. A criterion reworded in the ledger since its reading reads
 stale for the same reason. Evidence over a tree that changed while the command ran is refused and
 nothing is kept, which is § 44's rule. So is an artifact written inside the tree, since writing it
-moved the tree, and an artifact the run did not write, since a file left by an earlier run is
-evidence about an earlier state. An artifact gone or changed in the store unseats the reading that
-kept it.
+moved the tree, and an artifact the run did not write: a file holding the same bytes before the run
+as after it is evidence about an earlier state, however recently it was left. An artifact gone or
+changed in the store unseats the reading that kept it.
 
 ⛔ **A criterion stands as uncovered only with a written reason**, both when it is recorded and when
 a bundle edited by hand is read. A criterion the ledger already stands as uncovered carries the
@@ -11756,14 +11759,15 @@ from the configuration hold it:
 
 | what | what the carrier does |
 |---|---|
-| the variables the command is handed | only [§ 14](#what-the-shell-inherits-is-a-list-of-names)'s `environment.inherits`, less every variable a deploy target's `requires` names, so a credential that reaches a live environment is not in the reading's shell even where the role's own shell holds it |
-| a deploy target's own `command` | a reading that runs it is refused |
+| the variables the command is handed | only [§ 14](#what-the-shell-inherits-is-a-list-of-names)'s `environment.inherits`, and `[]` hands none, less every name § 14's report reads as credential-shaped: a reading runs in the item's tree and needs no credential, so one that would reach a live environment is not in its shell even where the role's own shell holds it |
+| a deploy target's own `command` | a reading that runs it is refused, matched on the command's text up to its first placeholder with whitespace folded, so a value filled into the placeholder does not get past it |
 | a command [§ 21](#21-a-command-that-could-open-a-session-on-a-live-machine)'s `live_guard.session_tools` says opens a session | refused unless the machine it names is one `live_guard.local_names` states |
 
-⚠️ An address written into a command some other way is not read. What keeps a live environment out
-of reach there is the withheld credential, and a live endpoint that needs none is reachable by a
-command that names it. Accepting a deployed item against its criteria is
-[§ 41](#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)'s, and no
+⚠️ An address written into a command some other way is not read, and nor is a deploy command that
+opens with a placeholder, which has no literal to match. What keeps a live environment out of reach
+there is the withheld credential, and a live endpoint that needs none, or a credential whose name
+does not read as one, is reachable by a command that names it. Accepting a deployed item against
+its criteria is [§ 41](#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)'s, and no
 reading here stands in for it.
 
 ### The QA critic's pass
@@ -11771,8 +11775,10 @@ reading here stands in for it.
 The bundle is handed to the critic in its `qa` use as the readings it judges, with the criteria
 from the ledger. Its findings are reproduced and counted as § 45 states, and `qa.py confirm` records
 a pass only where it is the `qa` use, read at the head the tree stands at, with every probe run at
-the tree's state now and none of them counted. The pass is bound to § 44's binding, so a commit made
-after it unseats it as it unseats every reading.
+the tree's state now and none of them counted, over a bundle holding at least one reading or
+reason. The pass is bound to § 44's binding and to a digest of the readings it judged, so a commit
+made after it unseats it, and so does a reading taken or a criterion uncovered after it at the same
+head: the critic never saw either.
 
 ⛔ **The bundle holds only where every criterion of the ledger reads `passing` at the tree's state
 now or `uncovered` with a reason, under a QA critic's pass taken at that same state.** A criterion
