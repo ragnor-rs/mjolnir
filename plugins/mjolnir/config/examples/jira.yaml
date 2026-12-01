@@ -677,6 +677,14 @@ test_tiers:
       # ⛔ No `selection_held_by`, and the cost is stated: nothing compares the marker against the
       # index, so a run that dropped most of the set reports its criterion and not a completeness.
       command: "<the graded evaluation set command>"
+      # How two of the three needs are read before § 19's ask, each by a preflight whose exit
+      # status answers. ⚠️ `deploy` has no entry: this project judges nothing on a target
+      # (`verify.carrier: none` below), so there is no `identity` command to compare the head
+      # against, and that need is reported unestablished, which leaves this suite unlaunched until
+      # a target is judged on.
+      establish:
+        material: "<the command exiting non-zero while the index lags the graded cases>"
+        money: "<the command exiting non-zero once the evaluation budget is spent>"
 
 spend_guard:
   # The facet at the shape it was extracted from: one runner invokes this project's cheap suites
