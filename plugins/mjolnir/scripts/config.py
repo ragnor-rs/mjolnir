@@ -2945,6 +2945,20 @@ class Config:
             "identity": str(identity),
         }
 
+    def assignee_roles(self) -> list[str]:
+        """The roles `readiness`'s `assignee_matches_role` entries name, in gate order, once each.
+
+        ⛔ The one reading of which role the gate compares an item's person against, for the
+        writer of that person as much as for the gate: a writer scanning the gate for itself is
+        a second reader of the check's spelling, free to disagree with this one (§ 27, § 5).
+        """
+        roles: list[str] = []
+        for _index, entry in _gate_entries({"readiness": self.get("readiness")}, ASSIGNEE_CHECK):
+            role = entry.get("role")
+            if isinstance(role, str) and role.strip() and role not in roles:
+                roles.append(role)
+        return roles
+
     def open_questions(self) -> Block:
         """§ 5's open questions, with the mark resolved off the gate.
 
@@ -3797,6 +3811,9 @@ class Config:
             "identity": dict(as_block(self.get("verify.identity"))),
             "baseline": dict(as_block(self.get("verify.baseline"))),
             "breakpoints": list(as_list(self.get("verify.breakpoints"))),
+            # ⚠️ `{}` where no target states an instrument, which the carrier
+            # reports as no browser reading rather than as one that passed.
+            "browser": dict(as_block(self.get("verify.browser"))),
         }
 
     @property
@@ -7249,7 +7266,10 @@ COMMAND_PLACEMENTS = (BATCH_GROUPING,)
 # ⛔ The live data step's commands a run hands the grouping value to. `record` is
 # not one: it is read by a check on the change, where no deploy and no go exist to
 # name a value (§ 35).
-LIVE_DATA_GROUPED = ("backup.run", "backup.verify", "preview.run", "rehearse", "apply")
+LIVE_DATA_GROUPED = (
+    "backup.run", "backup.verify", "preview.run", "preview.nothing_pending_run", "rehearse",
+    "apply",
+)
 # § 33's three purposes a batch command is run for, one run each.
 ADVANCE, PRECONDITION, REPORT = "advance", "precondition", "report"
 # ⛔ An object name and nothing else: hexadecimal is a word every shell reads as
@@ -7923,6 +7943,40 @@ def live_data_command(block: Block, phase: str) -> str | None:
         value = value.get("run") if isinstance(value, dict) else None
     return value if isinstance(value, str) and value.strip() else None
 
+
+# § 35's two ways a preview states that nothing is pending, each the surface's own
+# key: an exit status of the preview itself, or a command whose exit status answers.
+# ⛔ Never a word of the preview's output, which the surface reads none of.
+NOTHING_PENDING_EXIT = "nothing_pending_exit"
+NOTHING_PENDING_RUN = "nothing_pending_run"
+# The statuses a preview may state as nothing pending, inclusive. ⛔ Below it, 0 is the
+# listing and 1 and 2 are what a failing program or a misused command exits with;
+# above it, 126 and 127 are a shell that could not run the command and 128 on are a
+# signal -- each a failure that must never read as nothing pending (§ 35).
+NOTHING_PENDING_EXIT_RANGE = (3, 125)
+
+
+def live_data_nothing_pending(block: Block) -> tuple[str, int | str] | None:
+    """How a step's preview states that nothing is pending, or `None` where it states nothing.
+
+    `("exit", N)` is the preview exiting N; `("run", command)` is a command whose exit
+    zero says nothing is pending. ⛔ `None` is a step that cannot say so, whose go is
+    asked whatever its preview printed (§ 35).
+    """
+    preview = block.get("preview")
+    if not isinstance(preview, dict) or live_data_command(block, "preview") is None:
+        return None
+    status = preview.get(NOTHING_PENDING_EXIT)
+    low, high = NOTHING_PENDING_EXIT_RANGE
+    # ⛔ Out of range answers nothing, where the loader also refuses it: a status a
+    # failure produces is never read as nothing pending, whoever built the block.
+    if isinstance(status, int) and not isinstance(status, bool) and low <= status <= high:
+        return "exit", status
+    command = preview.get(NOTHING_PENDING_RUN)
+    if isinstance(command, str) and command.strip():
+        return "run", command
+    return None
+
 # § 35's stated absence of a dump, carried inside `backup` in place of its two
 # commands. ⛔ Its name is the surface's own key, and the loader and the carrier
 # read it through this one constant rather than each spelling it.
@@ -8309,6 +8363,38 @@ def _validate_live_data_preview(at: str, block: Block, declared: set[str]) -> No
             "must be a non-empty path, the file the preview command writes to; "
             "omit it where the command prints its preview (§ 35).",
         )
+    # ⛔ How *nothing pending* is stated: one exit status or one command, never both,
+    # and never a word of the output (§ 35).
+    if NOTHING_PENDING_EXIT in preview and NOTHING_PENDING_RUN in preview:
+        raise ConfigError(
+            f"{at}.preview.{NOTHING_PENDING_RUN}",
+            f"is stated beside `{NOTHING_PENDING_EXIT}`. A preview states nothing "
+            "pending by its own exit status or by a command, never both (§ 35).",
+        )
+    status = preview.get(NOTHING_PENDING_EXIT)
+    low, high = NOTHING_PENDING_EXIT_RANGE
+    if NOTHING_PENDING_EXIT in preview and (
+        not isinstance(status, int) or isinstance(status, bool)
+        or not low <= status <= high
+    ):
+        raise ConfigError(
+            f"{at}.preview.{NOTHING_PENDING_EXIT}",
+            f"must be an exit status from {low} to {high} the preview exits with when "
+            "nothing is pending. ⛔ Never 0, which is the preview listing pending writes, "
+            "and never a status a failure also produces -- 1 and 2 from a program that "
+            "failed or a command misused, 126 and above from a shell that could not run "
+            "the command or a signal -- so a failed preview is never read as nothing "
+            "pending (§ 35).",
+        )
+    check = preview.get(NOTHING_PENDING_RUN)
+    if NOTHING_PENDING_RUN in preview and (
+        not isinstance(check, str) or not check.strip()
+    ):
+        raise ConfigError(
+            f"{at}.preview.{NOTHING_PENDING_RUN}",
+            "must be a non-empty command, stated whole, whose exit zero says nothing "
+            "is pending (§ 35).",
+        )
 
 
 def _validate_live_data_sides(
@@ -8673,6 +8759,11 @@ def _validate_verify(data: Block) -> None:
             for key in ("identity", "baseline", "breakpoints")
             if _states(_get(data, "verify"), key)
         ]
+        # ⚠️ `browser` is marked with a default of `{}`, which lands on the key
+        # whether the project wrote it or not, so only an instrument stated is a
+        # judgement configured beside an absent carrier.
+        if _get(data, "verify.browser"):
+            stated.append("browser")
         if stated:
             raise ConfigError(
                 f"verify.{stated[0]}",
@@ -8779,6 +8870,129 @@ def _validate_verify(data: Block) -> None:
                 "handover reading the list would offer it twice.",
             )
         seen[width] = index
+
+    _validate_browser(data, sorted(identity))
+
+
+# The one shape an origin has here: a scheme a browser drives, a host and an
+# optional port. ⛔ No path, query or fragment, since an origin carrying one is a
+# page; and no userinfo, since `user:value@` is a credential written into the URL.
+ORIGIN = re.compile(r"^https?://[A-Za-z0-9.-]+(?::[0-9]+)?$")
+
+# The places a gate's credential is written into a command: a header flag, a
+# basic-auth flag and a URL's userinfo. ⛔ Each value there is a `$` reference to
+# the variable or it is a literal, whatever its shape -- the one a header carries
+# need look like nothing the boundary grammar knows.
+GATE_VALUES = (
+    re.compile(r"""(?:^|\s)(?:-H|--header)(?:\s+|=)['"]?[A-Za-z0-9_-]+:\s*(?P<value>[^'"\s]+)"""),
+    re.compile(r"""(?:^|\s)(?:-u|--user)(?:\s+|=)['"]?[^:\s'"]+:(?P<value>[^'"\s@]+)"""),
+    re.compile(r"://[^/\s:@]+:(?P<value>[^/\s@]+)@"),
+)
+
+
+def _literal_gate_values(text: str) -> list[str]:
+    """Every header, basic-auth or userinfo value in text that is not a `$` reference."""
+    return [
+        match.group(0).strip()[:40] + "..."
+        for pattern in GATE_VALUES
+        for match in pattern.finditer(text)
+        if not str(match.group("value")).startswith("$")
+    ]
+
+# The keys one target's instrument states (§ 41), and the ones it must.
+BROWSER_KEYS = ("launch", "origin", "allowed", "gate")
+BROWSER_REQUIRED = ("launch", "origin", "allowed")
+
+
+def _validate_browser(data: Block, judged: list[str]) -> None:
+    """§ 41's `browser`: per judged target, how a screenshot reading reaches it.
+
+    ⛔ **The credential is named and never valued.** § 14 holds every credential
+    out of every configured value, so `gate.credential` is a variable name. A
+    credential's shape anywhere in the block is refused through the boundary
+    carrier's own grammar rather than a copy of it here, which would be a second
+    grammar free to disagree with the one that runs.
+    """
+    browser = _absent_as(_get(data, "verify.browser"), {})
+    if not isinstance(browser, dict):
+        raise ConfigError(
+            "verify.browser",
+            "must be a mapping from a judged target's own `name` to the instrument "
+            "a screenshot reading on it is taken with (§ 41). `{}` states none.",
+        )
+    import boundary  # noqa: PLC0415 -- the credential grammar's one home (§ 14)
+
+    inherited = _get(data, "environment.inherits")
+    for target, entry in browser.items():
+        where = f"verify.browser.{target}"
+        if target not in judged:
+            raise ConfigError(
+                where,
+                "names no target `verify.identity` judges on, so no pass would take "
+                "the reading (§ 41). The targets it judges on are: "
+                f"{', '.join(repr(name) for name in judged)}.",
+            )
+        if not isinstance(entry, dict):
+            raise ConfigError(
+                where, "must be a mapping stating `launch`, `origin` and `allowed` (§ 41)."
+            )
+        stray = sorted(key for key in entry if key not in BROWSER_KEYS)
+        if stray:
+            raise ConfigError(
+                f"{where}.{stray[0]}",
+                f"is no key of a target's instrument; § 41 states {', '.join(BROWSER_KEYS)}.",
+            )
+        for key in BROWSER_REQUIRED:
+            value = entry.get(key)
+            if not isinstance(value, str) or not value.strip():
+                raise ConfigError(f"{where}.{key}", "required, and a non-empty string (§ 41).")
+        # ⚠️ The gate's variable is scanned as the reference it is, `$NAME`: read
+        # bare, a name assigned to `credential` is the grammar's own false
+        # positive, while a token's shape written there is still found.
+        scanned: Block = dict(entry)
+        gate_stated = entry.get("gate")
+        if isinstance(gate_stated, dict) and isinstance(gate_stated.get("credential"), str):
+            scanned["gate"] = {**gate_stated, "credential": f"${gate_stated['credential']}"}
+        found = boundary.credentials(_dump_yaml({target: scanned}, allow_unicode=True))
+        found += [
+            f"`{key}` writes a gate value that is no `$` reference: {where_found}"
+            for key in ("launch", "allowed")
+            for where_found in _literal_gate_values(str(entry[key]))
+        ]
+        if found:
+            raise ConfigError(
+                where,
+                "carries a credential's shape, which § 14 holds out of every configured "
+                "value: the gate's credential is named by `gate.credential` and read from "
+                f"the environment, never written here (§ 41). Found: {'; '.join(found)}.",
+            )
+        origin = str(entry["origin"]).strip()
+        if not ORIGIN.match(origin):
+            raise ConfigError(
+                f"{where}.origin",
+                f"is {origin!r}; an origin is `http://` or `https://`, a host and an optional "
+                "port, with no userinfo, path, query or fragment (§ 41).",
+            )
+        gate = entry.get("gate")
+        if gate is None:
+            continue
+        if not isinstance(gate, dict) or set(gate) != {"credential"}:
+            raise ConfigError(
+                f"{where}.gate",
+                "must be a mapping stating `credential` alone: the name of the variable "
+                "the gate's credential is read from (§ 41).",
+            )
+        # ⚠️ One rule answers both a value and an unlisted name: `inherits` is
+        # required and holds variable names only, so a string it lists is a name.
+        name = gate["credential"]
+        if not isinstance(name, str) or name not in as_list(inherited):
+            raise ConfigError(
+                f"{where}.gate.credential",
+                f"is {name!r}, which is no variable `environment.inherits` lists. The "
+                "credential is named and never valued, and it reaches the run through the "
+                "environment, so this key carries a variable the project states it hands a "
+                "role (§ 14, § 41).",
+            )
 
 
 def _one_root(root: str) -> str:
@@ -9407,6 +9621,62 @@ def _validate_built_check(data: Block, facts: Facts) -> None:
 # the budget. Both are counts.
 CRITICS_KEY = "critics"
 GOAL_BUDGET_PATH = "goal.budget"
+
+
+MERGE_TIERS_KEY = "merge.tiers"
+MERGE_TIER_BOUNDS = ("max_changed_lines", "max_deleted_lines")
+
+
+def _validate_merge_tiers(data: Block) -> None:
+    """§ 49's tiers: what the merge policy reads a change against.
+
+    ⛔ Refused at load rather than when a change is read: a tier that holds no
+    path, a bound that is no count, or a name the record cannot tell apart would
+    otherwise reach a merge as a policy admitting nothing, or the wrong thing.
+    """
+    if _get(data, "merge.mode") != "auto_when_proven":
+        return
+    tiers = _get(data, MERGE_TIERS_KEY)
+    if not isinstance(tiers, list) or not tiers:
+        raise ConfigError(
+            MERGE_TIERS_KEY,
+            "required when `merge.mode` is `auto_when_proven`: a policy admits only a change "
+            "one of its tiers holds, so a policy with none admits nothing it could name (§ 49).",
+        )
+    seen: set[str] = set()
+    for index, entry in enumerate(tiers):
+        where = f"{MERGE_TIERS_KEY}[{index}]"
+        tier = entry if isinstance(entry, dict) else {}
+        name = tier.get("name")
+        if not isinstance(name, str) or not name.strip() or name in seen:
+            raise ConfigError(
+                where,
+                f"names {name!r}; each tier carries a name, stated once, which the record the "
+                "policy writes carries (§ 49).",
+            )
+        seen.add(name)
+        paths = tier.get("paths")
+        if not isinstance(paths, list) or not paths or not all(
+            isinstance(path, str) and path.strip() for path in paths
+        ):
+            raise ConfigError(
+                where,
+                f"states the globs {paths!r}; a tier is a list of one glob or more, each a "
+                "path read from the repository's top (§ 49).",
+            )
+        for bound in MERGE_TIER_BOUNDS:
+            value = tier.get(bound)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ConfigError(
+                    f"{where}.{bound}",
+                    f"is {value!r}; a tier's bound is a whole number of zero or more (§ 49).",
+                )
+        strays = sorted(set(tier) - {"name", "paths", *MERGE_TIER_BOUNDS})
+        if strays:
+            raise ConfigError(
+                where,
+                f"states {', '.join(strays)}, which § 49 does not declare for a tier.",
+            )
 
 
 def _validate_loop_settings(data: Block, facts: Facts) -> None:
@@ -13697,6 +13967,14 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                 "suite. A value of another shape matches nothing, which reads as "
                 "a suite with no cases in it.",
             )
+        covers = _get(data, "e2e_register.covers")
+        if covers is not None and (not isinstance(covers, str) or not covers.strip()):
+            raise ConfigError(
+                "e2e_register.covers",
+                f"is {covers!r}; § 15 states it as the header of the column naming "
+                "the trees a row covers, one string. A value of another shape names "
+                "no column, so every change would read as reaching no scenario.",
+            )
 
     # § 16. Requiredness is marked on the surface and answers whether each
     # command is written; what each value has to *be* is here.
@@ -13915,6 +14193,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     _validate_spec_corpus(data)
     _validate_built_check(data, facts)
     _validate_loop_settings(data, facts)
+    _validate_merge_tiers(data)
     _validate_open_questions(data)
     # § 41's block, and ⛔ **after § 33's rather than beside it**: the names its
     # `identity` is keyed on are a target's own, so this reads a list the arm
@@ -15709,9 +15988,10 @@ PER_ROOT_BLOCKS = ["branch_model", "code_root_runs_nothing", "command_roots", "h
 RELATIVELY_DECLARED = ("work_item.type_branch_prefix.bug", "bugfix")
 
 MARKED_REQUIRED_WHEN = [
-    # § 46's two, each naming what the non-default arm of its key reads.
+    # § 46's three, each naming what the non-default arm of its key reads.
     ("contract.grouping", "contract.scope", "grouping"),
     ("goal.metric", "goal.source", "metric"),
+    ("merge.tiers", "merge.mode", "auto_when_proven"),
     # § 37's two, each meaningless where the project bills nobody. ⚠️ `rates` is
     # also `# private`, which is the pairing `day_log.evidence.chat.path` below
     # already demonstrates: the condition fires, and what satisfies it is § 28's
@@ -15969,9 +16249,7 @@ MARKED_UNREAD = [
     "contract.scope",
     "critics",
     "goal.on_spent",
-    "orchestration.item",
     "orchestration.milestone",
-    "merge.mode",
 ]
 
 MARKED_PRIVATE = [
@@ -22039,6 +22317,141 @@ def self_test() -> int:
         refusal = _refused(judging_data)
         check(label, refusal == outcome, f"reported {refusal!r}")
 
+    # § 41's `browser`: how a screenshot reading reaches a judged target. ⛔ The
+    # credential plants are assembled from pieces at run time, for the boundary
+    # carrier's reason: a literal of the shape in this file is the leak itself.
+    judged_name = as_text(_a_deploy_target()["name"])
+    token_shape = "gh" + "p_" + "Q7" * 18
+    assigned_shape = "pass" + "word=" + "k3Rf9wQz" + "Lm2xVb7T"
+
+    def with_browser(entry: Value, **data_overrides: Value) -> Block:
+        planted = _judging_one_target(browser={judged_name: entry})
+        planted.update(data_overrides)
+        return planted
+
+    def an_instrument(**overrides: Value | _Absent) -> Block:
+        entry: dict[str, Value | _Absent] = {
+            "launch": "a-browser-command",
+            "origin": "https://a-frontend.invalid",
+            "allowed": "an-allowed-origins-command",
+        }
+        entry.update(overrides)
+        return _stated(entry)
+
+    credential_plants: list[tuple[str, Block, str]] = [
+        (
+            f"an origin carrying {what} is refused",
+            with_browser(an_instrument(origin=origin)),
+            f"verify.browser.{judged_name}.origin",
+        )
+        for what, origin in (
+            ("a credential in its userinfo", "https://gate:" + "Zq8vLm2x" + "@a-frontend.invalid"),
+            ("a query", "https://a-frontend.invalid?a=b"),
+            ("a fragment", "https://a-frontend.invalid#a"),
+        )
+    ] + [
+        (
+            f"a literal gate value in the launch command's {what} is refused",
+            with_browser(an_instrument(launch="a-browser-command " + written)),
+            f"verify.browser.{judged_name}",
+        )
+        for what, written in (
+            ("header", "--header X-Staging-Gate:" + "Zq8vLm2x" + "Kp4wRt7y"),
+            ("basic-auth flag", "-u gate:" + "Zq8vLm2x"),
+            ("URL", "https://gate:" + "Zq8vLm2x" + "@a-frontend.invalid/"),
+        )
+    ]
+    for credential_label, credential_data, credential_outcome in credential_plants:
+        refusal = _refused(credential_data)
+        check(credential_label, refusal == credential_outcome, f"reported {refusal!r}")
+    referenced = with_browser(an_instrument(
+        launch='a-browser-command --header "X-Staging-Gate: $A_GATE_CREDENTIAL"',
+        gate={"credential": "A_GATE_CREDENTIAL"}))
+    _block_under(referenced, "environment")["inherits"] = [
+        *as_list(_get(referenced, "environment.inherits")), "A_GATE_CREDENTIAL"]
+    check("a header whose value is the gate variable's `$` reference loads",
+          _refused(referenced) is None, f"refused on {_refused(referenced)!r}")
+    browser_beside_none: Block = {**_a_valid_example(), "verify": {
+        "carrier": "none", "absent_reason": "a reason",
+        "browser": {judged_name: an_instrument()}}}
+    browser_plants: list[tuple[str, Block, str]] = [
+        (
+            "an instrument for a target `identity` does not judge on is refused",
+            _judging_one_target(browser={"not-a-target": an_instrument()}),
+            "verify.browser.not-a-target",
+        ),
+        (
+            "an instrument stating no launch command is refused",
+            with_browser(an_instrument(launch=_ABSENT)),
+            f"verify.browser.{judged_name}.launch",
+        ),
+        (
+            "an instrument stating no allowed-origins command is refused",
+            with_browser(an_instrument(allowed=_ABSENT)),
+            f"verify.browser.{judged_name}.allowed",
+        ),
+        (
+            "an origin carrying a path is refused, an origin being a scheme and a host",
+            with_browser(an_instrument(origin="https://a-frontend.invalid/a-page")),
+            f"verify.browser.{judged_name}.origin",
+        ),
+        (
+            "a key no instrument has is refused, naming it",
+            with_browser(an_instrument(headers="a-header")),
+            f"verify.browser.{judged_name}.headers",
+        ),
+        (
+            "a literal token planted in the launch command is refused",
+            with_browser(an_instrument(launch=f"a-browser-command --header {token_shape}")),
+            f"verify.browser.{judged_name}",
+        ),
+        (
+            "a literal value assigned to a credential's name is refused",
+            with_browser(an_instrument(launch=f"a-browser-command {assigned_shape}")),
+            f"verify.browser.{judged_name}",
+        ),
+        (
+            "a gate whose credential is a value rather than a variable name is refused",
+            with_browser(an_instrument(gate={"credential": "user:" + "k3Rf9wQz"})),
+            f"verify.browser.{judged_name}.gate.credential",
+        ),
+        (
+            "a token's shape written where the variable's name goes is refused",
+            with_browser(an_instrument(gate={"credential": token_shape})),
+            f"verify.browser.{judged_name}",
+        ),
+        (
+            "an instrument stated beside an absent carrier is refused, naming it",
+            browser_beside_none,
+            "verify.browser",
+        ),
+        (
+            "a gate stating anything beside the credential's name is refused",
+            with_browser(an_instrument(gate={"credential": "A_GATE_CREDENTIAL",
+                                             "user": "a-user"})),
+            f"verify.browser.{judged_name}.gate",
+        ),
+        (
+            "a gate naming a variable `environment.inherits` does not list is refused",
+            with_browser(an_instrument(gate={"credential": "A_GATE_CREDENTIAL"}),
+                         environment={"inherits": ["ANOTHER_VARIABLE"]}),
+            f"verify.browser.{judged_name}.gate.credential",
+        ),
+    ]
+    for browser_label, browser_data, browser_outcome in browser_plants:
+        refusal = _refused(browser_data)
+        check(browser_label, refusal == browser_outcome, f"reported {refusal!r}")
+    browser_loads: list[tuple[str, Block]] = [
+        ("an instrument with no gate loads", with_browser(an_instrument())),
+        ("an instrument naming its gate's credential variable loads",
+         with_browser(an_instrument(gate={"credential": "A_GATE_CREDENTIAL"}),
+                      environment={"inherits": ["A_GATE_CREDENTIAL"]})),
+        ("a project stating no instrument at all loads", _judging_one_target()),
+    ]
+    for browser_label, browser_data in browser_loads:
+        refusal = _refused(browser_data)
+        check(browser_label, refusal is None, f"refused on {refusal!r}")
+
     print("\n§ 31, how a suite's needs are established -- both sides of it:")
     # ⛔ Built on § 41's own fixture, because the deploy need is established
     # through `verify.identity`: a plant over a project judging nothing would be
@@ -23735,6 +24148,31 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a preview path written blank", "deploy[0].live_data_step.preview.at",
          at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
              preview={"run": "a-listing-of-writes", "at": "  "}))])),
+        ("nothing pending stated both ways",
+         "deploy[0].live_data_step.preview.nothing_pending_run",
+         at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
+             preview={"run": "a-listing-of-writes", "nothing_pending_exit": 3,
+                      "nothing_pending_run": "a-pending-check"}))])),
+        ("nothing pending stated as the exit status of a listing",
+         "deploy[0].live_data_step.preview.nothing_pending_exit",
+         at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
+             preview={"run": "a-listing-of-writes", "nothing_pending_exit": 0}))])),
+        ("nothing pending stated as the status of a program that failed",
+         "deploy[0].live_data_step.preview.nothing_pending_exit",
+         at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
+             preview={"run": "a-listing-of-writes", "nothing_pending_exit": 1}))])),
+        ("nothing pending stated as the status of a command not found",
+         "deploy[0].live_data_step.preview.nothing_pending_exit",
+         at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
+             preview={"run": "a-listing-of-writes", "nothing_pending_exit": 127}))])),
+        ("nothing pending stated as a word rather than a status",
+         "deploy[0].live_data_step.preview.nothing_pending_exit",
+         at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
+             preview={"run": "a-listing-of-writes", "nothing_pending_exit": "none pending"}))])),
+        ("a nothing-pending command written blank",
+         "deploy[0].live_data_step.preview.nothing_pending_run",
+         at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
+             preview={"run": "a-listing-of-writes", "nothing_pending_run": "  "}))])),
         ("a record command written blank", "deploy[0].live_data_step.record",
          at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(record="   "))])),
         ("who performs the write, outside its alternation",
@@ -25221,6 +25659,8 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          _an_e2e_register_with(judged=["a-judged-tree", "   "])),
         ("a case glob of a shape that matches nothing",
          "e2e_register.cases", _an_e2e_register_with(cases=["*"])),
+        ("a covered-trees column named by something other than one header",
+         "e2e_register.covers", _an_e2e_register_with(covers=["covers"])),
         ("a declaration that is no command at all",
          "executed.declares", _an_executed_with(declares=["a-command"])),
         ("a report command written blank",
@@ -27343,28 +27783,39 @@ def _unread_suite(check: _Check) -> None:
           unstated.get("goal.budget") == 3, f"read {unstated.get('goal.budget')!r}")
 
     planted = copy.deepcopy(stated)
-    _must_block(planted["merge"])["mode"] = "auto_when_proven"
+    _must_block(planted["goal"])["on_spent"] = "ask"
     planted["critics"] = 2
     held = loaded(planted)
     check("a stated non-default resolves to the default",
-          held.get("merge.mode") == "ask" and held.get("critics") == 1,
-          f"read {held.get('merge.mode')!r} and {held.get('critics')!r}")
+          held.get("goal.on_spent") == "stop" and held.get("critics") == 1,
+          f"read {held.get('goal.on_spent')!r} and {held.get('critics')!r}")
     check("and the value it stated is kept for the report",
-          held.unread == {"critics": 2, "merge.mode": "auto_when_proven"},
+          held.unread == {"critics": 2, "goal.on_spent": "ask"},
           f"kept {held.unread!r}")
     check("and the report reaches `unavailable`, naming the value and § 46 by its number",
-          any("`merge.mode` is stated as 'auto_when_proven'" in line and line.endswith("(§ 46).")
+          any("`goal.on_spent` is stated as 'ask'" in line and line.endswith("(§ 46).")
               for line in held.unavailable()))
 
     blank = copy.deepcopy(stated)
-    _must_block(blank["merge"])["mode"] = None
+    _must_block(blank["goal"])["on_spent"] = None
     blank["critics"] = None
     silent_blank = loaded(blank)
     check("a marked key written blank takes the default, with nothing reported as stated",
-          silent_blank.get("merge.mode") == "ask" and silent_blank.get("critics") == 1
+          silent_blank.get("goal.on_spent") == "stop" and silent_blank.get("critics") == 1
           and silent_blank.unread == {},
-          f"read {silent_blank.get('merge.mode')!r}, {silent_blank.get('critics')!r}, "
+          f"read {silent_blank.get('goal.on_spent')!r}, {silent_blank.get('critics')!r}, "
           f"unread {silent_blank.unread!r}")
+
+    # § 49's setting is read, and its tiers are what it reads.
+    a_tier: Block = {"name": "docs", "paths": ["docs/**"], "max_changed_lines": 40,
+                     "max_deleted_lines": 10}
+    policy = copy.deepcopy(stated)
+    policy["merge"] = {"mode": "auto_when_proven", "tiers": [a_tier]}
+    admitted = loaded(policy)
+    check("a stated `auto_when_proven` is read rather than resolved, the key carrying no mark",
+          admitted.get("merge.mode") == "auto_when_proven" and admitted.unread == {}
+          and admitted.get("merge.tiers") == [a_tier],
+          f"read {admitted.get('merge.mode')!r}, unread {admitted.unread!r}")
 
     # ⛔ The collection form, whose views share every block with the project's
     # dict and with each other: a key resolved in place at the first root left
@@ -27375,16 +27826,16 @@ def _unread_suite(check: _Check) -> None:
           bool(collection))
     if collection:
         several = copy.deepcopy(_must_block(collection))
-        several["merge"] = {"mode": "auto_when_proven"}
+        several["contract"] = {"scope": "item"}
         several["goal"] = {**_must_block(several.get("goal") or {}), "on_spent": "ask"}
         several["critics"] = 2
-        wanted = {"critics": 2, "goal.on_spent": "ask", "merge.mode": "auto_when_proven"}
+        wanted = {"critics": 2, "goal.on_spent": "ask", "contract.scope": "item"}
         project = loaded(several)
         check("in the collection form the project's record holds every stated value",
               project.unread == wanted, f"kept {project.unread!r}")
         check("and so does every root's own view, each resolved to the default",
               len(project.views) > 1 and all(
-                  view.unread == wanted and view.get("merge.mode") == "ask"
+                  view.unread == wanted and view.get("contract.scope") == "none"
                   and view.get("goal.on_spent") == "stop"
                   for view in project.views.values()),
               f"kept {[(k, v.unread) for k, v in project.views.items()]!r}")
@@ -27399,6 +27850,21 @@ def _unread_suite(check: _Check) -> None:
     refusals: tuple[tuple[str, Callable[[Block], None], str], ...] = (
         ("a value outside the key's alternation, which no mark resolves away",
          lambda d: _must_block(d["merge"]).__setitem__("mode", "auto"), "merge.mode"),
+        ("a merge policy stating no tier, which would admit nothing it could name",
+         lambda d: d.__setitem__("merge", {"mode": "auto_when_proven"}), "merge.tiers"),
+        ("a tier with no glob, which holds no path",
+         lambda d: d.__setitem__("merge", {"mode": "auto_when_proven", "tiers": [
+             {"name": "a", "paths": [], "max_changed_lines": 1, "max_deleted_lines": 0}]}),
+         "merge.tiers[0]"),
+        ("a tier whose bound is no whole number",
+         lambda d: d.__setitem__("merge", {"mode": "auto_when_proven", "tiers": [
+             {"name": "a", "paths": ["**"], "max_changed_lines": -1, "max_deleted_lines": 0}]}),
+         "merge.tiers[0].max_changed_lines"),
+        ("a tier's name stated twice, which the record could not tell apart",
+         lambda d: d.__setitem__("merge", {"mode": "auto_when_proven", "tiers": [
+             {"name": "a", "paths": ["**"], "max_changed_lines": 1, "max_deleted_lines": 0},
+             {"name": "a", "paths": ["**"], "max_changed_lines": 1, "max_deleted_lines": 0}]}),
+         "merge.tiers[1]"),
         ("no critic at all, which would take away the reviewing role's read",
          lambda d: d.__setitem__("critics", 0), "critics"),
         ("a count of critics written as a list of uses",
@@ -28027,7 +28493,8 @@ def _grouping_value_suite(check: _Check, facts: Facts) -> None:
             FIGURES: [_a_figures_block(reads=f"read-figures {placed}")],
             "live_data_step": _a_live_data_step(
                 backup={"run": f"a-dump {placed}", "verify": f"a-read-back {placed}"},
-                preview={"run": f"a-preview {placed}"},
+                preview={"run": f"a-preview {placed}",
+                         "nothing_pending_run": f"a-pending {placed}"},
                 rehearse=f"a-write --dry {placed}",
                 apply=f"a-write {placed}",
             ),
@@ -28164,6 +28631,7 @@ def _grouping_value_suite(check: _Check, facts: Facts) -> None:
         step["apply"] == "a-write 5.7" and step["rehearse"] == "a-write --dry 5.7"
         and step["backup"] == {"run": "a-dump 5.7", "verify": "a-read-back 5.7"}
         and as_block(step["preview"])["run"] == "a-preview 5.7"
+        and as_block(step["preview"])["nothing_pending_run"] == "a-pending 5.7"
         and step["grouping"] == "5.7" and step["grouping_unhanded"] == []
         and step["grouping_places"] == list(LIVE_DATA_GROUPED),
         f"answered {step!r}",

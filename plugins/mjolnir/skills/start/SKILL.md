@@ -243,7 +243,8 @@ claim that races and a refusal that leaves a branch behind for every later pass 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" take \
   --repo-root <code-root> --branch-prefix <prefix> --item <number> --title <title> \
-  --tree-dir <tree-dir> [--grouping-value "<the value the item carries>" [--grouping <name>]]
+  --tree-dir <tree-dir> [--grouping-value "<the value the item carries>" [--grouping <name>]] \
+  [--assign-role "<the role this work is for, where the gate names none>"]
 ```
 
 ⛔ **The base is the carrier's to derive, and this role hands it the item's grouping value rather
@@ -289,22 +290,24 @@ carries it.
     disposition and never about which item to start.
   - **Named** ⇒ stop and ask, there being no next candidate to fall through to.
 
-**The assignee is written beside the claim and is not part of it.** It goes through `assign`, and
-where every session authenticates as the same user it carries *taken* and nothing more — it says
-on the item what the ref already says in the branch namespace. Nothing reads it as the claim.
+**The assignee is written beside the claim and is not part of it.** ⛔ **The same command writes
+it, through `assign`, once the claim is taken** — this role composes no write of its own, so no
+session can take a claim and leave the item reading as unstarted. Where every session
+authenticates as the same user it carries *taken* and nothing more: it says on the item what the
+ref already says in the branch namespace, and nothing reads it as the claim.
 
 ⛔ **Where the project carries a role-to-person map, the identity written is the one that map
-answers with**, looked up through the reader rather than left to whoever is running:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --person-for "<the role this work is for>"
-```
-
+answers with**, looked up by the carrier rather than left to whoever is running. The role is the
+one the gate's `assignee_matches_role` names, or `--assign-role` where the gate names none.
 [`§ 27`](../../config/schema.md#27-the-role-to-person-map) states why: the gate compares the person
 on an item against that same map, so an assignee written as *whoever took it* is one the gate is
-configured to reject. Where the lookup stops — no map carried, a pointer that did not resolve, a
-map naming no such role — the write falls back to *taken* as above, and the reply says which of
-the two happened; a session never guesses the identity instead.
+configured to reject. Where the lookup stops — no map carried, no role named, a pointer that did
+not resolve, a map naming no such role — the write falls back to the identity the tracker
+authenticates as.
+
+The command's `assignee:` line says which of the two it wrote and where the identity came from,
+or that nothing was written and why: `assign` unavailable, or the write failed. Either way the
+claim stands, the exit is the claim's, and the reply carries the line as it came back.
 
 ## 5. The tree, and the two things that go wrong after the cut
 
@@ -314,6 +317,18 @@ session's own working directory is what enforces `work_in_shared_checkout`: a tr
 path satisfies every call that takes a root explicitly and none of the tools that do not take one,
 and those write wherever the session is standing. ⛔ **A run that cannot enter the tree it cut is
 a stop**, and the reply says so.
+
+⛔ **The entry is never made silently over an agent this session dispatched and that is still
+running with a shell**: from the entry on, every shell call it makes outside the tree is refused.
+[`§ 10`](../../config/schema.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched)
+states the rule and what reads it. Where the entry is refused naming agents, wait for each one's
+completion notification and enter then, or stop it and name in the reply what it leaves
+unfinished. Neither answer is a stop of this pass, and entering by another route is not a third
+one. The same reading, asked of a transcript by hand:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/entering.py" running --transcript <the session's transcript>
+```
 
 The path entered is the one the claim reported, never one composed again here: a path re-assembled
 at this step is a second derivation that may differ from the tree that exists, and entering a
@@ -371,8 +386,9 @@ content enumerates.
 - what the shell holds that `environment.inherits` does not name, where the report named anything;
 - the branch, the tree, that the session is now in it, and the upstream check;
 - which port fallback was taken, where one was;
-- **which identity was written beside the claim and where it came from** — the map's answer with its
-  pointer and key named, or that the lookup stopped and the write carries *taken*
+- **which identity was written beside the claim and where it came from**, as the claim command's
+  `assignee:` line states it — the map's answer with its pointer and key named, the authenticated
+  identity with the stop it fell back from, or that nothing was written and why
   ([`§ 27`](../../config/schema.md#27-the-role-to-person-map)). Never the identity alone: one with
   no provenance reads as a fact this role held;
 - anything that could not be established, named rather than omitted
@@ -380,7 +396,8 @@ content enumerates.
 - ⛔ **that the work itself is under way, and which carrier the leg was entered through** — the
   implementing role where the project maps one, the project's own carrier and the label or type
   that routed the item to it, or that it maps none and this session is doing the work, by step 7.
-  A reply that ends without it reads as a pass that stopped at the claim;
+  Where a pipeline runs, the mechanism, and the outcome it returned: the merge ask, a question,
+  or a stop and its leg. A reply that ends without it reads as a pass that stopped at the claim;
 - **what happens when the work is done**: the item's stated acceptance condition answered in the
   tree is what the finishing role is entered on, and the session holding the item enters it —
   [`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask).
@@ -404,6 +421,32 @@ start it.** [`§ The loop → What carries the item forward`](../../config/schem
 makes *the work itself* a leg entered by **this role, as its last act**, on a tree cut and entered —
 which steps 4 and 5 have just produced. A role that waits to be asked is skipped whenever nobody
 asks, and that section's rule binds this leg exactly as it binds the finishing one.
+
+**Whether the legs run as one pipeline is read for an item no route matches**, by
+[`§ 50`](../../config/schema.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it).
+⛔ The route below is read before it: an item routed to a carrier of the project's own is handed
+over to that carrier, and no pipeline runs for it.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" decide
+```
+
+- **It exits 3** ⇒ no pipeline runs, and the rest of this step is the route, unchanged.
+- **It exits 1 or 2** ⇒ a stop, reported as `decide` printed it: a value refused, a role carried
+  other than as a skill, or a configuration that could not be read. ⛔ It is never read as *no
+  pipeline*, so the implementing role is not entered in a pipeline's place.
+- **It exits 0** ⇒ this session owns the pipeline, from the work itself to the merge ask. Under
+  `workflow`, start one workflow with what
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" script --item <the item> --root <the tree>`
+  prints — its `scriptPath` and its `args`, passed as they came back. Under `subagents`, dispatch
+  each leg `orchestrate.py plan` lists as running, in its order, with what
+  `orchestrate.py leg --stage <the leg> --item <the item> --root <the tree>` prints, and read the
+  goal with `orchestrate.py goal --root <the tree>` after every pass. Either way, dispatch each
+  reader a leg asks for and enter the leg again with what came back. Put a question a leg returns
+  through the harness's question tool, and treat a stop it returns as a stop. ⛔ The merge ask is
+  this session's: where the run ends at it, enter the finishing role's second pass here. Read
+  `orchestrate.py records --item <the item> --change <owner/repo#number> --root <the tree>` into
+  that pass, so the ask discloses every record due and names any that is absent.
 
 **Which carrier the leg is entered through is `carriers`'s answer and never this role's choice**
 ([`§ 7`](../../config/schema.md#7-carrier)). Where the project maps the implementing role, this step

@@ -564,10 +564,12 @@ verify:
 open_questions:
   mode: ask
 
-# § 46 at its defaults, written out so a reader sees each was considered: no criteria are written
-# before the work, one critic reads it at each point a role dispatches one, the goal is the item's condition and
-# may spend three returns, every leg enters the next in the session holding the item, and every
-# merge is asked.
+# § 46 at its defaults but one, written out so a reader sees each was considered: no criteria are
+# written before the work, one critic reads it at each point a role dispatches one, the goal is the
+# item's condition and may spend three returns, and every leg enters the next in the session
+# holding the item. The one that is not a default is the merge: a change touching documentation
+# alone, small and deleting little, merges without the ask where everything § 49 reads admits it,
+# and every other change is asked about.
 contract:
   scope: none
 critics: 1
@@ -580,4 +582,9 @@ orchestration:
   item: none
   milestone: none
 merge:
-  mode: ask
+  mode: auto_when_proven
+  tiers:
+    - name: docs
+      paths: ["docs/**", "*.md"]
+      max_changed_lines: 200
+      max_deleted_lines: 40
