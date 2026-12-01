@@ -11105,7 +11105,7 @@ rediscovered by trial on every pass.
 | key | what it states |
 |---|---|
 | `launch` | the whole command that drives a browser and writes one screenshot, run in the repository the target's act is in |
-| `origin` | the origin every reading on the target is taken on, `http://` or `https://` and a host |
+| `origin` | the origin every reading on the target is taken on: `http://` or `https://`, a host and an optional port, with no userinfo, path, query or fragment |
 | `allowed` | the command printing the origins the target itself allows, one per line, read off the running target's own configuration |
 | `gate.credential` | where the target has a gate, the **name** of the environment variable its credential is read from |
 
@@ -11120,7 +11120,10 @@ under `baseline.harness`, which is durable by the rule above.
 ⛔ **The credential is named and never valued.** § 28 states that a credential is not a private
 value to move out of the tracked file, and § 14 holds every credential out of every configured
 value. So `gate.credential` is a variable name. A value carrying a credential's shape anywhere in
-this block is refused, as is a name that `environment.inherits` does not list. A variable the gate
+this block is refused, and so is a header, basic-auth or URL credential written into `launch` or
+`allowed` as anything but a `$` reference to a variable. A name that `environment.inherits` does
+not list is refused too. ⚠️ A literal written anywhere else, with no shape and no flag around it,
+is a string like any other, and no reader can tell it apart. A variable the gate
 names and the shell does not hold stops the pass before any reading is taken. That is a
 precondition, not a defect in the subject.
 
@@ -11130,13 +11133,14 @@ a disallowed origin with a page that looks broken: requests refused across origi
 buttons that do nothing. A reading taken there is about the origin, not the change. A command that
 prints nothing leaves the allowed set unestablished, and that stops the pass too.
 
-⛔ **A target with no instrument stated has no browser reading, and the record says so.** That is
-not a pass: the record carries `browser.instrument: null` and the sentence saying no screenshot was
+⛔ **A target with no instrument stated has no browser reading, and the record says so.** That is not
+a pass: the record carries `browser.instrument: null` and the sentence saying no screenshot was
 taken. Where an instrument is stated, the record holds each reading against it. A reading taken with
-another command or on another origin is refused, as is a width `breakpoints` does not carry. A width
-it does carry with no reading holds the item. Each reading carries the instrument and the origin
-beside it, with its date held to the commit the target serves by the same arithmetic as every other
-reading.
+another command or on another origin is refused, as is a width `breakpoints` does not carry. So is a
+reading whose command exited nonzero, and one naming a file that is not a screenshot kept under the
+baseline's readings. A width it does carry with no reading holds the item. Each reading carries the
+instrument and the origin beside it, with its date held to the commit the target serves by the same
+arithmetic as every other reading.
 
 ### What the role records, and what it may not record
 
@@ -11172,7 +11176,9 @@ person-judged tier is the one place on
 human; taking the machine readings first makes the handover one criterion wide rather than one item
 wide. Its machine half is larger than its judged half.
 
-⛔ **This role launches nothing.** Launching a change's test tiers is the reviewing leg's by
+⛔ **This role launches no test tier.** The screenshot instrument `browser` states is not one: it
+takes one reading of the target per width and selects no set of cases. Launching a change's test
+tiers is the reviewing leg's by
 [§ The loop](#the-loop), which states that no role on that list launches one anywhere else — so what
 this role does with a tier is read what it reported, exactly as § 33's deploy does. Which tiers
 exist and what each needs is § 31's; what a run executed and the floor it is judged against is

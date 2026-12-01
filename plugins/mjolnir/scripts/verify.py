@@ -143,7 +143,7 @@ NO_BROWSER = (
 )
 
 # The keys a screenshot reading carries on the record (§ 41), each one owed.
-SHOT = ("width", "origin", "instrument", "file", "at")
+SHOT = ("width", "origin", "instrument", "file", "at", "exit_status")
 
 # What the instrument's command is handed, through its environment and never its
 # arguments (§ 41).
@@ -577,7 +577,8 @@ def shoot(resolved: _Resolved, name: str, item: str,
         try:
             ran = subprocess.run(launch, shell=True, cwd=answer["root"], env=handed,
                                  capture_output=True, text=True, timeout=600)
-            status, printed = ran.returncode, ran.stdout
+            status = ran.returncode
+            printed = ran.stdout + (f"\n--- stderr ---\n{ran.stderr}" if ran.stderr else "")
         except (OSError, subprocess.SubprocessError) as broken:
             status, printed = -1, str(broken)
         console = os.path.join(kept, f"{width}.console.txt")
@@ -636,9 +637,10 @@ def _browser_on_record(answer: _Plan, stated: config.Value, commit_stamp: dateti
             )
         for key in SHOT:
             value = entry.get(key)
-            if key == "width":
+            if key in ("width", "exit_status"):
                 if isinstance(value, bool) or not isinstance(value, int):
-                    raise CannotAnswer(f"{where} states no width it was taken at (§ 41).")
+                    raise CannotAnswer(f"{where} states no {key!r}, which a screenshot reading "
+                                       "carries beside it (§ 41).")
             elif not isinstance(value, str) or not value.strip():
                 raise CannotAnswer(f"{where} states no {key!r}, which a screenshot reading "
                                    "carries beside it (§ 41).")
@@ -656,6 +658,21 @@ def _browser_on_record(answer: _Plan, stated: config.Value, commit_stamp: dateti
         if config.as_text(entry["origin"]).strip().rstrip("/") != origin:
             raise CannotAnswer(f"{where} was taken on {entry['origin']!r}, and the origin "
                                f"this target states is {origin!r} (§ 41).")
+        # ⛔ Taken through the instrument, and not only named after it: the command
+        # exited 0 and wrote a file that is there, under the readings kept beneath
+        # the baseline's path, which is where `shoot` and nothing else writes them.
+        if entry["exit_status"] != 0:
+            raise CannotAnswer(f"{where} records the instrument exiting {entry['exit_status']}, "
+                               "so it carries no reading and is taken again (§ 11, § 41).")
+        shot = os.path.realpath(config.as_text(entry["file"]))
+        readings_root = os.path.realpath(os.path.join(_harness(answer), "readings"))
+        if os.path.commonpath([shot, readings_root]) != readings_root:
+            raise CannotAnswer(f"{where} names {entry['file']!r}, which is not under "
+                               f"{readings_root!r}, where the instrument's readings are kept "
+                               "(§ 41).")
+        if not os.path.isfile(shot) or not os.path.getsize(shot):
+            raise CannotAnswer(f"{where} names {entry['file']!r}, which holds no screenshot, so "
+                               "nothing was read at that width (§ 41).")
         at = config.as_text(entry["at"])
         if _stamp(at, f"{where}'s date") < commit_stamp:
             raise CannotAnswer(
@@ -1554,19 +1571,32 @@ def self_test() -> int:
                  "'instrument'"),
                 ("a reading taken before the commit the target serves is refused",
                  {**taken[0], "at": before}, "cannot accept the item"),
+                ("a reading naming a file that was never written is refused",
+                 {**taken[0], "file": os.path.join(harness, "readings", "never-written.png")},
+                 "holds no screenshot"),
+                ("a reading naming a file outside the kept readings is refused",
+                 {**taken[0], "file": launched}, "is not under"),
+                ("a reading whose instrument exited nonzero is refused, its mark removed or not",
+                 {**taken[0], "exit_status": 4}, "exiting 4"),
             ):
                 said = refused(lambda: record(gated, "a-target", "7",
                                               some_readings(browser=[planted, taken[1]])))
                 check(label, said is not None and words in said, f"said {said!r}")
 
         failing = produced("a width whose command fails is shot", lambda: shoot(
-            shooting(launch="exit 4"), "a-target", "8", environ={}))
+            shooting(launch="echo the-reason >&2; exit 4"), "a-target", "8", environ={}))
         check("a width whose command failed is unestablished, never a reading",
               failing is not None
               and all(one.get("unestablished") for one in config.as_blocks(failing["readings"])),
               f"answered {failing!r}")
+        check("and what the command said on its error stream is kept with the reading",
+              failing is not None and all(
+                  "the-reason" in open(config.as_text(one["console"]), encoding="utf-8").read()
+                  for one in config.as_blocks(failing["readings"])),
+              f"answered {failing!r}")
         if failing is not None:
-            said = refused(lambda: record(shooting(launch="exit 4"), "a-target", "8",
+            said = refused(lambda: record(shooting(launch="echo the-reason >&2; exit 4"),
+                                          "a-target", "8",
                                           some_readings(browser=failing["readings"])))
             check("and the record refuses it, so it is taken again",
                   said is not None and "unestablished" in said, f"said {said!r}")

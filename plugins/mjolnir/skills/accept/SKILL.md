@@ -207,8 +207,8 @@ states the instrument and what the command is handed. The carrier takes one read
   command.
 - **A width whose command failed is unestablished**: it is taken again, not recorded.
 
-The readings it prints go into the readings file under `browser`, as printed. Step 6 holds each one
-to the instrument and the origin it was taken with.
+The `readings` list it prints goes into the readings file under `browser`, each entry as printed.
+Step 6 holds each one to the instrument and the origin it was taken with.
 
 ## 6. The record, held to its shape rather than written by eye
 

@@ -757,7 +757,7 @@ verify:
   browser:
     "<the shared environment work is published to>":
       launch: "<the command that drives a browser and writes one screenshot>"
-      origin: "https://<the-allowed-frontend-host>"
+      origin: "https://allowed-frontend.example"
       allowed: "<the command printing the origins the target itself allows>"
       gate:
         credential: STAGING_GATE_CREDENTIAL

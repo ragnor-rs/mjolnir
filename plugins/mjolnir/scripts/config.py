@@ -8757,10 +8757,30 @@ def _validate_verify(data: Block) -> None:
     _validate_browser(data, sorted(identity))
 
 
-# The one shape an origin has here: a scheme a browser drives and a host, with no
-# path, since an origin carrying a path is a page and two of those on one host are
-# one origin to the target's allow list.
-ORIGIN = re.compile(r"^https?://[^/\s]+$")
+# The one shape an origin has here: a scheme a browser drives, a host and an
+# optional port. ⛔ No path, query or fragment, since an origin carrying one is a
+# page; and no userinfo, since `user:value@` is a credential written into the URL.
+ORIGIN = re.compile(r"^https?://[A-Za-z0-9.-]+(?::[0-9]+)?$")
+
+# The places a gate's credential is written into a command: a header flag, a
+# basic-auth flag and a URL's userinfo. ⛔ Each value there is a `$` reference to
+# the variable or it is a literal, whatever its shape -- the one a header carries
+# need look like nothing the boundary grammar knows.
+GATE_VALUES = (
+    re.compile(r"""(?:^|\s)(?:-H|--header)(?:\s+|=)['"]?[A-Za-z0-9_-]+:\s*(?P<value>[^'"\s]+)"""),
+    re.compile(r"""(?:^|\s)(?:-u|--user)(?:\s+|=)['"]?[^:\s'"]+:(?P<value>[^'"\s@]+)"""),
+    re.compile(r"://[^/\s:@]+:(?P<value>[^/\s@]+)@"),
+)
+
+
+def _literal_gate_values(text: str) -> list[str]:
+    """Every header, basic-auth or userinfo value in text that is not a `$` reference."""
+    return [
+        match.group(0).strip()[:40] + "..."
+        for pattern in GATE_VALUES
+        for match in pattern.finditer(text)
+        if not str(match.group("value")).startswith("$")
+    ]
 
 # The keys one target's instrument states (§ 41), and the ones it must.
 BROWSER_KEYS = ("launch", "origin", "allowed", "gate")
@@ -8817,6 +8837,11 @@ def _validate_browser(data: Block, judged: list[str]) -> None:
         if isinstance(gate_stated, dict) and isinstance(gate_stated.get("credential"), str):
             scanned["gate"] = {**gate_stated, "credential": f"${gate_stated['credential']}"}
         found = boundary.credentials(_dump_yaml({target: scanned}, allow_unicode=True))
+        found += [
+            f"`{key}` writes a gate value that is no `$` reference: {where_found}"
+            for key in ("launch", "allowed")
+            for where_found in _literal_gate_values(str(entry[key]))
+        ]
         if found:
             raise ConfigError(
                 where,
@@ -8828,8 +8853,8 @@ def _validate_browser(data: Block, judged: list[str]) -> None:
         if not ORIGIN.match(origin):
             raise ConfigError(
                 f"{where}.origin",
-                f"is {origin!r}; an origin is `http://` or `https://` and a host, with no "
-                "path (§ 41).",
+                f"is {origin!r}; an origin is `http://` or `https://`, a host and an optional "
+                "port, with no userinfo, path, query or fragment (§ 41).",
             )
         gate = entry.get("gate")
         if gate is None:
@@ -22132,6 +22157,39 @@ def self_test() -> int:
         entry.update(overrides)
         return _stated(entry)
 
+    credential_plants: list[tuple[str, Block, str]] = [
+        (
+            f"an origin carrying {what} is refused",
+            with_browser(an_instrument(origin=origin)),
+            f"verify.browser.{judged_name}.origin",
+        )
+        for what, origin in (
+            ("a credential in its userinfo", "https://gate:" + "Zq8vLm2x" + "@a-frontend.invalid"),
+            ("a query", "https://a-frontend.invalid?a=b"),
+            ("a fragment", "https://a-frontend.invalid#a"),
+        )
+    ] + [
+        (
+            f"a literal gate value in the launch command's {what} is refused",
+            with_browser(an_instrument(launch="a-browser-command " + written)),
+            f"verify.browser.{judged_name}",
+        )
+        for what, written in (
+            ("header", "--header X-Staging-Gate:" + "Zq8vLm2x" + "Kp4wRt7y"),
+            ("basic-auth flag", "-u gate:" + "Zq8vLm2x"),
+            ("URL", "https://gate:" + "Zq8vLm2x" + "@a-frontend.invalid/"),
+        )
+    ]
+    for credential_label, credential_data, credential_outcome in credential_plants:
+        refusal = _refused(credential_data)
+        check(credential_label, refusal == credential_outcome, f"reported {refusal!r}")
+    referenced = with_browser(an_instrument(
+        launch='a-browser-command --header "X-Staging-Gate: $A_GATE_CREDENTIAL"',
+        gate={"credential": "A_GATE_CREDENTIAL"}))
+    _block_under(referenced, "environment")["inherits"] = [
+        *as_list(_get(referenced, "environment.inherits")), "A_GATE_CREDENTIAL"]
+    check("a header whose value is the gate variable's `$` reference loads",
+          _refused(referenced) is None, f"refused on {_refused(referenced)!r}")
     browser_beside_none: Block = {**_a_valid_example(), "verify": {
         "carrier": "none", "absent_reason": "a reason",
         "browser": {judged_name: an_instrument()}}}
