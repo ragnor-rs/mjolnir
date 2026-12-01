@@ -1,12 +1,14 @@
 name: Item sections
 
-# The sections a project declares for a work item beyond the procedure's own, the one consumer that
-# holds a body to them, and the dated section § 3's append mode adds to a confirmed duplicate. Held
-# to § 3 and § 4.4 of plugins/mjolnir/config/schema.md; no copy of either is carried here.
+# The one consumer that holds a work item's body to its template's semantic sections and to the
+# sections a project declares beyond the procedure's own, and the dated section § 3's append mode
+# adds to a confirmed duplicate. Held to § 3 and § 4.4 of plugins/mjolnir/config/schema.md; no copy
+# of either is carried here.
 #
-# ⚠️ This repository declares no section and rewrites its duplicates, so pointed at this tree the
-# module answers that nothing is declared and nothing is appended. What this run holds is the
-# reading itself, against planted declarations, bodies and appended sections.
+# ⚠️ This repository carries no template file, declares no section and rewrites its duplicates, so
+# pointed at this tree the module answers that nothing is held and nothing is appended. What this
+# run holds is the reading itself, against planted templates, declarations, bodies and appended
+# sections.
 
 on:
   pull_request:
@@ -38,5 +40,5 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
 
       # One step, one command, and the same string `host.checks` states this run mirrors.
-      - name: Hold a body to the declared sections
+      - name: Hold a body to its template's sections and the declared ones
         run: python3 plugins/mjolnir/scripts/item_sections.py --self-test

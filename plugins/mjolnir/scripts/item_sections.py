@@ -1,13 +1,27 @@
 #!/usr/bin/env python3
-"""Hold a work item's body to the sections this project declares beyond the procedure's.
+"""Hold a work item's body to its template's semantic sections and the declared ones.
 
-`work_item.template.declared` (§ 4.4) is where a project requires sections of
-its own -- an implementation plan written from a scan of the code is the
-measured case. ⛔ **This module states no rule of its own.** The keys an entry
-carries, what each means, and what a body owes a section are
-`../config/schema.md` § 4.4's, read through the shared reader; what this
-module owns is reading a body against them, once, for the filing role that
-writes a body and for anyone reading one back.
+§ 4.4 names the semantic sections the procedure depends on -- the outcome, the
+acceptance condition, the reproduction -- and `work_item.template.declared` is
+where a project requires sections of its own, an implementation plan written
+from a scan of the code being the measured case. ⛔ **This module states no
+rule of its own.** Which sections a template carries, the keys an entry
+carries, and what a body owes a section are `../config/schema.md` § 4.4's,
+read through the shared reader; what this module owns is reading a body
+against them, once, for the filing role that writes a body and for anyone
+reading one back.
+
+What it refuses, under `template.carrier: file`, of the semantic sections --
+each template's set read off the file `by_type` names, through the headings
+`sections` maps:
+
+  * a body carrying **no semantic section at all**;
+  * semantic sections carried together that **no one template carries**;
+  * a section **the template the body owes carries**, missing -- the one
+    `by_type` keys the item's type to where `--type` is given, otherwise what
+    every template the body may be using carries;
+  * a semantic section **the type's template does not carry**;
+  * a semantic section the body carries with **nothing under it**.
 
 What it refuses, per declared section:
 
@@ -39,8 +53,10 @@ sections are governed, and what the reading cannot see, are § 8's.
 
 Usage:
     item_sections.py [--skills-root DIR]   the sections this project declares
-    item_sections.py check --body-file PATH [--code-root DIR]
-                                           hold a body to them
+    item_sections.py check --body-file PATH [--code-root DIR] [--type TYPE]
+                                           hold a body to its template's
+                                           semantic sections and the declared
+                                           ones
     item_sections.py addendum --before PATH --material PATH [--date YYYY-MM-DD]
                                            a confirmed duplicate's body with its
                                            dated section added
@@ -51,8 +67,9 @@ Usage:
     item_sections.py --self-test           assert every answer against planted
                                            bodies, then report this project's own
 
-Exit status: 0 the body holds, 1 it does not, 2 the configuration or the body
-could not be read, 3 this project declares no section -- or, for `addendum` and
+Exit status: 0 the body holds, 1 it does not, 2 the configuration, the body or
+a template file could not be read, 3 this project carries no template file and
+declares no section -- or, for `addendum` and
 `appended`, states `rewrite`, so there is no dated section to compose or hold --
 or, for `register`, states no item audience. ⚠️ The last is § 11's
 rule at a command line: *nothing to hold a body to* collapsed into 0 reads as a
@@ -175,11 +192,136 @@ def _outside(path: str) -> bool:
     return os.path.isabs(path) or ".." in path.replace("\\", "/").split("/")
 
 
-def hold(configuration: config.Config, body: str,
-         code_root: str | None = None) -> list[Problem]:
-    """Every problem a body has against the declared sections; `[]` where it holds."""
-    found = sections_of(body)
+SEMANTIC = ("outcome", "acceptance", "reproduction")
+TEMPLATE_CARRIER = "work_item.template.carrier"
+
+
+class TemplateUnread(Exception):
+    """A template file `by_type` names could not be read, which is not a pass."""
+
+
+def _fold(heading: str) -> str:
+    return heading.strip().casefold()
+
+
+def semantic_headings(configuration: config.Config) -> dict[str, str]:
+    """Each of § 4.4's semantic sections `sections` maps, to the heading it maps it to.
+
+    Empty where the project carries no template file: under `carrier: none` the
+    filing role chooses its own headings, so there is no heading to hold a body to.
+    """
+    if configuration.get(TEMPLATE_CARRIER) != "file":
+        return {}
+    mapped = config.as_block(configuration.get("work_item.template.sections") or {})
+    return {name: str(mapped[name]).strip() for name in SEMANTIC
+            if isinstance(mapped.get(name), str) and str(mapped[name]).strip()}
+
+
+def templates(configuration: config.Config) -> dict[str, set[str]]:
+    """Each template file `by_type` names, to the semantic sections its headings carry.
+
+    ⛔ Read off the files the configuration names, through the headings `sections`
+    maps -- never off a body's own headings -- since which sections a template
+    carries is what identifies the template a body uses (§ 4.4). Empty where
+    `by_type` names none.
+    """
+    headings = semantic_headings(configuration)
+    directory = str(configuration.get("work_item.template.dir") or "")
+    named = config.as_block(configuration.get("work_item.template.by_type") or {})
+    carried: dict[str, set[str]] = {}
+    for file_name in named.values():
+        name = str(file_name)
+        if name in carried:
+            continue
+        path = os.path.join(configuration.skills_root, directory, name)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                found = sections_of(handle.read())
+        except (OSError, UnicodeDecodeError) as exc:
+            raise TemplateUnread(f"the template {path} could not be read: {exc}") from exc
+        carried[name] = {section for section, heading in headings.items()
+                         if _fold(heading) in found}
+    return carried
+
+
+PROCEDURES_OWN = {"outcome", "acceptance"}
+
+
+def template_for(configuration: config.Config, item_type: str | None) -> str | None:
+    """The template file `by_type` keys the item's type to, or None where it keys none."""
+    if item_type is None:
+        return None
+    named = config.as_block(configuration.get("work_item.template.by_type") or {})
+    chosen = named.get(item_type)
+    return str(chosen) if chosen is not None else None
+
+
+def hold_template(configuration: config.Config, found: dict[str, list[str]],
+                  item_type: str | None = None) -> list[Problem]:
+    """Every problem a body has against the semantic sections its template owes.
+
+    Where the item's type is given and `by_type` keys it, that template owes its
+    sections, and a semantic section it does not carry is a type the body does
+    not agree with. Otherwise the templates a body may be using are those
+    carrying every semantic section it carries, and it owes each section all of
+    them carry. Where `by_type` names no file, the outcome and the acceptance
+    condition are owed, being the procedure's rather than a template's. Each
+    section it carries holds something, and a body carrying none is a note
+    rather than work (§ 4.4).
+    """
+    headings = semantic_headings(configuration)
+    if not headings:
+        return []
     problems: list[Problem] = []
+    carried = {name for name, heading in headings.items() if _fold(heading) in found}
+    if not carried:
+        return [{"section": ", ".join(headings), "heading": " | ".join(headings.values()),
+                 "problem": "the body carries no section of any template, which is a note "
+                            "rather than work"}]
+    owed = carried | (PROCEDURES_OWN & set(headings))
+    known = templates(configuration)
+    typed = template_for(configuration, item_type)
+    if typed is not None and typed in known:
+        owed = known[typed] | carried
+        for name in SEMANTIC:
+            if name in carried and name not in known[typed]:
+                problems.append({"section": name, "heading": headings[name],
+                                 "problem": f"carried, and {typed}, the template the type "
+                                            f"{item_type!r} uses, does not carry it"})
+    elif known:
+        candidates = [name for name, sections in known.items() if carried <= sections]
+        if not candidates:
+            names = ", ".join(name for name in SEMANTIC if name in carried)
+            return [{"section": names,
+                     "heading": " | ".join(headings[name] for name in SEMANTIC
+                                           if name in carried),
+                     "problem": f"carried together, which no one template carries "
+                                f"({', '.join(sorted(known))})"}]
+        owed = set.intersection(*(known[name] for name in candidates))
+    for name in SEMANTIC:
+        if name not in owed:
+            continue
+        key = _fold(headings[name])
+        if key not in found:
+            problems.append({"section": name, "heading": headings[name],
+                             "problem": "the template this body uses carries it, and the "
+                                        "body does not"})
+        elif not _content(found[key]):
+            problems.append({"section": name, "heading": headings[name],
+                             "problem": "carried with nothing under it, which reads as "
+                                        "answered"})
+    return problems
+
+
+def hold(configuration: config.Config, body: str,
+         code_root: str | None = None, item_type: str | None = None) -> list[Problem]:
+    """Every problem a body has against its template's sections and the declared ones.
+
+    `[]` where it holds. Raises `TemplateUnread` where a template file the
+    configuration names cannot be read.
+    """
+    found = sections_of(body)
+    problems: list[Problem] = hold_template(configuration, found, item_type)
 
     def problem(entry: config.Block, what: str) -> None:
         problems.append({"section": config.as_text(entry["name"]),
@@ -413,7 +555,10 @@ def _child(block: config.Block, key: str) -> config.Block:
 
 def _a_project(tmp: str, entries: list[config.Value] | None = None,
                addendum: str | None = None,
-               triple: config.Block | None = None) -> config.Config:
+               triple: config.Block | None = None, *,
+               template_files: dict[str, str] | None = None,
+               carrier_none: bool = False,
+               sections: dict[str, str] | None = None) -> config.Config:
     """A loadable configuration in a tree of its own, declaring `entries` or nothing.
 
     Built from an example rather than written here, for the reason the sibling
@@ -436,10 +581,37 @@ def _a_project(tmp: str, entries: list[config.Value] | None = None,
         language = config.as_block(data["language"])
         _child(language, "artifacts")["work_item"] = {
             "language": language["work_item"], **triple}
-    os.makedirs(os.path.join(tmp, ".claude"), exist_ok=True)
+    if sections is not None:
+        _child(template, "sections").update(sections)
+    if carrier_none:
+        template.clear()
+        template.update({"carrier": "none", "absent_reason": "planted"})
+        if entries is not None:
+            template["declared"] = entries
+    os.makedirs(os.path.join(tmp, ".claude", "templates"), exist_ok=True)
+    for name, text in (TEMPLATE_FILES if template_files is None else template_files).items():
+        with open(os.path.join(tmp, ".claude", "templates", name), "w",
+                  encoding="utf-8") as handle:
+            handle.write(text)
     with open(os.path.join(tmp, config.CONFIG_PATH), "w", encoding="utf-8") as handle:
         handle.write(config._dump_yaml(data, allow_unicode=True))
     return config.load(tmp)
+
+
+def _write(path: str, text: str) -> bool:
+    """Write `text` to `path`, true so a check can do it inline."""
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    return True
+
+
+# The example's two template files, as a project carrying them would write them:
+# the defect template carries a reproduction and the feature template does not,
+# which is § 4.4's measured shape.
+TEMPLATE_FILES = {
+    "bug.md": "### Reproduction\n\n1.\n\n### Outcome\n\n\n### Acceptance check\n\n- \n",
+    "feature.md": "### Outcome\n\n\n### Acceptance check\n\n- \n",
+}
 
 
 A_PLAN: config.Block = {
@@ -546,7 +718,8 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check("a deeper heading inside a section stays part of it",
               problems_of(project, nested) == [], str(hold(project, nested)))
         fenced = ("### Implementation plan\n\n```sh\n# a comment, not a heading\n```\n"
-                  "Read `lib/reader.py`.\n")
+                  "Read `lib/reader.py`.\n\n### Outcome\n\nIt works.\n\n"
+                  "### Acceptance check\n\n- It holds.\n")
         check("a line inside a fenced block is not read as a heading",
               problems_of(project, fenced) == [], str(hold(project, fenced)))
         sibling = A_BODY.replace("1. Change", "### Acceptance check\n\n1. Change")
@@ -592,12 +765,159 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
               main(["check", "--skills-root", tmp, "--body-file",
                     os.path.join(tmp, "absent.md")]) == 2)
         bare = os.path.join(tmp, "bare")
-        _a_project(bare)
-        check("a project declaring none exits 3 and files as before",
+        _a_project(bare, carrier_none=True)
+        check("a project carrying no template file and declaring none exits 3 and files "
+              "as before",
               main(["check", "--skills-root", bare, "--body-file", body_file])
               == NOTHING_DECLARED)
         check("and its declared list reads as empty rather than absent",
               declared(config.load(bare)) == [])
+        undeclared = os.path.join(tmp, "undeclared")
+        _a_project(undeclared)
+        with open(body_file, "w", encoding="utf-8") as handle:
+            handle.write("### Implementation plan\n\nRead `lib/reader.py`.\n")
+        check("a project declaring none but carrying template files still holds a body to "
+              "them, exiting 1",
+              main(["check", "--skills-root", undeclared, "--body-file", body_file]) == 1)
+        check("and exits 0 on a body its template holds",
+              _write(body_file, A_BODY)
+              and main(["check", "--skills-root", undeclared, "--body-file", body_file]) == 0)
+        unreadable = os.path.join(tmp, "unreadable")
+        _a_project(unreadable, template_files={"bug.md": TEMPLATE_FILES["bug.md"]})
+        check("a template file the configuration names and nobody can read exits 2, "
+              "not a pass",
+              main(["check", "--skills-root", unreadable, "--body-file", body_file]) == 2)
+
+        print()
+        print("the semantic sections the template a body uses carries (§ 4.4)")
+        semantic = _a_project(os.path.join(tmp, "semantic"))
+        check("each template's semantic sections are read off the file `by_type` names",
+              templates(semantic) == {"bug.md": {"reproduction", "outcome", "acceptance"},
+                                      "feature.md": {"outcome", "acceptance"}},
+              str(templates(semantic)))
+        blank_acceptance = A_BODY.replace("- It holds.", "")
+        check("an empty acceptance section is refused, naming the section and its heading",
+              hold(semantic, blank_acceptance)
+              == [{"section": "acceptance", "heading": "Acceptance check",
+                   "problem": "carried with nothing under it, which reads as answered"}],
+              str(hold(semantic, blank_acceptance)))
+        no_acceptance = A_BODY.replace("### Acceptance check\n\n- It holds.\n", "")
+        check("a missing acceptance section is refused, every template carrying one",
+              hold(semantic, no_acceptance)
+              == [{"section": "acceptance", "heading": "Acceptance check",
+                   "problem": "the template this body uses carries it, and the body does "
+                              "not"}],
+              str(hold(semantic, no_acceptance)))
+        no_outcome = A_BODY.replace("### Outcome\n\nSomething is possible.\n", "")
+        check("a missing outcome section is refused the same way",
+              [each["section"] for each in hold(semantic, no_outcome)] == ["outcome"],
+              str(hold(semantic, no_outcome)))
+        blank_outcome = A_BODY.replace("Something is possible.", "<!-- fill -->")
+        check("an outcome section holding only a hidden comment is refused as empty",
+              [each["section"] for each in hold(semantic, blank_outcome)] == ["outcome"],
+              str(hold(semantic, blank_outcome)))
+        defect = "### Reproduction\n\n1. Run it.\n\n" + A_BODY
+        check("a defect body carrying a filled reproduction holds",
+              hold(semantic, defect) == [], str(hold(semantic, defect)))
+        blank_steps = defect.replace("1. Run it.", "")
+        check("an empty reproduction on a defect body is refused",
+              [each["section"] for each in hold(semantic, blank_steps)] == ["reproduction"],
+              str(hold(semantic, blank_steps)))
+        check("a feature body owes no reproduction, its template carrying none",
+              hold(semantic, A_BODY) == [], str(hold(semantic, A_BODY)))
+        reproduction_only = "### Reproduction\n\n1. Run it.\n"
+        check("a body carrying a reproduction owes what the defect template carries",
+              [each["section"] for each in hold(semantic, reproduction_only)]
+              == ["outcome", "acceptance"], str(hold(semantic, reproduction_only)))
+        templateless = "### Something\n\nWords.\n"
+        check("a body carrying no section of any template is refused",
+              [each["problem"] for each in hold(semantic, templateless)]
+              == ["the body carries no section of any template, which is a note rather "
+                  "than work"], str(hold(semantic, templateless)))
+        apart = _a_project(os.path.join(tmp, "apart"), template_files={
+            "bug.md": "### Reproduction\n\n### Acceptance check\n",
+            "feature.md": "### Outcome\n\n### Acceptance check\n"})
+        mixed = "### Reproduction\n\n1. Run it.\n\n### Outcome\n\nIt works.\n"
+        check("sections carried together that no one template carries are refused",
+              [each["problem"] for each in hold(apart, mixed)]
+              == ["carried together, which no one template carries (bug.md, feature.md)"],
+              str(hold(apart, mixed)))
+        none_carried = _a_project(os.path.join(tmp, "none"), carrier_none=True)
+        check("a project with `template.carrier: none` holds a body to no template",
+              hold(none_carried, templateless) == [], str(hold(none_carried, templateless)))
+
+        print()
+        print("the item's type, read through `by_type`, deciding the template")
+        check("a defect body leaving the reproduction out is refused once its type is given",
+              hold(semantic, A_BODY, item_type="bug")
+              == [{"section": "reproduction", "heading": "Reproduction",
+                   "problem": "the template this body uses carries it, and the body does "
+                              "not"}],
+              str(hold(semantic, A_BODY, item_type="bug")))
+        check("the same body holds as a feature, whose template carries no reproduction",
+              hold(semantic, A_BODY, item_type="feature") == [],
+              str(hold(semantic, A_BODY, item_type="feature")))
+        check("a section the type's template does not carry is refused as a mismatch",
+              [each["problem"] for each in hold(semantic, defect, item_type="chore")]
+              == ["carried, and feature.md, the template the type 'chore' uses, does not "
+                  "carry it"], str(hold(semantic, defect, item_type="chore")))
+        check("a type `by_type` keys no template to falls back to what the body carries",
+              hold(semantic, A_BODY, item_type="epic") == [],
+              str(hold(semantic, A_BODY, item_type="epic")))
+        with open(body_file, "w", encoding="utf-8") as handle:
+            handle.write(A_BODY)
+        check("`check --type` holds the body to that type's template, exiting 1",
+              main(["check", "--skills-root", os.path.join(tmp, "semantic"),
+                    "--body-file", body_file, "--type", "bug"]) == 1)
+
+        print()
+        print("a template set the configuration states no file for, or cannot decode")
+        untyped = os.path.join(tmp, "untyped")
+        _a_project(untyped)
+        untyped_path = os.path.join(untyped, config.CONFIG_PATH)
+        with open(untyped_path, encoding="utf-8") as handle:
+            untyped_data = config.as_block(config._load_yaml(handle.read(), untyped_path))
+        _child(_child(untyped_data, "work_item"), "template").pop("by_type", None)
+        _write(untyped_path, config._dump_yaml(untyped_data, allow_unicode=True))
+        check("with no `by_type`, a body carrying only an outcome owes the acceptance "
+              "condition",
+              [each["section"] for each in hold(config.load(untyped),
+                                                "### Outcome\n\nIt works.\n")]
+              == ["acceptance"], str(hold(config.load(untyped), "### Outcome\n\nIt works.\n")))
+        undecodable = os.path.join(tmp, "undecodable")
+        _a_project(undecodable)
+        with open(os.path.join(undecodable, ".claude", "templates", "feature.md"),
+                  "wb") as raw:
+            raw.write(b"\xff\xfe### Outcome\n")
+        check("a template file that is not UTF-8 exits 2, not a body that does not hold",
+              main(["check", "--skills-root", undecodable, "--body-file", body_file]) == 2)
+
+        print()
+        print("the adopter shape the defect was measured on, planted")
+        adopter = _a_project(os.path.join(tmp, "adopter"), [
+            {"name": "desired", "heading": "Желаемое поведение", "fills": "x",
+             "source": "request", "required": False},
+            {"name": "actual", "heading": "Фактическое поведение", "fills": "x",
+             "source": "request", "required": False},
+        ], template_files={
+            "bug.md": "### Шаги воспроизведения\n### Ожидаемое поведение\n"
+                      "### Фактическое поведение\n### Критерии приёмки\n",
+            "feature.md": "### Критерии приёмки\n",
+        }, sections={"outcome": "Ожидаемое поведение", "acceptance": "Критерии приёмки",
+                     "reproduction": "Шаги воспроизведения"})
+        improvement = ("### Желаемое поведение\n\nВидно.\n\n### Фактическое поведение\n\n"
+                       "Не видно.\n\n### Критерии приёмки\n\n")
+        check("an Improvement body with an empty acceptance section is refused",
+              [each["heading"] for each in hold(adopter, improvement)]
+              == ["Критерии приёмки"], str(hold(adopter, improvement)))
+        check("a body with no template section at all is refused",
+              any("no section of any template" in each["problem"]
+                  for each in hold(adopter, "### Фактическое поведение\n\nНе видно.\n")))
+        bug = ("### Шаги воспроизведения\n\n\n### Ожидаемое поведение\n\nВидно.\n\n"
+               "### Фактическое поведение\n\nНе видно.\n\n### Критерии приёмки\n\n- Видно.\n")
+        check("an empty reproduction on a Bug body is refused",
+              [each["heading"] for each in hold(adopter, bug)] == ["Шаги воспроизведения"],
+              str(hold(adopter, bug)))
 
         print()
         print("§ 3's append mode, composed and held")
@@ -901,6 +1221,7 @@ class _Arguments:
     what: str | None
     body_file: str
     code_root: str | None
+    item_type: str | None
     before: str
     material: str
     date: str | None
@@ -909,16 +1230,21 @@ class _Arguments:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Hold a work item's body to the sections this project declares.",
+        description="Hold a work item's body to its template's semantic sections and the "
+                    "sections this project declares.",
     )
     parser.add_argument("--skills-root", default=".")
     parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="what")
-    reading = sub.add_parser("check", help="hold a body to the declared sections")
+    reading = sub.add_parser("check", help="hold a body to its template's semantic sections "
+                                           "and the declared ones")
     reading.add_argument("--skills-root", default=".")
     reading.add_argument("--body-file", required=True)
     reading.add_argument("--code-root", default=None,
                          help="where a code-sourced section's files must exist")
+    reading.add_argument("--type", dest="item_type", default=None,
+                         help="the item's type, whose `by_type` template decides what "
+                              "the body owes")
     composing = sub.add_parser("addendum", help="a duplicate's body with its dated section")
     composing.add_argument("--skills-root", default=".")
     composing.add_argument("--before", required=True, help="the existing body, as read")
@@ -953,12 +1279,12 @@ def main(argv: list[str] | None = None) -> int:
         print(_dump({"declared": entries}))
         return 0 if entries else NOTHING_DECLARED
 
-    if not entries:
+    if not entries and not semantic_headings(configuration):
         print(_dump({
             "holds": None, "problems": [],
-            "report": ["This project declares no section beyond the procedure's "
-                       "(`work_item.template.declared: []`), so a body is held to "
-                       "nothing here and files as it did before the key existed (§ 4.4)."],
+            "report": ["This project carries no template file and declares no section "
+                       "beyond the procedure's, so a body is held to nothing here and "
+                       "files as it did before either key existed (§ 4.4)."],
         }))
         return NOTHING_DECLARED
     try:
@@ -967,7 +1293,11 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as exc:
         print(f"the body could not be read: {exc}", file=sys.stderr)
         return 2
-    problems = hold(configuration, body, args.code_root)
+    try:
+        problems = hold(configuration, body, args.code_root, args.item_type)
+    except TemplateUnread as exc:
+        print(exc, file=sys.stderr)
+        return 2
     print(_dump({"holds": not problems, "problems": problems}))
     return 1 if problems else 0
 

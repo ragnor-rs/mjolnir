@@ -413,18 +413,24 @@ entry states and from what its entry says fills it. What an entry carries, and w
 sourced from the code owes, are [`§ 4.4`](../../config/schema.md#44-template)'s. **Where a section
 is sourced from the code, read the code before writing it, and name every file read** — the section
 is a claim about that code, and the names are what lets someone check it. Then hold the body to
-the declarations before it is written:
+its template's semantic sections and to the declarations before it is written:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/item_sections.py" check --body-file <the body> \
-  --code-root <the item's code root>
+  --code-root <the item's code root> [--type <the item's type>]
 ```
 
-- **Exit 0** ⇒ the body carries every declared section it owes.
-- **Exit 1** ⇒ each problem is named with its section. **Fix the body and run it again**; an item
-  written over a refusal is a section the next role reads as answered.
-- **Exit 3** ⇒ the project declares none, and the item is filed as it was before the key existed.
-- **Exit 2** ⇒ the configuration or the body could not be read, which is not a pass.
+`--type` is passed wherever a carrier states the item's type, so the template that type keys
+decides what the body owes.
+
+- **Exit 0** ⇒ the body carries, filled, every semantic section its template owes and every
+  declared section it owes.
+- **Exit 1** ⇒ each problem is named with its section and heading. **Fix the body and run it
+  again**; an item written over a refusal is a section the next role reads as answered.
+- **Exit 3** ⇒ the project carries no template file and declares no section, and the item is filed
+  as it was before either key existed.
+- **Exit 2** ⇒ the configuration, the body or a template file could not be read, which is not a
+  pass.
 
 **The body is written to be validated by whoever ordered the work**, not by whoever will do it. The
 acceptance condition is the whole point of the item: work can only be rejected against what was
