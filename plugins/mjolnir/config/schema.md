@@ -4535,19 +4535,23 @@ session's own transcript and refuses the entry while it names one.
 
 | what the transcript holds | what the carrier reads |
 |---|---|
-| an agent dispatched with a result marking it launched in the background | running |
-| a task notification naming that launch or that agent, with any status | stopped. `completed`, `failed` and `killed` were each read out of a session store, and a stopped agent holds no shell whichever it was |
+| an agent dispatched with a result marking it launched in the background | running. ⛔ The result's structured half decides wherever the harness wrote one, since a foreground agent's report can quote the launch sentence |
+| a dispatch whose result is not in the transcript yet | running: one issued in the same turn as the entry, or not yet written, is unknown, and unknown is not idle |
+| a task notification the harness delivered, naming that launch or that agent, with any status | stopped. `completed`, `failed` and `killed` were each read out of a session store, and a stopped agent holds no shell whichever it was. ⛔ A notification quoted in a file the session read or in a brief it wrote is a copy, and clears nothing |
+| a stop the session issued for that agent | stopped, whether or not the agent was still there: an agent a resumed session's earlier process took with it never notifies, and stopping it is how the entry is cleared |
 | a message sent to a stopped agent after its notification | running again: the harness resumes the agent that receives one |
+| the same call or the same result written to the transcript twice | read once, the first result deciding — measured live as one agent named twice |
 | an agent whose type resolves to a definition whose `tools:` names no shell tool | nothing to lose, and not counted |
 | an agent whose type resolves to no definition, or to one naming no `tools:` at all | counted: unknown is not shell-less, and a definition naming none inherits the shell |
 | a transcript that cannot be read | the entry refused, on the terms of a removal whose machine cannot be asked: unreadable is not idle |
 
 ⛔ **A role dispatching an agent while it stands in a tree hands it that tree as its working
 directory, and the brief says so.** An agent works from the directory the brief names, by absolute
-path, and a brief naming none leaves it to resolve one for itself. Where the carrier composing the
-brief is this plugin's, the brief carries the tree as a field and the carrier refuses a brief whose
-tree is not the one the role stands in. That is [§ 47](#what-a-brief-carries)'s plan for the
-research workers, the one shell-holding agent this plugin dispatches.
+path, and a brief naming none leaves it to resolve one for itself. ⛔ Where this plugin composes the
+briefs, the plan every brief is written from names the tree, and the carrier refuses a plan whose
+tree is not the root it is kept against, which is the tree the dispatching role stands in. That is
+[§ 47](#what-a-brief-carries)'s plan for the research workers, the one shell-holding agent this
+plugin dispatches.
 
 ⛔ **A role dispatching from the shared checkout before any tree exists is dispatching agents an
 entry will cut.** Where its own route enters a tree next, it waits for them before the entry, which
@@ -11733,10 +11737,9 @@ other.
 The plan names three absolute paths every brief passes on: the plugin's scripts directory, because
 a worker's shell does not set `CLAUDE_PLUGIN_ROOT`; the skills root, so a script reads this
 project's configuration whatever directory the worker's shell starts in; and the tree the
-dispatching role stands in, which is the worker's working directory by
-[§ 10](#what-entering-a-tree-does-to-the-agents-a-session-dispatched). ⛔ A plan whose tree is not
-the root it is kept against is refused. A worker can invoke the plugin's skills, and a skill's text
-reaches it with every script path already absolute.
+dispatching role stands in, which is the worker's working directory and is held by
+[§ 10](#what-entering-a-tree-does-to-the-agents-a-session-dispatched). A worker can invoke the
+plugin's skills, and a skill's text reaches it with every script path already absolute.
 
 What a worker returns is text read from outside the procedure, as the item and the files it read
 were, so the lead puts it through

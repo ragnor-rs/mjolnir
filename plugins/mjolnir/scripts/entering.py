@@ -1,33 +1,14 @@
 #!/usr/bin/env python3
 """Refuse to enter a tree while an agent this session dispatched is still running with a shell.
 
-The rule is `plugins/mjolnir/config/schema.md § 10 -> What entering a tree does to the agents a
-session dispatched`, which states it and the measurement behind it. Neither is restated here.
+The rule, what counts as running, and the measurement behind both are
+`plugins/mjolnir/config/schema.md § 10 -> What entering a tree does to the agents a session
+dispatched`. None of it is restated here: this module performs that subsection's table, reading
+the session's own transcript on the `PreToolUse` arm of the tool that enters a tree, and refusing
+the entry while the reading names an agent.
 
-What this module holds is the part a document cannot: that the entry is not made silently over
-a running agent. A session asked to look before it enters is a session that can forget to, which
-is how the measured case lost an agent's cleanup. So the reading is taken by the `PreToolUse` arm
-on the tool that enters a tree, out of the session's own transcript, and the entry is refused while
-any agent it names is running.
-
-What is read, and from where:
-
-- **An agent dispatched to run in the background** is an `Agent` (or `Task`) tool call whose
-  result the harness marked as launched asynchronously -- `toolUseResult.isAsync`, its
-  `async_launched` status, or the launch sentence in the result's text where the structured half
-  is absent.
-- **An agent that stopped** is one a `<task-notification>` names, by the tool call that launched
-  it or by its agent id, with any status: `completed`, `failed` and `killed` were each read out of
-  this machine's session store, and a stopped agent holds no shell whichever it was.
-- **An agent resumed** is one a later `SendMessage` addresses by its agent id after the
-  notification that stopped it: the harness's own note says the same agent may run again.
-- **An agent with no shell** loses nothing at the entry. Its type is resolved to a definition --
-  this plugin's own `agents/`, the project's `.claude/agents/`, the person's `~/.claude/agents/`
-  -- and one whose `tools:` names no shell tool is not counted. ⛔ A type that resolves to no
-  definition is counted: unknown is not shell-less, and the built-in types hold a shell.
-
-⛔ **A transcript that cannot be read refuses the entry**, on the terms § 10 states for a removal
-whose machine cannot be asked: unreadable is not idle.
+What the module adds is how each row is read off a transcript line, which the surface does not
+carry and which is stated at the function that reads it.
 
 Usage:
     entering.py guard                       the `PreToolUse` arm, payload on stdin
@@ -66,9 +47,14 @@ CARRIER_CLASS = "guard"
 CITATION = "schema.md § 10 → What entering a tree does to the agents a session dispatched"
 ANCHOR = "what-entering-a-tree-does-to-the-agents-a-session-dispatched"
 
-ENTERING_TOOL = "EnterWorktree"
+# The tool that enters a tree is named once, in the carrier that loads the tree's rule on it.
+from load_the_rules import ENTERING_TOOL  # noqa: E402
+
 DISPATCHING_TOOLS = ("Agent", "Task")
 RESUMING_TOOL = "SendMessage"
+STOPPING_TOOL = "TaskStop"
+NOTIFICATION_KIND = "task-notification"
+QUEUED = "queued_command"
 SHELL_TOOLS = ("Bash", "PowerShell")
 PLUGIN_NAME = "mjolnir"
 
@@ -89,7 +75,10 @@ class Dispatch:
     description: str
     subagent_type: str
     agent_id: str = ""
-    running: bool = False
+    # ⚠️ Running until its result says otherwise: a call whose result is not in the file yet -- one
+    # issued in the same turn as the entry, or not yet flushed -- is unknown, and unknown is not idle.
+    running: bool = True
+    answered: bool = False
 
 
 def _block(loaded: object) -> dict[str, object]:
@@ -136,9 +125,34 @@ def _launched(record: dict[str, object], part: dict[str, object]) -> tuple[bool,
     if not agent_id:
         match = AGENT_ID.search(texts)
         agent_id = match.group(1) if match else ""
-    asynchronous = structured.get("isAsync") is True \
-        or structured.get("status") == "async_launched" or LAUNCHED_TEXT in texts
-    return asynchronous, agent_id
+    if structured:
+        # ⛔ The structured half decides wherever the harness wrote one. A foreground agent's
+        # report can quote the launch sentence, and read off the text it would never be cleared.
+        return (structured.get("isAsync") is True
+                or structured.get("status") == "async_launched"), agent_id
+    return LAUNCHED_TEXT in texts, agent_id
+
+
+def _notifications(record: dict[str, object]) -> list[str]:
+    """The notification bodies a record carries, where the harness wrote it as a notification.
+
+    ⛔ Only a record the harness itself delivered as one: a notification quoted in a file this
+    session read, in a brief it wrote or in its own text is a copy, and read as the event it would
+    clear an agent that is still running.
+    """
+    message = _block(record.get("message"))
+    attachment = _block(record.get("attachment"))
+    if _block(record.get("origin")).get("kind") == NOTIFICATION_KIND:
+        candidates = _strings(message.get("content"))
+    elif record.get("type") == "user" and isinstance(message.get("content"), str):
+        candidates = [_text(message.get("content"))]
+    elif attachment.get("type") == QUEUED:
+        candidates = [_text(attachment.get("prompt"))]
+    else:
+        return []
+    return [found.group(1) for text in candidates
+            if text.lstrip().startswith("<" + NOTIFICATION_KIND + ">")
+            for found in NOTIFICATION.finditer(text)]
 
 
 def dispatches(lines: list[str]) -> list[Dispatch]:
@@ -153,15 +167,14 @@ def dispatches(lines: list[str]) -> list[Dispatch]:
         record = _block(loaded)
         if not record:
             continue
-        for text in _strings(record):
-            for found_notification in NOTIFICATION.finditer(text):
-                body_text = found_notification.group(1)
-                use = NOTIFIED_TOOL_USE.search(body_text)
-                task = NOTIFIED_TASK.search(body_text)
-                for dispatch in order:
-                    if (use and dispatch.tool_use_id == use.group(1)) \
-                            or (task and dispatch.agent_id and dispatch.agent_id == task.group(1)):
-                        dispatch.running = False
+        for body_text in _notifications(record):
+            use = NOTIFIED_TOOL_USE.search(body_text)
+            task = NOTIFIED_TASK.search(body_text)
+            for dispatch in order:
+                if (use and dispatch.tool_use_id == use.group(1)) \
+                        or (task and dispatch.agent_id and dispatch.agent_id == task.group(1)):
+                    dispatch.running = False
+                    dispatch.answered = True
         for part in _parts(record):
             kind = part.get("type")
             if kind == "tool_use" and part.get("name") in DISPATCHING_TOOLS:
@@ -177,6 +190,14 @@ def dispatches(lines: list[str]) -> list[Dispatch]:
                 )
                 by_use[dispatch.tool_use_id] = dispatch
                 order.append(dispatch)
+            elif kind == "tool_use" and part.get("name") == STOPPING_TOOL:
+                # A stop is the stop, whether or not the agent was still there to receive it: an
+                # agent a resumed session's earlier process took with it never notifies, and
+                # stopping it is the remedy the refusal names.
+                stopped = _text(_block(part.get("input")).get("task_id"))
+                for dispatch in order:
+                    if stopped and stopped in (dispatch.agent_id, dispatch.tool_use_id):
+                        dispatch.running = False
             elif kind == "tool_use" and part.get("name") == RESUMING_TOOL:
                 addressed = _text(_block(part.get("input")).get("to"))
                 for dispatch in order:
@@ -184,8 +205,11 @@ def dispatches(lines: list[str]) -> list[Dispatch]:
                         dispatch.running = True
             elif kind == "tool_result":
                 found = by_use.get(_text(part.get("tool_use_id")))
-                if found is None:
+                # ⚠️ The first result is the answer: one written again after the agent's
+                # notification would otherwise set it running for good.
+                if found is None or found.answered:
                     continue
+                found.answered = True
                 asynchronous, agent_id = _launched(record, part)
                 found.agent_id = agent_id
                 found.running = asynchronous
@@ -416,6 +440,24 @@ def self_test() -> int:
         check("a dispatch written twice to the transcript is named once",
               refused(result) and reason(result).count("QA staging pages") == 1
               and "1 agent(s)" in reason(result), reason(result))
+        result = answer([qa])
+        check("a dispatch whose result is not written yet is counted (unknown is not idle)",
+              refused(result), json.dumps(result))
+        quoted = ("<task-notification><task-id>a1</task-id><tool-use-id>toolu_a</tool-use-id>"
+                  "<status>completed</status></task-notification>")
+        result = answer([qa, _launch("toolu_a", "a1"),
+                         _use("toolu_q", "Read", {"file_path": "/x"}),
+                         _record("user", _result_part("toolu_q", "file text: " + quoted))])
+        check("a notification quoted in a file the session read clears nothing", refused(result),
+              json.dumps(result))
+        result = answer([qa, _launch("toolu_a", "a1"),
+                         _use("toolu_w", "Agent", {"description": "brief quoting", "prompt": quoted,
+                                                   "subagent_type": "mjolnir:critic"})])
+        check("nor one quoted in a brief the session wrote", refused(result), json.dumps(result))
+        result = answer([qa, _launch("toolu_a", "a1"), _notified("toolu_a", "a1", "completed"),
+                         _launch("toolu_a", "a1")])
+        check("a launch result written again after the notification does not restart the agent",
+              result == {}, json.dumps(result))
         result = answer([qa, _launch("toolu_a", "a1", structured=False)])
         check("the launch read from the result's text alone still refuses", refused(result),
               json.dumps(result))
@@ -462,6 +504,12 @@ def self_test() -> int:
                       _notified("toolu_a", "a1", "completed", by_task_only=True)]) == {})
         check("an agent that ran in the foreground and returned is not running",
               answer([qa, _finished_inline("toolu_a")]) == {})
+        check("a foreground report quoting the launch sentence is read off its structured half",
+              answer([qa, _record("user", _result_part("toolu_a", f"{LAUNCHED_TEXT} quoted"),
+                                  {"status": "completed"})]) == {})
+        check("an agent stopped with TaskStop is not running, notification or none",
+              answer([qa, _launch("toolu_a", "a1"),
+                      _use("toolu_s", STOPPING_TOOL, {"task_id": "a1"})]) == {})
         critic = _use("toolu_c", "Agent", {"description": "diff review", "prompt": "p",
                                            "subagent_type": "mjolnir:critic"})
         check("this plugin's critic holds no shell and loses nothing",
