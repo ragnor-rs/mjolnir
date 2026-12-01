@@ -7132,7 +7132,10 @@ COMMAND_PLACEMENTS = (BATCH_GROUPING,)
 # ⛔ The live data step's commands a run hands the grouping value to. `record` is
 # not one: it is read by a check on the change, where no deploy and no go exist to
 # name a value (§ 35).
-LIVE_DATA_GROUPED = ("backup.run", "backup.verify", "preview.run", "rehearse", "apply")
+LIVE_DATA_GROUPED = (
+    "backup.run", "backup.verify", "preview.run", "preview.nothing_pending_run", "rehearse",
+    "apply",
+)
 # § 33's three purposes a batch command is run for, one run each.
 ADVANCE, PRECONDITION, REPORT = "advance", "precondition", "report"
 # ⛔ An object name and nothing else: hexadecimal is a word every shell reads as
@@ -7806,6 +7809,32 @@ def live_data_command(block: Block, phase: str) -> str | None:
         value = value.get("run") if isinstance(value, dict) else None
     return value if isinstance(value, str) and value.strip() else None
 
+
+# § 35's two ways a preview states that nothing is pending, each the surface's own
+# key: an exit status of the preview itself, or a command whose exit status answers.
+# ⛔ Never a word of the preview's output, which the surface reads none of.
+NOTHING_PENDING_EXIT = "nothing_pending_exit"
+NOTHING_PENDING_RUN = "nothing_pending_run"
+
+
+def live_data_nothing_pending(block: Block) -> tuple[str, int | str] | None:
+    """How a step's preview states that nothing is pending, or `None` where it states nothing.
+
+    `("exit", N)` is the preview exiting N; `("run", command)` is a command whose exit
+    zero says nothing is pending. ⛔ `None` is a step that cannot say so, whose go is
+    asked whatever its preview printed (§ 35).
+    """
+    preview = block.get("preview")
+    if not isinstance(preview, dict) or live_data_command(block, "preview") is None:
+        return None
+    status = preview.get(NOTHING_PENDING_EXIT)
+    if isinstance(status, int) and not isinstance(status, bool):
+        return "exit", status
+    command = preview.get(NOTHING_PENDING_RUN)
+    if isinstance(command, str) and command.strip():
+        return "run", command
+    return None
+
 # § 35's stated absence of a dump, carried inside `backup` in place of its two
 # commands. ⛔ Its name is the surface's own key, and the loader and the carrier
 # read it through this one constant rather than each spelling it.
@@ -8191,6 +8220,32 @@ def _validate_live_data_preview(at: str, block: Block, declared: set[str]) -> No
             f"{at}.preview.at",
             "must be a non-empty path, the file the preview command writes to; "
             "omit it where the command prints its preview (§ 35).",
+        )
+    # ⛔ How *nothing pending* is stated: one exit status or one command, never both,
+    # and never a word of the output (§ 35).
+    if NOTHING_PENDING_EXIT in preview and NOTHING_PENDING_RUN in preview:
+        raise ConfigError(
+            f"{at}.preview.{NOTHING_PENDING_RUN}",
+            f"is stated beside `{NOTHING_PENDING_EXIT}`. A preview states nothing "
+            "pending by its own exit status or by a command, never both (§ 35).",
+        )
+    status = preview.get(NOTHING_PENDING_EXIT)
+    if NOTHING_PENDING_EXIT in preview and (
+        not isinstance(status, int) or isinstance(status, bool) or not 1 <= status <= 255
+    ):
+        raise ConfigError(
+            f"{at}.preview.{NOTHING_PENDING_EXIT}",
+            "must be an exit status from 1 to 255 the preview exits with when nothing "
+            "is pending. ⛔ Never 0, which is the preview listing pending writes (§ 35).",
+        )
+    check = preview.get(NOTHING_PENDING_RUN)
+    if NOTHING_PENDING_RUN in preview and (
+        not isinstance(check, str) or not check.strip()
+    ):
+        raise ConfigError(
+            f"{at}.preview.{NOTHING_PENDING_RUN}",
+            "must be a non-empty command, stated whole, whose exit zero says nothing "
+            "is pending (§ 35).",
         )
 
 
@@ -23551,6 +23606,23 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a preview path written blank", "deploy[0].live_data_step.preview.at",
          at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
              preview={"run": "a-listing-of-writes", "at": "  "}))])),
+        ("nothing pending stated both ways",
+         "deploy[0].live_data_step.preview.nothing_pending_run",
+         at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
+             preview={"run": "a-listing-of-writes", "nothing_pending_exit": 3,
+                      "nothing_pending_run": "a-pending-check"}))])),
+        ("nothing pending stated as the exit status of a listing",
+         "deploy[0].live_data_step.preview.nothing_pending_exit",
+         at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
+             preview={"run": "a-listing-of-writes", "nothing_pending_exit": 0}))])),
+        ("nothing pending stated as a word rather than a status",
+         "deploy[0].live_data_step.preview.nothing_pending_exit",
+         at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
+             preview={"run": "a-listing-of-writes", "nothing_pending_exit": "none pending"}))])),
+        ("a nothing-pending command written blank",
+         "deploy[0].live_data_step.preview.nothing_pending_run",
+         at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
+             preview={"run": "a-listing-of-writes", "nothing_pending_run": "  "}))])),
         ("a record command written blank", "deploy[0].live_data_step.record",
          at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(record="   "))])),
         ("who performs the write, outside its alternation",
@@ -27843,7 +27915,8 @@ def _grouping_value_suite(check: _Check, facts: Facts) -> None:
             FIGURES: [_a_figures_block(reads=f"read-figures {placed}")],
             "live_data_step": _a_live_data_step(
                 backup={"run": f"a-dump {placed}", "verify": f"a-read-back {placed}"},
-                preview={"run": f"a-preview {placed}"},
+                preview={"run": f"a-preview {placed}",
+                         "nothing_pending_run": f"a-pending {placed}"},
                 rehearse=f"a-write --dry {placed}",
                 apply=f"a-write {placed}",
             ),
@@ -27980,6 +28053,7 @@ def _grouping_value_suite(check: _Check, facts: Facts) -> None:
         step["apply"] == "a-write 5.7" and step["rehearse"] == "a-write --dry 5.7"
         and step["backup"] == {"run": "a-dump 5.7", "verify": "a-read-back 5.7"}
         and as_block(step["preview"])["run"] == "a-preview 5.7"
+        and as_block(step["preview"])["nothing_pending_run"] == "a-pending 5.7"
         and step["grouping"] == "5.7" and step["grouping_unhanded"] == []
         and step["grouping_places"] == list(LIVE_DATA_GROUPED),
         f"answered {step!r}",
