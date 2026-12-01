@@ -3961,7 +3961,7 @@ is the ruling that separates it from the reviewing one. It had exactly one artef
 
 So each key answers a question one of the surface's existing sections leaves open —
 [`schema.md § 41`](../plugins/mjolnir/config/schema.md#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)
-states all three, and
+states all four, and
 [`schema.md § 41 → The four buckets`](../plugins/mjolnir/config/schema.md#what-the-criteria-are-read-from-and-the-four-buckets-one-falls-in)
 states what each criterion they are read for owes the record:
 
@@ -3970,6 +3970,7 @@ states what each criterion they are read for owes the record:
 | `verify.identity` | [`schema.md § 33`](../plugins/mjolnir/config/schema.md#33-the-deploy-targets-and-what-reaching-one-invokes) states what a target **is** and what reaching it invokes. It states nothing about reading what a target is **serving**, which a judgement is about: the facet keys a command per target and holds the keys to that list |
 | `verify.baseline` | [`§ 31`](../plugins/mjolnir/config/schema.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) states what a tier needs before it can run. The before-and-after comparison is not a tier by that section's own test — it selects no set of cases — so its two inputs had nowhere to be stated |
 | `verify.breakpoints` | Surface by the test that admits a facet at all: a **shared role** reads it to decide what to hand over. A project-local list would have left the one question a person is asked keyed on a value no role could reach |
+| `verify.browser` | Nothing said what instrument takes a screenshot on a target or how it gets past the target's gate. One adopter's pre-release pass on a gated staging target, with no browser tool in the session, improvised a headless browser in a temporary directory and found four facts by trial before the first reading: the browser library's built-in credentials hung on the gate, only one of the platform's two frontend hostnames was an allowed origin, a fixed mobile bar was missing from full-page captures, and a test account's quota covered about one run. Each is a fact about the target, so the key states the instrument, the origin and the allowed-origins command once, and names the gate's credential variable rather than valuing it ([`schema.md § 41 → `browser``](../plugins/mjolnir/config/schema.md#browser-and-how-a-screenshot-reaches-a-gated-target)) |
 
 ### The two wrong readings of a deployed commit, and why neither is a key
 

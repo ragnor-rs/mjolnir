@@ -566,7 +566,9 @@ environment:
   # `kind: trello` reads exactly them, so a project that renames them here hands its roles a shell
   # the adapter cannot address — which comes back as a failed operation naming both, never as a
   # capability this tracker lacks.
-  inherits: [PATH, HOME, TRELLO_KEY, TRELLO_TOKEN]
+  # The third credential is the shared environment's gate, which `verify.browser` below names:
+  # a screenshot reading reaches that target through it.
+  inherits: [PATH, HOME, TRELLO_KEY, TRELLO_TOKEN, STAGING_GATE_CREDENTIAL]
 
 e2e_register:
   # ⚠️ The decision rather than the absence of one: this project drives the tier by hand, and
@@ -747,6 +749,18 @@ verify:
   # The widths a handover may name, by value. ⛔ Never a device-class name — a name reads like one
   # and is not one, and this project's own layout switches at these two numbers.
   breakpoints: [640, 1024]
+  # How a screenshot reading reaches the shared environment, stated once rather than rediscovered
+  # each pass. The command is handed the origin, the width and the file to write through its
+  # environment, and answers the gate itself. ⛔ `allowed` reads the origins the running target
+  # allows, so a hostname it does not is refused before anything is launched, and the gate's
+  # credential is the variable's name and never its value.
+  browser:
+    "<the shared environment work is published to>":
+      launch: "<the command that drives a browser and writes one screenshot>"
+      origin: "https://allowed-frontend.example"
+      allowed: "<the command printing the origins the target itself allows>"
+      gate:
+        credential: STAGING_GATE_CREDENTIAL
 
 # § 46 at its defaults, written out so a reader sees each was considered: no criteria are written
 # before the work, one critic reads it at each point a role dispatches one, the goal is the item's condition and
