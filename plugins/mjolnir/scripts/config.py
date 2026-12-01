@@ -13663,6 +13663,14 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                 "suite. A value of another shape matches nothing, which reads as "
                 "a suite with no cases in it.",
             )
+        covers = _get(data, "e2e_register.covers")
+        if covers is not None and (not isinstance(covers, str) or not covers.strip()):
+            raise ConfigError(
+                "e2e_register.covers",
+                f"is {covers!r}; § 15 states it as the header of the column naming "
+                "the trees a row covers, one string. A value of another shape names "
+                "no column, so every change would read as reaching no scenario.",
+            )
 
     # § 16. Requiredness is marked on the surface and answers whether each
     # command is written; what each value has to *be* is here.
@@ -25145,6 +25153,8 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          _an_e2e_register_with(judged=["a-judged-tree", "   "])),
         ("a case glob of a shape that matches nothing",
          "e2e_register.cases", _an_e2e_register_with(cases=["*"])),
+        ("a covered-trees column named by something other than one header",
+         "e2e_register.covers", _an_e2e_register_with(covers=["covers"])),
         ("a declaration that is no command at all",
          "executed.declares", _an_executed_with(declares=["a-command"])),
         ("a report command written blank",

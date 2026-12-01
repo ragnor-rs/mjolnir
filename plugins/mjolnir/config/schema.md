@@ -5723,6 +5723,7 @@ e2e_register:
   heading: "<the heading that table sits under>"       # required_when: e2e_register.carrier = file
   exemptions: "<the heading the written-down gaps sit under>"   # required_when: e2e_register.carrier = file
   judged: ["<a tree a change is judged over>"]         # required_when: e2e_register.carrier = file
+  covers: "<the header of the column naming the trees a row covers>"   # optional: absent, what a change reaches is unavailable, never empty
   absent_reason: "…"      # required where the carrier is none
 ```
 
@@ -5764,6 +5765,40 @@ So the form of a row is part of the rule: a row names its case in a code span or
 the path the repository holds or by the path under `suite`. A path written as bare words names
 nothing — a reading loose enough to find a path in any cell finds one in every *Yes* a table carries
 and reports it as a file that is missing.
+
+**A row names a whole case or one scenario of it.** A name holding `::` is a runner's node id —
+`path::name`, or `path::Class::name` — and names the one scenario; any other name is the whole case.
+The grain is the row's, because one case file can hold a dozen scenarios, each minutes long and each
+spending, and a row naming the file claims all of them: deleting eleven leaves it green. A node-id
+row is held both ways, like a file row. A scenario it names that the case does not state reddens,
+naming the row. A case that some row lists by scenario and no row lists whole is held per scenario,
+so each scenario it states with no row is reported. A case listed whole is held as a whole, whatever
+node-id rows sit beside it.
+
+⛔ **The scenarios are read from the case's source, never from the runner's collection.** Collecting
+imports the suite, and an end-to-end suite's imports are where the stack, the credential and the
+spend live, so a collection would take this comparison off the host where it runs. What is read is
+the runner's default collection rule, as pytest states it. A `test`-prefixed function the module
+binds is a scenario, including one defined under a module-level `if`, `try` or `with` and one a
+`from … import` binds. So is a `test`-prefixed method a `Test`-prefixed class defines or inherits
+from a class the module defines, where neither the class nor a base defines `__init__`, with nested
+classes joined by `::`. A parametrised id's `[…]` names an instance of a function the source states
+once, and is held as that function. ⚠️ A scenario a project's own collection settings add is not
+seen. A case whose scenarios are partly out of this file's sight — a base class or a `Test` class
+imported from elsewhere — is reported as unreadable, like a case no parser reads, rather than held
+against a list that is short. Such a case can be listed whole and nothing else, and the run's report
+says how a scenario is read wherever a register carries node-id rows.
+
+**A row can name the trees its scenario covers**, in the column `covers` names, by code span or link
+target as a case is named. A covered tree holding no tracked file reddens: it would make every
+change read as reaching nothing. With the column stated, `check_e2e_register.py --reaches [--base
+<branch>]` prints the scenarios a change reaches. A row is reached by a touched file in a tree it
+covers, or by a touch to the case it names. Each scenario is printed as the node id a runner is
+handed, repository-relative. For a tier [§
+31](#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) marks `started: asked`, that list
+is the subset worth asking to run. ⛔ **A touched file no row reaches is listed as reaching no
+scenario, and never read as nothing to run**: it is a file nobody recorded the coverage of. With
+`covers` absent, the listing reports what a change reaches as *unavailable* rather than empty.
 
 **What `cases` matches, and what a case is.** The glob is read against the path **relative to
 `suite`**, with the wildcards a shell uses and `*` crossing a directory separator — so the default

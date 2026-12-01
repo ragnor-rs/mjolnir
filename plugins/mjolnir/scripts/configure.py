@@ -1136,6 +1136,10 @@ ANSWERED_BY: dict[str, Answer] = {
     "e2e_register.exemptions": ask(
         "Which scenarios are exempt, and why each?",
     ),
+    "e2e_register.covers": ask(
+        "Does the register's table carry a column naming the trees each row covers, "
+        "and under which header?",
+    ),
 
     # --- § 16. What a run executed -----------------------------------------
     "executed.carrier": ask(
