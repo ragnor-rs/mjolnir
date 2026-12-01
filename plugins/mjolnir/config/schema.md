@@ -10938,7 +10938,10 @@ on the target, so the two line up criterion by criterion. A criterion the readin
 ledger does not hold is refused. A ledger criterion the record carries no reading for is reported
 by id and wording, and holds the item: a record silent about one of the item's criteria reads as one
 that covered it. A ledger that is kept and cannot be read is a refusal, never a record taken as
-though none were kept.
+though none were kept. The reading from before the merge is the bundle's own derivation, the one
+the change's section was rendered from, so a criterion the ledger stands uncovered reads uncovered
+on both. The ledger is read in the repository the item's work is in, which on a project with
+several code roots ([§ 4.7](#47-code-root)) may not be the one the target's act is in.
 
 | the bucket | what the record carries |
 |---|---|
@@ -11863,15 +11866,22 @@ of them.
 covers four cases:
 
 - a criterion's latest reading taken at an earlier head, tree or configuration;
-- the QA critic's pass taken before any of those moved;
-- a tree standing anywhere but the head the host reports for the change;
-- a body whose section is not, byte for byte, what the ledger and the bundle render now.
+- a QA critic's pass that is not confirmed at the tree's state now over the readings it judged:
+  none recorded, one taken before the head, tree or configuration moved, and one followed by a
+  reading it never saw;
+- a tree standing anywhere but the head the host reports for the change, or carrying anything
+  beyond that head;
+- a body whose section is not what the ledger and the bundle render now.
 
-The last case is how the section and the ledger cannot disagree. A hand edit and a section left
-over from an earlier head both differ from the render, and each withdraws the ask until the section
-is rendered again. Rendering again does not cure a stale bundle: the render shows the readings as
-stale, and they are taken again at the head. An open, failing or uncovered criterion withdraws
-nothing. It is shown in the section, and the person reads it there.
+The last case is how the section and the ledger cannot disagree. The section runs from its heading
+to the next heading at its own level or above, so text under a subheading inside it is part of the
+section. It is compared line by line with the render, with line endings, trailing whitespace and
+the blank lines around it folded, and nothing else. A hand edit, text added under a subheading, and
+a section left over from an earlier head all differ from the render, and each withdraws the ask
+until the section is rendered again. Rendering replaces the whole section, subheadings included.
+Rendering again does not cure a stale bundle: the render shows the readings as stale, and they are
+taken again at the head. An open, failing or uncovered criterion withdraws nothing. It is shown in
+the section, and the person reads it there.
 
 ⚠️ The comparison is made by the finishing role before it asks, not by a host gate. A gate runs
 with what a checkout holds, and the bundle is outside every checkout.

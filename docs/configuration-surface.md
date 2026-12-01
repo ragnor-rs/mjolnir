@@ -4401,28 +4401,35 @@ second list beside the ledger's. The rule is
 with the accepting half at
 [`schema.md § 41`](../plugins/mjolnir/config/schema.md#what-the-criteria-are-read-from-and-the-four-buckets-one-falls-in).
 
-- **A section rendered, not written, and compared byte for byte.** `qa.py render` produces the
-  section from the ledger and the bundle at the tree's state now, and `qa.py ask` compares the
-  body's section against a fresh render. A hand edit and a section left from an earlier head read
-  the same way: as not the render. That comparison is what makes "cannot disagree" hold, because
-  the section carries no fact the ledger and the bundle do not.
+- **A section rendered, not written, and compared with a fresh render.** `qa.py render` produces
+  the section from the ledger and the bundle at the tree's state now, and `qa.py ask` compares the
+  body's section with a fresh render line by line, folding only line endings, trailing whitespace
+  and the blank lines around it. The section runs to the next heading at its own level or above,
+  so text added under a subheading inside it is compared too. A hand edit, an added subheading and
+  a section left from an earlier head read the same way: as not the render. That comparison is
+  what makes "cannot disagree" hold, because the section carries no fact the ledger and the bundle
+  do not.
 - **The ask, not a host gate, holds it.** A § 20 gate runs with what a checkout holds and nothing
   else, and the bundle lives in § 11's store, outside every checkout. So the section is procedure's,
   like the open-items section, rather than a `body_sections` entry, and the finishing role runs
   `ask` before it puts the question.
-- **Stale withdraws; failing does not.** A reading or a QA pass taken at an earlier state, or a
-  tree that is not at the change's head, withdraws the ask. An open, failing or uncovered criterion
+- **Stale withdraws; failing does not.** A reading taken at an earlier state, a QA pass that is
+  not confirmed over the readings now (none recorded included), and a tree that is not at the
+  change's head or carries anything beyond it each withdraw the ask. The missing pass is among
+  them because the review found the gate otherwise passed a bundle no critic judged while it
+  withdrew one a critic judged and a reading then extended. An open, failing or uncovered criterion
   is shown in the section and named in the ask, and the person decides on it.
 - **Accept names the ledger's ids.** Where a ledger is kept, `verify.py record` refuses a criterion
   the ledger does not hold and reports one it holds no reading for, which holds the item. Each row
-  carries the bundle's latest reading beside the deploy reading. That reading is not judged stale
+  carries the bundle's latest reading beside the deploy reading, from the same derivation the
+  section was rendered from, `qa.latest`. That reading is not judged stale
   against the deployed commit: a squash merge gives the deployed commit a name no reading was
   taken at, so the head it was taken at is shown instead.
 
 ### What this does not establish
 
 No role has rendered a section over a real ledger yet, since no role opens a ledger in a live
-session. The comparison is exact, so a host that rewrites a body's line endings or trailing spaces
-is the first thing a live run would show. Line endings and trailing whitespace are folded before
-the comparison, and nothing else is.
+session. A host that rewrites a body beyond its line endings and trailing whitespace would
+withdraw every ask, and a live run is the first thing that would show it. The body of the change
+that carried this rule read back from the host with no carriage return and the ask put over it.
 

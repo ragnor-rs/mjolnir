@@ -203,6 +203,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify.py" record --target "<the target's
   stamp.
 - **What comes back is readings and a standing**, and the standing is not the verdict: it says
   whether anything on the record stops the item being accepted.
+- **The ledger is read in the item's own repository.** Where § 1's collection carries several code
+  roots, `record` is handed `--item-root <the item's code root>`, resolved off the item by
+  [`§ 4.7`](../../config/schema.md#47-code-root); without it the ledger is looked for in the
+  repository the target's act is in, which is the one root a single-root project has.
 - **Where the item keeps a ledger, the record lines up with it.** Each row carries the ledger's
   wording and the evidence bundle's reading from before the merge (`before`). A criterion the
   ledger does not hold is refused, and a ledger criterion with no reading is listed under `unread`

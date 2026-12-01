@@ -46,7 +46,9 @@ Usage:
     verify.py commit --target NAME         the commit that target serves, read
                                            by running the project's own command
     verify.py record --target NAME         the record, held to its own shape and
-      --item N --readings FILE             to the commit the target serves
+      --item N --readings FILE             to the commit the target serves; the
+      [--item-root DIR]                    item's ledger is read in DIR, or else in
+                                           the repository the target's act is in
     verify.py --self-test                  assert every answer against planted
                                            trees, then report this project's own
 
@@ -459,25 +461,28 @@ def kept_for(resolved: config.Config, root: str, item: str) -> _Kept:
             return {"ledger": None, "criteria": [], "before": {}}
         held = ledger.load(path, item)
         bundle = qa.load(qa.path_for(resolved, root, item), item)
+        # ⛔ The bundle's own derivation of each criterion's latest reading or
+        # reason, never a second one here: what the merge-time section showed and
+        # what this record lines up against are the same answer.
+        each = qa.latest(bundle, held)
     except (ledger.Unreadable, ledger.LedgerError, qa.Unreadable, qa.QAError) as broken:
         raise CannotAnswer(
-            f"the item's criteria ledger could not be read: {broken}. The record names the "
-            "criteria the ledger holds (§ 41), and a ledger nobody could read names none."
+            f"the item's criteria ledger or its evidence bundle could not be read: {broken}. The "
+            "record names the criteria the ledger holds (§ 41), and a ledger nobody could read "
+            "names none."
         ) from broken
     criteria: list[config.Block] = [
-        {"id": config.as_text(entry.get("id")), "text": config.as_text(entry.get("text"))}
-        for entry in config.as_blocks(held.get("criteria"))
+        {"id": config.as_text(one.get("id")), "text": config.as_text(one.get("text"))}
+        for one in each
     ]
     before: dict[str, config.Block] = {}
-    for entry in config.as_blocks(bundle.get("criteria")):
-        ident = config.as_text(entry.get("id"))
-        if "reason" in entry:
-            before[ident] = {"state": qa.UNCOVERED, "reason": entry.get("reason")}
-            continue
-        taken = config.as_blocks(entry.get("readings"))
-        if taken:
-            latest = taken[-1]
-            before[ident] = {part: latest.get(part) for part in
+    for one in each:
+        ident = config.as_text(one.get("id"))
+        if "reason" in one:
+            before[ident] = {"state": qa.UNCOVERED, "reason": one.get("reason")}
+        elif "latest" in one:
+            reading = config.as_block(one.get("latest"))
+            before[ident] = {part: reading.get(part) for part in
                              ("state", "head", "command", "executed", "taken")}
     return {"ledger": path, "criteria": criteria, "before": before}
 
@@ -1170,6 +1175,32 @@ def self_test() -> int:
                         a_criterion(criterion="c1"), a_criterion(criterion="c1")]), kept))
                 check("a ledger criterion named twice is refused",
                       said is not None and "second time" in said, f"said {said!r}")
+            ledger_file = the_ledger.path_for(scratch_config, repo, "4")
+            the_ledger.uncover(ledger_file, "4", "c2", "the export has no test form here")
+            uncovered = produced("a criterion the ledger stands uncovered is read",
+                                 lambda: kept_for(scratch_config, repo, "4"))
+            merged_time = the_bundle.current(scratch_config, repo, "4")
+            check("a criterion the ledger stands uncovered reads uncovered, as the section did",
+                  uncovered is not None and merged_time is not None
+                  and uncovered["before"]["c2"]
+                  == {"state": "uncovered", "reason": "the export has no test form here"}
+                  and [entry["reading"] for entry in config.as_blocks(merged_time["criteria"])
+                       if entry["id"] == "c2"] == ["uncovered"],
+                  f"answered {uncovered!r}")
+            bundle_file = the_bundle.path_for(scratch_config, repo, "4")
+            with open(bundle_file, encoding="utf-8") as handle:
+                original = handle.read()
+            parsed: object = json.loads(original)
+            stray = config.as_block(config.as_value(parsed))
+            stray["criteria"] = [*config.as_blocks(stray.get("criteria")),
+                                 {"id": "c9", "reason": "a criterion nobody stated"}]
+            with open(bundle_file, "w", encoding="utf-8") as out:
+                json.dump(stray, out)
+            said = refused(lambda: kept_for(scratch_config, repo, "4"))
+            check("a bundle carrying a criterion the ledger does not hold is refused",
+                  said is not None and "c9" in said, f"said {said!r}")
+            with open(bundle_file, "w", encoding="utf-8") as out:
+                out.write(original)
             with open(the_ledger.path_for(scratch_config, repo, "4"), "w", encoding="utf-8") as damaged:
                 damaged.write("{")
             said = refused(lambda: kept_for(scratch_config, repo, "4"))
@@ -1351,6 +1382,7 @@ class _Arguments:
     skills_root: str | None
     target: str | None
     item: str | None
+    item_root: str | None
     readings: str | None
     self_test: bool
 
@@ -1362,6 +1394,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--target", help="the `deploy` entry's own name")
     parser.add_argument("--item", help="the work item the readings are about")
+    parser.add_argument(
+        "--item-root",
+        help="the repository the item's work and its ledger are in, where it is not the "
+        "repository the target's act is in (§ 1, § 4.7)",
+    )
     parser.add_argument(
         "--readings",
         help="a file stating the criteria, the parity pair and any residue",
@@ -1412,7 +1449,8 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             with open(args.readings, encoding="utf-8") as handle:
                 readings = config._load_yaml(handle.read(), args.readings)
-            kept = kept_for(resolved, plan(resolved, args.target)["root"], args.item)
+            kept = kept_for(resolved, args.item_root or plan(resolved, args.target)["root"],
+                            args.item)
             made = record(resolved, args.target, args.item, config.as_block(readings), kept)
             answer = made
             holds = made["holds"]

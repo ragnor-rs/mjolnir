@@ -464,11 +464,11 @@ These are established before the merge, because each is cheap now and expensive 
    ```
 
    ⛔ **Only an exit of 0 lets the ask be put.** Exit 1 withdraws it, and the reply names every
-   reason `withdrawn` carries. A stale reading or a stale QA pass is the reviewing role's to take
-   again, so this role enters that role on the change. A section that only differs from the render
-   is rendered again with `qa.py render --into` and written back to the change, and this step is
-   run again. Exit 2 is a body, ledger or bundle that could not be read, which is a stop and never
-   a pass.
+   reason `withdrawn` carries. A stale reading, and a QA pass that is stale or was never recorded,
+   are the reviewing role's to take, so this role enters that role on the change. A section that
+   only differs from the render is rendered again with `qa.py render --into` and written back to
+   the change, and this step is run again. Exit 2 is a body, ledger or bundle that could not be
+   read, which is a stop and never a pass.
 
 Then the merge is asked for, with those established and before the merge call. The question, that
 *later* is an answer rather than a failure, and that the ask is the default only a project's merge
