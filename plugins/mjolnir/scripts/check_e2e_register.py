@@ -31,6 +31,10 @@ docs/single-source-of-truth.md#the-end-to-end-register-against-the-suite-and-the
 
 Usage:
     check_e2e_register.py                 hold the register and this change
+    check_e2e_register.py --reaches [--base <branch>]
+                                          print the scenarios this change reaches
+                                          through the rows' covered trees, and
+                                          every touched file reaching none
     check_e2e_register.py --self-test     assert each check reddens on each
                                           planted violation and stays green on
                                           each planted exemption, then stop
@@ -80,6 +84,13 @@ SEPARATOR = re.compile(r"^\|[\s:|-]*\|?$")
 # limit in its own output rather than leaving a green to imply more.
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
 LINK_TARGET = re.compile(r"\]\(([^)\s#]+)")
+
+# How a row names one scenario rather than a whole case: a runner's node id, the
+# case's path and the scenario's name joined by `::` (`path::name`, or
+# `path::Class::name`). A parametrised id's `[…]` suffix names an instance of a
+# scenario the source states once, so it is dropped before the comparison.
+NODE_SEPARATOR = "::"
+PARAMETERS = re.compile(r"\[.*\]$")
 
 
 class Unreadable(RuntimeError):
@@ -190,6 +201,9 @@ class Subject:
         register_now: str | None,
         touched: set[str],
         suite_tracked: bool,
+        root: Optional[str] = None,
+        texts: Optional[Dict[str, Optional[str]]] = None,
+        tracked: Optional[set[str]] = None,
     ):
         self.facet = facet
         self.cases_before = cases_before
@@ -198,6 +212,14 @@ class Subject:
         self.register_now = register_now
         self.touched = touched
         self.suite_tracked = suite_tracked
+        # Where a case's source is read from, and what was already read. ⚠️ Read
+        # only for a case a node-id row names, so a register of file rows reads
+        # no case's text at all, as before.
+        self.root = root
+        self.texts: Dict[str, Optional[str]] = dict(texts or {})
+        # Every tracked file now, which a covered tree is held against. `None`
+        # where nothing read it, and then no covered tree is held.
+        self.tracked = tracked
 
     def copy(self) -> "Subject":
         return Subject(
@@ -208,7 +230,28 @@ class Subject:
             self.register_now,
             set(self.touched),
             self.suite_tracked,
+            self.root,
+            dict(self.texts),
+            None if self.tracked is None else set(self.tracked),
         )
+
+    def source(self, case: str) -> Optional[str]:
+        """The case's text, or None where it could not be read as text."""
+        if case not in self.texts:
+            text: Optional[str] = None
+            if self.root is not None:
+                try:
+                    with open(os.path.join(self.root, case), encoding="utf-8") as handle:
+                        text = handle.read()
+                except (OSError, UnicodeDecodeError):
+                    text = None
+            self.texts[case] = text
+        return self.texts[case]
+
+    def scenarios(self, case: str) -> Optional[set[str]]:
+        """The scenarios the case's source states, or None where it states none readably."""
+        text = self.source(case)
+        return None if text is None else scenarios_in(text)
 
     # -- what the configuration named ------------------------------------
 
@@ -236,6 +279,12 @@ class Subject:
     def judged(self) -> list[str]:
         trees = self.facet["judged"]
         return [str(tree) for tree in (trees if isinstance(trees, list) else [])]
+
+    @property
+    def covers(self) -> Optional[str]:
+        """The header of the column naming the trees a row's scenario covers, where stated."""
+        stated = self.facet.get("covers")
+        return str(stated) if isinstance(stated, str) and stated.strip() else None
 
     # -- what the change touched -----------------------------------------
 
@@ -302,6 +351,8 @@ def read_subject(root: str, facet: Facet, base: str | None = None) -> Subject:
         register_now=register_now,
         touched={line for line in diff.stdout.splitlines() if line},
         suite_tracked=any(under(p, suite) for p in now),
+        root=root,
+        tracked=now,
     )
 
 
@@ -341,8 +392,119 @@ def rows(lines: list[str]) -> list[str]:
     of coverage, including the header of a second table written there -- which
     reddens as a row naming no case rather than being guessed at.
     """
+    return table(lines)[1]
+
+
+def table(lines: list[str]) -> tuple[list[str], list[str]]:
+    """The table's header cells, and its rows less the header."""
     found = [l.strip() for l in lines if l.strip().startswith("|") and not SEPARATOR.match(l.strip())]
-    return found[1:]
+    return (cells(found[0]) if found else []), found[1:]
+
+
+def cells(row: str) -> list[str]:
+    """A table row's cells. ⚠️ A `|` inside a code span is the span's, not a cell boundary."""
+    out: list[str] = []
+    current: list[str] = []
+    in_code = False
+    for char in row.strip():
+        if char == "`":
+            in_code = not in_code
+        if char == "|" and not in_code:
+            out.append("".join(current))
+            current = []
+            continue
+        current.append(char)
+    out.append("".join(current))
+    if out and not out[0].strip():
+        out = out[1:]
+    if out and not out[-1].strip():
+        out = out[:-1]
+    return out
+
+
+def normalised(text: str) -> str:
+    return " ".join(text.replace("`", "").split()).casefold()
+
+
+def column(header: list[str], title: Optional[str]) -> Optional[int]:
+    """Where the header carries that title, or None."""
+    if title is None:
+        return None
+    wanted = normalised(title)
+    for index, cell in enumerate(header):
+        if normalised(cell) == wanted:
+            return index
+    return None
+
+
+def case_names(row: str, covers_at: Optional[int]) -> list[str]:
+    """What a row names as its case or scenario: every name outside the covered-trees cell.
+
+    Where no covered-trees column is read, that is every name in the row, which
+    is the reading a register of file rows has always had.
+    """
+    if covers_at is None:
+        return named_in(row)
+    return [
+        name
+        for index, cell in enumerate(cells(row))
+        if index != covers_at
+        for name in named_in(cell)
+    ]
+
+
+def covered_trees(row: str, covers_at: Optional[int]) -> list[str]:
+    """The trees a row's covered-trees cell names, in the same two forms a case is named in."""
+    if covers_at is None:
+        return []
+    found = cells(row)
+    if covers_at >= len(found):
+        return []
+    return [tree.strip().strip("/") for tree in named_in(found[covers_at]) if tree.strip().strip("/")]
+
+
+def node_id(named: str) -> tuple[str, Optional[str]]:
+    """A name split into the case it is in and the scenario it names, None for a whole case."""
+    if NODE_SEPARATOR not in named:
+        return named, None
+    path, scenario = named.split(NODE_SEPARATOR, 1)
+    parts = scenario.split(NODE_SEPARATOR)
+    parts[-1] = PARAMETERS.sub("", parts[-1])
+    return path, NODE_SEPARATOR.join(parts)
+
+
+def scenarios_in(text: str) -> Optional[set[str]]:
+    """The scenarios a case's source states, by the runner's default collection rule.
+
+    ⛔ Read from the source and never from the runner's own collection: a
+    collection imports the suite, and an end-to-end suite's imports are where
+    the stack, the credential and the spend live. The rule read is pytest's
+    default -- a `test`-prefixed function at module level, and a `test`-prefixed
+    method of a `Test`-prefixed class that defines no `__init__`, nested classes
+    joined by `::`. None where the text is not Python a parser reads: a node-id
+    row naming such a case has nothing it can be held against.
+    """
+    import ast
+    try:
+        module = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+    found: set[str] = set()
+
+    def within(body: list[ast.stmt], prefix: str) -> None:
+        for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+                found.add(prefix + node.name)
+            elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+                if any(
+                    isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == "__init__"
+                    for item in node.body
+                ):
+                    continue
+                within(node.body, f"{prefix}{node.name}{NODE_SEPARATOR}")
+
+    within(module.body, "")
+    return found
 
 
 def named_in(row: str) -> list[str]:
@@ -414,19 +576,23 @@ def check_the_register_and_the_suite_agree(subject: Subject) -> list[str]:
         ]
 
     problems: list[str] = []
+    header, body = table(lines)
+    covers_at = column(header, subject.covers)
+    if subject.covers is not None and covers_at is None:
+        problems.append(
+            f"{subject.register}: the table under `{subject.heading}` carries no column "
+            f"`{subject.covers}`, which `{FACET}.covers` names as the trees a row covers. "
+            "Either add the column, or state the header the table already uses."
+        )
+    # A case listed whole, and the scenarios of a case listed one by one.
     recorded: set[str] = set()
-    for row in rows(lines):
+    by_scenario: dict[str, set[str]] = {}
+    # A case a node-id row names whose source no parser reads: named, and
+    # already reported as unreadable rather than a second time as unnamed.
+    unread: set[str] = set()
+    for row in body:
         shown = " ".join(row.split())[:70]
-        found = [
-            case
-            for named in named_in(row)
-            for case in resolved(named, subject.suite)
-            if case in subject.cases_now
-        ]
-        if found:
-            recorded.update(found)
-            continue
-        candidates = named_in(row)
+        candidates = case_names(row, covers_at)
         if not candidates:
             problems.append(
                 f"{subject.register}: a row names no case at all: {shown}. A row names "
@@ -434,17 +600,63 @@ def check_the_register_and_the_suite_agree(subject: Subject) -> list[str]:
                 "not read, and a row about nothing is a record nothing can be missing from."
             )
             continue
-        problems.append(
-            f"{subject.register}: a row names {', '.join(repr(c) for c in candidates)}, "
-            f"which is no case under `{subject.suite}` matching `{subject.glob}`: {shown}. "
-            "A row naming a file that is not there records coverage that is gone."
-        )
-    for case in sorted(subject.cases_now - recorded):
+        hit = False
+        for named in candidates:
+            path, scenario = node_id(named)
+            found = [case for case in resolved(path, subject.suite) if case in subject.cases_now]
+            if not found:
+                continue
+            hit = True
+            if scenario is None:
+                recorded.update(found)
+                continue
+            for case in found:
+                stated = subject.scenarios(case)
+                if stated is None:
+                    unread.add(case)
+                    problems.append(
+                        f"{subject.register}: a row names the scenario `{named}`, and the "
+                        f"scenarios of `{case}` cannot be read from its source: {shown}. A "
+                        "node-id row is held against the scenarios the source states (§ 15), "
+                        "so a case no parser reads can only be listed whole."
+                    )
+                elif scenario not in stated:
+                    problems.append(
+                        f"{subject.register}: a row names the scenario `{named}`, which "
+                        f"`{case}` no longer states: {shown}. A row naming a scenario that is "
+                        "not there records coverage that is gone."
+                    )
+                else:
+                    by_scenario.setdefault(case, set()).add(scenario)
+        if not hit:
+            problems.append(
+                f"{subject.register}: a row names {', '.join(repr(c) for c in candidates)}, "
+                f"which is no case under `{subject.suite}` matching `{subject.glob}`: {shown}. "
+                "A row naming a file that is not there records coverage that is gone."
+            )
+        if subject.tracked is not None:
+            for tree in covered_trees(row, covers_at):
+                if not any(under(path, tree) for path in subject.tracked):
+                    problems.append(
+                        f"{subject.register}: a row covers `{tree}`, which holds no tracked "
+                        f"file: {shown}. A covered tree that is gone makes every change "
+                        "read as reaching no scenario."
+                    )
+    for case in sorted(subject.cases_now - recorded - set(by_scenario) - unread):
         problems.append(
             f"{case}: is a case and no row of `{subject.register}` under "
             f"`{subject.heading}` names it. Coverage nobody recorded reads as coverage "
             "nobody has."
         )
+    # ⛔ A case some row lists by scenario and none lists whole is held per
+    # scenario: one listed scenario must not stand for the rest of the file.
+    for case in sorted(set(by_scenario) - recorded):
+        for scenario in sorted((subject.scenarios(case) or set()) - by_scenario[case]):
+            problems.append(
+                f"{case}{NODE_SEPARATOR}{scenario}: is a scenario of a case `{subject.register}` "
+                "lists by scenario, and no row names it. Coverage nobody recorded reads as "
+                "coverage nobody has — name it, or list the case whole."
+            )
     return problems
 
 
@@ -527,7 +739,70 @@ def reported(subject: Subject) -> list[str]:
         "file: an untracked case file is not a case, and a path written bare in a row "
         "names nothing."
     )
+    body = rows(section(subject.register_now or "", subject.heading) or [])
+    if any(NODE_SEPARATOR in name for row in body for name in named_in(row)):
+        out.append(
+            "a name holding `::` is one scenario, held against the scenarios the case's "
+            "source states by pytest's default collection rule, read without running it: "
+            "a scenario a project's own collection settings add is not seen, and a "
+            "parametrised id is held as the function it instantiates."
+        )
     return out
+
+
+class Reach:
+    """What a change reaches: each scenario with the touched files that reach it, and the rest."""
+
+    def __init__(self, reached: Dict[str, List[str]], unreached: List[str]):
+        self.reached = reached
+        self.unreached = unreached
+
+
+def reaches(subject: Subject) -> Optional[Reach]:
+    """The scenarios this change reaches, read off the rows' covered trees.
+
+    A touched file reaches a row when it sits in a tree that row covers, or when
+    it is the case that row names. ⛔ A touched file no row reaches is listed as
+    reaching no scenario and never dropped: it is a file nobody recorded the
+    coverage of, which is not the same as a file nothing needs to run for.
+    None where the project names no covered-trees column, which is no subject.
+    """
+    if subject.covers is None:
+        return None
+    lines = section(subject.register_now or "", subject.heading)
+    if lines is None:
+        raise Unreadable(f"`{subject.register}` carries no heading `{subject.heading}`.")
+    header, body = table(lines)
+    covers_at = column(header, subject.covers)
+    if covers_at is None:
+        raise Unreadable(
+            f"the table under `{subject.heading}` carries no column `{subject.covers}`."
+        )
+    reached: Dict[str, List[str]] = {}
+    seen: set[str] = set()
+    for row in body:
+        targets: list[str] = []
+        named_cases: set[str] = set()
+        for named in case_names(row, covers_at):
+            path, scenario = node_id(named)
+            for case in resolved(path, subject.suite):
+                if case in subject.cases_now:
+                    named_cases.add(case)
+                    targets.append(case if scenario is None else f"{case}{NODE_SEPARATOR}{scenario}")
+        trees = covered_trees(row, covers_at)
+        hits = sorted(
+            path for path in subject.touched
+            if path in named_cases or any(under(path, tree) for tree in trees)
+        )
+        # ⚠️ A row naming no case that is there reaches nothing runnable, so the
+        # files it covers stay in the unreached list rather than vanishing.
+        if not hits or not targets:
+            continue
+        seen.update(hits)
+        for target in targets:
+            reached.setdefault(target, [])
+            reached[target] = sorted(set(reached[target]) | set(hits))
+    return Reach(reached, sorted(subject.touched - seen))
 
 
 def hold(root: str, facet: Facet) -> int:
@@ -752,7 +1027,109 @@ def _a_suite_holding_other_files(subject: Subject) -> Subject:
     return subject
 
 
+_FLOWS = (
+    "import pytest\n\n"
+    "def test_login():\n    pass\n\n"
+    "@pytest.mark.parametrize('who', ['a', 'b'])\n"
+    "async def test_reply(who):\n    pass\n\n"
+    "def helper():\n    pass\n\n"
+    "class TestBilling:\n"
+    "    def test_invoice(self):\n        pass\n"
+    "    def setup_method(self):\n        pass\n\n"
+    "class TestSkipped:\n"
+    "    def __init__(self):\n        pass\n"
+    "    def test_never_collected(self):\n        pass\n"
+)
+
+_FLOW_ROWS = (
+    "| the login flow | `flows.case::test_login` |\n"
+    "| the reply flow | `a-suite/flows.case::test_reply[a]` |\n"
+    "| the billing flow | [the case](flows.case::TestBilling::test_invoice) |\n"
+)
+
+
+def _scenario_rows(subject: Subject) -> Subject:
+    """A case of three scenarios listed one row each, beside the file rows."""
+    subject.cases_now = set(subject.cases_now) | {"a-suite/flows.case"}
+    subject.texts["a-suite/flows.case"] = _FLOWS
+    subject.register_now = (subject.register_now or "").replace(
+        "| the second group | `second.case` |\n",
+        "| the second group | `second.case` |\n" + _FLOW_ROWS,
+    )
+    return subject
+
+
+def _a_scenario_removed(subject: Subject) -> Subject:
+    subject = _scenario_rows(subject)
+    subject.texts["a-suite/flows.case"] = _FLOWS.replace("def test_login():", "def login():")
+    return subject
+
+
+def _a_scenario_unlisted(subject: Subject) -> Subject:
+    subject = _scenario_rows(subject)
+    subject.texts["a-suite/flows.case"] = _FLOWS + "\ndef test_logout():\n    pass\n"
+    return subject
+
+
+def _a_scenario_in_an_unreadable_case(subject: Subject) -> Subject:
+    subject = _scenario_rows(subject)
+    subject.texts["a-suite/flows.case"] = "Feature: login\n  Scenario: (not python {\n"
+    return subject
+
+
+def _a_case_listed_whole_beside_its_scenarios(subject: Subject) -> Subject:
+    """An unlisted scenario in a case some row also lists whole, which is listed."""
+    subject = _a_scenario_unlisted(subject)
+    subject.register_now = (subject.register_now or "").replace(
+        _FLOW_ROWS, _FLOW_ROWS + "| every flow | `flows.case` |\n"
+    )
+    return subject
+
+
+_COVERED_REGISTER = (
+    "# A register\n\n"
+    "## Coverage\n\n"
+    "| group | case | `covers` |\n|---|---|---|\n"
+    "| the first group | `a-suite/first.case` | `a-judged-tree` |\n"
+    "| the second group | `second.case` | `another-tree/`, `a-judged-tree/thing.src` |\n\n"
+    "## What is not covered, and why\n\n"
+    "- the third group: it needs a card reader nothing in the run has.\n"
+)
+
+
+def _covered_trees(subject: Subject) -> Subject:
+    """The same register with a column naming the trees each row covers."""
+    subject.facet["covers"] = "covers"
+    subject.register_now = _COVERED_REGISTER
+    subject.tracked = set(subject.cases_now) | {
+        "a-judged-tree/thing.src", "another-tree/x.src", "a-suite/a-register.md",
+    }
+    return subject
+
+
+def _a_covered_tree_that_is_gone(subject: Subject) -> Subject:
+    subject = _covered_trees(subject)
+    subject.tracked = (subject.tracked or set()) - {"another-tree/x.src"}
+    return subject
+
+
+def _a_covers_column_missing(subject: Subject) -> Subject:
+    subject = _covered_trees(subject)
+    subject.facet["covers"] = "the trees it reaches"
+    return subject
+
+
 VIOLATIONS = [
+    ("the register and the suite agree", "a scenario a node-id row names, removed",
+     _a_scenario_removed),
+    ("the register and the suite agree", "a scenario of a case listed by scenario, unlisted",
+     _a_scenario_unlisted),
+    ("the register and the suite agree", "a node-id row in a case no parser reads",
+     _a_scenario_in_an_unreadable_case),
+    ("the register and the suite agree", "a covered tree holding no tracked file",
+     _a_covered_tree_that_is_gone),
+    ("the register and the suite agree", "the covered-trees column absent",
+     _a_covers_column_missing),
     ("the register and the suite agree", "a case no row names", _a_case_with_no_row),
     ("the register and the suite agree", "a row naming a case that is gone", _a_row_with_no_case),
     ("the register and the suite agree", "a row naming no case at all", _a_row_naming_nothing),
@@ -841,6 +1218,11 @@ EXEMPTIONS = [
      _a_row_naming_its_case_under_the_suite),
     ("a row naming its case as a link target", _a_row_naming_its_case_as_a_link),
     ("a table under a later heading of the same document", _a_second_heading_after_the_table),
+    ("file rows and node-id rows mixed, every scenario listed — plain, parametrised, "
+     "in a class, as a link", _scenario_rows),
+    ("a case listed whole beside node-id rows of it, a scenario unlisted",
+     _a_case_listed_whole_beside_its_scenarios),
+    ("a column naming the trees each row covers, every tree there", _covered_trees),
 ]
 
 
@@ -873,7 +1255,7 @@ def _a_repository(where: str) -> tuple[str, str]:
         with open(full, "w", encoding="utf-8") as handle:
             handle.write(text)
 
-    write("a-suite/first.case", "the first case\n")
+    write("a-suite/first.case", "def test_first():\n    pass\n")
     # A case a directory down, and a file in the suite that is not a case: the
     # glob is what tells them apart, and it is reached only from here.
     write("a-suite/deeper/second.case", "the second case\n")
@@ -941,6 +1323,74 @@ def self_test() -> int:
         else:
             print(f"  green on               exempt: {label}")
 
+    # What the source states, by the default collection rule, in both directions:
+    # a helper, a setup method and a class with `__init__` are not scenarios.
+    check(
+        "the scenarios a source states are read without running it",
+        scenarios_in(_FLOWS) == {"test_login", "test_reply", "TestBilling::test_invoice"},
+        f"read {sorted(scenarios_in(_FLOWS) or [])}",
+    )
+    check("a source no parser reads states no scenarios", scenarios_in("not python {") is None)
+    check(
+        "a node id splits into its case and its scenario, the parameters dropped",
+        node_id("a/b.py::TestX::test_y[1-2]") == ("a/b.py", "TestX::test_y")
+        and node_id("a/b.py") == ("a/b.py", None),
+    )
+
+    # A register of file rows reads no case's source and reports nothing new.
+    plain = subject.copy()
+    run(plain)
+    check("a register of file rows reads no case's source", not plain.texts, f"{plain.texts}")
+    check(
+        "and its report carries no scenario line",
+        not any("`::`" in line for line in reported(plain)),
+    )
+    check("nor does it name covered trees, so nothing reaches", reaches(plain) is None)
+
+    # What a change reaches, read off the covered trees.
+    covered = _covered_trees(subject.copy())
+    covered.touched = {"a-judged-tree/thing.src", "a-suite/second.case", "elsewhere/new.src"}
+    reach = reaches(covered)
+    check(
+        "a touched file in a covered tree reaches the rows covering it",
+        reach is not None and reach.reached.get("a-suite/first.case") == ["a-judged-tree/thing.src"]
+        and "a-judged-tree/thing.src" in reach.reached.get("a-suite/second.case", []),
+        f"{reach.reached if reach else None}",
+    )
+    check(
+        "a touched case reaches the row naming it",
+        reach is not None and "a-suite/second.case" in reach.reached.get("a-suite/second.case", []),
+    )
+    check(
+        "a touched file no row covers is listed as reaching no scenario, never dropped",
+        reach is not None and reach.unreached == ["elsewhere/new.src"],
+        f"{reach.unreached if reach else None}",
+    )
+    scenario_reach = _covered_trees(subject.copy())
+    scenario_reach.register_now = (scenario_reach.register_now or "").replace(
+        "| the first group | `a-suite/first.case` | `a-judged-tree` |",
+        "| the first group | `a-suite/first.case::test_one[x]` | `a-judged-tree` |",
+    )
+    scenario_reach.touched = {"a-judged-tree/thing.src"}
+    found_reach = reaches(scenario_reach)
+    check(
+        "a node-id row reaches as the node id a runner is handed",
+        found_reach is not None and "a-suite/first.case::test_one" in found_reach.reached,
+        f"{found_reach.reached if found_reach else None}",
+    )
+    dangling = _covered_trees(subject.copy())
+    dangling.register_now = (dangling.register_now or "").replace(
+        "`a-suite/first.case`", "`gone.case`"
+    ).replace("`second.case` | `another-tree/`, `a-judged-tree/thing.src`", "`second.case` | `another-tree/`")
+    dangling.touched = {"a-judged-tree/thing.src"}
+    found_dangling = reaches(dangling)
+    check(
+        "a row naming no case that is there reaches nothing, and its tree stays unreached",
+        found_dangling is not None and found_dangling.unreached == ["a-judged-tree/thing.src"]
+        and not found_dangling.reached,
+        f"{(found_dangling.reached, found_dangling.unreached) if found_dangling else None}",
+    )
+
     # The plumbing, against a repository built for it: the base derivation, the
     # two file lists and the diff, each in both directions.
     with tempfile.TemporaryDirectory() as where:
@@ -970,6 +1420,10 @@ def self_test() -> int:
         check(
             "a real tree's register is read at both ends",
             live.register_now is not None and live.register_before is not None,
+        )
+        check(
+            "a real tree's case source is read from the checkout for a node-id row",
+            live.copy().scenarios("a-suite/first.case") == {"test_first"},
         )
         found = run(live)
         check(
@@ -1033,6 +1487,41 @@ class _Arguments:
 
     skills_root: str
     self_test: bool
+    reaches: bool
+    base: Optional[str]
+
+
+def print_reach(root: str, facet: Facet, branch: Optional[str]) -> int:
+    """Print the scenarios this change reaches, and every touched file reaching none."""
+    try:
+        base = merge_base(root, branch) if branch else None
+        subject = read_subject(root, facet, base=base)
+        found = reaches(subject)
+    except Unreadable as exc:
+        print(f"nothing could be read: {exc}", file=sys.stderr)
+        return 1
+    if found is None:
+        print(
+            f"`{FACET}.covers` is not stated, so no row names the trees it covers and what "
+            "a change reaches is **unavailable** here -- not nothing to run (§ 15).",
+            file=sys.stderr,
+        )
+        return 2
+    print(f"Scenarios this change reaches ({len(found.reached)}):")
+    for target, paths in sorted(found.reached.items()):
+        shown = ", ".join(paths[:5]) + (", …" if len(paths) > 5 else "")
+        print(f"  {target}    <- {shown}")
+    if not found.reached:
+        print("  (none)")
+    print(f"\nTouched and reaching no scenario ({len(found.unreached)}):")
+    for path in found.unreached:
+        print(f"  {path}")
+    if found.unreached:
+        print(
+            "\n⛔ A file here is one no row records the coverage of. It is not a file "
+            "nothing needs to run for (§ 15)."
+        )
+    return 0
 
 
 def main(argv: list[str]) -> int:
@@ -1049,6 +1538,17 @@ def main(argv: list[str]) -> int:
         action="store_true",
         help="assert each check reddens on its planted violations and stays green on each "
         "planted exemption, then stop",
+    )
+    parser.add_argument(
+        "--reaches",
+        action="store_true",
+        help="print the scenarios this change reaches through the rows' covered trees, "
+        "and every touched file reaching none, then stop",
+    )
+    parser.add_argument(
+        "--base",
+        default=None,
+        help="with --reaches, the branch the change is against; derived where absent",
     )
     args = parser.parse_args(argv, namespace=_Arguments())
 
@@ -1084,6 +1584,8 @@ def main(argv: list[str]) -> int:
         )
         return 2
 
+    if args.reaches:
+        return print_reach(config.code_root, facet, args.base)
     return hold(config.code_root, facet)
 
 

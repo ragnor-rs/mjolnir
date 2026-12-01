@@ -572,7 +572,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --tier <each tier § 31 states
 - ⛔ **A suite reported `started: asked` is never started unasked**, and what performs the asking is
   [`§ 19`](../../config/schema.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)'s
   guard rather than a question composed here. A pass without it names the suite and what that leaves
-  unmeasured.
+  unmeasured. Where the project's end-to-end register names the trees each row covers, the ask
+  carries the scenarios this change reaches, read by
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_e2e_register.py" --reaches --base <the base branch>`
+  ([`§ 15`](../../config/schema.md#15-end-to-end-coverage-recorded)), and every touched file it lists
+  as reaching no scenario is named beside them, never dropped.
 - **A suite whose `verdict` comes back `null` is reported as the reading reports it, and this step
   folds it into no green** (§ 31's no-answer arm). The person-judged tier is not that shape: it is
   answered by
