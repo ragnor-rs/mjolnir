@@ -6442,7 +6442,10 @@ target's entry.
 ⛔ The open-items section is not one of these, and it is not stated here.
 [§ Nothing is deferred](#nothing-is-deferred) requires it of every body and no key turns that off,
 while an entry of this facet is one a project may stop stating. Its heading is procedure's and is
-held by the gate that reads it.
+held by the gate that reads it. The `Evidence` section is not one of these either. It is rendered
+from the criteria ledger and read by the finishing role's merge ask, and both are procedure's,
+stated at
+[§ 48 → The section the change's body carries](#the-section-the-changes-body-carries-and-the-merge-ask-it-holds).
 
 **What reads this facet.** The verdict is produced by a checker shipped with this surface, run as a
 host check like any other ([§ 2](#2-code-host)) and by the local caller the same entry's `mirrors`
@@ -10931,6 +10934,21 @@ The criteria are the item's own, by [§ 4.4](#44-template)'s `acceptance` sectio
 read per criterion before any instrument is chosen.** The criteria decide which tiers are needed;
 the available tiers never decide which criteria get read.
 
+⛔ **Where the item keeps a criteria ledger
+([§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)), the criteria are the
+ledger's, named by its ids.** The ledger is the list the readings before the merge were taken
+against, and a second list read off the item's body could disagree with it. The record therefore
+carries the ledger's wording and the evidence bundle's reading
+([§ 48](#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)) beside each reading taken
+on the target, so the two line up criterion by criterion. A criterion the readings name and the
+ledger does not hold is refused. A ledger criterion the record carries no reading for is reported
+by id and wording, and holds the item: a record silent about one of the item's criteria reads as one
+that covered it. A ledger that is kept and cannot be read is a refusal, never a record taken as
+though none were kept. The reading from before the merge is the bundle's own derivation, the one
+the change's section was rendered from, so a criterion the ledger stands uncovered reads uncovered
+on both. The ledger is read in the repository the item's work is in, which on a project with
+several code roots ([§ 4.7](#47-code-root)) may not be the one the target's act is in.
+
 | the bucket | what the record carries |
 |---|---|
 | measurable on the target | the reading, and the target it was taken on |
@@ -11841,12 +11859,51 @@ one checkout reads one bundle and the teardown that removes a tree does not remo
 copied into a directory beside it. The bundle is never committed, for § 44's reason: a bundle
 committed into the tree it describes would move the head it is bound to.
 
+### The section the change's body carries, and the merge ask it holds
+
+The bundle is outside every tree, so the person deciding the merge reads it in the change's body.
+Every body carries an `Evidence` section. Like the open-items section, its heading is procedure's
+and no key states it. ⛔ **The section is rendered from the ledger and the bundle, and never written
+by hand**: one row per criterion of the ledger, in its order, with the ledger's wording, the
+reading at the tree's state now, the command, the executed count and the artifact, or the reason a
+criterion stands uncovered. Its first line names the head it was read at, whether the QA critic's
+pass is confirmed there, and whether the bundle holds. Where the item keeps no ledger, the section
+says that in one line. The list of criteria is the ledger's, so the section is no second statement
+of them.
+
+⛔ **The finishing role's merge ask is not put where the bundle predates the change's head.** That
+covers four cases:
+
+- a criterion's latest reading taken at an earlier head, tree or configuration;
+- a QA critic's pass that is not confirmed at the tree's state now over the readings it judged:
+  none recorded, one taken before the head, tree or configuration moved, and one followed by a
+  reading it never saw;
+- a tree standing anywhere but the head the host reports for the change, or carrying anything
+  beyond that head;
+- a body whose section is not what the ledger and the bundle render now.
+
+The last case is how the section and the ledger cannot disagree. The section runs from its heading
+to the next heading at its own level or above, so text under a subheading inside it is part of the
+section. It is compared line by line with the render, with line endings, trailing whitespace and
+the blank lines around it folded, and nothing else. A hand edit, text added under a subheading, and
+a section left over from an earlier head all differ from the render, and each withdraws the ask
+until the section is rendered again. Rendering replaces the whole section, subheadings included.
+Rendering again does not cure a stale bundle: the render shows the readings as stale, and they are
+taken again at the head. An open, failing or uncovered criterion withdraws nothing. It is shown in
+the section, and the person reads it there.
+
+⚠️ The comparison is made by the finishing role before it asks, not by a host gate. A gate runs
+with what a checkout holds, and the bundle is outside every checkout.
+
 ### What the QA carrier holds, and what it never decides
 
 `plugins/mjolnir/scripts/qa.py` is the one carrier. `take` runs one reading and keeps it, refusing a
 command that would reach a live environment. `uncover` refuses a blank reason. `confirm` records the
 QA critic's pass. `read` reports every criterion's evidence at the tree's state now and exits zero
-only where the bundle holds. `path` says where it is kept and `form` prints the format. Whether a
+only where the bundle holds. `render` prints the body's section, or writes it into a body file in
+place of the one there, before the open-items section where there is none. `ask` reads a body and
+the change's head and exits zero only where the merge ask may be put. `path` says where the bundle
+is kept and `form` prints the format. Whether a
 reading exercises the behaviour its criterion names, whether a criterion is about behaviour and so
 owes an artifact, and whether one truly has no reading are the QA critic's and the person's to
 judge. The carrier holds the shape, the binding, the count a pass cannot stand without, and the
