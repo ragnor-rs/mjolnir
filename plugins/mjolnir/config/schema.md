@@ -9296,19 +9296,19 @@ release:
   files:                       # required_when: release.carrier = list
     - path: "<the build file the version is declared in>"
       kind: regex
-      pattern: 'version = "(?P<version>\d+\.\d+\.\d+)(-SNAPSHOT)?"'
+      pattern: 'version = "(?P<version>\d+\.\d+\.\d+(?:-SNAPSHOT)?)"'
       replace: 'version = "{version}"'
     - path: "<the changelog>"
       kind: changelog
     - path: "<a file quoting the current version to a reader>"
       kind: regex
-      pattern: 'Latest: \*\*v(?P<version>\d+\.\d+\.\d+)'
+      pattern: 'Latest: \*\*v(?P<version>\d+\.\d+\.\d+(?:-SNAPSHOT)?)'
       replace: 'Latest: **v{version}'
       optional: true
   publishes_packages: false    # required_when: release.carrier = list
   changelog_ci_owned: false    # required_when: release.carrier = list
   development:                 # optional: absent, a cut writes the version cut and nothing after it
-    suffix: "-dev"             # required in the block; a non-empty string
+    suffix: "-SNAPSHOT"        # required in the block; a non-empty string
     next: given | major | minor | patch   # required in the block
   absent_reason: "…"           # required where the carrier is none
 ```
@@ -9336,7 +9336,8 @@ against the copy this facet was read out of
 ([the measurement](../../../docs/configuration-surface.md#the-release-half-one-copy-that-arrives-as-data)).
 
 It states no version scheme, no build file's syntax, no tag format, no package registry and no
-publishing command. Each is
+publishing command. The one exception is `development.next`'s increment rules, which a project
+opts into and which apply only to three dotted numbers. Each is
 [the boundary](#what-the-procedure-models-and-what-it-only-names-and-calls)'s middle column read
 against this role: the one copy this facet was extracted from arrives already written as data, so
 what varies here is a project's file list and not its process.
@@ -9417,7 +9418,10 @@ it**, which is what a cut did before the key existed.
 ⛔ **The next version is never derived silently.** A version handed in is written whatever `next`
 states, and the report names which of the two produced it. An increment rule applies only to a
 version of three dotted numbers; any other scheme stops and asks for the version to be handed in. A
-version handed in that is not after the one the files carry is a stop.
+version handed in that is not after the one the files carry is a stop, and so is one already ending
+in the suffix, which the step appends itself. Only three dotted numbers are compared. For any other
+scheme, whether the version handed in is after the current one is reported as not established and
+the version is written: no rule here orders a scheme the project has not stated.
 
 **The suffix is accepted inside each pattern's `version` capture**:
 `"version": "(?P<version>\d+\.\d+\.\d+(?:-dev)?)"`. A capture that takes the suffix in is what
@@ -9425,11 +9429,14 @@ lets a cut read a file between two releases. The file reads as `0.3.0-dev`, and 
 `0.3.0` over the whole span, which drops the suffix. ⛔ **A pattern whose capture would not read
 back the version the step writes is a stop before any file is written**: the step composes every
 file's new text and reads each pattern over it first. A file left carrying a version its own
-pattern cannot read is a file the next cut would refuse.
+pattern cannot read is a file the next cut would refuse. A suffix matched *outside* the capture,
+as in `(?P<version>\d+\.\d+\.\d+)(-SNAPSHOT)?`, is tolerated by a cut and stops this step.
 
 What the step does not write follows from the same rule as the cut's: every `regex` file moves
-together or none does, a file marked optional and missing is skipped, and **the changelog gains no
-entry**, since nothing was released. Files carrying a version that already ends in the suffix are a
+together or none does, a file that cannot be opened for writing stops it before any is written, a
+file marked optional and missing is skipped, and **the changelog gains no entry**, since nothing was
+released. A file quoting the current version to a reader moves too, so between two cuts it quotes
+the development version. Files carrying a version that already ends in the suffix are a
 stop: the step follows a cut, and a tree already between two releases has had it.
 
 ### The changelog CI owns, which inverts the role

@@ -26,11 +26,13 @@ perform twice:
   * **The changelog's refusal**, where the project states CI owns it: reported
     as a refusal naming the file, never as a file quietly skipped.
 
-⚠️ **What it does not decide is the version.** There is no rule here for what the
-next version of anything is: the increment depends on what landed, which is a
-judgement this module has no input for. The version is handed in, and what this
-module answers is what is written now -- so a caller can say which version it is
-replacing rather than only which one it wrote.
+⚠️ **What it does not decide is the version being cut.** The increment a release
+takes depends on what landed, which is a judgement this module has no input for.
+The version is handed in, and what this module answers is what is written now --
+so a caller can say which version it is replacing rather than only which one it
+wrote. ⚠️ The one version it can produce is the *development* version a cut is
+followed by, and only by a rule the project states (`release.development.next`,
+§ 34) -- never by a rule of its own, and the report names which produced it.
 
 ⛔ **And it writes nothing outside the files the facet names.** No tag, no
 commit, no push, no publish: each is an act somebody else performs, and two of
@@ -70,7 +72,7 @@ import os
 import re
 import sys
 import tempfile
-from typing import Callable, Optional, Protocol, TypedDict
+from typing import Callable, Optional, Protocol, TextIO, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -473,9 +475,13 @@ def develop(configuration: _Releasing, given: str | None) -> Plan | None:
     ⛔ **The next version is never derived silently**: the one handed in is
     written whatever `next` states, otherwise the stated increment rule
     produces it, and `source` names which. ⛔ **All files or none**, as `apply`:
-    every file's new text is composed and read back through its own pattern
-    before anything is written, so a capture that would not read the suffix
-    back stops the step instead of leaving a file the next cut refuses.
+    every file's new text is composed and read back through its own pattern,
+    and every file opened for writing, before anything is written, so a capture
+    that would not read the suffix back, or a file that cannot be written, stops
+    the step instead of leaving a file the next cut refuses.
+
+    ⚠️ Not atomic against a crash, for `apply`'s reason: the write loop can be
+    interrupted between two files.
     """
     stated = configuration.release()
     if stated is None:
@@ -537,6 +543,12 @@ def develop(configuration: _Releasing, given: str | None) -> Plan | None:
             "version. The step follows a cut, and this tree has had it (§ 34)."
         ))
         return answer
+    if given and given.endswith(suffix):
+        answer["report"].insert(0, (
+            f"Nothing was written: {given} already ends in the suffix {suffix!r}, which "
+            "the step appends itself; hand in the version without it (§ 34)."
+        ))
+        return answer
     if given:
         following, source = given, "handed in on the invocation"
     elif rule == "given":
@@ -568,6 +580,13 @@ def develop(configuration: _Releasing, given: str | None) -> Plan | None:
         f"The next version is {following}, from {source}; the files are written "
         f"at {written_version}, replacing {current}."
     )
+    if before is None or after is None:
+        # ⚠️ Said rather than passed over (§ 11): only three dotted numbers are
+        # ordered here, so for any other scheme the check is unanswered.
+        answer["report"].append(
+            f"Whether {following} is after {current} is not established: only "
+            "versions of three dotted numbers are compared (§ 34)."
+        )
     composed: list[tuple[str, str]] = []
     for entry, reading in zip(entries, readings):
         if reading.get("skipped"):
@@ -592,10 +611,28 @@ def develop(configuration: _Releasing, given: str | None) -> Plan | None:
             ))
             return answer
         composed.append((full, new_text))
-    for full, text in composed:
-        with open(full, "w", encoding="utf-8") as handle:
+    # ⛔ Every file is opened for writing before any is written, so a file that
+    # can be read and not written stops the step with nothing moved, rather than
+    # after the files before it were rewritten.
+    handles: list[tuple[str, str, TextIO]] = []
+    try:
+        for full, text in composed:
+            try:
+                handles.append((full, text, open(full, "r+", encoding="utf-8")))
+            except OSError as refused:
+                answer["report"].insert(0, (
+                    f"Nothing was written: {os.path.relpath(full, root)} cannot be "
+                    f"opened for writing ({refused.strerror}) (§ 34)."
+                ))
+                return answer
+        for full, text, handle in handles:
+            handle.seek(0)
             handle.write(text)
-        answer["written"].append(os.path.relpath(full, root))
+            handle.truncate()
+            answer["written"].append(os.path.relpath(full, root))
+    finally:
+        for _, _, handle in handles:
+            handle.close()
     answer["holds"] = True
     return answer
 
@@ -1025,6 +1062,7 @@ def self_test() -> int:
         ("a version handed in that is not after the one the files carry",
          minor, "0.2.0", "0.1.9"),
         ("files already carrying a development version", minor, "0.2.0-dev", None),
+        ("a version handed in that already carries the suffix", minor, "0.2.0", "0.3.0-dev"),
         ("an increment rule over a version that is not three dotted numbers",
          a_facet(files=[{"path": "build.txt", "kind": "regex",
                          "pattern": f'version = "(?P<{VERSION_CAPTURE}>[^"]+)"',
@@ -1066,6 +1104,34 @@ def self_test() -> int:
     check("a pattern file missing stops the step with the first file unwritten",
           developed is not None and not developed["holds"]
           and carried(root) == before_step,
+          f"answered {developed!r}")
+    # ⛔ The third way: a file that reads and cannot be written, which only the
+    # write loop meets. ⚠️ A user that writes read-only files anyway has no such
+    # file to plant, which the arm reports as a failure rather than a pass.
+    root = dev_tree("0.2.0")
+    locked = os.path.join(root, "manifest.txt")
+    os.chmod(locked, 0o444)
+    before_step = carried(root)
+    developed = develop(_Stated(root, **minor), None)
+    os.chmod(locked, 0o644)
+    check("a pattern file that cannot be written stops the step with no file rewritten",
+          developed is not None and not developed["holds"]
+          and carried(root) == before_step
+          and "manifest.txt" in developed["report"][0],
+          f"answered {developed!r}")
+
+    # ⚠️ An ordering nothing here can read is said, never passed over: a scheme
+    # other than three dotted numbers is written, and the report names the
+    # unanswered comparison.
+    root = _a_tree({"build.txt": 'version = "2026.12"\n'})
+    calendar = a_facet(files=[{"path": "build.txt", "kind": "regex",
+                               "pattern": f'version = "(?P<{VERSION_CAPTURE}>[^"]+)"',
+                               "replace": 'version = "{version}"'}],
+                       development={"suffix": "-dev", "next": "given"})
+    developed = develop(_Stated(root, **calendar), "2025.01")
+    check("an ordering of another scheme is reported as not established",
+          developed is not None
+          and any("is not established" in line for line in developed["report"]),
           f"answered {developed!r}")
 
     print("\nWhat a publishing project is told, and what the facet's absence is:")
