@@ -4393,3 +4393,66 @@ showed it and their results. The rule is
   critic's. What a script can hold is that the reading ran at this head, executed something, and
   reached no environment it can see is live.
 
+
+## The item pipeline: legs run as agents of their own, entered by the session holding the claim
+
+Before this, each leg of an item was entered by the leg before it, in the session holding the item,
+so one window carried every leg and every reader dispatched inside it. Three outside sources shaped
+the remedy. Anthropic's *Harness design for long-running apps* runs a planner, a generator and an
+evaluator as a loop. *Proof-or-Stop* runs plan, execute, review and gate. And agent teams are
+experimental while dynamic workflows are a research preview, so a project must be able to keep the
+stable path. The rule is
+[`schema.md § 49`](../plugins/mjolnir/config/schema.md#49-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it).
+
+- **Off by default, and acted on at every value**, at
+  [`schema.md § 49 → When it runs`](../plugins/mjolnir/config/schema.md#when-it-runs-and-through-what).
+  The key was declared in § 46's fence with an `# unread` mark. It loses the mark in the change that
+  teaches the starting role to read it, so a stated `subagents` or `workflow` is obeyed rather than
+  resolved to `none`, and a project stating nothing runs the loop exactly as before.
+- **Measured on 2026-12-01, what the hooks see from inside a workflow.** A headless session
+  (`claude -p --plugin-dir <tree>/plugins/mjolnir --settings <a recorder> --allowedTools Bash
+  Workflow`) started one workflow with one agent, beside a hook that recorded every payload. The
+  agent ran `git log --oneline -1`, and then `gh pr merge 999999 --admin --repo` naming a repository
+  that does not exist. `enforce.py guard` refused the second call from inside the agent, before `gh`
+  ran, with its administrator-override refusal. Every payload of the agent's calls carried
+  `agent_type: workflow-subagent` and an `agent_id`, and so did its `SubagentStart` and
+  `SubagentStop`. The session's own `Workflow` call carried neither key. So a guard that reads the
+  agent tells a leg from the session that owns it, at
+  [`schema.md § 49 → What the hooks see`](../plugins/mjolnir/config/schema.md#what-the-hooks-see-from-inside-a-leg).
+- **Measured the same day, a typed agent inside a workflow.** The same probe with
+  `agentType: 'mjolnir:researcher'` recorded `agent_type: mjolnir:researcher` on every payload. The
+  shipped worker declined the write it was asked for, on its definition's instruction, so the hook
+  was not reached. A probe copy of the plugin, whose `researcher` definition had the same name and
+  tools and no instruction against writing, ran the read and was refused the write by
+  `research.py guard` ("`touch` is neither git nor one of this plugin's own scripts"). The file was
+  not created. So § 47's guard holds a researcher dispatched for a leg as it holds one a role
+  dispatched itself.
+- **Measured the same day, what a leg holds.** An agent inside a workflow listed its own tools:
+  `Bash`, `Edit`, `Read`, `Write`, `Skill`, `ToolSearch` and the session's connectors, with no
+  `Agent` tool and no question tool, loaded or deferred. So a leg cannot dispatch the critic, the
+  test writer or a research worker, and cannot ask the person. That is why § 49 has a leg return
+  each one as a dispatch or an ask, and has the pipeline dispatch the shipped readers alone, at
+  [`schema.md § 49 → What a leg holds`](../plugins/mjolnir/config/schema.md#what-a-leg-holds-and-what-is-dispatched-for-it).
+  It is also why the merge ask is the session's and never a leg's.
+- **The goal is the `Stop` hook's own reading**, at
+  [`schema.md § 49 → The goal, and the returns`](../plugins/mjolnir/config/schema.md#the-goal-and-the-returns).
+  A second derivation would be a second count. The hook's reading already counts a return in the
+  ledger, so the pipeline calls it and maps its answer. The reading gained one key, `stop`, so a
+  spent budget is told from a goal that could not be read without matching the report's words.
+- **The stages are the item's, each carried by a leg that already exists**, at
+  [`schema.md § 49 → The stages`](../plugins/mjolnir/config/schema.md#the-stages-and-the-leg-that-carries-each).
+  The item names research, contract, tests, implementation, the gate, the critics and the goal.
+  Research, the contract and the tests are already steps of the implementing role, and the critics
+  are the reviewing role's, so a stage of their own would be a second statement of each. The
+  absent-leg rules are § The loop's, unchanged, so an unmapped role drops its leg here as it does
+  there.
+- **The pipeline writes no record of its own**, at
+  [`schema.md § 49 → The records a run leaves`](../plugins/mjolnir/config/schema.md#the-records-a-run-leaves).
+  The item asks that every record the hooks read be present after a run. A record the pipeline
+  wrote would be one no hook reads, so what `records` reads is what the legs leave when no
+  pipeline runs. A record the host could not answer for is unread, for § 11's reason.
+- **One statement of what each leg is told**, at
+  [`schema.md § 49 → What the pipeline carrier holds`](../plugins/mjolnir/config/schema.md#what-the-pipeline-carrier-holds-and-what-it-never-decides).
+  The leg prompts are in `orchestrate.py`, printed by `leg` and handed to the workflow as its
+  arguments. The script carries the order, the reader list and the bounds, and its suite holds
+  that it carries no leg's prompt.

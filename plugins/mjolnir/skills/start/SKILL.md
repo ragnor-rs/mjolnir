@@ -380,7 +380,8 @@ content enumerates.
 - ⛔ **that the work itself is under way, and which carrier the leg was entered through** — the
   implementing role where the project maps one, the project's own carrier and the label or type
   that routed the item to it, or that it maps none and this session is doing the work, by step 7.
-  A reply that ends without it reads as a pass that stopped at the claim;
+  Where a pipeline runs, the mechanism, and the outcome it returned: the merge ask, a question,
+  or a stop and its leg. A reply that ends without it reads as a pass that stopped at the claim;
 - **what happens when the work is done**: the item's stated acceptance condition answered in the
   tree is what the finishing role is entered on, and the session holding the item enters it —
   [`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask).
@@ -404,6 +405,27 @@ start it.** [`§ The loop → What carries the item forward`](../../config/schem
 makes *the work itself* a leg entered by **this role, as its last act**, on a tree cut and entered —
 which steps 4 and 5 have just produced. A role that waits to be asked is skipped whenever nobody
 asks, and that section's rule binds this leg exactly as it binds the finishing one.
+
+**Whether the legs run as one pipeline is read first**, by
+[`§ 49`](../../config/schema.md#49-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" decide
+```
+
+- **It exits 3** ⇒ no pipeline runs, and the rest of this step is the route, unchanged.
+- **It exits 0** ⇒ this session owns the pipeline, from the work itself to the merge ask. Under
+  `workflow`, start one workflow with what
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" script --item <the item> --root <the tree>`
+  prints — its `scriptPath` and its `args`, passed as they came back. Under `subagents`, dispatch
+  each leg `orchestrate.py plan` lists as running, in its order, with what
+  `orchestrate.py leg --stage <the leg> --item <the item> --root <the tree>` prints, and read the
+  goal with `orchestrate.py goal --root <the tree>` after every pass. Either way, dispatch each
+  reader a leg asks for and enter the leg again with what came back. Put a question a leg returns
+  through the harness's question tool, and treat a stop it returns as a stop. ⛔ The merge ask is
+  this session's: where the run ends at it, enter the finishing role's second pass here. Read
+  `orchestrate.py records --item <the item> --change <owner/repo#number> --root <the tree>` into
+  that pass, so the ask discloses every record due and names any that is absent.
 
 **Which carrier the leg is entered through is `carriers`'s answer and never this role's choice**
 ([`§ 7`](../../config/schema.md#7-carrier)). Where the project maps the implementing role, this step

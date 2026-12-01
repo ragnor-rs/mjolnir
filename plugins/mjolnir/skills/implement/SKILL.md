@@ -352,7 +352,11 @@ is that reading, and a criterion it reports open is a bullet unanswered.
 session holding the item enters it and nobody is asked to —
 [`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s own
 rule. Where the project maps no finishing role, the route ends with the work in the tree and nothing
-to open a change, and the reply says so.
+to open a change, and the reply says so. Where this role runs as a leg of
+[`§ 49`](../../config/schema.md#49-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)'s
+pipeline, the hand-over is returned to the pipeline instead, which enters the finishing role. So is
+every reader step 3 or step 6 dispatches and every question this role asks: a leg holds no agent
+tool and no question tool.
 
 **Not handed over** ⇒ a stop that names what is unanswerable, never a hand-over. Its three shapes,
 each reported with the bullet it is about:
