@@ -1917,10 +1917,9 @@ ANSWERED_BY: dict[str, Answer] = {
         "reader runs only when you ask for one on an invocation (§ 47).",
     ),
     "orchestration.item": ask(
-        "Should one carrier run an item's legs end to end, through subagents or a "
-        "workflow? Unstated, each leg enters the next in the session holding the "
-        "item. "
-        + UNREAD_NOTE,
+        "Should the session holding an item run its legs end to end as one "
+        "pipeline, through subagents or a workflow, stopping at the merge ask? "
+        "Unstated, each leg enters the next in the session holding the item (§ 50).",
     ),
     "orchestration.milestone": ask(
         "Should a set of items be run together through a workflow? Unstated, items "

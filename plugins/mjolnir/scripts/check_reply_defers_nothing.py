@@ -755,6 +755,9 @@ class Goal(TypedDict, total=False):
     reason: str
     brief: str
     report: str
+    # Set beside `report` where the budget is spent: a stop for the person, which
+    # a pipeline running the item's legs (§ 50) reads apart from a goal unread.
+    stop: bool
 
 
 def _git_branch(cwd: str) -> str | None:
@@ -896,7 +899,8 @@ def goal_reading(cwd: str) -> Goal:
     at = _text(_block(read.get("at")).get("head"))[:12]
     if isinstance(budget, int) and spent >= budget:
         # ⚠️ `goal.on_spent` is marked unread in § 46, so the stop is the only answer.
-        return {"report": f"item {item}'s goal is still open at {at} and its budget is spent "
+        return {"stop": True,
+                "report": f"item {item}'s goal is still open at {at} and its budget is spent "
                           f"({spent} of {budget} returns), so nothing is handed back: this is "
                           f"a stop for the person ({GOAL_CITATION}). Still open:\n"
                           + "\n".join(lines)}

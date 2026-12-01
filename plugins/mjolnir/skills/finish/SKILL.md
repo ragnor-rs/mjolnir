@@ -355,7 +355,11 @@ entered on are
 Not only on a red: the hand-over is on the change being *open and unreviewed at its head*. Where
 the project maps no reviewing role, that section's absent-leg rule applies and this pass continues
 into step 7 instead — read from `carriers`, never from this role finding no review on the change,
-since a review nobody has done yet and a role nobody installed are the same silence.
+since a review nobody has done yet and a role nobody installed are the same silence. Where this
+pass runs as a leg of
+[`§ 50`](../../config/schema.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)'s
+pipeline, it returns the change and its head to the pipeline instead, which enters the reviewing
+role. The second pass, and the merge ask in it, is the session holding the claim's.
 
 The first pass replies before it hands over, and step 11 is the second pass's. Three steps above owe
 the person a fact that nothing else will print, and the next role reads the change rather than this

@@ -133,6 +133,11 @@ host:
     - workflow: "Merge policy"
       mirrors: "python3 plugins/mjolnir/scripts/merge_policy.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # § 50's carrier. What this run holds is whether a pipeline runs, the stages in their order,
+    # what each leg is told, the workflow's arguments, the goal's mapping and the records' reading.
+    - workflow: "Pipeline carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/orchestrate.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     - workflow: "Claim carrier"
       mirrors: "python3 plugins/mjolnir/scripts/claim.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]

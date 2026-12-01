@@ -852,7 +852,12 @@ role writes to: the change's body, a review comment, and this reply.
 states it is entered on — the review recorded. The reply above is not the hand-over: by
 [`§ 11`](../../config/schema.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)
 what the next pass reads is the record on the change. ⛔ **Entering it is not merging** — the merge
-is that role's act, behind that role's own ask.
+is that role's act, behind that role's own ask. Where this role runs as a leg of
+[`§ 50`](../../config/schema.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)'s
+pipeline, it returns the recorded review to the pipeline instead, which reads the goal and leaves
+the second pass to the session holding the claim. Each critic step 4 or 8b dispatches is returned
+to the pipeline as a dispatch, and its findings come back to this role as the delegated pass, so
+the depth is still `delegated`.
 
 - **Read `carriers` before entering it.** Where the project maps no finishing role, the route
   *ends* rather than handing past it: say so, name the change as open, and enter nothing.

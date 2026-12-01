@@ -1,0 +1,54 @@
+name: Pipeline carrier
+
+# The carrier that runs an item's legs as one pipeline. What a gate can hold about it is every arm
+# that needs no live session: a project stating nothing runs no pipeline, a stated mechanism is
+# acted on, the stages stand in their order with the unmapped roles' legs dropped, each leg is told
+# its skill and told to stop at its hand-over, the workflow script is handed out only to
+# `workflow` and dispatches only the shipped readers, the script run under the runner's own node
+# holds its round bound against two planted legs, the goal is mapped from the `Stop` hook's own
+# reading, and a record a run leaves is read present, absent or unread.
+#
+# ⚠️ The repository and the host's answers are ones the suite builds. What stays unheld is stated
+# rather than assumed away: what a leg holds inside a workflow and what the hooks see from inside
+# one are live readings, taken once and recorded in docs/configuration-surface.md, and no run here
+# repeats them.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the suite builds its own repository and hands the carrier a host that
+# answers from the suite.
+permissions: {}
+
+jobs:
+  pipeline-carrier:
+    name: Pipeline carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader this check runs on needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each stage, leg, script argument, goal and record, and assert the reading
+        run: python3 plugins/mjolnir/scripts/orchestrate.py --self-test
