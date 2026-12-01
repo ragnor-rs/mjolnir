@@ -32,6 +32,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader this check runs on needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
       # One step, one command: the planted violations, absences, subjects and exemptions run
       # first, and the facet is held only once the check has been shown it can redden, can
       # report what it could not establish, and can pass. ⛔ That command is also the string
