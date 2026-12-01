@@ -569,6 +569,23 @@ def _scratch_repository(where: str, branch: str) -> str:
 
 
 def self_test() -> int:
+    # ⛔ The examples keep their run records under `$TMPDIR`, which a host's runner may not set,
+    # and an unset variable is refused rather than read as a directory (§ 11). The suite points
+    # it at a scratch directory of its own, so it reads the same everywhere and writes nothing
+    # outside that directory.
+    before = os.environ.get("TMPDIR")
+    with tempfile.TemporaryDirectory() as scratch:
+        os.environ["TMPDIR"] = scratch
+        try:
+            return _suite()
+        finally:
+            if before is None:
+                os.environ.pop("TMPDIR", None)
+            else:
+                os.environ["TMPDIR"] = before
+
+
+def _suite() -> int:
     import enforce
 
     failures = 0
