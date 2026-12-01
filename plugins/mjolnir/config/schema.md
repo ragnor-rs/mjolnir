@@ -2511,17 +2511,32 @@ headings. With `carrier: none` the filing role writes each declared heading itse
 procedure's own sections under headings it chooses. **`[]` is the stated absence**, and a project
 that declares nothing files exactly as it did before the key existed.
 
-**One consumer holds a body to the declared sections**, and the filing role runs it on the body
-before writing the item:
+**One consumer holds a body to its template's semantic sections and to the declared ones**, and
+the filing role runs it on the body before writing the item:
 
 ```bash
 python3 plugins/mjolnir/scripts/item_sections.py check --body-file <the body> [--code-root <root>]
 ```
 
-It refuses a required section that is missing or empty, a carried section that is empty, and a
-code-sourced section that names no file. Given `--code-root`, it also refuses a named file that
-does not exist there. What it cannot see is whether the files named are the files actually read:
-a reference to a real file passes, whether or not anybody opened it.
+**Under `carrier: file` it reads which semantic sections each template carries off the file
+`by_type` names**, through the headings `sections` maps, and never off the body's headings alone.
+The templates a body may be using are those carrying every semantic section the body carries.
+The body owes each section that all of them carry. It refuses:
+
+- a body carrying no semantic section at all, which is a note rather than work;
+- semantic sections carried together that no one template carries;
+- an owed section the body does not carry;
+- a semantic section the body carries with nothing under it.
+
+A template that names a section the body may leave out cannot be told apart by what the body
+carries, so a section only some candidate templates carry is not owed. Under `carrier: none` no
+heading is mapped, and no semantic section is held.
+
+For the declared sections, it refuses a required section that is missing or empty, a carried
+section that is empty, and a code-sourced section that names no file. Given `--code-root`, it also
+refuses a named file that does not exist there. A template file it cannot read is exit 2 and never
+a pass. What it cannot see is whether the files named are the files actually read: a reference to
+a real file passes, whether or not anybody opened it.
 
 **`carrier: none` with a stated reason is a first-class setting here, on § 4.3's terms.** A project
 whose items already state the sections above has no template file to name, and `revisit_when`
