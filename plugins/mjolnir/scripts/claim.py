@@ -37,7 +37,12 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import TYPE_CHECKING, Callable, Protocol
+
+if TYPE_CHECKING:
+    # Read for the types only: every subcommand but `take` with an item runs without either.
+    import config
+    import port
 
 # ⛔ The claim is a test-and-set in **two** arms, because the two orders fail differently and
 # neither arm catches both. Measured, and the first draft of this file shipped only the second:
@@ -1701,6 +1706,113 @@ def take(
     return f"claimed `{branch}`: {where} from `{cut_from}`, tree at {tree}."
 
 
+# The identity § 3's `assign` writes where no map answers: the one the tracker authenticates as,
+# in the spelling every adapter translates for itself.
+AUTHENTICATED = "@me"
+
+# How every assignee line opens, so a role reading the output finds it without parsing prose.
+ASSIGNEE_LINE = "assignee:"
+
+
+def _load_tracker_port(configuration: config.Config) -> port.Port:
+    """The tracker port over a configuration already read. A seam the self-test replaces."""
+    import port  # noqa: PLC0415 -- only `take` with an item needs the tracker
+
+    return port.Port(configuration, port.port_spec())
+
+
+def _role_to_assign(configuration: config.Config, role: str | None) -> str | None:
+    """The role whose holder is written: the one stated, else the gate's `assignee_matches_role`.
+
+    ⛔ Read off the gate rather than asked of the session, so the identity the gate compares is
+    the identity the start writes, with no role composed by hand (§ 27, § 5).
+    """
+    if role:
+        return role
+    gate = configuration.get("readiness")
+    for entry in gate if isinstance(gate, list) else []:
+        if isinstance(entry, dict) and entry.get("check") == "assignee_matches_role":
+            named = entry.get("role")
+            if isinstance(named, str) and named.strip():
+                return named
+    return None
+
+
+def _identity_to_assign(configuration: config.Config, role: str | None) -> tuple[str, str]:
+    """`(who, where it came from)`: the map's answer for the role, or the authenticated identity.
+
+    Every way the lookup stops falls back to the authenticated identity, and the second element
+    says which stop it was. § 27 admits the session's own identity for a write about who *took*
+    an item and never for the comparison, so the fallback is stated rather than silent.
+    """
+    import config  # noqa: PLC0415 -- only `take` with an item needs the configuration
+
+    fallback = f"the identity the tracker authenticates as (`{AUTHENTICATED}`)"
+    if not role:
+        why = (
+            "the project carries no role-to-person map (`people.carrier: none`)"
+            if configuration.get("people.carrier") == "none"
+            else "no role was named to look up: neither `--assign-role` nor an "
+            "`assignee_matches_role` entry in `readiness` states one"
+        )
+        return AUTHENTICATED, f"{fallback}, because {why}"
+    try:
+        answer = configuration.person_for(role)
+    except config.ConfigError as error:
+        return AUTHENTICATED, f"{fallback}, because the map lookup for {role!r} stopped: {error}"
+    if answer.get("key") != "handle":
+        # ⛔ Only a handle is an account the tracker can assign. A field value or a label is where
+        # this project writes a person instead, and handing one to `assign` names nobody.
+        return AUTHENTICATED, (
+            f"{fallback}, because the map for {role!r} reads people by `{answer.get('key')}` "
+            "rather than `handle`, which `assign` cannot write"
+        )
+    identity = str(answer.get("identity"))
+    return identity, (
+        f"`{identity}`, the role-to-person map's answer for {role!r} "
+        f"(`people.source` {answer.get('source')!r}, key `handle`)"
+    )
+
+
+def assign_claimed(
+    item: str,
+    *,
+    skills_root: str | Path = ".",
+    role: str | None = None,
+) -> str:
+    """Write the assignee beside a claim already taken, and say what was written or why not.
+
+    ⛔ **Nothing here can undo the claim.** The ref is the claim and the assignee sits beside it
+    (§ 10). A write that could not be made is reported in words the reply carries, the claim
+    stands, and a failed write is never reported as written. Every exit is a line, never a raise.
+    """
+    import config  # noqa: PLC0415 -- only `take` with an item needs the configuration
+
+    stands = "The claim stands; the assignee was not written."
+    configuration, stop = config.read_or_why(str(skills_root))
+    if configuration is None:
+        why = stop or f"no configuration was found at {str(skills_root)!r}"
+        return f"{ASSIGNEE_LINE} not written: the tracker could not be addressed, {why}. {stands}"
+    who, provenance = _identity_to_assign(configuration, _role_to_assign(configuration, role))
+    try:
+        tracker = _load_tracker_port(configuration)
+        if not tracker.implements("assign"):
+            return (
+                f"{ASSIGNEE_LINE} not written: `assign` is unavailable here, so "
+                f"{tracker.fallback('assign')} {stands}"
+            )
+        outcome = tracker.invoke("assign", item, who)
+    except Exception as error:  # noqa: BLE001 -- any failure is reported, never raised past the claim
+        return (
+            f"{ASSIGNEE_LINE} not written: the write raised {error.__class__.__name__}: "
+            f"{error}. {stands}"
+        )
+    if outcome.performed:
+        return f"{ASSIGNEE_LINE} written on item {item} as {provenance}."
+    kind = "failed" if outcome.failed else "was not performed"
+    return f"{ASSIGNEE_LINE} not written: the write {kind}: {outcome.detail} {stands}"
+
+
 def main_checkout(root: str | Path) -> str:
     """The repository's main checkout, whichever of its trees `root` is.
 
@@ -2226,6 +2338,171 @@ def _bare_world(stack: _Named) -> tuple[str, str, str]:
     for path in (one, two):
         subprocess.run(["git", "clone", "--quiet", str(origin), str(path)], check=True)
     return str(origin), str(one), str(two)
+
+
+def _fake_tracker(operations: dict[str, object]) -> Callable[[config.Config], port.Port]:
+    """A tracker port over the configuration handed in, answered by `operations` and no host."""
+    import port  # noqa: PLC0415 -- see `_load_tracker_port`
+
+    def load(configuration: config.Config) -> port.Port:
+        return port.Port(configuration, port.port_spec(), adapter=port.Adapter(operations))
+
+    return load
+
+
+# The people block every shipped example states, swapped for a map in the assignee fixtures.
+_ABSENT_PEOPLE = re.compile(r"^people:\n(?:(?:  .*|)\n)*?(?=\S)", re.MULTILINE)
+
+
+def _assignee_project(root: Path, people: str | None) -> str:
+    """A project at `root` stating the shipped GitHub Issues example, its people block swapped."""
+    example = (
+        Path(__file__).resolve().parent.parent / "config" / "examples" / "github-issues.yaml"
+    ).read_text()
+    if people is not None:
+        found = _ABSENT_PEOPLE.search(example)
+        if found is None:
+            raise ClaimError("the fixture's example no longer states a people block to swap")
+        example = example[: found.start()] + people + example[found.end():]
+    stated = root / ".claude" / "mjolnir.yaml"
+    stated.parent.mkdir(parents=True, exist_ok=True)
+    stated.write_text(example)
+    return str(root)
+
+
+def _hold_assignee(suite: Suite) -> None:
+    """The assignee write `take` performs beside the claim: its four arms, and the claim standing."""
+    import port  # noqa: PLC0415 -- see `_load_tracker_port`
+
+    this_module = sys.modules[__name__]
+    written: list[tuple[str, str]] = []
+
+    def assigns(number: str, who: str = AUTHENTICATED) -> dict[str, object]:
+        written.append((str(number), who))
+        return {"number": number, "assignees": [who]}
+
+    def refuses(number: str, who: str = AUTHENTICATED) -> dict[str, object]:
+        raise port.HostUnavailable(f"the host turned away assigning {who} to {number}")
+
+    def assigned(root: str, tracker: dict[str, object], role: str | None = None) -> str:
+        kept = _load_tracker_port
+        setattr(this_module, "_load_tracker_port", _fake_tracker(tracker))
+        try:
+            return assign_claimed("12", skills_root=root, role=role)
+        finally:
+            setattr(this_module, "_load_tracker_port", kept)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        mapped = Path(tmp) / "mapped"
+        (mapped).mkdir()
+        (mapped / "people.yaml").write_text("developer: the-developer\n")
+        map_root = _assignee_project(
+            mapped, "people:\n  carrier: file\n  source: people.yaml\n  key: handle\n\n"
+        )
+        plain_root = _assignee_project(Path(tmp) / "plain", None)
+
+        written.clear()
+        said = assigned(map_root, {"assign": assigns}, role="developer")
+        suite.ok("⛔ the assignee written is the map's answer for the role",
+                 written == [("12", "the-developer")], repr(written))
+        suite.ok("and the output says it came from the map, naming the role and the pointer",
+                 said.startswith(ASSIGNEE_LINE) and "written" in said and "'developer'" in said
+                 and "people.yaml" in said, said)
+
+        # ⛔ No role stated: the one the gate compares against is the one written. The gate is
+        # the example's own with the check appended, so a reader refusing the pair would say so.
+        gated = Path(map_root) / ".claude" / "mjolnir.yaml"
+        ungated = gated.read_text()
+        closed = '  - { check: no_open_blockers, stop: "An issue this one depends on has not landed yet." }\n'
+        if closed not in ungated:
+            raise ClaimError("the fixture's example no longer ends its gate on no_open_blockers")
+        gated.write_text(ungated.replace(
+            closed,
+            closed + '  - { check: assignee_matches_role, role: developer, stop: "Not yours." }\n',
+            1,
+        ))
+        written.clear()
+        said = assigned(map_root, {"assign": assigns})
+        suite.ok("⛔ with no role stated, the gate's `assignee_matches_role` role is the one written",
+                 written == [("12", "the-developer")], repr(written) + " " + said)
+        gated.write_text(ungated)
+        written.clear()
+        said = assigned(map_root, {"assign": assigns})
+        suite.ok("and with neither, the authenticated identity is written and the output says why",
+                 written == [("12", AUTHENTICATED)] and "no role was named" in said, said)
+
+        written.clear()
+        said = assigned(map_root, {"assign": assigns}, role="reviewer")
+        suite.ok("⛔ a map naming no such role falls back to the authenticated identity",
+                 written == [("12", AUTHENTICATED)], repr(written))
+        suite.ok("and the output names the stop it fell back from",
+                 "authenticates as" in said and "'reviewer'" in said, said)
+
+        written.clear()
+        said = assigned(plain_root, {"assign": assigns})
+        suite.ok("⛔ a project carrying no map writes the identity the tracker authenticates as",
+                 written == [("12", AUTHENTICATED)], repr(written))
+        suite.ok("and the output says no map is carried",
+                 "written" in said and "people.carrier: none" in said, said)
+
+        (mapped / "people.yaml").unlink()
+        written.clear()
+        said = assigned(map_root, {"assign": assigns}, role="developer")
+        suite.ok("⛔ a map pointer that does not resolve falls back too, and says so",
+                 written == [("12", AUTHENTICATED)] and "stopped" in said, said)
+
+        written.clear()
+        said = assigned(plain_root, {})
+        suite.ok("⛔ `assign` unavailable is reported as not written, never as written",
+                 not written and "not written" in said and "unavailable" in said
+                 and "claim stands" in said, said)
+
+        said = assigned(plain_root, {"assign": refuses})
+        suite.ok("⛔ a write the host turns away is reported failed, with the host's words",
+                 "not written" in said and "failed" in said and "turned away" in said
+                 and "claim stands" in said, said)
+
+        # The planted violation: a write that raises past the port's own outcomes. The line has to
+        # come back anyway, or a crash after the claim reads as a refusal of it.
+        def explodes(number: str, who: str = AUTHENTICATED) -> dict[str, object]:
+            raise RuntimeError("an adapter fault")
+
+        said = assigned(plain_root, {"assign": explodes})
+        suite.ok("and a write that raises is reported, never raised past the claim",
+                 "not written" in said and "an adapter fault" in said, said)
+
+        # ⛔ The claim through the command: a failed write leaves it standing and the exit the
+        # claim's, and `status` answers exactly as it would with no assignee at all.
+        with tempfile.TemporaryDirectory() as world:
+            class _Stack:
+                name = world
+
+            origin, one, _ = _bare_world(_Stack())
+            _assignee_project(Path(one), None)
+            trees = str(Path(world) / "trees")
+            out, err = io.StringIO(), io.StringIO()
+            kept = _load_tracker_port
+            setattr(this_module, "_load_tracker_port", _fake_tracker({"assign": refuses}))
+            try:
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = main([
+                        "take", "--repo-root", one, "--branch-prefix", "feature", "--item", "12",
+                        "--title", "x", "--tree-dir", trees, "--skills-root", one,
+                    ])
+            finally:
+                setattr(this_module, "_load_tracker_port", kept)
+            published = git(origin, "rev-parse", "--verify", "--quiet",
+                            f"{REFS_PREFIX}feature/12-x", check=False).stdout.strip()
+            suite.ok("⛔ a failed assignee write leaves the claim taken and the exit zero",
+                     code == 0 and bool(published) and (Path(trees) / "12-x").is_dir()
+                     and "claimed `feature/12-x`" in out.getvalue(), out.getvalue() + err.getvalue())
+            suite.ok("and the command's output carries the failure in words",
+                     "not written" in out.getvalue() and "claim stands" in out.getvalue(),
+                     out.getvalue())
+            held = status_for_item(one, "12", "origin", None, trees).report()
+            suite.ok("⛔ and `status` reads the claim off the ref, the assignee nowhere in it",
+                     held.startswith("taken: one ref claims item 12.") and "assign" not in held,
+                     held)
 
 
 def self_test() -> int:
@@ -4113,16 +4390,23 @@ def self_test() -> int:
         stated.write_text(example)
         trees_dir = str(Path(tmp) / "trees")
 
+        this_module = sys.modules[__name__]
+
         def started(item: str, *extra: str) -> tuple[int, str, str]:
             out, err = io.StringIO(), io.StringIO()
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                code = main([
-                    "take", "--repo-root", one, "--branch-prefix", "feature", "--item", item,
-                    "--title", "x", "--tree-dir", trees_dir, "--skills-root", one, *extra,
-                ])
+            # ⛔ The fixture is a shipped example naming a real tracker, so the assignee write
+            # `take` now performs is pointed at a tracker that assigns nothing and reaches no host.
+            kept_loader = _load_tracker_port
+            setattr(this_module, "_load_tracker_port", _fake_tracker({}))
+            try:
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = main([
+                        "take", "--repo-root", one, "--branch-prefix", "feature", "--item", item,
+                        "--title", "x", "--tree-dir", trees_dir, "--skills-root", one, *extra,
+                    ])
+            finally:
+                setattr(this_module, "_load_tracker_port", kept_loader)
             return code, out.getvalue(), err.getvalue()
-
-        this_module = sys.modules[__name__]
 
         def head_of(item: str) -> str:
             return git(Path(trees_dir) / f"{item}-x", "rev-parse", "HEAD", check=False).stdout.strip()
@@ -4256,6 +4540,8 @@ def self_test() -> int:
         suite.ok("⛔ and records no base either",
                  recorded_base(one, "feature/8-x") is None, str(recorded_base(one, "feature/8-x")))
 
+    _hold_assignee(suite)
+
     print()
     if suite.failures:
         print(f"{suite.failures} check(s) failed.")
@@ -4323,6 +4609,7 @@ class _Arguments:
     tree_dir: str | None
     force: bool
     keep_ref: bool
+    assign_role: str | None
 
 
 def main(argv: list[str]) -> int:
@@ -4403,6 +4690,15 @@ def main(argv: list[str]) -> int:
             node.add_argument(
                 "--title", default=None, help="with --item and --branch-prefix, derives --branch"
             )
+            # ⛔ The assignee is written by this command once the claim is taken, never by the
+            # session as a step of its own (§ 10). Only the role is stated, and only where the
+            # gate's `assignee_matches_role` does not already name it.
+            node.add_argument(
+                "--assign-role",
+                default=None,
+                help="the role whose holder § 27's map writes as the assignee; defaults to the "
+                "role `readiness`'s `assignee_matches_role` names",
+            )
             grouping_flags(node)
         if name in ("take", "release"):
             # ⛔ Not required for `take` any more, and the refusal moved into `take` itself rather
@@ -4481,6 +4777,12 @@ def main(argv: list[str]) -> int:
                     skills_root=args.skills_root,
                 )
             )
+            # ⛔ After the claim and outside it: whatever this answers, the claim stands and the
+            # exit is the claim's. A branch carrying no item names nothing on a tracker to assign.
+            if args.item:
+                print(assign_claimed(args.item, skills_root=args.skills_root, role=args.assign_role))
+            else:
+                print(f"{ASSIGNEE_LINE} not written: the claim names no item to assign.")
         elif args.command == "release":
             stated, unread = stated_before_removal(args.skills_root, args.repo_root)
             # `--branch` is required by `release`'s parser, and `--tree` is one of its arguments.

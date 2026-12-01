@@ -243,7 +243,8 @@ claim that races and a refusal that leaves a branch behind for every later pass 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" take \
   --repo-root <code-root> --branch-prefix <prefix> --item <number> --title <title> \
-  --tree-dir <tree-dir> [--grouping-value "<the value the item carries>" [--grouping <name>]]
+  --tree-dir <tree-dir> [--grouping-value "<the value the item carries>" [--grouping <name>]] \
+  [--assign-role "<the role this work is for>"]
 ```
 
 ⛔ **The base is the carrier's to derive, and this role hands it the item's grouping value rather
@@ -289,22 +290,24 @@ carries it.
     disposition and never about which item to start.
   - **Named** ⇒ stop and ask, there being no next candidate to fall through to.
 
-**The assignee is written beside the claim and is not part of it.** It goes through `assign`, and
-where every session authenticates as the same user it carries *taken* and nothing more — it says
-on the item what the ref already says in the branch namespace. Nothing reads it as the claim.
+**The assignee is written beside the claim and is not part of it.** ⛔ **The same command writes
+it, through `assign`, once the claim is taken** — this role composes no write of its own, so no
+session can take a claim and leave the item reading as unstarted. Where every session
+authenticates as the same user it carries *taken* and nothing more: it says on the item what the
+ref already says in the branch namespace, and nothing reads it as the claim.
 
 ⛔ **Where the project carries a role-to-person map, the identity written is the one that map
-answers with**, looked up through the reader rather than left to whoever is running:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --person-for "<the role this work is for>"
-```
-
+answers with**, looked up by the carrier rather than left to whoever is running. The role is the
+one the gate's `assignee_matches_role` names, or `--assign-role` where the gate names none.
 [`§ 27`](../../config/schema.md#27-the-role-to-person-map) states why: the gate compares the person
 on an item against that same map, so an assignee written as *whoever took it* is one the gate is
-configured to reject. Where the lookup stops — no map carried, a pointer that did not resolve, a
-map naming no such role — the write falls back to *taken* as above, and the reply says which of
-the two happened; a session never guesses the identity instead.
+configured to reject. Where the lookup stops — no map carried, no role named, a pointer that did
+not resolve, a map naming no such role — the write falls back to the identity the tracker
+authenticates as.
+
+The command's `assignee:` line says which of the two it wrote and where the identity came from,
+or that nothing was written and why: `assign` unavailable, or the write failed. Either way the
+claim stands, the exit is the claim's, and the reply carries the line as it came back.
 
 ## 5. The tree, and the two things that go wrong after the cut
 
@@ -371,8 +374,9 @@ content enumerates.
 - what the shell holds that `environment.inherits` does not name, where the report named anything;
 - the branch, the tree, that the session is now in it, and the upstream check;
 - which port fallback was taken, where one was;
-- **which identity was written beside the claim and where it came from** — the map's answer with its
-  pointer and key named, or that the lookup stopped and the write carries *taken*
+- **which identity was written beside the claim and where it came from**, as the claim command's
+  `assignee:` line states it — the map's answer with its pointer and key named, the authenticated
+  identity with the stop it fell back from, or that nothing was written and why
   ([`§ 27`](../../config/schema.md#27-the-role-to-person-map)). Never the identity alone: one with
   no provenance reads as a fact this role held;
 - anything that could not be established, named rather than omitted
