@@ -244,7 +244,7 @@ claim that races and a refusal that leaves a branch behind for every later pass 
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" take \
   --repo-root <code-root> --branch-prefix <prefix> --item <number> --title <title> \
   --tree-dir <tree-dir> [--grouping-value "<the value the item carries>" [--grouping <name>]] \
-  [--assign-role "<the role this work is for>"]
+  [--assign-role "<the role this work is for, where the gate names none>"]
 ```
 
 ⛔ **The base is the carrier's to derive, and this role hands it the item's grouping value rather

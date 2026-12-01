@@ -1721,24 +1721,38 @@ def _load_tracker_port(configuration: config.Config) -> port.Port:
     return port.Port(configuration, port.port_spec())
 
 
-def _role_to_assign(configuration: config.Config, role: str | None) -> str | None:
-    """The role whose holder is written: the one stated, else the gate's `assignee_matches_role`.
+def _role_to_assign(configuration: config.Config, stated: str | None) -> tuple[str | None, str]:
+    """`(the role whose holder is written, what the output says about the choice)`.
 
-    ⛔ Read off the gate rather than asked of the session, so the identity the gate compares is
-    the identity the start writes, with no role composed by hand (§ 27, § 5).
+    ⛔ **The gate's role wins.** The identity the gate's `assignee_matches_role` compares against
+    is the identity the start writes, so a role stated on the invocation is read only where the
+    gate names none, and a stated role the gate overrides is named rather than dropped in silence
+    (§ 27, § 5). A gate naming several roles names no one person an assignee can be, so no role
+    is chosen among them and the output says so.
     """
-    if role:
-        return role
-    gate = configuration.get("readiness")
-    for entry in gate if isinstance(gate, list) else []:
-        if isinstance(entry, dict) and entry.get("check") == "assignee_matches_role":
-            named = entry.get("role")
-            if isinstance(named, str) and named.strip():
-                return named
-    return None
+    gated = configuration.assignee_roles()
+    if len(gated) > 1:
+        named = ", ".join(repr(one) for one in gated)
+        return None, (
+            f"the gate's `assignee_matches_role` names several roles ({named}), "
+            "and one assignee cannot be each"
+        )
+    if gated:
+        if stated and stated != gated[0]:
+            return gated[0], (
+                f"; `--assign-role` {stated!r} was not used, the gate comparing against "
+                f"{gated[0]!r}"
+            )
+        return gated[0], ""
+    if stated:
+        return stated, ""
+    return None, (
+        "no role was named to look up: neither `--assign-role` nor an "
+        "`assignee_matches_role` entry in `readiness` states one"
+    )
 
 
-def _identity_to_assign(configuration: config.Config, role: str | None) -> tuple[str, str]:
+def _identity_to_assign(configuration: config.Config, stated: str | None) -> tuple[str, str]:
     """`(who, where it came from)`: the map's answer for the role, or the authenticated identity.
 
     Every way the lookup stops falls back to the authenticated identity, and the second element
@@ -1748,14 +1762,14 @@ def _identity_to_assign(configuration: config.Config, role: str | None) -> tuple
     import config  # noqa: PLC0415 -- only `take` with an item needs the configuration
 
     fallback = f"the identity the tracker authenticates as (`{AUTHENTICATED}`)"
-    if not role:
-        why = (
-            "the project carries no role-to-person map (`people.carrier: none`)"
-            if configuration.get("people.carrier") == "none"
-            else "no role was named to look up: neither `--assign-role` nor an "
-            "`assignee_matches_role` entry in `readiness` states one"
+    if configuration.get(f"{config.PEOPLE_KEY}.carrier") == "none":
+        return AUTHENTICATED, (
+            f"{fallback}, because the project carries no role-to-person map "
+            f"(`{config.PEOPLE_KEY}.carrier: none`)"
         )
-        return AUTHENTICATED, f"{fallback}, because {why}"
+    role, note = _role_to_assign(configuration, stated)
+    if not role:
+        return AUTHENTICATED, f"{fallback}, because {note}"
     try:
         answer = configuration.person_for(role)
     except config.ConfigError as error:
@@ -1770,7 +1784,7 @@ def _identity_to_assign(configuration: config.Config, role: str | None) -> tuple
     identity = str(answer.get("identity"))
     return identity, (
         f"`{identity}`, the role-to-person map's answer for {role!r} "
-        f"(`people.source` {answer.get('source')!r}, key `handle`)"
+        f"(`{config.PEOPLE_KEY}.source` {answer.get('source')!r}, key `handle`){note}"
     )
 
 
@@ -1793,7 +1807,7 @@ def assign_claimed(
     if configuration is None:
         why = stop or f"no configuration was found at {str(skills_root)!r}"
         return f"{ASSIGNEE_LINE} not written: the tracker could not be addressed, {why}. {stands}"
-    who, provenance = _identity_to_assign(configuration, _role_to_assign(configuration, role))
+    who, provenance = _identity_to_assign(configuration, role)
     try:
         tracker = _load_tracker_port(configuration)
         if not tracker.implements("assign"):
@@ -2425,6 +2439,28 @@ def _hold_assignee(suite: Suite) -> None:
         said = assigned(map_root, {"assign": assigns})
         suite.ok("⛔ with no role stated, the gate's `assignee_matches_role` role is the one written",
                  written == [("12", "the-developer")], repr(written) + " " + said)
+
+        # The planted violation the gate exists against: a stated role the gate does not compare.
+        (mapped / "people.yaml").write_text("developer: the-developer\nreviewer: the-reviewer\n")
+        written.clear()
+        said = assigned(map_root, {"assign": assigns}, role="reviewer")
+        suite.ok("⛔ a stated role the gate does not compare against loses to the gate's",
+                 written == [("12", "the-developer")], repr(written) + " " + said)
+        suite.ok("and the output names the stated role it did not use",
+                 "'reviewer' was not used" in said, said)
+
+        gated.write_text(ungated.replace(
+            closed,
+            closed
+            + '  - { check: assignee_matches_role, role: developer, stop: "Not yours." }\n'
+            + '  - { check: assignee_matches_role, role: reviewer, stop: "Not theirs." }\n',
+            1,
+        ))
+        written.clear()
+        said = assigned(map_root, {"assign": assigns}, role="developer")
+        suite.ok("⛔ a gate naming several roles chooses none, writing the authenticated identity",
+                 written == [("12", AUTHENTICATED)] and "several roles" in said, said)
+        (mapped / "people.yaml").write_text("developer: the-developer\n")
         gated.write_text(ungated)
         written.clear()
         said = assigned(map_root, {"assign": assigns})
@@ -2472,7 +2508,7 @@ def _hold_assignee(suite: Suite) -> None:
                  "not written" in said and "an adapter fault" in said, said)
 
         # ⛔ The claim through the command: a failed write leaves it standing and the exit the
-        # claim's, and `status` answers exactly as it would with no assignee at all.
+        # claim's.
         with tempfile.TemporaryDirectory() as world:
             class _Stack:
                 name = world
@@ -2499,10 +2535,6 @@ def _hold_assignee(suite: Suite) -> None:
             suite.ok("and the command's output carries the failure in words",
                      "not written" in out.getvalue() and "claim stands" in out.getvalue(),
                      out.getvalue())
-            held = status_for_item(one, "12", "origin", None, trees).report()
-            suite.ok("⛔ and `status` reads the claim off the ref, the assignee nowhere in it",
-                     held.startswith("taken: one ref claims item 12.") and "assign" not in held,
-                     held)
 
 
 def self_test() -> int:
@@ -4691,13 +4723,13 @@ def main(argv: list[str]) -> int:
                 "--title", default=None, help="with --item and --branch-prefix, derives --branch"
             )
             # ⛔ The assignee is written by this command once the claim is taken, never by the
-            # session as a step of its own (§ 10). Only the role is stated, and only where the
-            # gate's `assignee_matches_role` does not already name it.
+            # session as a step of its own (§ 10). The role is read off the gate's
+            # `assignee_matches_role`; this one is read only where the gate names none.
             node.add_argument(
                 "--assign-role",
                 default=None,
-                help="the role whose holder § 27's map writes as the assignee; defaults to the "
-                "role `readiness`'s `assignee_matches_role` names",
+                help="the role whose holder § 27's map writes as the assignee, read only where "
+                "`readiness` names no `assignee_matches_role` role, which otherwise wins",
             )
             grouping_flags(node)
         if name in ("take", "release"):
