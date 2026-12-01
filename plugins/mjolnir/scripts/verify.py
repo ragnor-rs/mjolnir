@@ -23,6 +23,10 @@ should perform twice:
     supply**. A criterion missing any of those is refused rather than rendered,
     because a record with a hole in it is what a release is then held up or let
     through on.
+  * **The ledger's criteria**, where the item keeps a ledger (§ 44): the record
+    names them by the ledger's ids, carries the evidence bundle's reading from
+    before the merge beside each one (§ 48), refuses a criterion the ledger does
+    not hold, and reports one it holds no reading for.
   * **The one arithmetic this facet has**: ⛔ a reading taken before the commit
     the target serves cannot accept the item that commit changed. Refused,
     naming both stamps.
@@ -42,7 +46,9 @@ Usage:
     verify.py commit --target NAME         the commit that target serves, read
                                            by running the project's own command
     verify.py record --target NAME         the record, held to its own shape and
-      --item N --readings FILE             to the commit the target serves
+      --item N --readings FILE             to the commit the target serves; the
+      [--item-root DIR]                    item's ledger is read in DIR, or else in
+                                           the repository the target's act is in
     verify.py --self-test                  assert every answer against planted
                                            trees, then report this project's own
 
@@ -189,7 +195,9 @@ class _Record(TypedDict):
     committed_at: str
     baseline: config.Block
     breakpoints: list[config.Value]
-    criteria: list[dict[str, str]]
+    criteria: list[config.Block]
+    ledger: Optional[str]
+    unread: list[config.Block]
     parity: config.Block
     parity_matches: bool
     provisioned: Optional[config.Block]
@@ -198,6 +206,21 @@ class _Record(TypedDict):
     holds: bool
     waits_on: str
     rejection: _Rejection
+
+
+class _Kept(TypedDict):
+    """What the item's criteria ledger and evidence bundle hold, read where the record is made.
+
+    `ledger` is where the ledger is kept, None where the item keeps none; `criteria` its
+    criteria by id and wording, in its order; `before` the bundle's latest reading per id.
+    """
+
+    ledger: Optional[str]
+    criteria: list[config.Block]
+    before: dict[str, config.Block]
+
+
+NO_LEDGER: _Kept = {"ledger": None, "criteria": [], "before": {}}
 
 
 class _ReportStated(TypedDict):
@@ -421,8 +444,58 @@ def _stamp(value: object, where: str) -> datetime.datetime:
 # --- the record -------------------------------------------------------------
 
 
-def record(resolved: _Resolved, name: str, item: str, readings: config.Block) -> _Record:
+def kept_for(resolved: config.Config, root: str, item: str) -> _Kept:
+    """The item's criteria ledger and evidence bundle (§ 44, § 48), read from the store.
+
+    ⛔ The ledger is the one list of the item's criteria, so where it is kept the
+    record names its criteria by the ledger's ids rather than restating them. A
+    ledger that is kept and cannot be read names no criteria at all, and is a
+    refusal rather than a record taken as though none were kept.
+    """
+    import ledger  # noqa: E402 -- § 44's store and format, never a second copy
+    import qa  # noqa: E402 -- § 48's bundle, never a second copy
+
+    try:
+        path = ledger.path_for(resolved, root, item)
+        if not os.path.exists(path):
+            return {"ledger": None, "criteria": [], "before": {}}
+        held = ledger.load(path, item)
+        bundle = qa.load(qa.path_for(resolved, root, item), item)
+        # ⛔ The bundle's own derivation of each criterion's latest reading or
+        # reason, never a second one here: what the merge-time section showed and
+        # what this record lines up against are the same answer.
+        each = qa.latest(bundle, held)
+    except (ledger.Unreadable, ledger.LedgerError, qa.Unreadable, qa.QAError) as broken:
+        raise CannotAnswer(
+            f"the item's criteria ledger or its evidence bundle could not be read: {broken}. The "
+            "record names the criteria the ledger holds (§ 41), and a ledger nobody could read "
+            "names none."
+        ) from broken
+    criteria: list[config.Block] = [
+        {"id": config.as_text(one.get("id")), "text": config.as_text(one.get("text"))}
+        for one in each
+    ]
+    before: dict[str, config.Block] = {}
+    for one in each:
+        ident = config.as_text(one.get("id"))
+        if "reason" in one:
+            before[ident] = {"state": qa.UNCOVERED, "reason": one.get("reason")}
+        elif "latest" in one:
+            reading = config.as_block(one.get("latest"))
+            before[ident] = {part: reading.get(part) for part in
+                             ("state", "head", "command", "executed", "taken")}
+    return {"ledger": path, "criteria": criteria, "before": before}
+
+
+def record(resolved: _Resolved, name: str, item: str, readings: config.Block,
+           kept: _Kept = NO_LEDGER) -> _Record:
     """The record one pass produces, held to its shape and to the commit.
+
+    ⛔ **Where the item keeps a criteria ledger, the criteria are the ledger's.**
+    Each one the readings name is a ledger id, and carries the ledger's wording
+    and the bundle's reading taken before the merge beside the reading taken
+    here, so the two line up criterion by criterion. A ledger criterion the
+    readings name no reading for is reported, and holds the item.
 
     ⛔ **Refused rather than rendered with a hole in it.** What a release is held
     up or let through on is this record, so a criterion missing its instrument or
@@ -449,8 +522,11 @@ def record(resolved: _Resolved, name: str, item: str, readings: config.Block) ->
             "empty is reported as stating none rather than passed."
         )
 
-    held: list[dict[str, str]] = []
+    held: list[config.Block] = []
     holding: list[str] = []
+    stated = {config.as_text(entry.get("id")): config.as_text(entry.get("text"))
+              for entry in kept["criteria"]}
+    named: list[str] = []
     for index, entry in enumerate(criteria):
         where = f"criteria[{index}]"
         if not isinstance(entry, dict):
@@ -458,6 +534,18 @@ def record(resolved: _Resolved, name: str, item: str, readings: config.Block) ->
         criterion = entry.get("criterion")
         if not isinstance(criterion, str) or not criterion.strip():
             raise CannotAnswer(f"{where} states no criterion it is about.")
+        if kept["ledger"] is not None:
+            if criterion not in stated:
+                raise CannotAnswer(
+                    f"{where} names the criterion {criterion!r}, and the item's ledger holds "
+                    f"{', '.join(stated) or 'none'}. Where a ledger is kept the record names its "
+                    "criteria by the ledger's ids, so the readings before the merge and after "
+                    "the deploy are about the same list (§ 41, § 44)."
+                )
+            if criterion in named:
+                raise CannotAnswer(f"{where} names {criterion!r} a second time; one criterion "
+                                   "carries one reading on the record (§ 41).")
+            named.append(criterion)
         bucket = entry.get("bucket")
         if bucket not in BUCKETS or not isinstance(bucket, str):
             raise CannotAnswer(
@@ -472,11 +560,14 @@ def record(resolved: _Resolved, name: str, item: str, readings: config.Block) ->
                     "which § 41 makes part of what a criterion in that bucket "
                     "carries."
                 )
-        row = {"criterion": criterion, "bucket": bucket}
+        row: config.Block = {"criterion": criterion, "bucket": bucket}
+        if kept["ledger"] is not None:
+            row["text"] = stated[criterion]
+            row["before"] = kept["before"].get(criterion) or "no reading in the evidence bundle"
         for key in BUCKETS[bucket]:
             row[key] = config.as_text(entry[key]).strip()
         if "at" in row:
-            taken = _stamp(row["at"], f"{where}'s date")
+            taken = _stamp(config.as_text(row["at"]), f"{where}'s date")
             # ⛔ The one arithmetic this facet has. A reading taken before the
             # commit the target serves is a measurement of code the target was
             # not yet running, so it cannot accept the item that commit changed.
@@ -491,6 +582,15 @@ def record(resolved: _Resolved, name: str, item: str, readings: config.Block) ->
         if bucket in HOLDS_THE_ITEM:
             holding.append(criterion)
         held.append(row)
+
+    # ⛔ A ledger criterion with no reading here is reported and holds the item:
+    # a record silent about one of the item's criteria reads as one that covered it.
+    unread: list[config.Block] = [
+        {"id": ident, "text": text} for ident, text in stated.items() if ident not in named
+    ]
+    for missing in unread:
+        holding.append(f"criterion {config.as_text(missing['id'])} "
+                       f"({config.as_text(missing['text'])}) carries no reading on this record")
 
     # ⛔ The content-parity pair is a **reading** the record carries and not a
     # precondition this module asserts: two copies differing in their data is a
@@ -542,6 +642,8 @@ def record(resolved: _Resolved, name: str, item: str, readings: config.Block) ->
         "baseline": dict(answer["baseline"]),
         "breakpoints": list(answer["breakpoints"]),
         "criteria": held,
+        "ledger": kept["ledger"],
+        "unread": unread,
         "parity": {"baseline": parity["baseline"], "subject": parity["subject"]},
         "parity_matches": parity["baseline"] == parity["subject"],
         "provisioned": dict(provisioned) if provisioned is not None else None,
@@ -1011,6 +1113,100 @@ def self_test() -> int:
         check("and it does not hold the item, opening one being the person's call",
               carried["holds"], f"answered holds={carried['holds']!r}")
 
+        print("\nThe criteria are the ledger's, where the item keeps one:")
+        import ledger as the_ledger
+        import qa as the_bundle
+
+        with tempfile.TemporaryDirectory() as where:
+            where = os.path.realpath(where)
+            repo = the_ledger._scratch_repository(where)  # noqa: SLF001 -- its own scratch
+            project = the_ledger._scratch_project(where, repo, os.path.join(where, "store"))  # noqa: SLF001
+            scratch_config = config.load(project)
+            none_kept = produced("an item keeping no ledger is read as keeping none",
+                                 lambda: kept_for(scratch_config, repo, "4"))
+            check("an item keeping no ledger names no criteria and no store",
+                  none_kept == NO_LEDGER, f"answered {none_kept!r}")
+            the_ledger.init(the_ledger.path_for(scratch_config, repo, "4"), "4",
+                            ["the page lists every order", "the export is a CSV file",
+                             "nothing is sent to a customer"])
+            bundle_path = the_bundle.path_for(scratch_config, repo, "4")
+            the_bundle.take(bundle_path, scratch_config, "4", "c1", repo, "printf 'executed 3\\n'")
+            the_bundle.uncover(bundle_path, "4", "c3", "no customer channel outside production",
+                               the_ledger.load(the_ledger.path_for(scratch_config, repo, "4"), "4"))
+            kept = produced("a kept ledger and bundle are read", lambda: kept_for(scratch_config, repo, "4"))
+            check("the criteria come back by the ledger's ids and wording, in its order",
+                  kept is not None
+                  and [entry["id"] for entry in kept["criteria"]] == ["c1", "c2", "c3"]
+                  and kept["criteria"][1]["text"] == "the export is a CSV file",
+                  f"answered {kept!r}")
+            check("and the bundle's reading before the merge comes with each one read",
+                  kept is not None and kept["before"]["c1"]["state"] == "passing"
+                  and kept["before"]["c3"]["state"] == "uncovered" and "c2" not in kept["before"],
+                  f"answered {kept!r}")
+            if kept is not None:
+                lined = produced("a record naming every ledger criterion is made", lambda: record(
+                    a_project(), "a-target", "4", some_readings(criteria=[
+                        a_criterion(criterion="c1"), a_criterion(criterion="c2"),
+                        a_criterion(criterion="c3")]), kept))
+                check("each row carries the ledger's wording and the reading before the merge",
+                      lined is not None and lined["holds"] and lined["unread"] == []
+                      and lined["criteria"][0]["text"] == "the page lists every order"
+                      and config.as_block(lined["criteria"][0]["before"]).get("executed") == 3
+                      and lined["criteria"][1]["before"] == "no reading in the evidence bundle",
+                      f"answered {lined!r}")
+                short = produced("a record omitting a ledger criterion is made", lambda: record(
+                    a_project(), "a-target", "4", some_readings(criteria=[
+                        a_criterion(criterion="c1"), a_criterion(criterion="c3")]), kept))
+                check("a ledger criterion the record has no reading for is reported",
+                      short is not None and short["unread"]
+                      == [{"id": "c2", "text": "the export is a CSV file"}],
+                      f"answered {short!r}")
+                check("and it holds the item",
+                      short is not None and not short["holds"]
+                      and any("c2" in line for line in short["holding"]),
+                      f"answered {short!r}")
+                said = refused(lambda: record(
+                    a_project(), "a-target", "4",
+                    some_readings(criteria=[a_criterion()]), kept))
+                check("a criterion the ledger does not hold is refused, naming the ledger's ids",
+                      said is not None and "c1, c2, c3" in said, f"said {said!r}")
+                said = refused(lambda: record(
+                    a_project(), "a-target", "4", some_readings(criteria=[
+                        a_criterion(criterion="c1"), a_criterion(criterion="c1")]), kept))
+                check("a ledger criterion named twice is refused",
+                      said is not None and "second time" in said, f"said {said!r}")
+            ledger_file = the_ledger.path_for(scratch_config, repo, "4")
+            the_ledger.uncover(ledger_file, "4", "c2", "the export has no test form here")
+            uncovered = produced("a criterion the ledger stands uncovered is read",
+                                 lambda: kept_for(scratch_config, repo, "4"))
+            merged_time = the_bundle.current(scratch_config, repo, "4")
+            check("a criterion the ledger stands uncovered reads uncovered, as the section did",
+                  uncovered is not None and merged_time is not None
+                  and uncovered["before"]["c2"]
+                  == {"state": "uncovered", "reason": "the export has no test form here"}
+                  and [entry["reading"] for entry in config.as_blocks(merged_time["criteria"])
+                       if entry["id"] == "c2"] == ["uncovered"],
+                  f"answered {uncovered!r}")
+            bundle_file = the_bundle.path_for(scratch_config, repo, "4")
+            with open(bundle_file, encoding="utf-8") as handle:
+                original = handle.read()
+            parsed: object = json.loads(original)
+            stray = config.as_block(config.as_value(parsed))
+            stray["criteria"] = [*config.as_blocks(stray.get("criteria")),
+                                 {"id": "c9", "reason": "a criterion nobody stated"}]
+            with open(bundle_file, "w", encoding="utf-8") as out:
+                json.dump(stray, out)
+            said = refused(lambda: kept_for(scratch_config, repo, "4"))
+            check("a bundle carrying a criterion the ledger does not hold is refused",
+                  said is not None and "c9" in said, f"said {said!r}")
+            with open(bundle_file, "w", encoding="utf-8") as out:
+                out.write(original)
+            with open(the_ledger.path_for(scratch_config, repo, "4"), "w", encoding="utf-8") as damaged:
+                damaged.write("{")
+            said = refused(lambda: kept_for(scratch_config, repo, "4"))
+            check("a kept ledger nobody could read is refused, not read as none kept",
+                  said is not None and "could not be read" in said, f"said {said!r}")
+
         print("\nThe verdict this module may not give:")
         # ⛔ Asserted against the port rather than described: § 4.2 gives the
         # `accepted` role to `orderer`, so what has to hold is that an ask made as
@@ -1186,6 +1382,7 @@ class _Arguments:
     skills_root: str | None
     target: str | None
     item: str | None
+    item_root: str | None
     readings: str | None
     self_test: bool
 
@@ -1197,6 +1394,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--target", help="the `deploy` entry's own name")
     parser.add_argument("--item", help="the work item the readings are about")
+    parser.add_argument(
+        "--item-root",
+        help="the repository the item's work and its ledger are in, where it is not the "
+        "repository the target's act is in (§ 1, § 4.7)",
+    )
     parser.add_argument(
         "--readings",
         help="a file stating the criteria, the parity pair and any residue",
@@ -1247,7 +1449,9 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             with open(args.readings, encoding="utf-8") as handle:
                 readings = config._load_yaml(handle.read(), args.readings)
-            made = record(resolved, args.target, args.item, config.as_block(readings))
+            kept = kept_for(resolved, args.item_root or plan(resolved, args.target)["root"],
+                            args.item)
+            made = record(resolved, args.target, args.item, config.as_block(readings), kept)
             answer = made
             holds = made["holds"]
     except CannotAnswer as refusal:

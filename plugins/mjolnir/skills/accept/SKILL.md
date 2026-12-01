@@ -75,6 +75,18 @@ chosen.
 [`§ 41`](../../config/schema.md#what-the-criteria-are-read-from-and-the-four-buckets-one-falls-in)
 states which four buckets one falls in and what each owes the record; this step places each one.
 
+**Where the item keeps a criteria ledger, the criteria are the ledger's**, by
+[`§ 41`](../../config/schema.md#what-the-criteria-are-read-from-and-the-four-buckets-one-falls-in)'s
+rule, and not a second list read off the body. Whether one is kept is the carrier's answer:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" path --item <the item> --root <code-root>
+```
+
+Where it reports one kept, `ledger.py read` gives the criteria by id and wording, and the readings
+step 6 hands over name each criterion by that id. A criterion of the ledger left without a reading
+is reported by step 6's record, and it holds the item.
+
 - **An item stating no acceptance section runs nothing new and is asked for no verdict**, which
   § 4.4 makes a legitimate configuration: the reply reports the item as stating none, not as
   passing.
@@ -191,6 +203,14 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify.py" record --target "<the target's
   stamp.
 - **What comes back is readings and a standing**, and the standing is not the verdict: it says
   whether anything on the record stops the item being accepted.
+- **The ledger is read in the item's own repository.** Where § 1's collection carries several code
+  roots, `record` is handed `--item-root <the item's code root>`, resolved off the item by
+  [`§ 4.7`](../../config/schema.md#47-code-root); without it the ledger is looked for in the
+  repository the target's act is in, which is the one root a single-root project has.
+- **Where the item keeps a ledger, the record lines up with it.** Each row carries the ledger's
+  wording and the evidence bundle's reading from before the merge (`before`). A criterion the
+  ledger does not hold is refused, and a ledger criterion with no reading is listed under `unread`
+  and holds the item. The reply names every one of those.
 - ⛔ **Residue — a defect belonging to no item — is carried in one line and not filed.** Opening an
   item is the person's call; this is no exception to
   [`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred), since nothing is carved out

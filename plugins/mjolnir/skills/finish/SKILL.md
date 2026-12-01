@@ -218,6 +218,17 @@ passes. A step that was not run is written as not run.
 on the change the host can report unresolved — and the gate refuses the merge while one stands. The
 section carries what the count returned.
 
+**The `Evidence` section is rendered into the body, never written by hand**, by
+[`§ 48`](../../config/schema.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds).
+Write the rest of the body to a file first, then:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" render --item <the item> --into <the body file> --root <work-root>
+```
+
+Where the item keeps no ledger, the section says so in one line. Where it keeps one, the readings
+are taken later by the reviewing role, which renders the section again.
+
 The body goes through the outward check before it is written, which is
 [`§ 14`](../../config/schema.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)'s
 refusal. A driven test plan quotes what was actually run, and a command that was actually run
@@ -442,6 +453,22 @@ These are established before the merge, because each is cheap now and expensive 
    A difference withdraws the merge ask, and the reply names each item with the text the command
    printed. Exit 3 is *unread* and never *the same*: `failed` is false where the capability is
    absent and true where the host did not answer.
+6. **That the evidence the person is shown is the evidence at this head**, by
+   [`§ 48`](../../config/schema.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds).
+   Write the body as the host holds it to a file, and hand over the head commit the host reports,
+   whole:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" ask --item <the item> --body <the body file> \
+     --head <the change's head commit> --root <work-root>
+   ```
+
+   ⛔ **Only an exit of 0 lets the ask be put.** Exit 1 withdraws it, and the reply names every
+   reason `withdrawn` carries. A stale reading, and a QA pass that is stale or was never recorded,
+   are the reviewing role's to take, so this role enters that role on the change. A section that
+   only differs from the render is rendered again with `qa.py render --into` and written back to
+   the change, and this step is run again. Exit 2 is a body, ledger or bundle that could not be
+   read, which is a stop and never a pass.
 
 Then the merge is asked for, with those established and before the merge call. The question, that
 *later* is an answer rather than a failure, and that the ask is the default only a project's merge
@@ -462,6 +489,10 @@ and the asking form is the same section's citation of
 - **Read the reviewing leg's record and say what it holds in the same message as the ask**, quoted
   rather than summarised, and the depth with it. The person deciding the merge is owed what was and
   was not read.
+- **The ask points at the change's `Evidence` section**, by its link on the change, and quotes the
+  `summary` line precondition 6 printed: the head it was read at, whether the QA pass is confirmed,
+  and whether the bundle holds. Every criterion that is not passing is named in the ask with its
+  reading. The proof is the section, so the ask does not restate its rows.
 - **Where the project maps no reviewing role, this ask says so**, and this pass answers that leg's
   own questions about itself and records them before asking. What moves is the record and never the
   ask — there is one ask either way.
