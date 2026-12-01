@@ -2927,6 +2927,20 @@ class Config:
             "identity": str(identity),
         }
 
+    def assignee_roles(self) -> list[str]:
+        """The roles `readiness`'s `assignee_matches_role` entries name, in gate order, once each.
+
+        ⛔ The one reading of which role the gate compares an item's person against, for the
+        writer of that person as much as for the gate: a writer scanning the gate for itself is
+        a second reader of the check's spelling, free to disagree with this one (§ 27, § 5).
+        """
+        roles: list[str] = []
+        for _index, entry in _gate_entries({"readiness": self.get("readiness")}, ASSIGNEE_CHECK):
+            role = entry.get("role")
+            if isinstance(role, str) and role.strip() and role not in roles:
+                roles.append(role)
+        return roles
+
     def open_questions(self) -> Block:
         """§ 5's open questions, with the mark resolved off the gate.
 

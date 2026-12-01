@@ -4567,6 +4567,14 @@ role is absent on the cheapest real tracker and unwritable wherever the configur
 `procedure`, § 3's `policy` may bar a branch name from ever reaching an item, and `assign` says
 *taken* without saying by whom wherever every session authenticates as one user.
 
+⛔ **The carrier that takes the claim writes the assignee after it, and the write is outside the
+claim.** A write left to the session is a write a session skips, and then the tracker shows a held
+item as unstarted. That was measured on 2026-12-01, when one of three live claims carried no
+assignee. The identity is § 27's answer for the role the gate's `assignee_matches_role` names, or
+for a role the start states, and the identity the tracker authenticates as wherever that lookup
+stops. Where `assign` is unavailable or the write fails, the claim stands and the carrier says so;
+it never releases a claim over an assignee, and nothing reads the assignee as the claim.
+
 ⛔ **The ref is claimed before the tree is cut, and a failure after it is claimed releases it.** The
 ref is the only half another machine can see, so it is the half that arbitrates; the local cut is an
 atomic test-and-set too, but only against this machine. A refused start leaves no ref, no branch and
@@ -7540,8 +7548,9 @@ Writing an assignee and comparing one are different acts, and only the second is
 [§ 3](#the-operations-and-what-an-absent-capability-does)'s `assign` records who *took* the item,
 a fact about this run, legitimately the session's own identity where the project states no map.
 `assignee_matches_role` asks who *holds* the role, which is a lookup. ⛔ Where the map answers, the
-role that takes an item writes the identity it resolved, not the running user — otherwise it writes
-an assignee the gate is configured to reject.
+carrier that takes the claim writes the identity it resolved for the role the gate's
+`assignee_matches_role` names, not the running user — otherwise it writes an assignee the gate is
+configured to reject ([§ 10](#the-claim-on-a-work-item)).
 
 **`key` is where the person is read from on an item**, so the comparison compares like with like.
 `handle` is the tracker's own account identity — a login, an account id, a member id — read through
