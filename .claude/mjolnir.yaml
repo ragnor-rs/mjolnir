@@ -121,6 +121,12 @@ host:
     - workflow: "Research carrier"
       mirrors: "python3 plugins/mjolnir/scripts/research.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # § 48's carrier. What this run holds is that a reading passes only on an executed count, that
+    # a reading from an earlier head or a reasonless uncovered criterion is refused, and that a
+    # reading cannot be pointed at a deploy target.
+    - workflow: "QA carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/qa.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     - workflow: "Claim carrier"
       mirrors: "python3 plugins/mjolnir/scripts/claim.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]

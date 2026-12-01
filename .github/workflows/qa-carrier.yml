@@ -1,0 +1,41 @@
+name: QA carrier
+
+# The carrier that keeps the readings a QA critic judges as an evidence bundle per criterion. What a
+# gate can hold about it is every arm that needs no live session: a reading passes only on an exit
+# of zero with a § 16 executed count above zero, a bundle edited to read passing without one is
+# refused, a reading taken at an earlier head is refused rather than read, an uncovered criterion
+# with no reason is refused, a reading that writes into the tree or names an artifact an earlier run
+# wrote is refused, a deploy target's invocation is refused and its credentials are withheld, and
+# the QA critic's pass confirms only where it counted nothing at the tree's state now.
+#
+# ⚠️ The repository is one the suite builds. What stays unheld is stated rather than assumed away:
+# a reading taken by a reviewing session against an item's real running work is a live reading,
+# and no run here takes one.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the suite builds its own repository and store.
+permissions: {}
+
+jobs:
+  qa-carrier:
+    name: QA carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each refused reading and bundle, and assert only a counted, current pass holds
+        run: python3 plugins/mjolnir/scripts/qa.py --self-test
