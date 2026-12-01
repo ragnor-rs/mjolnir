@@ -470,9 +470,32 @@ These are established before the merge, because each is cheap now and expensive 
    the change, and this step is run again. Exit 2 is a body, ledger or bundle that could not be
    read, which is a stop and never a pass.
 
-Then the merge is asked for, with those established and before the merge call. The question, that
-*later* is an answer rather than a failure, and that the ask is the default only a project's merge
-setting may replace are
+**Then the project's merge policy, where it states one, and before the ask.**
+[`§ 49`](../../config/schema.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)
+states what it reads and the record it writes:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_policy.py" admit --change <owner>/<repo>#<number> \
+  --item <the item> --root <the tree>
+```
+
+- **It exits 3** ⇒ the project states no policy. The merge is asked as below, and the reply
+  mentions no policy.
+- **It exits 0** ⇒ every reading admitted the change and the policy's record is written on it. The
+  merge is not asked: the merge call below is made, and the reply quotes the record's tier, bundle
+  digest and critic as the carrier printed them. ⛔ A push after this is a new head the record does
+  not cover, and the guard refuses it.
+- **It exits 1 or 2** ⇒ the policy did not admit the change, or could not read it, and wrote
+  nothing. The merge is asked as below, and the ask names every reason the carrier printed under
+  `fell_back` or `unread`, so the person knows why the setting did not stand in for them.
+
+⛔ **Nothing is written by hand in the policy's place.** The record command refuses the policy's
+name, and an `approved` written under any other name is a person's answer, recorded only after the
+person gave it.
+
+Then, unless the policy admitted the change, the merge is asked for, with those established and
+before the merge call. The question, that *later* is an answer rather than a failure, and that the
+ask is the default only a project's merge setting may replace are
 [`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s,
 and the asking form is the same section's citation of
 [`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred).

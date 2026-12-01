@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -63,6 +64,9 @@ READ_ONLY = ("Read", "Grep", "Glob")
 
 OUTPUT_LINES = 20
 FINDING_ID = re.compile(r"^f[1-9][0-9]*$")
+# An agent id as the harness spells one: letters, digits, `-` and `_`. ⛔ Nothing
+# wider, since the id names a file in the store the hook writes (§ 49).
+AGENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 CRITERION = re.compile(r"^c[1-9][0-9]*$")
 SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 NONZERO = "nonzero"
@@ -76,6 +80,9 @@ FORM: reader.Block = {
         "criterion": "the use `test` only, and required there: the id of the criterion whose "
                      "test was judged (§ 44), so one pass confirms one criterion's test",
         "findings": "one entry per finding; an empty list is a pass that found nothing",
+        "agent": "optional: the id the harness returned for the critic's dispatch, written by the "
+                 "dispatching role; a merge policy reads it against the harness's own record of "
+                 "the agent ending (§ 49)",
     },
     "finding": {
         "id": "f1, f2, ... unique within the document",
@@ -107,7 +114,7 @@ FORM: reader.Block = {
     },
 }
 
-DOCUMENT_KEYS = {"format", "use", "head", "criterion", "findings"}
+DOCUMENT_KEYS = {"format", "use", "head", "criterion", "findings", "agent"}
 FINDING_KEYS = {"id", "claim", "where", "firing", "dormancy", "probe", "reproduction"}
 PROBE_KEYS = {"command", "expect_exit"}
 REPRODUCTION_KEYS = {"command", "expect_exit", "head", "worktree", "status", "output", "taken"}
@@ -230,6 +237,10 @@ def validate(value: reader.Value) -> reader.Block:
         raise Malformed(f"the document's use is not one of {', '.join(USES)} ({CITATION}).")
     if not SHA.fullmatch(_text(document.get("head"), "the document's head")):
         raise Malformed(f"the document's head is not a commit ({CITATION}).")
+    if "agent" in document and not AGENT_ID.fullmatch(
+            _text(document.get("agent"), "the document's agent")):
+        raise Malformed(f"the document's agent is not an agent id the harness returns "
+                        f"(§ 49, {CITATION}).")
     if document.get("use") == "test":
         named = document.get("criterion")
         if not isinstance(named, str) or not CRITERION.fullmatch(named):
@@ -287,6 +298,22 @@ def validate(value: reader.Value) -> reader.Block:
         _text(ran.get("command"), f"{where}'s reproduction's command")
         _expect(ran.get("expect_exit"), f"{where}'s reproduction")
     return document
+
+
+def claims_digest(document: reader.Block) -> str:
+    """A digest of what the critic itself wrote: its use, head, criterion and findings.
+
+    ⛔ Without what the dispatching role adds afterwards -- each finding's
+    `reproduction` and the document's `agent` -- so the critic's own answer, as
+    the harness saw it end, and the file the role kept of it answer the same
+    digest (§ 49).
+    """
+    written: reader.Block = {key: document.get(key) for key in ("use", "head", "criterion")
+                             if key in document}
+    written["findings"] = [{key: value for key, value in finding.items() if key != "reproduction"}
+                           for finding in _findings(document)]
+    return hashlib.sha256(json.dumps(written, sort_keys=True, ensure_ascii=False)
+                          .encode("utf-8")).hexdigest()
 
 
 def load(path: str) -> reader.Block:

@@ -640,8 +640,13 @@ Where it reports none kept, nothing here runs and the reply says so. Where it re
    A criterion no reading can establish is stood uncovered with the reason, and never left blank:
    `qa.py uncover --item <the item> --criterion <id> --reason <why> --root <work-root>`.
 2. **Dispatch `mjolnir:critic` in its `qa` use**, handed the criteria from `ledger.py read`, the
-   bundle from `qa.py read`, and the head. Put its probes through the ingestion step, run them with
-   `critic.py reproduce`, and record its pass:
+   bundle from `qa.py read`, and the head. Write the id the harness returned for the dispatch into
+   its findings as `agent`
+   ([`§ 45`](../../config/schema.md#a-finding-counts-only-where-it-was-reproduced)), as it came
+   back: a merge policy reads it against the harness's own record of that critic ending
+   ([`§ 49`](../../config/schema.md#the-critic-is-not-the-implementing-session)), and a pass naming
+   none is read as one this session wrote itself. Put its probes through the ingestion step, run
+   them with `critic.py reproduce`, and record its pass:
 
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" confirm --item <the item> --findings <the file> --root <work-root>
