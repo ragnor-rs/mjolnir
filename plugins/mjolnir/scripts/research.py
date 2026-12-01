@@ -499,6 +499,9 @@ FORM: dict[str, object] = {
         "skills_root": "the absolute path of the skills root, which every brief names so a "
                        "worker's script reads this project's configuration whatever directory "
                        "its shell starts in",
+        "tree": "the absolute path of the tree the dispatching role stands in, which every "
+                "brief names as the worker's working directory, since an entry made while a "
+                "worker runs from another directory cuts its shell (schema.md § 10)",
         "workers": "one brief per worker, the fields above",
     },
     "findings": {
@@ -514,12 +517,16 @@ FORM: dict[str, object] = {
                       "the plan § 43's ask carries where the project asks for one",
 }
 
-PLAN_KEYS = {"format", "item", "mode", "scripts", "skills_root", "workers"}
+PLAN_KEYS = {"format", "item", "mode", "scripts", "skills_root", "tree", "workers"}
 BRIEF_KEYS = {"id", "slice", "objective", "boundaries", "output"}
 
 
-def validate_plan(value: object, item: str) -> dict[str, object]:
-    """The research plan, held to the format whole; refused otherwise."""
+def validate_plan(value: object, item: str, root: str | None = None) -> dict[str, object]:
+    """The research plan, held to the format whole; refused otherwise.
+
+    Where `root` is given, the plan's tree must be that root: a worker handed another directory
+    works from one an entry can cut its shell in (schema.md § 10).
+    """
     plan = _block(value)
     if not plan:
         raise ResearchError(f"a research plan is one JSON object ({CITATION}).")
@@ -543,6 +550,15 @@ def validate_plan(value: object, item: str) -> dict[str, object]:
     skills_root = plan.get("skills_root")
     if not isinstance(skills_root, str) or not os.path.isabs(skills_root):
         raise ResearchError(f"the plan's skills_root is not an absolute path ({CITATION}).")
+    tree = plan.get("tree")
+    if not isinstance(tree, str) or not os.path.isabs(tree):
+        raise ResearchError(f"the plan's tree is not an absolute path: every brief names the tree "
+                            f"the dispatching role stands in as the worker's working directory "
+                            f"({CITATION}; schema.md § 10).")
+    if root is not None and os.path.realpath(tree) != os.path.realpath(root):
+        raise ResearchError(f"the plan's tree {tree} is not the tree it is kept against, {root}: a "
+                            f"worker works from the tree the dispatching role stands in "
+                            f"({CITATION}; schema.md § 10).")
     workers = plan.get("workers")
     if not isinstance(workers, list) or not workers:
         raise ResearchError(f"the plan names no worker ({CITATION}).")
@@ -631,9 +647,9 @@ def _replace(path: str, text: str) -> None:
     os.replace(temporary, path)
 
 
-def _plan_at(directory: str, item: str) -> dict[str, object]:
+def _plan_at(directory: str, item: str, root: str | None = None) -> dict[str, object]:
     loaded: object = json.loads(_read_text(os.path.join(directory, FILES["plan"])))
-    return validate_plan(loaded, item)
+    return validate_plan(loaded, item, root)
 
 
 def write(directory: str, root: str, item: str, kind: str, text: str) -> dict[str, object]:
@@ -647,7 +663,7 @@ def write(directory: str, root: str, item: str, kind: str, text: str) -> dict[st
             loaded: object = json.loads(text)
         except ValueError as error:
             raise ResearchError(f"the plan is not JSON ({error}) ({CITATION}).") from error
-        validate_plan(loaded, item)
+        validate_plan(loaded, item, root)
         # A new plan is a new pass: what an earlier pass assembled describes another plan.
         for name in ("research", "implementation"):
             with contextlib.suppress(FileNotFoundError):
@@ -658,7 +674,7 @@ def write(directory: str, root: str, item: str, kind: str, text: str) -> dict[st
     if not os.path.exists(os.path.join(directory, FILES["plan"])):
         raise ResearchError(f"no plan is kept for item {item}: the plan is written before any "
                             f"worker is dispatched, and before the {kind} document ({CITATION}).")
-    plan = _plan_at(directory, item)
+    plan = _plan_at(directory, item, root)
     if kind == "research":
         before: object = json.loads(_read_text(os.path.join(directory, FILES["binding"])))
         then, now = _block(before), binding(root)
@@ -1056,7 +1072,8 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as where:
         root = _scratch_repository(where)
         directory = os.path.join(where, "store", "7")
-        plan = json.dumps(_plan("7"))
+        kept_plan: dict[str, object] = {**_plan("7"), "tree": root}
+        plan = json.dumps(kept_plan)
         ok, detail = refused(lambda: write(directory, root, "7", "research", "w1 found"),
                              "no plan is kept")
         check_that("the research is refused before a plan is kept", ok, detail)
@@ -1078,8 +1095,15 @@ def self_test() -> int:
                 ("a plan with a relative scripts path",
                  {**_plan("7"), "scripts": "plugins/mjolnir/scripts"}, "absolute"),
                 ("a plan with a relative skills root",
-                 {**_plan("7"), "skills_root": "."}, "skills_root")):
-            ok, detail = refused(_writer(directory, root, json.dumps(bad)), fragment)
+                 {**_plan("7"), "skills_root": "."}, "skills_root"),
+                ("a plan naming no tree", _plan("7"), "lacks ['tree']"),
+                ("a plan with a relative tree", {**_plan("7"), "tree": "."}, "tree is not"),
+                ("a plan naming a tree other than the one it is kept against",
+                 {**_plan("7"), "tree": os.path.dirname(root)}, "not the tree it is kept")):
+            shaped: dict[str, object] = dict(_block(bad))
+            if name != "a plan naming no tree":
+                shaped.setdefault("tree", root)
+            ok, detail = refused(_writer(directory, root, json.dumps(shaped)), fragment)
             check_that(f"{name} is refused", ok, detail)
         write(directory, root, "7", "plan", plan)
         ok, detail = refused(lambda: write(directory, root, "7", "implementation", "step 1"),
