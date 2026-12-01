@@ -1,0 +1,51 @@
+name: Needs carrier
+
+# The carrier that establishes a tier's needs before any suite of it is launched. What a gate can
+# hold about it is every arm that needs no deployed target: a deploy need is established only where
+# the commit a target's identity command prints contains the change's head, an older commit is
+# reported naming both, a preflight exiting non-zero leaves its need unestablished with the tail of
+# its output, a need with no stated way is unestablished, and a suite refused on the target asked
+# about runs no preflight at all.
+#
+# ⚠️ The repositories and the identity commands are ones the suite builds. What stays unheld is
+# stated rather than assumed away: a reading against a real deployed target, and a real preflight,
+# are live readings, and no run here takes one.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the suite builds its own repository.
+permissions: {}
+
+jobs:
+  needs-carrier:
+    name: Needs carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader this check runs on needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Establish planted needs, and assert only a contained head and a green preflight hold
+        run: python3 plugins/mjolnir/scripts/needs.py --self-test

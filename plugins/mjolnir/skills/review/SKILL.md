@@ -562,10 +562,20 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --tier <each tier § 31 states
 - **Every suite so identified whose preconditions hold is launched, and this step runs whole**:
   one that fails does not stop the ones after it. The order is the project's own list order.
 - **The preconditions are the suite's own `needs`, and each is established before the suite is
-  started.** A need this pass cannot establish is reported unestablished and the suite is not
-  launched on the guess
+  started — and before § 19's ask.** One reading establishes them, and the refusal below is read
+  inside it first:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/needs.py" establish --tier <the tier> --head <the change's head> \
+    [--against-target <the target this change is verified on>]
+  ```
+
+  [`§ 31 → How a need is established`](../../config/schema.md#how-a-need-is-established-before-a-suite-is-launched)
+  states what establishes each need. A suite the reading reports short of a need is reported
+  unestablished, naming the need and what the reading said, and is not launched on the guess
   ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)) — a suite launched
-  without what it needs produces a number that measured nothing.
+  without what it needs produces a number that measured nothing. An exit of 3 is nothing to
+  establish, and never needs met.
 - ⛔ **A suite the reading comes back `refused` on is stopped before any case runs**, and reported
   refused with that rule — never run and then discounted, since a suite run first has already spent
   whatever the refusal was protecting.
