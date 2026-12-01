@@ -4,14 +4,11 @@
 The rule is `plugins/mjolnir/config/schema.md § 49`, which states it and the
 argument behind it. Neither is restated here.
 
-⛔ **This module never merges, and never asks.** It reads five things about a
-change at its head -- the tier its paths and size fall in, the item's evidence
-bundle, whether the QA pass over it was a critic's, the project's `done:` checks
-and the change's review threads -- and where every one of them admits, it writes
-§ 7's `merge_now` record naming the policy. The guard reads that record as it
-reads a person's; the finishing role then merges. Where any reading does not
-admit, nothing is written and the finishing role asks, as it would with no
-setting at all.
+⛔ **This module never merges, and never asks.** It takes the readings § 49
+names about a change at its head, and where every one of them admits, it writes
+§ 7's `merge_now` record naming the policy. Where any reading does not admit,
+nothing is written and the finishing role asks, as it would with no setting at
+all.
 
 ⛔ **A project stating `merge.mode: ask`, or nothing, reads none of this.**
 `decide` and `admit` exit 3 before anything is read, so such a project's route
@@ -53,6 +50,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config as reader  # noqa: E402 -- the one reader, never a second parser
+import critic  # noqa: E402 -- the agent id's shape and the findings digest, never a second copy
 
 # The class this hook carrier declares beside itself (§ Whether a project can adopt
 # → Which carriers are classified). `critic-ran` refuses nothing: it records what
@@ -77,33 +75,21 @@ THREAD_PAGE = 100
 # ask, named, rather than read in this vocabulary.
 FINISHED = "COMPLETED"
 NOT_FAILING = ("SUCCESS", "NEUTRAL", "SKIPPED")
-AGENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+PULL_REQUEST_EVENT = "pull_request"
+PURE_RENAME = "renamed"
+QA_USE = "qa"
 CHANGE = re.compile(r"^(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(?P<number>\d+)$")
 
 READINGS = ("tier", "bundle", "critic", "done", "threads")
 
+# ⛔ Names and a pointer, never a second statement of § 49's table: what each
+# reading admits on is the surface's, and `decide` prints each one's answer.
 FORM: reader.Block = {
+    "rule": f"schema.md {CITATION}",
     "setting": f"`{MODE_KEY}: {AUTO}` with `{TIERS_KEY}`; `{ASK}`, or nothing, reads none of this",
-    "tier": {
-        "name": "the name the record carries",
-        "paths": "globs, read from the repository's top; every path the change touches -- a "
-                 "renamed file's old path too -- matches one. `*` and `?` stay within a "
-                 "directory, `**` crosses any number of them",
-        "max_changed_lines": "lines added plus lines deleted, across the change",
-        "max_deleted_lines": "lines deleted, across the change; a removed file's lines count",
-    },
-    "readings": {
-        "tier": "the first tier, in the order stated, that holds every path and both bounds",
-        "bundle": "the item's evidence bundle holds at the tree's state now (§ 48), and the tree "
-                  "stands at the change's head on the host",
-        "critic": "the bundle's QA pass names an agent, and the harness recorded that agent "
-                  f"ending as `{CRITIC_TYPE}` at the same head",
-        "done": f"every check before `{MERGED}` in `done` is `{GATE_GREEN}`, the host runs "
-                "checks, and every check it reports at the head finished and none failed",
-        "threads": "no review thread on the change is unresolved",
-    },
-    "record": "§ 7's `merge_now` record: verdict `approved`, at the head, answered by the "
-              "policy's name, the answer naming the tier and the bundle's digest",
+    "readings": list[reader.Value](READINGS),
+    "decide": "each reading's `admits`, with what admitted it or `why` it did not, and "
+              "`fell_back` naming every reason",
 }
 
 
@@ -167,6 +153,16 @@ def tier_reading(tiers: list[reader.Block], files: list[reader.Block]) -> Readin
         previous = reader.as_text(entry.get("previous_filename"))
         if previous:
             paths.append(previous)
+    # ⛔ A file the host lists with no line added and none deleted, and that is no
+    # pure rename, is a binary or a mode change: its size is nothing a line bound
+    # reads, so it is unmeasured rather than zero.
+    unmeasured = [reader.as_text(entry.get("filename")) for entry in files
+                  if not _whole(entry.get("additions")) and not _whole(entry.get("deletions"))
+                  and reader.as_text(entry.get("status")) != PURE_RENAME]
+    if unmeasured:
+        return {"admits": False,
+                "why": f"{len(unmeasured)} file(s) the host lists with no line changed, first "
+                       f"{unmeasured[0]}: a binary or a mode change has a size no bound reads"}
     added = sum(_whole(entry.get("additions")) or 0 for entry in files)
     deleted = sum(_whole(entry.get("deletions")) or 0 for entry in files)
     misses: list[reader.Value] = []
@@ -208,9 +204,10 @@ def _parsed(out: str) -> reader.Value:
 
 
 def read_change(slug: str, number: str, host: HostRun) -> tuple[reader.Block, str | None]:
-    """The change's state, head, file count and the checks the host reports at its head."""
+    """The change's state, head, file count, the items it closes and its checks at its head."""
     code, out = host(["pr", "view", number, "--repo", slug, "--json",
-                      "state,isDraft,headRefOid,changedFiles,statusCheckRollup"])
+                      "state,isDraft,headRefOid,changedFiles,statusCheckRollup,"
+                      "closingIssuesReferences"])
     if code != 0:
         return {}, "the host did not answer for the change"
     try:
@@ -267,8 +264,28 @@ def threads_reading(slug: str, number: str, host: HostRun) -> Reading:
     return {"admits": True, "threads": total}
 
 
+def _expected(resolved: Reads) -> list[str]:
+    """Every `host.checks` workflow a change's own event starts.
+
+    ⚠️ An entry stating no trigger is expected too, and one whose path filter
+    keeps it off this change is still expected: a run the host did not report is
+    unread, so the policy falls back rather than reading its absence as a pass.
+    """
+    expected: list[str] = []
+    for entry in reader.as_blocks(resolved.get("host.checks")):
+        triggers = reader.as_texts(entry.get("triggers"))
+        if not triggers or any(text.strip().startswith(PULL_REQUEST_EVENT) for text in triggers):
+            expected.append(reader.as_text(entry.get("workflow")))
+    return sorted(set(expected))
+
+
 def done_reading(resolved: Reads, change: reader.Block) -> Reading:
-    """Whether every `done:` check before `merged` is the gate, read green off the host."""
+    """Whether every `done:` check before `merged` is the gate, and the gate is green on the host.
+
+    ⛔ The host's checks are read whatever `done` states: the policy admits only
+    what the gate has read passing at the head, so a `done` with no `gate_green`
+    does not make the gate's verdict unnecessary.
+    """
     checks = reader.as_blocks(resolved.get("done"))
     before: list[str] = []
     for entry in checks:
@@ -281,14 +298,19 @@ def done_reading(resolved: Reads, change: reader.Block) -> Reading:
         return {"admits": False,
                 "why": f"`done` states {', '.join(others)} before `{MERGED}`, which the host "
                        "does not answer"}
-    if GATE_GREEN not in before:
-        return {"admits": True, "checks": 0}
     if not reader.as_list(resolved.get("host.checks")):
         return {"admits": False, "why": "`host.checks` is empty, so the gate's verdict is "
                                        "local and the host answers none of it"}
     rollup = reader.as_blocks(change.get("statusCheckRollup"))
     if not rollup:
         return {"admits": False, "why": "the host reports no check at the head"}
+    reported = {reader.as_text(entry.get("workflowName")) or reader.as_text(entry.get("name"))
+                or reader.as_text(entry.get("context")) for entry in rollup}
+    missing = [name for name in _expected(resolved) if name not in reported]
+    if missing:
+        return {"admits": False,
+                "why": f"{len(missing)} workflow(s) `host.checks` states are not reported at the "
+                       f"head, first {missing[0]}, so their verdict is unread"}
     pending: list[str] = []
     failing: list[str] = []
     for entry in rollup:
@@ -318,21 +340,33 @@ def critic_file(store: str, repository: str, agent: str) -> str:
     return os.path.join(store, SUBDIR, repository, f"{agent}.json")
 
 
+def closed_by(change: reader.Block) -> list[str]:
+    """The items the host says the change closes, by number."""
+    return [str(entry.get("number")) for entry in
+            reader.as_blocks(change.get("closingIssuesReferences"))
+            if isinstance(entry.get("number"), int)]
+
+
 def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
-                   tree_head: str) -> Reading:
-    """Whether the bundle holds, at a tree standing at the change's head."""
+                   tree_head: str, closes: list[str]) -> Reading:
+    """Whether the bundle is the closed item's and holds, at a tree standing at the change's head."""
+    item = reader.as_text(bundle.get("item"))
+    if item not in closes:
+        return {"admits": False,
+                "why": f"the bundle is item {item or 'none'}'s, and the host says the change "
+                       f"closes {', '.join(closes) or 'no item'}"}
     if tree_head != host_head:
         return {"admits": False,
                 "why": f"the tree stands at {tree_head[:12]} and the change's head on the host is "
                        f"{host_head[:12]}, so the bundle is read about another commit"}
     if answer.get("holds") is not True:
         open_ids = reader.as_list(answer.get("open"))
-        critic = reader.as_block(answer.get("critic"))
+        qa_pass = reader.as_block(answer.get("critic"))
         why = []
         if open_ids:
             why.append(f"criteria {', '.join(str(i) for i in open_ids)} open or stale")
-        if critic.get("confirmed") is not True:
-            moved = reader.as_list(critic.get("moved"))
+        if qa_pass.get("confirmed") is not True:
+            moved = reader.as_list(qa_pass.get("moved"))
             why.append("no QA critic's pass at this state"
                        + (f" (moved: {', '.join(str(m) for m in moved)})" if moved else ""))
         return {"admits": False, "why": "the bundle does not hold: " + "; ".join(why or ["unread"])}
@@ -347,7 +381,7 @@ def critic_reading(bundle: reader.Block, store: str, repository: str) -> Reading
     agent = reader.as_text(confirmed.get("agent"))
     if not confirmed:
         return {"admits": False, "why": "the bundle carries no QA critic's pass"}
-    if not AGENT_ID.fullmatch(agent):
+    if not critic.AGENT_ID.fullmatch(agent):
         return {"admits": False,
                 "why": "the QA pass names no agent, so nothing shows a critic wrote it rather than "
                        "the implementing session"}
@@ -365,8 +399,16 @@ def critic_reading(bundle: reader.Block, store: str, repository: str) -> Reading
                 "why": f"agent {agent} ended as {record.get('agent_type')!r}, not `{CRITIC_TYPE}`"}
     if record.get("head") != confirmed.get("head"):
         return {"admits": False,
-                "why": f"critic {agent} ended at {reader.as_text(record.get('head'))[:12]}, and the "
-                       f"pass is at {reader.as_text(confirmed.get('head'))[:12]}"}
+                "why": f"critic {agent} ended at {reader.as_text(record.get('head'))[:12]}, "
+                       f"and the pass is at {reader.as_text(confirmed.get('head'))[:12]}"}
+    if record.get("use") != QA_USE:
+        return {"admits": False,
+                "why": f"critic {agent} ended answering in its {record.get('use')!r} use, not "
+                       f"`{QA_USE}`, so it did not judge this bundle"}
+    if not record.get("claims") or record.get("claims") != confirmed.get("claims"):
+        return {"admits": False,
+                "why": f"what critic {agent} wrote as it ended is not what the QA pass records, so "
+                       "the pass is not that critic's answer"}
     return {"admits": True, "agent": agent}
 
 
@@ -405,7 +447,7 @@ def decide(resolved: Reads, change: str, item_answer: reader.Block, bundle: read
                                 "why": f"the host listed {len(files)} of {listed!r} files"}
         else:
             readings["tier"] = tier_reading(reader.as_blocks(resolved.get(TIERS_KEY)), files)
-        readings["bundle"] = bundle_reading(item_answer, bundle, head, tree_head)
+        readings["bundle"] = bundle_reading(item_answer, bundle, head, tree_head, closed_by(state))
         readings["critic"] = critic_reading(bundle, store, repository)
         readings["done"] = done_reading(resolved, state)
         readings["threads"] = threads_reading(slug, number, host)
@@ -439,6 +481,51 @@ def write(decision: reader.Block, run: Callable[[list[str], int], tuple[int, str
 # --- the hook that records a critic's ending ---------------------------------
 
 
+def _last_answer(payload: reader.Block) -> str:
+    """The text the subagent ended on: the payload's own, else its transcript's last answer.
+
+    ⚠️ Which of the two the harness hands a `SubagentStop` hook is unmeasured here,
+    so both are read; neither found is an empty answer, and the record then
+    carries no use and no digest, which admits nothing.
+    """
+    stated = payload.get("last_assistant_message")
+    if isinstance(stated, str) and stated.strip():
+        return stated
+    path = reader.as_text(payload.get("agent_transcript_path"))
+    last = ""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    loaded: object = json.loads(line)
+                except ValueError:
+                    continue
+                entry = reader.as_block(reader.as_value(loaded))
+                if entry.get("type") != "assistant":
+                    continue
+                parts = reader.as_blocks(reader.as_block(entry.get("message")).get("content"))
+                text = "".join(reader.as_text(part.get("text")) for part in parts
+                               if part.get("type") == "text")
+                if text.strip():
+                    last = text
+    except (OSError, ValueError):
+        return ""
+    return last
+
+
+def answered(text: str) -> reader.Block:
+    """The critic's use and a digest of what it wrote, read off its final answer; empty if none."""
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return {}
+    try:
+        loaded: object = json.loads(text[start:end + 1])
+        document = critic.validate(reader.as_value(loaded))
+    except (ValueError, critic.Malformed):
+        return {}
+    return {"use": document.get("use"), "claims": critic.claims_digest(document)}
+
+
 def critic_ran(payload: reader.Block) -> str | None:
     """Record a `mjolnir:critic` subagent's ending; the path written, or None where nothing was.
 
@@ -449,7 +536,7 @@ def critic_ran(payload: reader.Block) -> str | None:
         return None
     agent = reader.as_text(payload.get("agent_id"))
     cwd = reader.as_text(payload.get("cwd")) or os.getcwd()
-    if not AGENT_ID.fullmatch(agent):
+    if not critic.AGENT_ID.fullmatch(agent):
         return None
     try:
         import ledger  # noqa: PLC0415 -- loaded only where a critic ended
@@ -462,6 +549,8 @@ def critic_ran(payload: reader.Block) -> str | None:
             "session_id": reader.as_text(payload.get("session_id")),
             "head": ledger.head(cwd), "tree": tree,
             "ended": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "use": None, "claims": None,
+            **answered(_last_answer(payload)),
         }
         os.makedirs(os.path.dirname(path), exist_ok=True)
         handle, scratch = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".json")
@@ -595,6 +684,7 @@ class _Settings:
 HEAD = "a" * 40
 OTHER = "b" * 40
 DIGEST = "c" * 64
+CLAIMS = "d" * 64
 
 
 def _a_host(files: list[reader.Block] | None = None, state: reader.Block | None = None,
@@ -604,7 +694,9 @@ def _a_host(files: list[reader.Block] | None = None, state: reader.Block | None 
     shown_files = files if files is not None else one_file
     change: reader.Block = {"state": "OPEN", "isDraft": False, "headRefOid": HEAD,
                             "changedFiles": len(shown_files),
+                            "closingIssuesReferences": [{"number": 7}],
                             "statusCheckRollup": [{"__typename": "CheckRun", "name": "Suite",
+                                                   "workflowName": "Suite",
                                                    "status": "COMPLETED",
                                                    "conclusion": "SUCCESS"}]}
     change.update(state or {})
@@ -648,9 +740,11 @@ def _a_config(**overrides: reader.Value) -> _Settings:
 
 def _a_bundle(agent: str | None = "agent-1", head: str = HEAD) -> reader.Block:
     confirmed: reader.Block = {"findings": DIGEST, "bundle": DIGEST, "head": head,
-                               "worktree": DIGEST, "config": DIGEST, "taken": "2026-12-01T00:00:00Z"}
+                               "worktree": DIGEST, "config": DIGEST,
+                               "taken": "2026-12-01T00:00:00Z"}
     if agent is not None:
         confirmed["agent"] = agent
+        confirmed["claims"] = CLAIMS
     return {"format": 1, "item": "7", "criteria": [{"id": "c1", "readings": []}],
             "confirmed": confirmed}
 
@@ -659,11 +753,13 @@ def _held_answer() -> reader.Block:
     return {"holds": True, "open": [], "critic": {"confirmed": True}}
 
 
-def _store_with(where: str, agent: str, agent_type: str = CRITIC_TYPE, head: str = HEAD) -> str:
+def _store_with(where: str, agent: str, agent_type: str = CRITIC_TYPE, head: str = HEAD,
+                use: str = QA_USE, claims: str = CLAIMS) -> str:
     path = critic_file(where, "repo-key", agent)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as out:
-        record: reader.Block = {"agent_id": agent, "agent_type": agent_type, "head": head}
+        record: reader.Block = {"agent_id": agent, "agent_type": agent_type, "head": head,
+                                "use": use, "claims": claims}
         json.dump(record, out)
     return where
 
@@ -684,6 +780,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         store = _store_with(scratch, "agent-1")
         _store_with(scratch, "agent-other", agent_type="general-purpose")
         _store_with(scratch, "agent-early", head=OTHER)
+        _store_with(scratch, "agent-diff", use="diff")
+        _store_with(scratch, "agent-forged", claims=DIGEST)
+        _store_with(scratch, "agent-unread", claims="")
 
         def decided(config: _Settings | None = None, host: HostRun | None = None,
                     answer: reader.Block | None = None, bundle: reader.Block | None = None,
@@ -723,17 +822,33 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    why(removed, "tier"))
         renamed = decided(host=_a_host(files=[{"filename": "docs/b.md",
                                                "previous_filename": "src/b.py",
-                                               "additions": 0, "deletions": 0}]))
+                                               "additions": 0, "deletions": 0,
+                                               "status": "renamed"}]))
         check_that("a rename's old path is held to the tier too",
                    renamed.get("admits") is False and "src/b.py" in why(renamed, "tier"),
                    why(renamed, "tier"))
+        pure = decided(host=_a_host(files=[{"filename": "docs/b.md",
+                                            "previous_filename": "docs/c.md",
+                                            "additions": 0, "deletions": 0,
+                                            "status": "renamed"}]))
+        check_that("a pure rename inside the tier is admitted as no line changed",
+                   pure.get("admits") is True, str(pure.get("fell_back")))
+        for kind, status in (("an added binary file", "added"),
+                             ("a mode change, or a replaced binary", "modified")):
+            binary = decided(host=_a_host(files=[{"filename": "docs/huge.bin", "additions": 0,
+                                                  "deletions": 0, "status": status}]))
+            check_that(f"{kind}, listed with no line changed, falls back as unmeasured",
+                       binary.get("admits") is False and "no line changed" in why(binary, "tier"),
+                       why(binary, "tier"))
         partial = decided(host=_a_host(state={"changedFiles": 5}))
         check_that("a file list shorter than the host's count is unread, not admitted",
                    partial.get("admits") is False and "1 of 5" in why(partial, "tier"),
                    why(partial, "tier"))
         second = decided(config=_a_config(merge__tiers=[
-            {"name": "tiny", "paths": ["docs/**"], "max_changed_lines": 1, "max_deleted_lines": 0},
-            {"name": "docs", "paths": ["docs/**"], "max_changed_lines": 40, "max_deleted_lines": 10}]))
+            {"name": "tiny", "paths": ["docs/**"], "max_changed_lines": 1,
+             "max_deleted_lines": 0},
+            {"name": "docs", "paths": ["docs/**"], "max_changed_lines": 40,
+             "max_deleted_lines": 10}]))
         check_that("the first tier that holds the change is the one named",
                    reader.as_block(reader.as_block(second.get("readings")).get("tier"))
                    .get("tier") == "docs", str(second.get("readings")))
@@ -762,6 +877,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a tree standing at another commit than the change's head falls back",
                    moved.get("admits") is False and "another commit" in why(moved, "bundle"),
                    why(moved, "bundle"))
+        another_item = decided(host=_a_host(state={"closingIssuesReferences": [{"number": 999}]}))
+        check_that("a bundle for an item the change does not close falls back",
+                   another_item.get("admits") is False and "closes 999" in why(another_item,
+                                                                                "bundle"),
+                   why(another_item, "bundle"))
+        closes_none = decided(host=_a_host(state={"closingIssuesReferences": []}))
+        check_that("a change closing no item admits no bundle",
+                   closes_none.get("admits") is False and "no item" in why(closes_none, "bundle"),
+                   why(closes_none, "bundle"))
 
         # Acceptance 1: the critic is the implementing session.
         for name, bundle, wanted in (
@@ -772,6 +896,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
              "not `mjolnir:critic`"),
             ("a QA pass naming a critic that ended at another head",
              _a_bundle(agent="agent-early"), "ended at"),
+            ("a QA pass naming a critic that ended in its diff use",
+             _a_bundle(agent="agent-diff"), "'diff' use"),
+            ("a QA pass naming a real QA critic whose answer is not the pass recorded",
+             _a_bundle(agent="agent-forged"), "is not what the QA pass records"),
+            ("a QA pass naming a critic whose answer the hook could not read",
+             _a_bundle(agent="agent-unread"), "is not what the QA pass records"),
         ):
             got = decided(bundle=bundle)
             check_that(f"{name} falls back to the ask",
@@ -788,6 +918,28 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a check still running falls back",
                    running.get("admits") is False and "not finished" in why(running, "done"),
                    why(running, "done"))
+        no_gate_in_done = decided(config=_a_config(done=[{"check": MERGED}]), host=_a_host(
+            state={"statusCheckRollup": [{"name": "Suite", "workflowName": "Suite",
+                                          "status": "COMPLETED", "conclusion": "FAILURE"}]}))
+        check_that("a `done` naming no `gate_green` still reads the host's checks, and a red "
+                   "falls back", no_gate_in_done.get("admits") is False
+                   and "failed" in why(no_gate_in_done, "done"), why(no_gate_in_done, "done"))
+        no_done = decided(config=_a_config(done=[]), host=_a_host(
+            state={"statusCheckRollup": []}))
+        check_that("an empty `done` with nothing reported at the head falls back",
+                   no_done.get("admits") is False and "no check" in why(no_done, "done"),
+                   why(no_done, "done"))
+        two = _a_config(host__checks=[{"workflow": "Suite"},
+                                      {"workflow": "Typing gate",
+                                       "triggers": ["pull_request -> *"]}])
+        unreported = decided(config=two)
+        check_that("a workflow `host.checks` states and the head does not report falls back",
+                   unreported.get("admits") is False and "Typing gate" in why(unreported, "done"),
+                   why(unreported, "done"))
+        push_only = decided(config=_a_config(host__checks=[
+            {"workflow": "Suite"}, {"workflow": "Release", "triggers": ["push -> main"]}]))
+        check_that("a workflow only a push starts is not expected at a change's head",
+                   push_only.get("admits") is True, str(push_only.get("fell_back")))
         human = decided(config=_a_config(done=[{"check": "reviewed", "answered_by": "human"},
                                                {"check": MERGED}]))
         check_that("a `done:` check the host does not answer falls back",
@@ -935,6 +1087,53 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    kept is not None and kept.startswith(hook_store + os.sep)
                    and content.get("agent_type") == CRITIC_TYPE
                    and content.get("head") == ledger.head(repo), str(kept))
+        check_that("an ending whose answer could not be read carries no use and no digest",
+                   content.get("use") is None and content.get("claims") is None, str(content))
+
+        def kept_record(payload: reader.Block) -> reader.Block:
+            path = critic_ran(payload)
+            if not path:
+                return {}
+            with open(path, encoding="utf-8") as handle:
+                loaded_record: object = json.load(handle)
+            return reader.as_block(reader.as_value(loaded_record))
+
+        a_finding: reader.Block = {"id": "f1", "claim": "a claim", "where": "a.txt:1",
+                                   "firing": True, "probe": {"command": "true", "expect_exit": 0}}
+        answer_doc: reader.Block = {"format": 1, "use": QA_USE, "head": ledger.head(repo),
+                                    "findings": [a_finding]}
+        answer_text = "Here is the pass.\n" + json.dumps(answer_doc)
+        from_payload = kept_record({"agent_type": CRITIC_TYPE, "agent_id": "agent-y",
+                                    "cwd": repo, "last_assistant_message": answer_text})
+        check_that("the critic's use and a digest of what it wrote are read off its last answer",
+                   from_payload.get("use") == QA_USE
+                   and from_payload.get("claims") == critic.claims_digest(answer_doc),
+                   str(from_payload))
+        reproduced: reader.Block = {**a_finding, "reproduction": {"status": 0}}
+        kept_file: reader.Block = {**answer_doc, "agent": "agent-y", "findings": [reproduced]}
+        check_that("the digest ignores the reproductions and the agent the dispatching role "
+                   "adds, so the kept file matches",
+                   critic.claims_digest(kept_file) == from_payload.get("claims"))
+        reworded: reader.Block = {**answer_doc, "findings": [{**a_finding, "claim": "another"}]}
+        check_that("a finding reworded after the critic ended does not match",
+                   critic.claims_digest(reworded) != from_payload.get("claims"))
+        transcript = os.path.join(scratch, "transcript.jsonl")
+        with open(transcript, "w", encoding="utf-8") as out:
+            lines: list[reader.Value] = [
+                {"type": "user", "message": {"content": "judge it"}},
+                {"type": "assistant", "message": {"content": [{"type": "text",
+                                                               "text": answer_text}]}},
+            ]
+            out.write("\n".join(json.dumps(line) for line in lines) + "\nnot json\n")
+        from_transcript = kept_record({"agent_type": CRITIC_TYPE, "agent_id": "agent-z",
+                                       "cwd": repo, "agent_transcript_path": transcript})
+        check_that("with no answer in the payload, the transcript's last answer is read",
+                   from_transcript.get("claims") == from_payload.get("claims"),
+                   str(from_transcript))
+        prose = kept_record({"agent_type": CRITIC_TYPE, "agent_id": "agent-w", "cwd": repo,
+                             "last_assistant_message": "I found nothing worth a JSON document."})
+        check_that("an answer that is no findings document records no use and no digest",
+                   prose.get("use") is None and prose.get("claims") is None, str(prose))
 
     print(f"{len(failures)} failure(s)")
     return 1 if failures else 0

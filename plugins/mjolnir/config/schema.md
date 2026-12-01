@@ -11521,7 +11521,9 @@ A findings file may carry `agent`: the id the harness returned for the critic's 
 by the dispatching role. It decides nothing here, and
 [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads it against the harness's
 own record of that agent ending, which is how a merge policy tells a critic's pass from one the
-implementing session wrote itself.
+implementing session wrote itself. `critic.py` holds the id's shape, and the digest of what the
+critic itself wrote — its use, head, criterion and findings, without the reproductions or the `agent`
+the dispatching role adds — that both sides compare.
 
 ⚠️ What the format holds is the shape, never authorship, as § 44 states for the ledger. The
 findings file is plain JSON, so a reproduction written by hand with the current binding and a
@@ -11843,8 +11845,9 @@ from the ledger. Its findings are reproduced and counted as § 45 states, and `q
 a pass only where it is the `qa` use, read at the head the tree stands at, with every probe run at
 the tree's state now and none of them counted, over a bundle holding at least one reading or
 reason. Where the findings name the critic's `agent`
-([§ 45](#a-finding-counts-only-where-it-was-reproduced)), the pass carries it. The pass is bound to
-§ 44's binding and to a digest of the readings it judged, so a commit made after it unseats it,
+([§ 45](#a-finding-counts-only-where-it-was-reproduced)), the pass carries it and that digest of
+what the critic wrote. The pass is bound to § 44's binding and to a digest of the readings it
+judged, so a commit made after it unseats it,
 and so does a reading taken or a criterion uncovered after it at the same head: the critic never saw
 either.
 
@@ -11891,8 +11894,11 @@ merge:
 A tier is a deterministic rule over the change as the host lists it. A path is read from the
 repository's top; `*` and `?` stay within one directory and `**` crosses any number of them. A
 renamed file's old path is held to the tier as well as its new one, and a removed file's lines count
-as deleted. ⛔ **The reader refuses at load** a policy stating no tier, a tier with no name or a name
-stated twice, one with no glob, and a bound that is not a whole number of zero or more.
+as deleted. ⛔ **A file the host lists with no line added and none deleted is unmeasured, not zero**,
+unless it is a pure rename: a binary or a mode change has a size no line bound reads, so a change
+carrying one is asked about. ⛔ **The reader refuses at load** a policy stating no tier, a tier with
+no name or a name stated twice, one with no glob, and a bound that is not a whole number of zero or
+more.
 
 ### What the policy reads
 
@@ -11902,10 +11908,16 @@ another answers**, so a change the policy does not admit is asked about with eve
 | reading | admits where | read from |
 |---|---|---|
 | `tier` | one tier, the first in the order stated, holds every path the change touches and both of its bounds | the host's list of the change's files, read whole: a list shorter than the host's own count is unread |
-| `bundle` | the item's evidence bundle holds at the tree's state now ([§ 48](#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)), and the tree stands at the change's head on the host | `qa.py`'s reading |
-| `critic` | the bundle's QA pass names the critic's agent, and the harness recorded that agent ending as `mjolnir:critic` at the pass's head | the record below |
-| `done` | every check [§ 13](#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list stands before `merged` is `gate_green`, `host.checks` is not empty, and every check the host reports at the head finished and none failed | the host's checks at the head |
+| `bundle` | the bundle is the evidence of an item the host says the change closes, it holds at the tree's state now ([§ 48](#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)), and the tree stands at the change's head on the host | the change's closing references, and `qa.py`'s reading |
+| `critic` | the bundle's QA pass names the critic's agent, and the harness recorded that agent ending as `mjolnir:critic`, at the pass's head, answering in its `qa` use with what the pass records | the record below |
+| `done` | every check [§ 13](#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list stands before `merged` is `gate_green`, `host.checks` is not empty, every workflow it states that a change's own event starts is reported at the head, and every check reported there finished and none failed | the host's checks at the head |
 | `threads` | no review thread on the change is unresolved | the host's review threads, read whole |
+
+⛔ **The host's checks are read whatever `done` states.** The setting admits only what the gate has
+read passing at the head, so a `done` list naming no `gate_green`, or none at all, does not make the
+gate's verdict unnecessary. ⚠️ A workflow whose path filter keeps it off a change is still expected:
+a run the host did not report is unread, and the policy falls back rather than read its absence as a
+pass.
 
 ⛔ **A reading that could not be taken admits nothing**: a host that did not answer, a change that is
 not open or is a draft, a host the carrier does not read. Each falls back to the ask, which is
@@ -11920,16 +11932,27 @@ everything it reads is a record somebody other than this route wrote.
 The QA critic's findings are written down by the role that dispatched it, which may be the session
 that implemented the item, so the file alone cannot say whether a critic wrote it. The harness can:
 it reports each subagent's end to the `SubagentStop` hook, with the agent's id and type, and the
-carrier records an ending of type `mjolnir:critic` with the head the tree stood at, in
+carrier records an ending of type `mjolnir:critic` in
 [§ 11](#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)'s store under
-`critics/`. The dispatching role writes the id the harness returned into the findings as `agent`
-([§ 45](#a-finding-counts-only-where-it-was-reproduced)), and the QA pass carries it
-([§ 48](#the-qa-critics-pass)). ⛔ **A pass naming no agent, or one no record shows ending as a critic
-at the pass's head, is a pass the session wrote itself**, and the change is asked about.
+`critics/`. The record carries the head the tree stood at, and the use and a digest of the
+findings the critic ended on, read off its last answer as the harness hands it. The digest leaves
+out what the dispatching role adds afterwards, the reproductions and the agent id, so the critic's
+own answer and the file kept of it answer the same digest.
+
+The dispatching role writes the id the harness returned into the findings as `agent`
+([§ 45](#a-finding-counts-only-where-it-was-reproduced)), and the QA pass carries the id and the
+same digest ([§ 48](#the-qa-critics-pass)). ⛔ **A pass naming no agent, or naming one no record shows
+ending as a critic at the pass's head in its `qa` use with the findings the pass records, is a pass
+the session wrote itself**, and the change is asked about. A critic dispatched for the diff or for a
+test cannot stand in for the QA critic, and nor can findings the session wrote under a real critic's
+id.
 
 ⚠️ What this holds is the shape, never authorship, as § 44 states for the ledger: a record written
-into the store by hand with the right type and head is a consistent record. And it holds the QA pass
-alone. The diff critic's and the test critics' passes are not read here.
+into the store by hand with the right type, head, use and digest is a consistent record. Which of
+the payload's last answer and the agent's transcript the harness hands the hook is unmeasured, so
+both are read; an answer neither yields leaves the record with no use and no digest, which admits
+nothing. And it holds the QA pass alone. The diff critic's and the test critics' passes are not read
+here.
 
 ### The record the policy writes
 

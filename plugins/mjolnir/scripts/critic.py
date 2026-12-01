@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -297,6 +298,22 @@ def validate(value: reader.Value) -> reader.Block:
         _text(ran.get("command"), f"{where}'s reproduction's command")
         _expect(ran.get("expect_exit"), f"{where}'s reproduction")
     return document
+
+
+def claims_digest(document: reader.Block) -> str:
+    """A digest of what the critic itself wrote: its use, head, criterion and findings.
+
+    ⛔ Without what the dispatching role adds afterwards -- each finding's
+    `reproduction` and the document's `agent` -- so the critic's own answer, as
+    the harness saw it end, and the file the role kept of it answer the same
+    digest (§ 49).
+    """
+    written: reader.Block = {key: document.get(key) for key in ("use", "head", "criterion")
+                             if key in document}
+    written["findings"] = [{key: value for key, value in finding.items() if key != "reproduction"}
+                           for finding in _findings(document)]
+    return hashlib.sha256(json.dumps(written, sort_keys=True, ensure_ascii=False)
+                          .encode("utf-8")).hexdigest()
 
 
 def load(path: str) -> reader.Block:

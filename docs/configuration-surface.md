@@ -4422,8 +4422,18 @@ agents press merge*). The rule is
   The findings file is written by the dispatching role, which is often the implementing session, so
   nothing in it can say a critic wrote it. The harness reports each subagent's end to a
   `SubagentStop` hook with the agent's id and type. That record is written by the harness's event,
-  not by the session, which is the only independence a guard here can read. ⚠️ That the payload
-  carries both is the harness's documentation, and no live run here has shown it.
+  not by the session, which is the only independence a guard here can read. An id alone was not
+  enough: the review of this change reproduced that a diff critic's id, or findings the session
+  wrote under a real critic's id, passed the reading. So the record also carries the use and a
+  digest of the findings the critic ended on, and the QA pass has to match both. ⚠️ That the
+  payload carries the id and the type is the harness's documentation, which of the payload's last
+  answer and the agent's transcript carries the answer is unmeasured, and no live run here has shown
+  either.
+- **Unmeasured is not zero, and unreported is not green**, at the same section. The host lists a
+  binary file as no line changed, so a line bound would have admitted one of any size; and a
+  workflow `host.checks` states that the head does not report was a subset of the gate passing for
+  the whole of it. Both fall back to the ask, at the cost of asking about a path-filtered workflow
+  that legitimately did not run.
 - **The record names the policy and is held more narrowly than a person's**, at
   [`schema.md § 49 → The record the policy writes`](../plugins/mjolnir/config/schema.md#the-record-the-policy-writes)
   and
