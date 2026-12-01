@@ -1136,6 +1136,10 @@ ANSWERED_BY: dict[str, Answer] = {
     "e2e_register.exemptions": ask(
         "Which scenarios are exempt, and why each?",
     ),
+    "e2e_register.covers": ask(
+        "Does the register's table carry a column naming the trees each row covers, "
+        "and under which header?",
+    ),
 
     # --- § 16. What a run executed -----------------------------------------
     "executed.carrier": ask(
@@ -1618,6 +1622,18 @@ ANSWERED_BY: dict[str, Answer] = {
         "Where it does, the go names that path rather than carrying the listing "
         "whole (§ 35).",
     ),
+    "deploy.live_data_step.preview.nothing_pending_exit": ask(
+        "Does that command exit with a status of its own, from 3 to 125, when "
+        "nothing is pending? Where it does, that step's go is not asked when it "
+        "exits so, and the write is recorded as a no-op. ⛔ A status and never a "
+        "word of its output, which nothing reads, and never one a failure also "
+        "exits with (§ 35).",
+    ),
+    "deploy.live_data_step.preview.nothing_pending_run": ask(
+        "Or is there a command whose exit zero says nothing is pending, asked after "
+        "the preview succeeds? Stated in place of the status above, never beside "
+        "it. Any other exit reads as writes pending, and the go is asked (§ 35).",
+    ),
     "deploy.live_data_step.rehearse": ask(
         "Does the write have a dry variant? ⚠️ An omitted one is reported as no "
         "rehearsal rather than as a clean one, so it is asked rather than left "
@@ -1903,7 +1919,7 @@ ANSWERED_BY: dict[str, Answer] = {
     "orchestration.item": ask(
         "Should the session holding an item run its legs end to end as one "
         "pipeline, through subagents or a workflow, stopping at the merge ask? "
-        "Unstated, each leg enters the next in the session holding the item (§ 49).",
+        "Unstated, each leg enters the next in the session holding the item (§ 50).",
     ),
     "orchestration.milestone": ask(
         "Should a set of items be run together through a workflow? Unstated, items "
@@ -1912,8 +1928,25 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "merge.mode": ask(
         "Should a change whose criteria the gate and the critics have read passing be "
-        "merged without asking you? Unstated, every merge is asked. "
-        + UNREAD_NOTE,
+        "merged without asking you, where it falls inside a tier you state? Unstated, "
+        "every merge is asked, and anything a tier does not hold is asked either way "
+        "(§ 49).",
+    ),
+    "merge.tiers.name": ask(
+        "What is each tier of changes that may merge without the ask called? The name "
+        "is what the record of such a merge carries. ⛔ Asked only where merges are "
+        "admitted without the ask, and one tier at least is required there (§ 49).",
+    ),
+    "merge.tiers.paths": ask(
+        "Which globs must every path a change in that tier touches match, read from the "
+        "repository's top? `*` stays within a directory and `**` crosses them (§ 49).",
+    ),
+    "merge.tiers.max_changed_lines": ask(
+        "How many lines may a change in that tier add and delete together (§ 49)?",
+    ),
+    "merge.tiers.max_deleted_lines": ask(
+        "How many lines may a change in that tier delete, a removed file's counting "
+        "(§ 49)?",
     ),
 
     # --- § 5. An item filed with its questions open ------------------------

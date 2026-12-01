@@ -572,7 +572,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --tier <each tier § 31 states
 - ⛔ **A suite reported `started: asked` is never started unasked**, and what performs the asking is
   [`§ 19`](../../config/schema.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)'s
   guard rather than a question composed here. A pass without it names the suite and what that leaves
-  unmeasured.
+  unmeasured. Where the project's end-to-end register names the trees each row covers, the ask
+  carries the scenarios this change reaches, read by
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_e2e_register.py" --reaches --base <the base branch>`
+  ([`§ 15`](../../config/schema.md#15-end-to-end-coverage-recorded)), and every touched file it lists
+  as reaching no scenario is named beside them, never dropped.
 - **A suite whose `verdict` comes back `null` is reported as the reading reports it, and this step
   folds it into no green** (§ 31's no-answer arm). The person-judged tier is not that shape: it is
   answered by
@@ -636,8 +640,13 @@ Where it reports none kept, nothing here runs and the reply says so. Where it re
    A criterion no reading can establish is stood uncovered with the reason, and never left blank:
    `qa.py uncover --item <the item> --criterion <id> --reason <why> --root <work-root>`.
 2. **Dispatch `mjolnir:critic` in its `qa` use**, handed the criteria from `ledger.py read`, the
-   bundle from `qa.py read`, and the head. Put its probes through the ingestion step, run them with
-   `critic.py reproduce`, and record its pass:
+   bundle from `qa.py read`, and the head. Write the id the harness returned for the dispatch into
+   its findings as `agent`
+   ([`§ 45`](../../config/schema.md#a-finding-counts-only-where-it-was-reproduced)), as it came
+   back: a merge policy reads it against the harness's own record of that critic ending
+   ([`§ 49`](../../config/schema.md#the-critic-is-not-the-implementing-session)), and a pass naming
+   none is read as one this session wrote itself. Put its probes through the ingestion step, run
+   them with `critic.py reproduce`, and record its pass:
 
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" confirm --item <the item> --findings <the file> --root <work-root>
@@ -844,7 +853,7 @@ states it is entered on — the review recorded. The reply above is not the hand
 [`§ 11`](../../config/schema.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)
 what the next pass reads is the record on the change. ⛔ **Entering it is not merging** — the merge
 is that role's act, behind that role's own ask. Where this role runs as a leg of
-[`§ 49`](../../config/schema.md#49-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)'s
+[`§ 50`](../../config/schema.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)'s
 pipeline, it returns the recorded review to the pipeline instead, which reads the goal and leaves
 the second pass to the session holding the claim. Each critic step 4 or 8b dispatches is returned
 to the pipeline as a dispatch, and its findings come back to this role as the delegated pass, so

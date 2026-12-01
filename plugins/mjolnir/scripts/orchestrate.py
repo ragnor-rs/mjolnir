@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Run an item's legs as one pipeline, owned by the session holding its claim.
 
-The rule is `plugins/mjolnir/config/schema.md § 49`, which states it and the
+The rule is `plugins/mjolnir/config/schema.md § 50`, which states it and the
 argument behind it. Neither is restated here.
 
 ⛔ **This module runs no leg and judges no leg's work.** It holds the parts of
-§ 49 a carrier can hold: whether the project's setting runs the pipeline and
+§ 50 a carrier can hold: whether the project's setting runs the pipeline and
 through what, the stages in their order and which of them run for this item,
 the one statement of what each leg is told, the workflow's arguments, the
 goal read from the reading the `Stop` hook takes, and whether every record the
@@ -56,7 +56,7 @@ if TYPE_CHECKING:
     HostRun = Callable[[list[str], int], tuple[int, str]]
     GoalRead = Callable[[str], dict[str, object]]
 
-CITATION = "§ 49"
+CITATION = "§ 50"
 SCRIPT = os.path.join(HERE, "workflows", "item.js")
 MODES: tuple[str, ...] = ("none", "subagents", "workflow")
 RUNNING: tuple[str, ...] = ("subagents", "workflow")
@@ -684,7 +684,7 @@ def _suite() -> int:
         if not ok:
             failures += 1
 
-    print("§ 49, whether one carrier runs the legs:")
+    print("§ 50, whether one carrier runs the legs:")
     unstated = _example(orchestration=None)
     at_default = _example()
     check("a project stating nothing runs no pipeline",

@@ -42,6 +42,18 @@
         ]
       },
       {
+        "matcher": "EnterWorktree",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/entering.py", "guard"],
+            "timeout": 10,
+            "statusMessage": "Reading whether an agent this session dispatched is still running"
+          }
+        ]
+      },
+      {
         "matcher": "Bash|Read",
         "hooks": [
           {
@@ -148,6 +160,13 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py", "release"],
             "timeout": 10,
             "statusMessage": "Giving back every place this subagent held"
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/merge_policy.py", "critic-ran"],
+            "timeout": 10,
+            "statusMessage": "Recording a critic's ending for the merge policy"
           }
         ]
       }

@@ -1,6 +1,6 @@
 export const meta = {
   name: 'mjolnir-item',
-  description: "Run one claimed item's legs as a pipeline, from its tree to the merge ask (mjolnir schema § 49)",
+  description: "Run one claimed item's legs as a pipeline, from its tree to the merge ask (mjolnir schema § 50)",
   whenToUse: 'Started by the session holding an item claim, with the args orchestrate.py script prints; never by hand',
   phases: [
     { title: 'Implementation', detail: 'the implementing leg, its research workers and test writer dispatched for it' },
@@ -75,7 +75,7 @@ async function runLeg(leg, context) {
     const back = await parallel(asked.map(d => () =>
       READERS.includes(d.agentType)
         ? agent(d.brief, { label: `${leg.key} ${d.id}`, phase: leg.phase, agentType: d.agentType })
-        : Promise.resolve(`refused: ${d.agentType} is none of ${READERS.join(', ')}, the readers schema § 49 dispatches for a leg`)))
+        : Promise.resolve(`refused: ${d.agentType} is none of ${READERS.join(', ')}, the readers schema § 50 dispatches for a leg`)))
     for (let i = 0; i < asked.length; i++) {
       journal.push({ leg: leg.key, round, dispatched: asked[i].id, agentType: asked[i].agentType, returned: back[i] !== null })
     }

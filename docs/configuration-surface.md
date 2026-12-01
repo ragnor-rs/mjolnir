@@ -4246,8 +4246,8 @@ is
 No role reads `contract`, `critics`, `goal.on_spent`, `orchestration.item` or
 `orchestration.milestone`. `orchestration.research` is read by the
 implementing role, by [`schema.md § 47`](../plugins/mjolnir/config/schema.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to),
-and `merge.mode`'s `auto_when_proven` admits nothing until § 7 states the record
-such a merge carries. `contract.grouping` is held only to being written where the scope is a
+and `merge.mode` is read by the finishing role through
+[`schema.md § 49`](../plugins/mjolnir/config/schema.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes). `contract.grouping` is held only to being written where the scope is a
 grouping. Whether it names a grouping the project carries is unchecked, because the scope it serves
 resolves to `none`.
 
@@ -4392,6 +4392,71 @@ showed it and their results. The rule is
   critic's. What a script can hold is that the reading ran at this head, executed something, and
   reached no environment it can see is live.
 
+## The merge policy: a proven change merges unasked, inside a tier and under a record
+
+Before this, every merge waited on the person's ask, and the one setting the surface admitted in its
+place, `merge.mode: auto_when_proven`, resolved to the ask and was reported. The person's ruling of
+2026-11-30 was that auto-merge be available as a setting, with the old behaviour as the default. The
+surveyed implementations all ship it off by default (agent-CI-Infra/bot#1175,
+serhii-lyzun/ai-code-review#20, CodyTVWeber/Public-AI#3). Low-risk lanes are classified by fixed
+rules, and an agent never approves its own change (the First AI Movers enterprise guide). A host
+counts a bot's review as a review, so the separation has to be held outside it (Cycles, *When coding
+agents press merge*). The rule is
+[`schema.md § 49`](../plugins/mjolnir/config/schema.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
+
+- **Tiers are deterministic rules over what the host lists**, at
+  [`schema.md § 49`](../plugins/mjolnir/config/schema.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
+  Paths, lines changed and lines deleted, read from the change's file list, and nothing judged. A
+  renamed file's old path is held to the tier too, since a rename out of a guarded directory is a
+  change to that directory. The bounds are spelled `max_changed_lines` and `max_deleted_lines`
+  rather than `max_lines`, which § 30 already marks as procedure and the reader refuses as a leaf
+  anywhere in a configuration.
+- **Every reading is taken, then the fall-back names them all**, at
+  [`schema.md § 49 → What the policy reads`](../plugins/mjolnir/config/schema.md#what-the-policy-reads).
+  A policy that stopped at the first reading that did not admit would ask the person with one reason
+  where there were three, which is the gate's rule of running whole arriving at the merge.
+- **The critic's separation is read off the harness, not off the findings**, at
+  [`schema.md § 49 → The critic is not the implementing session`](../plugins/mjolnir/config/schema.md#the-critic-is-not-the-implementing-session).
+  The findings file is written by the dispatching role, which is often the implementing session, so
+  nothing in it can say a critic wrote it. The harness reports each subagent's end to a
+  `SubagentStop` hook with the agent's id and type. That record is written by the harness's event,
+  not by the session, which is the only independence a guard here can read. An id alone was not
+  enough: the review of this change reproduced that a diff critic's id, or findings the session
+  wrote under a real critic's id, passed the reading. So the record also carries the use and a
+  digest of the findings the critic ended on, and the QA pass has to match both. ⚠️ That the
+  payload carries the id and the type is the harness's documentation, which of the payload's last
+  answer and the agent's transcript carries the answer is unmeasured, and no live run here has shown
+  either.
+- **Unmeasured is not zero, and unreported is not green**, at the same section. The host lists a
+  binary file, and a rename whose content changed, as no line changed, so a line bound would have
+  admitted either at any size, and nothing in the listing tells a pure rename from them; and a
+  workflow `host.checks` states that the head does not report was a subset of the gate passing for
+  the whole of it. Both fall back to the ask, at the cost of asking about a path-filtered workflow
+  that legitimately did not run.
+- **The record names the policy and is held more narrowly than a person's**, at
+  [`schema.md § 49 → The record the policy writes`](../plugins/mjolnir/config/schema.md#the-record-the-policy-writes)
+  and
+  [`schema.md § 7 → What a hook refuses`](../plugins/mjolnir/config/schema.md#what-a-hook-refuses-and-the-record-it-reads).
+  The guard reads one record either way, which is what keeps #300's closing of every unguarded route
+  intact. A policy record is allowed only where the project states the setting, only naming a bundle
+  digest, and only at its exact head, and the record command refuses the policy's name so a session
+  cannot type one.
+- **The carrier writes nothing it did not read, and decides nothing about the tiers**, at
+  [`schema.md § 49 → What the policy's carrier holds`](../plugins/mjolnir/config/schema.md#what-the-policys-carrier-holds-and-what-it-never-decides).
+  `decide` and `admit` are two subcommands rather than one so that a person can see what the policy
+  would do before a setting is stated, with nothing written. The hook that records a critic's ending
+  never stops a subagent, since a hook failing there would stop work over a record no role has asked
+  for yet.
+
+### What this does not establish
+
+None of the five readings has been taken against a real change, and no `SubagentStop` record has
+been written by a live critic's dispatch: the carrier's suite plants a host and a store. Whether
+the harness hands the dispatching role the same agent id it reports to the hook is the first live
+dispatch's to show. The diff critic's and the test critics' passes are not read; only the QA pass
+over the bundle is held to having been a critic's. A `done:` check a person answers, or a gate
+whose verdict is local, means the policy admits nothing, by design rather than by omission.
+
 ## The evidence a person is shown: one list of criteria, before the merge and after the deploy
 
 The bundle above was kept outside every tree and shown to nobody. The merge ask quoted the
@@ -4441,10 +4506,10 @@ the remedy. Anthropic's *Harness design for long-running apps* runs a planner, a
 evaluator as a loop. *Proof-or-Stop* runs plan, execute, review and gate. And agent teams are
 experimental while dynamic workflows are a research preview, so a project must be able to keep the
 stable path. The rule is
-[`schema.md § 49`](../plugins/mjolnir/config/schema.md#49-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it).
+[`schema.md § 50`](../plugins/mjolnir/config/schema.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it).
 
 - **Off by default, and acted on at every value**, at
-  [`schema.md § 49 → When it runs`](../plugins/mjolnir/config/schema.md#when-it-runs-and-through-what).
+  [`schema.md § 50 → When it runs`](../plugins/mjolnir/config/schema.md#when-it-runs-and-through-what).
   The key was declared in § 46's fence with an `# unread` mark. It loses the mark in the change that
   teaches the starting role to read it, so a stated `subagents` or `workflow` is obeyed rather than
   resolved to `none`, and a project stating nothing runs the loop exactly as before.
@@ -4457,7 +4522,7 @@ stable path. The rule is
   `agent_type: workflow-subagent` and an `agent_id`, and so did its `SubagentStart` and
   `SubagentStop`. The session's own `Workflow` call carried neither key. So a guard that reads the
   agent tells a leg from the session that owns it, at
-  [`schema.md § 49 → What the hooks see`](../plugins/mjolnir/config/schema.md#what-the-hooks-see-from-inside-a-leg).
+  [`schema.md § 50 → What the hooks see`](../plugins/mjolnir/config/schema.md#what-the-hooks-see-from-inside-a-leg).
 - **Measured the same day, a typed agent inside a workflow.** The same probe with
   `agentType: 'mjolnir:researcher'` recorded `agent_type: mjolnir:researcher` on every payload. The
   shipped worker declined the write it was asked for, on its definition's instruction, so the hook
@@ -4469,9 +4534,9 @@ stable path. The rule is
 - **Measured the same day, what a leg holds.** An agent inside a workflow listed its own tools:
   `Bash`, `Edit`, `Read`, `Write`, `Skill`, `ToolSearch` and the session's connectors, with no
   `Agent` tool and no question tool, loaded or deferred. So a leg cannot dispatch the critic, the
-  test writer or a research worker, and cannot ask the person. That is why § 49 has a leg return
+  test writer or a research worker, and cannot ask the person. That is why § 50 has a leg return
   each one as a dispatch or an ask, and has the pipeline dispatch the shipped readers alone, at
-  [`schema.md § 49 → What a leg holds`](../plugins/mjolnir/config/schema.md#what-a-leg-holds-and-what-is-dispatched-for-it).
+  [`schema.md § 50 → What a leg holds`](../plugins/mjolnir/config/schema.md#what-a-leg-holds-and-what-is-dispatched-for-it).
   It is also why the merge ask is the session's and never a leg's.
 - **Measured on 2026-12-01 and 2026-12-02, one item carried from the claim to the merge ask.** A
   private scratch repository, built for this from the shipped examples and stating
@@ -4494,24 +4559,24 @@ stable path. The rule is
     as the reply's last line rather than through the question tool. That the question tool is
     reached from the session owning a pipeline is the one part not measured.
 - **The goal is the `Stop` hook's own reading**, at
-  [`schema.md § 49 → The goal, and the returns`](../plugins/mjolnir/config/schema.md#the-goal-and-the-returns).
+  [`schema.md § 50 → The goal, and the returns`](../plugins/mjolnir/config/schema.md#the-goal-and-the-returns).
   A second derivation would be a second count. The hook's reading already counts a return in the
   ledger, so the pipeline calls it and maps its answer. The reading gained one key, `stop`, so a
   spent budget is told from a goal that could not be read without matching the report's words.
 - **The stages are the item's, each carried by a leg that already exists**, at
-  [`schema.md § 49 → The stages`](../plugins/mjolnir/config/schema.md#the-stages-and-the-leg-that-carries-each).
+  [`schema.md § 50 → The stages`](../plugins/mjolnir/config/schema.md#the-stages-and-the-leg-that-carries-each).
   The item names research, contract, tests, implementation, the gate, the critics and the goal.
   Research, the contract and the tests are already steps of the implementing role, and the critics
   are the reviewing role's, so a stage of their own would be a second statement of each. The
   absent-leg rules are § The loop's, unchanged, so an unmapped role drops its leg here as it does
   there.
 - **The pipeline writes no record of its own**, at
-  [`schema.md § 49 → The records a run leaves`](../plugins/mjolnir/config/schema.md#the-records-a-run-leaves).
+  [`schema.md § 50 → The records a run leaves`](../plugins/mjolnir/config/schema.md#the-records-a-run-leaves).
   The item asks that every record the hooks read be present after a run. A record the pipeline
   wrote would be one no hook reads, so what `records` reads is what the legs leave when no
   pipeline runs. A record the host could not answer for is unread, for § 11's reason.
 - **One statement of what each leg is told**, at
-  [`schema.md § 49 → What the pipeline carrier holds`](../plugins/mjolnir/config/schema.md#what-the-pipeline-carrier-holds-and-what-it-never-decides).
+  [`schema.md § 50 → What the pipeline carrier holds`](../plugins/mjolnir/config/schema.md#what-the-pipeline-carrier-holds-and-what-it-never-decides).
   The leg prompts are in `orchestrate.py`, printed by `leg` and handed to the workflow as its
   arguments. The script carries the order, the reader list and the bounds, and its suite holds
   that it carries no leg's prompt.

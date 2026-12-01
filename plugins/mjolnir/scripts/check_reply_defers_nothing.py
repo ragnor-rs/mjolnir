@@ -756,7 +756,7 @@ class Goal(TypedDict, total=False):
     brief: str
     report: str
     # Set beside `report` where the budget is spent: a stop for the person, which
-    # a pipeline running the item's legs (§ 49) reads apart from a goal unread.
+    # a pipeline running the item's legs (§ 50) reads apart from a goal unread.
     stop: bool
 
 
