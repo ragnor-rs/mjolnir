@@ -30,6 +30,12 @@ should perform twice:
   * **The one arithmetic this facet has**: ⛔ a reading taken before the commit
     the target serves cannot accept the item that commit changed. Refused,
     naming both stamps.
+  * **The screenshot reading's instrument**, where the project states one for
+    the target: the origin checked against what the target itself allows
+    before anything is launched, the gate's credential read from the variable
+    it names, one reading per width `breakpoints` carries, and each reading
+    held on the record to the instrument and the origin it was taken with. A
+    target stating none has **no browser reading**, said in as many words.
   * **The verdict it may not give.** The readings are what is true now; the
     verdict is the status move, which § 4.2 gives to `orderer`. ⛔ This module
     asks for no status at all, and the suite below asserts that the role is
@@ -45,6 +51,9 @@ Usage:
     verify.py plan --target NAME           what a pass against that target reads
     verify.py commit --target NAME         the commit that target serves, read
                                            by running the project's own command
+    verify.py shoot --target NAME --item N one screenshot reading per width,
+                                           through the instrument the project
+                                           states for that target
     verify.py record --target NAME         the record, held to its own shape and
       --item N --readings FILE             to the commit the target serves; the
       [--item-root DIR]                    item's ledger is read in DIR, or else in
@@ -126,6 +135,23 @@ BUCKETS: dict[str, tuple[str, ...]] = {
 # unaccepted item and the two together would deadlock.
 HOLDS_THE_ITEM = ("no_referent",)
 
+# What a target stating no instrument reads as, in the record and at the command
+# line. ⛔ Never a reading that passed: § 41 states it as no browser reading.
+NO_BROWSER = (
+    "no instrument is stated for this target (`verify.browser`), so no screenshot "
+    "reading was taken here -- which is no browser reading, never one that passed (§ 41)."
+)
+
+# The keys a screenshot reading carries on the record (§ 41), each one owed.
+SHOT = ("width", "origin", "instrument", "file", "at", "exit_status")
+
+# What the instrument's command is handed, through its environment and never its
+# arguments (§ 41).
+ENV_ORIGIN = "MJOLNIR_ORIGIN"
+ENV_WIDTH = "MJOLNIR_WIDTH"
+ENV_OUT = "MJOLNIR_OUT"
+ENV_GATE = "MJOLNIR_GATE_CREDENTIAL"
+
 
 class CannotAnswer(Exception):
     """The answer cannot be given, and the message says what is missing."""
@@ -159,6 +185,7 @@ class _Plan(TypedDict):
     identity_command: str
     baseline: config.Block
     breakpoints: list[config.Value]
+    browser: Optional[config.Block]
     rejection_trigger: str
     rules_rejection: bool
 
@@ -196,6 +223,7 @@ class _Record(TypedDict):
     baseline: config.Block
     breakpoints: list[config.Value]
     criteria: list[config.Block]
+    browser: config.Block
     ledger: Optional[str]
     unread: list[config.Block]
     parity: config.Block
@@ -235,6 +263,7 @@ class _Report(_ReportStated, total=False):
     not_judged: list[config.Value]
     baseline: config.Block
     breakpoints: list[config.Value]
+    instruments: list[str]
     rejection_trigger: str
 
 
@@ -301,6 +330,12 @@ def _root_of(resolved: _Resolved, entry: config.Block) -> str:
     return (resolved.root(named) if named else resolved).code_root
 
 
+def _instrument(facet: config.Block, name: str) -> Optional[config.Block]:
+    """The instrument § 41's `browser` states for one target, or `None`."""
+    entry = config.as_block(facet.get("browser")).get(name)
+    return dict(config.as_block(entry)) if isinstance(entry, dict) else None
+
+
 def plan(resolved: _Resolved, name: str) -> _Plan:
     """What a pass against one target reads, with nothing run.
 
@@ -325,6 +360,9 @@ def plan(resolved: _Resolved, name: str) -> _Plan:
         "identity_command": command,
         "baseline": dict(config.as_block(facet["baseline"])),
         "breakpoints": list(config.as_list(facet["breakpoints"])),
+        # ⚠️ `None` where the target states no instrument, which every reader of
+        # this plan reports as no browser reading (§ 41).
+        "browser": _instrument(facet, name),
         # ⛔ Named rather than composed by whoever reads this: the step back a
         # failing criterion owes is § 32's trigger, asked for through the port.
         "rejection_trigger": REJECTED,
@@ -439,6 +477,213 @@ def _stamp(value: object, where: str) -> datetime.datetime:
             "against the commit the target serves is what a verdict rests on."
         )
     return parsed
+
+
+# --- the screenshot readings -------------------------------------------------
+
+
+def _allowed_origins(command: str, root: str, name: str) -> list[str]:
+    """The origins a target allows, read by running the project's own command.
+
+    ⛔ **Read off the target and never assumed**: a command that failed or printed
+    nothing leaves the allowed set unestablished, and that stops the pass rather
+    than letting a reading be taken on an origin nobody checked.
+    """
+    try:
+        ran = _ran(command, root)
+    except (OSError, subprocess.SubprocessError) as broken:
+        raise CannotAnswer(
+            f"the command printing the origins the `{name}` target allows could not be "
+            f"run in {root!r}: {broken}."
+        ) from None
+    lines = [line.strip().rstrip("/") for line in ran.stdout.splitlines() if line.strip()]
+    if ran.returncode != 0 or not lines:
+        raise CannotAnswer(
+            f"the command printing the origins the `{name}` target allows exited "
+            f"{ran.returncode} and printed {len(lines)} origin(s), so the allowed set is "
+            "**unestablished** (§ 11) and no screenshot reading is taken against it (§ 41)."
+        )
+    return lines
+
+
+def _harness(answer: _Plan) -> str:
+    """Where the readings are kept: under the baseline's durable path (§ 41)."""
+    harness = config.as_text(config.as_block(answer["baseline"]).get("harness"))
+    return harness if os.path.isabs(harness) else os.path.join(answer["root"], harness)
+
+
+def _now() -> str:
+    """This moment, with its offset, which every reading's date owes (§ 41)."""
+    return datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def shoot(resolved: _Resolved, name: str, item: str,
+          environ: Optional[dict[str, str]] = None) -> config.Block:
+    """One screenshot reading per width, through the instrument the target states.
+
+    ⛔ **In this order, and each a stop before anything is launched**: a target
+    stating no instrument has no browser reading; a target serving no commit is a
+    reading about nothing; an origin the target does not allow is refused; a gate
+    whose variable the shell does not hold is a precondition unmet. Only then is
+    the command run, once per width, handed what it is to take through its
+    environment.
+
+    ⚠️ **A width whose command failed or wrote no file is unestablished**, carried
+    as that and never as a reading: the record refuses it, so it is taken again.
+    """
+    environ = dict(os.environ if environ is None else environ)
+    answer = plan(resolved, name)
+    instrument = answer["browser"]
+    if instrument is None:
+        raise CannotAnswer(NO_BROWSER)
+    served = served_commit(resolved, name)
+    unestablished = served.get("unestablished")
+    if unestablished:
+        raise CannotAnswer(unestablished)
+    origin = config.as_text(instrument.get("origin")).strip().rstrip("/")
+    allowed = _allowed_origins(config.as_text(instrument.get("allowed")), answer["root"], name)
+    if origin not in allowed:
+        raise CannotAnswer(
+            f"the origin {origin!r} is not one the `{name}` target allows "
+            f"({', '.join(repr(one) for one in allowed)}), so it is refused before any "
+            "reading is taken: a target answers a disallowed origin with a page that looks "
+            "broken, and a reading there is about the origin rather than the change (§ 41)."
+        )
+    gate = config.as_block(instrument.get("gate"))
+    variable = config.as_text(gate.get("credential")) if gate else ""
+    if variable and not environ.get(variable):
+        raise CannotAnswer(
+            f"the `{name}` target's gate reads its credential from `{variable}`, which this "
+            "shell does not hold, so no reading is taken. That is a precondition unmet and "
+            "never a defect in the subject (§ 41); the credential reaches the run through "
+            "the environment (§ 14)."
+        )
+    widths = [width for width in config.as_list(answer["breakpoints"]) if isinstance(width, int)]
+    if not widths:
+        raise CannotAnswer(
+            "`verify.breakpoints` names no width, so there is no width a screenshot "
+            "reading may be taken at (§ 41)."
+        )
+    launch = config.as_text(instrument.get("launch"))
+    kept = os.path.join(_harness(answer), "readings", name, str(item),
+                        (served["commit"] or "")[:12])
+    os.makedirs(kept, exist_ok=True)
+    readings: list[config.Value] = []
+    for width in widths:
+        out = os.path.join(kept, f"{width}.png")
+        handed = {**environ, ENV_ORIGIN: origin, ENV_WIDTH: str(width), ENV_OUT: out}
+        if variable:
+            handed[ENV_GATE] = variable
+        try:
+            ran = subprocess.run(launch, shell=True, cwd=answer["root"], env=handed,
+                                 capture_output=True, text=True, timeout=600)
+            status = ran.returncode
+            printed = ran.stdout + (f"\n--- stderr ---\n{ran.stderr}" if ran.stderr else "")
+        except (OSError, subprocess.SubprocessError) as broken:
+            status, printed = -1, str(broken)
+        console = os.path.join(kept, f"{width}.console.txt")
+        with open(console, "w", encoding="utf-8") as handle:
+            handle.write(printed)
+        reading: config.Block = {
+            "width": width, "origin": origin, "instrument": launch, "file": out,
+            "console": console, "at": _now(), "exit_status": status,
+        }
+        if status != 0 or not os.path.isfile(out) or not os.path.getsize(out):
+            reading["unestablished"] = (
+                f"the instrument exited {status} and wrote "
+                f"{'no file' if not os.path.isfile(out) else 'an empty file'} at {out!r}, "
+                "so this width carries no reading (§ 11)."
+            )
+        readings.append(reading)
+    return {
+        "target": name, "item": str(item), "commit": served["commit"],
+        "instrument": launch, "origin": origin, "allowed": list[config.Value](allowed),
+        "readings": readings,
+    }
+
+
+def _browser_on_record(answer: _Plan, stated: config.Value, commit_stamp: datetime.datetime,
+                       commit: str, name: str) -> tuple[config.Block, list[str]]:
+    """The screenshot readings, held to the instrument the target states (§ 41).
+
+    ⛔ A reading taken with another command, on another origin or at a width the
+    project does not name is refused; a width it names with no reading holds the
+    item. ⚠️ A target stating no instrument carries no browser reading and says so.
+    """
+    instrument = answer["browser"]
+    given = [] if stated is None else stated
+    if not isinstance(given, list):
+        raise CannotAnswer("`browser` in the readings is not a list of screenshot readings.")
+    if instrument is None:
+        if given:
+            raise CannotAnswer(
+                "the readings carry screenshot readings and this target states no "
+                "instrument, so nothing this project states took them (§ 41). " + NO_BROWSER
+            )
+        return {"instrument": None, "origin": None, "readings": [], "said": NO_BROWSER}, []
+    launch = config.as_text(instrument.get("launch"))
+    origin = config.as_text(instrument.get("origin")).strip().rstrip("/")
+    widths = [width for width in config.as_list(answer["breakpoints"]) if isinstance(width, int)]
+    rows: list[config.Value] = []
+    seen: list[int] = []
+    for index, entry in enumerate(given):
+        where = f"browser[{index}]"
+        if not isinstance(entry, dict):
+            raise CannotAnswer(f"{where} is not a mapping.")
+        if entry.get("unestablished"):
+            raise CannotAnswer(
+                f"{where} is unestablished ({config.as_text(entry['unestablished'])}), and an "
+                "unestablished width is taken again rather than recorded (§ 11, § 41)."
+            )
+        for key in SHOT:
+            value = entry.get(key)
+            if key in ("width", "exit_status"):
+                if isinstance(value, bool) or not isinstance(value, int):
+                    raise CannotAnswer(f"{where} states no {key!r}, which a screenshot reading "
+                                       "carries beside it (§ 41).")
+            elif not isinstance(value, str) or not value.strip():
+                raise CannotAnswer(f"{where} states no {key!r}, which a screenshot reading "
+                                   "carries beside it (§ 41).")
+        width = entry["width"]
+        assert isinstance(width, int)
+        if width not in widths:
+            raise CannotAnswer(f"{where} was taken at {width}, a width `breakpoints` does not "
+                               f"name ({', '.join(str(one) for one in widths)}) (§ 41).")
+        if width in seen:
+            raise CannotAnswer(f"{where} names the width {width} a second time (§ 41).")
+        seen.append(width)
+        if config.as_text(entry["instrument"]) != launch:
+            raise CannotAnswer(f"{where} was taken with {entry['instrument']!r}, and the "
+                               f"instrument this target states is {launch!r} (§ 41).")
+        if config.as_text(entry["origin"]).strip().rstrip("/") != origin:
+            raise CannotAnswer(f"{where} was taken on {entry['origin']!r}, and the origin "
+                               f"this target states is {origin!r} (§ 41).")
+        # ⛔ Taken through the instrument, and not only named after it: the command
+        # exited 0 and wrote a file that is there, under the readings kept beneath
+        # the baseline's path, which is where `shoot` and nothing else writes them.
+        if entry["exit_status"] != 0:
+            raise CannotAnswer(f"{where} records the instrument exiting {entry['exit_status']}, "
+                               "so it carries no reading and is taken again (§ 11, § 41).")
+        shot = os.path.realpath(config.as_text(entry["file"]))
+        readings_root = os.path.realpath(os.path.join(_harness(answer), "readings"))
+        if os.path.commonpath([shot, readings_root]) != readings_root:
+            raise CannotAnswer(f"{where} names {entry['file']!r}, which is not under "
+                               f"{readings_root!r}, where the instrument's readings are kept "
+                               "(§ 41).")
+        if not os.path.isfile(shot) or not os.path.getsize(shot):
+            raise CannotAnswer(f"{where} names {entry['file']!r}, which holds no screenshot, so "
+                               "nothing was read at that width (§ 41).")
+        at = config.as_text(entry["at"])
+        if _stamp(at, f"{where}'s date") < commit_stamp:
+            raise CannotAnswer(
+                f"{where} was read at {at} and the `{name}` target serves {commit}. A "
+                "reading taken before the commit it is about cannot accept the item that "
+                "commit changed (§ 41)."
+            )
+        rows.append({key: entry[key] for key in (*SHOT, "console") if key in entry})
+    missing: list[config.Value] = [width for width in widths if width not in seen]
+    holding = [f"the width {width} carries no screenshot reading" for width in missing]
+    return {"instrument": launch, "origin": origin, "readings": rows, "missing": missing}, holding
 
 
 # --- the record -------------------------------------------------------------
@@ -583,6 +828,10 @@ def record(resolved: _Resolved, name: str, item: str, readings: config.Block,
             holding.append(criterion)
         held.append(row)
 
+    browser, unshot = _browser_on_record(answer, readings.get("browser"), commit_stamp,
+                                         served["commit"] or "", name)
+    holding.extend(unshot)
+
     # ⛔ A ledger criterion with no reading here is reported and holds the item:
     # a record silent about one of the item's criteria reads as one that covered it.
     unread: list[config.Block] = [
@@ -642,6 +891,7 @@ def record(resolved: _Resolved, name: str, item: str, readings: config.Block,
         "baseline": dict(answer["baseline"]),
         "breakpoints": list(answer["breakpoints"]),
         "criteria": held,
+        "browser": browser,
         "ledger": kept["ledger"],
         "unread": unread,
         "parity": {"baseline": parity["baseline"], "subject": parity["subject"]},
@@ -704,6 +954,9 @@ def report(resolved: _Resolved) -> _Report:
         "not_judged": [name for name in targets if name not in judged],
         "baseline": dict(config.as_block(facet["baseline"])),
         "breakpoints": list(config.as_list(facet["breakpoints"])),
+        # ⚠️ The targets a screenshot reading may be taken on; every other judged
+        # target has no browser reading (§ 41).
+        "instruments": sorted(config.as_block(facet.get("browser"))),
         "rejection_trigger": REJECTED,
     }
 
@@ -1207,6 +1460,158 @@ def self_test() -> int:
             check("a kept ledger nobody could read is refused, not read as none kept",
                   said is not None and "could not be read" in said, f"said {said!r}")
 
+        print("\nThe screenshot readings, through the instrument a target states:")
+        # ⛔ A real command run in a real directory, rather than a stub at the
+        # subprocess seam: what is asserted is what the command was handed and
+        # what it wrote, which a stub would answer with whatever the suite chose.
+        harness = tempfile.mkdtemp(prefix="verify-suite-harness-")
+        launched = os.path.join(harness, "launched")
+        allowed_both = "printf 'https://a-frontend.invalid\\nhttps://b-frontend.invalid/\\n'"
+        writes = (f"echo launched >> {launched}; "
+                  'printf "%s" "$MJOLNIR_WIDTH" > "$MJOLNIR_OUT"; '
+                  'echo "gate=$MJOLNIR_GATE_CREDENTIAL origin=$MJOLNIR_ORIGIN"')
+
+        def an_instrument(**overrides: config.Value) -> config.Block:
+            entry: config.Block = {"launch": writes, "origin": "https://a-frontend.invalid",
+                                   "allowed": allowed_both}
+            entry.update(overrides)
+            return entry
+
+        def shooting(**overrides: config.Value) -> _Stated:
+            return a_project(baseline={"ref": "a-ref", "harness": harness},
+                             breakpoints=[640, 1024],
+                             browser={"a-target": an_instrument(**overrides)})
+
+        def times_launched() -> int:
+            if not os.path.exists(launched):
+                return 0
+            with open(launched, encoding="utf-8") as handle:
+                return len(handle.read().splitlines())
+
+        check("the plan carries the instrument the target states",
+              config.as_block(plan(shooting(), "a-target")["browser"]).get("launch") == writes,
+              f"answered {plan(shooting(), 'a-target')['browser']!r}")
+        check("and none where the target states none",
+              plan(a_project(), "a-target")["browser"] is None,
+              f"answered {plan(a_project(), 'a-target')['browser']!r}")
+        said = refused(lambda: shoot(a_project(), "a-target", "1", environ={}))
+        check("a target stating no instrument is reported as having no browser reading",
+              said is not None and "no browser reading" in said and "never one that passed" in said,
+              f"said {said!r}")
+
+        said = refused(lambda: shoot(shooting(origin="https://c-frontend.invalid"),
+                                     "a-target", "1", environ={}))
+        check("an origin the target does not allow is refused",
+              said is not None and "not one the `a-target` target allows" in said,
+              f"said {said!r}")
+        check("and refused before any reading is taken",
+              times_launched() == 0, f"launched {times_launched()} time(s)")
+        said = refused(lambda: shoot(shooting(allowed="true"), "a-target", "1", environ={}))
+        check("an allowed set the target's command printed nothing for is unestablished",
+              said is not None and "unestablished" in said and times_launched() == 0,
+              f"said {said!r}, launched {times_launched()}")
+
+        gated = shooting(gate={"credential": "A_GATE_CREDENTIAL"})
+        said = refused(lambda: shoot(gated, "a-target", "1", environ={}))
+        check("a gate whose variable the shell does not hold stops the pass as a precondition",
+              said is not None and "A_GATE_CREDENTIAL" in said and "precondition" in said
+              and times_launched() == 0,
+              f"said {said!r}, launched {times_launched()}")
+
+        secret_value = "a-gate-" + "value-only-the-shell-holds"
+        shot = produced("a gated target is shot with its variable held", lambda: shoot(
+            gated, "a-target", "7", environ={**os.environ, "A_GATE_CREDENTIAL": secret_value}))
+        if shot is not None:
+            taken = config.as_blocks(shot["readings"])
+            check("one reading per width the project names, and the command ran once each",
+                  [one.get("width") for one in taken] == [640, 1024] and times_launched() == 2,
+                  f"took {[one.get('width') for one in taken]!r}, launched {times_launched()}")
+            check("each reading carries the instrument and the origin beside it",
+                  all(one.get("instrument") == writes
+                      and one.get("origin") == "https://a-frontend.invalid" for one in taken),
+                  f"took {taken!r}")
+            check("the command was handed its width through the environment",
+                  all(open(config.as_text(one["file"]), encoding="utf-8").read()
+                      == str(one["width"]) for one in taken),
+                  f"took {taken!r}")
+            consoles = "".join(open(config.as_text(one["console"]), encoding="utf-8").read()
+                               for one in taken)
+            check("and handed the gate's variable by name, never its value",
+                  "gate=A_GATE_CREDENTIAL" in consoles and secret_value not in consoles
+                  and secret_value not in json.dumps(shot),
+                  f"printed {consoles!r}")
+            check("the readings are kept under the baseline's durable path",
+                  all(config.as_text(one["file"]).startswith(os.path.join(harness, "readings"))
+                      for one in taken),
+                  f"took {taken!r}")
+
+            on_record = produced("a record over the readings taken is made", lambda: record(
+                gated, "a-target", "7", some_readings(browser=list[config.Value](taken))))
+            check("the record carries the screenshot readings with their instrument and origin",
+                  on_record is not None and on_record["holds"]
+                  and on_record["browser"]["instrument"] == writes
+                  and on_record["browser"]["origin"] == "https://a-frontend.invalid"
+                  and len(config.as_list(on_record["browser"]["readings"])) == 2,
+                  f"answered {on_record!r}")
+            one_short = produced("a record missing a width is made", lambda: record(
+                gated, "a-target", "7", some_readings(browser=list[config.Value](taken[:1]))))
+            check("a width the project names with no reading holds the item",
+                  one_short is not None and not one_short["holds"]
+                  and any("1024" in line for line in one_short["holding"]),
+                  f"answered {one_short!r}")
+            for label, planted, words in (
+                ("a reading taken on another origin is refused",
+                 {**taken[0], "origin": "https://b-frontend.invalid"}, "origin this target"),
+                ("a reading taken with another command is refused",
+                 {**taken[0], "instrument": "another-command"}, "instrument this target"),
+                ("a reading at a width the project does not name is refused",
+                 {**taken[0], "width": 800}, "does not name"),
+                ("a reading stating no instrument is refused",
+                 {key: value for key, value in taken[0].items() if key != "instrument"},
+                 "'instrument'"),
+                ("a reading taken before the commit the target serves is refused",
+                 {**taken[0], "at": before}, "cannot accept the item"),
+                ("a reading naming a file that was never written is refused",
+                 {**taken[0], "file": os.path.join(harness, "readings", "never-written.png")},
+                 "holds no screenshot"),
+                ("a reading naming a file outside the kept readings is refused",
+                 {**taken[0], "file": launched}, "is not under"),
+                ("a reading whose instrument exited nonzero is refused, its mark removed or not",
+                 {**taken[0], "exit_status": 4}, "exiting 4"),
+            ):
+                said = refused(lambda: record(gated, "a-target", "7",
+                                              some_readings(browser=[planted, taken[1]])))
+                check(label, said is not None and words in said, f"said {said!r}")
+
+        failing = produced("a width whose command fails is shot", lambda: shoot(
+            shooting(launch="echo the-reason >&2; exit 4"), "a-target", "8", environ={}))
+        check("a width whose command failed is unestablished, never a reading",
+              failing is not None
+              and all(one.get("unestablished") for one in config.as_blocks(failing["readings"])),
+              f"answered {failing!r}")
+        check("and what the command said on its error stream is kept with the reading",
+              failing is not None and all(
+                  "the-reason" in open(config.as_text(one["console"]), encoding="utf-8").read()
+                  for one in config.as_blocks(failing["readings"])),
+              f"answered {failing!r}")
+        if failing is not None:
+            said = refused(lambda: record(shooting(launch="echo the-reason >&2; exit 4"),
+                                          "a-target", "8",
+                                          some_readings(browser=failing["readings"])))
+            check("and the record refuses it, so it is taken again",
+                  said is not None and "unestablished" in said, f"said {said!r}")
+
+        unshot = record(a_project(), "a-target", "1", some_readings())
+        check("a record on a target stating no instrument says it has no browser reading",
+              unshot["browser"]["instrument"] is None
+              and "no browser reading" in config.as_text(unshot["browser"]["said"]),
+              f"answered {unshot['browser']!r}")
+        said = refused(lambda: record(a_project(), "a-target", "1", some_readings(
+            browser=[{"width": 640, "origin": "https://a.invalid", "instrument": "x",
+                      "file": "f", "at": after}])))
+        check("and screenshot readings on such a target are refused, nothing stated took them",
+              said is not None and "states no instrument" in said, f"said {said!r}")
+
         print("\nThe verdict this module may not give:")
         # ⛔ Asserted against the port rather than described: § 4.2 gives the
         # `accepted` role to `orderer`, so what has to hold is that an ask made as
@@ -1389,7 +1794,7 @@ class _Arguments:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    whats: list[str] = ["plan", "commit", "record"]
+    whats: list[str] = ["plan", "commit", "shoot", "record"]
     parser.add_argument("what", nargs="?", choices=whats)
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--target", help="the `deploy` entry's own name")
@@ -1433,12 +1838,21 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
         return 2
 
-    answer: _Plan | _Served | _Record
+    answer: _Plan | _Served | _Record | config.Block
     unestablished = ""
     holds = True
     try:
         if args.what == "plan":
             answer = plan(resolved, args.target)
+        elif args.what == "shoot":
+            if not args.item:
+                print("`shoot` wants `--item`.", file=sys.stderr)
+                return 2
+            shot = shoot(resolved, args.target, args.item)
+            answer = shot
+            unestablished = "; ".join(
+                config.as_text(one.get("unestablished"))
+                for one in config.as_blocks(shot.get("readings")) if one.get("unestablished"))
         elif args.what == "commit":
             served = served_commit(resolved, args.target)
             answer = served
@@ -1463,7 +1877,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     print(json.dumps(answer, indent=2, ensure_ascii=False, default=str))
-    if args.what == "commit" and unestablished:
+    if args.what in ("commit", "shoot") and unestablished:
         return 1
     if args.what == "record" and not holds:
         return 1

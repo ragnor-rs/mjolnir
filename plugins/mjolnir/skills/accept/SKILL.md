@@ -187,6 +187,29 @@ step 6.
   the comparison pins both sides to one image and the record says the subject's image is not
   reproducible from the ref it runs.
 
+**Every screenshot on the target is taken through the instrument the project states for it**, never
+through a browser set up for this pass:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify.py" shoot --target "<the target's name>" --item <the item>
+```
+
+[`§ 41 → `browser``](../../config/schema.md#browser-and-how-a-screenshot-reaches-a-gated-target)
+states the instrument and what the command is handed. The carrier takes one reading at each width
+`breakpoints` names, and keeps each file under the baseline's durable path.
+
+- ⛔ **A target stating no instrument has no browser reading.** The reply says so in those words,
+  never as a screenshot that passed.
+- ⛔ **An origin the target does not allow is refused before anything is launched**, and so is an
+  allowed set the target's own command could not print. Either refusal is reported as it came back.
+- **A gate whose variable the shell does not hold is a precondition**, reported as one and never as
+  a defect in the subject. The credential is the shell's, and only its name is handed to the
+  command.
+- **A width whose command failed is unestablished**: it is taken again, not recorded.
+
+The `readings` list it prints goes into the readings file under `browser`, each entry as printed.
+Step 6 holds each one to the instrument and the origin it was taken with.
+
 ## 6. The record, held to its shape rather than written by eye
 
 ⛔ **The record is the carrier's and is never rendered by hand**:
@@ -198,6 +221,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify.py" record --target "<the target's
 
 - **A criterion missing its reading, its environment, its instrument or its date is refused**, and
   the refusal is reported, not worked around.
+- **A screenshot reading taken with another command, on another origin or at a width `breakpoints`
+  does not name is refused, and a named width with no reading holds the item.** The record carries
+  the instrument and the origin beside every screenshot, and `browser.instrument: null` with its
+  sentence where the target states none.
 - **A reading taken before the commit the target serves is refused**, naming both stamps. The
   remedy is to take it again against the commit the target is serving now, never to restate the
   stamp.
@@ -300,6 +327,8 @@ content enumerates.
 - **the comparison** — the content-parity pair, the stages that ran, every page reported **partially
   covered** rather than compared, and **a provisioning run's checksum pair with the count it left
   behind**;
+- **the screenshot readings** — each width with the instrument and the origin it was taken with, or
+  **no browser reading** where the target states no instrument;
 - **what was handed over and how** — the widths named, that they are the project's own, and that the
   picture was opened rather than described;
 - **the residue, in one line each, and that none of it was filed**;
