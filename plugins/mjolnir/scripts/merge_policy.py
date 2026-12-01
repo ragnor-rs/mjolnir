@@ -39,6 +39,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime
+import io
 import json
 import os
 import re
@@ -473,6 +474,16 @@ def critic_ran(payload: reader.Block) -> str | None:
         return None
 
 
+def hook(stream: Readable) -> str | None:
+    """The `SubagentStop` arm: one payload read, a critic's ending recorded, nothing raised."""
+    try:
+        text = stream.read()
+        loaded: object = json.loads(text or "{}")
+        return critic_ran(reader.as_block(reader.as_value(loaded)))
+    except Exception:  # noqa: BLE001 -- a payload that cannot be read records nothing
+        return None
+
+
 # --- the command line --------------------------------------------------------
 
 
@@ -529,9 +540,7 @@ def main(argv: list[str], host: HostRun = run_host) -> int:
         _print(FORM)
         return 0
     if chosen == "critic-ran":
-        with contextlib.suppress(Exception):
-            loaded: object = json.loads(sys.stdin.read() or "{}")
-            critic_ran(reader.as_block(reader.as_value(loaded)))
+        hook(sys.stdin)
         return 0
     if chosen is None:
         parser.print_usage(sys.stderr)
@@ -590,16 +599,17 @@ DIGEST = "c" * 64
 
 def _a_host(files: list[reader.Block] | None = None, state: reader.Block | None = None,
             threads: reader.Block | None = None, fails: str = "") -> HostRun:
-    shown_files = files if files is not None else [
+    one_file: list[reader.Block] = [
         {"filename": "docs/a.md", "additions": 3, "deletions": 1, "status": "modified"}]
+    shown_files = files if files is not None else one_file
     change: reader.Block = {"state": "OPEN", "isDraft": False, "headRefOid": HEAD,
                             "changedFiles": len(shown_files),
                             "statusCheckRollup": [{"__typename": "CheckRun", "name": "Suite",
                                                    "status": "COMPLETED",
                                                    "conclusion": "SUCCESS"}]}
     change.update(state or {})
-    shown_threads = threads if threads is not None else {"totalCount": 1,
-                                                         "nodes": [{"isResolved": True}]}
+    one_resolved: reader.Block = {"totalCount": 1, "nodes": [{"isResolved": True}]}
+    shown_threads: reader.Block = threads if threads is not None else one_resolved
 
     def host(args: list[str]) -> tuple[int, str]:
         if fails and fails in args:
@@ -609,8 +619,9 @@ def _a_host(files: list[reader.Block] | None = None, state: reader.Block | None 
         if args[:2] == ["api", "--paginate"]:
             return 0, "\n".join(json.dumps(entry) for entry in shown_files)
         if args[:2] == ["api", "graphql"]:
-            return 0, json.dumps({"data": {"repository": {"pullRequest": {
-                "reviewThreads": shown_threads}}}})
+            answer: reader.Block = {"data": {"repository": {"pullRequest": {
+                "reviewThreads": shown_threads}}}}
+            return 0, json.dumps(answer)
         return 1, ""
     return host
 
@@ -652,7 +663,8 @@ def _store_with(where: str, agent: str, agent_type: str = CRITIC_TYPE, head: str
     path = critic_file(where, "repo-key", agent)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as out:
-        json.dump({"agent_id": agent, "agent_type": agent_type, "head": head}, out)
+        record: reader.Block = {"agent_id": agent, "agent_type": agent_type, "head": head}
+        json.dump(record, out)
     return where
 
 
@@ -693,7 +705,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                            f"{DIGEST}; critic agent-1", record_answer(whole))
 
         # Acceptance 1: outside the tiers.
-        code_file = [{"filename": "src/a.py", "additions": 1, "deletions": 0}]
+        code_file: list[reader.Block] = [{"filename": "src/a.py", "additions": 1,
+                                          "deletions": 0}]
         outside = decided(host=_a_host(files=code_file))
         check_that("a path outside every tier's globs falls back to the ask",
                    outside.get("admits") is False and "outside" in why(outside, "tier"),
@@ -855,8 +868,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                        ) -> Callable[[list[str], int], tuple[int, str]]:
             def run(args: list[str], _timeout: int) -> tuple[int, str]:
                 if args[-1].endswith("/comments"):
-                    return 0, json.dumps([{"body": body} for body in comments])
-                return 0, json.dumps({"head": {"sha": head}, "base": {"ref": "main"}})
+                    bodies: list[reader.Value] = [{"body": body} for body in comments]
+                    return 0, json.dumps(bodies)
+                pull: reader.Block = {"head": {"sha": head}, "base": {"ref": "main"}}
+                return 0, json.dumps(pull)
             return run
 
         class _Guarded(_Settings):
@@ -897,6 +912,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # The hook.
         check_that("a subagent of another type records nothing",
                    critic_ran({"agent_type": "general-purpose", "agent_id": "x"}) is None)
+        check_that("a payload that is not JSON records nothing and raises nothing",
+                   hook(io.StringIO("not a payload")) is None)
         check_that("an agent id that is no id records nothing",
                    critic_ran({"agent_type": CRITIC_TYPE, "agent_id": "../x"}) is None)
         check_that("a critic ending outside any tree records nothing and raises nothing",
