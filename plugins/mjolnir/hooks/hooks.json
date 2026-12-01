@@ -42,6 +42,18 @@
         ]
       },
       {
+        "matcher": "EnterWorktree",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/entering.py", "guard"],
+            "timeout": 10,
+            "statusMessage": "Reading whether an agent this session dispatched is still running"
+          }
+        ]
+      },
+      {
         "matcher": "Bash|Read",
         "hooks": [
           {
