@@ -4428,7 +4428,8 @@ agents press merge*). The rule is
   answer and the agent's transcript carries the answer is unmeasured, and no live run here has shown
   either.
 - **Unmeasured is not zero, and unreported is not green**, at the same section. The host lists a
-  binary file as no line changed, so a line bound would have admitted one of any size; and a
+  binary file, and a rename whose content changed, as no line changed, so a line bound would have
+  admitted either at any size, and nothing in the listing tells a pure rename from them; and a
   workflow `host.checks` states that the head does not report was a subset of the gate passing for
   the whole of it. Both fall back to the ask, at the cost of asking about a path-filtered workflow
   that legitimately did not run.

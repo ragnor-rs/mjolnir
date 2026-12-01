@@ -76,7 +76,6 @@ THREAD_PAGE = 100
 FINISHED = "COMPLETED"
 NOT_FAILING = ("SUCCESS", "NEUTRAL", "SKIPPED")
 PULL_REQUEST_EVENT = "pull_request"
-PURE_RENAME = "renamed"
 QA_USE = "qa"
 CHANGE = re.compile(r"^(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(?P<number>\d+)$")
 
@@ -153,16 +152,17 @@ def tier_reading(tiers: list[reader.Block], files: list[reader.Block]) -> Readin
         previous = reader.as_text(entry.get("previous_filename"))
         if previous:
             paths.append(previous)
-    # ⛔ A file the host lists with no line added and none deleted, and that is no
-    # pure rename, is a binary or a mode change: its size is nothing a line bound
-    # reads, so it is unmeasured rather than zero.
+    # ⛔ A file the host lists with no line added and none deleted is unmeasured
+    # rather than zero: a binary or a mode change has a size no line bound reads.
+    # A rename is no exception, since the host's `renamed` covers a rename whose
+    # content changed too, and nothing in its listing tells the two apart.
     unmeasured = [reader.as_text(entry.get("filename")) for entry in files
-                  if not _whole(entry.get("additions")) and not _whole(entry.get("deletions"))
-                  and reader.as_text(entry.get("status")) != PURE_RENAME]
+                  if not _whole(entry.get("additions")) and not _whole(entry.get("deletions"))]
     if unmeasured:
         return {"admits": False,
                 "why": f"{len(unmeasured)} file(s) the host lists with no line changed, first "
-                       f"{unmeasured[0]}: a binary or a mode change has a size no bound reads"}
+                       f"{unmeasured[0]}: a binary, a mode change or a rename has a size no "
+                       "bound reads"}
     added = sum(_whole(entry.get("additions")) or 0 for entry in files)
     deleted = sum(_whole(entry.get("deletions")) or 0 for entry in files)
     misses: list[reader.Value] = []
@@ -340,11 +340,20 @@ def critic_file(store: str, repository: str, agent: str) -> str:
     return os.path.join(store, SUBDIR, repository, f"{agent}.json")
 
 
-def closed_by(change: reader.Block) -> list[str]:
-    """The items the host says the change closes, by number."""
-    return [str(entry.get("number")) for entry in
-            reader.as_blocks(change.get("closingIssuesReferences"))
-            if isinstance(entry.get("number"), int)]
+def closed_by(change: reader.Block, slug: str) -> list[str]:
+    """The items in the change's own repository the host says it closes, by number.
+
+    ⛔ A reference naming another repository, or naming none, closes nothing here:
+    a number is an item only in the repository it belongs to.
+    """
+    closes: list[str] = []
+    for entry in reader.as_blocks(change.get("closingIssuesReferences")):
+        repository = reader.as_block(entry.get("repository"))
+        owner = reader.as_text(reader.as_block(repository.get("owner")).get("login"))
+        named = f"{owner}/{reader.as_text(repository.get('name'))}"
+        if isinstance(entry.get("number"), int) and named.lower() == slug.lower():
+            closes.append(str(entry.get("number")))
+    return closes
 
 
 def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
@@ -447,7 +456,8 @@ def decide(resolved: Reads, change: str, item_answer: reader.Block, bundle: read
                                 "why": f"the host listed {len(files)} of {listed!r} files"}
         else:
             readings["tier"] = tier_reading(reader.as_blocks(resolved.get(TIERS_KEY)), files)
-        readings["bundle"] = bundle_reading(item_answer, bundle, head, tree_head, closed_by(state))
+        readings["bundle"] = bundle_reading(item_answer, bundle, head, tree_head,
+                                            closed_by(state, slug))
         readings["critic"] = critic_reading(bundle, store, repository)
         readings["done"] = done_reading(resolved, state)
         readings["threads"] = threads_reading(slug, number, host)
@@ -481,36 +491,60 @@ def write(decision: reader.Block, run: Callable[[list[str], int], tuple[int, str
 # --- the hook that records a critic's ending ---------------------------------
 
 
-def _last_answer(payload: reader.Block) -> str:
-    """The text the subagent ended on: the payload's own, else its transcript's last answer.
+def _strings(value: reader.Value) -> list[str]:
+    """Every string inside a value, depth first: where a tool call's input carries an answer."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list):
+        return [text for item in value for text in _strings(item)]
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in _strings(item)]
+    return []
 
-    ⚠️ Which of the two the harness hands a `SubagentStop` hook is unmeasured here,
-    so both are read; neither found is an empty answer, and the record then
-    carries no use and no digest, which admits nothing.
+
+def _answers(payload: reader.Block) -> list[str]:
+    """Every text the subagent answered in, oldest first: its transcript's, then the payload's.
+
+    A text part and a string inside a tool call's input are each one candidate,
+    since a critic may hand its answer back through a tool rather than as text.
+    ⚠️ Which of these the harness hands a `SubagentStop` hook is unmeasured here,
+    so all are read; none found is no answer, and the record then carries no use
+    and no digest, which admits nothing.
     """
-    stated = payload.get("last_assistant_message")
-    if isinstance(stated, str) and stated.strip():
-        return stated
+    found: list[str] = []
     path = reader.as_text(payload.get("agent_transcript_path"))
-    last = ""
-    try:
-        with open(path, encoding="utf-8") as handle:
-            for line in handle:
-                try:
-                    loaded: object = json.loads(line)
-                except ValueError:
-                    continue
-                entry = reader.as_block(reader.as_value(loaded))
-                if entry.get("type") != "assistant":
-                    continue
-                parts = reader.as_blocks(reader.as_block(entry.get("message")).get("content"))
-                text = "".join(reader.as_text(part.get("text")) for part in parts
-                               if part.get("type") == "text")
-                if text.strip():
-                    last = text
-    except (OSError, ValueError):
-        return ""
-    return last
+    if path:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                for line in handle:
+                    try:
+                        loaded: object = json.loads(line)
+                    except ValueError:
+                        continue
+                    entry = reader.as_block(reader.as_value(loaded))
+                    if entry.get("type") != "assistant":
+                        continue
+                    for part in reader.as_blocks(
+                            reader.as_block(entry.get("message")).get("content")):
+                        if part.get("type") == "text":
+                            found.append(reader.as_text(part.get("text")))
+                        elif part.get("type") == "tool_use":
+                            found.extend(_strings(part.get("input")))
+        except (OSError, ValueError):
+            pass
+    stated = payload.get("last_assistant_message")
+    if isinstance(stated, str):
+        found.append(stated)
+    return [text for text in found if text.strip()]
+
+
+def ended_on(payload: reader.Block) -> reader.Block:
+    """The use and digest of the latest findings document the subagent answered with; empty if none."""
+    for text in reversed(_answers(payload)):
+        read = answered(text)
+        if read:
+            return read
+    return {}
 
 
 def answered(text: str) -> reader.Block:
@@ -550,7 +584,7 @@ def critic_ran(payload: reader.Block) -> str | None:
             "head": ledger.head(cwd), "tree": tree,
             "ended": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "use": None, "claims": None,
-            **answered(_last_answer(payload)),
+            **ended_on(payload),
         }
         os.makedirs(os.path.dirname(path), exist_ok=True)
         handle, scratch = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".json")
@@ -687,6 +721,12 @@ DIGEST = "c" * 64
 CLAIMS = "d" * 64
 
 
+def _a_reference(number: int, slug: str = "an-owner/a-repo") -> reader.Block:
+    """A closing reference as the host lists one: the number and the repository it is in."""
+    owner, name = slug.split("/", 1)
+    return {"number": number, "repository": {"name": name, "owner": {"login": owner}}}
+
+
 def _a_host(files: list[reader.Block] | None = None, state: reader.Block | None = None,
             threads: reader.Block | None = None, fails: str = "") -> HostRun:
     one_file: list[reader.Block] = [
@@ -694,7 +734,7 @@ def _a_host(files: list[reader.Block] | None = None, state: reader.Block | None 
     shown_files = files if files is not None else one_file
     change: reader.Block = {"state": "OPEN", "isDraft": False, "headRefOid": HEAD,
                             "changedFiles": len(shown_files),
-                            "closingIssuesReferences": [{"number": 7}],
+                            "closingIssuesReferences": [_a_reference(7)],
                             "statusCheckRollup": [{"__typename": "CheckRun", "name": "Suite",
                                                    "workflowName": "Suite",
                                                    "status": "COMPLETED",
@@ -822,19 +862,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    why(removed, "tier"))
         renamed = decided(host=_a_host(files=[{"filename": "docs/b.md",
                                                "previous_filename": "src/b.py",
-                                               "additions": 0, "deletions": 0,
+                                               "additions": 1, "deletions": 1,
                                                "status": "renamed"}]))
         check_that("a rename's old path is held to the tier too",
                    renamed.get("admits") is False and "src/b.py" in why(renamed, "tier"),
                    why(renamed, "tier"))
-        pure = decided(host=_a_host(files=[{"filename": "docs/b.md",
-                                            "previous_filename": "docs/c.md",
-                                            "additions": 0, "deletions": 0,
-                                            "status": "renamed"}]))
-        check_that("a pure rename inside the tier is admitted as no line changed",
-                   pure.get("admits") is True, str(pure.get("fell_back")))
         for kind, status in (("an added binary file", "added"),
-                             ("a mode change, or a replaced binary", "modified")):
+                             ("a mode change, or a replaced binary", "modified"),
+                             ("a rename, whose content the listing cannot show unchanged",
+                              "renamed")):
             binary = decided(host=_a_host(files=[{"filename": "docs/huge.bin", "additions": 0,
                                                   "deletions": 0, "status": status}]))
             check_that(f"{kind}, listed with no line changed, falls back as unmeasured",
@@ -877,11 +913,20 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a tree standing at another commit than the change's head falls back",
                    moved.get("admits") is False and "another commit" in why(moved, "bundle"),
                    why(moved, "bundle"))
-        another_item = decided(host=_a_host(state={"closingIssuesReferences": [{"number": 999}]}))
+        another_item = decided(host=_a_host(state={"closingIssuesReferences": [
+            _a_reference(999)]}))
         check_that("a bundle for an item the change does not close falls back",
                    another_item.get("admits") is False and "closes 999" in why(another_item,
                                                                                 "bundle"),
                    why(another_item, "bundle"))
+        elsewhere = decided(host=_a_host(state={"closingIssuesReferences": [
+            _a_reference(7, "someone/elsewhere")]}))
+        check_that("another repository's item of the same number closes nothing here",
+                   elsewhere.get("admits") is False and "no item" in why(elsewhere, "bundle"),
+                   why(elsewhere, "bundle"))
+        unnamed = decided(host=_a_host(state={"closingIssuesReferences": [{"number": 7}]}))
+        check_that("a reference naming no repository closes nothing",
+                   unnamed.get("admits") is False, why(unnamed, "bundle"))
         closes_none = decided(host=_a_host(state={"closingIssuesReferences": []}))
         check_that("a change closing no item admits no bundle",
                    closes_none.get("admits") is False and "no item" in why(closes_none, "bundle"),
@@ -1134,6 +1179,37 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                              "last_assistant_message": "I found nothing worth a JSON document."})
         check_that("an answer that is no findings document records no use and no digest",
                    prose.get("use") is None and prose.get("claims") is None, str(prose))
+        handed_back = os.path.join(scratch, "handed-back.jsonl")
+        with open(handed_back, "w", encoding="utf-8") as out:
+            tool_lines: list[reader.Value] = [
+                {"type": "assistant", "message": {"content": [
+                    {"type": "text", "text": "Reading the bundle."}]}},
+                {"type": "assistant", "message": {"content": [
+                    {"type": "tool_use", "name": "SubagentHandback",
+                     "input": {"message": answer_text}}]}},
+            ]
+            out.write("\n".join(json.dumps(line) for line in tool_lines) + "\n")
+        through_tool = kept_record({"agent_type": CRITIC_TYPE, "agent_id": "agent-v",
+                                    "cwd": repo, "agent_transcript_path": handed_back})
+        check_that("an answer handed back through a tool call's input is read too",
+                   through_tool.get("use") == QA_USE
+                   and through_tool.get("claims") == from_payload.get("claims"),
+                   str(through_tool))
+
+        # The real chain: what the critic answered, kept by the role, its probes run by
+        # `critic.py reproduce`, and the agent added -- the digest the QA pass stores
+        # has to be the one the hook read off the answer.
+        kept_findings = os.path.join(scratch, "kept-findings.json")
+        loaded_answer: object = json.loads(answer_text[answer_text.index("{"):])
+        critic.save(kept_findings, critic.validate(reader.as_value(loaded_answer)))
+        chained = critic.reproduce(critic.load(kept_findings), repo)
+        chained["agent"] = "agent-y"
+        reproduced_runs = [finding for finding in reader.as_blocks(chained.get("findings"))
+                           if "reproduction" in finding]
+        check_that("a pass kept after its probes ran and its agent was added digests as the "
+                   "answer the hook read", bool(reproduced_runs)
+                   and critic.claims_digest(chained) == from_payload.get("claims"),
+                   str(chained)[:300])
 
     print(f"{len(failures)} failure(s)")
     return 1 if failures else 0

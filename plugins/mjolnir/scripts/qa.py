@@ -1268,6 +1268,27 @@ def self_test() -> int:
                    and answer["holds"] is False, str(answer["critic"]))
         confirm(path, "7", repo, config, critic.load(findings))
 
+        # § 49 reads the agent and the digest a pass carries.
+        written: reader.Block = {"format": critic.FORMAT, "use": "qa", "head": head,
+                                 "findings": []}
+        critic.save(findings, {**written, "agent": "agent-7"})
+        named_pass = confirm(path, "7", repo, config, critic.load(findings))
+        check_that("a pass whose findings name the critic's agent carries it, and the digest of "
+                   "what the critic wrote", named_pass.get("agent") == "agent-7"
+                   and named_pass.get("claims") == critic.claims_digest(written), str(named_pass))
+        kept_bundle = load(path, "7")
+        kept_pass = reader.as_block(kept_bundle.get("confirmed"))
+        for shape, mutated, wanted in (
+            ("an agent that is no agent id", {**kept_pass, "agent": "../x"}, "agent id"),
+            ("an agent with no digest beside it",
+             {key: value for key, value in kept_pass.items() if key != "claims"}, "claims"),
+            ("a digest with no agent beside it",
+             {key: value for key, value in kept_pass.items() if key != "agent"}, "no `agent`"),
+        ):
+            planted_pass: reader.Block = {**kept_bundle, "confirmed": mutated}
+            ok, detail = refused(lambda: validate(planted_pass), wanted)
+            check_that(f"a pass carrying {shape} is refused", ok, detail)
+
         print("the body's section, rendered from the ledger")
         holding = current(resolved, repo, "7")
         rendered = section(holding)

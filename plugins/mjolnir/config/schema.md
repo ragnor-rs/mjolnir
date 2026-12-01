@@ -11951,11 +11951,11 @@ merge:
 A tier is a deterministic rule over the change as the host lists it. A path is read from the
 repository's top; `*` and `?` stay within one directory and `**` crosses any number of them. A
 renamed file's old path is held to the tier as well as its new one, and a removed file's lines count
-as deleted. ⛔ **A file the host lists with no line added and none deleted is unmeasured, not zero**,
-unless it is a pure rename: a binary or a mode change has a size no line bound reads, so a change
-carrying one is asked about. ⛔ **The reader refuses at load** a policy stating no tier, a tier with
-no name or a name stated twice, one with no glob, and a bound that is not a whole number of zero or
-more.
+as deleted. ⛔ **A file the host lists with no line added and none deleted is unmeasured, not zero**:
+a binary or a mode change has a size no line bound reads, and a rename is no exception, since the
+host lists a rename whose content changed the same way. A change carrying one is asked about.
+⛔ **The reader refuses at load** a policy stating no tier, a tier with no name or a name stated
+twice, one with no glob, and a bound that is not a whole number of zero or more.
 
 ### What the policy reads
 
@@ -11965,7 +11965,7 @@ another answers**, so a change the policy does not admit is asked about with eve
 | reading | admits where | read from |
 |---|---|---|
 | `tier` | one tier, the first in the order stated, holds every path the change touches and both of its bounds | the host's list of the change's files, read whole: a list shorter than the host's own count is unread |
-| `bundle` | the bundle is the evidence of an item the host says the change closes, it holds at the tree's state now ([§ 48](#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)), and the tree stands at the change's head on the host | the change's closing references, and `qa.py`'s reading |
+| `bundle` | the bundle is the evidence of an item in the change's own repository that the host says the change closes, it holds at the tree's state now ([§ 48](#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)), and the tree stands at the change's head on the host | the change's closing references, and `qa.py`'s reading |
 | `critic` | the bundle's QA pass names the critic's agent, and the harness recorded that agent ending as `mjolnir:critic`, at the pass's head, answering in its `qa` use with what the pass records | the record below |
 | `done` | every check [§ 13](#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list stands before `merged` is `gate_green`, `host.checks` is not empty, every workflow it states that a change's own event starts is reported at the head, and every check reported there finished and none failed | the host's checks at the head |
 | `threads` | no review thread on the change is unresolved | the host's review threads, read whole |
@@ -11991,10 +11991,10 @@ that implemented the item, so the file alone cannot say whether a critic wrote i
 it reports each subagent's end to the `SubagentStop` hook, with the agent's id and type, and the
 carrier records an ending of type `mjolnir:critic` in
 [§ 11](#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)'s store under
-`critics/`. The record carries the head the tree stood at, and the use and a digest of the
-findings the critic ended on, read off its last answer as the harness hands it. The digest leaves
-out what the dispatching role adds afterwards, the reproductions and the agent id, so the critic's
-own answer and the file kept of it answer the same digest.
+`critics/`. The record carries the head the tree stood at, and the use and
+[§ 45](#a-finding-counts-only-where-it-was-reproduced)'s digest of the latest findings document the
+critic answered with — as text, or inside a tool call it handed its answer back through — so the
+critic's own answer and the file the role kept of it answer the same digest.
 
 The dispatching role writes the id the harness returned into the findings as `agent`
 ([§ 45](#a-finding-counts-only-where-it-was-reproduced)), and the QA pass carries the id and the
@@ -12005,11 +12005,11 @@ test cannot stand in for the QA critic, and nor can findings the session wrote u
 id.
 
 ⚠️ What this holds is the shape, never authorship, as § 44 states for the ledger: a record written
-into the store by hand with the right type, head, use and digest is a consistent record. Which of
-the payload's last answer and the agent's transcript the harness hands the hook is unmeasured, so
-both are read; an answer neither yields leaves the record with no use and no digest, which admits
-nothing. And it holds the QA pass alone. The diff critic's and the test critics' passes are not read
-here.
+into the store by hand with the right type, head, use and digest is a consistent record. Where the
+harness hands the hook the critic's answer — the payload's last message, the transcript's text, a
+tool call's input — is unmeasured, so all three are read; an answer none of them yields leaves the
+record with no use and no digest, which admits nothing. And it holds the QA pass alone. The diff
+critic's and the test critics' passes are not read here.
 
 ### The record the policy writes
 
