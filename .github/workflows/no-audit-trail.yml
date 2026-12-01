@@ -34,6 +34,12 @@ jobs:
           # change adds rather than reporting green over them.
           fetch-depth: 0
 
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
       # One step, one command: the planted violations and the planted exemptions run first, and
       # the change is held only once the check has been shown it can both fail and pass — an
       # over-broad grammar here would redden a document for the honest form of a sentence. That

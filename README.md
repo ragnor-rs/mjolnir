@@ -69,7 +69,9 @@ it there.
 
 ## Install
 
-**What you need:** Claude Code, `python3` on your `PATH`, and PyYAML — which the configuration
+**What you need:** Claude Code, Python 3.14 as the `python3` on your `PATH` — the one version
+the toolkit is built and checked on, stated in [`.python-version`](.python-version) — and PyYAML,
+which the configuration
 reader uses to read your one file, and will tell you to install if it is missing
 (`python3 -m pip install pyyaml`). Nothing else: no CLI to install, no package manager of its own,
 and no runtime added to your project.
