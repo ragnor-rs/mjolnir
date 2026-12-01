@@ -7815,6 +7815,11 @@ def live_data_command(block: Block, phase: str) -> str | None:
 # ⛔ Never a word of the preview's output, which the surface reads none of.
 NOTHING_PENDING_EXIT = "nothing_pending_exit"
 NOTHING_PENDING_RUN = "nothing_pending_run"
+# The statuses a preview may state as nothing pending, inclusive. ⛔ Below it, 0 is the
+# listing and 1 and 2 are what a failing program or a misused command exits with;
+# above it, 126 and 127 are a shell that could not run the command and 128 on are a
+# signal -- each a failure that must never read as nothing pending (§ 35).
+NOTHING_PENDING_EXIT_RANGE = (3, 125)
 
 
 def live_data_nothing_pending(block: Block) -> tuple[str, int | str] | None:
@@ -7828,7 +7833,10 @@ def live_data_nothing_pending(block: Block) -> tuple[str, int | str] | None:
     if not isinstance(preview, dict) or live_data_command(block, "preview") is None:
         return None
     status = preview.get(NOTHING_PENDING_EXIT)
-    if isinstance(status, int) and not isinstance(status, bool):
+    low, high = NOTHING_PENDING_EXIT_RANGE
+    # ⛔ Out of range answers nothing, where the loader also refuses it: a status a
+    # failure produces is never read as nothing pending, whoever built the block.
+    if isinstance(status, int) and not isinstance(status, bool) and low <= status <= high:
         return "exit", status
     command = preview.get(NOTHING_PENDING_RUN)
     if isinstance(command, str) and command.strip():
@@ -8230,13 +8238,19 @@ def _validate_live_data_preview(at: str, block: Block, declared: set[str]) -> No
             "pending by its own exit status or by a command, never both (§ 35).",
         )
     status = preview.get(NOTHING_PENDING_EXIT)
+    low, high = NOTHING_PENDING_EXIT_RANGE
     if NOTHING_PENDING_EXIT in preview and (
-        not isinstance(status, int) or isinstance(status, bool) or not 1 <= status <= 255
+        not isinstance(status, int) or isinstance(status, bool)
+        or not low <= status <= high
     ):
         raise ConfigError(
             f"{at}.preview.{NOTHING_PENDING_EXIT}",
-            "must be an exit status from 1 to 255 the preview exits with when nothing "
-            "is pending. ⛔ Never 0, which is the preview listing pending writes (§ 35).",
+            f"must be an exit status from {low} to {high} the preview exits with when "
+            "nothing is pending. ⛔ Never 0, which is the preview listing pending writes, "
+            "and never a status a failure also produces -- 1 and 2 from a program that "
+            "failed or a command misused, 126 and above from a shell that could not run "
+            "the command or a signal -- so a failed preview is never read as nothing "
+            "pending (§ 35).",
         )
     check = preview.get(NOTHING_PENDING_RUN)
     if NOTHING_PENDING_RUN in preview and (
@@ -23615,6 +23629,14 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          "deploy[0].live_data_step.preview.nothing_pending_exit",
          at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
              preview={"run": "a-listing-of-writes", "nothing_pending_exit": 0}))])),
+        ("nothing pending stated as the status of a program that failed",
+         "deploy[0].live_data_step.preview.nothing_pending_exit",
+         at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
+             preview={"run": "a-listing-of-writes", "nothing_pending_exit": 1}))])),
+        ("nothing pending stated as the status of a command not found",
+         "deploy[0].live_data_step.preview.nothing_pending_exit",
+         at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(
+             preview={"run": "a-listing-of-writes", "nothing_pending_exit": 127}))])),
         ("nothing pending stated as a word rather than a status",
          "deploy[0].live_data_step.preview.nothing_pending_exit",
          at("deploy", [_a_deploy_target(live_data_step=_a_live_data_step(

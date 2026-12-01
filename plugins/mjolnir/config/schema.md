@@ -9519,7 +9519,7 @@ deploy:
       preview:
         run:    "<a read-only command printing the writes this deploy would make, where the project has one>"
         at:     "<the file that command writes its preview to, where it prints none>"
-        nothing_pending_exit: "<the exit status, 1 to 255, the preview exits with when nothing is pending>"
+        nothing_pending_exit: "<the exit status, 3 to 125, the preview exits with when nothing is pending>"
         nothing_pending_run:  "<a command whose exit zero says nothing is pending, stated in place of the status>"
       rehearse: "<the apply command's dry variant, where the project has one>"
       apply:    "<the command that writes irreversibly to the live store>"
@@ -9673,7 +9673,7 @@ reason above: this surface reads no word of the output.
 
 | what the preview states | what answers *nothing pending* |
 |---|---|
-| `nothing_pending_exit` | the preview's own exit status equal to it. ⛔ It is 1 to 255 and never 0, which is the preview listing writes; any other non-zero exit is a failed preview, as above |
+| `nothing_pending_exit` | the preview's own exit status equal to it. ⛔ It is 3 to 125: never 0, which is the preview listing writes, and never a status a failure also produces — 1 and 2 from a program that failed or a command misused, 126 and above from a shell that could not run the command or a signal. Any other non-zero exit is a failed preview, as above |
 | `nothing_pending_run` | that command, run after a preview that succeeded, exiting zero. Any other exit, or a command that could not be run, reads as **writes pending** |
 | neither | nothing: the go is asked whatever the preview printed, exactly as above |
 
@@ -9934,7 +9934,7 @@ whether the configured one was overruled — or, where the side is a choice, the
 whether the run chose it — whether the apply ran, was handed over, or was recorded as a no-op with
 no go asked because nothing was pending, and — where it
 ran and failed — what the store is left holding, and — where the target lists several steps — each
-of them by name as written, handed over or not made.
+of them by name as written, a no-op, handed over or not made.
 
 ## 36. A skill that is no leg of the loop, and why none is carried here
 

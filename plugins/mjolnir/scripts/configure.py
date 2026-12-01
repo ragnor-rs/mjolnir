@@ -1619,10 +1619,11 @@ ANSWERED_BY: dict[str, Answer] = {
         "whole (§ 35).",
     ),
     "deploy.live_data_step.preview.nothing_pending_exit": ask(
-        "Does that command exit with a status of its own, not 0, when nothing is "
-        "pending? Where it does, that step's go is not asked when it exits so, and "
-        "the write is recorded as a no-op. ⛔ A status and never a word of its "
-        "output, which nothing reads (§ 35).",
+        "Does that command exit with a status of its own, from 3 to 125, when "
+        "nothing is pending? Where it does, that step's go is not asked when it "
+        "exits so, and the write is recorded as a no-op. ⛔ A status and never a "
+        "word of its output, which nothing reads, and never one a failure also "
+        "exits with (§ 35).",
     ),
     "deploy.live_data_step.preview.nothing_pending_run": ask(
         "Or is there a command whose exit zero says nothing is pending, asked after "

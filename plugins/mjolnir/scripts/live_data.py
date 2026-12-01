@@ -108,7 +108,7 @@ class _Step(TypedDict):
 
 
 class _Write(TypedDict):
-    """One step of a target as written, handed over or not made."""
+    """One step of a target as written, a no-op, handed over or not made."""
 
     step: Value
     state: str
@@ -703,7 +703,7 @@ def _clear_later(configuration: config.Config, target: str, read: Block, block: 
 
 
 def _writes(configuration: config.Config, target: str, read: Block) -> list[_Write]:
-    """Every step of the target by name, as written, handed over or not made.
+    """Every step of the target by name, as written, a no-op, handed over or not made.
 
     ⛔ Read from what this deploy performed, which the reset in `prepare` keeps
     the records to (§ 35).
@@ -1884,6 +1884,26 @@ def self_test() -> int:
     check(
         "and under its go the write runs as before",
         answer["written"] is True and os.path.exists(os.path.join(tree, "wrote.txt")),
+        f"written {answer['written']!r}",
+    )
+
+    # ⛔ A status a failure also produces is never read as nothing pending, even
+    # where a block stating it reached the carrier: a missing preview exits 127.
+    tree = none_pending_tree()
+    not_found = _Stated(
+        _a_block(preview={"run": "./no-such-preview", "nothing_pending_exit": 127}), tree,
+        artifacts=_a_tree({}),
+    )
+    answer = _answered(prepare(not_found, "a-target"))
+    check(
+        "a preview not found, on a step stating 127, is a failed preview",
+        answer["stopped_at"] == "preview" and answer["nothing_pending"] is None,
+        f"stopped at {answer['stopped_at']!r}, read {answer['nothing_pending']!r}",
+    )
+    answer = _answered(apply(not_found, "a-target", ""))
+    check(
+        "and the write after it with no go is refused, never a no-op",
+        answer["written"] is False,
         f"written {answer['written']!r}",
     )
 

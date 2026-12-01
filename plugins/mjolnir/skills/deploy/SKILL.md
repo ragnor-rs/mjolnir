@@ -433,8 +433,8 @@ labelled with a verdict word, never on a step that states none.
 - **Where the write ran and failed, what the store is left holding is named rather than
   omitted**, along with the dump a recovery reads. A command that exited zero is still a fact
   about the invocation and not about the store.
-- **Where the target lists several steps, any stop names every step by name as written, handed
-  over or not made** — the carrier's `writes`, read from this deploy — above all a stop after
+- **Where the target lists several steps, any stop names every step by name as written, a no-op,
+  handed over or not made** — the carrier's `writes`, read from this deploy — above all a stop after
   step 6, where the new code is already serving.
 
 ## 6. Invoke what the target states
