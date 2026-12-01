@@ -949,20 +949,28 @@ release:
   #
   # ⚠️ Nothing is published to a registry: the marketplace is this repository, read by git, so a
   # version spends nothing that cannot be moved and § 34 asks for no go per release.
+  #
+  # Every adopting project runs this checkout's HEAD rather than a tag, so after each cut the
+  # manifests move to the next minor version with `-dev`: unreleased code never reports itself as
+  # the release before it. Each capture accepts the suffix so a cut can read a manifest between
+  # two releases.
   carrier: list
   files:
   - path: plugins/mjolnir/.claude-plugin/plugin.json
     kind: regex
-    pattern: '"version": "(?P<version>\d+\.\d+\.\d+)"'
+    pattern: '"version": "(?P<version>\d+\.\d+\.\d+(?:-dev)?)"'
     replace: '"version": "{version}"'
   - path: .claude-plugin/marketplace.json
     kind: regex
-    pattern: '"version": "(?P<version>\d+\.\d+\.\d+)"'
+    pattern: '"version": "(?P<version>\d+\.\d+\.\d+(?:-dev)?)"'
     replace: '"version": "{version}"'
   - path: CHANGELOG.md
     kind: changelog
   publishes_packages: false
   changelog_ci_owned: false
+  development:
+    suffix: "-dev"
+    next: minor
 
 billing:
   # ⛔ Nobody is billed for this repository's hours, so there is no period to assemble and no set

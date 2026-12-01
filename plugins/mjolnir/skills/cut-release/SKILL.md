@@ -171,7 +171,36 @@ Closing whatever the release corresponds to is not this role's, by the same sect
 [`§ 4.8`](../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s question, and
 this role names **the grouping it did not close**.
 
-## 9. The reply
+## 9. The development version, after the tag
+
+Where the project states
+[`§ 34`](../../config/schema.md#the-development-version-a-cut-is-followed-by)'s `development`
+block, the files move on once the release is tagged, so the code developed after it does not
+report itself as the release. ⛔ **After the tag, never before it**: a tag made after the step
+names a development version as the release.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release.py" develop \
+  --skills-root <the skills root> [--next <the next version>]
+```
+
+- **Exit 3** ⇒ the project states no development step. Nothing was written, and the reply says
+  the files carry the released version.
+- **`--next`** is passed only where the person running the release handed in the next version.
+  Where `next: given` is stated and nobody did, the carrier stops and the version is **asked
+  for**, never chosen here.
+- **What the carrier reports is the reply's**: the development version written, the version it
+  replaced, and where the next version came from, handed in or the project's rule. The changelog
+  gains no entry, and the carrier says so.
+- **A stop writes nothing**, the cut's own rule: a capture that would not read the suffix back, a
+  file missing, files already carrying a development version. Each is named as it came back. The
+  release itself stands, already tagged, and the step is what the person decides to remedy.
+
+Where the project makes no tag, the step follows the commit carrying step 5's write, and the reply
+says no tag was made: that commit is then the only mark of the released version in history, and a
+step run before it leaves the release in no commit at all.
+
+## 10. The reply
 
 Register and language are
 [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s, with a table where the
@@ -188,6 +217,8 @@ content enumerates.
   source of candidates**, so that *nothing landed* and *nobody looked* are not one sentence;
 - **whether the go was asked for and what it answered**, with `publishes_packages` named as the
   reason it was or was not;
+- **the development version the files moved to after the tag**, the version it replaced and where
+  it came from, or that the project states no development step;
 - **what the release did not do** — no tag made, nothing published, no grouping closed, work
   still open under this version;
 - anything that could not be established, **named rather than omitted**
