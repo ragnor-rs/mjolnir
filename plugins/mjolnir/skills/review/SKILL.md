@@ -610,6 +610,49 @@ person's call where the cost is theirs, and the ask is recorded with the answer.
 other.** A green gate with an unticked plan is not a verified change, and a ticked plan with no gate
 answer is not one either.
 
+### 8b. The running work, read per criterion, where the item keeps a ledger
+
+[`§ 48`](../../config/schema.md#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed) states
+what a reading is, what refuses one and when the bundle holds. Whether the item keeps a ledger is
+the carrier's answer:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" path --item <the item> --root <work-root>
+```
+
+Where it reports none kept, nothing here runs and the reply says so. Where it reports one:
+
+1. **Take a reading for every criterion of the ledger** — through the tiers above, or against the
+   running work stood up from this tree — each with a command that prints
+   [`§ 16`](../../config/schema.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s
+   `executed` line for what it exercised. Where a criterion is about behaviour, the command writes
+   an artifact outside the tree and names it:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" take --item <the item> --criterion <id> \
+     --command <the reading> [--artifact <a file it writes outside the tree>] --root <work-root>
+   ```
+
+   A criterion no reading can establish is stood uncovered with the reason, and never left blank:
+   `qa.py uncover --item <the item> --criterion <id> --reason <why> --root <work-root>`.
+2. **Dispatch `mjolnir:critic` in its `qa` use**, handed the criteria from `ledger.py read`, the
+   bundle from `qa.py read`, and the head. Put its probes through the ingestion step, run them with
+   `critic.py reproduce`, and record its pass:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" confirm --item <the item> --findings <the file> --root <work-root>
+   ```
+
+   A finding that counted is step 5's to fix, and every reading is then taken again: a fix moves
+   the head, and every reading taken before it is refused.
+3. **Read the bundle**: `qa.py read --item <the item> --root <work-root>`. ⛔ Only an exit of 0 is a
+   bundle that holds. A criterion open, a reading refused as stale and a pass not confirmed are each
+   reported as they came back, and none is folded into a green.
+
+⛔ **No reading here is taken against a live environment.** The carrier refuses the shapes it can
+read, and a target this change is verified on is the accepting role's at
+[`skills/accept/`](../accept/), never a reading of this step.
+
 ## 9. The two answers this role records
 
 Two things are settled here and never assumed, each at the moment of the act, and neither is a way
@@ -771,6 +814,10 @@ role writes to: the change's body, a review comment, and this reply.
 - which checks ran, by name, with the tree and commit each verdict came from; **every check that
   did not run, said as not run**, with what it was waiting on, and every skip named apart from the
   count;
+- where the item keeps a ledger, 8b's bundle as `qa.py read` returned it: every criterion with its
+  reading, command, executed count, head and artifact, every one uncovered with its reason, every
+  one refused or open, and whether the QA critic's pass is confirmed at this head; where it keeps
+  none, that 8b did not run;
 - every environment failure, as such, and that it consumed no fix cycle;
 - what this role answered about its own pass — 4a's depth and 9a's — and where each was recorded,
   and that no question about this pass's own thoroughness was put to a person; an ask another
