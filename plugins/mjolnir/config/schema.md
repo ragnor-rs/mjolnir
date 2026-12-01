@@ -9307,6 +9307,9 @@ release:
       optional: true
   publishes_packages: false    # required_when: release.carrier = list
   changelog_ci_owned: false    # required_when: release.carrier = list
+  development:                 # optional: absent, a cut writes the version cut and nothing after it
+    suffix: "-dev"             # required in the block; a non-empty string
+    next: given | major | minor | patch   # required in the block
   absent_reason: "…"           # required where the carrier is none
 ```
 
@@ -9397,6 +9400,37 @@ would make a live target not live and the failure is silent; here, a file this p
 and did not mark gets the release stopped with the file named, which is loud. The permissive reading
 would let a path typo pass as a file that happens not to exist; one of three files in the copy
 surveyed is absent in that project outright.
+
+### The development version a cut is followed by
+
+Between two cuts the files that carry a version still name the last release, so code developed
+after it reports itself as that release. `development` states the step that closes the gap: after
+the tag, every `regex` file is written with the next version and the suffix appended
+(`0.3.0-dev` after a cut of `0.2.0`). **Absent, a cut writes the version cut and nothing after
+it**, which is what a cut did before the key existed.
+
+| `next` | the version the step writes, before the suffix |
+|---|---|
+| `given` | the one the person running the release hands in; with none handed in, the step stops and asks for it |
+| `major`, `minor`, `patch` | the version the files carry, with that part incremented and the parts after it zeroed |
+
+⛔ **The next version is never derived silently.** A version handed in is written whatever `next`
+states, and the report names which of the two produced it. An increment rule applies only to a
+version of three dotted numbers; any other scheme stops and asks for the version to be handed in. A
+version handed in that is not after the one the files carry is a stop.
+
+**The suffix is accepted inside each pattern's `version` capture**:
+`"version": "(?P<version>\d+\.\d+\.\d+(?:-dev)?)"`. A capture that takes the suffix in is what
+lets a cut read a file between two releases. The file reads as `0.3.0-dev`, and the cut writes
+`0.3.0` over the whole span, which drops the suffix. ⛔ **A pattern whose capture would not read
+back the version the step writes is a stop before any file is written**: the step composes every
+file's new text and reads each pattern over it first. A file left carrying a version its own
+pattern cannot read is a file the next cut would refuse.
+
+What the step does not write follows from the same rule as the cut's: every `regex` file moves
+together or none does, a file marked optional and missing is skipped, and **the changelog gains no
+entry**, since nothing was released. Files carrying a version that already ends in the suffix are a
+stop: the step follows a cut, and a tree already between two releases has had it.
 
 ### The changelog CI owns, which inverts the role
 

@@ -1581,6 +1581,19 @@ ANSWERED_BY: dict[str, Answer] = {
         "Does cutting a release publish a package? ⛔ Asked because a version "
         "spent on a registry is spent for ever, and the go is the person's.",
     ),
+    "release.development.suffix": ask(
+        "After a cut, should the files move on to a development version, so code "
+        "developed after the release does not report itself as that release? "
+        "What suffix marks one -- `-dev`, `-SNAPSHOT`? ⚠️ This block may be left "
+        "out: leaving it out and answering no are the same answer, and a cut then "
+        "writes the version cut and nothing after it. ⛔ Each pattern's `version` "
+        "capture must then accept the suffix (§ 34).",
+    ),
+    "release.development.next": ask(
+        "And where does the next version come from: handed in on every cut "
+        "(`given`), or the released version with its major, minor or patch part "
+        "incremented? A version handed in is written whatever this says (§ 34).",
+    ),
 
     # --- § 35. The live data step a deploy performs ------------------------
     "deploy.live_data_step.backup.run": ask(
