@@ -41,8 +41,10 @@ Usage:
     live_data.py prepare --target NAME [--step S] [--side SIDE] [--choose N=V]...
                                                      the dump, its reading, the
                                                      rehearsal — and then a stop
-    live_data.py apply --target NAME [--step S] --given TEXT [--choose N=V]...
-                                                     the write, under that go
+    live_data.py apply --target NAME [--step S] [--given TEXT] [--choose N=V]...
+                                                     the write, under that go — or
+                                                     the no-op a preview stating
+                                                     nothing pending licenses
     live_data.py --self-test                         assert every answer against
                                                      planted trees and commands
 
@@ -106,7 +108,7 @@ class _Step(TypedDict):
 
 
 class _Write(TypedDict):
-    """One step of a target as written, handed over or not made."""
+    """One step of a target as written, a no-op, handed over or not made."""
 
     step: Value
     state: str
@@ -143,8 +145,10 @@ class Answer(TypedDict, total=False):
     record_at: str
     nothing_on_side: bool
     writes: list[_Write]
-    written: bool
+    written: bool | str
     handed_over: bool
+    nothing_pending: bool | None
+    nothing_pending_by: Value
     go: str
     preview_shown: Value
     rehearsal_read_as: Value
@@ -256,6 +260,17 @@ def _preview_at(block: Block, root: str) -> str | None:
     if not isinstance(at, str) or not at.strip():
         return None
     return at if os.path.isabs(at) else os.path.join(root, at)
+
+
+def _nothing_pending_by(block: Block) -> str | None:
+    """How the step's preview states nothing pending, said as the plan reports it, or `None`."""
+    stated = config.live_data_nothing_pending(block)
+    if stated is None:
+        return None
+    form, value = stated
+    if form == "exit":
+        return f"exiting {value}"
+    return f"the command `{value}` exiting zero"
 
 
 def _read_preview(outcome: _Outcome, at: str | None) -> tuple[str | None, str]:
@@ -561,6 +576,14 @@ def _plan_of(configuration: config.Config, target: str, read: Block, block: Bloc
             "this deploy would make and ⛔ says no preview is stated rather than "
             "that nothing is pending (§ 35)."
         )
+    nothing_by = _nothing_pending_by(block)
+    if nothing_by is not None:
+        report.append(
+            f"This step's preview states nothing pending by {nothing_by}. Where it "
+            "answers so, no go is asked and the write is recorded as a no-op, nothing "
+            "run against the store. ⛔ Writes pending, or a preview that failed, are "
+            "asked for the go as every write is (§ 35)."
+        )
     rehearsed = _rehearsal_stated(block)
     if not rehearsed:
         report.append(
@@ -592,6 +615,7 @@ def _plan_of(configuration: config.Config, target: str, read: Block, block: Bloc
         "steps": _steps(block),
         "backup_absent": absent,
         "preview_at": _preview_at(block, configuration.code_root),
+        "nothing_pending_by": nothing_by,
         "apply": block["apply"],
         "record": block["record"],
         # ⛔ Read from live targets only, which is § 35's liveness pairing and is
@@ -679,7 +703,7 @@ def _clear_later(configuration: config.Config, target: str, read: Block, block: 
 
 
 def _writes(configuration: config.Config, target: str, read: Block) -> list[_Write]:
-    """Every step of the target by name, as written, handed over or not made.
+    """Every step of the target by name, as written, a no-op, handed over or not made.
 
     ⛔ Read from what this deploy performed, which the reset in `prepare` keeps
     the records to (§ 35).
@@ -691,7 +715,8 @@ def _writes(configuration: config.Config, target: str, read: Block) -> list[_Wri
         if held is None or held.get("target") != target or held.get("step") != name:
             held = {}
         state = (
-            "written" if held.get("written")
+            "no-op" if held.get("written") == "no-op"
+            else "written" if held.get("written")
             else "handed over" if held.get("handed_over")
             else "not made"
         )
@@ -706,7 +731,7 @@ def _writes(configuration: config.Config, target: str, read: Block) -> list[_Wri
 def _writes_line(writes: list[_Write]) -> str:
     """The writes made and not made, in one sentence a report can carry."""
     parts = []
-    for state in ("written", "handed over", "not made"):
+    for state in ("written", "no-op", "handed over", "not made"):
         named = [str(each["step"]) for each in writes if each["state"] == state]
         parts.append(f"{state}: {', '.join(named) if named else 'none'}")
     return "Of this target's live data steps — " + "; ".join(parts) + " (§ 35)."
@@ -760,8 +785,10 @@ def prepare(
     answer["ran"] = []
     answer["stopped_at"] = None
     answer["preview"] = None
+    answer["nothing_pending"] = None
     answer["rehearsal"] = None
     answer["side"] = side
+    nothing_stated = config.live_data_nothing_pending(block)
     stated = [each for each in answer["steps"] if each["stated"]]
     if side is None and len({sides[_phase(each["step"])] for each in stated}) > 1:
         answer["stopped_at"] = stated[0]["step"]
@@ -813,7 +840,7 @@ def prepare(
         record = {
             "target": target, "step": name, "order": answer["order"],
             "sides": sides, "grouping": answer["grouping"], "preview": None,
-            "rehearsal": None, "verified": [],
+            "nothing_pending": None, "rehearsal": None, "verified": [],
         }
     else:
         # ⛔ A later side of a sequence that began earlier: what it follows has to
@@ -859,7 +886,16 @@ def prepare(
             os.remove(answer["preview_at"])
         outcome = _run(str(each["command"]), root)
         answer["ran"].append(_ran(outcome, each["step"]))
-        if not outcome["ran"] or outcome["status"] != 0:
+        # ⛔ The one non-zero status a preview may exit with and not fail: the one
+        # the step states as nothing pending. Every other one stops (§ 35).
+        none_by_exit = (
+            each["step"] == "preview"
+            and nothing_stated is not None
+            and nothing_stated[0] == "exit"
+            and outcome["ran"]
+            and outcome["status"] == nothing_stated[1]
+        )
+        if not outcome["ran"] or (outcome["status"] != 0 and not none_by_exit):
             answer["stopped_at"] = each["step"]
             answer["writes"] = _writes(configuration, target, read)
             answer["report"].insert(
@@ -890,6 +926,15 @@ def prepare(
                     + (" " + _writes_line(answer["writes"]) if read.get("listed") else ""),
                 )
                 return answer
+            if nothing_stated is not None and nothing_stated[0] == "exit":
+                answer["nothing_pending"] = none_by_exit
+            elif nothing_stated is not None:
+                # ⛔ Asked only of a preview that succeeded, and read by its exit
+                # status alone: anything but zero, or a command that could not run,
+                # is writes pending, so a failure here never skips a go (§ 35).
+                check = _run(str(nothing_stated[1]), root)
+                answer["ran"].append(_ran(check, "preview.nothing_pending_run"))
+                answer["nothing_pending"] = check["ran"] and check["status"] == 0
         if each["step"] == "rehearse":
             answer["rehearsal"] = outcome["output"] or _UNREAD
             if not outcome["output"]:
@@ -911,8 +956,11 @@ def prepare(
     record["verified"] = verified
     if answer["preview"] is not None:
         record["preview"] = answer["preview"]
+        record["nothing_pending"] = answer["nothing_pending"]
     else:
         answer["preview"] = _text_or_none(record.get("preview"))
+        kept = record.get("nothing_pending")
+        answer["nothing_pending"] = kept if isinstance(kept, bool) else None
     if answer["rehearsal"] is not None:
         record["rehearsal"] = answer["rehearsal"]
     else:
@@ -944,8 +992,14 @@ def prepare(
                 if answer["rehearsal"]
                 else " and this target states no rehearsal"
             )
-            + ". ⛔ The step stops here: the write is the person's act, and the go is "
-            "asked on what is above rather than before any of it existed (§ 35)."
+            + (
+                f". The preview stated nothing pending by {answer['nothing_pending_by']}, "
+                "so no go is asked: the write is entered with none and recorded as a "
+                "no-op, nothing run against the store (§ 35)."
+                if answer["nothing_pending"]
+                else ". ⛔ The step stops here: the write is the person's act, and the go "
+                "is asked on what is above rather than before any of it existed (§ 35)."
+            )
         )
         if not owed
         else (
@@ -983,6 +1037,11 @@ def apply(
     `chosen` resolves to is no completed preparation for this write (§ 35), and
     neither is one taken under another grouping value; the go names the value
     where the step places it (§ 33).
+
+    ⚠️ **The one write entered with no go is the one that will not happen**: a
+    completed preparation whose preview stated nothing pending is recorded as
+    `written: no-op`, with nothing run and `go` unread. Any other write with an
+    empty `go` is refused (§ 35).
     """
     read = configuration.live_data_step(target, chosen, grouping)
     if read["found"] is None:
@@ -1056,6 +1115,26 @@ def apply(
             + ", so its reading is incomplete: the dump unverified or the "
             "rehearsal unread. "
             "⛔ The step cannot be entered at the write (§ 35)."
+            + (" " + _writes_line(answer["writes"]) if read.get("listed") else ""),
+        )
+        return answer
+    # ⛔ A preview that stated nothing pending leaves no write for a go to approve:
+    # nothing runs against the store and the step is recorded as a no-op. Only a
+    # reading kept as `True` by a step that still states how it says so licenses
+    # it -- a preview that listed writes or failed never does (§ 35).
+    if held.get("nothing_pending") is True and answer["nothing_pending_by"] is not None:
+        answer["written"] = "no-op"
+        answer["preview_shown"] = held.get("preview")
+        answer["rehearsal_read_as"] = held.get("rehearsal")
+        _keep(path, {**held, "written": "no-op"})
+        answer["writes"] = _writes(configuration, target, read)
+        answer["report"].insert(
+            0,
+            "No go was asked and nothing was written"
+            + (f" for step {name!r}" if name is not None else "")
+            + f": the preview stated nothing pending by {answer['nothing_pending_by']}, "
+            "so the step is recorded as `written: no-op` and the store is unchanged "
+            "(§ 35)."
             + (" " + _writes_line(answer["writes"]) if read.get("listed") else ""),
         )
         return answer
@@ -1730,6 +1809,198 @@ def self_test() -> int:
             f"and after {label} the write is refused",
             _answered(apply(stated_here, "a-target", _a_go()))["written"] is False,
         )
+
+    print("\nA preview stating nothing pending, and the go then not asked:")
+    # ⚠️ The write leaves a mark, so an arm can tell a no-op from a write that ran.
+    marking = {
+        "write": "#!/bin/sh\ntouch wrote.txt\n",
+        "pending-none": "#!/bin/sh\nexit 0\n",
+        "pending-some": "#!/bin/sh\nexit 1\n",
+    }
+
+    def none_pending_tree(**status: tuple[int, str]) -> str:
+        return _a_tree(dict(_scripts(**status), **marking))
+
+    def kept_as(stated_here: _Stated, step: str | None = None) -> Value:
+        held = _held(_record_path(stated_here, "a-target", step)) or {}
+        return held.get("written")
+
+    tree = none_pending_tree(preview=(3, "none pending"))
+    by_exit = _Stated(
+        _a_block(preview={"run": "./preview", "nothing_pending_exit": 3}), tree,
+        artifacts=_a_tree({}),
+    )
+    answer = _answered(plan(by_exit, "a-target"))
+    check(
+        "the plan says how the preview states nothing pending",
+        answer["nothing_pending_by"] == "exiting 3"
+        and any("states nothing pending by exiting 3" in line for line in answer["report"]),
+        f"answered {answer.get('nothing_pending_by')!r}",
+    )
+    answer = _answered(prepare(by_exit, "a-target"))
+    check(
+        "a preview exiting its stated status is no failure: the rehearsal still runs",
+        answer["stopped_at"] is None and answer["nothing_pending"] is True
+        and [outcome["step"] for outcome in answer["ran"]]
+        == ["backup.run", "backup.verify", "preview", "rehearse"]
+        and "no go is asked" in answer["report"][0],
+        f"stopped at {answer['stopped_at']!r}, reported {answer['report'][:1]!r}",
+    )
+    answer = _answered(apply(by_exit, "a-target", ""))
+    check(
+        "and the write is entered with no go, recorded as a no-op, nothing run",
+        answer["written"] == "no-op" and answer["ran"] == []
+        and not os.path.exists(os.path.join(tree, "wrote.txt"))
+        and kept_as(by_exit) == "no-op"
+        and "No go was asked" in answer["report"][0]
+        and "nothing pending" in answer["report"][0],
+        f"written {answer['written']!r}, reported {answer['report'][:1]!r}",
+    )
+
+    # ⛔ The arm the item names: a step that can say nothing is pending, whose
+    # preview listed writes, never has its go skipped.
+    tree = none_pending_tree()
+    pending = _Stated(
+        _a_block(preview={"run": "./preview", "nothing_pending_exit": 3}), tree,
+        artifacts=_a_tree({}),
+    )
+    answer = _answered(prepare(pending, "a-target"))
+    check(
+        "a preview exiting zero lists writes pending, and the go is asked",
+        answer["stopped_at"] is None and answer["nothing_pending"] is False
+        and "The step stops here" in answer["report"][0],
+        f"reported {answer['report'][:1]!r}",
+    )
+    answer = _answered(apply(pending, "a-target", ""))
+    check(
+        "a write with writes pending and no go is refused, nothing run",
+        answer["written"] is False and answer["ran"] == []
+        and not os.path.exists(os.path.join(tree, "wrote.txt"))
+        and "the go names no target" in answer["report"][0]
+        and kept_as(pending) is None,
+        f"written {answer['written']!r}, reported {answer['report'][:1]!r}",
+    )
+    answer = _answered(apply(pending, "a-target", _a_go()))
+    check(
+        "and under its go the write runs as before",
+        answer["written"] is True and os.path.exists(os.path.join(tree, "wrote.txt")),
+        f"written {answer['written']!r}",
+    )
+
+    # ⛔ A status a failure also produces is never read as nothing pending, even
+    # where a block stating it reached the carrier: a missing preview exits 127.
+    tree = none_pending_tree()
+    not_found = _Stated(
+        _a_block(preview={"run": "./no-such-preview", "nothing_pending_exit": 127}), tree,
+        artifacts=_a_tree({}),
+    )
+    answer = _answered(prepare(not_found, "a-target"))
+    check(
+        "a preview not found, on a step stating 127, is a failed preview",
+        answer["stopped_at"] == "preview" and answer["nothing_pending"] is None,
+        f"stopped at {answer['stopped_at']!r}, read {answer['nothing_pending']!r}",
+    )
+    answer = _answered(apply(not_found, "a-target", ""))
+    check(
+        "and the write after it with no go is refused, never a no-op",
+        answer["written"] is False,
+        f"written {answer['written']!r}",
+    )
+
+    none_breaks: tuple[tuple[str, dict[str, tuple[int, str]]], ...] = (
+        ("a preview exiting a status other than the stated one", {"preview": (1, "no store")}),
+        ("a preview exiting the stated status with nothing said", {"preview": (3, "")}),
+    )
+    for label, broken in none_breaks:
+        tree = none_pending_tree(**broken)
+        stated_here = _Stated(
+            _a_block(preview={"run": "./preview", "nothing_pending_exit": 3}), tree,
+            artifacts=_a_tree({}),
+        )
+        answer = _answered(prepare(stated_here, "a-target"))
+        check(
+            f"{label} is a failed preview, never nothing pending",
+            answer["stopped_at"] == "preview" and answer["nothing_pending"] is None,
+            f"stopped at {answer['stopped_at']!r}",
+        )
+        answer = _answered(apply(stated_here, "a-target", ""))
+        check(
+            f"and after {label} a write with no go is refused",
+            answer["written"] is False
+            and not os.path.exists(os.path.join(tree, "wrote.txt")),
+            f"written {answer['written']!r}",
+        )
+
+    by_command: tuple[tuple[str, str, bool], ...] = (
+        ("a command exiting zero", "./pending-none", True),
+        ("a command exiting non-zero", "./pending-some", False),
+        ("a command that cannot be run", "./no-such-check", False),
+    )
+    for label, command, none in by_command:
+        tree = none_pending_tree()
+        stated_here = _Stated(
+            [dict(_a_block(preview={"run": "./preview", "nothing_pending_run": command}),
+                  name="after-image")],
+            tree, artifacts=_a_tree({}),
+        )
+        answer = _answered(prepare(stated_here, "a-target", step="after-image"))
+        check(
+            f"{label} after a preview that succeeded reads as "
+            + ("nothing pending" if none else "writes pending"),
+            answer["stopped_at"] is None and answer["nothing_pending"] is none
+            and "preview.nothing_pending_run" in [o["step"] for o in answer["ran"]],
+            f"read {answer['nothing_pending']!r}, ran {[o['step'] for o in answer['ran']]!r}",
+        )
+        answer = _answered(apply(stated_here, "a-target", "", step="after-image"))
+        if none:
+            check(
+                "and the no-op names the step, in the writes a later pass reads",
+                answer["written"] == "no-op"
+                and "for step 'after-image'" in answer["report"][0]
+                and "no-op: after-image" in answer["report"][0]
+                and kept_as(stated_here, "after-image") == "no-op"
+                and not os.path.exists(os.path.join(tree, "wrote.txt")),
+                f"reported {answer['report'][:1]!r}",
+            )
+        else:
+            check(
+                f"and after {label} a write with no go is refused",
+                answer["written"] is False
+                and not os.path.exists(os.path.join(tree, "wrote.txt")),
+                f"written {answer['written']!r}",
+            )
+    tree = none_pending_tree(preview=(1, "no store"))
+    stated_here = _Stated(
+        _a_block(preview={"run": "./preview", "nothing_pending_run": "./pending-none"}),
+        tree, artifacts=_a_tree({}),
+    )
+    answer = _answered(prepare(stated_here, "a-target"))
+    check(
+        "a preview that failed is never followed by the nothing-pending command",
+        answer["stopped_at"] == "preview"
+        and "preview.nothing_pending_run" not in [o["step"] for o in answer["ran"]],
+        f"ran {[o['step'] for o in answer['ran']]!r}",
+    )
+    tree = none_pending_tree(preview=(3, "none pending"))
+    stating_none = _Stated(_a_block(preview={"run": "./preview"}), tree, artifacts=_a_tree({}))
+    answer = _answered(prepare(stating_none, "a-target"))
+    check(
+        "a step stating no nothing-pending answer reads no exit status as one",
+        answer["stopped_at"] == "preview" and answer["nothing_pending_by"] is None,
+        f"stopped at {answer['stopped_at']!r}",
+    )
+    stating_none = _Stated(
+        _a_block(preview={"run": "./preview"}), none_pending_tree(), artifacts=_a_tree({})
+    )
+    _answered(prepare(stating_none, "a-target"))
+    answer = _answered(apply(stating_none, "a-target", ""))
+    check(
+        "and a write on it with no go is refused, as before the key existed",
+        answer["written"] is False
+        and "the go names no target" in answer["report"][0],
+        f"reported {answer['report'][:1]!r}",
+    )
+
     # ⛔ The placement rule for the new phase: a preview owed on the later side
     # holds the write however good the go.
     before, after = _the_sides()
@@ -2396,18 +2667,10 @@ def main(argv: list[str] | None = None) -> int:
         _print_json({"error": str(error)})
         return 2
 
-    if args.action == "apply" and not args.given:
-        # ⛔ Refused before anything is read, and ⚠️ **not a go this module
-        # supplies a default for**: a write with no answer behind it is the act
-        # § 35 exists to stop, and an empty string would be refused one branch
-        # later while reading as an answer somebody gave.
-        _print_json({
-            "error": "--given is required: the write is licensed by a person's own "
-                     "answer, naming the target by its name and the rehearsal's "
-                     "verdict (§ 35).",
-        })
-        return 1
-
+    # ⚠️ `--given` is not refused here when absent: whether a write needs a go is
+    # the preparation's reading, which `apply` reads. With no go it records a
+    # no-op where the preview stated nothing pending and refuses every other
+    # write, naming what the go must carry (§ 35).
     answer: Answer | None = None
     report: Report | None = None
     try:
