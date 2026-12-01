@@ -1848,24 +1848,44 @@ configuration reader refuses the other pairing, naming the facet and the entry.
 What it holds, on a project that carries the facet: the register against the case list **both
 ways**, and the change against both. Every value is read from the configuration — the suite root,
 the glob a case matches, the register and the heading its table sits under, the heading the
-written-down gaps sit under, and the trees a change is judged over — so the script carries no path
-and no name of any project. The kind is **computed**: two file lists, the register at each end of
-the change, and the diff. It never runs a case and never asks whether one passes
-([schema § 15](../plugins/mjolnir/config/schema.md#15-end-to-end-coverage-recorded)).
+written-down gaps sit under, the trees a change is judged over, and the column naming the trees a
+row covers where one is stated — so the script carries no path and no name of any project. The kind
+is **computed**: two file lists, the register at each end of the change, and the diff. It never runs
+a case and never asks whether one passes ([schema §
+15](../plugins/mjolnir/config/schema.md#15-end-to-end-coverage-recorded)).
 
 It plants both sides. Violations that must redden — a case no row
 names, a row naming a case that is gone, a row naming no case at all, an absent register, an
-absent heading, a suite holding no case, and a judged change recording none of the three — and one
-exemption plant per hole in the scope, each of which must stay green: a judged change that writes
-down why it is uncovered, one that records a row rather than adding a case, a change outside every
-judged tree, a row naming its case relative to the suite root, a row naming it as a link target,
-and a table under a later heading of the same document. Each exemption is verified by
+absent heading, a suite holding no case, a judged change recording none of the three, a scenario a
+node-id row names removed from its case, a scenario left unlisted in a case listed by scenario, a
+node-id row in a case no parser reads, a covered tree holding no tracked file, and a covered-trees
+column the table does not carry — and one exemption plant per hole in the scope, each of which must
+stay green: a judged change that writes down why it is uncovered, one that records a row rather
+than adding a case, a change outside every judged tree, a row naming its case relative to the suite
+root, a row naming it as a link target, a table under a later heading of the same document, file
+rows and node-id rows mixed with every scenario listed (plain, parametrised, in a class, as a
+link), a case listed whole beside node-id rows of it, and a covered-trees column whose every tree
+is there. Each exemption is verified by
 **switching its own arm off** and watching that plant redden, and each violation by replacing the
 comparison with a constant and watching it go green.
 
 The fixture's own premises are asserted before any plant runs — that it starts green, that its
 change touches a judged tree, and that its register names every case it has. A plant measured
-against a baseline that is already red proves nothing.
+against a baseline that is already red proves nothing. The fixture's register is file rows only, and
+the suite asserts it reads no case's source, reports no scenario line and reaches nothing — the
+register written before node-id rows existed behaves as it did.
+
+The reach listing is asserted in both directions: a touched file in a covered tree reaches the rows
+covering it, a touched case reaches the row naming it, a node-id row reaches as the node id a runner
+is handed, and a touched file no row covers — or one only a row naming no case covers — is listed as
+reaching no scenario rather than dropped. Scenario discovery is asserted on a source holding a
+helper, a setup method and a class with `__init__`, none of which is a scenario; on methods
+inherited from a class the module defines, and an `__init__` inherited the same way; on definitions
+under a module-level `if` and `try` and an imported test; on a base class and a `Test` class
+imported from elsewhere, each of which makes the case unreadable; and on a text no parser reads. A
+case whose node-id rows all name scenarios that are gone is asserted to be held per scenario, never
+reported as unnamed, and a register carrying node-id rows is asserted to report how a scenario is
+read.
 
 The glob, the two file lists, the base and the diff are exercised against a repository the suite
 creates in a temporary directory, since an in-memory subject never calls the matching — in both
