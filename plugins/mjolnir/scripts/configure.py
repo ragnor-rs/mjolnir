@@ -192,6 +192,10 @@ COLLECTIONS = {
     "work_item.code_root.roots":
         "each key is the carrier's own value and each value a root's name "
         "(§ 4.7), so the question is asked once per pair",
+    "test_tiers.tiers.establish":
+        "each key is one of the suite's own needs (§ 31), which the suite chose "
+        "from the surface's list, so the question is asked once per need it "
+        "states rather than once per name the surface shows",
     "verify.identity":
         "each key is a deploy target's own name (§ 33), chosen by the project, "
         "so the question is asked once per target it judges on rather than once "
@@ -1413,6 +1417,12 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "test_tiers.tiers.refused_on": ask(
         "Which targets is this tier never run against?",
+    ),
+    "test_tiers.tiers.establish.*": ask(
+        "For this need, how is it established before the suite starts? For "
+        "`deploy`, the target whose `verify.identity` command prints the commit "
+        "it serves; for any other need, a preflight command whose exit status "
+        "answers. Leave a need out and it is reported unestablished (§ 31).",
     ),
 
     # --- § 33. Deploy targets ----------------------------------------------

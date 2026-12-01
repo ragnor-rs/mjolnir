@@ -127,6 +127,12 @@ host:
     - workflow: "QA carrier"
       mirrors: "python3 plugins/mjolnir/scripts/qa.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # § 31's needs carrier. What this run holds is that a deploy need is established only where the
+    # commit a target serves contains the change's head, that a failing preflight leaves its need
+    # unestablished, and that a refused suite runs no preflight.
+    - workflow: "Needs carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/needs.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     - workflow: "Claim carrier"
       mirrors: "python3 plugins/mjolnir/scripts/claim.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]

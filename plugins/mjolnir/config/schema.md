@@ -8057,6 +8057,9 @@ test_tiers:
       refused_on: ["<a target this tier is never run against>"]
       workflow: "<the host.checks entry whose run is this tier's verdict>"
       command: "<the checks_local entry whose exit status is this tier's verdict>"
+      establish:            # one of this entry's own needs -> how it is read before a launch
+        deploy: "<a target whose verify.identity command prints the commit it serves>"
+        credential: "<a preflight command whose exit status answers>"
   absent_reason: "…"        # required where the carrier is none
   revisit_when: "…"         # where a trigger for the absence exists
 ```
@@ -8265,6 +8268,47 @@ The role that launches a tier is the reviewing one
 role's to perform — ⛔ on a reading, not on this list parsed again: the reader answers whether a
 named target refuses a suite, so the role matches no target name of its own. That is why a tier's
 record is printable rather than only validated.
+
+### How a need is established before a suite is launched
+
+⛔ A need with no way to establish it is a word, and the reviewing leg reports a need it cannot
+establish as unestablished and launches nothing. With `deploy` obliged on every `end_to_end` entry
+and nothing on this surface reading it, that tier was unlaunchable by construction, run by hand
+outside the loop. `establish` is the way, stated per need, and keyed on the entry's own `needs`.
+
+| need | what establishes it |
+|---|---|
+| `deploy` | the name of a § 33 target. The commit that target serves is read through [§ 41](#identity-and-the-two-readings-of-a-deployed-commit-that-are-wrong)'s `identity`, and the need is established only where that commit **contains** the change's head. An older commit is reported naming both commits |
+| every other need | a preflight command. Exit 0 establishes the need; any other exit reports it unestablished with the tail of what the command printed |
+
+- **One definition of *the target serves this commit*.** The `deploy` row reuses § 41's `identity`
+  rather than stating a second command, so a target named here is held to a `verify.identity`
+  entry at load, and a project judging nothing on a target (`verify.carrier: none`) has no way to
+  establish `deploy`. *Contains* rather than *equals*, because a target serving a commit past the
+  head is serving the change.
+- **A preflight decides nothing but its own need.** It runs in the code root, with the environment
+  the role already holds. A credential reaches it that way and never as an argument, by
+  [§ 14](#14-what-a-role-holds-and-what-may-cross-the-boundary). One command named for several
+  needs runs once in a pass.
+- **The refusal comes first.** A suite the reading answers `refused` on the target asked about runs
+  no preflight. A preflight is a step of a launch, and a refused suite has none.
+- **Then every need, then [§ 19](#19-a-command-that-spends-and-the-supervision-it-is-refused-without)'s
+  ask.** Only a suite with every need established reaches the ask on a `started: asked` entry, so
+  the person is asked about a run that would measure something, and nothing paid starts on a
+  preflight that failed.
+- **A need with no entry is unestablished**, exactly as it is with no `establish` at all. The key
+  is optional, and its absence is the configuration this subsection replaced.
+
+⛔ Refused at load: an empty mapping; a key naming a need the entry does not state; a value written
+blank; a `deploy` naming a target nothing deploys to, a target `verify.identity` states no command
+for, or a target the same entry is `refused_on`; and the key on the `acceptance` tier, which nothing
+launches.
+
+`plugins/mjolnir/scripts/needs.py` is the one carrier, and
+`needs.py establish --tier <tier> --head <the change's head> [--against-target <target>]` is the
+reading. It exits 0 where every suite of the tier is established, 1 where any is refused or short of
+a need, and 3 where there is nothing to establish: the facet stated absent, no suite of that tier,
+or the person-judged tier. ⚠️ 3 is not 0, and the reviewing leg never reads it as needs met.
 
 ### Where a tier's verdict comes from, and the tier that has none
 

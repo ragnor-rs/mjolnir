@@ -4393,3 +4393,30 @@ showed it and their results. The rule is
   critic's. What a script can hold is that the reading ran at this head, executed something, and
   reached no environment it can see is live.
 
+
+## A tier's needs, established before the suite is launched
+
+Before this, `needs: [deploy, credential, money]` were words. `config.py --tier end_to_end` returned
+them, and the reviewing leg reported a need it could not establish as unestablished and launched
+nothing. Nothing on the surface established `deploy`, so an `end_to_end` tier could never be
+launched and was run by hand outside the loop. One adopter kept the precondition as prose in a
+`checks_local` entry's `requires` ("E2E_BOT names a bot built from current main"). That is § 41's
+`identity` compared with the head, but nothing connected the two facets. The same adopter's suite
+already had a machine-checkable preflight, its conftest hard-exiting on a bot or database mismatch,
+and it ran only after the paid run had started. The rule is
+[`schema.md § 31 → How a need is established`](../plugins/mjolnir/config/schema.md#how-a-need-is-established-before-a-suite-is-launched).
+
+- **`deploy` reuses § 41's `identity`.** § 41 already defines what "the target serves this commit"
+  reads from, and the two readings of it that are wrong. A second command for the same fact would
+  be a second definition free to disagree, so `establish.deploy` names a target and is held to a
+  `verify.identity` entry at load. *Contains* rather than *equals*: a target serving a commit past
+  the head is serving the change.
+- **Every other need is a preflight's exit status.** A credential, a budget or a project-specific
+  precondition is something only the project's own command can read. The surface states that the
+  command's exit answers, and keeps the tail of its output for the report. One command named for
+  several needs runs once.
+- **Refusal, then needs, then the ask.** `refused_on` is read first, so a refused suite runs no
+  preflight. The preflights run before § 19's ask, so a person is asked only about a run that would
+  measure something, and nothing paid starts on a preflight that failed.
+- **A need with no stated way is unestablished, as before.** The key is optional, and a project
+  that states none behaves exactly as it did.
