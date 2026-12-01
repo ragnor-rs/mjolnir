@@ -1,0 +1,41 @@
+name: Merge policy
+
+# The carrier that admits a proven change to the merge without the ask, where a project states that
+# it may. What a gate can hold about it is every arm that needs no live host: a change outside every
+# tier, a bundle that does not hold at the head, a QA pass no recorded critic wrote, a `done:` check
+# the host does not answer and an unresolved thread each fall back to the ask; a project stating no
+# setting is asked about every merge without the host being read; the record the policy writes is
+# allowed by the guard only under the setting, at its head and naming a bundle; and the record
+# command refuses the policy's name.
+#
+# ⚠️ The host is a stand-in the suite builds. What stays unheld is stated rather than assumed away:
+# the five readings against a real change, and the SubagentStop record written by a live critic's
+# dispatch, are live readings, and no run here takes one.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the suite builds its own repository, store and host.
+permissions: {}
+
+jobs:
+  merge-policy:
+    name: Merge policy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each change the policy must not admit, and assert only a proven one is
+        run: python3 plugins/mjolnir/scripts/merge_policy.py --self-test

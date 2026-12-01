@@ -1,0 +1,927 @@
+#!/usr/bin/env python3
+"""Admit a proven change to the merge without the ask, where a project states that it may.
+
+The rule is `plugins/mjolnir/config/schema.md § 49`, which states it and the
+argument behind it. Neither is restated here.
+
+⛔ **This module never merges, and never asks.** It reads five things about a
+change at its head -- the tier its paths and size fall in, the item's evidence
+bundle, whether the QA pass over it was a critic's, the project's `done:` checks
+and the change's review threads -- and where every one of them admits, it writes
+§ 7's `merge_now` record naming the policy. The guard reads that record as it
+reads a person's; the finishing role then merges. Where any reading does not
+admit, nothing is written and the finishing role asks, as it would with no
+setting at all.
+
+⛔ **A project stating `merge.mode: ask`, or nothing, reads none of this.**
+`decide` and `admit` exit 3 before anything is read, so such a project's route
+is exactly the one § The loop states.
+
+Usage:
+    merge_policy.py [--skills-root S] form       the readings, the record and the tier format
+    merge_policy.py [--skills-root S] decide --change O/R#N --item I [--root R]
+                                                 the five readings, and whether the policy admits
+    merge_policy.py [--skills-root S] admit --change O/R#N --item I [--root R]
+                                                 the same, then the record where it admits
+    merge_policy.py critic-ran                   the SubagentStop hook: record a critic's ending
+    merge_policy.py --self-test                  plant each refused shape and assert the refusal
+
+Exit status: 3 the project states no policy, so the merge is asked; 0 the
+policy admits (for `admit`: and the record was written); 1 it does not, or the
+record could not be written, so the merge is asked; 2 the configuration, the
+tree, the ledger or the bundle could not be read, so the merge is asked.
+`critic-ran` exits 0 whatever it found: a hook that fails here would stop a
+subagent for a record nothing has asked for yet.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from typing import Callable, Protocol
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import config as reader  # noqa: E402 -- the one reader, never a second parser
+
+# The class this hook carrier declares beside itself (§ Whether a project can adopt
+# → Which carriers are classified). `critic-ran` refuses nothing: it records what
+# the harness reported, for a later reading to hold a pass against.
+CARRIER_CLASS = "reading"
+
+CITATION = "§ 49"
+MODE_KEY = "merge.mode"
+TIERS_KEY = "merge.tiers"
+ASK = "ask"
+AUTO = "auto_when_proven"
+CRITIC_TYPE = "mjolnir:critic"
+SUBDIR = "critics"
+HOST_TIMEOUT = 60
+GITHUB = "github"
+GATE_GREEN = "gate_green"
+MERGED = "merged"
+THREAD_PAGE = 100
+
+# The host's own spellings of a check that finished and did not fail. ⚠️ GitHub's,
+# since the policy reads that host alone; another host's change falls back to the
+# ask, named, rather than read in this vocabulary.
+FINISHED = "COMPLETED"
+NOT_FAILING = ("SUCCESS", "NEUTRAL", "SKIPPED")
+AGENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+CHANGE = re.compile(r"^(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(?P<number>\d+)$")
+
+READINGS = ("tier", "bundle", "critic", "done", "threads")
+
+FORM: reader.Block = {
+    "setting": f"`{MODE_KEY}: {AUTO}` with `{TIERS_KEY}`; `{ASK}`, or nothing, reads none of this",
+    "tier": {
+        "name": "the name the record carries",
+        "paths": "globs, read from the repository's top; every path the change touches -- a "
+                 "renamed file's old path too -- matches one. `*` and `?` stay within a "
+                 "directory, `**` crosses any number of them",
+        "max_changed_lines": "lines added plus lines deleted, across the change",
+        "max_deleted_lines": "lines deleted, across the change; a removed file's lines count",
+    },
+    "readings": {
+        "tier": "the first tier, in the order stated, that holds every path and both bounds",
+        "bundle": "the item's evidence bundle holds at the tree's state now (§ 48), and the tree "
+                  "stands at the change's head on the host",
+        "critic": "the bundle's QA pass names an agent, and the harness recorded that agent "
+                  f"ending as `{CRITIC_TYPE}` at the same head",
+        "done": f"every check before `{MERGED}` in `done` is `{GATE_GREEN}`, the host runs "
+                "checks, and every check it reports at the head finished and none failed",
+        "threads": "no review thread on the change is unresolved",
+    },
+    "record": "§ 7's `merge_now` record: verdict `approved`, at the head, answered by the "
+              "policy's name, the answer naming the tier and the bundle's digest",
+}
+
+
+class Reads(Protocol):
+    """What the policy needs of a configuration: one dotted key at a time."""
+
+    def get(self, path: str, default: reader.Value = None) -> reader.Value: ...
+
+
+HostRun = Callable[[list[str]], tuple[int, str]]
+Reading = dict[str, reader.Value]
+
+
+class Unreadable(Exception):
+    """The configuration, the tree, the ledger or the bundle could not be read."""
+
+
+class Readable(Protocol):
+    """What the hook reads its payload from: standard input, or a stand-in in the suite."""
+
+    def read(self) -> str: ...
+
+
+# --- the tiers ---------------------------------------------------------------
+
+
+def glob(pattern: str) -> re.Pattern[str]:
+    """A path glob as a pattern over a whole path: `*` and `?` within a directory, `**` across."""
+    out: list[str] = []
+    index = 0
+    while index < len(pattern):
+        if pattern.startswith("**/", index):
+            out.append("(?:.*/)?")
+            index += 3
+        elif pattern.startswith("**", index):
+            out.append(".*")
+            index += 2
+        elif pattern[index] == "*":
+            out.append("[^/]*")
+            index += 1
+        elif pattern[index] == "?":
+            out.append("[^/]")
+            index += 1
+        else:
+            out.append(re.escape(pattern[index]))
+            index += 1
+    return re.compile("".join(out))
+
+
+def _whole(value: reader.Value) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def tier_reading(tiers: list[reader.Block], files: list[reader.Block]) -> Reading:
+    """The first tier that holds the change, or why none does."""
+    if not files:
+        return {"admits": False, "why": "the host listed no file the change touches"}
+    paths: list[str] = []
+    for entry in files:
+        paths.append(reader.as_text(entry.get("filename")))
+        previous = reader.as_text(entry.get("previous_filename"))
+        if previous:
+            paths.append(previous)
+    added = sum(_whole(entry.get("additions")) or 0 for entry in files)
+    deleted = sum(_whole(entry.get("deletions")) or 0 for entry in files)
+    misses: list[reader.Value] = []
+    for tier in tiers:
+        name = reader.as_text(tier.get("name"))
+        globs = [glob(text) for text in reader.as_texts(tier.get("paths"))]
+        outside = [path for path in paths if not any(rule.fullmatch(path) for rule in globs)]
+        bound_lines = _whole(tier.get("max_changed_lines"))
+        bound_deletions = _whole(tier.get("max_deleted_lines"))
+        if outside:
+            misses.append(f"{name}: {len(outside)} path(s) outside it, first {outside[0]}")
+        elif bound_lines is None or added + deleted > bound_lines:
+            misses.append(f"{name}: {added + deleted} lines changed, its bound {bound_lines}")
+        elif bound_deletions is None or deleted > bound_deletions:
+            misses.append(f"{name}: {deleted} lines deleted, its bound {bound_deletions}")
+        else:
+            return {"admits": True, "tier": name, "lines": added + deleted, "deletions": deleted}
+    return {"admits": False, "lines": added + deleted, "deletions": deleted,
+            "why": "no tier holds the change" + (": " + "; ".join(str(m) for m in misses)
+                                                 if misses else ", and none is stated")}
+
+
+# --- the host ----------------------------------------------------------------
+
+
+def run_host(args: list[str]) -> tuple[int, str]:
+    """One call to the host's client; a failure to run it is an exit status, never a raise."""
+    try:
+        done = subprocess.run(["gh", *args], capture_output=True, text=True, check=False,
+                              timeout=HOST_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return 1, f"{type(error).__name__}: {error}"
+    return done.returncode, done.stdout
+
+
+def _parsed(out: str) -> reader.Value:
+    loaded: object = json.loads(out or "null")
+    return reader.as_value(loaded)
+
+
+def read_change(slug: str, number: str, host: HostRun) -> tuple[reader.Block, str | None]:
+    """The change's state, head, file count and the checks the host reports at its head."""
+    code, out = host(["pr", "view", number, "--repo", slug, "--json",
+                      "state,isDraft,headRefOid,changedFiles,statusCheckRollup"])
+    if code != 0:
+        return {}, "the host did not answer for the change"
+    try:
+        return reader.as_block(_parsed(out)), None
+    except ValueError:
+        return {}, "the host's answer about the change did not parse"
+
+
+def read_files(slug: str, number: str, host: HostRun) -> tuple[list[reader.Block], str | None]:
+    """Every file the change touches, with its lines added and deleted and its old path."""
+    code, out = host(["api", "--paginate", f"repos/{slug}/pulls/{number}/files?per_page=100",
+                      "--jq", ".[]"])
+    if code != 0:
+        return [], "the host did not list the change's files"
+    files: list[reader.Block] = []
+    try:
+        for line in out.splitlines():
+            if line.strip():
+                files.append(reader.as_block(_parsed(line)))
+    except ValueError:
+        return [], "the host's list of the change's files did not parse"
+    return files, None
+
+
+THREADS_QUERY = (
+    "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name)"
+    "{pullRequest(number:$number){reviewThreads(first:%d){totalCount nodes{isResolved}}}}}"
+    % THREAD_PAGE
+)
+
+
+def threads_reading(slug: str, number: str, host: HostRun) -> Reading:
+    """Whether every review thread on the change is resolved."""
+    owner, name = slug.split("/", 1)
+    code, out = host(["api", "graphql", "-f", f"query={THREADS_QUERY}", "-f", f"owner={owner}",
+                      "-f", f"name={name}", "-F", f"number={number}"])
+    if code != 0:
+        return {"admits": False, "why": "the host did not answer for the change's threads"}
+    try:
+        threads = _parsed(out)
+    except ValueError:
+        return {"admits": False, "why": "the host's answer about the threads did not parse"}
+    for key in ("data", "repository", "pullRequest", "reviewThreads"):
+        threads = reader.as_block(threads).get(key)
+    threads = reader.as_block(threads)
+    total = threads.get("totalCount")
+    nodes = reader.as_blocks(threads.get("nodes"))
+    if not isinstance(total, int) or isinstance(total, bool) or total != len(nodes):
+        return {"admits": False,
+                "why": f"the host listed {len(nodes)} of {total!r} threads, so the rest are unread"}
+    open_threads = sum(1 for node in nodes if node.get("isResolved") is not True)
+    if open_threads:
+        return {"admits": False, "why": f"{open_threads} review thread(s) unresolved"}
+    return {"admits": True, "threads": total}
+
+
+def done_reading(resolved: Reads, change: reader.Block) -> Reading:
+    """Whether every `done:` check before `merged` is the gate, read green off the host."""
+    checks = reader.as_blocks(resolved.get("done"))
+    before: list[str] = []
+    for entry in checks:
+        name = reader.as_text(entry.get("check"))
+        if name == MERGED:
+            break
+        before.append(name)
+    others = [name for name in before if name != GATE_GREEN]
+    if others:
+        return {"admits": False,
+                "why": f"`done` states {', '.join(others)} before `{MERGED}`, which the host "
+                       "does not answer"}
+    if GATE_GREEN not in before:
+        return {"admits": True, "checks": 0}
+    if not reader.as_list(resolved.get("host.checks")):
+        return {"admits": False, "why": "`host.checks` is empty, so the gate's verdict is "
+                                       "local and the host answers none of it"}
+    rollup = reader.as_blocks(change.get("statusCheckRollup"))
+    if not rollup:
+        return {"admits": False, "why": "the host reports no check at the head"}
+    pending: list[str] = []
+    failing: list[str] = []
+    for entry in rollup:
+        label = reader.as_text(entry.get("name")) or reader.as_text(entry.get("context"))
+        if "context" in entry:
+            state = reader.as_text(entry.get("state"))
+            if state != "SUCCESS":
+                (pending if state in ("PENDING", "EXPECTED") else failing).append(label)
+        elif reader.as_text(entry.get("status")) != FINISHED:
+            pending.append(label)
+        elif reader.as_text(entry.get("conclusion")) not in NOT_FAILING:
+            failing.append(label)
+    if pending or failing:
+        return {"admits": False,
+                "why": "; ".join(part for part in (
+                    f"{len(pending)} check(s) not finished, first {pending[0]}" if pending else "",
+                    f"{len(failing)} check(s) failed, first {failing[0]}" if failing else "",
+                ) if part)}
+    return {"admits": True, "checks": len(rollup)}
+
+
+# --- the bundle and its critic -----------------------------------------------
+
+
+def critic_file(store: str, repository: str, agent: str) -> str:
+    """Where the harness's record of one critic's ending is kept."""
+    return os.path.join(store, SUBDIR, repository, f"{agent}.json")
+
+
+def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
+                   tree_head: str) -> Reading:
+    """Whether the bundle holds, at a tree standing at the change's head."""
+    if tree_head != host_head:
+        return {"admits": False,
+                "why": f"the tree stands at {tree_head[:12]} and the change's head on the host is "
+                       f"{host_head[:12]}, so the bundle is read about another commit"}
+    if answer.get("holds") is not True:
+        open_ids = reader.as_list(answer.get("open"))
+        critic = reader.as_block(answer.get("critic"))
+        why = []
+        if open_ids:
+            why.append(f"criteria {', '.join(str(i) for i in open_ids)} open or stale")
+        if critic.get("confirmed") is not True:
+            moved = reader.as_list(critic.get("moved"))
+            why.append("no QA critic's pass at this state"
+                       + (f" (moved: {', '.join(str(m) for m in moved)})" if moved else ""))
+        return {"admits": False, "why": "the bundle does not hold: " + "; ".join(why or ["unread"])}
+    confirmed = reader.as_block(bundle.get("confirmed"))
+    digest = reader.as_text(confirmed.get("bundle"))
+    return {"admits": True, "bundle": digest, "head": reader.as_text(confirmed.get("head"))}
+
+
+def critic_reading(bundle: reader.Block, store: str, repository: str) -> Reading:
+    """Whether the QA pass names an agent the harness recorded ending as a critic, at its head."""
+    confirmed = reader.as_block(bundle.get("confirmed"))
+    agent = reader.as_text(confirmed.get("agent"))
+    if not confirmed:
+        return {"admits": False, "why": "the bundle carries no QA critic's pass"}
+    if not AGENT_ID.fullmatch(agent):
+        return {"admits": False,
+                "why": "the QA pass names no agent, so nothing shows a critic wrote it rather than "
+                       "the implementing session"}
+    path = critic_file(store, repository, agent)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            loaded: object = json.load(handle)
+        record = reader.as_block(reader.as_value(loaded))
+    except (OSError, ValueError):
+        return {"admits": False,
+                "why": f"the harness recorded no subagent {agent} ending, so nothing shows a "
+                       "critic wrote the pass rather than the implementing session"}
+    if record.get("agent_type") != CRITIC_TYPE:
+        return {"admits": False,
+                "why": f"agent {agent} ended as {record.get('agent_type')!r}, not `{CRITIC_TYPE}`"}
+    if record.get("head") != confirmed.get("head"):
+        return {"admits": False,
+                "why": f"critic {agent} ended at {reader.as_text(record.get('head'))[:12]}, and the "
+                       f"pass is at {reader.as_text(confirmed.get('head'))[:12]}"}
+    return {"admits": True, "agent": agent}
+
+
+# --- the decision ------------------------------------------------------------
+
+
+def mode_of(resolved: Reads) -> str:
+    return reader.as_text(resolved.get(MODE_KEY)) or ASK
+
+
+def decide(resolved: Reads, change: str, item_answer: reader.Block, bundle: reader.Block,
+           tree_head: str, store: str, repository: str, host: HostRun) -> reader.Block:
+    """The five readings, every one taken, and whether together they admit the change."""
+    found = CHANGE.match(change.strip())
+    if not found:
+        raise Unreadable(f"{change!r} is not a change as a record is keyed, `<owner>/<repo>#<n>` "
+                         f"({CITATION}).")
+    slug, number = found.group("slug"), found.group("number")
+    readings: dict[str, reader.Value] = {}
+    state, unread = read_change(slug, number, host)
+    head = reader.as_text(state.get("headRefOid"))
+    if reader.as_text(resolved.get("host.kind")) != GITHUB:
+        unread = f"the policy reads a `{GITHUB}` host, and this project's is another"
+    elif not unread and (state.get("state") != "OPEN" or state.get("isDraft") is True):
+        unread = "the change is not open and ready"
+    if unread:
+        why: reader.Value = unread
+        readings = {name: {"admits": False, "why": why} for name in READINGS}
+    else:
+        files, files_unread = read_files(slug, number, host)
+        listed = state.get("changedFiles")
+        if files_unread:
+            readings["tier"] = {"admits": False, "why": files_unread}
+        elif listed != len(files):
+            readings["tier"] = {"admits": False,
+                                "why": f"the host listed {len(files)} of {listed!r} files"}
+        else:
+            readings["tier"] = tier_reading(reader.as_blocks(resolved.get(TIERS_KEY)), files)
+        readings["bundle"] = bundle_reading(item_answer, bundle, head, tree_head)
+        readings["critic"] = critic_reading(bundle, store, repository)
+        readings["done"] = done_reading(resolved, state)
+        readings["threads"] = threads_reading(slug, number, host)
+    fell_back = [f"{name}: {reader.as_text(reader.as_block(readings[name]).get('why'))}"
+                 for name in READINGS if reader.as_block(readings[name]).get("admits") is not True]
+    return {"mode": AUTO, "change": f"{slug}#{number}", "head": head, "readings": readings,
+            "admits": not fell_back, "fell_back": list[reader.Value](fell_back)}
+
+
+def record_answer(decision: reader.Block) -> str:
+    """The answer the policy's record carries: what admitted the change, by name and digest."""
+    readings = reader.as_block(decision.get("readings"))
+    tier = reader.as_text(reader.as_block(readings.get("tier")).get("tier"))
+    bundle = reader.as_text(reader.as_block(readings.get("bundle")).get("bundle"))
+    agent = reader.as_text(reader.as_block(readings.get("critic")).get("agent"))
+    return f"admitted by {MODE_KEY} {AUTO}; tier {tier}; bundle {bundle}; critic {agent}"
+
+
+def write(decision: reader.Block, run: Callable[[list[str], int], tuple[int, str]] | None = None
+          ) -> tuple[str, int]:
+    """Write § 7's record for an admitted decision, through the one writer § 7 has."""
+    import enforce  # noqa: PLC0415 -- the guard's own writer, never a second one
+
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return enforce.write_record(reader.as_text(decision.get("change")), enforce.MERGE_QUESTION,
+                                record_answer(decision), enforce.POLICY_BY, stamp,
+                                reader.as_text(decision.get("head")), run,
+                                verdict=enforce.APPROVED, policy=True)
+
+
+# --- the hook that records a critic's ending ---------------------------------
+
+
+def critic_ran(payload: reader.Block) -> str | None:
+    """Record a `mjolnir:critic` subagent's ending; the path written, or None where nothing was.
+
+    ⛔ Never raises: a hook that failed here would stop a subagent over a record
+    no role has asked for yet. A payload naming another agent type writes nothing.
+    """
+    if payload.get("agent_type") != CRITIC_TYPE:
+        return None
+    agent = reader.as_text(payload.get("agent_id"))
+    cwd = reader.as_text(payload.get("cwd")) or os.getcwd()
+    if not AGENT_ID.fullmatch(agent):
+        return None
+    try:
+        import ledger  # noqa: PLC0415 -- loaded only where a critic ended
+
+        tree = ledger.top(cwd)
+        store = reader.run_record_store(reader.load(tree))
+        path = critic_file(store, ledger.repository_key(cwd), agent)
+        record: reader.Block = {
+            "agent_id": agent, "agent_type": CRITIC_TYPE,
+            "session_id": reader.as_text(payload.get("session_id")),
+            "head": ledger.head(cwd), "tree": tree,
+            "ended": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        handle, scratch = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".json")
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            json.dump(record, out, indent=2)
+            out.write("\n")
+        os.replace(scratch, path)
+        return path
+    except Exception:  # noqa: BLE001 -- any failure records nothing and stops nothing
+        return None
+
+
+# --- the command line --------------------------------------------------------
+
+
+def _arg(args: argparse.Namespace, name: str) -> str | None:
+    given: object = getattr(args, name, None)
+    return given if isinstance(given, str) else None
+
+
+def _print(answer: reader.Value) -> None:
+    print(json.dumps(answer, indent=2, ensure_ascii=False))
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """The command line. ⚠️ The subcommand's dest is `operation`, never `command`."""
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--skills-root", default=".")
+    parser.add_argument("--self-test", action="store_true")
+    sub = parser.add_subparsers(dest="operation")
+    sub.add_parser("form")
+    sub.add_parser("critic-ran")
+    for name in ("decide", "admit"):
+        command = sub.add_parser(name)
+        command.add_argument("--change", required=True, help="the change, `<owner>/<repo>#<n>`")
+        command.add_argument("--item", required=True)
+        command.add_argument("--root", default=".", help="the tree the item's work is in")
+    return parser
+
+
+def _item_state(resolved: reader.Config, root: str, item: str
+                ) -> tuple[reader.Block, reader.Block, str, str, str]:
+    """The bundle's reading, the bundle, the tree's head, the store and the repository's name."""
+    import ledger  # noqa: PLC0415 -- the carriers § 48 reads through
+    import qa  # noqa: PLC0415
+
+    try:
+        item_ledger = ledger.load(ledger.path_for(resolved, root, item), item)
+        bundle = qa.load(qa.path_for(resolved, root, item), item)
+        now = ledger.binding(root, ledger.config_digest(resolved))
+        answer = qa.read(bundle, item_ledger, now)
+        return (answer, bundle, ledger.head(root), reader.run_record_store(resolved),
+                ledger.repository_key(root))
+    except (ledger.Unreadable, ledger.LedgerError, qa.Unreadable, qa.QAError) as error:
+        raise Unreadable(str(error)) from error
+
+
+def main(argv: list[str], host: HostRun = run_host) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    self_testing: object = args.self_test
+    if self_testing:
+        return self_test()
+    chosen = _arg(args, "operation")
+    if chosen == "form":
+        _print(FORM)
+        return 0
+    if chosen == "critic-ran":
+        with contextlib.suppress(Exception):
+            loaded: object = json.loads(sys.stdin.read() or "{}")
+            critic_ran(reader.as_block(reader.as_value(loaded)))
+        return 0
+    if chosen is None:
+        parser.print_usage(sys.stderr)
+        return 2
+    try:
+        resolved = reader.load(_arg(args, "skills_root") or ".")
+    except reader.ConfigError as error:
+        print(str(error), file=sys.stderr)
+        return 2
+    if mode_of(resolved) != AUTO:
+        _print({"mode": mode_of(resolved), "admits": False,
+                "detail": f"`{MODE_KEY}` is `{mode_of(resolved)}`, so the merge is asked "
+                          f"(§ The loop → The merge ask is the default, {CITATION})."})
+        return 3
+    root = os.path.abspath(_arg(args, "root") or ".")
+    try:
+        answer, bundle, tree_head, store, repository = _item_state(
+            resolved, root, _arg(args, "item") or "")
+        decision = decide(resolved, _arg(args, "change") or "", answer, bundle, tree_head,
+                          store, repository, host)
+    except Unreadable as error:
+        _print({"mode": AUTO, "admits": False, "unread": str(error),
+                "detail": f"nothing was written, so the merge is asked ({CITATION})."})
+        return 2
+    if chosen == "admit" and decision["admits"] is True:
+        said, code = write(decision)
+        decision["record"] = said
+        _print(decision)
+        return 0 if code == 0 else 1
+    _print(decision)
+    return 0 if decision["admits"] is True else 1
+
+
+# --- the suite ---------------------------------------------------------------
+
+
+class _Settings:
+    """A configuration stand-in: the dotted keys the policy reads, and nothing else."""
+
+    def __init__(self, data: reader.Block) -> None:
+        self.data = data
+
+    def get(self, path: str, default: reader.Value = None) -> reader.Value:
+        value: reader.Value = self.data
+        for part in path.split("."):
+            if not isinstance(value, dict) or part not in value:
+                return default
+            value = value[part]
+        return value
+
+
+HEAD = "a" * 40
+OTHER = "b" * 40
+DIGEST = "c" * 64
+
+
+def _a_host(files: list[reader.Block] | None = None, state: reader.Block | None = None,
+            threads: reader.Block | None = None, fails: str = "") -> HostRun:
+    shown_files = files if files is not None else [
+        {"filename": "docs/a.md", "additions": 3, "deletions": 1, "status": "modified"}]
+    change: reader.Block = {"state": "OPEN", "isDraft": False, "headRefOid": HEAD,
+                            "changedFiles": len(shown_files),
+                            "statusCheckRollup": [{"__typename": "CheckRun", "name": "Suite",
+                                                   "status": "COMPLETED",
+                                                   "conclusion": "SUCCESS"}]}
+    change.update(state or {})
+    shown_threads = threads if threads is not None else {"totalCount": 1,
+                                                         "nodes": [{"isResolved": True}]}
+
+    def host(args: list[str]) -> tuple[int, str]:
+        if fails and fails in args:
+            return 1, ""
+        if args[:2] == ["pr", "view"]:
+            return 0, json.dumps(change)
+        if args[:2] == ["api", "--paginate"]:
+            return 0, "\n".join(json.dumps(entry) for entry in shown_files)
+        if args[:2] == ["api", "graphql"]:
+            return 0, json.dumps({"data": {"repository": {"pullRequest": {
+                "reviewThreads": shown_threads}}}})
+        return 1, ""
+    return host
+
+
+def _a_config(**overrides: reader.Value) -> _Settings:
+    data: reader.Block = {
+        "host": {"kind": GITHUB, "checks": [{"workflow": "Suite"}]},
+        "done": [{"check": GATE_GREEN}, {"check": MERGED}],
+        "merge": {"mode": AUTO, "tiers": [{"name": "docs", "paths": ["docs/**", "*.md"],
+                                           "max_changed_lines": 40, "max_deleted_lines": 10}]},
+    }
+    for path, value in overrides.items():
+        block = data
+        parts = path.split("__")
+        for part in parts[:-1]:
+            inner = block.get(part)
+            if not isinstance(inner, dict):
+                inner = {}
+                block[part] = inner
+            block = inner
+        block[parts[-1]] = value
+    return _Settings(data)
+
+
+def _a_bundle(agent: str | None = "agent-1", head: str = HEAD) -> reader.Block:
+    confirmed: reader.Block = {"findings": DIGEST, "bundle": DIGEST, "head": head,
+                               "worktree": DIGEST, "config": DIGEST, "taken": "2026-12-01T00:00:00Z"}
+    if agent is not None:
+        confirmed["agent"] = agent
+    return {"format": 1, "item": "7", "criteria": [{"id": "c1", "readings": []}],
+            "confirmed": confirmed}
+
+
+def _held_answer() -> reader.Block:
+    return {"holds": True, "open": [], "critic": {"confirmed": True}}
+
+
+def _store_with(where: str, agent: str, agent_type: str = CRITIC_TYPE, head: str = HEAD) -> str:
+    path = critic_file(where, "repo-key", agent)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as out:
+        json.dump({"agent_id": agent, "agent_type": agent_type, "head": head}, out)
+    return where
+
+
+def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
+    import enforce  # noqa: PLC0415 -- the guard the record is read by
+    import ledger  # noqa: PLC0415
+    import qa  # noqa: PLC0415
+
+    failures: list[str] = []
+
+    def check_that(name: str, ok: bool, detail: str = "") -> None:
+        print(f"  {'ok' if ok else 'FAIL'}  {name}" + ("" if ok else f" -- {detail}"))
+        if not ok:
+            failures.append(name)
+
+    with tempfile.TemporaryDirectory() as scratch:
+        store = _store_with(scratch, "agent-1")
+        _store_with(scratch, "agent-other", agent_type="general-purpose")
+        _store_with(scratch, "agent-early", head=OTHER)
+
+        def decided(config: _Settings | None = None, host: HostRun | None = None,
+                    answer: reader.Block | None = None, bundle: reader.Block | None = None,
+                    tree_head: str = HEAD) -> reader.Block:
+            return decide(config or _a_config(), "an-owner/a-repo#7",
+                          answer if answer is not None else _held_answer(),
+                          bundle if bundle is not None else _a_bundle(), tree_head, store,
+                          "repo-key", host or _a_host())
+
+        def why(decision: reader.Block, reading: str) -> str:
+            return reader.as_text(reader.as_block(
+                reader.as_block(decision.get("readings")).get(reading)).get("why"))
+
+        whole = decided()
+        check_that("a change inside a tier, with a holding bundle, a recorded critic, a green "
+                   "gate and no open thread is admitted", whole.get("admits") is True, str(whole))
+        check_that("the record names the policy's tier, the bundle and the critic",
+                   record_answer(whole) == f"admitted by {MODE_KEY} {AUTO}; tier docs; bundle "
+                                           f"{DIGEST}; critic agent-1", record_answer(whole))
+
+        # Acceptance 1: outside the tiers.
+        code_file = [{"filename": "src/a.py", "additions": 1, "deletions": 0}]
+        outside = decided(host=_a_host(files=code_file))
+        check_that("a path outside every tier's globs falls back to the ask",
+                   outside.get("admits") is False and "outside" in why(outside, "tier"),
+                   why(outside, "tier"))
+        big = decided(host=_a_host(files=[{"filename": "docs/a.md", "additions": 40,
+                                           "deletions": 1}]))
+        check_that("a change over the tier's line bound falls back to the ask",
+                   big.get("admits") is False and "lines changed" in why(big, "tier"),
+                   why(big, "tier"))
+        removed = decided(host=_a_host(files=[{"filename": "docs/a.md", "additions": 0,
+                                               "deletions": 11, "status": "removed"}]))
+        check_that("a removed file's lines count against the deletion bound",
+                   removed.get("admits") is False and "deleted" in why(removed, "tier"),
+                   why(removed, "tier"))
+        renamed = decided(host=_a_host(files=[{"filename": "docs/b.md",
+                                               "previous_filename": "src/b.py",
+                                               "additions": 0, "deletions": 0}]))
+        check_that("a rename's old path is held to the tier too",
+                   renamed.get("admits") is False and "src/b.py" in why(renamed, "tier"),
+                   why(renamed, "tier"))
+        partial = decided(host=_a_host(state={"changedFiles": 5}))
+        check_that("a file list shorter than the host's count is unread, not admitted",
+                   partial.get("admits") is False and "1 of 5" in why(partial, "tier"),
+                   why(partial, "tier"))
+        second = decided(config=_a_config(merge__tiers=[
+            {"name": "tiny", "paths": ["docs/**"], "max_changed_lines": 1, "max_deleted_lines": 0},
+            {"name": "docs", "paths": ["docs/**"], "max_changed_lines": 40, "max_deleted_lines": 10}]))
+        check_that("the first tier that holds the change is the one named",
+                   reader.as_block(reader.as_block(second.get("readings")).get("tier"))
+                   .get("tier") == "docs", str(second.get("readings")))
+        check_that("`**/` matches no directory and `*` stays within one",
+                   bool(glob("**/a.md").fullmatch("a.md")) and not glob("*.md").fullmatch(
+                       "docs/a.md") and bool(glob("docs/**").fullmatch("docs/x/y.md")))
+
+        # Acceptance 1: a stale bundle, read through § 48's own reader.
+        criterion_text = "the criterion"
+        stale_ledger: reader.Block = {"criteria": [{"id": "c1", "text": criterion_text,
+                                                    "state": "passing"}]}
+        reading: reader.Block = {"text": ledger.text_digest(criterion_text), "head": OTHER,
+                                 "worktree": DIGEST, "config": DIGEST, "state": "passing",
+                                 "command": "true", "status": 0, "executed": 1}
+        stale_bundle: reader.Block = {"format": 1, "item": "7",
+                                      "criteria": [{"id": "c1", "readings": [reading]}]}
+        stale_bundle["confirmed"] = {**reader.as_block(_a_bundle(head=OTHER)["confirmed"]),
+                                     "bundle": qa.judged(stale_bundle)}
+        now: reader.Block = {"head": HEAD, "worktree": DIGEST, "config": DIGEST}
+        stale_answer = qa.read(stale_bundle, stale_ledger, now)
+        stale = decided(answer=stale_answer, bundle=stale_bundle)
+        check_that("a bundle whose reading was taken at an earlier head falls back to the ask",
+                   stale_answer.get("holds") is False and stale.get("admits") is False
+                   and "does not hold" in why(stale, "bundle"), why(stale, "bundle"))
+        moved = decided(tree_head=OTHER)
+        check_that("a tree standing at another commit than the change's head falls back",
+                   moved.get("admits") is False and "another commit" in why(moved, "bundle"),
+                   why(moved, "bundle"))
+
+        # Acceptance 1: the critic is the implementing session.
+        for name, bundle, wanted in (
+            ("a QA pass naming no agent", _a_bundle(agent=None), "names no agent"),
+            ("a QA pass naming an agent the harness never recorded", _a_bundle(agent="agent-9"),
+             "recorded no subagent"),
+            ("a QA pass naming an agent that was not a critic", _a_bundle(agent="agent-other"),
+             "not `mjolnir:critic`"),
+            ("a QA pass naming a critic that ended at another head",
+             _a_bundle(agent="agent-early"), "ended at"),
+        ):
+            got = decided(bundle=bundle)
+            check_that(f"{name} falls back to the ask",
+                       got.get("admits") is False and wanted in why(got, "critic"),
+                       why(got, "critic"))
+
+        # The other two readings.
+        red = decided(host=_a_host(state={"statusCheckRollup": [
+            {"name": "Suite", "status": "COMPLETED", "conclusion": "FAILURE"}]}))
+        check_that("a failed check at the head falls back",
+                   red.get("admits") is False and "failed" in why(red, "done"), why(red, "done"))
+        running = decided(host=_a_host(state={"statusCheckRollup": [
+            {"name": "Suite", "status": "IN_PROGRESS", "conclusion": ""}]}))
+        check_that("a check still running falls back",
+                   running.get("admits") is False and "not finished" in why(running, "done"),
+                   why(running, "done"))
+        human = decided(config=_a_config(done=[{"check": "reviewed", "answered_by": "human"},
+                                               {"check": MERGED}]))
+        check_that("a `done:` check the host does not answer falls back",
+                   human.get("admits") is False and "reviewed" in why(human, "done"),
+                   why(human, "done"))
+        local = decided(config=_a_config(host__checks=[]))
+        check_that("a gate whose verdict is local falls back",
+                   local.get("admits") is False and "local" in why(local, "done"),
+                   why(local, "done"))
+        threaded = decided(host=_a_host(threads={"totalCount": 2, "nodes": [
+            {"isResolved": True}, {"isResolved": False}]}))
+        check_that("an unresolved review thread falls back",
+                   threaded.get("admits") is False and "unresolved" in why(threaded, "threads"),
+                   why(threaded, "threads"))
+        unpaged = decided(host=_a_host(threads={"totalCount": 150, "nodes": [
+            {"isResolved": True}]}))
+        check_that("threads past the page read are unread, not resolved",
+                   unpaged.get("admits") is False and "unread" in why(unpaged, "threads"),
+                   why(unpaged, "threads"))
+        silent = decided(host=_a_host(fails="view"))
+        check_that("a host that does not answer for the change admits nothing",
+                   silent.get("admits") is False and len(reader.as_list(silent.get("fell_back")))
+                   == len(READINGS), str(silent.get("fell_back")))
+        draft = decided(host=_a_host(state={"isDraft": True}))
+        check_that("a draft change is not admitted", draft.get("admits") is False)
+        other_host = decided(config=_a_config(host__kind="gitlab"))
+        check_that("a host the policy does not read admits nothing",
+                   other_host.get("admits") is False)
+        several = decided(host=_a_host(files=code_file, threads={"totalCount": 1, "nodes": [
+            {"isResolved": False}]}), bundle=_a_bundle(agent=None))
+        check_that("every reading is taken, so the fall-back names each reason",
+                   len(reader.as_list(several.get("fell_back"))) == 3,
+                   str(several.get("fell_back")))
+
+        # Acceptance 3: a project stating nothing gets today's ask, from the command line.
+        repo = ledger._scratch_repository(scratch)  # noqa: SLF001 -- the suite's own scaffold
+        hook_store = os.path.join(scratch, "store")
+        project = ledger._scratch_project(scratch, repo, hook_store)  # noqa: SLF001
+
+        stated_path = os.path.join(project, ".claude", "mjolnir.yaml")
+        with open(stated_path, encoding="utf-8") as handle:
+            stated_text = handle.read()
+        with open(stated_path, "w", encoding="utf-8") as out:
+            out.write(re.sub(r"(?m)^merge:\n(?:  .*\n?)*", "", stated_text))
+
+        def refusing_host(args: list[str]) -> tuple[int, str]:
+            raise AssertionError(f"the host was asked {args}")
+
+        with contextlib.redirect_stdout(open(os.devnull, "w", encoding="utf-8")):
+            asked = main(["--skills-root", project, "admit", "--change", "an-owner/a-repo#7",
+                          "--item", "7", "--root", repo], host=refusing_host)
+        with open(stated_path, encoding="utf-8") as handle:
+            stripped = "\nmerge:" not in handle.read()
+        check_that("a project stating no merge setting exits 3 and asks the host nothing",
+                   stripped and asked == 3, str(asked))
+        check_that("the mode a project states nothing for is the ask",
+                   mode_of(_Settings({})) == ASK and mode_of(_a_config(merge__mode=ASK)) == ASK)
+
+        # The record, written through § 7's writer and read by its guard.
+        written: list[str] = []
+
+        def recording(args: list[str], _timeout: int) -> tuple[int, str]:
+            if "--body-file" in args:
+                with open(args[args.index("--body-file") + 1], encoding="utf-8") as handle:
+                    written.append(handle.read())
+            return 0, "https://example.invalid/comment"
+
+        said, code = write(whole, recording)
+        check_that("an admitted decision is written as § 7's record", code == 0 and bool(written),
+                   said)
+        recorded = enforce.recorded_answer(written, enforce.MERGE_QUESTION) if written else None
+        check_that("the record is `approved`, at the head, answered by the policy",
+                   recorded is not None and recorded["verdict"] == enforce.APPROVED
+                   and recorded["at commit"] == HEAD and recorded["answered by"]
+                   == enforce.POLICY_BY, str(recorded))
+
+        def guard_host(comments: list[str], head: str = HEAD
+                       ) -> Callable[[list[str], int], tuple[int, str]]:
+            def run(args: list[str], _timeout: int) -> tuple[int, str]:
+                if args[-1].endswith("/comments"):
+                    return 0, json.dumps([{"body": body} for body in comments])
+                return 0, json.dumps({"head": {"sha": head}, "base": {"ref": "main"}})
+            return run
+
+        class _Guarded(_Settings):
+            skills_root = scratch
+
+        held_config = _Guarded({"merge": {"mode": AUTO}})
+        allowed = enforce.held_to_record(held_config, "an-owner/a-repo", "7",
+                                         host=guard_host(written))
+        check_that("the guard allows a merge the policy's record covers", allowed == {},
+                   str(allowed)[:300])
+        # Acceptance 2: no policy record, so the guard refuses as it refuses any unrecorded merge.
+        bare = enforce.held_to_record(held_config, "an-owner/a-repo", "7", host=guard_host([]))
+        check_that("the guard refuses an auto-merge with no policy record",
+                   "permissionDecision" in json.dumps(bare) and "deny" in json.dumps(bare),
+                   str(bare)[:300])
+        under_ask = enforce.held_to_record(_Guarded({"merge": {"mode": ASK}}), "an-owner/a-repo",
+                                           "7", host=guard_host(written))
+        check_that("the guard refuses the policy's record where the project states `ask`",
+                   "does not state approves nothing" in json.dumps(under_ask, ensure_ascii=False)
+                   or "approves nothing" in json.dumps(under_ask, ensure_ascii=False),
+                   str(under_ask)[:300])
+        later = enforce.held_to_record(held_config, "an-owner/a-repo", "7",
+                                       host=guard_host(written, head=OTHER))
+        check_that("the guard refuses the policy's record at a later head",
+                   "deny" in json.dumps(later) and "commit it read it at" in json.dumps(
+                       later, ensure_ascii=False), str(later)[:300])
+        no_digest = [text.replace(f"bundle {DIGEST}", "bundle none") for text in written]
+        digestless = enforce.held_to_record(held_config, "an-owner/a-repo", "7",
+                                            host=guard_host(no_digest))
+        check_that("the guard refuses a policy record naming no bundle digest",
+                   "deny" in json.dumps(digestless), str(digestless)[:300])
+        typed, typed_code = enforce.write_record(
+            "an-owner/a-repo#7", enforce.MERGE_QUESTION, "yes", enforce.POLICY_BY,
+            "2026-12-01T00:00:00Z", HEAD, recording, verdict=enforce.APPROVED)
+        check_that("the record command refuses the policy's name from anyone but the policy",
+                   typed_code == 2 and "only its carrier" in typed, typed)
+
+        # The hook.
+        check_that("a subagent of another type records nothing",
+                   critic_ran({"agent_type": "general-purpose", "agent_id": "x"}) is None)
+        check_that("an agent id that is no id records nothing",
+                   critic_ran({"agent_type": CRITIC_TYPE, "agent_id": "../x"}) is None)
+        check_that("a critic ending outside any tree records nothing and raises nothing",
+                   critic_ran({"agent_type": CRITIC_TYPE, "agent_id": "ok",
+                               "cwd": os.path.join(scratch, "nowhere")}) is None)
+        os.makedirs(os.path.join(repo, ".claude"))
+        with open(os.path.join(project, ".claude", "mjolnir.yaml"), encoding="utf-8") as handle:
+            stated = handle.read().replace(json.dumps(repo), ".")
+        with open(os.path.join(repo, ".claude", "mjolnir.yaml"), "w", encoding="utf-8") as out:
+            out.write(stated)
+        kept = critic_ran({"agent_type": CRITIC_TYPE, "agent_id": "agent-x", "cwd": repo,
+                           "session_id": "s"})
+        content: reader.Block = {}
+        if kept:
+            with open(kept, encoding="utf-8") as handle:
+                loaded: object = json.load(handle)
+            content = reader.as_block(reader.as_value(loaded))
+        check_that("a critic's ending is recorded in the store, with its type and the tree's head",
+                   kept is not None and kept.startswith(hook_store + os.sep)
+                   and content.get("agent_type") == CRITIC_TYPE
+                   and content.get("head") == ledger.head(repo), str(kept))
+
+    print(f"{len(failures)} failure(s)")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

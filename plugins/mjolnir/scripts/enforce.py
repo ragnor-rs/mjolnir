@@ -372,6 +372,17 @@ QUESTION_VOCABULARY = "recorded_answer.question"
 APPROVED = "approved"
 VERDICT_VOCABULARY = "recorded_answer.verdict"
 
+# § 49's merge policy: the name a record it writes carries in `answered by`, the
+# setting under which a guard holds such a record, and the digest of the bundle
+# it admitted on. ⛔ A record naming the policy is written by its carrier alone:
+# the `record` arm refuses the name, so an answer typed in a session cannot pass
+# for the policy's.
+POLICY_CITATION = "schema § 49 → A merge a project's policy admits, and the record it writes"
+POLICY_BY = "policy merge.mode auto_when_proven"
+MERGE_MODE_KEY = "merge.mode"
+MERGE_MODE_POLICY = "auto_when_proven"
+POLICY_BUNDLE = re.compile(r"\bbundle (?P<digest>[0-9a-f]{64})\b")
+
 # A change named the way the record is keyed. ⛔ The repository is part of the
 # address and not context: a bare number names a different change in every
 # repository the route carries.
@@ -1765,6 +1776,11 @@ def held_to_record(config: Reading, slug: str, number: str, *, host: HostRun | N
         f"    --verdict '<{' | '.join(known) or 'the verdict'}>' \\\n"
         "    --given '<the answer as it came back>' --by '<who answered>'"
     )
+    if answer and answer["verdict"] == APPROVED and answer["answered by"] == POLICY_BY:
+        refused = _policy_refusal(config, slug, number, head, answer)
+        if refused:
+            return _unapproved(config, slug, number, head, mode, asked, f"{refused}\n{again}")
+        return {}
     if answer and answer["verdict"] == APPROVED:
         approved = answer["at commit"]
         if approved == head:
@@ -1811,6 +1827,46 @@ def held_to_record(config: Reading, slug: str, number: str, *, host: HostRun | N
         "one thing this record may not "
         f"carry. What unblocks this is their answer written onto the change:\n{again}"
     )
+
+
+def _policy_refusal(config: Reading, slug: str, number: str, head: str,
+                    answer: dict[str, str]) -> str:
+    """Why a record § 49's policy wrote does not allow this merge; empty where it does.
+
+    ⛔ Held more narrowly than a person's approval, never more widely: the
+    project has to state the setting the record names, the record has to carry
+    the digest of the bundle it admitted on, and it covers exactly the commit
+    it was written at -- `approval_covers: content` does not widen it, since the
+    bundle it rests on is bound to that commit.
+    """
+    try:
+        stated = str(config.get(MERGE_MODE_KEY) or "")
+    except Exception:  # noqa: BLE001 -- a setting that cannot be read admits nothing
+        stated = ""
+    if stated != MERGE_MODE_POLICY:
+        return (
+            f"This command merges {slug}#{number}, and the answer to `{MERGE_QUESTION}` "
+            f"recorded last on it was written by the merge policy (`{POLICY_BY}`) while this "
+            f"project states `{MERGE_MODE_KEY}: {stated or 'nothing'}` ({POLICY_CITATION}). ⛔ "
+            "A record naming a policy the project does not state approves nothing. Put the "
+            "question to a person, then record their answer:"
+        )
+    if not POLICY_BUNDLE.search(answer.get("answer", "")):
+        return (
+            f"This command merges {slug}#{number}, and the merge policy's record on it names no "
+            f"evidence bundle digest ({POLICY_CITATION}). ⛔ The policy admits a merge only on "
+            "a bundle that holds, so a record not naming one is no admission. Run the policy's "
+            "`admit` again, or put the question to a person and record their answer:"
+        )
+    if answer.get("at commit") != head:
+        return (
+            f"This command merges {slug}#{number} at {head}, and the merge policy admitted "
+            f"{answer.get('at commit') or 'no commit'} ({POLICY_CITATION}). ⛔ The bundle the "
+            "policy read is bound to the commit it read it at, so its record covers that commit "
+            "alone. Run the policy's `admit` again at this head, or put the question to a "
+            "person and record their answer:"
+        )
+    return ""
 
 
 def _unapproved(config: Reading, slug: str, number: str, head: str, mode: str,
@@ -3172,7 +3228,7 @@ def verdicts(surface_text: str | None = None) -> list[str]:
 
 def write_record(address: str, question: str, given: str, by: str, at: str,
                  head: str = "", run: HostRun | None = None, *,
-                 verdict: str = "") -> tuple[str, int]:
+                 verdict: str = "", policy: bool = False) -> tuple[str, int]:
     """Write a recorded answer onto a change, and say where it went.
 
     ⛔ A question outside the surface's own vocabulary is refused rather than
@@ -3180,6 +3236,13 @@ def write_record(address: str, question: str, given: str, by: str, at: str,
     absent, so writing one would report an answer recorded and leave the act
     refused — which is the failure the keying rule above is about, one field over.
     """
+    if by.strip() == POLICY_BY and not policy:
+        return (
+            f"Refused: `{POLICY_BY}` is the name the merge policy's own record carries, and "
+            f"only its carrier writes it ({POLICY_CITATION}). ⛔ Nothing was written: an "
+            "answer recorded here names whoever gave it.",
+            2,
+        )
     known = questions()
     if not known:
         return (

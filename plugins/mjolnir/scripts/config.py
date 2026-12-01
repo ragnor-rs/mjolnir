@@ -9292,6 +9292,62 @@ CRITICS_KEY = "critics"
 GOAL_BUDGET_PATH = "goal.budget"
 
 
+MERGE_TIERS_KEY = "merge.tiers"
+MERGE_TIER_BOUNDS = ("max_changed_lines", "max_deleted_lines")
+
+
+def _validate_merge_tiers(data: Block) -> None:
+    """§ 49's tiers: what the merge policy reads a change against.
+
+    ⛔ Refused at load rather than when a change is read: a tier that holds no
+    path, a bound that is no count, or a name the record cannot tell apart would
+    otherwise reach a merge as a policy admitting nothing, or the wrong thing.
+    """
+    if _get(data, "merge.mode") != "auto_when_proven":
+        return
+    tiers = _get(data, MERGE_TIERS_KEY)
+    if not isinstance(tiers, list) or not tiers:
+        raise ConfigError(
+            MERGE_TIERS_KEY,
+            "required when `merge.mode` is `auto_when_proven`: a policy admits only a change "
+            "one of its tiers holds, so a policy with none admits nothing it could name (§ 49).",
+        )
+    seen: set[str] = set()
+    for index, entry in enumerate(tiers):
+        where = f"{MERGE_TIERS_KEY}[{index}]"
+        tier = entry if isinstance(entry, dict) else {}
+        name = tier.get("name")
+        if not isinstance(name, str) or not name.strip() or name in seen:
+            raise ConfigError(
+                where,
+                f"names {name!r}; each tier carries a name, stated once, which the record the "
+                "policy writes carries (§ 49).",
+            )
+        seen.add(name)
+        paths = tier.get("paths")
+        if not isinstance(paths, list) or not paths or not all(
+            isinstance(path, str) and path.strip() for path in paths
+        ):
+            raise ConfigError(
+                where,
+                f"states the globs {paths!r}; a tier is a list of one glob or more, each a "
+                "path read from the repository's top (§ 49).",
+            )
+        for bound in MERGE_TIER_BOUNDS:
+            value = tier.get(bound)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ConfigError(
+                    f"{where}.{bound}",
+                    f"is {value!r}; a tier's bound is a whole number of zero or more (§ 49).",
+                )
+        strays = sorted(set(tier) - {"name", "paths", *MERGE_TIER_BOUNDS})
+        if strays:
+            raise ConfigError(
+                where,
+                f"states {', '.join(strays)}, which § 49 does not declare for a tier.",
+            )
+
+
 def _validate_loop_settings(data: Block, facts: Facts) -> None:
     """§ 46's `critics` and `goal.budget`, which the markers leave open.
 
@@ -13798,6 +13854,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     _validate_spec_corpus(data)
     _validate_built_check(data, facts)
     _validate_loop_settings(data, facts)
+    _validate_merge_tiers(data)
     _validate_open_questions(data)
     # § 41's block, and ⛔ **after § 33's rather than beside it**: the names its
     # `identity` is keyed on are a target's own, so this reads a list the arm
@@ -15592,9 +15649,10 @@ PER_ROOT_BLOCKS = ["branch_model", "code_root_runs_nothing", "command_roots", "h
 RELATIVELY_DECLARED = ("work_item.type_branch_prefix.bug", "bugfix")
 
 MARKED_REQUIRED_WHEN = [
-    # § 46's two, each naming what the non-default arm of its key reads.
+    # § 46's three, each naming what the non-default arm of its key reads.
     ("contract.grouping", "contract.scope", "grouping"),
     ("goal.metric", "goal.source", "metric"),
+    ("merge.tiers", "merge.mode", "auto_when_proven"),
     # § 37's two, each meaningless where the project bills nobody. ⚠️ `rates` is
     # also `# private`, which is the pairing `day_log.evidence.chat.path` below
     # already demonstrates: the condition fires, and what satisfies it is § 28's
@@ -15854,7 +15912,6 @@ MARKED_UNREAD = [
     "goal.on_spent",
     "orchestration.item",
     "orchestration.milestone",
-    "merge.mode",
 ]
 
 MARKED_PRIVATE = [
@@ -27159,28 +27216,39 @@ def _unread_suite(check: _Check) -> None:
           unstated.get("goal.budget") == 3, f"read {unstated.get('goal.budget')!r}")
 
     planted = copy.deepcopy(stated)
-    _must_block(planted["merge"])["mode"] = "auto_when_proven"
+    _must_block(planted["goal"])["on_spent"] = "ask"
     planted["critics"] = 2
     held = loaded(planted)
     check("a stated non-default resolves to the default",
-          held.get("merge.mode") == "ask" and held.get("critics") == 1,
-          f"read {held.get('merge.mode')!r} and {held.get('critics')!r}")
+          held.get("goal.on_spent") == "stop" and held.get("critics") == 1,
+          f"read {held.get('goal.on_spent')!r} and {held.get('critics')!r}")
     check("and the value it stated is kept for the report",
-          held.unread == {"critics": 2, "merge.mode": "auto_when_proven"},
+          held.unread == {"critics": 2, "goal.on_spent": "ask"},
           f"kept {held.unread!r}")
     check("and the report reaches `unavailable`, naming the value and § 46 by its number",
-          any("`merge.mode` is stated as 'auto_when_proven'" in line and line.endswith("(§ 46).")
+          any("`goal.on_spent` is stated as 'ask'" in line and line.endswith("(§ 46).")
               for line in held.unavailable()))
 
     blank = copy.deepcopy(stated)
-    _must_block(blank["merge"])["mode"] = None
+    _must_block(blank["goal"])["on_spent"] = None
     blank["critics"] = None
     silent_blank = loaded(blank)
     check("a marked key written blank takes the default, with nothing reported as stated",
-          silent_blank.get("merge.mode") == "ask" and silent_blank.get("critics") == 1
+          silent_blank.get("goal.on_spent") == "stop" and silent_blank.get("critics") == 1
           and silent_blank.unread == {},
-          f"read {silent_blank.get('merge.mode')!r}, {silent_blank.get('critics')!r}, "
+          f"read {silent_blank.get('goal.on_spent')!r}, {silent_blank.get('critics')!r}, "
           f"unread {silent_blank.unread!r}")
+
+    # § 49's setting is read, and its tiers are what it reads.
+    a_tier: Block = {"name": "docs", "paths": ["docs/**"], "max_changed_lines": 40,
+                     "max_deleted_lines": 10}
+    policy = copy.deepcopy(stated)
+    policy["merge"] = {"mode": "auto_when_proven", "tiers": [a_tier]}
+    admitted = loaded(policy)
+    check("a stated `auto_when_proven` is read rather than resolved, the key carrying no mark",
+          admitted.get("merge.mode") == "auto_when_proven" and admitted.unread == {}
+          and admitted.get("merge.tiers") == [a_tier],
+          f"read {admitted.get('merge.mode')!r}, unread {admitted.unread!r}")
 
     # ⛔ The collection form, whose views share every block with the project's
     # dict and with each other: a key resolved in place at the first root left
@@ -27191,16 +27259,16 @@ def _unread_suite(check: _Check) -> None:
           bool(collection))
     if collection:
         several = copy.deepcopy(_must_block(collection))
-        several["merge"] = {"mode": "auto_when_proven"}
+        several["contract"] = {"scope": "item"}
         several["goal"] = {**_must_block(several.get("goal") or {}), "on_spent": "ask"}
         several["critics"] = 2
-        wanted = {"critics": 2, "goal.on_spent": "ask", "merge.mode": "auto_when_proven"}
+        wanted = {"critics": 2, "goal.on_spent": "ask", "contract.scope": "item"}
         project = loaded(several)
         check("in the collection form the project's record holds every stated value",
               project.unread == wanted, f"kept {project.unread!r}")
         check("and so does every root's own view, each resolved to the default",
               len(project.views) > 1 and all(
-                  view.unread == wanted and view.get("merge.mode") == "ask"
+                  view.unread == wanted and view.get("contract.scope") == "none"
                   and view.get("goal.on_spent") == "stop"
                   for view in project.views.values()),
               f"kept {[(k, v.unread) for k, v in project.views.items()]!r}")
@@ -27215,6 +27283,21 @@ def _unread_suite(check: _Check) -> None:
     refusals: tuple[tuple[str, Callable[[Block], None], str], ...] = (
         ("a value outside the key's alternation, which no mark resolves away",
          lambda d: _must_block(d["merge"]).__setitem__("mode", "auto"), "merge.mode"),
+        ("a merge policy stating no tier, which would admit nothing it could name",
+         lambda d: d.__setitem__("merge", {"mode": "auto_when_proven"}), "merge.tiers"),
+        ("a tier with no glob, which holds no path",
+         lambda d: d.__setitem__("merge", {"mode": "auto_when_proven", "tiers": [
+             {"name": "a", "paths": [], "max_changed_lines": 1, "max_deleted_lines": 0}]}),
+         "merge.tiers[0]"),
+        ("a tier whose bound is no whole number",
+         lambda d: d.__setitem__("merge", {"mode": "auto_when_proven", "tiers": [
+             {"name": "a", "paths": ["**"], "max_changed_lines": -1, "max_deleted_lines": 0}]}),
+         "merge.tiers[0].max_changed_lines"),
+        ("a tier's name stated twice, which the record could not tell apart",
+         lambda d: d.__setitem__("merge", {"mode": "auto_when_proven", "tiers": [
+             {"name": "a", "paths": ["**"], "max_changed_lines": 1, "max_deleted_lines": 0},
+             {"name": "a", "paths": ["**"], "max_changed_lines": 1, "max_deleted_lines": 0}]}),
+         "merge.tiers[1]"),
         ("no critic at all, which would take away the reviewing role's read",
          lambda d: d.__setitem__("critics", 0), "critics"),
         ("a count of critics written as a list of uses",
