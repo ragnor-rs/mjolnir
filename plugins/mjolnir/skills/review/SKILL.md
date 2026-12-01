@@ -658,6 +658,14 @@ Where it reports none kept, nothing here runs and the reply says so. Where it re
 3. **Read the bundle**: `qa.py read --item <the item> --root <work-root>`. ⛔ Only an exit of 0 is a
    bundle that holds. A criterion open, a reading refused as stale and a pass not confirmed are each
    reported as they came back, and none is folded into a green.
+4. **Render it into the change's body**, whatever the read returned. Write the body as the host
+   holds it to a file outside the tree, then
+   `qa.py render --item <the item> --into <that file> --root <work-root>`, and write the file back
+   to the change. The section is never edited by hand, and the finishing role's merge ask is not
+   put over a section that differs from the render
+   ([`§ 48`](../../config/schema.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds)).
+   A fix pushed after this moves the head, so the readings and the section are taken again after
+   it.
 
 ⛔ **No reading here is taken against a live environment.** The carrier refuses the shapes it can
 read, and a target this change is verified on is the accepting role's at

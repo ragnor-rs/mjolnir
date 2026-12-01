@@ -31,14 +31,20 @@ Usage:
                                                    record the QA critic's pass over the bundle
     qa.py [--skills-root S] read --item N [--root R]
                                                    every criterion's evidence at the tree's state now
+    qa.py [--skills-root S] render --item N [--into BODY] [--root R]
+                                                   the body's evidence section, printed or written
+                                                   into BODY in place
+    qa.py [--skills-root S] ask --item N --body BODY --head SHA [--root R]
+                                                   whether the merge ask may be put over BODY
     qa.py --self-test                              plant each refused shape and assert the refusal
 
 Exit status: 0 the answer was produced (for `read`: every criterion passing on
 a reading at this state of the tree or uncovered with a reason, under a QA
-critic's pass read at this state; for `take`: the reading passed), 1 a request
-was refused, or `read` or `take` found a criterion open, 2 the configuration,
-the tree, the ledger, the bundle or a findings file could not be read, or the
-bundle on disk does not hold to the format.
+critic's pass read at this state; for `take`: the reading passed; for `ask`:
+the ask may be put), 1 a request was refused, `read` or `take` found a
+criterion open, or `ask` withdrew the ask, 2 the configuration, the tree, the
+ledger, the bundle, a body or a findings file could not be read, or the bundle
+on disk does not hold to the format.
 """
 
 from __future__ import annotations
@@ -61,6 +67,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import check_body_sections as body_grammar  # noqa: E402 -- § 20's reading of a body, never a second
 import config as reader  # noqa: E402 -- the one reader, never a second parser
 import executed  # noqa: E402 -- § 16's grammar, never a second one
 import ledger  # noqa: E402 -- § 44's binding and criteria, never a second copy
@@ -74,6 +81,13 @@ READING_STATES = (PASSING, FAILING)
 # What `read` says of a criterion. ⛔ Only the first two let the bundle hold.
 UNCOVERED, OPEN, STALE = "uncovered", "open", "stale"
 LOCAL = "local"
+# The section a change's body carries, rendered from the ledger and the bundle.
+# ⛔ Procedure's heading, as the open-items section's is: no key states it.
+SECTION = "Evidence"
+OPEN_ITEMS = "open items"
+NONE = "—"
+NO_LEDGER = ("No criteria ledger is kept for this item, so there is no evidence bundle to show "
+             "(§ 44, § 48).")
 LIVE_GUARD_TOOLS = "live_guard.session_tools"
 LIVE_GUARD_LOCAL = "live_guard.local_names"
 
@@ -584,8 +598,15 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
     return reader.as_block(bundle.get("confirmed"))
 
 
-def read(bundle: reader.Block, item_ledger: reader.Block, now: reader.Block) -> reader.Block:
-    """Every criterion of the ledger with its evidence at the binding `now`, and whether it holds."""
+def latest(bundle: reader.Block, item_ledger: reader.Block) -> list[reader.Block]:
+    """Each ledger criterion in its order, with its uncovered reason or its latest reading.
+
+    ⛔ The one derivation of what the bundle says per criterion, read by `read`
+    here and by the accepting role's record (§ 41), so the two cannot line up
+    differently. A criterion the ledger stands uncovered is uncovered here
+    with the ledger's reason, a bundle criterion the ledger does not hold is
+    refused, and a criterion with neither carries no `latest`.
+    """
     entries = {reader.as_text(entry.get("id")): entry
                for entry in reader.as_blocks(bundle.get("criteria"))}
     known = {reader.as_text(entry.get("id")) for entry in reader.as_blocks(item_ledger.get("criteria"))}
@@ -593,41 +614,56 @@ def read(bundle: reader.Block, item_ledger: reader.Block, now: reader.Block) -> 
     if strays:
         raise Malformed(f"the bundle carries criteria {strays} the item's ledger does not "
                         f"({CITATION}).")
+    held: list[reader.Block] = []
+    for criterion in reader.as_blocks(item_ledger.get("criteria")):
+        ident = reader.as_text(criterion.get("id"))
+        entry = entries.get(ident, {})
+        one: reader.Block = {"id": ident, "text": reader.as_text(criterion.get("text"))}
+        if criterion.get("state") == ledger.UNCOVERED or "reason" in entry:
+            one["reason"] = entry.get("reason") or criterion.get("reason")
+        else:
+            taken = reader.as_blocks(entry.get("readings"))
+            if taken:
+                one["latest"] = taken[-1]
+        held.append(one)
+    return held
+
+
+def read(bundle: reader.Block, item_ledger: reader.Block, now: reader.Block) -> reader.Block:
+    """Every criterion of the ledger with its evidence at the binding `now`, and whether it holds."""
     readings: list[reader.Value] = []
     open_ids: list[reader.Value] = []
     refused: list[reader.Value] = []
-    for criterion in reader.as_blocks(item_ledger.get("criteria")):
-        ident = reader.as_text(criterion.get("id"))
-        text = reader.as_text(criterion.get("text"))
-        entry = entries.get(ident, {})
+    for one in latest(bundle, item_ledger):
+        ident = reader.as_text(one.get("id"))
+        text = reader.as_text(one.get("text"))
         shown: reader.Block = {"id": ident, "text": text}
-        if criterion.get("state") == ledger.UNCOVERED or "reason" in entry:
+        if "reason" in one:
             shown["reading"] = UNCOVERED
-            shown["reason"] = entry.get("reason") or criterion.get("reason")
+            shown["reason"] = one.get("reason")
             readings.append(shown)
             continue
-        taken = reader.as_blocks(entry.get("readings"))
-        if not taken:
+        if "latest" not in one:
             shown["reading"] = OPEN
             open_ids.append(ident)
             readings.append(shown)
             continue
-        latest = taken[-1]
-        shown["evidence"] = {part: latest.get(part) for part in
+        latest_reading = reader.as_block(one.get("latest"))
+        shown["evidence"] = {part: latest_reading.get(part) for part in
                              ("command", "status", "executed", "skipped", "environment", "head",
-                              "artifact", "taken") if part in latest}
-        if latest.get("text") != ledger.text_digest(text):
+                              "artifact", "taken") if part in latest_reading}
+        if latest_reading.get("text") != ledger.text_digest(text):
             shown["reading"] = STALE
             shown["why"] = "the criterion was reworded in the ledger since the reading"
         else:
-            moved = ledger.stale_by(latest, now)
+            moved = ledger.stale_by(latest_reading, now)
             if moved:
                 shown["reading"] = STALE
                 shown["why"] = (f"evidence from an earlier {', '.join(moved)}: taken at "
-                                f"{reader.as_text(latest.get('head'))[:12]}")
+                                f"{reader.as_text(latest_reading.get('head'))[:12]}")
             else:
-                shown["reading"] = reader.as_text(latest.get("state"))
-        artifact = latest.get("artifact")
+                shown["reading"] = reader.as_text(latest_reading.get("state"))
+        artifact = latest_reading.get("artifact")
         if isinstance(artifact, dict) and shown["reading"] == PASSING:
             kept = reader.as_text(reader.as_block(artifact).get("path"))
             try:
@@ -664,6 +700,200 @@ def read(bundle: reader.Block, item_ledger: reader.Block, now: reader.Block) -> 
     }
 
 
+def current(resolved: reader.Config, root: str, item: str) -> reader.Block | None:
+    """`read`'s answer at the tree's state now; None where the item keeps no ledger."""
+    ledger_path = ledger.path_for(resolved, root, item)
+    if not os.path.exists(ledger_path):
+        return None
+    item_ledger = ledger.load(ledger_path, item)
+    now = ledger.binding(root, ledger.config_digest(resolved))
+    return read(load(path_for(resolved, root, item), item), item_ledger, now)
+
+
+# --- the section a change's body carries, and the ask it holds --------------
+
+
+def _cell(text: str) -> str:
+    """One table cell: one line, its backslashes and then its pipes escaped."""
+    return " ".join(text.split()).replace("\\", "\\\\").replace("|", "\\|")
+
+
+def _code(text: str) -> str:
+    """A code span over one cell's text, wide enough for any backtick inside it."""
+    flat = _cell(text)
+    return f"`` {flat} ``" if "`" in flat else f"`{flat}`"
+
+
+def section(answer: reader.Block | None) -> str:
+    """The body section, rendered from `read`'s answer and from nothing else.
+
+    ⛔ Nothing in it is typed by a role: every line is the ledger's criteria and
+    the bundle's readings at the state `answer` was read at, so the section and
+    the ledger cannot disagree. Where the item keeps no ledger the section says
+    that, in one line.
+    """
+    if answer is None:
+        return NO_LEDGER
+    at = reader.as_text(reader.as_block(answer.get("at")).get("head"))
+    critic_reading = reader.as_block(answer.get("critic"))
+    moved = reader.as_texts(critic_reading.get("moved"))
+    if critic_reading.get("confirmed") is True:
+        passed = "the QA critic's pass is confirmed at this state"
+    elif moved:
+        passed = (f"the QA critic's pass was taken before its {', '.join(moved)} moved, and "
+                  f"confirms nothing")
+    else:
+        passed = "no QA critic's pass is recorded"
+    holds = "The bundle holds." if answer.get("holds") is True else "The bundle does not hold."
+    lines = [f"Rendered from the criteria ledger and the evidence bundle ({CITATION}) at `{at}`; "
+             f"{passed}. {holds}", "",
+             "| Criterion | Reading | Command | Executed | Artifact |",
+             "|---|---|---|---|---|"]
+    for entry in reader.as_blocks(answer.get("criteria")):
+        state = reader.as_text(entry.get("reading"))
+        shown = state
+        if state == UNCOVERED:
+            shown = f"{UNCOVERED}: {reader.as_text(entry.get('reason'))}"
+        elif state == STALE:
+            shown = f"{STALE}: {reader.as_text(entry.get('why'))}"
+        elif state == OPEN:
+            shown = f"{OPEN}: no reading taken"
+        evidence = reader.as_block(entry.get("evidence"))
+        command = reader.as_text(evidence.get("command"))
+        count = evidence.get("executed")
+        artifact = reader.as_block(evidence.get("artifact"))
+        kept = reader.as_text(artifact.get("path"))
+        digest = reader.as_text(artifact.get("digest"))[:12]
+        cells = [f"{reader.as_text(entry.get('id'))}: {_cell(reader.as_text(entry.get('text')))}",
+                 _cell(shown), _code(command) if command else NONE,
+                 str(count) if isinstance(count, int) else NONE,
+                 f"{_code(os.path.basename(kept))} {_code(digest)}" if kept else NONE]
+        lines.append(f"| {' | '.join(cells)} |")
+    return "\n".join(lines)
+
+
+def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
+    """Every heading outside a fenced block: its line, its level, and its text as § 20 reads it."""
+    found: list[tuple[int, int, str]] = []
+    fenced = False
+    for index, line in enumerate(lines):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        match = None if fenced else body_grammar.HEADING.match(line)
+        if match:
+            hashes: str = match.group(1)
+            titled: str = match.group(2)
+            found.append((index, len(hashes),
+                          titled.strip().strip(body_grammar.DECORATION).strip().lower()))
+    return found
+
+
+def _spans(lines: list[str]) -> list[tuple[int, int]]:
+    """Each section under the heading, from its heading to the next at its level or above.
+
+    ⛔ A subheading is inside the section, so text written by hand under one is
+    part of what is replaced and of what is compared.
+    """
+    headings = _headings(lines)
+    spans: list[tuple[int, int]] = []
+    for place, (start, level, title) in enumerate(headings):
+        if title != SECTION.lower():
+            continue
+        end = next((index for index, depth, _ in headings[place + 1:] if depth <= level),
+                   len(lines))
+        spans.append((start, end))
+    return spans
+
+
+def into(body: str, rendered: str) -> str:
+    """`body` with its section replaced by `rendered`, or added before the open-items section."""
+    lines = body.splitlines()
+    block = [f"## {SECTION}", "", *rendered.splitlines(), ""]
+    mine = _spans(lines)
+    if len(mine) > 1:
+        raise QAError(f"the body states `{SECTION}` {len(mine)} times; there is one section to "
+                      f"render into ({CITATION}).")
+    if mine:
+        start, end = mine[0]
+        lines[start:end] = block
+    else:
+        before = [index for index, _, title in _headings(lines) if title == OPEN_ITEMS]
+        if before:
+            lines[before[0]:before[0]] = block
+        else:
+            lines.extend(["", *block] if lines and lines[-1].strip() else block)
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def _trimmed(lines: list[str]) -> list[str]:
+    held = [line.rstrip() for line in lines]
+    while held and not held[0]:
+        held.pop(0)
+    while held and not held[-1]:
+        held.pop()
+    return held
+
+
+def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str,
+        clean: bool) -> reader.Block:
+    """Whether the merge ask may be put over this body, and every reason it is withdrawn.
+
+    ⛔ Withdrawn where the bundle predates the change's head: a reading taken at
+    an earlier state, a QA critic's pass that is not confirmed at this state
+    over these readings (none recorded included), or a tree standing anywhere
+    but the head about to merge with nothing beyond it (`clean`). Withdrawn too
+    where the body's section is not what the ledger and the bundle render now,
+    since a section written by hand, or rendered at an earlier state, shows the
+    person something other than the evidence. An open, failing or uncovered
+    criterion withdraws nothing: it is shown in the section, and the person
+    reads it there.
+    """
+    if not ledger.SHA.match(change_head):
+        raise QAError(f"the change's head {change_head!r} is not a whole commit name; the ask is "
+                      f"held against the head the host reports ({CITATION}).")
+    withdrawn: list[reader.Value] = []
+    if change_head != tree_head:
+        withdrawn.append(f"the change is at {change_head} and the tree at {tree_head}, so the "
+                         f"bundle was not read at the head about to merge")
+    if not clean:
+        withdrawn.append("the tree carries changes beyond its head, so evidence read over it is "
+                         "about content the change does not hold")
+    if answer is not None:
+        for refusal in reader.as_blocks(answer.get("refused")):
+            withdrawn.append(f"criterion {reader.as_text(refusal.get('id'))}'s reading is stale: "
+                             f"{reader.as_text(refusal.get('why'))}")
+        critic_reading = reader.as_block(answer.get("critic"))
+        moved = reader.as_texts(critic_reading.get("moved"))
+        if moved:
+            withdrawn.append(f"the QA critic's pass was taken before its {', '.join(moved)} moved")
+        elif critic_reading.get("confirmed") is not True:
+            withdrawn.append("no QA critic's pass is recorded over the bundle, so no reader "
+                             "judged the readings")
+    rendered = section(answer)
+    lines = body.splitlines()
+    found = [lines[start + 1:end] for start, end in _spans(lines)]
+    if not found:
+        withdrawn.append(f"the body carries no `{SECTION}` section; `qa.py render --into` writes it")
+    elif len(found) > 1:
+        withdrawn.append(f"the body states `{SECTION}` {len(found)} times")
+    elif _trimmed(found[0]) != _trimmed(rendered.splitlines()):
+        withdrawn.append(f"the body's `{SECTION}` section is not what the ledger and the bundle "
+                         f"render at this state: it was written by hand or rendered at another "
+                         f"state, and `qa.py render --into` writes it again")
+    return {
+        "item": answer.get("item") if answer is not None else None,
+        "head": change_head,
+        "ledger": answer is not None,
+        "section": SECTION,
+        "summary": rendered.splitlines()[0],
+        "criteria": [{"id": entry.get("id"), "reading": entry.get("reading")}
+                     for entry in reader.as_blocks(answer.get("criteria"))] if answer else [],
+        "put": not withdrawn,
+        "withdrawn": withdrawn,
+    }
+
+
 # --- the command line -------------------------------------------------------
 
 
@@ -676,6 +906,15 @@ def _print(answer: reader.Value) -> None:
     print(json.dumps(answer, indent=2, ensure_ascii=False))
 
 
+def _body(given: str) -> str:
+    """A change's body read from a file; an absent or unreadable one is never read as empty."""
+    try:
+        with open(given, encoding="utf-8") as handle:
+            return handle.read()
+    except (OSError, UnicodeDecodeError) as error:
+        raise Unreadable(f"the body at {given} could not be read: {error}") from error
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line. ⚠️ The subcommand's dest is `operation`, never `command`."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
@@ -683,10 +922,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
     sub.add_parser("form")
-    for name in ("path", "take", "uncover", "confirm", "read"):
+    for name in ("path", "take", "uncover", "confirm", "read", "render", "ask"):
         command = sub.add_parser(name)
         command.add_argument("--item", required=True)
         command.add_argument("--root", default=".", help="the tree the item's work is in")
+        if name == "render":
+            command.add_argument("--into", default=None,
+                                 help="a body file the section is written into, in place")
+        if name == "ask":
+            command.add_argument("--body", required=True,
+                                 help="the change's body, as the host holds it")
+            command.add_argument("--head", required=True,
+                                 help="the change's head commit, whole, as the host reports it")
         if name in ("take", "uncover"):
             command.add_argument("--criterion", required=True, help="the ledger's id for it")
         if name == "take":
@@ -724,6 +971,25 @@ def main(argv: list[str]) -> int:
         if chosen == "path":
             _print({"item": item, "path": path, "kept": os.path.exists(path)})
             return 0
+        if chosen in ("render", "ask"):
+            rendered_from = current(resolved, root, item)
+            if chosen == "render":
+                rendered = section(rendered_from)
+                target = _arg(args, "into")
+                if target is None:
+                    print(rendered)
+                    return 0
+                written = into(_body(target), rendered)
+                with open(target, "w", encoding="utf-8") as out:
+                    out.write(written)
+                _print({"item": item, "into": target, "section": SECTION,
+                        "summary": rendered.splitlines()[0]})
+                return 0
+            clean = ledger.worktree_digest(root) == hashlib.sha256(b"").hexdigest()
+            verdict = ask(rendered_from, _body(_arg(args, "body") or ""), _arg(args, "head") or "",
+                          ledger.head(root), clean)
+            _print(verdict)
+            return 0 if verdict["put"] else 1
         ident = _arg(args, "criterion") or ""
         if chosen == "take":
             timeout: object = getattr(args, "timeout", None)
@@ -936,6 +1202,12 @@ def self_test() -> int:
         answer = read(load(path, "7"), item_ledger, now)
         check_that("every criterion passing or uncovered still waits on the QA critic",
                    answer["open"] == [] and answer["holds"] is False, str(answer))
+        unjudged = ask(answer, into("## Summary\n\nx\n", section(answer)), ledger.head(repo),
+                       ledger.head(repo), True)
+        check_that("fresh readings no QA critic's pass judged withdraw the ask",
+                   unjudged["put"] is False
+                   and "no QA critic's pass is recorded" in str(unjudged["withdrawn"]),
+                   str(unjudged))
 
         findings = os.path.join(where, "findings.json")
         head = ledger.head(repo)
@@ -975,6 +1247,101 @@ def self_test() -> int:
                    and answer["holds"] is False, str(answer["critic"]))
         confirm(path, "7", repo, config, critic.load(findings))
 
+        print("the body's section, rendered from the ledger")
+        holding = current(resolved, repo, "7")
+        rendered = section(holding)
+        rows = [line for line in rendered.splitlines() if line.startswith("| c")]
+        check_that("the section has one row per ledger criterion, in the ledger's order",
+                   [row.split(":", 1)[0] for row in rows] == ["| c1", "| c2", "| c3"], rendered)
+        check_that("each row carries the ledger's wording and the bundle's reading",
+                   "the page lists every order" in rows[0] and f"| {PASSING} |" in rows[0]
+                   and "no customer channel exists outside production" in rows[2], rendered)
+        check_that("each row is five cells, a pipe inside a cell escaped",
+                   all(len(re.split(r"(?<!\\)\|", row)) == 7 for row in rows)
+                   and _cell("a | b\nc") == "a \\| b c", rendered)
+        check_that("the section names the head it was read at and that the bundle holds",
+                   head in rendered.splitlines()[0] and "The bundle holds." in rendered, rendered)
+        draft = "## Summary\n\nWhat changed.\n\n## Open items\n\nNone.\n"
+        body = into(draft, rendered)
+        check_that("the section is written before the open-items section",
+                   body.index(f"## {SECTION}") < body.index("## Open items")
+                   and body.startswith("## Summary"), body)
+        check_that("writing it again over the same state changes nothing",
+                   into(body, rendered) == body, into(body, rendered))
+        verdict = ask(holding, body, head, head, True)
+        check_that("a body carrying the section as rendered at the head puts the ask",
+                   verdict["put"] is True, str(verdict))
+        edited = body.replace(f"| {PASSING} |", f"| {PASSING} (checked by hand) |", 1)
+        verdict = ask(holding, edited, head, head, True)
+        check_that("a section edited by hand withdraws the ask",
+                   verdict["put"] is False and "written by hand" in str(verdict["withdrawn"]),
+                   str(verdict))
+        verdict = ask(holding, draft, head, head, True)
+        check_that("a body with no section withdraws the ask",
+                   verdict["put"] is False and "no `Evidence` section" in str(verdict["withdrawn"]),
+                   str(verdict))
+        doubled = body + f"\n## {SECTION}\n\n{rendered}\n"
+        check_that("a body stating the section twice withdraws the ask",
+                   ask(holding, doubled, head, head, True)["put"] is False, "put")
+        ok, detail = refused(lambda: into(doubled, rendered), "2 times")
+        check_that("a body stating the section twice is not written into", ok, detail)
+        verdict = ask(holding, body, "1" * 40, head, True)
+        check_that("a change whose head is not the tree's withdraws the ask",
+                   verdict["put"] is False and "not read at the head" in str(verdict["withdrawn"]),
+                   str(verdict))
+        ok, detail = refused(lambda: ask(holding, body, head[:12], head, True), "whole commit")
+        check_that("an abbreviated head is refused", ok, detail)
+        verdict = ask(holding, body, head, head, False)
+        check_that("a tree carrying changes beyond its head withdraws the ask",
+                   verdict["put"] is False and "beyond its head" in str(verdict["withdrawn"]),
+                   str(verdict))
+        annotated = body.replace("## Open items",
+                                 "### c1\n\npassing, checked by hand\n\n## Open items", 1)
+        verdict = ask(holding, annotated, head, head, True)
+        check_that("text written by hand under a subheading inside the section withdraws the ask",
+                   verdict["put"] is False and "written by hand" in str(verdict["withdrawn"]),
+                   str(verdict))
+        check_that("rendering into such a body replaces the subheading with the section",
+                   into(annotated, rendered) == body, into(annotated, rendered))
+        check_that("a backslash before a pipe in a cell is escaped too, so the cell stays one",
+                   _cell("a \\| b") == "a \\\\\\| b"
+                   and len(re.split(r"(?<!\\)(?:\\\\)*\|", f"| {_cell('a \\| b')} |")) == 3,
+                   _cell("a \\| b"))
+        lone = ledger.load(ledger_path, "7")
+        copied: object = json.loads(json.dumps(load(path, "7")))
+        planted_bundle = reader.as_block(reader.as_value(copied))
+        planted_bundle["criteria"] = [*reader.as_blocks(planted_bundle.get("criteria")),
+                                      {"id": "c9", "reason": "x"}]
+        ok, detail = malformed(lambda: latest(planted_bundle, lone), "c9")
+        check_that("a bundle criterion the ledger does not hold is refused by the one derivation",
+                   ok, detail)
+        bare = into(draft, section(None))
+        verdict = ask(None, bare, head, head, True)
+        check_that("an item keeping no ledger renders that, and the ask is put over it",
+                   section(None) == NO_LEDGER and verdict["put"] is True
+                   and verdict["ledger"] is False, str(verdict))
+        body_file = os.path.join(where, "body.md")
+        with open(body_file, "w", encoding="utf-8") as out:
+            out.write(draft)
+        check_that("`render --into` writes the section into the body file",
+                   _quiet(lambda: main(["--skills-root", project, "render", "--item", "7",
+                                        "--root", repo, "--into", body_file])) == 0
+                   and _body(body_file) == body, _body(body_file))
+        check_that("`ask` exits 0 where the ask may be put",
+                   _quiet(lambda: main(["--skills-root", project, "ask", "--item", "7",
+                                        "--root", repo, "--body", body_file,
+                                        "--head", head])) == 0, "")
+        dirt = os.path.join(repo, "dirt.txt")
+        with open(dirt, "w", encoding="utf-8") as out:
+            out.write("not committed\n")
+        try:
+            check_that("`ask` exits 1 where the tree carries a file beyond its head",
+                       _quiet(lambda: main(["--skills-root", project, "ask", "--item", "7",
+                                            "--root", repo, "--body", body_file,
+                                            "--head", head])) == 1, "")
+        finally:
+            os.remove(dirt)
+
         print("evidence from an earlier head")
         with open(os.path.join(repo, "a.txt"), "w", encoding="utf-8") as handle:
             handle.write("two\n")
@@ -986,6 +1353,20 @@ def self_test() -> int:
                    refusals == {"c1", "c2"} and answer["holds"] is False, str(answer))
         check_that("the critic's pass at the earlier head no longer confirms",
                    reader.as_block(answer["critic"]).get("confirmed") is False, str(answer))
+        moved_head = ledger.head(repo)
+        verdict = ask(answer, body, moved_head, moved_head, True)
+        check_that("a bundle that predates the head withdraws the ask, naming each stale reading",
+                   verdict["put"] is False
+                   and "criterion c1's reading is stale" in str(verdict["withdrawn"])
+                   and "QA critic's pass was taken before" in str(verdict["withdrawn"]),
+                   str(verdict))
+        verdict = ask(answer, into(body, section(answer)), moved_head, moved_head, True)
+        check_that("rendering the section again at the new head does not put the ask",
+                   verdict["put"] is False and verdict["withdrawn"] != [], str(verdict))
+        check_that("`ask` exits 1 where the bundle predates the head",
+                   _quiet(lambda: main(["--skills-root", project, "ask", "--item", "7",
+                                        "--root", repo, "--body", body_file,
+                                        "--head", moved_head])) == 1, "")
 
         print("a bundle edited by hand")
         with open(path, encoding="utf-8") as handle:
@@ -1001,20 +1382,20 @@ def self_test() -> int:
             ok, detail = malformed(lambda: load(path, "7"), fragment)
             check_that(name, ok, detail)
 
-        def latest(bundle: reader.Block, ident: str) -> reader.Block:
+        def newest(bundle: reader.Block, ident: str) -> reader.Block:
             for entry in reader.as_blocks(bundle.get("criteria")):
                 if entry.get("id") == ident:
                     return reader.as_blocks(entry.get("readings"))[-1]
             raise AssertionError(ident)
 
         def no_count(bundle: reader.Block) -> None:
-            latest(bundle, "c1")["executed"] = None
+            newest(bundle, "c1")["executed"] = None
 
         def zero_count(bundle: reader.Block) -> None:
-            latest(bundle, "c1")["executed"] = 0
+            newest(bundle, "c1")["executed"] = 0
 
         def passing_over_red(bundle: reader.Block) -> None:
-            latest(bundle, "c1")["status"] = 1
+            newest(bundle, "c1")["status"] = 1
 
         def failing_made_passing(bundle: reader.Block) -> None:
             for entry in reader.as_blocks(bundle.get("criteria")):
@@ -1034,7 +1415,7 @@ def self_test() -> int:
                     entry["reason"] = ""
 
         def live_env(bundle: reader.Block) -> None:
-            reader.as_block(latest(bundle, "c1")["environment"])["kind"] = "production"
+            reader.as_block(newest(bundle, "c1")["environment"])["kind"] = "production"
 
         def another_item(bundle: reader.Block) -> None:
             bundle["item"] = "8"
