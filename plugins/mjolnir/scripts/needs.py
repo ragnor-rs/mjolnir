@@ -53,6 +53,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config  # noqa: E402 -- the one reader of the surface
+import spend  # noqa: E402 -- the one matcher of what § 19 says spends
 import verify  # noqa: E402 -- the one reader of `verify.identity`
 
 NOTHING_TO_ESTABLISH = 3
@@ -71,7 +72,7 @@ class _Resolved(Protocol):
 
     def verify(self) -> Optional[config.Block]: ...
 
-    def get(self, path: str, /) -> config.Value: ...
+    def get(self, path: str, default: config.Value = None) -> config.Value: ...
 
     @property
     def code_root(self) -> str: ...
@@ -124,6 +125,25 @@ def _git(root: str, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _spends(resolved: _Resolved, command: str) -> str | None:
+    """Why § 19 holds `command`, or None where no denied call matches it.
+
+    ⛔ **A command this module runs is run outside the harness's tool**, so the
+    guard that reads a call before it runs never sees it. The same matcher is
+    asked here instead, and a command it matches is not run: a reading that
+    spent to find out whether spending would measure anything has already spent.
+    """
+    found = spend.matches(command, spend.entries(resolved), spend.launchers_of(resolved))
+    if not found:
+        return None
+    named = ", ".join(sorted({config.as_text(match["entry"].get("command")) for match in found}))
+    return (
+        f"`{command}` runs {named}, which this project states spends (§ 19), and a "
+        "command run here is one the spend guard never sees -- so it is not run, "
+        "and the need is **unestablished**. Name a way that spends nothing."
+    )
+
+
 def establish_deploy(resolved: _Resolved, target: str, head: str) -> _Need:
     """The deploy need, read as whether the commit `target` serves contains `head`.
 
@@ -134,6 +154,10 @@ def establish_deploy(resolved: _Resolved, target: str, head: str) -> _Need:
     out: _Need = {"need": "deploy", "way": target, "established": False,
                   "served": None, "head": head}
     try:
+        held = _spends(resolved, verify.plan(resolved, target)["identity_command"])
+        if held:
+            out["reading"] = held
+            return out
         served = verify.served_commit(resolved, target)
     except verify.CannotAnswer as refusal:
         out["reading"] = f"what the `{target}` target serves could not be read: {refusal}"
@@ -181,7 +205,8 @@ def establish_deploy(resolved: _Resolved, target: str, head: str) -> _Need:
 
 
 def establish_by_preflight(
-    need: str, command: str, root: str, ran: dict[str, subprocess.CompletedProcess[str] | str]
+    need: str, command: str, root: str, ran: dict[str, subprocess.CompletedProcess[str] | str],
+    held: str | None = None,
 ) -> _Need:
     """One need, read off a preflight's exit status.
 
@@ -189,6 +214,9 @@ def establish_by_preflight(
     preflight for several needs runs it once and reads its answer for each.
     """
     out: _Need = {"need": need, "way": command, "command": command, "established": False}
+    if held:
+        out["reading"] = held
+        return out
     if command not in ran:
         try:
             ran[command] = subprocess.run(
@@ -273,11 +301,22 @@ def establish(
                         ),
                     })
                 elif need_name == config.ESTABLISHED_BY_IDENTITY:
-                    needs.append(establish_deploy(resolved, way, head))
+                    if against_target is not None and way != against_target:
+                        needs.append({
+                            "need": need_name, "way": way, "established": False,
+                            "reading": (
+                                f"the suite is asked about the `{against_target}` "
+                                f"target and its deploy is read on `{way}`, so what "
+                                f"`{against_target}` serves is **unestablished**: a "
+                                "head served elsewhere is not one this run measures."
+                            ),
+                        })
+                    else:
+                        needs.append(establish_deploy(resolved, way, head))
                 else:
-                    needs.append(
-                        establish_by_preflight(need_name, way, resolved.code_root, ran)
-                    )
+                    needs.append(establish_by_preflight(
+                        need_name, way, resolved.code_root, ran, _spends(resolved, way)
+                    ))
             report.extend(
                 f"`{need['need']}`: {need['reading']}" for need in needs
             )
@@ -322,11 +361,12 @@ class _Stated:
     """
 
     def __init__(self, root: str, suites: list[config.Block], identity: config.Block,
-                 refused_on: tuple[str, ...] = ()) -> None:
+                 refused_on: tuple[str, ...] = (), denied: list[config.Block] | None = None) -> None:
         self._root = root
         self._suites = suites
         self._identity = identity
         self._refused_on = refused_on
+        self._denied: list[config.Value] = list(denied or [])
 
     def tier(self, name: str, against_target: str | None = None) -> config.Block:
         return {
@@ -343,12 +383,16 @@ class _Stated:
     def verify(self) -> config.Block | None:
         return {"identity": self._identity, "baseline": {}, "breakpoints": []}
 
-    def get(self, key: str) -> config.Value:
-        if key == "deploy":
+    def get(self, path: str, default: config.Value = None) -> config.Value:
+        if path == "deploy":
             return [{"name": name} for name in ("a-target", "another-target")]
-        if key == "reversals":
+        if path == "reversals":
             return []
-        raise AssertionError(f"the suite's stand-in was asked for {key!r}")
+        if path == spend.DENY:
+            return self._denied
+        if path == spend.LAUNCHERS:
+            return default
+        raise AssertionError(f"the suite's stand-in was asked for {path!r}")
 
     @property
     def code_root(self) -> str:
@@ -485,6 +529,40 @@ def self_test() -> int:
               not os.path.exists(marker), "the preflight's marker exists")
         check("and no need was read for it", suite["needs"] == [],
               f"answered {suite['needs']!r}")
+
+        print("\nThe target the deploy is read on is the one asked about:")
+        answer = establish(_Stated(root, [a_suite()], {"a-target": f"echo {head}",
+                                                       "another-target": f"echo {old}"}),
+                           "end_to_end", head, "another-target")
+        deploy = answer["suites"][0]["needs"][0]
+        check("a deploy read on another target than the one asked about is unestablished",
+              deploy["established"] is False and answer["established"] is False
+              and "another-target" in config.as_text(deploy["reading"]),
+              f"answered {deploy!r}")
+        answer = establish(a_project(head), "end_to_end", head, "a-target")
+        check("and read on the target asked about, a head it serves establishes it",
+              answer["suites"][0]["needs"][0]["established"] is True, f"answered {answer!r}")
+
+        print("\nA command § 19 says spends is not run here:")
+        if os.path.exists(marker):
+            os.remove(marker)
+        denied: list[config.Block] = [{"command": "touch", "reason": "a planted spend"}]
+        guarded = _Stated(root, [a_suite()], {"a-target": f"echo {head}"}, denied=denied)
+        answer = establish(guarded, "end_to_end", head)
+        credential = answer["suites"][0]["needs"][1]
+        check("a preflight matching a denied call leaves its need unestablished",
+              credential["established"] is False and answer["established"] is False
+              and "§ 19" in config.as_text(credential["reading"]),
+              f"answered {credential!r}")
+        check("and the preflight never ran", not os.path.exists(marker),
+              "the preflight's marker exists")
+        echoing = _Stated(root, [a_suite()], {"a-target": f"echo {head}"},
+                          denied=[{"command": "echo", "reason": "a planted spend"}])
+        deploy = establish(echoing, "end_to_end", head)["suites"][0]["needs"][0]
+        check("an identity command matching a denied call is not run either",
+              deploy["established"] is False and deploy["served"] is None
+              and "§ 19" in config.as_text(deploy["reading"]),
+              f"answered {deploy!r}")
 
         print("\nThe three answers that are nothing to establish:")
         none_here = establish(a_project(head), "integration", head)

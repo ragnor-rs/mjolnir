@@ -4457,5 +4457,9 @@ and it ran only after the paid run had started. The rule is
 - **Refusal, then needs, then the ask.** `refused_on` is read first, so a refused suite runs no
   preflight. The preflights run before § 19's ask, so a person is asked only about a run that would
   measure something, and nothing paid starts on a preflight that failed.
+- **A carrier-run command answers to § 19 too.** A preflight runs outside the harness's tool, where
+  the spend guard cannot see it, so the carrier asks the guard's own match before running one, and
+  a match leaves the need unestablished. A paid smoke run named as a credential check would
+  otherwise spend on every reading.
 - **A need with no stated way is unestablished, as before.** The key is optional, and a project
   that states none behaves exactly as it did.

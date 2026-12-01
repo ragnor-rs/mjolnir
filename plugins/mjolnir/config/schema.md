@@ -8061,8 +8061,8 @@ test_tiers:
       workflow: "<the host.checks entry whose run is this tier's verdict>"
       command: "<the checks_local entry whose exit status is this tier's verdict>"
       establish:            # one of this entry's own needs -> how it is read before a launch
-        deploy: "<a target whose verify.identity command prints the commit it serves>"
-        credential: "<a preflight command whose exit status answers>"
+        dependency: "<a preflight command whose exit status answers>"
+                            # deploy: "<a target whose verify.identity command prints the commit it serves>"
   absent_reason: "…"        # required where the carrier is none
   revisit_when: "…"         # where a trigger for the absence exists
 ```
@@ -8295,6 +8295,13 @@ outside the loop. `establish` is the way, stated per need, and keyed on the entr
   needs runs once in a pass.
 - **The refusal comes first.** A suite the reading answers `refused` on the target asked about runs
   no preflight. A preflight is a step of a launch, and a refused suite has none.
+- **`deploy` is read on the target asked about.** Where the reading names a target the suite is run
+  against and `deploy` names another, the need is unestablished: a head served on one target says
+  nothing about what the other serves.
+- **A command § 19 says spends is not run here.** A preflight, or the `identity` command `deploy`
+  reads, is run by the carrier rather than through the harness's tool, so § 19's guard never sees
+  it. The carrier asks the same match instead, and a command it matches is not run and leaves its
+  need unestablished.
 - **Then every need, then [§ 19](#19-a-command-that-spends-and-the-supervision-it-is-refused-without)'s
   ask.** Only a suite with every need established reaches the ask on a `started: asked` entry, so
   the person is asked about a run that would measure something, and nothing paid starts on a
