@@ -34,6 +34,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # stated nowhere else; tools/check_typing.py reddens a workflow that names its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
       # One step, one command: the planted violations and the planted exemptions, the grammar from
       # both sides, and then two real commands run in a directory the suite builds — which the
       # in-memory plants cannot reach, since every one of them is a subject that was already

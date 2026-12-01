@@ -25,12 +25,12 @@ jobs:
         with:
           persist-credentials: false
 
-      # The interpreter mypy runs on, pinned: mypy running on Python 3.9 cannot parse every
-      # module here, though each one compiles under 3.9. The version mypy checks *against* is the
-      # script's, and is not this one.
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # stated nowhere else. mypy runs on it and checks against it, and the script gives no
+      # verdict under any other interpreter.
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
 
       # ⛔ The checker's version is read from this line by the script, which stops rather than
       # giving a verdict under any other installed version — so this pin is the one place the

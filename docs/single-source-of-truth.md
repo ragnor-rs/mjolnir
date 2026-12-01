@@ -4032,7 +4032,7 @@ reported as one red where the truth is one red and a dozen unrun.
 ## Strict typing
 
 `tools/check_typing.py --self-test` runs in the `Strict typing` workflow, with no credential. It
-holds every tracked `*.py` module, with none skipped, to three properties of the module or of the
+holds every tracked `*.py` module, with none skipped, to four properties of the module or of the
 tree around it:
 
 - **mypy reports nothing** for it, at `--strict` plus every flag that forbids `Any` — the implicit
@@ -4047,6 +4047,14 @@ tree around it:
   `tool.mypy` — by a table header or by a dotted key under `[tool]` or at the root — the retired
   `tools/typing-baseline.txt` (empty or not), and a flag in the script's own set that excludes a
   module or stops following its imports each redden.
+- **One Python version, stated once.** `.python-version` holds the repository's one version as a
+  single `MAJOR.MINOR` line, and it is the version every hook and script requires. mypy runs on it
+  and checks against it, and a run under any other interpreter, or with no such file tracked,
+  stops with no verdict. Every workflow that runs Python installs it through
+  `actions/setup-python` with `python-version-file: .python-version` before its first Python
+  command. A workflow stating a `python-version` of its own, running Python with no such step or
+  before it, or calling an interpreter by a versioned name such as `python3.12` reddens, and so
+  does a `--python-version` in the script's flag set.
 
 The flag set is carried by the script and nowhere else. mypy runs with its configuration file
 switched off and is handed every tracked module, so none of the carriers above could exempt a
@@ -4062,19 +4070,22 @@ It plants both sides in one checker run: a type error, an implicit `Any`, an exp
 `no_type_check` must each redden, and a value narrowed where it is read must stay green. Each skip
 carrier has a red plant, the baseline both with an entry and empty and `tool.mypy` in each TOML
 form; a `setup.cfg` and a `pyproject.toml` carrying no mypy section, and a `pyproject.toml` naming
-`mypy` as a dependency, are green plants beside them, and so is the script's own flag set. The
-tree is held only after every plant answers as planted.
+`mypy` as a dependency, are green plants beside them, and so is the script's own flag set. Each way
+a workflow's Python can differ from the version file has a red plant, a run block included, beside
+green plants for a workflow reading the file before its Python, one running no Python, and a
+comment naming a version; the version file reddens with a patch level, with two lines, untracked
+and against another interpreter. The tree is held only after every plant answers as planted.
 
 ### What this check deliberately does not hold
 
 - **A skip written into the script itself.** The flag set is read against the flags that skip, but
   an edit that filters the module list before mypy is handed it is a change to the check itself,
   and no plant can stand guard over the code that runs the plants. It is read in review.
-- **The interpreter a hook is started with.** mypy checks against Python 3.10, the lowest version
-  it accepts, and a hook runs under whatever `python3` the adopter's shell resolves — 3.9 on a
-  stock macOS. A construct that type-checks at 3.10 and fails at runtime under 3.9, such as an
-  `X | Y` union evaluated outside an annotation, passes this gate. The modules keep such
-  constructs inside annotations, which `from __future__ import annotations` leaves unevaluated.
+- **The interpreter a hook is started with.** A hook runs under whatever `python3` the adopter's
+  shell resolves, and the adopter is required to make that the version `.python-version` states;
+  a stock macOS resolves 3.9. Nothing refuses an older interpreter at runtime, so a module using a
+  construct newer than the one the adopter runs fails there, on the adopter's machine, and this
+  gate cannot see it.
 - **A file that is not tracked.** The modules are the ones `git ls-files` lists, so a new module is
   first held on the change that adds it — never in a local run before it is staged.
 - **Whether an annotation is the narrowest true one.** `object` where a `TypedDict` would say more

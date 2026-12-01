@@ -36,6 +36,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # stated nowhere else; tools/check_typing.py reddens a workflow that names its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
       # One step, one command, planted violations beside the assertions they belong to — each
       # needs a configuration and a store of its own synthesised for it, so a first phase would
       # build all of them twice. ⚠️ The same string `host.checks` states this run mirrors, held

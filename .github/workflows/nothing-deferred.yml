@@ -47,6 +47,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # stated nowhere else; tools/check_typing.py reddens a workflow that names its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
       # One step, one command, planted violations first: the change is held only once each
       # check has been shown it can fail — and shown it can pass, since an over-broad body
       # rule would redden every honest pull request alike. That command is the string

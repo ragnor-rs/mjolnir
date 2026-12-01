@@ -32,6 +32,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # stated nowhere else; tools/check_typing.py reddens a workflow that names its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
       # One step, one command — the string `host.checks` states this run mirrors.
       - name: Assert each reading, that none of them writes, and that two runs agree
         run: python3 plugins/mjolnir/scripts/load.py --self-test

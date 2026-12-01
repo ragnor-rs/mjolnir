@@ -48,6 +48,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # stated nowhere else; tools/check_typing.py reddens a workflow that names its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
       # One step, one command: the call shapes that must be refused and the ones that must not, the
       # shapes a rewrite is made on beside the shapes it cannot be made on, a result replaced with
       # its full text read back off disk, a read refused and the same read allowed once the file

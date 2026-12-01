@@ -32,6 +32,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # stated nowhere else; tools/check_typing.py reddens a workflow that names its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
       # One step, one command: the planted violations, absences, subjects and exemptions run
       # first, and the facet is held only once the check has been shown it can redden, can
       # report what it could not establish, and can pass. ⛔ That command is also the string
