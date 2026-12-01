@@ -417,8 +417,11 @@ its template's semantic sections and to the declarations before it is written:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/item_sections.py" check --body-file <the body> \
-  --code-root <the item's code root>
+  --code-root <the item's code root> [--type <the item's type>]
 ```
+
+`--type` is passed wherever a carrier states the item's type, so the template that type keys
+decides what the body owes.
 
 - **Exit 0** ⇒ the body carries, filled, every semantic section its template owes and every
   declared section it owes.
@@ -426,7 +429,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/item_sections.py" check --body-file <the 
   again**; an item written over a refusal is a section the next role reads as answered.
 - **Exit 3** ⇒ the project carries no template file and declares no section, and the item is filed
   as it was before either key existed.
-- **Exit 2** ⇒ the configuration or the body could not be read, which is not a pass.
+- **Exit 2** ⇒ the configuration, the body or a template file could not be read, which is not a
+  pass.
 
 **The body is written to be validated by whoever ordered the work**, not by whoever will do it. The
 acceptance condition is the whole point of the item: work can only be rejected against what was
