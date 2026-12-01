@@ -12008,10 +12008,11 @@ id.
 into the store by hand with the right type, head, use and digest is a consistent record. Where the
 harness hands the hook the critic's answer — the transcript's text, a tool call's input, the
 payload's last message — is unmeasured, so all three are read. ⛔ Only the transcript's final
-assistant entry is read, being the one place that records what the critic ended on: a draft before
-it, or a findings-shaped string the critic searched for, is not its answer, and an ending that is no
-findings document yields none rather than reaching back to one. The payload's message is read only
-where the transcript holds no assistant entry at all. An answer none of them yields leaves the
+answering entry is read — its last assistant line carrying text or a tool call, blank or not — being
+the one place that records what the critic ended on. A draft before it is not its answer, nor is the
+input of a tool it reads with, and an ending that is no findings document, a blank one included,
+yields none rather than reaching back to one. The payload's message is read only where the
+transcript holds no answering entry at all. An answer none of them yields leaves the
 record with no use and no digest, which admits nothing. And it holds the QA pass alone. The diff
 critic's and the test critics' passes are not read here.
 

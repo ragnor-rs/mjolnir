@@ -503,13 +503,16 @@ def _strings(value: reader.Value) -> list[str]:
 
 
 def _final_entry(payload: reader.Block) -> list[str] | None:
-    """The texts of the transcript's final assistant entry, in order; None where it holds none.
+    """The texts of the transcript's final answering entry, in order; None where there is none.
 
-    A text part and a string inside a tool call's input are each one text, since a
-    critic may hand its answer back through a tool rather than as text. ⛔ Only
-    the final entry: an earlier one is the critic working or drafting, and a
-    findings-shaped string there -- a draft, or a search it ran -- is not what
-    it ended on.
+    An answering entry is an assistant line carrying a text part or a tool call,
+    blank or not -- a line holding only thinking is skipped, since the harness
+    writes each content block as a line of its own. A text part and a string in
+    the input of a tool call that is no tool the critic reads with are each one
+    text, since a critic may hand its answer back through a tool. ⛔ Only the
+    final answering entry: an earlier one is the critic working or drafting, a
+    blank ending is an ending with no answer, and a search the critic ran -- its
+    read-only tools' inputs -- is never what it ended on.
     """
     path = reader.as_text(payload.get("agent_transcript_path"))
     if not path:
@@ -526,14 +529,17 @@ def _final_entry(payload: reader.Block) -> list[str] | None:
                 if entry.get("type") != "assistant":
                     continue
                 texts: list[str] = []
+                answering = False
                 for part in reader.as_blocks(reader.as_block(entry.get("message")).get("content")):
                     if part.get("type") == "text":
+                        answering = True
                         texts.append(reader.as_text(part.get("text")))
                     elif part.get("type") == "tool_use":
-                        texts.extend(_strings(part.get("input")))
-                texts = [text for text in texts if text.strip()]
-                if texts:
-                    final = texts
+                        answering = True
+                        if reader.as_text(part.get("name")) not in critic.READ_ONLY:
+                            texts.extend(_strings(part.get("input")))
+                if answering:
+                    final = [text for text in texts if text.strip()]
     except (OSError, ValueError):
         return None
     return final
@@ -546,7 +552,7 @@ def ended_on(payload: reader.Block) -> reader.Block:
     text first, so a hand-back after a closing line wins. An ending that is no
     findings document yields none, rather than reaching back to a draft or to a
     string the critic searched for. The payload's last message is read only where
-    the transcript holds no assistant entry at all. ⚠️ Which of the two the
+    the transcript holds no answering entry at all. ⚠️ Which of the two the
     harness hands a `SubagentStop` hook is unmeasured here; none found is no
     answer, and the record then carries no use and no digest, which admits
     nothing.
@@ -1250,6 +1256,33 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                   "last_assistant_message": closing})
         check_that("an ending that is no findings document yields none, rather than a draft or "
                    "a string the critic searched for", ended_without == {}, str(ended_without))
+
+        def ended_with(transcript_lines: list[reader.Value], name: str) -> reader.Block:
+            at = os.path.join(scratch, f"{name}.jsonl")
+            with open(at, "w", encoding="utf-8") as out:
+                out.write("\n".join(json.dumps(line) for line in transcript_lines) + "\n")
+            return ended_on({"agent_transcript_path": at})
+
+        draft_line: reader.Value = {"type": "assistant", "message": {"content": [
+            {"type": "text", "text": answer_text}]}}
+        blank_hand_back = ended_with([draft_line, {"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "SubagentHandback", "input": {"message": " "}}]}}],
+            "blank-hand-back")
+        check_that("a blank final hand-back yields none, rather than the draft before it",
+                   blank_hand_back == {}, str(blank_hand_back))
+        final_search = ended_with([{"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Grep", "input": {"pattern": answer_text}}]}}],
+            "final-search")
+        check_that("a run ending on a search the critic ran records the search as no answer",
+                   final_search == {}, str(final_search))
+        thinking_after = ended_with([{"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "SubagentHandback", "input": {"message": answer_text}}]}},
+            {"type": "assistant", "message": {"content": [{"type": "thinking",
+                                                           "thinking": "done"}]}}],
+            "thinking-after")
+        check_that("a thinking-only line after the hand-back leaves the hand-back as the answer",
+                   thinking_after.get("claims") == from_payload.get("claims"),
+                   str(thinking_after))
 
         # The real chain: what the critic answered, kept by the role, its probes run by
         # `critic.py reproduce`, and the agent added -- the digest the QA pass stores
