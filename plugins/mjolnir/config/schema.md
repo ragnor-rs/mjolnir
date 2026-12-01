@@ -11992,9 +11992,9 @@ it reports each subagent's end to the `SubagentStop` hook, with the agent's id a
 carrier records an ending of type `mjolnir:critic` in
 [§ 11](#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)'s store under
 `critics/`. The record carries the head the tree stood at, and the use and
-[§ 45](#a-finding-counts-only-where-it-was-reproduced)'s digest of the latest findings document the
-critic answered with — as text, or inside a tool call it handed its answer back through — so the
-critic's own answer and the file the role kept of it answer the same digest.
+[§ 45](#a-finding-counts-only-where-it-was-reproduced)'s digest of the findings document the critic
+ended on — as text, or inside a tool call it handed its answer back through — so the critic's own
+answer and the file the role kept of it answer the same digest.
 
 The dispatching role writes the id the harness returned into the findings as `agent`
 ([§ 45](#a-finding-counts-only-where-it-was-reproduced)), and the QA pass carries the id and the
@@ -12007,11 +12007,13 @@ id.
 ⚠️ What this holds is the shape, never authorship, as § 44 states for the ledger: a record written
 into the store by hand with the right type, head, use and digest is a consistent record. Where the
 harness hands the hook the critic's answer — the transcript's text, a tool call's input, the
-payload's last message — is unmeasured, so all three are read. The transcript is read first and from
-its end, being the one place that records the order the critic answered in, so a draft loses to the
-answer after it; the payload's message is read only where the transcript yields no document. An
-answer none of them yields leaves the record with no use and no digest, which admits nothing. And
-it holds the QA pass alone. The diff critic's and the test critics' passes are not read here.
+payload's last message — is unmeasured, so all three are read. ⛔ Only the transcript's final
+assistant entry is read, being the one place that records what the critic ended on: a draft before
+it, or a findings-shaped string the critic searched for, is not its answer, and an ending that is no
+findings document yields none rather than reaching back to one. The payload's message is read only
+where the transcript holds no assistant entry at all. An answer none of them yields leaves the
+record with no use and no digest, which admits nothing. And it holds the QA pass alone. The diff
+critic's and the test critics' passes are not read here.
 
 ### The record the policy writes
 
