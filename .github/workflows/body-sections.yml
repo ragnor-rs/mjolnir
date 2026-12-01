@@ -33,6 +33,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
       # One step, one command: the planted bodies run first, then the arms that execute the
       # rendered copy against the same bodies and assert the same answers — the two callers
       # agreeing is the property a gate and a local run disagreeing would destroy.

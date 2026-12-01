@@ -37,6 +37,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
       # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
       # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
       # mirrors is configured and never inferred. The workflow *name* above is held mechanically,

@@ -22,6 +22,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
       # Pinned rather than relying on whatever the runner image happens to ship:
       # a reader that silently stops running because a dependency moved is the
       # failure this job exists to catch.
