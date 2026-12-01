@@ -502,49 +502,53 @@ def _strings(value: reader.Value) -> list[str]:
     return []
 
 
-def _answers(payload: reader.Block) -> list[str]:
-    """Every text the subagent answered in, oldest first: its transcript's, then the payload's.
+def _transcript_answers(payload: reader.Block) -> list[str]:
+    """Every text the subagent answered in, in the order its transcript records them.
 
     A text part and a string inside a tool call's input are each one candidate,
     since a critic may hand its answer back through a tool rather than as text.
-    ⚠️ Which of these the harness hands a `SubagentStop` hook is unmeasured here,
-    so all are read; none found is no answer, and the record then carries no use
-    and no digest, which admits nothing.
     """
     found: list[str] = []
     path = reader.as_text(payload.get("agent_transcript_path"))
-    if path:
-        try:
-            with open(path, encoding="utf-8") as handle:
-                for line in handle:
-                    try:
-                        loaded: object = json.loads(line)
-                    except ValueError:
-                        continue
-                    entry = reader.as_block(reader.as_value(loaded))
-                    if entry.get("type") != "assistant":
-                        continue
-                    for part in reader.as_blocks(
-                            reader.as_block(entry.get("message")).get("content")):
-                        if part.get("type") == "text":
-                            found.append(reader.as_text(part.get("text")))
-                        elif part.get("type") == "tool_use":
-                            found.extend(_strings(part.get("input")))
-        except (OSError, ValueError):
-            pass
-    stated = payload.get("last_assistant_message")
-    if isinstance(stated, str):
-        found.append(stated)
+    if not path:
+        return found
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    loaded: object = json.loads(line)
+                except ValueError:
+                    continue
+                entry = reader.as_block(reader.as_value(loaded))
+                if entry.get("type") != "assistant":
+                    continue
+                for part in reader.as_blocks(reader.as_block(entry.get("message")).get("content")):
+                    if part.get("type") == "text":
+                        found.append(reader.as_text(part.get("text")))
+                    elif part.get("type") == "tool_use":
+                        found.extend(_strings(part.get("input")))
+    except (OSError, ValueError):
+        return []
     return [text for text in found if text.strip()]
 
 
 def ended_on(payload: reader.Block) -> reader.Block:
-    """The use and digest of the latest findings document the subagent answered with; empty if none."""
-    for text in reversed(_answers(payload)):
+    """The use and digest of the findings document the subagent ended on; empty if none.
+
+    ⛔ The transcript is read first and from its end, since it is the one place
+    that records the order the critic answered in: a draft it wrote before its
+    final answer is earlier there and loses. The payload's last message is read
+    only where the transcript yields no document. ⚠️ Which of the two the harness
+    hands a `SubagentStop` hook, and which message the payload's field holds for
+    a run ending on a tool call, are unmeasured here; none found is no answer,
+    and the record then carries no use and no digest, which admits nothing.
+    """
+    for text in reversed(_transcript_answers(payload)):
         read = answered(text)
         if read:
             return read
-    return {}
+    stated = payload.get("last_assistant_message")
+    return answered(stated) if isinstance(stated, str) else {}
 
 
 def answered(text: str) -> reader.Block:
@@ -1195,6 +1199,30 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    through_tool.get("use") == QA_USE
                    and through_tool.get("claims") == from_payload.get("claims"),
                    str(through_tool))
+
+        # The order: a draft the critic wrote before its final answer loses to it.
+        draft_doc: reader.Block = {**answer_doc, "findings": []}
+        draft_text = "A first draft.\n" + json.dumps(draft_doc)
+        drafted = os.path.join(scratch, "drafted.jsonl")
+        with open(drafted, "w", encoding="utf-8") as out:
+            draft_lines: list[reader.Value] = [
+                {"type": "assistant", "message": {"content": [
+                    {"type": "text", "text": draft_text}]}},
+                {"type": "assistant", "message": {"content": [
+                    {"type": "tool_use", "name": "SubagentHandback",
+                     "input": {"message": answer_text}}]}},
+            ]
+            out.write("\n".join(json.dumps(line) for line in draft_lines) + "\n")
+        final_wins = ended_on({"agent_transcript_path": drafted})
+        check_that("a draft earlier in the transcript loses to the final answer after it",
+                   final_wins.get("claims") == from_payload.get("claims")
+                   and final_wins.get("claims") != critic.claims_digest(draft_doc),
+                   str(final_wins))
+        payload_draft = ended_on({"agent_transcript_path": drafted,
+                                  "last_assistant_message": draft_text})
+        check_that("the payload's message does not outrank the transcript's final answer",
+                   payload_draft.get("claims") == from_payload.get("claims"),
+                   str(payload_draft))
 
         # The real chain: what the critic answered, kept by the role, its probes run by
         # `critic.py reproduce`, and the agent added -- the digest the QA pass stores

@@ -12006,10 +12006,12 @@ id.
 
 ⚠️ What this holds is the shape, never authorship, as § 44 states for the ledger: a record written
 into the store by hand with the right type, head, use and digest is a consistent record. Where the
-harness hands the hook the critic's answer — the payload's last message, the transcript's text, a
-tool call's input — is unmeasured, so all three are read; an answer none of them yields leaves the
-record with no use and no digest, which admits nothing. And it holds the QA pass alone. The diff
-critic's and the test critics' passes are not read here.
+harness hands the hook the critic's answer — the transcript's text, a tool call's input, the
+payload's last message — is unmeasured, so all three are read. The transcript is read first and from
+its end, being the one place that records the order the critic answered in, so a draft loses to the
+answer after it; the payload's message is read only where the transcript yields no document. An
+answer none of them yields leaves the record with no use and no digest, which admits nothing. And
+it holds the QA pass alone. The diff critic's and the test critics' passes are not read here.
 
 ### The record the policy writes
 
