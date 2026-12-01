@@ -55,7 +55,9 @@ function said(value) {
 
 async function runLeg(leg, context) {
   let handed = ''
-  for (let round = 1; round <= A.max_rounds; round++) {
+  // One entry more than the dispatches a leg may ask for, so the leg reads what its last
+  // dispatch returned; a dispatch asked for past that is a stop, and nothing is dispatched.
+  for (let round = 1; round <= A.max_rounds + 1; round++) {
     const prompt = [leg.prompt, context, handed ? 'What the subagents you asked for returned:\n' + handed : '']
       .filter(Boolean).join('\n\n')
     const r = await agent(prompt, { label: `${leg.key} ${round}`, phase: leg.phase, schema: LEG })
@@ -65,6 +67,7 @@ async function runLeg(leg, context) {
     }
     journal.push({ leg: leg.key, round, status: r.status, detail: r.detail })
     if (r.status !== 'dispatch') return r
+    if (round > A.max_rounds) break
     const asked = r.dispatch || []
     // ⛔ Only the readers the surface ships are dispatched for a leg. A leg asking
     // for any other type is answered with the refusal, and never with an agent

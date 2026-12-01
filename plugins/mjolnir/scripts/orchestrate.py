@@ -83,6 +83,7 @@ LEG_CHOICES: tuple[str, ...] = (*LEG_ORDER, "goal")
 PHASES: dict[str, str] = {"implement": "Implementation", "gate": "Gate", "critics": "Critics",
                           "goal": "Goal"}
 ROLES: dict[str, str] = {"implement": "implement", "gate": "finish", "critics": "review"}
+SKILL_CARRIER = "skill"
 SKILLS: dict[str, str] = {"implement": "mjolnir:implement", "gate": "mjolnir:finish",
                           "critics": "mjolnir:review"}
 
@@ -156,6 +157,23 @@ def _mode(data: reader.Block, undeclared: list[str]) -> tuple[str, str]:
     return str(stated), f"the project states `orchestration.item: {stated}`"
 
 
+def _legs_enterable(data: reader.Block, why: str) -> None:
+    """Refuse a running pipeline over a role no leg can enter.
+
+    ⛔ A leg invokes its role's skill, so a role the project carries any other way -- a command
+    or a hook of its own -- is one no leg can enter. Refused rather than replaced by the
+    toolkit's skill: which carrier a leg runs through is `carriers`'s answer (§ 7).
+    """
+    carriers = reader.as_block(data.get("carriers"))
+    for role in ROLES.values():
+        stated = carriers.get(role)
+        if stated is not None and stated != SKILL_CARRIER:
+            raise OrchestrateError(
+                f"{why}, and `carriers.{role}` is `{stated}`: a leg enters its role through the "
+                f"role's skill, so a role carried as a `{stated}` is one no leg can enter. State "
+                f"`orchestration.item: none`, or carry the role as a skill ({CITATION}).")
+
+
 def decide(data: reader.Block, undeclared: list[str]) -> reader.Block:
     """Whether one carrier runs the item's legs, and the mechanism it runs them through."""
     mode, why = _mode(data, undeclared)
@@ -163,6 +181,7 @@ def decide(data: reader.Block, undeclared: list[str]) -> reader.Block:
         return {"mode": mode, "runs": False,
                 "reason": f"{why}; each leg enters the next in the session holding the item, "
                           f"as § The loop states ({CITATION})."}
+    _legs_enterable(data, why)
     return {"mode": mode, "runs": True,
             "reason": f"{why}; the session holding the claim runs the legs through "
                       f"{'a workflow' if mode == 'workflow' else 'subagents'} and stops at the "
@@ -220,11 +239,16 @@ def plan(resolved: reader.Config, item: str, root: str, estimate: str | None) ->
                    "head (§ 2, § 13)") if runs else \
                   "the project maps no finishing role, so the route ends with the work in the tree"
         elif key == "critics":
-            runs = _mapped(data, "review")
-            why = (f"the reviewing role, with {critics} critic(s) dispatched for it at each point "
-                   "it dispatches one (§ 45)") if runs else \
-                  ("the project maps no reviewing role, so the finishing pass answers its record "
-                   "and the merge ask says so (§ The loop)")
+            runs = _mapped(data, "review") and _mapped(data, "finish")
+            if runs:
+                why = (f"the reviewing role, with {critics} critic(s) dispatched for it at each "
+                       "point it dispatches one (§ 45)")
+            elif not _mapped(data, "finish"):
+                why = ("the project maps no finishing role, so the route ends at the gate and no "
+                       "change is opened for a review to read (§ The loop)")
+            else:
+                why = ("the project maps no reviewing role, so the finishing pass answers its "
+                       "record and the merge ask says so (§ The loop)")
             readers = ["mjolnir:critic"] if runs else []
         elif key == "goal":
             runs = True
@@ -257,8 +281,15 @@ def script_args(resolved: reader.Config, item: str, root: str, change: str | Non
     if mode != "workflow":
         raise OrchestrateError(f"{why}, so no workflow is run: the script is the `workflow` "
                                f"mechanism's alone ({CITATION}).")
+    _legs_enterable(resolved.data, why)
     skills_root = os.path.abspath(resolved.skills_root)
-    order = [key for key in LEG_ORDER if key == "implement" or _mapped(resolved.data, ROLES[key])]
+    # The route ends at the first unmapped finishing role, so nothing after the gate runs
+    # without it (§ The loop's absent-leg rules).
+    order = ["implement"]
+    if _mapped(resolved.data, "finish"):
+        order.append("gate")
+        if _mapped(resolved.data, "review"):
+            order.append("critics")
     legs: list[reader.Value] = [
         {"key": key, "phase": PHASES[key], "prompt": leg_prompt(key, item, root, skills_root)}
         for key in (*order, "goal")]
@@ -407,7 +438,8 @@ def records(resolved: reader.Config, item: str, change: str, root: str,
     if researched.get("runs") is True:
         code, said = run([os.path.join(HERE, "research.py"), "--skills-root",
                           resolved.skills_root, "read", "--item", item, "--root", root], root)
-        row("research", "present" if code == 0 else "absent",
+        # Exit 1 is a document missing; anything else is a reader that could not answer.
+        row("research", "present" if code == 0 else ("absent" if code == 1 else "unread"),
             "the plan, the research and the implementation plan, over this tree" if code == 0
             else said.strip()[-300:], "the implementing leg on a return or a resumed window")
     else:
@@ -535,6 +567,56 @@ def _example(**overrides: reader.Value) -> reader.Config:
     return reader.load_text(yaml.safe_dump(data, sort_keys=False), EXAMPLES)
 
 
+# The workflow script run under node with a planted `agent`: a leg that always asks for a
+# dispatch, and one that asks the bound's worth of times and then hands over. ⛔ Node absent is
+# a failed check rather than a skip, so the suite never reads as held over a script it never ran.
+ROUNDS_HARNESS = r"""
+const fs = require('fs')
+const src = fs.readFileSync(process.argv[2], 'utf8').replace('export const meta', 'const meta')
+const bound = Number(process.argv[3])
+const F = Object.getPrototypeOf(async function () {}).constructor
+async function run(handAfter) {
+  let entries = 0
+  const agent = async (p, o) => {
+    if (o.schema && o.schema.properties.verdict) return { verdict: 'met', detail: 'm' }
+    if (o.schema) {
+      entries++
+      if (handAfter !== null && entries > handAfter) return { status: 'handed_over', detail: 'h' }
+      return { status: 'dispatch', detail: 'd',
+               dispatch: [{ id: 'x', agentType: 'mjolnir:critic', brief: 'b' }] }
+    }
+    return 'read'
+  }
+  const parallel = async ts => Promise.all(ts.map(t => t()))
+  const args = { readers: ['mjolnir:critic'], max_rounds: bound, budget: 3, order: ['implement'],
+    legs: [{ key: 'implement', phase: 'Implementation', prompt: 'p' },
+           { key: 'goal', phase: 'Goal', prompt: 'g' }] }
+  const r = await new F('args', 'agent', 'parallel', 'log', src)(args, agent, parallel, () => {})
+  return { entries, dispatched: r.journal.filter(j => j.dispatched).length, outcome: r.outcome }
+}
+(async () => {
+  console.log(JSON.stringify({ always: await run(null), bound: await run(bound) }))
+})()
+"""
+
+
+def _run_script_rounds() -> reader.Block:
+    """What the shipped script does with the two legs `ROUNDS_HARNESS` plants."""
+    with tempfile.TemporaryDirectory() as where:
+        harness = os.path.join(where, "rounds.js")
+        with open(harness, "w", encoding="utf-8") as handle:
+            handle.write(ROUNDS_HARNESS)
+        try:
+            done = subprocess.run(["node", harness, SCRIPT, str(MAX_ROUNDS)], capture_output=True,
+                                  text=True, timeout=60, check=False)
+        except (OSError, subprocess.SubprocessError) as error:
+            return {"unrun": f"node could not be run ({type(error).__name__})"}
+    if done.returncode != 0:
+        return {"unrun": done.stderr.strip()[-300:]}
+    parsed: object = json.loads(done.stdout)
+    return reader.as_block(reader.as_value(parsed))
+
+
 def _without(*roles: str) -> reader.Config:
     """The base example running the workflow, with `roles` unmapped and their staging dropped."""
     import yaml
@@ -564,6 +646,12 @@ def _scratch_repository(where: str, branch: str) -> str:
     after: tuple[tuple[str, ...], ...] = (
         ("add", "a.txt"), ("commit", "-q", "-m", "one"), ("checkout", "-q", "-b", branch))
     for step in after:
+        subprocess.run(["git", "-C", root, *step], check=True, capture_output=True, text=True)
+    # A bare `origin` that holds `main` and not the branch: a claim nobody published.
+    bare = os.path.join(where, "origin.git")
+    subprocess.run(["git", "init", "-q", "--bare", bare], check=True, capture_output=True,
+                   text=True)
+    for step in (("remote", "add", "origin", bare), ("push", "-q", "origin", "HEAD:refs/heads/main")):
         subprocess.run(["git", "-C", root, *step], check=True, capture_output=True, text=True)
     return root
 
@@ -619,6 +707,19 @@ def _suite() -> int:
     except OrchestrateError as error:
         refused = error
     check("a value outside the alternation is refused, never run", refused is not None)
+    for role in ROLES.values():
+        refused = None
+        carried: reader.Block = {"orchestration": {"item": "workflow"},
+                                 "carriers": {"implement": "skill", "finish": "skill",
+                                              "review": "skill", role: "command"}}
+        try:
+            decide(carried, [])
+        except OrchestrateError as error:
+            refused = error
+        check(f"a pipeline over `carriers.{role}: command` is refused, never run through the "
+              "toolkit's skill", refused is not None and f"carriers.{role}" in str(refused))
+    check("and a project running no pipeline is not refused for one",
+          decide({"carriers": {"review": "command"}}, [])["runs"] is False)
     with tempfile.TemporaryDirectory() as where:
         os.makedirs(os.path.join(where, ".claude"))
         with open(os.path.join(EXAMPLES, BASE), encoding="utf-8") as handle:
@@ -680,6 +781,14 @@ def _suite() -> int:
             except OrchestrateError as error:
                 refused = error
             check(f"no script is handed out at `{mode}`", refused is not None)
+        refused = None
+        try:
+            script_args(_example(**{"orchestration.item": "workflow",
+                                    "carriers.review": "command"}), "7", root, None)
+        except OrchestrateError as error:
+            refused = error
+        check("no script is handed out over a role carried as a command",
+              refused is not None and "carriers.review" in str(refused))
         handed = script_args(workflow, "7", root, "o/r#9")
         args = reader.as_block(handed.get("args"))
         check("the script is the shipped one", handed["scriptPath"] == SCRIPT
@@ -696,6 +805,15 @@ def _suite() -> int:
             "7", root, None).get("args")).get("order")
         check("an unmapped reviewing role drops its leg from the order",
               bare_order == ["implement", "gate"], repr(bare_order))
+        no_finish = _without("finish")
+        unfinished = reader.as_block(script_args(no_finish, "7", root, None).get("args"))
+        check("an unmapped finishing role ends the order at the implementing leg, a mapped "
+              "reviewing role included", unfinished.get("order") == ["implement"],
+              repr(unfinished.get("order")))
+        nothing_to_review = {reader.as_text(reader.as_block(s).get("stage")): reader.as_block(s)
+                             for s in reader.as_list(plan(no_finish, "7", root, None)
+                                                     .get("stages"))}
+        check("and the plan runs no critics there", nothing_to_review["critics"]["runs"] is False)
 
     with open(SCRIPT, encoding="utf-8") as handle:
         source = handle.read()
@@ -709,6 +827,15 @@ def _suite() -> int:
     check("and it dispatches only from the reader list it is handed",
           "READERS.includes(d.agentType)" in source and "agentType: d.agentType" in source)
     check("and no leg prompt is written in it", "Invoke the skill" not in source)
+    rounds = _run_script_rounds()
+    check("a leg that always asks for a dispatch gets the bound in dispatches and one entry "
+          "more to read the last, then stops", rounds.get("always") ==
+          {"entries": MAX_ROUNDS + 1, "dispatched": MAX_ROUNDS, "outcome": "stopped"},
+          repr(rounds))
+    check("a leg that asks the bound's worth of times and then hands over reaches the merge ask",
+          rounds.get("bound") ==
+          {"entries": MAX_ROUNDS + 1, "dispatched": MAX_ROUNDS, "outcome": "merge_ask"},
+          repr(rounds))
 
     print("\nThe goal, from the `Stop` hook's own reading:")
     check("an open goal the reading counted is a return, with its brief",
@@ -748,8 +875,21 @@ def _suite() -> int:
         check("a change with no review recorded does not hold",
               none_recorded["holds"] is False and states["review_depth"] == "absent"
               and states["plan_run_by"] == "absent", repr(states))
-        check("an unpublished claim is absent, never assumed", states["claim"] != "present",
+        check("an unpublished claim is absent, never assumed", states["claim"] == "absent",
               repr(states))
+        subprocess.run(["git", "-C", root, "push", "-q", "origin", "feature/7-the-export"],
+                       check=True, capture_output=True, text=True)
+        published = table(records(workflow, "7", "o/r#9", root, host=host([])))
+        check("a published claim is present", published["claim"] == "present", repr(published))
+        subprocess.run(["git", "-C", root, "remote", "set-url", "origin",
+                        os.path.join(where, "no-such-remote.git")],
+                       check=True, capture_output=True, text=True)
+        gone = table(records(workflow, "7", "o/r#9", root, host=host([])))
+        check("a remote that does not answer leaves the claim unread, never absent",
+              gone["claim"] == "unread", repr(gone))
+        subprocess.run(["git", "-C", root, "remote", "set-url", "origin",
+                        os.path.join(where, "origin.git")],
+                       check=True, capture_output=True, text=True)
         check("the change's head is read from the host", states["change"] == "present")
         check("a ledger the item does not keep is not due", states["ledger"] == "not_due"
               and states["qa_bundle"] == "not_due" and states["research"] == "not_due")
@@ -771,6 +911,16 @@ def _suite() -> int:
         except OrchestrateError as error:
             refused = error
         check("a change named by number alone is refused", refused is not None)
+
+        researched = _example(**{"orchestration.item": "workflow",
+                                 "orchestration.research": "always"})
+        for code, wanted in ((0, "present"), (1, "absent"), (2, "unread")):
+            def reader_exits(_argv: list[str], _cwd: str, code: int = code) -> tuple[int, str]:
+                return code, "the reader's answer"
+            found = table(records(researched, "7", "o/r#9", root, host=host(review),
+                                  run=reader_exits))
+            check(f"research documents a reader exits {code} on read {wanted}",
+                  found["research"] == wanted, repr(found))
 
     print(f"\n{'all held' if not failures else f'{failures} failed'}")
     return 0 if not failures else 1

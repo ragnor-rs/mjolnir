@@ -406,14 +406,19 @@ makes *the work itself* a leg entered by **this role, as its last act**, on a tr
 which steps 4 and 5 have just produced. A role that waits to be asked is skipped whenever nobody
 asks, and that section's rule binds this leg exactly as it binds the finishing one.
 
-**Whether the legs run as one pipeline is read first**, by
-[`§ 49`](../../config/schema.md#49-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it):
+**Whether the legs run as one pipeline is read for an item no route matches**, by
+[`§ 49`](../../config/schema.md#49-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it).
+⛔ The route below is read before it: an item routed to a carrier of the project's own is handed
+over to that carrier, and no pipeline runs for it.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" decide
 ```
 
 - **It exits 3** ⇒ no pipeline runs, and the rest of this step is the route, unchanged.
+- **It exits 1 or 2** ⇒ a stop, reported as `decide` printed it: a value refused, a role carried
+  other than as a skill, or a configuration that could not be read. ⛔ It is never read as *no
+  pipeline*, so the implementing role is not entered in a pipeline's place.
 - **It exits 0** ⇒ this session owns the pipeline, from the work itself to the merge ask. Under
   `workflow`, start one workflow with what
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" script --item <the item> --root <the tree>`

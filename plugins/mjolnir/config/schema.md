@@ -359,8 +359,8 @@ a project stating no class sends every change through all of them.
 A role carried by a hook is entered by its event and not by the leg before it (§7's invocation
 rule). The leg before it hands over by producing the record the hook reads.
 
-Where a project states `orchestration.item`, the legs from the work itself to the merge ask are
-entered by a pipeline the session holding the claim runs
+Where a project's `orchestration.item` is `subagents` or `workflow`, the legs from the work itself
+to the merge ask are entered by a pipeline the session holding the claim runs
 ([§ 49](#49-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)), and that pipeline is
 the entering this table states: a leg stops at its hand-over and the pipeline enters the next. The
 legs, their records and the merge ask are unchanged.
@@ -11939,6 +11939,14 @@ fence and carries no `# unread` mark there, so every value of it is read: a stat
 pipeline**, and `orchestrate.py decide` exits 3 for it, so the starting role enters the implementing
 leg itself as it always has.
 
+⛔ **A pipeline runs only over roles carried as skills.** A leg enters its role through the role's
+skill, so a project carrying the implementing, finishing or reviewing role as a command or a hook
+of its own ([§ 7](#7-carrier)) has a role no leg can enter. `decide` refuses that project's
+pipeline, naming the key, rather than running the toolkit's skill in the project's carrier's
+place. ⛔ **And it runs only for an item no route matches**: the starting role reads
+[§ 7's route](#an-item-a-project-routes-to-a-carrier-of-its-own) first, and an item routed to a
+carrier of the project's own is handed to that carrier, with no pipeline run for it.
+
 ### The stages, and the leg that carries each
 
 | stage | carried by | runs where |
@@ -11948,13 +11956,14 @@ leg itself as it always has.
 | tests | the implementing leg | the item keeps a criteria ledger, so the test writer and the test critic are dispatched for the leg ([§ 44](#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)) |
 | implementation | the implementing leg | always: an absent implementing role does not skip its leg |
 | gate | the first finishing pass | the project maps the finishing role: the change opened or pushed to, and the host's runs at its head read |
-| critics | the reviewing role | the project maps it, with § 46's `critics` dispatched for it at each point it dispatches one, the QA critic included where the item keeps a ledger |
+| critics | the reviewing role | the project maps it and the finishing role both, with § 46's `critics` dispatched for it at each point it dispatches one, the QA critic included where the item keeps a ledger |
 | goal | the pipeline itself | after every pass, read as below |
 | merge ask | the session holding the claim | always, and never a leg |
 
 `orchestrate.py plan` prints the stages for an item, each with whether it runs and why. An unmapped
-finishing role ends the route at the gate, and an unmapped reviewing role drops its leg, exactly as
-§ The loop's absent-leg rules state.
+finishing role ends the route at the gate, so no leg after it runs, a mapped reviewing role
+included: there is no change for it to read. An unmapped reviewing role drops its own leg. Both are
+§ The loop's absent-leg rules.
 
 ### What a leg holds, and what is dispatched for it
 
@@ -11980,8 +11989,10 @@ answered with the refusal, never with an agent holding tools no reader holds. A 
 keeps its own definition and its own containment
 ([§ 45](#read-only-by-its-tool-list-never-by-an-instruction),
 [§ 47](#a-worker-writes-nothing-and-what-holds-it-to-that)). A leg may ask for subagents six
-times before it hands over. That is a bound, not a measured figure: the implementing leg asks once
-for its research and once per criterion's test and critic, rounds it can batch.
+times, and is entered once more to read what the last of them returned. A dispatch asked for past
+that is a stop, and nothing is dispatched for it, so no reader runs whose answer nobody reads. Six
+is a bound, not a measured figure: the implementing leg asks once for its research and once per
+criterion's test and critic, rounds it can batch.
 
 What each leg is told is printed by `orchestrate.py leg`, and the workflow is handed the same text
 as its arguments. The script carries the order, the reader list and the bounds, and no word of any

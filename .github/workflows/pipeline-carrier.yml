@@ -4,7 +4,8 @@ name: Pipeline carrier
 # that needs no live session: a project stating nothing runs no pipeline, a stated mechanism is
 # acted on, the stages stand in their order with the unmapped roles' legs dropped, each leg is told
 # its skill and told to stop at its hand-over, the workflow script is handed out only to
-# `workflow` and dispatches only the shipped readers, the goal is mapped from the `Stop` hook's own
+# `workflow` and dispatches only the shipped readers, the script run under the runner's own node
+# holds its round bound against two planted legs, the goal is mapped from the `Stop` hook's own
 # reading, and a record a run leaves is read present, absent or unread.
 #
 # ⚠️ The repository and the host's answers are ones the suite builds. What stays unheld is stated
