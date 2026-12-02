@@ -4,6 +4,8 @@ export const meta = {
   whenToUse: 'Started by the session holding an item claim, with the args orchestrate.py script prints; never by hand',
   phases: [
     { title: 'Implementation', detail: 'the implementing leg, its research workers and test writer dispatched for it' },
+    { title: 'Tests', detail: 'where several attempts run: the tests every attempt is graded by, written once in the claim tree' },
+    { title: 'Attempts', detail: "where several attempts run: the cut, one implementing leg per attempt tree, and the settling that grades them by the ledger's checks" },
     { title: 'Gate', detail: 'the first finishing pass: the change opened or pushed to, and the host asked' },
     { title: 'Critics', detail: 'the reviewing leg, its critics dispatched for it' },
     { title: 'Goal', detail: "the goal read from the item's ledger, a return counted where it is open" },
@@ -35,6 +37,15 @@ const LEG = {
     head: { type: 'string' },
   },
   required: ['status', 'detail'],
+}
+const COMMAND = {
+  type: 'object',
+  properties: {
+    ok: { type: 'boolean' },
+    detail: { type: 'string' },
+    winner: { type: 'number' },
+  },
+  required: ['ok', 'detail'],
 }
 const GOAL = {
   type: 'object',
@@ -90,15 +101,48 @@ let context = ''
 let change = A.change || ''
 let head = ''
 
+async function runCommand(step) {
+  const leg = by[step]
+  const r = await agent(leg.prompt, { label: step, phase: leg.phase, schema: COMMAND })
+  journal.push({ leg: step, ok: Boolean(r && r.ok), detail: r ? r.detail : 'returned nothing' })
+  return r
+}
+
+// Several attempts, on the first pass only: the tests written once, the trees cut, one
+// implementing leg per tree side by side, and the settling. ⛔ Every attempt tree is cut by
+// mjolnir's own command and named in its leg's prompt; no agent here is started with an isolation
+// of the runtime's, whose trees branch from the default branch rather than from the claim.
+// ⛔ The settling runs whatever the attempts returned. A settling that refuses keeps the trees for
+// the person, and `orchestrate.py discard` or the claim's release is what removes them then.
+async function runAttempts() {
+  log(A.spend)
+  const t = await runLeg(by.tests, '')
+  if (t.status !== 'handed_over') return { ...t, leg: 'tests' }
+  const c = await runCommand('cut')
+  if (!c || !c.ok) return { status: 'stopped', leg: 'cut', detail: c ? c.detail : 'the cut returned nothing' }
+  const ran = await parallel(A.attempt_legs.map(leg => () => runLeg(leg, '')))
+  const s = await runCommand('settle')
+  if (!s || !s.ok) return { status: 'stopped', leg: 'settle', detail: s ? s.detail : 'the settling returned nothing' }
+  const won = A.attempt_legs.findIndex(leg => leg.number === s.winner)
+  const r = won >= 0 ? ran[won] : null
+  if (!r) return { status: 'stopped', leg: 'settle', detail: `the settling named attempt ${s.winner}, which no leg carried` }
+  // The winner's own return stands: an attempt that asked or stopped carried its work this far
+  // and no further, and the losers' returns went with their trees.
+  return { ...r, leg: `attempt-${s.winner}` }
+}
+
 for (let pass = 0; pass <= A.budget; pass++) {
   for (const key of A.order) {
     const leg = by[key]
     const where = change ? `The change is ${change}${head ? ' at ' + head : ''}.` : ''
-    const r = await runLeg(leg, [key === 'implement' ? context : '', where].filter(Boolean).join('\n\n'))
+    // Attempts are the first implementation only: never over a change already open.
+    const r = key === 'implement' && pass === 0 && A.attempts > 1 && !A.change
+      ? await runAttempts()
+      : await runLeg(leg, [key === 'implement' ? context : '', where].filter(Boolean).join('\n\n'))
     if (r.change) change = r.change
     if (r.head) head = r.head
     if (r.status !== 'handed_over') {
-      return { outcome: r.status, leg: key, detail: r.detail, ask: r.ask || '', change, head, passes: pass + 1, journal }
+      return { outcome: r.status, leg: r.leg || key, detail: r.detail, ask: r.ask || '', change, head, passes: pass + 1, journal }
     }
   }
   const g = await agent(by.goal.prompt, { label: `goal ${pass + 1}`, phase: by.goal.phase, schema: GOAL })

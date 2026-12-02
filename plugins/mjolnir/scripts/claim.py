@@ -2159,6 +2159,18 @@ def release(
     # in the tree git does not track.
     if doomed and not force and Path(doomed).exists():
         _refuse_occupied(doomed)
+    # ⛔ The same two guards over every attempt tree the release would remove with it (§ 50): an
+    # attempt tree is a sibling of the claim tree, never below it, so neither reading of the claim
+    # tree reaches a leg still working in one.
+    for attempt in attempt_trees(root, doomed) if doomed else []:
+        if standing_in(attempt, here):
+            raise ClaimError(
+                f"refused: this release would remove the attempt tree `{attempt}`, which this "
+                "process is standing in.\nLeave it and run this again; --force does not cover "
+                "this."
+            )
+        if not force:
+            _refuse_occupied(attempt)
 
     if not force and remote_url(root, remote):
         standing = status(root, branch, remote, integration, tree_dir)
@@ -2228,6 +2240,20 @@ def release(
 
     # ⛔ `doomed`, not a second derivation of the same path: the guard above refused on one answer
     # and a re-read here is allowed to give another, which would remove a tree nothing checked.
+    # ⛔ The claim tree's attempt trees go with it (§ 50), and **before** it: their path is derived
+    # from the claim tree's, so a stuck attempt tree has to fail the release while the claim tree
+    # is still there for a re-run to resolve it from.
+    if doomed:
+        gone, stuck = remove_attempts(root, doomed)
+        if gone:
+            done.append(f"{len(gone)} attempt tree(s) removed")
+        if stuck:
+            raise ClaimError(
+                f"not released whole: an attempt tree of `{branch}` was **not** removed: "
+                f"{'; '.join(stuck)}.\nWhat was done beside it: {', '.join(done)}; the tree "
+                f"`{doomed}` is kept.\nClear what holds it and run this again."
+            )
+
     left = None
     if doomed and Path(doomed).exists():
         proc = git(root, "worktree", "remove", doomed, "--force", check=False)
@@ -2255,6 +2281,125 @@ def release(
         done.append("local branch deleted" if proc.returncode == 0 else "local branch kept")
 
     return f"released `{branch}`: " + ", ".join(done) + "."
+
+
+# --------------------------------------------------------------------------------------------
+# Attempt trees. § 50's `orchestration.attempts` runs several implementations of one item side by
+# side, each in a tree this module cuts from the claim tree's head. ⛔ An attempt tree carries no
+# branch: it is checked out detached, so no ref is published for it, nothing reads it as a claim on
+# the item, and no branch of a losing attempt can outlive the merge. ⛔ Its place is derived from
+# the claim tree's own path -- `<tree>.attempts/<n>` -- so the release that removes the claim tree
+# finds every attempt tree beside it with no record to consult.
+# --------------------------------------------------------------------------------------------
+
+ATTEMPTS_SUFFIX = ".attempts"
+
+
+def attempts_dir(tree: str | Path) -> Path:
+    """The directory a claim tree's attempt trees are cut into: a sibling, never inside it."""
+    return Path(str(tree).rstrip("/\\") + ATTEMPTS_SUFFIX)
+
+
+def attempt_tree(tree: str | Path, number: int) -> Path:
+    """Attempt `number`'s tree, numbered from one."""
+    if isinstance(number, bool) or not isinstance(number, int) or number < 1:
+        raise ClaimError(f"an attempt is numbered from one, not {number!r} (§ 50).")
+    return attempts_dir(tree) / str(number)
+
+
+def attempt_trees(root: str | Path, tree: str | Path) -> list[str]:
+    """Every registered worktree that is one of `tree`'s attempt trees, in the order git lists."""
+    where = os.path.realpath(attempts_dir(tree))
+    listed = git(root, "worktree", "list", "--porcelain", "-z").stdout
+    found: list[str] = []
+    for field_ in listed.split("\0"):
+        if field_.startswith("worktree "):
+            path = field_[len("worktree "):]
+            if os.path.dirname(os.path.realpath(path)) == where:
+                found.append(path)
+    return found
+
+
+def dirty_beyond(tree: str | Path, laid: list[str]) -> list[str]:
+    """What `tree` holds beyond its head, outside the paths `laid` names."""
+    said = git(tree, "status", "--porcelain=v1", "-z", "--untracked-files=all").stdout
+    paths: list[str] = []
+    entries = said.split("\0")
+    index = 0
+    while index < len(entries):
+        entry = entries[index]
+        index += 1
+        if not entry:
+            continue
+        path = entry[3:]
+        if entry[:1] in ("R", "C"):
+            index += 1
+        if path not in laid:
+            paths.append(path)
+    return paths
+
+
+def cut_attempts(root: str | Path, tree: str | Path, count: int,
+                 laid: list[str] | None = None) -> list[Path]:
+    """Cut `count` attempt trees from `tree`'s head, laying the files `laid` names over each.
+
+    ⛔ Every attempt starts from one base: the claim tree's head, with the files `laid` names --
+    the criteria's registered tests, uncommitted where the implementing leg wrote them -- copied
+    over it. A claim tree holding anything else beyond its head is refused, since the attempts
+    would start from a base that tree has moved past. ⛔ A place already occupied is refused, and a
+    cut that fails part-way removes every tree it made before raising.
+    """
+    if isinstance(count, bool) or not isinstance(count, int) or count < 2:
+        raise ClaimError(f"attempts are cut two or more at a time, not {count!r}: one attempt is "
+                         "the claim tree itself (§ 50).")
+    laid = list(laid or [])
+    extra = dirty_beyond(tree, laid)
+    if extra:
+        raise ClaimError(
+            f"refused: `{tree}` holds work beyond its head besides the laid files "
+            f"({', '.join(extra[:5])}{', ...' if len(extra) > 5 else ''}), so attempts cut from "
+            "its head would not start from the tree as it stands (§ 50)."
+        )
+    if attempt_trees(root, tree) or attempts_dir(tree).exists():
+        raise ClaimError(f"refused: `{attempts_dir(tree)}` already holds attempt trees; remove "
+                         "them before cutting again (§ 50).")
+    base = git(tree, "rev-parse", "HEAD").stdout.strip()
+    made: list[Path] = []
+    try:
+        for number in range(1, count + 1):
+            place = attempt_tree(tree, number)
+            git(root, "worktree", "add", "--detach", str(place), base)
+            made.append(place)
+            for path in laid:
+                source = Path(tree) / path
+                target = place / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
+    except (ClaimError, OSError) as error:
+        remove_attempts(root, tree)
+        raise ClaimError(f"the attempt trees could not be cut, and none is left: {error}") from error
+    return made
+
+
+def remove_attempts(root: str | Path, tree: str | Path) -> tuple[list[str], list[str]]:
+    """Remove every attempt tree of `tree`, read back from the disk: (removed, left with why)."""
+    removed: list[str] = []
+    left: list[str] = []
+    for path in attempt_trees(root, tree):
+        proc = git(root, "worktree", "remove", "--force", path, check=False)
+        if Path(path).exists():
+            said = " ".join((proc.stderr.strip() or proc.stdout.strip()).split())
+            left.append(f"{path}: {said or 'git reported success and the directory is still there'}")
+        else:
+            removed.append(path)
+    git(root, "worktree", "prune", check=False)
+    holder = attempts_dir(tree)
+    if holder.is_dir():
+        with contextlib.suppress(OSError):
+            holder.rmdir()
+        if holder.exists():
+            left.append(f"{holder}: the directory still holds what no attempt tree registered")
+    return removed, left
 
 
 def claim_free(
@@ -2292,6 +2437,69 @@ class Suite:
             self.failures += 1
             if detail:
                 print(f"          {detail}")
+
+
+def _hold_attempts(suite: Suite) -> None:
+    """§ 50's attempt trees: cut detached from the claim tree's head, and gone with its release."""
+    print("\nattempt trees:")
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        _, one, _two = _bare_world(stack)
+        tree = str(Path(tmp) / "trees" / "7-x")
+        take(one, "feature/7-x", tree)
+        (Path(tree) / "test_x.py").write_text("assert True\n")
+        made = cut_attempts(one, tree, 2, ["test_x.py"])
+        suite.ok("attempts are cut beside the claim tree, numbered from one",
+                 [str(p) for p in made] == [str(attempt_tree(tree, n)) for n in (1, 2)]
+                 and all(p.is_dir() for p in made), repr(made))
+        suite.ok("each starts at the claim tree's head",
+                 all(git(p, "rev-parse", "HEAD").stdout == git(tree, "rev-parse", "HEAD").stdout
+                     for p in made))
+        suite.ok("⛔ and carries no branch, so nothing reads it as a claim",
+                 all(git(p, "symbolic-ref", "-q", "HEAD", check=False).returncode != 0
+                     for p in made))
+        suite.ok("the laid files are copied over each",
+                 all((p / "test_x.py").read_text() == "assert True\n" for p in made))
+        suite.ok("the claim knows every attempt tree",
+                 len(attempt_trees(one, tree)) == 2, repr(attempt_trees(one, tree)))
+        suite.ok("⛔ a second cut over standing attempts is refused",
+                 _raises(lambda: cut_attempts(one, tree, 2, ["test_x.py"])))
+        suite.ok("⛔ one attempt is not cut: it is the claim tree itself",
+                 _raises(lambda: cut_attempts(one, tree, 1)))
+        out = release(one, "feature/7-x", tree)
+        suite.ok("⛔ the release removes every attempt tree with the claim tree",
+                 not attempts_dir(tree).exists() and attempt_trees(one, tree) == []
+                 and "2 attempt tree(s) removed" in out, out)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        _, one, _two = _bare_world(stack)
+        tree = str(Path(tmp) / "trees" / "8-y")
+        take(one, "feature/8-y", tree)
+        (Path(tree) / "work.txt").write_text("half done\n")
+        suite.ok("⛔ a claim tree holding work beyond its head and the laid files is refused",
+                 _raises(lambda: cut_attempts(one, tree, 2, [])))
+        suite.ok("and the refusal leaves no attempt tree behind",
+                 not attempts_dir(tree).exists() and attempt_trees(one, tree) == [])
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        _, one, _two = _bare_world(stack)
+        tree = str(Path(tmp) / "trees" / "9-z")
+        take(one, "feature/9-z", tree)
+        made = cut_attempts(one, tree, 2, [])
+        suite.ok("⛔ a release asked from inside an attempt tree is refused, and removes nothing",
+                 _raises(lambda: release(one, "feature/9-z", tree, here=str(made[0])))
+                 and all(p.exists() for p in made) and Path(tree).exists())
+        git(one, "worktree", "lock", str(made[0]))
+        suite.ok("⛔ an attempt tree that will not go fails the release before the claim tree goes",
+                 _raises(lambda: release(one, "feature/9-z", tree)) and Path(tree).exists()
+                 and made[0].exists())
+        git(one, "worktree", "unlock", str(made[0]))
+        again = release(one, "feature/9-z")
+        suite.ok("so a re-run naming no tree still finds every attempt tree and removes it",
+                 attempt_trees(one, tree) == [] and not attempts_dir(tree).exists()
+                 and not Path(tree).exists(), again)
 
 
 def _instant(stamp: str) -> datetime:
@@ -4573,6 +4781,7 @@ def self_test() -> int:
                  recorded_base(one, "feature/8-x") is None, str(recorded_base(one, "feature/8-x")))
 
     _hold_assignee(suite)
+    _hold_attempts(suite)
 
     print()
     if suite.failures:

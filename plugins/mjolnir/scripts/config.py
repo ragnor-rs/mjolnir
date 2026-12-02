@@ -9621,6 +9621,7 @@ def _validate_built_check(data: Block, facts: Facts) -> None:
 # the budget. Both are counts.
 CRITICS_KEY = "critics"
 GOAL_BUDGET_PATH = "goal.budget"
+ATTEMPTS_PATH = "orchestration.attempts"
 
 
 MERGE_TIERS_KEY = "merge.tiers"
@@ -9705,6 +9706,15 @@ def _validate_loop_settings(data: Block, facts: Facts) -> None:
             GOAL_BUDGET_PATH,
             f"is {budget!r}; it is the returns a goal may spend, a whole number of "
             "one or more (§ 46). Zero would not bound the returns but forbid them.",
+        )
+    attempts = _get(data, ATTEMPTS_PATH)
+    if _has(data, ATTEMPTS_PATH) and (
+        isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 1
+    ):
+        raise ConfigError(
+            ATTEMPTS_PATH,
+            f"is {attempts!r}; it is how many implementations of an item a pipeline runs side "
+            "by side, a whole number of one or more (§ 46, § 50). Zero would run none.",
         )
 
 
@@ -27846,6 +27856,16 @@ def _unread_suite(check: _Check) -> None:
     check("a stated budget is read rather than resolved, the key carrying no mark",
           read.get("goal.budget") == 5 and read.unread == {},
           f"read {read.get('goal.budget')!r}, unread {read.unread!r}")
+    check("the attempts a project states nothing about are one",
+          unstated.get("orchestration.attempts") == 1,
+          f"read {unstated.get('orchestration.attempts')!r}")
+    several_attempts = copy.deepcopy(stated)
+    several_attempts["orchestration"] = {**_must_block(several_attempts.get("orchestration")
+                                                       or {}), "attempts": 3}
+    tried = loaded(several_attempts)
+    check("a stated attempt count is read rather than resolved, the key carrying no mark",
+          tried.get("orchestration.attempts") == 3 and tried.unread == {},
+          f"read {tried.get('orchestration.attempts')!r}, unread {tried.unread!r}")
 
     refusals: tuple[tuple[str, Callable[[Block], None], str], ...] = (
         ("a value outside the key's alternation, which no mark resolves away",
@@ -27879,6 +27899,12 @@ def _unread_suite(check: _Check) -> None:
          lambda d: _must_block(d["goal"]).__setitem__("budget", "3"), "goal.budget"),
         ("a budget written blank, which would hand the reading role nothing",
          lambda d: _must_block(d["goal"]).__setitem__("budget", None), "goal.budget"),
+        ("an attempt count of zero, which would run no implementation",
+         lambda d: d.__setitem__("orchestration", {"attempts": 0}), "orchestration.attempts"),
+        ("an attempt count written as a boolean",
+         lambda d: d.__setitem__("orchestration", {"attempts": True}), "orchestration.attempts"),
+        ("an attempt count written as text",
+         lambda d: d.__setitem__("orchestration", {"attempts": "2"}), "orchestration.attempts"),
         ("a metric goal naming no command",
          lambda d: _must_block(d["goal"]).__setitem__("source", "metric"), "goal.metric"),
         ("a grouping contract naming no grouping",

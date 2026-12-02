@@ -39,12 +39,15 @@ Usage:
                                                    count one more iteration spent on the goal
     ledger.py [--skills-root S] read --item N [--root R]
                                                    every criterion's reading at the tree's state now
+    ledger.py [--skills-root S] grade --item N [--root R]
+                                                   run every confirmed test in R, recording nothing
     ledger.py writer [--file F]                    hold the test writer's tool list: no tool that reads
     ledger.py --self-test                          plant each refused shape and assert the refusal
 
 Exit status: 0 the answer was produced (for `read`: every criterion passing on
 fresh evidence or uncovered with a reason; for `record`: the test exited zero;
-for `test`: a red was observed; for `writer`: the tool list holds), 1 a request
+for `test`: a red was observed; for `writer`: the tool list holds; for `grade`:
+every criterion holds in the tree), 1 a request
 was refused, or `read` or `record` found a criterion open, 2 the configuration,
 the tree, the ledger, a findings file or an agent definition could not be read,
 or the ledger on disk does not hold to the format.
@@ -924,6 +927,60 @@ def iterate(path: str, item: str) -> int:
     return count
 
 
+GRADED_FAILING, UNGRADED = "failing", "ungraded"
+
+
+def test_paths(ledger: reader.Block) -> list[str]:
+    """Every file of every registered test, relative to the tree's top, each once."""
+    paths: set[str] = set()
+    for entry in reader.as_blocks(ledger.get("criteria")):
+        test = reader.as_block(entry.get("test"))
+        for held in reader.as_blocks(test.get("files")):
+            paths.add(reader.as_text(held.get("path")))
+    return sorted(path for path in paths if path)
+
+
+def grade(ledger: reader.Block, root: str, config: str,
+          timeout: float | None = None) -> reader.Block:
+    """Run every confirmed test in `root` and count the criteria the tree holds, writing nothing.
+
+    ⛔ What § 50 grades an attempt by: the ledger's own checks, run in the attempt's tree, and
+    never a judgement of its work. ⛔ Nothing is recorded -- the ledger is one file for every tree
+    of the repository, and evidence taken in a tree the pipeline then removes is evidence about no
+    state anything reads. A criterion standing uncovered holds in every tree alike; one whose test
+    files the tree changed grades as failing, since a changed test is a new test; one with no
+    confirmed test is ungraded and named.
+    """
+    rows: list[reader.Value] = []
+    held = 0
+    ungraded: list[reader.Value] = []
+    for entry in reader.as_blocks(ledger.get("criteria")):
+        ident = reader.as_text(entry.get("id"))
+        if entry.get("state") == UNCOVERED:
+            rows.append({"id": ident, "reading": UNCOVERED})
+            held += 1
+            continue
+        test = reader.as_block(entry.get("test"))
+        if not isinstance(test.get("confirmed"), dict):
+            ungraded.append(ident)
+            rows.append({"id": ident, "reading": UNGRADED,
+                         "why": "no confirmed test is registered for it"})
+            continue
+        try:
+            registered = _registered(entry, root, ident)
+            evidence = run_evidence(root, config, [reader.as_text(registered.get("command"))],
+                                    timeout)
+        except LedgerError as error:
+            rows.append({"id": ident, "reading": GRADED_FAILING, "why": str(error)})
+            continue
+        passed = all(status == 0 for status in _statuses(evidence))
+        held += 1 if passed else 0
+        rows.append({"id": ident, "reading": PASSING if passed else GRADED_FAILING,
+                     "status": _statuses(evidence)[0] if _statuses(evidence) else None})
+    return {"item": ledger.get("item"), "at": head(root), "criteria": rows, "held": held,
+            "of": len(rows), "ungraded": ungraded}
+
+
 def read(ledger: reader.Block, now: reader.Block) -> reader.Block:
     """Every criterion's reading at the binding `now`, and whether the ledger holds."""
     readings: list[reader.Value] = []
@@ -988,7 +1045,7 @@ def build_parser() -> argparse.ArgumentParser:
     writer = sub.add_parser("writer")
     writer.add_argument("--file", default=WRITER, help="the test writer's definition to hold")
     for name in ("path", "init", "brief", "test", "confirm", "record", "uncover", "iterate",
-                 "read"):
+                 "read", "grade"):
         command = sub.add_parser(name)
         command.add_argument("--item", required=True)
         command.add_argument("--root", default=".", help="the tree the item's work is in")
@@ -1013,7 +1070,7 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "confirm":
             command.add_argument("--findings", required=True,
                                  help="the test critic's findings file, its probes run")
-        if name in ("test", "record"):
+        if name in ("test", "record", "grade"):
             command.add_argument("--timeout", type=float, default=None)
         if name == "uncover":
             command.add_argument("--reason", required=True)
@@ -1098,6 +1155,10 @@ def main(argv: list[str]) -> int:
             entry = record(path, item, ident, root, config, limit)
             _print(entry)
             return 0 if entry["state"] == PASSING else 1
+        if chosen == "grade":
+            graded = grade(load(path, item), root, config, limit)
+            _print(graded)
+            return 0 if graded["held"] == graded["of"] else 1
         answer = read(load(path, item), binding(root, config))
         _print(answer)
         return 0 if answer["holds"] else 1
@@ -1437,6 +1498,26 @@ def self_test() -> int:
         held = read(load(path, "7"), binding(root, config))
         check_that("uncovered with a reason stands, and with c1 passing the ledger holds",
                    held["holds"] is True and held["open"] == [], f"{held}")
+
+        print("\nGrading a tree by the ledger's checks (§ 50):")
+        with open(path, "rb") as raw:
+            before_grade = raw.read()
+        graded = grade(load(path, "7"), root, config)
+        check_that("the tree the confirmed test passes in holds every criterion",
+                   graded["held"] == 2 and graded["of"] == 2 and graded["ungraded"] == [],
+                   f"{graded}")
+        elsewhere = grade(load(path, "7"), second_tree, config)
+        readings = [reader.as_block(row).get("reading")
+                    for row in reader.as_list(elsewhere.get("criteria"))]
+        check_that("⛔ a tree lacking the registered test file grades that criterion failing, "
+                   "the uncovered one holding alike", readings == [GRADED_FAILING, UNCOVERED]
+                   and elsewhere["held"] == 1, f"{elsewhere}")
+        with open(path, "rb") as raw:
+            check_that("⛔ and grading wrote nothing to the ledger", raw.read() == before_grade)
+        check_that("every registered test file is named once",
+                   test_paths(load(path, "7")) == sorted(
+                       {reader.as_text(f.get("path")) for f in reader.as_blocks(test_of().get("files"))}),
+                   f"{test_paths(load(path, '7'))}")
 
         print("\nA ledger edited by hand, read back off the file:")
         good = load(path, "7")
