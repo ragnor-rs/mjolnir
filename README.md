@@ -20,8 +20,10 @@ procedure in your project.** Adopting it in the next project costs that one file
 
 A second plugin, `mjolnir-orchestration@mjolnir`, is optional. It carries the workflow scripts that
 run an item's legs as one pipeline and a grouping's items as a set, and you need it only if your
-configuration states `orchestration.item: workflow` or `orchestration.milestone: workflow`. It ships apart from the core so that the core still installs where a
-plugin carrying workflows is refused ([§ 50](plugins/mjolnir/config/schema.md#where-the-workflow-ships-and-what-runs-it)).
+configuration starts one of those workflows. Which settings do is stated once, in
+[§ 50](plugins/mjolnir/config/schema.md#where-the-workflow-ships-and-what-runs-it), which also says
+why it ships apart from the core: so the core still installs where a plugin carrying workflows is
+refused.
 
 ## What you get
 
@@ -239,7 +241,7 @@ session serves. Register the tree itself as the marketplace instead, at **user s
 ```
 claude plugin marketplace add /path/to/this/repo --scope user
 claude plugin install mjolnir@mjolnir --scope user
-claude plugin install mjolnir-orchestration@mjolnir --scope user   # optional, for `orchestration.item` or `orchestration.milestone: workflow`
+claude plugin install mjolnir-orchestration@mjolnir --scope user   # optional: schema § 50 says which settings need it
 ```
 
 What those commands write, and which copy of the plugin a session resolves, are in

@@ -300,7 +300,7 @@ Otherwise, in this order:
    wording, which is the person's, so it is a bullet whose answer is a decision: asked in step 7's
    form, and no ledger is opened over criteria a reader showed cannot be read.
 3. Open it: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" init --item <the item> --criterion
-   <each bullet>… --root <work-root>`.
+   <a bullet> --root <work-root>`, with `--criterion` given once per bullet, in the item's order.
 
 A project stating `none`, the default, opens no ledger here, and the reply mentions none.
 

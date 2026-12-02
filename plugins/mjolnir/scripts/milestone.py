@@ -17,7 +17,8 @@ Usage:
     milestone.py [--skills-root S] decide          whether a grouping runs as a set, and how wide
     milestone.py [--skills-root S] plan --value V [--grouping G] [--root R]
                                                    the stages of a run, each with who carries it
-    milestone.py [--skills-root S] contract-write --value V --criterion TEXT... [--grouping G] [--root R]
+    milestone.py [--skills-root S] contract-write --value V --criterion TEXT [--criterion TEXT]...
+                                   [--grouping G] [--root R]
                                                    keep the grouping's proposed criteria
     milestone.py [--skills-root S] contract-agree --value V --answer approved|declined
                                    --given TEXT --by WHO [--grouping G] [--root R]
@@ -26,10 +27,10 @@ Usage:
                                                    the criteria, and whether they stand agreed
     milestone.py [--skills-root S] covers --value V --file BODY [--grouping G] [--root R]
                                                    whether an item's body names agreed criteria
-    milestone.py [--skills-root S] batch --value V [--grouping G] [--root R]
+    milestone.py [--skills-root S] batch --value V [--held N]... [--grouping G] [--root R]
                                                    the items one link may start, never past the width
-    milestone.py [--skills-root S] script --value V --item N=TREE... [--grouping G]
-                                                   the link's workflow name and its arguments
+    milestone.py [--skills-root S] script --value V --item N=TREE... [--change N=O/R#K]...
+                                   [--grouping G]  the link's workflow name and its arguments
     milestone.py [--skills-root S] qa-take --value V --criterion ID --command CMD [--grouping G] [--root R]
                                                    run one reading of a grouping criterion, and keep it
     milestone.py [--skills-root S] qa-uncover --value V --criterion ID --reason TEXT [--grouping G] [--root R]
@@ -71,7 +72,7 @@ import config as reader  # noqa: E402 -- the path is set above
 if TYPE_CHECKING:
     import port as ports
 
-    Taken = Callable[[str], str | None]
+    Taken = Callable[[str], tuple[str, str]]
 
 CITATION = "§ 51"
 WORKFLOW_PLUGIN = "mjolnir-orchestration"
@@ -171,6 +172,21 @@ def contract_kept(resolved: reader.Config, grouping: str) -> bool:
             and resolved.get("contract.grouping") == grouping)
 
 
+def require_kept(resolved: reader.Config, grouping: str) -> None:
+    """⛔ Refuse every contract and QA subcommand for a grouping the project keeps no contract for.
+
+    A project stating none of § 51's keys has no contract written or read, and that is held here,
+    where the carrier is called, rather than left to the prose of the roles that call it.
+    """
+    if not contract_kept(resolved, grouping):
+        raise MilestoneError(
+            f"the project keeps no contract for grouping `{grouping}`: `contract.scope` is "
+            f"`{resolved.get('contract.scope') or 'none'}`"
+            + (f" and names `{resolved.get('contract.grouping')}`"
+               if resolved.get("contract.scope") == "grouping" else "")
+            + f", so no grouping criterion is written, agreed or read ({CITATION}, § 46).")
+
+
 # --- where the grouping's record is kept --------------------------------------
 
 
@@ -182,6 +198,9 @@ def path_for(resolved: reader.Config, root: str, grouping: str, value: str) -> s
     """The grouping value's record: the store § 11 resolves, outside every tree, keyed by repository."""
     import ledger
 
+    # ⛔ Every contract and QA record is reached through this path, so the refusal for a project
+    # keeping no contract here holds for every caller and not only for the command line.
+    require_kept(resolved, grouping)
     if not value.strip():
         raise MilestoneError(f"a grouping value is a non-empty string ({CITATION}).")
     try:
@@ -382,12 +401,16 @@ def _number(item: reader.Block) -> str:
 
 
 def batch(tracker: ports.Port, grouping: str, value: str, offered: list[str] | None,
-          offered_why: str, taken: Taken, count: int) -> reader.Block:
+          offered_why: str, taken: Taken, count: int,
+          held_here: list[str] | None = None) -> reader.Block:
     """The items one link may start: open in the grouping, offered, unblocked, unclaimed, ≤ width.
 
     ⛔ The ordering is read and never re-derived: an open item the ordering does not offer is not
     started, and is named. ⛔ An item whose blockers or claim could not be read is not started
-    either, and is named as unread rather than as free.
+    either, and is named as unread rather than as free. ⛔ An item whose claim has landed is not
+    open work, whatever status the tracker still shows: it waits on the status's own writer and is
+    never started again. `held_here` names the items this run claimed for an earlier link and that
+    are still open; each is resumed first, before any new item, inside the same width.
     """
     if offered is None:
         raise MilestoneError(f"{offered_why}; name the items to start instead ({CITATION}).")
@@ -395,18 +418,36 @@ def batch(tracker: ports.Port, grouping: str, value: str, offered: list[str] | N
     if outcome.failed or not outcome.performed:
         raise Unreadable(f"the items in grouping {grouping!r} = {value!r} could not be read: "
                          f"{outcome.detail}")
-    held = reader.as_block(reader.as_value(outcome.result))
-    items = reader.as_blocks(held.get("items"))
+    listing = reader.as_block(reader.as_value(outcome.result))
+    items = reader.as_blocks(listing.get("items"))
     placed = tracker.short_of(TERMINAL, [*items])
-    open_items = [_number(reader.as_block(one)) for one in reader.as_list(placed.get("short"))]
+    short = [_number(reader.as_block(one)) for one in reader.as_list(placed.get("short"))]
     unplaced = [_number(reader.as_block(one)) for one in reader.as_list(placed.get("unanswered"))]
+    cut = listing.get("at_limit") is True
+    ours = [number for number in (held_here or []) if number]
+    claims = {number: taken(number) for number in short}
+    landed = [number for number in short if claims[number][0] == LANDED]
+    open_items = [number for number in short if number not in landed]
     chosen: list[str] = []
+    resumed: list[str] = []
     skipped: list[reader.Value] = []
+    for number in landed:
+        skipped.append({"item": number, "why": f"landed ({claims[number][1]}); its status waits "
+                                               "on its own writer, and it is not started again"})
+    for number in ours:
+        if number not in open_items:
+            continue
+        if len(chosen) >= count:
+            skipped.append({"item": number, "why": f"held by this run, and past the width of "
+                                                   f"{count}; a later link resumes it"})
+            continue
+        chosen.append(number)
+        resumed.append(number)
     for number in open_items:
-        if number not in offered:
+        if number not in offered and number not in ours:
             skipped.append({"item": number, "why": "open in the grouping, and not offered by the "
                                                    "ordering (§ 12)"})
-    for number in [n for n in offered if n in open_items]:
+    for number in [n for n in offered if n in open_items and n not in ours]:
         if len(chosen) >= count:
             skipped.append({"item": number, "why": f"past the width of {count}; a later link "
                                                    f"takes it"})
@@ -426,30 +467,38 @@ def batch(tracker: ports.Port, grouping: str, value: str, offered: list[str] | N
                                                     f"its blockers {', '.join(cannot)} could not "
                                                     "be placed")})
             continue
-        held_by = taken(number)
-        if held_by:
-            skipped.append({"item": number, "why": held_by})
+        state, detail = claims[number]
+        if state != FREE:
+            skipped.append({"item": number, "why": detail})
             continue
         chosen.append(number)
     return {"grouping": grouping, "value": value, "width": count, "items": [*chosen],
-            "skipped": skipped, "open": [*open_items], "unplaced": [*unplaced],
-            "at_limit": held.get("at_limit") is True,
-            "done": not open_items and not unplaced}
+            "resumed": [*resumed], "skipped": skipped, "open": [*open_items],
+            "landed": [*landed], "unplaced": [*unplaced], "at_limit": cut,
+            # ⛔ A listing cut at the tracker's bound is a grouping nobody read whole, so it never
+            # reads done, however empty the part that was read.
+            "done": not open_items and not unplaced and not cut}
+
+
+FREE, HELD, LANDED, UNREAD_CLAIM = "free", "held", "landed", "unread"
 
 
 def claim_reading(root: str, tree_dir: str) -> Taken:
-    """Whether an item is held: the claim's own reading, `None` where it is free."""
+    """What the claim says of an item: free, held, landed, or unread, with the detail."""
     import claim
 
-    def taken(number: str) -> str | None:
+    def taken(number: str) -> tuple[str, str]:
         try:
             held = claim.status_for_item(root, number, tree_dir=tree_dir)
         except Exception as error:  # noqa: BLE001 -- any failure is an unread claim, never free
-            return f"its claim could not be read ({type(error).__name__})"
+            return UNREAD_CLAIM, f"its claim could not be read ({type(error).__name__})"
         contending = held.contending()
         if contending:
-            return f"claimed: {contending[0][0]}"
-        return None
+            return HELD, f"claimed: {contending[0][0]}"
+        for branch, status in held.readings:
+            if status.taken and status.liveness and status.liveness.landed:
+                return LANDED, f"`{branch}` has landed"
+        return FREE, "free"
     return taken
 
 
@@ -457,7 +506,8 @@ def claim_reading(root: str, tree_dir: str) -> Taken:
 
 
 def script_args(resolved: reader.Config, grouping: str, value: str,
-                pairs: list[tuple[str, str]]) -> reader.Block:
+                pairs: list[tuple[str, str]],
+                changes: dict[str, str] | None = None) -> reader.Block:
     """The link's workflow name and arguments. ⛔ Refused past the width, and over a tree no claim knows."""
     import claim
     import orchestrate
@@ -483,9 +533,15 @@ def script_args(resolved: reader.Config, grouping: str, value: str,
             raise MilestoneError(f"{tree} is not a tree on item {item}'s claim (it is on "
                                  f"`{branch or 'no branch'}`): a link's pipeline runs in the tree "
                                  f"the starting role cut, so claim the item first ({CITATION}).")
+        # A resumed item's open change goes over as § 50's own `change`, so its pipeline picks
+        # up the change rather than opening another, and runs no attempts over settled work.
+        change = (changes or {}).get(item)
+        if change is not None and not orchestrate.CHANGE.match(change):
+            raise MilestoneError(f"`{change}` is not a change named as owner/repo#number "
+                                 f"({CITATION}).")
         items.append({"item": item, "tree": os.path.abspath(tree),
                       "args": orchestrate.pipeline_args(resolved, item, os.path.abspath(tree),
-                                                        None, tag=f"#{item}")})
+                                                        change, tag=f"#{item}")})
     return {"name": WORKFLOW, "plugin": f"{WORKFLOW_PLUGIN}@{MARKETPLACE}",
             "args": {"grouping": grouping, "value": value, "width": count, "items": items}}
 
@@ -700,9 +756,13 @@ def build_parser() -> argparse.ArgumentParser:
     valued("contract-read", "the criteria, and whether they stand agreed")
     valued("covers", "whether an item's body names agreed criteria").add_argument(
         "--file", required=True)
-    valued("batch", "the items one link may start")
-    valued("script", "the link's workflow name and arguments").add_argument(
-        "--item", action="append", required=True, help="N=TREE, once per item")
+    valued("batch", "the items one link may start").add_argument(
+        "--held", action="append",
+        help="an item this run claimed for an earlier link and that is still open, once each")
+    linked = valued("script", "the link's workflow name and arguments")
+    linked.add_argument("--item", action="append", required=True, help="N=TREE, once per item")
+    linked.add_argument("--change", action="append",
+                        help="N=OWNER/REPO#NUMBER, the open change of an item this link resumes")
     take = valued("qa-take", "run one reading of a grouping criterion")
     take.add_argument("--criterion", required=True)
     take.add_argument("--command", required=True)
@@ -718,7 +778,7 @@ def _pairs(given: list[str]) -> list[tuple[str, str]]:
     for one in given:
         item, sep, tree = one.partition("=")
         if not sep or not item.strip() or not tree.strip():
-            raise MilestoneError(f"`{one}` is not N=TREE ({CITATION}).")
+            raise MilestoneError(f"`{one}` is not N=VALUE ({CITATION}).")
         pairs.append((item.strip(), tree.strip()))
     return pairs
 
@@ -749,16 +809,21 @@ def main(argv: list[str]) -> int:
             return 0
         if chosen == "script":
             items: object = getattr(args, "item", None)
+            given: object = getattr(args, "change", None)
             _print(script_args(resolved, grouping, value,
-                               _pairs([str(i) for i in items] if isinstance(items, list) else [])))
+                               _pairs([str(i) for i in items] if isinstance(items, list) else []),
+                               dict(_pairs([str(c) for c in given]
+                                           if isinstance(given, list) else []))))
             return 0
         if chosen == "batch":
             import port as ports
 
             offered, why = ordering(resolved)
             tree_dir = reader.as_text(resolved.get("branch_model.tree_dir")) or ".claude/worktrees"
+            ours: object = getattr(args, "held", None)
             answer = batch(ports.load(_arg(args, "skills_root") or "."), grouping, value, offered,
-                           why, claim_reading(root, tree_dir), width(resolved))
+                           why, claim_reading(root, tree_dir), width(resolved),
+                           [str(n) for n in ours] if isinstance(ours, list) else [])
             _print(answer)
             return 0 if answer["items"] else 3
         path = path_for(resolved, root, grouping, value)
@@ -955,10 +1020,12 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
     check("and reads exactly as one stating `none`, its width one",
           decide(unstated) | {"reason": ""} == decide(at_default) | {"reason": ""}
           and width(unstated) == 1, repr(decide(at_default)))
-    check("⛔ and the item pipeline's plan is unchanged by this section's keys",
-          orchestrate.plan(unstated, "7", HERE, None)["stages"]
-          == orchestrate.plan(at_default, "7", HERE, None)["stages"])
     running = _example(orchestration={"milestone": "workflow", "width": 2})
+    check("⛔ and the item pipeline's plan is unchanged by a stated mechanism and width",
+          orchestrate.plan(unstated, "7", HERE, None)["stages"]
+          == orchestrate.plan(running, "7", HERE, None)["stages"]
+          and running.get("orchestration.width") == 2
+          and running.get("orchestration.milestone") == "workflow")
     check("a stated `workflow` over a carried grouping runs, at the stated width",
           decide(running)["runs"] is True and decide(running)["width"] == 2)
     import yaml
@@ -975,7 +1042,12 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
     print(f"\n{CITATION}, the grouping's contract:")
     with tempfile.TemporaryDirectory() as where:
         root = _scratch(where)
-        path = path_for(running, root, "grouping", "Sprint 4")
+        keeping = _example(orchestration={"milestone": "workflow", "width": 2},
+                           contract={"scope": "grouping", "grouping": "grouping"})
+        path = path_for(keeping, root, "grouping", "Sprint 4")
+        why = refused(lambda: path_for(running, root, "grouping", "Sprint 4"))
+        check("⛔ no record is reached for a grouping the project keeps no contract for",
+              why is not None and "no contract" in why, str(why))
         check("the record is kept outside the tree, in the run-record store",
               not os.path.abspath(path).startswith(root)
               and os.path.join(SUBDIR, "") in path, path)
@@ -1076,7 +1148,7 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
     held = {"2": "claimed: feature/2-held"}
     tracker = _planted_tracker(running, planted, blocking)
     got = batch(tracker, "grouping", "Sprint 4", ["2", "3", "1", "4", "5"], "read",
-                lambda n: held.get(n), 2)
+                lambda n: ("held", held[n]) if n in held else ("free", "free"), 2)
     skipped = {reader.as_text(reader.as_block(s).get("item")): reader.as_text(
         reader.as_block(s).get("why")) for s in reader.as_list(got.get("skipped"))}
     check("⛔ a link takes at most its width, in the ordering's order",
@@ -1089,23 +1161,44 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
     check("and a landed item is neither started nor counted open",
           "5" not in reader.as_list(got.get("items"))
           and "5" not in reader.as_list(got.get("open")))
-    narrow = batch(tracker, "grouping", "Sprint 4", ["1", "4"], "read", lambda n: None, 1)
+    narrow = batch(tracker, "grouping", "Sprint 4", ["1", "4"], "read", lambda n: ("free", "free"), 1)
     check("⛔ at width one a link takes one item, the rest named past the width",
           narrow["items"] == ["1"] and any("past the width" in reader.as_text(
               reader.as_block(s).get("why")) for s in reader.as_list(narrow["skipped"])),
           repr(narrow))
     landed = batch(_planted_tracker(running, [item(5, "terminal")], {}), "grouping", "Sprint 4",
-                   [], "read", lambda n: None, 2)
+                   [], "read", lambda n: ("free", "free"), 2)
     check("a grouping with nothing open starts nothing and reads done, the QA next",
           landed["items"] == [] and landed["done"] is True, repr(landed))
-    why = refused(lambda: batch(tracker, "grouping", "Sprint 4", None, "no ordering", lambda n: None,
+    waiting = batch(_planted_tracker(running, [item(1, "initial")], {}), "grouping", "Sprint 4",
+                    ["1"], "read", lambda n: (LANDED, "`feature/1-x` has landed"), 2)
+    check("⛔ an item whose claim landed is never started again, and does not hold the QA back, "
+          "whatever status the tracker still shows", waiting["items"] == []
+          and waiting["landed"] == ["1"] and waiting["done"] is True, repr(waiting))
+
+    def cut_listing(value: str, *, grouping: reader.Block) -> reader.Block:
+        return {"items": [item(5, "terminal")], "at_limit": True, "limit": 1}
+
+    import port as ports
+
+    cut = batch(ports.Port(running, ports.port_spec(), adapter=ports.Adapter(
+        {"grouping_items": cut_listing})), "grouping", "Sprint 4", [], "read",
+        lambda n: ("free", "free"), 2)
+    check("⛔ a listing cut at the tracker's bound never reads done",
+          cut["done"] is False and cut["at_limit"] is True, repr(cut))
+    resumed = batch(tracker, "grouping", "Sprint 4", ["1", "4"], "read",
+                    lambda n: ("held", "claimed: ours") if n == "2" else ("free", "free"), 2,
+                    ["2"])
+    check("⛔ an item this run holds is resumed first, inside the same width",
+          resumed["items"] == ["2", "1"] and resumed["resumed"] == ["2"], repr(resumed))
+    why = refused(lambda: batch(tracker, "grouping", "Sprint 4", None, "no ordering", lambda n: ("free", "free"),
                                 2))
     check("⛔ with no ordering to read, the link is refused rather than taken by position",
           why is not None and "no ordering" in why, str(why))
     unreadable: Exception | None = None
     try:
         batch(_planted_tracker(running, [], {}, failing=True), "grouping", "Sprint 4", ["1"],
-              "read", lambda n: None, 2)
+              "read", lambda n: ("free", "free"), 2)
     except Unreadable as error:
         unreadable = error
     check("⛔ a grouping the tracker could not list is unread, never an empty set",
@@ -1133,6 +1226,16 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
         why = refused(lambda: script_args(running, "grouping", "Sprint 4", [("9", tree)]))
         check("⛔ a tree that is not the item's claim is refused",
               why is not None and "claim" in why, str(why))
+        reopened = reader.as_block(reader.as_block(reader.as_list(reader.as_block(script_args(
+            running, "grouping", "Sprint 4", [("7", tree)], {"7": "o/r#9"}).get("args"))
+            .get("items"))[0]).get("args"))
+        check("⛔ a resumed item's open change is handed to its pipeline, as § 50's own `change`",
+              reopened.get("change") == "o/r#9"
+              and reopened == orchestrate.pipeline_args(running, "7", tree, "o/r#9", tag="#7"),
+              repr(reopened.get("change")))
+        why = refused(lambda: script_args(running, "grouping", "Sprint 4", [("7", tree)],
+                                          {"7": "not a change"}))
+        check("and a change not named as owner/repo#number is refused", why is not None, str(why))
         why = refused(lambda: script_args(at_default, "grouping", "Sprint 4", [("7", tree)]))
         check("and a project running no grouping as a set is handed no link", why is not None,
               str(why))
@@ -1175,6 +1278,12 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
           kept["contract"]["runs"] is True and kept["qa"]["runs"] is True)
     check("and the grouping a run is over is the contract's",
           grouping_name(contracted, None) == "grouping")
+    why = refused(lambda: require_kept(running, "grouping"))
+    check("⛔ a project keeping no contract for the grouping has every contract and QA subcommand "
+          "refused", why is not None and "no contract" in why, str(why))
+    check("and one keeping it has them admitted", refused(lambda: require_kept(contracted,
+                                                                               "grouping")) is None)
+
 
     print(f"\n{failures} failure(s)." if failures else "\nAll checks hold.")
     return 1 if failures else 0

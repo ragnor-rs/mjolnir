@@ -183,7 +183,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" contract-read --value <the 
 - **It exits 1** ⇒ the criteria are absent, unagreed, declined or rewritten since the answer, and
   no item is filed into the grouping yet. Write them from what the request asks the grouping to
   deliver, one statement each: `milestone.py contract-write --value <the value> --criterion
-  <text>…`. Dispatch `mjolnir:critic` in its `contract` use, handed the request and the criteria
+  <a statement>`, with `--criterion` given once per statement. Dispatch `mjolnir:critic` in its `contract` use, handed the request and the criteria
   ([§ 45](../../config/schema.md#the-four-uses)), and run its probes as § 45 states; a reproduced
   finding is fixed in the criteria and written again. Then put them to the person as **one question,
   approve or decline**, and record the answer as it came back: `milestone.py contract-agree --value

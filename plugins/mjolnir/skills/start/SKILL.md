@@ -522,16 +522,20 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" decide
 1. **The contract**, where the grouping keeps one: `milestone.py contract-read --value <the value>`
    exits zero, or the pass stops and names the filing role, whose § 0b agrees it with the person.
    ⛔ This role writes no criterion and records no agreement.
-2. **The batch**: `milestone.py batch --value <the value> --root <the code root>`. Exit 3 with
+2. **The batch**: `milestone.py batch --value <the value> --root <the code root>`, with `--held
+   <N>` once for each item this run claimed in an earlier link and that is still open. Exit 3 with
    `done` false means nothing may start now: the reply names every skipped item with its reason.
    Exit 3 with `done` true goes to the QA below.
-3. **The claims**: steps 2 to 4 of this file for each item the batch named — the ingestion step,
-   the gate run whole, the claim taken — and ⛔ **not step 5's entry, and not step 7**: the session
-   stands in one tree at a time, and the work is the link's. An item whose gate or claim refuses is
-   left out of the link and named.
+3. **The claims**: steps 2 to 4 of this file for each new item the batch named — the ingestion
+   step, the gate run whole, the claim taken — and ⛔ **not step 5's entry, and not step 7**: the
+   session stands in one tree at a time, and the work is the link's. An item whose gate or claim
+   refuses is left out of the link and named. An item the batch names under `resumed` is already
+   this run's claim and is not claimed again.
 4. **The link**: start one workflow with what `milestone.py script --value <the value> --item
-   <N>=<its tree>…` prints, its name and its `args` passed as they came back. `script` refuses
-   more items than the width; the refusal is a stop, never a reason to drop items by hand.
+   <N>=<its tree>` prints, `--item` given once per item and `--change <N>=<owner>/<repo>#<number>`
+   once per resumed item that has an open change, its name and its `args` passed as they came back.
+   `script` refuses more items than the width; the refusal is a stop, never a reason to drop items
+   by hand.
 5. **The asks**: for every item the link handed back, its outcome is acted on here — `merge_ask`
    ⇒ the finishing role's second pass for that item, with `orchestrate.py records` read into it
    as step 7 states for one item; `ask` ⇒ the harness's question tool; `stopped` ⇒ reported. ⛔

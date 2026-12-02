@@ -12597,8 +12597,9 @@ The toolkit ships one carrier, `plugins/mjolnir/scripts/milestone.py`, and one w
 | `orchestration.width` | how many item pipelines one link of that chain runs side by side. One where the project states nothing |
 
 ⛔ **A project stating none of these keys plans exactly as it did before them.** `milestone.py
-decide` exits 3 for it, no contract is written or read, and the starting role takes items one at a
-time from the ordering ([§ 12](#12-ordering)). ⛔ **A run over a grouping needs a grouping to run
+decide` exits 3 for it, the starting role takes items one at a time from the ordering
+([§ 12](#12-ordering)), and no contract is written or read: every contract and QA subcommand of the
+carrier is refused for a grouping `contract.scope: grouping` does not name. ⛔ **A run over a grouping needs a grouping to run
 over.** A project stating `workflow` while it carries none is refused, and so is one carrying the
 implementing, finishing or reviewing role as anything but a skill, by
 [§ 50](#when-it-runs-and-through-what)'s own rule.
@@ -12639,9 +12640,9 @@ carries. The session running the grouping owns the chain:
 | step | carried by | what it does |
 |---|---|---|
 | the contract | the filing role | where one is kept, it stands agreed before the first link: `milestone.py contract-read` exits zero |
-| the batch | the session | `milestone.py batch` names the items this link may start: open in the grouping, offered by the ordering, unblocked and unclaimed, at most `orchestration.width` of them. It is read again for every link |
+| the batch | the session | `milestone.py batch` names the items this link may start: open in the grouping, offered by the ordering, unblocked and unclaimed, at most `orchestration.width` of them. The items this run already holds — an item whose link returned a question, a stop, or a merge ask answered *later* — are named with `--held` and resumed first, inside the same width. It is read again for every link |
 | the claims | the starting role | each item of the batch gated and claimed in turn, its tree cut and **not entered**: the work is the link's, and a session stands in one tree at a time |
-| the link | the session | one workflow, `mjolnir-orchestration:milestone`, started with what `milestone.py script` prints. It runs each item's pipeline side by side, each exactly as `orchestrate.py script` would run it alone |
+| the link | the session | one workflow, `mjolnir-orchestration:milestone`, started with what `milestone.py script` prints. It runs each item's pipeline side by side, each exactly as `orchestrate.py script` would run it alone. A resumed item's open change is named with `--change`, so its pipeline picks the change up as § 50's own `change` and runs no attempts over it |
 | the asks | the session | every merge ask a link returned, put through the finishing role's second pass for that item; every question, put through the harness's question tool; every stop, reported. Then the next link |
 | the QA | the session | once `batch` reads `done`, with no item of the grouping open: every grouping criterion read, below |
 | deploy, release, acceptance | the person | never entered by the run |
@@ -12657,7 +12658,13 @@ not offer is not started and is named. A project keeping no ordering has the lin
 than filled by position, by § 12's own rule, and the session names the items instead.
 
 ⛔ **An item whose blockers or claim could not be read is not started**, and is named unread rather
-than free. A grouping the tracker could not list is unread, never an empty set.
+than free. A grouping the tracker could not list is unread, never an empty set, and a listing cut
+at the tracker's bound never reads `done`, however empty the part that was read.
+
+⛔ **An item whose claim has landed is not open work**, whatever status the tracker still shows. A
+ladder may put a status between the merge and the terminal one whose writer is a person, and an
+item resting there waits on that writer. It is never started again, and it does not hold the
+grouping's QA back, which is read before the person's own acts.
 
 `script` refuses a tree that is not on the item's claim. A link's pipelines run in trees the
 starting role cut, so every tree a link touches is one the claim knows. And it starts no agent under
@@ -12966,8 +12973,9 @@ imported rather than reimplemented.
 
 The first fact is read for both plugins of the marketplace. The core's is required. The second's,
 [§ 50](#where-the-workflow-ships-and-what-runs-it)'s `mjolnir-orchestration`, is reported on every
-target as optional. It counts against a project only where that project's own file states
-`orchestration.item: workflow` or `orchestration.milestone: workflow` and the plugin does not resolve. Where the project's file is refused,
+target as optional. It counts against a project only where that project's own file states a
+value [§ 50](#where-the-workflow-ships-and-what-runs-it)'s *who installs it* names and the plugin
+does not resolve. Where the project's file is refused,
 whether it needs the plugin is reported unestablished, never as a file that states nothing.
 
 A project's own facts and a probe of the port are kept apart. A target that has written

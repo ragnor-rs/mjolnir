@@ -631,8 +631,8 @@ def orchestration_plugin(claude_dir: str, loaded: config.Config | None,
     """The second plugin's line: whether it resolves, and whether this project needs it.
 
     ⛔ Optional, and said so on the line whichever way it reads. Returns whether the project is
-    short of it, which is true only where the project's own configuration states
-    `orchestration.item: workflow` and the plugin does not resolve. ⚠️ A probe's configuration
+    short of it, which is true only where the project's own configuration states `workflow`
+    for one of `WORKFLOW_KEYS` and the plugin does not resolve. ⚠️ A probe's configuration
     is the probe's statement and not the project's, so only the project's own file is read here,
     `loaded` being that file or None. ⛔ A file of its own that the reader refused
     (`own_file` with no `loaded`) is unestablished, never a file stating no value.
@@ -642,7 +642,7 @@ def orchestration_plugin(claude_dir: str, loaded: config.Config | None,
     if own_file and loaded is None:
         return False, (f"optional — {here}; whether this project needs it is unestablished: its "
                        "own configuration was refused, so what it states for "
-                       "`orchestration.item` was not read")
+                       + " and ".join(f"`{key}`" for key in WORKFLOW_KEYS) + " was not read")
     stated: config.Value = loaded.get("orchestration.item") if loaded is not None else None
     needing = [key for key in WORKFLOW_KEYS
                if loaded is not None and loaded.get(key) == WORKFLOW_VALUE]
@@ -653,8 +653,8 @@ def orchestration_plugin(claude_dir: str, loaded: config.Config | None,
             return True, f"optional, and this project needs it: {here}; {need}"
         return False, f"optional, and this project needs it: {here}; {need}"
     reading = f"states `orchestration.item: {stated}`" if stated else "states no `orchestration.item`"
-    return False, (f"optional — {here}; needed only at `orchestration.item: {WORKFLOW_VALUE}` "
-                   f"or `orchestration.milestone: {WORKFLOW_VALUE}`, and this project {reading}")
+    needed_at = " or ".join(f"`{key}: {WORKFLOW_VALUE}`" for key in WORKFLOW_KEYS)
+    return False, f"optional — {here}; needed only at {needed_at}, and this project {reading}"
 
 
 def tracker_evidence(claude_dir: str) -> str:

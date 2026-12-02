@@ -9728,7 +9728,11 @@ def _validate_loop_settings(data: Block, facts: Facts) -> None:
         )
     if _get(data, "contract.scope") == "grouping":
         named = _get(data, "contract.grouping")
-        carried, _ = _groupings(data, facts)
+        groupings, _ = _groupings(data, facts)
+        # ⛔ The single form stating `carrier: none` is the project planning into no grouping,
+        # so it carries none for a contract to name, whatever key it is read under.
+        carried = {name: entry for name, entry in groupings.items()
+                   if entry.get("carrier") != "none"}
         if isinstance(named, str) and named and named not in carried:
             raise ConfigError(
                 "contract.grouping",
@@ -18521,6 +18525,9 @@ def self_test() -> int:
         for label, mutate, expected in grouping_plants:
             data = _must_block(_a_grouping_collection())
             mutate(data)
+            # ⛔ § 51's half, for `_unkeep_record`'s reason: a contract kept for a grouping the
+            # plant just made absent is refused by its own rule, which is not what these assert.
+            _unscope_contract(data)
             broken = _refused(data)
             check(
                 f"{label} is refused, with the key named",
@@ -18557,6 +18564,7 @@ def self_test() -> int:
                  # just went absent is refused by that section's own rule, which
                  # is correct and is not what this arm is asserting.
                  _unkeep_record(data, in_grouping=named[-1]),
+                 _unscope_contract(data),
              )),
         ]
         for label, mutate in loading_plants:
@@ -18934,6 +18942,7 @@ def self_test() -> int:
         ]
         _unscope_targets(all_absent)
         _unkeep_record(all_absent)
+        _unscope_contract(all_absent)
         refused_all_absent = _refused(all_absent)
         check(
             "a collection whose every grouping is absent is a configuration, not a refusal",
@@ -27951,6 +27960,9 @@ def _unread_suite(check: _Check) -> None:
         ("a grouping contract naming a grouping the project does not carry",
          lambda d: d.__setitem__("contract", {"scope": "grouping", "grouping": "no_such"}),
          "contract.grouping"),
+        ("a grouping contract on a project planning into no grouping, the single form named",
+         lambda d: d.__setitem__("contract", {"scope": "grouping", "grouping": "grouping"}),
+         "contract.grouping"),
         ("a width of zero, which would run no item pipeline",
          lambda d: d.__setitem__("orchestration", {"width": 0}), "orchestration.width"),
         ("a width written as a boolean",
@@ -28827,9 +28839,18 @@ def _unscope_contract(data: Block) -> Block:
     the fixture's problem. The contract falls back to the item's own, which needs no grouping.
     """
     contract = _get(data, "contract")
-    if isinstance(contract, dict) and contract.get("scope") == "grouping":
-        contract.clear()
-        contract["scope"] = "item"
+    if not isinstance(contract, dict) or contract.get("scope") != "grouping":
+        return data
+    # ⚠️ Only where the grouping it names is no longer one the project plans in, so a plant that
+    # leaves that grouping standing still carries the contract it was written with.
+    stated = _get(data, GROUPING_KEY)
+    named = str(contract.get("grouping") or "")
+    entry = stated.get(named) if isinstance(stated, dict) and "carrier" not in stated else (
+        stated if named == ONE_GROUPING else None)
+    if isinstance(entry, dict) and entry.get("carrier") not in (None, "none"):
+        return data
+    contract.clear()
+    contract["scope"] = "item"
     return data
 
 

@@ -4121,9 +4121,10 @@ a critic which proposes a fix and then grades it is grading itself. The rule is
   under the same rules. Four definitions would be four tool lists to hold and four formats to
   count, and one of them would drift. The diff use has a dispatcher today, because it carries what
   the reviewing role already delegated. The test use has one wherever an item keeps a ledger, which
-  no role opens yet. The qa use has one in the reviewing role's step 8b, under the same condition,
-and is handed the evidence bundle of § 48. The contract use waits for the role that will hand it
-its input.
+  the implementing role opens where `contract.scope` reads other than `none`. The qa use has one in
+  the reviewing role's step 8b, under the same condition, and is handed the evidence bundle of
+  § 48. The contract use has two: the implementing role before it opens that ledger, and the
+  filing role over a grouping's proposed criteria (§ 51).
 - **Read-only by its tool list**, at
   [`schema.md § 45 → Read-only by its tool list`](../plugins/mjolnir/config/schema.md#read-only-by-its-tool-list-never-by-an-instruction).
   The reviewing role had already measured that verifiers told not to write planted files anyway,
@@ -4611,9 +4612,9 @@ input once it runs. The rule is
   every item it carries reaches its first ask, and the session puts the asks before the next link.
   The link's script is item.js's own pipeline function, copied byte for byte, because a workflow
   script imports nothing. `orchestrate.py --self-test` fails where the two copies differ. The width
-  is held in three places — the batch, the arguments and the script. Eight sessions running at
-  once have drained this repository's 5000-an-hour request limit, so no single copy is left as the
-  only guard on it. The ordering is read for every link rather than once per run, so a link never
+  is held at more than one point, which § 51 names. Eight sessions running at once have drained
+  this repository's 5000-an-hour request limit, so no single point is left as the only guard on
+  it. The ordering is read for every link rather than once per run, so a link never
   starts an item an earlier link landed.
 - **The grouping's QA is its own record, not a ledger**, at
   [`schema.md § 51 → The grouping's QA`](../plugins/mjolnir/config/schema.md#the-groupings-qa).
