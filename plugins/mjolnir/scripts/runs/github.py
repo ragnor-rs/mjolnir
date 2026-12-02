@@ -516,12 +516,19 @@ def _change(change: str, operation: str) -> str:
     return number
 
 
-def _merge_reading(repo: str, number: str) -> config.Block:
-    """One change's merge state, as one of § 2's three readings.
+def _merge_reading(repo: str, number: str, commit: str = "") -> config.Block:
+    """One change's merge state, as one of § 2's merge readings.
 
     ⛔ Conflicting outranks uncomputed: either field naming the conflict is the
     conflict, since a change the host already knows conflicts makes no run
     whatever the other field has not yet caught up on.
+
+    ⛔ **Given the commit a caller is about to list, a view of another head is
+    read again**, and one still describing another head after `MERGE_READS`
+    reads is `uncomputed`: the host has not yet said anything about the commit
+    asked about. Right after a push the view lags the branch, and a *not
+    conflicting* read off the head before it would stamp a listing of the new
+    commit with a state nobody computed for it.
     """
     what = f"the merge state of change `{number}` in `{repo}`"
     view: config.Block = {}
@@ -534,6 +541,7 @@ def _merge_reading(repo: str, number: str) -> config.Block:
             "whether this change conflicts with its base",
             what,
         )
+        head = view.get("headRefOid")
         open_word = str(view.get("state") or "").upper()
         if not open_word:
             raise port.HostUnavailable(
@@ -541,7 +549,7 @@ def _merge_reading(repo: str, number: str) -> config.Block:
                 "the host still computes a merge state for it is unestablished"
             )
         if open_word != OPEN:
-            return {"merge_state": "not_open", "head": view.get("headRefOid")}
+            return {"merge_state": "not_open", "head": head}
         said = {
             (field, str(view.get(field) or "").upper())
             for field in ("mergeable", "mergeStateStatus")
@@ -554,32 +562,35 @@ def _merge_reading(repo: str, number: str) -> config.Block:
                 f"{what} came back without the host's merge words in it, so "
                 "whether this change conflicts with its base is unestablished"
             )
+        if commit and head != commit:
+            continue
         if said & CONFLICTING:
-            return {"merge_state": "conflicting", "head": view.get("headRefOid")}
+            return {"merge_state": "conflicting", "head": head}
         if not said & UNCOMPUTED:
-            return {"merge_state": "not_conflicting", "head": view.get("headRefOid")}
+            return {"merge_state": "not_conflicting", "head": head}
     return {"merge_state": "uncomputed", "head": view.get("headRefOid")}
 
 
-# What a caller is told where a merge state stops a listing or a wait. ⛔ Each is
-# the reading itself and its remedy, never *no run* and never precondition 2.
-HELD = {
+# What a caller is told beside a merge reading that is not *not conflicting*.
+# ⛔ Each is the reading itself and its remedy, never *no run* and never
+# precondition 2.
+UNANSWERED = {
     "conflicting": (
-        "the change conflicts with its base, so the host makes no run for its "
-        "head and none is listed or waited on. ⛔ An empty listing here is the "
+        "the change conflicts with its base, so the host makes no run of the "
+        "change's own event for its head. ⛔ An empty listing here is the "
         "conflict, never precondition 2 unanswered and never nothing to wait "
         "for: resolve the conflicts on the change's branch, push, and read the "
-        "merge state again (§ 2)."
+        "merge state again (§ 2). A run that is listed came from another trigger."
     ),
     "uncomputed": (
-        f"the host had not computed whether the change conflicts after "
-        f"{MERGE_READS} reads, so no run is listed or waited on yet. ⛔ Neither "
-        "clean nor conflicting: read the merge state again (§ 2)."
+        f"the host had not computed whether the change conflicts at the commit "
+        f"asked about after {MERGE_READS} reads. ⛔ Neither clean nor "
+        "conflicting, and an empty listing here is not yet precondition 2: read "
+        "the merge state again (§ 2)."
     ),
     "not_open": (
         "the change is merged or closed, so the host computes no merge state for "
-        "it and no run is listed or waited on through it. ⛔ Not a reading to "
-        "read again: a wait has no open change to be about (§ 2)."
+        "it. ⛔ Not a reading to read again, and no wait is about it (§ 2)."
     ),
 }
 
@@ -588,33 +599,33 @@ def merge_state(change: str) -> config.Block:
     """Whether one change conflicts with its base, read before any run is.
 
     ⛔ **The first read of every wait on a change's runs** (§ 2): a conflicting
-    change gets no run for its head, so a listing comes back empty and a wait
-    has nothing it can ever end on. Four readings, the host's words kept here:
-    `conflicting`, `not_conflicting`, `uncomputed` -- which is read again and
-    never taken for either of the first two -- and `not_open`, a merged or closed
-    change the host computes nothing for.
+    change gets no run of its own event for its head, so a listing comes back
+    empty and a wait has nothing it can ever end on. The readings are § 2's and
+    the host's words stay here; `uncomputed` is read again and never taken for
+    clean or conflicting, and `not_open` is a merged or closed change the host
+    computes nothing for.
     """
     repo = _repo()
     number = _change(change, "merge_state")
     reading = _merge_reading(repo, number)
     answer: config.Block = {"repo": repo, "change": number, **reading}
-    held = HELD.get(str(reading["merge_state"]))
-    if held:
-        answer["unanswered"] = held
+    unanswered = UNANSWERED.get(str(reading["merge_state"]))
+    if unanswered:
+        answer["unanswered"] = unanswered
     return answer
 
 
-def _held_by_merge_state(change: str, operation: str) -> config.Block | None:
-    """The merge reading that stops a listing or a wait, or `None` where none does."""
+def _merge_beside(change: str, operation: str, commit: str = "") -> config.Block:
+    """The merge reading a listing or a wait carries, empty where no change was given."""
     if not str(change).strip():
-        return None
-    repo = _repo()
+        return {}
     number = _change(change, operation)
-    reading = _merge_reading(repo, number)
-    held = HELD.get(str(reading["merge_state"]))
-    if not held:
-        return None
-    return {"change": number, **reading, "unanswered": held}
+    reading = _merge_reading(_repo(), number, commit)
+    beside: config.Block = {"change": number, **reading}
+    unanswered = UNANSWERED.get(str(reading["merge_state"]))
+    if unanswered:
+        beside["unanswered"] = unanswered
+    return beside
 
 
 def runs_for_ref(ref: str, change: str = "") -> config.Block:
@@ -636,10 +647,11 @@ def runs_for_ref(ref: str, change: str = "") -> config.Block:
     and telling the two apart would cost a second call to establish a fact the
     caller already had to have.
 
-    ⛔ **Given the change, the change's merge state is read first** (§ 2), and a
-    conflicting, uncomputed or closed one is handed back with no listing made: an
-    empty list there would read as precondition 2 unmet about a change the host
-    will never run anything for.
+    ⛔ **Given the change, its merge state at this commit is read first and
+    carried beside the listing** (§ 2), with what an empty listing means under
+    it. Nothing is withheld: a run another trigger made for a conflicting head
+    exists and is listed, and a conflicting change's empty list is reported as
+    the conflict rather than as precondition 2 unmet.
     """
     commit = str(ref).strip()
     if not COMMIT.match(commit):
@@ -652,9 +664,7 @@ def runs_for_ref(ref: str, change: str = "") -> config.Block:
             "commit the host made no run for (§ 29).",
         )
     repo = _repo()
-    held = _held_by_merge_state(change, "runs_for_ref")
-    if held is not None:
-        return {"repo": repo, "commit": commit, "runs": None, **held}
+    beside = _merge_beside(change, "runs_for_ref", commit)
     what = f"the run listing for `{commit}` in `{repo}`"
     found = _paged(
         f"repos/{repo}/actions/runs?head_sha={commit}",
@@ -679,11 +689,10 @@ def runs_for_ref(ref: str, change: str = "") -> config.Block:
                 "which runs exist for this commit is unestablished"
             )
         listed.append(run)
-    read: config.Block = {"repo": repo, "commit": commit}
-    if str(change).strip():
-        read["merge_state"] = "not_conflicting"
     return {
-        **read,
+        "repo": repo,
+        "commit": commit,
+        **beside,
         "runs": [
             {
                 # The workflow's **name**, which is the key § 2's `checks` is read
@@ -729,10 +738,12 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
     the finishing role reads separately. A consumer told green here and refused
     by the host is meeting that lag rather than a disagreement about the run.
 
-    ⛔ **Given the change, its merge state is read before the wait** (§ 2), and a
-    conflicting, uncomputed or closed one is handed back with the reading withheld
-    and nothing watched: a wait on a conflicting change's runs is a wait on runs
-    the host never makes for its head.
+    ⛔ **Given the change and asked to wait, its merge state is read before the
+    wait** (§ 2), and anything but *not conflicting* is handed back with the
+    reading withheld and nothing watched: a wait on a conflicting change's runs
+    is a wait on runs the host never makes for its head. ⚠️ Not asked to wait,
+    the run is read as it stands, whatever the change's state -- a run that
+    exists has an answer to read.
     """
     identifier = str(run).strip()
     if not identifier:
@@ -743,11 +754,11 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
             "a commit nobody asked about.",
         )
     repo = _repo()
-    held = _held_by_merge_state(change, "conclusion")
-    if held is not None:
-        return {"repo": repo, "run": identifier, "reading": None, **held}
     waited = str(wait).strip().lower() in YES
     if waited:
+        beside = _merge_beside(change, "conclusion")
+        if beside and beside.get("merge_state") != "not_conflicting":
+            return {"repo": repo, "run": identifier, "reading": None, **beside}
         # ⛔ The host's own blocking client, and its exit status discarded: § 2
         # forbids a sleep and a poll alike, and a non-zero exit here is a run that
         # failed rather than a call that did not go through.

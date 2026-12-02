@@ -575,8 +575,8 @@ def self_test() -> int:
             )
 
         # ⛔ The planted case the item names: a conflicting change whose runs
-        # are waited on. Neither the listing nor the watch may be asked of the
-        # host, and the answer is the conflict -- never an empty list.
+        # are waited on. The watch is never asked of the host, and the listing
+        # answers the conflict beside the empty list -- never the list alone.
         dirty = _Host(_answers({
             **_view("CONFLICTING", "DIRTY"),
             f"actions/runs?head_sha={A_COMMIT}": {"workflow_runs": []},
@@ -585,19 +585,20 @@ def self_test() -> int:
         held_listing = on_dirty.invoke("runs_for_ref", A_COMMIT, A_CHANGE)
         held_wait = on_dirty.invoke("conclusion", A_RUN, "wait", A_CHANGE)
         check(
-            "a conflicting change's runs are not listed",
-            position(dirty.asked, "actions/runs?head_sha") == -1,
-            f"asked {dirty.asked!r}",
-        )
-        check(
-            "and its runs are not waited on",
+            "a conflicting change's runs are not waited on",
             position(dirty.asked, "run watch") == -1,
             f"asked {dirty.asked!r}",
         )
         check(
-            "and the listing reports the conflict rather than an empty list",
+            "and its merge state is read before its runs are listed",
+            0 <= position(dirty.asked, VIEW) < position(dirty.asked, "actions/runs?head_sha"),
+            f"asked {dirty.asked!r}",
+        )
+        check(
+            "and its empty listing reports the conflict rather than standing alone",
             answer(held_listing).get("merge_state") == "conflicting"
-            and answer(held_listing).get("runs") is None
+            and answer(held_listing).get("runs") == []
+            and answer(held_listing).get("head") == A_COMMIT
             and _within("is the conflict", str(answer(held_listing).get("unanswered"))),
             f"got {answer(held_listing)!r}",
         )
@@ -614,6 +615,49 @@ def self_test() -> int:
             "an uncomputed change's runs are not waited on either",
             position(undecided.asked, "run watch") == -1,
             f"asked {undecided.asked!r}",
+        )
+
+        # ⛔ A run another trigger made for a conflicting head exists, so it is
+        # listed and, not waited on, read as it stands -- nothing is withheld.
+        pushed = _Host(_answers(_view("CONFLICTING", "DIRTY")))
+        on_pushed = _port(pushed)
+        pushed_listing = on_pushed.invoke("runs_for_ref", A_COMMIT, A_CHANGE)
+        pushed_read = on_pushed.invoke("conclusion", A_RUN, "no", A_CHANGE)
+        check(
+            "a conflicting change's existing runs are still listed beside the conflict",
+            _count(answer(pushed_listing).get("runs")) == 1
+            and answer(pushed_listing).get("merge_state") == "conflicting",
+            f"got {answer(pushed_listing)!r}",
+        )
+        check(
+            "and an existing run read without a wait keeps its reading",
+            answer(pushed_read).get("reading") == "green",
+            f"got {answer(pushed_read)!r}",
+        )
+
+        # ⛔ A view of another head is not a state for the commit being listed:
+        # right after a push the view lags the branch.
+        lagging = _Host(_answers({
+            VIEW: {
+                "state": "OPEN",
+                "mergeable": "MERGEABLE",
+                "mergeStateStatus": "CLEAN",
+                "headRefOid": A_COMMIT,
+            },
+            f"actions/runs?head_sha={ANOTHER_COMMIT}": {"workflow_runs": []},
+        }))
+        lagged = _port(lagging).invoke("runs_for_ref", ANOTHER_COMMIT, A_CHANGE)
+        check(
+            "a change view of another head is read again rather than stamped on this commit",
+            sum(1 for shown in lagging.asked if VIEW in shown) == implementation.MERGE_READS,
+            f"read {lagging.asked!r}",
+        )
+        check(
+            "and comes back uncomputed, naming the head the host described",
+            answer(lagged).get("merge_state") == "uncomputed"
+            and answer(lagged).get("head") == A_COMMIT
+            and _within("not yet precondition 2", str(answer(lagged).get("unanswered"))),
+            f"got {answer(lagged)!r}",
         )
 
         # And a change that does not conflict is listed and waited on as before,

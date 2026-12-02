@@ -413,7 +413,7 @@ this port's kind sitting in a block a root may narrow.
 ⛔ **The change's merge state is read first, before any run is listed or waited on**, by
 [`§ 2 → A change's merge state is read before its runs`](../../config/schema.md#a-changes-merge-state-is-read-before-its-runs).
 Main moving under the change while a fix is pushed is exactly when it turns conflicting, and the
-host then makes no run for the fix:
+host then makes no run of the change's own event for the fix:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
@@ -432,9 +432,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
   --invoke conclusion --argument <the run> --argument wait --argument <the change's number>
 ```
 
-An answer carrying a merge state of `conflicting`, `uncomputed` or `not_open` made no listing and
-watched nothing, and is reported as that reading — never as precondition 2 unanswered, and never as
-nothing to wait for.
+An answer carrying a merge state other than `not_conflicting` is reported as that reading — an
+empty list beside it never as precondition 2 unanswered, and a withheld wait never as nothing to
+wait for.
 
 ⛔ **Which of the two a red is, is the log's to say and never the conclusion's**, and the log comes
 back through the port with both counts beside it — then through the ingestion step, a check log

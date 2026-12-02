@@ -287,7 +287,7 @@ invoked here.
 
 ⛔ **The change's merge state is read before any run is listed or waited on**, by
 [`§ 2 → A change's merge state is read before its runs`](../../config/schema.md#a-changes-merge-state-is-read-before-its-runs),
-which states the three readings and what each one sends this role to do:
+which states the readings and what each one sends this role to do:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
@@ -311,10 +311,10 @@ Where § 1's collection carries several code roots, the call names the one step 
 project-level answer and the port says so.
 
 The commit is written whole: the operation refuses anything shorter, a branch and an abbreviated
-name each coming back as a listing with nothing in it. An answer carrying a merge state of
-`conflicting`, `uncomputed` or `not_open` made no listing, and is reported as that reading and
-never as precondition 2. An empty list from a change read not conflicting is precondition 2 unmet
-and is not an absence. A capability that is absent reports the fallback the port states, and a
+name each coming back as a listing with nothing in it. An answer carrying a merge state other
+than `not_conflicting` is reported as that reading, and an empty list beside it never as
+precondition 2. An empty list from a change read not conflicting is precondition 2 unmet and is
+not an absence. A capability that is absent reports the fallback the port states, and a
 capability that is present and did not answer is a *failed* outcome; neither is *no run*, and a role
 says which of the three it had.
 
