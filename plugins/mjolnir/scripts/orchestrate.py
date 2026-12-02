@@ -833,22 +833,23 @@ def _suite() -> int:
     print("\nWhere the workflow ships:")
     check("the core plugin carries no `workflows/` directory",
           not os.path.exists(os.path.join(CORE, "workflows")))
-    with open(os.path.join(CORE, ".claude-plugin", "plugin.json"), encoding="utf-8") as handle:
-        core_manifest = reader.as_block(reader.as_value(json.load(handle)))
+    def manifest(path: str) -> reader.Block:
+        with open(path, encoding="utf-8") as handle:
+            loaded: object = json.load(handle)
+        return reader.as_block(reader.as_value(loaded))
+
+    core_manifest = manifest(os.path.join(CORE, ".claude-plugin", "plugin.json"))
     check("and its manifest names no `workflows` location", "workflows" not in core_manifest,
           repr(sorted(core_manifest)))
     shipped = [os.path.relpath(os.path.join(where, name), CORE)
                for where, _, names in os.walk(CORE) for name in names if name.endswith(".js")]
     check("and no workflow script sits anywhere in it", shipped == [], repr(shipped))
     second = os.path.join(PLUGINS, WORKFLOW_PLUGIN)
-    with open(os.path.join(second, ".claude-plugin", "plugin.json"), encoding="utf-8") as handle:
-        second_manifest = reader.as_block(reader.as_value(json.load(handle)))
+    second_manifest = manifest(os.path.join(second, ".claude-plugin", "plugin.json"))
     check("the second plugin is named as the handed-over name's namespace",
           second_manifest.get("name") == WORKFLOW_PLUGIN, repr(second_manifest.get("name")))
     check("and the script sits in its `workflows/` directory", os.path.isfile(SCRIPT))
-    with open(os.path.join(os.path.dirname(PLUGINS), ".claude-plugin", "marketplace.json"),
-              encoding="utf-8") as handle:
-        market = reader.as_block(reader.as_value(json.load(handle)))
+    market = manifest(os.path.join(os.path.dirname(PLUGINS), ".claude-plugin", "marketplace.json"))
     listed = {reader.as_text(reader.as_block(p).get("name")):
               reader.as_text(reader.as_block(p).get("source"))
               for p in reader.as_list(market.get("plugins"))}
@@ -861,9 +862,8 @@ def _suite() -> int:
     with open(SCRIPT, encoding="utf-8") as handle:
         source = handle.read()
     check("the script opens with its meta literal", source.startswith("export const meta = {"))
-    named = re.search(r"^  name: '([^']+)',$", source, re.MULTILINE)
     check("and its meta name is the handed-over name's own",
-          named is not None and named.group(1) == WORKFLOW_NAME, repr(named and named.group(1)))
+          f"\n  name: '{WORKFLOW_NAME}',\n" in source.split("\n  phases:", 1)[0])
     check("and calls nothing a resumed run cannot replay",
           not re.search(r"Date\.now|Math\.random|new Date\(\)", source))
     meta_phases = [found.group(1) for found in
