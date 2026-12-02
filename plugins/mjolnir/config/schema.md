@@ -11801,6 +11801,7 @@ goal:
 orchestration:
   research: none | auto | always          # default: none
   item: none | subagents | workflow       # default: none
+  attempts: 1                             # default
   milestone: none | workflow              # default: none; unread
 merge:
   mode: ask | auto_when_proven            # default: ask
@@ -11836,11 +11837,13 @@ project stating a marked value is not configured for anything by stating it.
 | `goal.on_spent` | `stop`: the reading that would spend one return past the budget is a stop for the person, naming the head, the criteria still failing and the returns spent | `ask` puts the same facts to the person as one question with its options |
 | `orchestration.research` | `none`: an item's research — the duplicate search, the specification, the built check and the code reading — runs in the window of the role that needs it. **Read, and unmarked**: the implementing role acts on every value, by [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) | `auto` hands it to read-only workers where the item is large enough to repay their cost; `always` does so for every item |
 | `orchestration.item` | `none`: each leg of [§ The loop](#the-loop) enters the next as that section states, in the session holding the item. **Read, and unmarked**: the session holding the claim acts on every value, by [§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) | `subagents` runs the legs through subagents the session dispatches; `workflow` runs them through one workflow the session starts |
+| `orchestration.attempts` | **read**: `1`, the implementing leg runs once, in the claim tree, exactly as [§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) states without it | a whole number of two or more: a pipeline runs that many implementations of the item side by side, each in a tree cut from the same base, graded by the criteria ledger's checks, by [§ 50 → Several attempts](#several-attempts-and-what-grades-them) |
 | `orchestration.milestone` | `none`: items are started one at a time, from the ordering ([§ 12](#12-ordering)) | `workflow` names the mechanism a carrier would run a set of items through |
 | `merge.mode` | **read**: `ask`, every merge is put to the person, by [§ The loop → The merge ask is the default](#the-merge-ask-is-the-default) | `auto_when_proven` admits a change inside one of `merge.tiers` without the ask, where everything [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads admits it, under the record that section writes |
 
 **The keys here a role reads carry no mark: `goal.source`, `goal.metric`, `goal.budget`,
-`orchestration.research`, `orchestration.item`, `merge.mode` and `merge.tiers`.** What reads
+`orchestration.research`, `orchestration.item`, `orchestration.attempts`, `merge.mode` and
+`merge.tiers`.** What reads
 the two `merge` keys is the finishing role, through
 [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)'s carrier, and the guard on
 a merge, which holds the record that carrier writes. What reads the three `goal` keys is the
@@ -11850,11 +11853,13 @@ return), and § The loop's returns are counted against the budget wherever they 
 [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) states what the
 implementing role does at each value of `orchestration.research`, and
 [§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) what the session
-holding a claim does at each value of `orchestration.item`. A stated budget is the bound, and
-the count it is held to is the ledger's, so a new window does not reset it. A budget of zero is
-refused, since it would not bound the returns but forbid them, and so is one written blank. A metric
-that is a figure with no target is not a goal, so the command carries the target itself: whether the
-figure meets it is its exit status, and the figure is what it prints.
+holding a claim does at each value of `orchestration.item` and `orchestration.attempts`. An
+attempt count is a whole number of one or more, and zero is refused as it is for the budget. A
+stated budget is the bound, and the count it is held to is the ledger's, so a new window does not
+reset it. A budget of zero is refused, since it would not bound the returns but forbid them, and so
+is one written blank. A metric that is a figure with no target is not a goal, so the command
+carries the target itself: whether the figure meets it is its exit status, and the figure is what
+it prints.
 
 `goal.metric`, `contract.grouping` and `merge.tiers` carry no mark because they have no default to
 resolve to. Each is read only under its arm — `goal.source: metric`, `contract.scope: grouping`,
@@ -12301,7 +12306,8 @@ carrier of the project's own is handed to that carrier, with no pipeline run for
 | research | the implementing leg | [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to)'s setting runs workers, which are dispatched for the leg |
 | contract | the implementing leg | `contract.scope` reads other than `none`, which no project can state while § 46 marks it |
 | tests | the implementing leg | the item keeps a criteria ledger, so the test writer and the test critic are dispatched for the leg ([§ 44](#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)) |
-| implementation | the implementing leg | always: an absent implementing role does not skip its leg |
+| attempts | the session holding the claim, with one implementing leg per attempt | `orchestration.attempts` is two or more and the item keeps a criteria ledger, by [Several attempts](#several-attempts-and-what-grades-them) below |
+| implementation | the implementing leg | always: an absent implementing role does not skip its leg. Where attempts run, the first pass's implementation is theirs |
 | gate | the first finishing pass | the project maps the finishing role: the change opened or pushed to, and the host's runs at its head read |
 | critics | the reviewing role | the project maps it and the finishing role both, with § 46's `critics` dispatched for it at each point it dispatches one, the QA critic included where the item keeps a ledger |
 | goal | the pipeline itself | after every pass, read as below |
@@ -12361,6 +12367,48 @@ So the pipeline's returns and the hook's are one count, kept in the ledger and b
 `goal.budget`. ⚠️ A leg is a subagent, and the `Stop` hook fires for the session's own stops, not
 a subagent's, so inside a run the pipeline's reading is the only one taken.
 
+### Several attempts, and what grades them
+
+`orchestration.attempts`, declared in
+[§ 46](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps), lets a pipeline run
+several implementations of one item side by side and keep the best. ⛔ **At one, its default, it
+adds nothing**: `orchestrate.py script` hands the workflow the same arguments and `plan` lays out
+the same stages as for a project stating nothing. Repeated attempts graded by a verifier raise how
+often an item is solved, and selection with no verifier does not, so ⛔ **an attempt is graded by
+the criteria ledger's checks and never by a judgement of its work.** An item keeping no ledger runs
+one attempt whatever the setting says, and `plan` names why.
+
+Where several run, the first pass goes in this order. Every later pass runs in the claim tree alone:
+
+1. **The tests leg**, in the claim tree: the implementing leg up to its tests and not past them. It
+   leaves every criterion with a confirmed test or uncovered with its reason
+   ([§ 44](#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)), so every attempt is
+   graded by the same tests.
+2. **The cut**, `orchestrate.py cut`: one tree per attempt, from the claim tree's head, with every
+   registered test file laid over it. ⛔ A claim tree holding any other work beyond its head is
+   refused, and so is a criterion with neither a confirmed test nor a reason.
+3. **One implementing leg per attempt**, run side by side, each told its own tree and told to change
+   neither the ledger nor a test file.
+4. **The settling**, `orchestrate.py settle`. It grades every attempt by running each confirmed test
+   in that attempt's tree (`ledger.py grade`, which records nothing). The attempt holding the most
+   criteria wins, and on a tie the lowest-numbered one does. Its work is carried into the claim tree
+   as a diff from the base, leaving out the laid tests. ⛔ Every attempt tree is then removed, the
+   winner's included, and the removal is read back. The settling runs whatever the attempts
+   returned, and the winner's own return is the one the pipeline goes on with.
+
+⛔ **Every attempt tree is one the claim knows.** `claim.py` cuts each one detached at
+`<tree>.attempts/<n>`, beside the claim tree. It carries no branch, so no ref is published for it,
+nothing reads it as a claim, and no branch of a losing attempt can outlive the merge. The release
+that removes the claim tree removes every attempt tree beside it too. That covers a run that died
+between the cut and the settling. ⛔ **No attempt is cut by the runtime's own isolation**, whose
+trees branch from the default branch or from the session's head and never from a claim branch. The
+workflow script starts no agent with an isolation option.
+
+⛔ **The spend is stated before the run.** `plan` and `script` each carry a `spend` line naming the
+multiple: the implementation costs as many legs as there are attempts, while the tests, the gate,
+the critics and the goal run once. The session holding the claim puts that line in its reply before
+it starts the run, and the workflow logs it as its first act.
+
 ### What the hooks see from inside a leg
 
 Measured on 2026-12-01, from inside a workflow:
@@ -12395,13 +12443,15 @@ answered, after the pipeline has stopped.
 
 ### What the pipeline carrier holds, and what it never decides
 
-`orchestrate.py` holds the setting's reading, the stages and which of them run, the one statement of
-what each leg is told, the workflow's arguments, the goal's mapping and the records' list. `decide`
-says whether a pipeline runs and through what, and exits 3 where none does. `plan` lists the stages.
-`leg` prints what one leg is told. `script` prints the workflow script's path and its arguments, and
-is refused at any value but `workflow`. `goal` reads the goal at the tree. `records` reads what a
-run left. Whether a leg did its work is that leg's own record, judged where it is judged today. The
-carrier holds neither the work nor the judgement.
+`orchestrate.py` holds the setting's reading and the attempt count's, the stages and which of them
+run, the one statement of what each leg is told, the workflow's arguments, the goal's mapping and
+the records' list. `decide` says whether a pipeline runs and through what, and exits 3 where none
+does. `plan` lists the stages. `leg` prints what one leg is told. `script` prints the workflow
+script's path and its arguments, and is refused at any value but `workflow`. `goal` reads the goal
+at the tree. `records` reads what a run left. `cut` and `settle` are the two command steps of
+several attempts. Neither judges an attempt: the grade is the ledger's, and the winner is a count.
+Whether a leg did its work is that leg's own record, judged where it is judged today. The carrier
+holds neither the work nor the judgement.
 
 ## What the toolkit installs into a project, and what takes it out
 

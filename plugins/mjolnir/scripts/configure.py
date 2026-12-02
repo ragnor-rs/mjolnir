@@ -1925,6 +1925,12 @@ ANSWERED_BY: dict[str, Answer] = {
         "pipeline, through subagents or a workflow, stopping at the merge ask? "
         "Unstated, each leg enters the next in the session holding the item (§ 50).",
     ),
+    "orchestration.attempts": ask(
+        "Where a pipeline runs, how many implementations of an item should it run side "
+        "by side, graded by the item's criteria ledger, the best one kept? Each one "
+        "spends a whole implementing leg. Unstated, one. An item keeping no ledger runs "
+        "one whatever is stated (§ 50).",
+    ),
     "orchestration.milestone": ask(
         "Should a set of items be run together through a workflow? Unstated, items "
         "are started one at a time from the ordering. "
