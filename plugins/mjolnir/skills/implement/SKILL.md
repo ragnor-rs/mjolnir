@@ -349,7 +349,10 @@ Read the condition back against the tree, one bullet at a time, and name the com
 each. A bullet nothing was run against is unanswered, by
 [`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish). Where the item keeps
 a ledger, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" read --item <the item> --root <work-root>`
-is that reading, and a criterion it reports open is a bullet unanswered.
+is that reading, and a criterion it reports open is a bullet unanswered. ⛔ **In an attempt's tree
+the reading is `ledger.py grade` instead**, at that tree: an attempt records nothing in the ledger,
+by [`§ 50 → Several attempts`](../../config/schema.md#several-attempts-and-what-grades-them), so
+`read` reports every tested criterion open there whatever the work does.
 
 **Handed over** ⇒ ⛔ **enter the finishing role in the same pass, as this role's last act.** The
 session holding the item enters it and nobody is asked to —

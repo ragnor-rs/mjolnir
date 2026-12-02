@@ -408,14 +408,33 @@ The runs are listed, waited for and read through
 [`§ 29`](../../config/schema.md#29-the-hosts-run-operations)'s operations, never through a host
 client invoked here — the same calls the finishing role makes. Where § 1's collection carries
 several code roots, every call below names the one step 2 resolved — `--root <that root's name>` —
-this port's kind sitting in a block a root may narrow:
+this port's kind sitting in a block a root may narrow.
+
+⛔ **The change's merge state is read first, before any run is listed or waited on**, by
+[`§ 2 → A change's merge state is read before its runs`](../../config/schema.md#a-changes-merge-state-is-read-before-its-runs).
+Main moving under the change while a fix is pushed is exactly when it turns conflicting, and the
+host then makes no run of the change's own event for the fix:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
-  --invoke runs_for_ref --argument <the commit the fix is at>
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
-  --invoke conclusion --argument <the run> --argument wait
+  --invoke merge_state --argument <the change's number>
 ```
+
+A conflicting change is reported as conflicting, its conflicts resolved on the change's branch and
+pushed under step 5, and the merge state read again; no wait begins on it, and the resolution
+consumes no fix cycle, its remedy being the base rather than a finding. An uncomputed one is read
+again. The listing and the wait are handed the change too, so the same reading is made inside each:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
+  --invoke runs_for_ref --argument <the commit the fix is at> --argument <the change's number>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
+  --invoke conclusion --argument <the run> --argument wait --argument <the change's number>
+```
+
+An answer carrying a merge state other than `not_conflicting` is reported as that reading — an
+empty list beside it never as precondition 2 unanswered, and a withheld wait never as nothing to
+wait for.
 
 ⛔ **Which of the two a red is, is the log's to say and never the conclusion's**, and the log comes
 back through the port with both counts beside it — then through the ingestion step, a check log
@@ -562,10 +581,20 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --tier <each tier § 31 states
 - **Every suite so identified whose preconditions hold is launched, and this step runs whole**:
   one that fails does not stop the ones after it. The order is the project's own list order.
 - **The preconditions are the suite's own `needs`, and each is established before the suite is
-  started.** A need this pass cannot establish is reported unestablished and the suite is not
-  launched on the guess
+  started — and before § 19's ask.** One reading establishes them, and the refusal below is read
+  inside it first:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/needs.py" establish --tier <the tier> --head <the change's head> \
+    [--against-target <the target this change is verified on>]
+  ```
+
+  [`§ 31 → How a need is established`](../../config/schema.md#how-a-need-is-established-before-a-suite-is-launched)
+  states what establishes each need. A suite the reading reports short of a need is reported
+  unestablished, naming the need and what the reading said, and is not launched on the guess
   ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)) — a suite launched
-  without what it needs produces a number that measured nothing.
+  without what it needs produces a number that measured nothing. An exit of 3 is nothing to
+  establish, and never needs met.
 - ⛔ **A suite the reading comes back `refused` on is stopped before any case runs**, and reported
   refused with that rule — never run and then discounted, since a suite run first has already spent
   whatever the refusal was protecting.
@@ -828,6 +857,8 @@ role writes to: the change's body, a review comment, and this reply.
 - every thread answered, and any answered by disagreement rather than by a change;
 - every plan item and **what was observed for it** — not *the plan passed*: the observations are the
   substance of this report, as the acceptance checks are for an item that carried no code;
+- the merge state step 8 read before any run, and where it was conflicting, that the conflicts were
+  resolved and pushed before any run was waited on;
 - which checks ran, by name, with the tree and commit each verdict came from; **every check that
   did not run, said as not run**, with what it was waiting on, and every skip named apart from the
   count;

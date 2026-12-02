@@ -19,8 +19,8 @@ Three things true of this directory and stated nowhere else:
   * ⛔ **§ 29 states that every operation but the dispatch writes nothing, and
     this package is where that is held.** A module here routes every call through
     one place that says whether it writes, and its own suite asserts that a
-    listing, a conclusion and a log make no writing call while the dispatch makes
-    one. An implementation is where a property of what a call declares about
+    merge state, a listing, a conclusion and a log make no writing call while the
+    dispatch makes one. An implementation is where a property of what a call declares about
     itself can be shown at all.
   * ⚠️ **Which port a module answers for is which directory it sits in**, and
     there is deliberately no `PORT` name in a module here -- the sibling packages'

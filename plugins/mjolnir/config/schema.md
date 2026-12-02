@@ -1437,6 +1437,26 @@ started no step, and a conflicted change produces no run at all. **A preconditio
 reported as the step it was**, never folded into the conclusion. *No checks reported* is almost
 always the conflicted case, and reads as *nothing to wait for* to anyone who has not been told.
 
+#### A change's merge state is read before its runs
+
+⛔ **Before any role lists or waits on a change's runs, it reads whether the change conflicts with
+its base** — [§ 29](#the-run-operations-and-what-each-absence-does)'s `merge_state`, and the same
+reading made first inside `runs_for_ref` and `conclusion` wherever they are handed the change. A
+conflicting change gets no run of its own event for its head, so the precondition that fails is
+none of the four: it
+is the one before them, and it is reported as itself.
+
+| Merge reading | What the role does | What it is never |
+|---|---|---|
+| **conflicting** | reports the conflict, resolves it on the change's own branch — the base merged in — and pushes, then reads the merge state again before any run is listed or waited on | a wait. ⛔ An empty run listing for this change is the conflict, never precondition 2 unanswered and never *nothing to wait for* |
+| **uncomputed** | reads the merge state again: the host has not yet said, and a read is what starts its computation | clean, and never conflicting |
+| **not conflicting** | lists and reads the runs under the four preconditions above | green, or a statement that the change may merge — which is the landing's own question |
+| **not open** | reports the change as merged or closed and waits on nothing through it | uncomputed. ⚠️ Measured: the one host read answers a merged change's merge state as not yet computed for ever, so this reading is what keeps *read again* from being a loop |
+
+⚠️ Measured twice in this repository: main moved under a change while a fix was pushed, the host
+marked it conflicting and made no run for the new head, and a wait for the checks was started that
+could never end.
+
 **How a run concluded is one of four readings, and the two preconditions above are what divide
 them.** One reading is green, one is about the change, and two are *no answer* — and those two are
 told apart from each other, their remedies being opposite: one is waited for and one is read
@@ -7953,8 +7973,9 @@ the reader's refusal naming this key, which is one line to answer.
 
 | Operation | What the procedure asks for | When the capability is absent |
 |---|---|---|
-| `runs_for_ref` | every run the host made **for one commit**, each named by the workflow [§ 2](#2-code-host)'s `checks` is keyed on | the role has **no answer** about which runs exist, so [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s precondition 2 is reported unanswered — never as *no run exists*, which is the same absence rule one key over |
-| `conclusion` | one run's own answer, as one of [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s four readings and never as the host's conclusion word — and the wait is asked for here, a run the host has not concluded being answered by the host's own blocking client rather than by a poll | preconditions 3 and 4 are reported unanswered and the run is reported **unread**: not green, not failed, and not something to wait for |
+| `merge_state` | whether **one change** conflicts with its base, as one of [§ 2](#a-changes-merge-state-is-read-before-its-runs)'s merge readings and never as the host's own words, a state the host has not computed yet being read again inside the operation before it is handed back as such | the merge state is reported **unread**, which is not *clean*: the role says so, and an empty listing that follows is reported as possibly the conflict rather than as precondition 2 unmet |
+| `runs_for_ref` | every run the host made **for one commit**, each named by the workflow [§ 2](#2-code-host)'s `checks` is keyed on — and, given the change, its merge state at that commit read first and carried beside the listing, a view of another head read again and then answered as uncomputed | the role has **no answer** about which runs exist, so [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s precondition 2 is reported unanswered — never as *no run exists*, which is the same absence rule one key over |
+| `conclusion` | one run's own answer, as one of [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s four readings and never as the host's conclusion word — and the wait is asked for here, a run the host has not concluded being answered by the host's own blocking client rather than by a poll. Given the change and asked to wait, its merge state is read before the wait, and anything but *not conflicting* is handed back with the reading withheld and nothing watched | preconditions 3 and 4 are reported unanswered and the run is reported **unread**: not green, not failed, and not something to wait for |
 | `log` | the text one run printed, for the reading a conclusion cannot carry — and **how much of it came back out of how much there was**, since a log returned in part and reported as a log reads as the whole of what the run printed | the role has no log, so a failure stays undivided between an environment failure and a finding, and anything a log would have verified is reported **unverified** rather than taken off a conclusion |
 | `dispatch` | one run started by hand: the workflow, the ref it is against, and the typed inputs it takes. ⚠️ A dispatch's ref is the named kind — a branch or a tag — the opposite form from the listing's, and a host kind's shape rather than this port's choice | nothing is started, and the role **names what the operator must run by hand** — the workflow, the ref and every input — and reports no run made. ⛔ A deploy is never reported as performed |
 
@@ -7971,9 +7992,9 @@ run* about a run that may have executed everything. A run the host has not concl
 wait was not asked for, is precondition 4. ⛔ Neither is a verdict and neither is a red
 ([§ 11](#a-report-names-what-it-could-not-establish)).
 
-⛔ Every operation but `dispatch` writes nothing on the host. An implementation whose listing,
-conclusion or log makes a call that writes is a defect in that implementation, and is held there,
-where the calls are.
+⛔ Every operation but `dispatch` writes nothing on the host. An implementation whose merge state,
+listing, conclusion or log makes a call that writes is a defect in that implementation, and is held
+there, where the calls are.
 
 ⚠️ `runs_for_ref` is keyed on a commit, and a branch is not one. A branch names whatever is newest
 at the moment it is read, and precondition 2 asks about *this* commit, so an operation answering for
@@ -8189,6 +8210,9 @@ test_tiers:
       refused_on: ["<a target this tier is never run against>"]
       workflow: "<the host.checks entry whose run is this tier's verdict>"
       command: "<the checks_local entry whose exit status is this tier's verdict>"
+      establish:            # one of this entry's own needs -> how it is read before a launch
+        dependency: "<a preflight command whose exit status answers>"
+                            # deploy: "<a target whose verify.identity command prints the commit it serves>"
   absent_reason: "…"        # required where the carrier is none
   revisit_when: "…"         # where a trigger for the absence exists
 ```
@@ -8397,6 +8421,54 @@ The role that launches a tier is the reviewing one
 role's to perform — ⛔ on a reading, not on this list parsed again: the reader answers whether a
 named target refuses a suite, so the role matches no target name of its own. That is why a tier's
 record is printable rather than only validated.
+
+### How a need is established before a suite is launched
+
+⛔ A need with no way to establish it is a word, and the reviewing leg reports a need it cannot
+establish as unestablished and launches nothing. With `deploy` obliged on every `end_to_end` entry
+and nothing on this surface reading it, that tier was unlaunchable by construction, run by hand
+outside the loop. `establish` is the way, stated per need, and keyed on the entry's own `needs`.
+
+| need | what establishes it |
+|---|---|
+| `deploy` | the name of a § 33 target. The commit that target serves is read through [§ 41](#identity-and-the-two-readings-of-a-deployed-commit-that-are-wrong)'s `identity`, and the need is established only where that commit **contains** the change's head. An older commit is reported naming both commits |
+| every other need | a preflight command. Exit 0 establishes the need; any other exit reports it unestablished with the tail of what the command printed |
+
+- **One definition of *the target serves this commit*.** The `deploy` row reuses § 41's `identity`
+  rather than stating a second command, so a target named here is held to a `verify.identity`
+  entry at load, and a project judging nothing on a target (`verify.carrier: none`) has no way to
+  establish `deploy`. *Contains* rather than *equals*, because a target serving a commit past the
+  head is serving the change.
+- **A preflight decides nothing but its own need.** It runs in the code root, with the environment
+  the role already holds. A credential reaches it that way and never as an argument, by
+  [§ 14](#14-what-a-role-holds-and-what-may-cross-the-boundary). One command named for several
+  needs runs once in a pass.
+- **The refusal comes first.** A suite the reading answers `refused` on the target asked about runs
+  no preflight. A preflight is a step of a launch, and a refused suite has none.
+- **`deploy` is read on the target asked about.** Where the reading names a target the suite is run
+  against and `deploy` names another, the need is unestablished: a head served on one target says
+  nothing about what the other serves.
+- **A command § 19 says spends is not run here.** A preflight, or the `identity` command `deploy`
+  reads, is run by the carrier rather than through the harness's tool, so § 19's guard never sees
+  it. The carrier asks the same match instead, and a command it matches is not run and leaves its
+  need unestablished.
+- **Then every need, then [§ 19](#19-a-command-that-spends-and-the-supervision-it-is-refused-without)'s
+  ask.** Only a suite with every need established reaches the ask on a `started: asked` entry, so
+  the person is asked about a run that would measure something, and nothing paid starts on a
+  preflight that failed.
+- **A need with no entry is unestablished**, exactly as it is with no `establish` at all. The key
+  is optional, and its absence is the configuration this subsection replaced.
+
+⛔ Refused at load: an empty mapping; a key naming a need the entry does not state; a value written
+blank; a `deploy` naming a target nothing deploys to, a target `verify.identity` states no command
+for, or a target the same entry is `refused_on`; and the key on the `acceptance` tier, which nothing
+launches.
+
+`plugins/mjolnir/scripts/needs.py` is the one carrier, and
+`needs.py establish --tier <tier> --head <the change's head> [--against-target <target>]` is the
+reading. It exits 0 where every suite of the tier is established, 1 where any is refused or short of
+a need, and 3 where there is nothing to establish: the facet stated absent, no suite of that tier,
+or the person-judged tier. ⚠️ 3 is not 0, and the reviewing leg never reads it as needs met.
 
 ### Where a tier's verdict comes from, and the tier that has none
 
@@ -11801,6 +11873,7 @@ goal:
 orchestration:
   research: none | auto | always          # default: none
   item: none | subagents | workflow       # default: none
+  attempts: 1                             # default
   milestone: none | workflow              # default: none; unread
 merge:
   mode: ask | auto_when_proven            # default: ask
@@ -11836,11 +11909,13 @@ project stating a marked value is not configured for anything by stating it.
 | `goal.on_spent` | `stop`: the reading that would spend one return past the budget is a stop for the person, naming the head, the criteria still failing and the returns spent | `ask` puts the same facts to the person as one question with its options |
 | `orchestration.research` | `none`: an item's research — the duplicate search, the specification, the built check and the code reading — runs in the window of the role that needs it. **Read, and unmarked**: the implementing role acts on every value, by [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) | `auto` hands it to read-only workers where the item is large enough to repay their cost; `always` does so for every item |
 | `orchestration.item` | `none`: each leg of [§ The loop](#the-loop) enters the next as that section states, in the session holding the item. **Read, and unmarked**: the session holding the claim acts on every value, by [§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) | `subagents` runs the legs through subagents the session dispatches; `workflow` runs them through one workflow the session starts, which ships in the optional second plugin `mjolnir-orchestration` |
+| `orchestration.attempts` | **read**: `1`, the implementing leg runs once, in the claim tree, exactly as [§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) states without it | a whole number of two or more: a pipeline runs that many implementations of the item side by side, each in a tree cut from the same base, graded by the criteria ledger's checks, by [§ 50 → Several attempts](#several-attempts-and-what-grades-them) |
 | `orchestration.milestone` | `none`: items are started one at a time, from the ordering ([§ 12](#12-ordering)) | `workflow` names the mechanism a carrier would run a set of items through |
 | `merge.mode` | **read**: `ask`, every merge is put to the person, by [§ The loop → The merge ask is the default](#the-merge-ask-is-the-default) | `auto_when_proven` admits a change inside one of `merge.tiers` without the ask, where everything [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads admits it, under the record that section writes |
 
 **The keys here a role reads carry no mark: `goal.source`, `goal.metric`, `goal.budget`,
-`orchestration.research`, `orchestration.item`, `merge.mode` and `merge.tiers`.** What reads
+`orchestration.research`, `orchestration.item`, `orchestration.attempts`, `merge.mode` and
+`merge.tiers`.** What reads
 the two `merge` keys is the finishing role, through
 [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)'s carrier, and the guard on
 a merge, which holds the record that carrier writes. What reads the three `goal` keys is the
@@ -11850,11 +11925,13 @@ return), and § The loop's returns are counted against the budget wherever they 
 [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) states what the
 implementing role does at each value of `orchestration.research`, and
 [§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) what the session
-holding a claim does at each value of `orchestration.item`. A stated budget is the bound, and
-the count it is held to is the ledger's, so a new window does not reset it. A budget of zero is
-refused, since it would not bound the returns but forbid them, and so is one written blank. A metric
-that is a figure with no target is not a goal, so the command carries the target itself: whether the
-figure meets it is its exit status, and the figure is what it prints.
+holding a claim does at each value of `orchestration.item` and `orchestration.attempts`. An
+attempt count is a whole number of one or more, and zero is refused as it is for the budget. A
+stated budget is the bound, and the count it is held to is the ledger's, so a new window does not
+reset it. A budget of zero is refused, since it would not bound the returns but forbid them, and so
+is one written blank. A metric that is a figure with no target is not a goal, so the command
+carries the target itself: whether the figure meets it is its exit status, and the figure is what
+it prints.
 
 `goal.metric`, `contract.grouping` and `merge.tiers` carry no mark because they have no default to
 resolve to. Each is read only under its arm — `goal.source: metric`, `contract.scope: grouping`,
@@ -12331,7 +12408,8 @@ key, not a value the starting role chooses for one run.
 | research | the implementing leg | [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to)'s setting runs workers, which are dispatched for the leg |
 | contract | the implementing leg | `contract.scope` reads other than `none`, which no project can state while § 46 marks it |
 | tests | the implementing leg | the item keeps a criteria ledger, so the test writer and the test critic are dispatched for the leg ([§ 44](#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)) |
-| implementation | the implementing leg | always: an absent implementing role does not skip its leg |
+| attempts | the session holding the claim, with one implementing leg per attempt | `orchestration.attempts` is two or more and the item keeps a criteria ledger, by [Several attempts](#several-attempts-and-what-grades-them) below |
+| implementation | the implementing leg | always: an absent implementing role does not skip its leg. Where attempts run, the first pass's implementation is theirs |
 | gate | the first finishing pass | the project maps the finishing role: the change opened or pushed to, and the host's runs at its head read |
 | critics | the reviewing role | the project maps it and the finishing role both, with § 46's `critics` dispatched for it at each point it dispatches one, the QA critic included where the item keeps a ledger |
 | goal | the pipeline itself | after every pass, read as below |
@@ -12391,6 +12469,56 @@ So the pipeline's returns and the hook's are one count, kept in the ledger and b
 `goal.budget`. ⚠️ A leg is a subagent, and the `Stop` hook fires for the session's own stops, not
 a subagent's, so inside a run the pipeline's reading is the only one taken.
 
+### Several attempts, and what grades them
+
+`orchestration.attempts`, declared in
+[§ 46](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps), lets a pipeline run
+several implementations of one item side by side and keep the best. ⛔ **At one, its default, it
+adds nothing**: `orchestrate.py script` hands the workflow the same arguments and `plan` lays out
+the same stages as for a project stating nothing. Repeated attempts graded by a verifier raise how
+often an item is solved, and selection with no verifier does not, so ⛔ **an attempt is graded by
+the criteria ledger's checks and never by a judgement of its work.** An item keeping no ledger runs
+one attempt whatever the setting says, and `plan` names why.
+
+Where several run, the first pass goes in this order. Every later pass runs in the claim tree alone:
+
+1. **The tests leg**, in the claim tree: the implementing leg up to its tests and not past them. It
+   leaves every criterion with a confirmed test or uncovered with its reason
+   ([§ 44](#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)), so every attempt is
+   graded by the same tests.
+2. **The cut**, `orchestrate.py cut`: one tree per attempt, from the claim tree's head, with every
+   registered test file laid over it. ⛔ A claim tree holding any other work beyond its head is
+   refused, and so is a criterion with neither a confirmed test nor a reason.
+3. **One implementing leg per attempt**, run side by side, each told its own tree and told to change
+   neither the ledger nor a test file. Since an attempt records nothing, its hand-over is read with
+   `ledger.py grade` at its tree, never with `ledger.py read`.
+4. **The settling**, `orchestrate.py settle`. It grades every attempt by running each confirmed test
+   in that attempt's tree (`ledger.py grade`, which records nothing). The attempt holding the most
+   criteria wins, and on a tie the lowest-numbered one does. Its work is carried into the claim tree
+   as a diff from the base, leaving out the laid tests. ⛔ Every attempt tree is then removed, the
+   winner's included, and the removal is read back. Each confirmed test is then recorded once in the
+   claim tree, so the goal reads the carried work rather than a ledger nothing wrote to. The
+   settling runs whatever the attempts returned, and the winner's own return is the one the pipeline
+   goes on with. A settling that refuses keeps the trees for the person, and `orchestrate.py
+   discard` removes them, carrying nothing.
+
+Attempts are the first implementation of an item. A run started over a change already open runs
+none, since the work it resumes was settled before the change was opened.
+
+⛔ **Every attempt tree is one the claim knows.** `claim.py` cuts each one detached at
+`<tree>.attempts/<n>`, beside the claim tree. It carries no branch, so no ref is published for it,
+nothing reads it as a claim, and no branch of a losing attempt can outlive the merge. The release
+that removes the claim tree removes every attempt tree beside it too. That covers a run that died
+between the cut and the settling. ⛔ **No attempt is cut by the runtime's own isolation**, whose
+trees branch from the default branch or from the session's head and never from a claim branch. The
+workflow script starts no agent with an isolation option, and under `subagents` the session
+dispatches each attempt leg with none either, the tree being the one its prompt names.
+
+⛔ **The spend is stated before the run.** `plan` and `script` each carry a `spend` line naming the
+multiple: the implementation costs as many legs as there are attempts, while the tests, the gate,
+the critics and the goal run once. The session holding the claim puts that line in its reply before
+it starts the run, and the workflow logs it as its first act.
+
 ### What the hooks see from inside a leg
 
 Measured on 2026-12-01, from inside a workflow:
@@ -12425,13 +12553,16 @@ answered, after the pipeline has stopped.
 
 ### What the pipeline carrier holds, and what it never decides
 
-`orchestrate.py` holds the setting's reading, the stages and which of them run, the one statement of
-what each leg is told, the workflow's arguments, the goal's mapping and the records' list. `decide`
-says whether a pipeline runs and through what, and exits 3 where none does. `plan` lists the stages.
-`leg` prints what one leg is told. `script` prints the workflow's name, the plugin carrying it and its
-arguments, and is refused at any value but `workflow`. `goal` reads the goal at the tree. `records` reads what a
-run left. Whether a leg did its work is that leg's own record, judged where it is judged today. The
-carrier holds neither the work nor the judgement.
+`orchestrate.py` holds the setting's reading and the attempt count's, the stages and which of them
+run, the one statement of what each leg is told, the workflow's arguments, the goal's mapping and
+the records' list. `decide` says whether a pipeline runs and through what, and exits 3 where none
+does. `plan` lists the stages. `leg` prints what one leg is told. `script` prints the workflow's
+name, the plugin carrying it and its arguments, and is refused at any value but `workflow`. `goal` reads the goal
+at the tree. `records` reads what a run left. `cut` and `settle` are the two command steps of
+several attempts, and `discard` clears what a refused settling kept. None judges an attempt: the
+grade is the ledger's, and the winner is a count.
+Whether a leg did its work is that leg's own record, judged where it is judged today. The carrier
+holds neither the work nor the judgement.
 
 ## What the toolkit installs into a project, and what takes it out
 

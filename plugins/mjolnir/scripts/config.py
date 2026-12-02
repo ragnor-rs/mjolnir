@@ -2674,6 +2674,14 @@ class Config:
                         else against_target in as_list(entry.get("refused_on"))
                     ),
                     "verdict": source,
+                    # ⛔ Every need with the way it is established, `null` where
+                    # the suite states none -- which `needs.py` reports
+                    # unestablished rather than read as met.
+                    "establish": {
+                        need: as_block(entry.get("establish")).get(need)
+                        for need in as_list(entry.get("needs"))
+                        if isinstance(need, str)
+                    },
                 }
             )
         report: list[Value] = []
@@ -2722,6 +2730,16 @@ class Config:
                     f"A {name!r} suite is opt-in (`started: asked`), so it is "
                     "never started without being asked for, and § 19's guard is "
                     "what performs the asking."
+                )
+            unstated = [
+                need for need, way in as_block(entry["establish"]).items() if way is None
+            ]
+            if unstated and name != PERSON_JUDGED_TIER:
+                report.append(
+                    f"A {name!r} suite states no way to establish "
+                    f"{', '.join(repr(n) for n in unstated)}, so `needs.py` reports "
+                    "each of those unestablished and the suite is not launched "
+                    "(§ 31)."
                 )
         if not suites:
             report.append(
@@ -5800,7 +5818,14 @@ TIER_ENTRY_KEYS = {
     "refused_on",
     "workflow",
     "command",
+    "establish",
 }
+
+# The one need § 31 establishes by reading rather than by a preflight: the
+# commit a target serves, read through § 41's `identity`, compared with the
+# change's head. Every other need an `establish` entry names is a command whose
+# exit status answers.
+ESTABLISHED_BY_IDENTITY = "deploy"
 
 
 def _tier_text(entry: Block, key: str, where: str, what: str, required: bool) -> str | None:
@@ -5824,6 +5849,96 @@ def _tier_text(entry: Block, key: str, where: str, what: str, required: bool) ->
             "written for with nothing.",
         )
     return value
+
+
+def _validate_establish(
+    data: Block, entry: Block, where: str, tier: str, needs: list[Value]
+) -> None:
+    """§ 31's `establish`: how each of a suite's needs is established before it starts.
+
+    ⛔ Every arm refuses a statement nothing could perform, which is the shape
+    this key exists to remove: a need written as a word with no way to read it
+    is reported unestablished whatever the project meant, so a way written
+    against a target no command reads, or against a need the suite does not
+    state, is that word again under a different key.
+
+    ⚠️ A need with no entry here is not refused. It is reported unestablished
+    when the suite comes to be launched, which is § 31's rule for a need nobody
+    states a way to establish.
+    """
+    if "establish" not in entry:
+        return
+    at = f"{where}.establish"
+    ways = entry["establish"]
+    if not isinstance(ways, dict) or not ways:
+        raise ConfigError(
+            at,
+            f"is {ways!r}; § 31 states it as a mapping from one of this suite's "
+            "own needs to how it is established, and a non-empty one: a key "
+            "written with nothing under it satisfies a presence test and "
+            "establishes nothing.",
+        )
+    if tier == PERSON_JUDGED_TIER:
+        raise ConfigError(
+            at,
+            f"is written on an `{PERSON_JUDGED_TIER}` suite (§ 31). Nothing launches "
+            "that tier, its answerer being a person by the derivation, so a need "
+            "established for a launch nobody makes is a reading nothing reads.",
+        )
+    stated_targets = {
+        target_name
+        for target in _walked(_get(data, "deploy"))
+        if isinstance(target, dict) and isinstance(target_name := target.get("name"), str)
+    }
+    identity = _get(data, "verify.identity") if _get(data, "verify.carrier") == "list" else None
+    identified = set(identity) if isinstance(identity, dict) else set()
+    for need, way in ways.items():
+        key = f"{at}.{need}"
+        if need not in needs:
+            raise ConfigError(
+                key,
+                f"names a need this suite does not state; its `needs` are "
+                f"{needs!r} (§ 31). A way to establish something the suite does "
+                "not lack is run before every launch and decides nothing.",
+            )
+        if not isinstance(way, str) or not way.strip():
+            raise ConfigError(
+                key,
+                f"is {way!r}, which states nothing (§ 31). "
+                + (
+                    "`deploy` names the target whose `verify.identity` command "
+                    "prints the commit it serves."
+                    if need == ESTABLISHED_BY_IDENTITY
+                    else "Every need but `deploy` names a preflight command whose "
+                    "exit status answers."
+                ),
+            )
+        if need != ESTABLISHED_BY_IDENTITY:
+            continue
+        if way not in stated_targets:
+            raise ConfigError(
+                key,
+                f"is {way!r}, which no `deploy` entry names (§ 33). The project "
+                f"states {', '.join(repr(n) for n in sorted(stated_targets)) or 'no target'}; "
+                "a deploy established against a word nothing deploys to is "
+                "established against nothing.",
+            )
+        if way not in identified:
+            raise ConfigError(
+                key,
+                f"is {way!r}, and `verify.identity` states no command for that "
+                f"target (§ 41){'' if identity is not None else ' -- the project judges nothing on a target, `verify.carrier` being `none`'}. "
+                "The deploy need is established by comparing the commit that "
+                "command prints with the change's head, so a target with no such "
+                "command is one no comparison can be taken against.",
+            )
+        if way in as_list(entry.get("refused_on")):
+            raise ConfigError(
+                key,
+                f"is {way!r}, a target this same suite is refused on (§ 31). A "
+                "suite never run against a target cannot have its deploy "
+                "established there: one of the two keys is wrong.",
+            )
 
 
 def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None:
@@ -6152,6 +6267,8 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
                         "refused somewhere and is run against every target there "
                         "is.",
                     )
+
+        _validate_establish(data, entry, where, tier, needs)
 
         workflow = _tier_text(
             entry,
@@ -9504,6 +9621,7 @@ def _validate_built_check(data: Block, facts: Facts) -> None:
 # the budget. Both are counts.
 CRITICS_KEY = "critics"
 GOAL_BUDGET_PATH = "goal.budget"
+ATTEMPTS_PATH = "orchestration.attempts"
 
 
 MERGE_TIERS_KEY = "merge.tiers"
@@ -9588,6 +9706,15 @@ def _validate_loop_settings(data: Block, facts: Facts) -> None:
             GOAL_BUDGET_PATH,
             f"is {budget!r}; it is the returns a goal may spend, a whole number of "
             "one or more (§ 46). Zero would not bound the returns but forbid them.",
+        )
+    attempts = _get(data, ATTEMPTS_PATH)
+    if _has(data, ATTEMPTS_PATH) and (
+        isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 1
+    ):
+        raise ConfigError(
+            ATTEMPTS_PATH,
+            f"is {attempts!r}; it is how many implementations of an item a pipeline runs side "
+            "by side, a whole number of one or more (§ 46, § 50). Zero would run none.",
         )
 
 
@@ -22335,6 +22462,73 @@ def self_test() -> int:
         refusal = _refused(browser_data)
         check(browser_label, refusal is None, f"refused on {refusal!r}")
 
+    print("\n§ 31, how a suite's needs are established -- both sides of it:")
+    # ⛔ Built on § 41's own fixture, because the deploy need is established
+    # through `verify.identity`: a plant over a project judging nothing would be
+    # refused on the identity arm whatever key it was aimed at.
+    judged_target = as_text(_a_deploy_target()["name"])
+    clean = _establishing()
+    check(
+        "a suite establishing its deploy through identity and its credential by a preflight loads",
+        _refused(clean) is None,
+        f"reported {_refused(clean)!r}",
+    )
+    for label, establishing_data, outcome in (
+        (
+            "an `establish` written with nothing under it is refused",
+            _establishing(establish={}),
+            "test_tiers.tiers[0].establish",
+        ),
+        (
+            "a way to establish a need the suite does not state is refused",
+            _establishing(establish={"money": "true"}),
+            "test_tiers.tiers[0].establish.money",
+        ),
+        (
+            "a preflight written as nothing is refused",
+            _establishing(establish={"credential": "  "}),
+            "test_tiers.tiers[0].establish.credential",
+        ),
+        (
+            "a deploy established against a target nothing deploys to is refused",
+            _establishing(establish={"deploy": "a-target-nothing-deploys-to"}),
+            "test_tiers.tiers[0].establish.deploy",
+        ),
+        (
+            "a deploy established against a target no identity command reads is refused",
+            _establishing(establish={"deploy": "another-target"}, second_target=True),
+            "test_tiers.tiers[0].establish.deploy",
+        ),
+        (
+            "a deploy established on a target the same suite is refused on is refused",
+            _establishing(refused_on=[judged_target]),
+            "test_tiers.tiers[0].establish.deploy",
+        ),
+    ):
+        refusal = _refused(establishing_data)
+        check(label, refusal == outcome, f"reported {refusal!r}")
+    # ⚠️ The reading, which is what `needs.py` reads: every need comes back with
+    # its way, and the need with none comes back `null` rather than missing.
+    try:
+        read_establish = _resolve(
+            _establishing(establish={"deploy": judged_target}), EXAMPLES, facts, False
+        ).tier("end_to_end")
+        ways = as_block(as_blocks(read_establish["suites"])[0]["establish"])
+    except ConfigError as broken:
+        ways = {}
+        read_establish = {"report": [str(broken)]}
+    check(
+        "the tier reading renders each need's way, and `null` for a need with none",
+        ways == {"deploy": judged_target, "credential": None},
+        f"read {ways!r}",
+    )
+    check(
+        "and its report names the need with no way as unestablished",
+        any("'credential'" in str(line) and "unestablished" in str(line)
+            for line in as_list(read_establish["report"])),
+        f"reported {read_establish['report']!r}",
+    )
+
     # ⛔ The complement, which is the arm that makes the absence a statement
     # rather than silence: a key stated beside `carrier: none` is a judgement
     # somebody configured and nothing performs.
@@ -27662,6 +27856,16 @@ def _unread_suite(check: _Check) -> None:
     check("a stated budget is read rather than resolved, the key carrying no mark",
           read.get("goal.budget") == 5 and read.unread == {},
           f"read {read.get('goal.budget')!r}, unread {read.unread!r}")
+    check("the attempts a project states nothing about are one",
+          unstated.get("orchestration.attempts") == 1,
+          f"read {unstated.get('orchestration.attempts')!r}")
+    several_attempts = copy.deepcopy(stated)
+    several_attempts["orchestration"] = {**_must_block(several_attempts.get("orchestration")
+                                                       or {}), "attempts": 3}
+    tried = loaded(several_attempts)
+    check("a stated attempt count is read rather than resolved, the key carrying no mark",
+          tried.get("orchestration.attempts") == 3 and tried.unread == {},
+          f"read {tried.get('orchestration.attempts')!r}, unread {tried.unread!r}")
 
     refusals: tuple[tuple[str, Callable[[Block], None], str], ...] = (
         ("a value outside the key's alternation, which no mark resolves away",
@@ -27695,6 +27899,12 @@ def _unread_suite(check: _Check) -> None:
          lambda d: _must_block(d["goal"]).__setitem__("budget", "3"), "goal.budget"),
         ("a budget written blank, which would hand the reading role nothing",
          lambda d: _must_block(d["goal"]).__setitem__("budget", None), "goal.budget"),
+        ("an attempt count of zero, which would run no implementation",
+         lambda d: d.__setitem__("orchestration", {"attempts": 0}), "orchestration.attempts"),
+        ("an attempt count written as a boolean",
+         lambda d: d.__setitem__("orchestration", {"attempts": True}), "orchestration.attempts"),
+        ("an attempt count written as text",
+         lambda d: d.__setitem__("orchestration", {"attempts": "2"}), "orchestration.attempts"),
         ("a metric goal naming no command",
          lambda d: _must_block(d["goal"]).__setitem__("source", "metric"), "goal.metric"),
         ("a grouping contract naming no grouping",
@@ -28702,6 +28912,31 @@ def _judging_one_target(**overrides: Value | _Absent) -> Block:
     data = _a_valid_example()
     data["deploy"] = [_a_deploy_target()]
     data["verify"] = _a_verify_of(**overrides)
+    return data
+
+
+def _establishing(
+    *, second_target: bool = False, **suite_overrides: Value | _Dropped
+) -> Block:
+    """§ 41's judging fixture carrying one end-to-end suite that establishes its needs.
+
+    ⛔ The suite's deploy is established through the one target `identity` reads
+    and its credential by a preflight, so a plant replacing one way at a time
+    reaches the arm it is aimed at and no other. ⚠️ `second_target` adds a
+    target `identity` states nothing for -- the only fixture that reaches the
+    no-command arm, a project with one target having no such target to name.
+    """
+    data = _judging_one_target()
+    if second_target:
+        data["deploy"] = [*as_list(data["deploy"]), _a_deploy_target(name="another-target")]
+    suite: dict[str, Value | _Dropped] = {
+        "tier": "end_to_end",
+        "needs": ["deploy", "credential"],
+        "stood_up_by": _DROP,
+        "establish": {"deploy": as_text(_a_deploy_target()["name"]), "credential": "true"},
+    }
+    suite.update(suite_overrides)
+    data["test_tiers"] = {"carrier": "list", "tiers": [_a_suite(**suite)]}
     return data
 
 

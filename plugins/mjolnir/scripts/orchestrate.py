@@ -16,8 +16,14 @@ Usage:
     orchestrate.py [--skills-root S] decide        whether one carrier runs the legs, and through what
     orchestrate.py [--skills-root S] plan --item N [--root R] [--estimate V]
                                                    the stages in order, each with whether it runs here
-    orchestrate.py [--skills-root S] leg --stage K --item N [--root R]
+    orchestrate.py [--skills-root S] leg --stage K --item N [--root R] [--attempt A]
                                                    what one leg is told, for the `subagents` mechanism
+    orchestrate.py [--skills-root S] cut --item N [--root R]
+                                                   cut the attempt trees, where several attempts run
+    orchestrate.py [--skills-root S] settle --item N [--root R]
+                                                   grade them, carry the winner, remove every tree
+    orchestrate.py [--skills-root S] discard --item N [--root R]
+                                                   remove every attempt tree, carrying nothing
     orchestrate.py [--skills-root S] script --item N [--root R] [--change O/R#N]
                                                    the workflow's name and its arguments
     orchestrate.py goal [--root R]                 the goal at the tree, as the `Stop` hook reads it
@@ -27,8 +33,10 @@ Usage:
 
 Exit status: 0 the answer was produced (for `decide`: the pipeline runs; for
 `records`: every record due is present; for `goal`: met or unread, so the
-pipeline goes on to the merge ask), 1 a request was refused, a record due is
-absent, or the goal is open or stopped, 2 the configuration, the tree or the
+pipeline goes on to the merge ask; for `settle` and `discard`: every attempt tree
+is gone), 1 a
+request was refused, a record due is absent, the goal is open or stopped, or an
+attempt tree was left standing, 2 the configuration, the tree or the
 host could not be read, 3 `decide`: the project runs no pipeline, and each leg
 enters the next as § The loop states.
 """
@@ -92,13 +100,18 @@ MAX_ROUNDS = 6
 # and the phase it is shown under. The goal is read after every pass, and the
 # merge ask is the session's, never a leg's.
 LEG_ORDER: tuple[str, ...] = ("implement", "gate", "critics")
-LEG_CHOICES: tuple[str, ...] = (*LEG_ORDER, "goal")
-PHASES: dict[str, str] = {"implement": "Implementation", "gate": "Gate", "critics": "Critics",
-                          "goal": "Goal"}
+# The legs entered only where several attempts run: the tests every attempt is graded by, written
+# once in the claim tree, and the implementing leg carried in one attempt's tree.
+ATTEMPT_LEGS: tuple[str, ...] = ("tests", "attempt")
+LEG_CHOICES: tuple[str, ...] = (*LEG_ORDER, *ATTEMPT_LEGS, "goal")
+PHASES: dict[str, str] = {"implement": "Implementation", "tests": "Tests", "attempt": "Attempts",
+                          "gate": "Gate", "critics": "Critics", "goal": "Goal"}
 ROLES: dict[str, str] = {"implement": "implement", "gate": "finish", "critics": "review"}
 SKILL_CARRIER = "skill"
-SKILLS: dict[str, str] = {"implement": "mjolnir:implement", "gate": "mjolnir:finish",
+SKILLS: dict[str, str] = {"implement": "mjolnir:implement", "tests": "mjolnir:implement",
+                          "attempt": "mjolnir:implement", "gate": "mjolnir:finish",
                           "critics": "mjolnir:review"}
+ATTEMPTS_PATH = "orchestration.attempts"
 
 # What each leg carries, stated once: the part of its role it runs, and where it
 # stops. The common rules every leg is held to are `LEG_RULES`.
@@ -116,6 +129,23 @@ LEG_WORK: dict[str, str] = {
         "Carry the reviewing role at the change's head, to the record of its pass: the two "
         "answers it records about itself, written on the change. Its delegated critic is "
         "dispatched for it, so ask for it below. Stop before the second finishing pass."),
+    "tests": (
+        "Carry the implementing leg up to its tests and not past them: its research where the "
+        "role runs it, and every criterion of the item's ledger left with a confirmed test or "
+        "stood uncovered with its reason (schema § 44). Write no implementation: {count} "
+        "attempts are cut from this tree after you hand over, each carrying the implementation, "
+        "and each is graded by the tests you leave."),
+    "attempt": (
+        "Carry the implementing leg in this attempt's tree, which is attempt {number} of "
+        "{count}, cut from the claim tree's head with the criteria's tests laid over it. ⛔ The "
+        "tests are registered and confirmed already: register, confirm, record or uncover "
+        "nothing in the ledger, and change no test file, since this attempt is graded by "
+        "running those tests here and a changed test grades as failing. ⛔ Work in this tree "
+        "alone; the other attempts run beside you in theirs. ⛔ An attempt records nothing, so "
+        "`ledger.py read` reads every tested criterion open here whatever the work does: the "
+        "reading your hand-over is taken on is `ledger.py grade --item {item} --root` this tree. "
+        "Hand over once it reads every criterion held, or once the work can be taken no "
+        "further in this tree, saying which."),
 }
 
 LEG_RULES = (
@@ -137,6 +167,17 @@ GOAL_PROMPT = (
     "the brief it names: python3 {script} goal --root {root}\n"
     "Run nothing else, and change nothing.")
 
+# The two steps of several attempts that are commands and not legs: the cut, and the settling
+# that grades every attempt, carries the winner's work into the claim tree and removes every
+# attempt tree. ⛔ Neither judges anything, so the agent running one runs it verbatim.
+COMMAND_PROMPT = (
+    "Run this one command, verbatim, and return `ok` true where it exited zero and false "
+    "otherwise, what it printed as the detail, and, where it printed a `winner`, that number as "
+    "the winner: python3 {script} --skills-root {skills_root} {operation} --item {item} "
+    "--root {root}\n"
+    "Run nothing else, and change nothing.")
+COMMAND_STEPS: tuple[str, ...] = ("cut", "settle")
+
 # Stages the pipeline reports, in the item's own order, each carried by a leg.
 # `research`, `contract` and `tests` are steps of the implementing leg, run where
 # that role runs them, with their readers dispatched for it.
@@ -144,6 +185,7 @@ STAGES: tuple[tuple[str, str], ...] = (
     ("research", "implement"),
     ("contract", "implement"),
     ("tests", "implement"),
+    ("attempts", "session"),
     ("implementation", "implement"),
     ("gate", "gate"),
     ("critics", "critics"),
@@ -211,6 +253,36 @@ def _ledger_kept(resolved: reader.Config, root: str, item: str) -> bool:
     return os.path.isfile(ledger.path_for(resolved, root, item))
 
 
+def attempts(resolved: reader.Config, root: str, item: str) -> tuple[int, str]:
+    """How many attempts run for this item, and why.
+
+    ⛔ One wherever the project states one or nothing, so a pipeline reads exactly as it did
+    before the key. ⛔ And one where the item keeps no criteria ledger: an attempt is graded by
+    the ledger's checks and never by a judgement of its work, so with nothing to grade by, the
+    several attempts the project asked for would be chosen between by nobody.
+    """
+    stated = resolved.get(ATTEMPTS_PATH)
+    count = stated if isinstance(stated, int) and not isinstance(stated, bool) else 1
+    if count < 2:
+        return 1, (f"`{ATTEMPTS_PATH}` is one, so the implementing leg runs once, in the claim "
+                   f"tree ({CITATION})")
+    if not _ledger_kept(resolved, root, item):
+        return 1, (f"`{ATTEMPTS_PATH}` is {count}, and the item keeps no criteria ledger, so "
+                   f"nothing would grade the attempts and one runs, in the claim tree "
+                   f"({CITATION}, § 44)")
+    return count, (f"`{ATTEMPTS_PATH}` is {count}: {count} attempts are cut from the claim "
+                   f"tree's head, graded by the ledger's checks, and every tree but the "
+                   f"winner's work is removed ({CITATION})")
+
+
+def spend(count: int) -> str:
+    """What several attempts cost, stated before the run (§ 19's rule that a spend is named)."""
+    return (f"{count} attempts run the implementing leg {count} times side by side where one "
+            f"would run once: the implementation's spend is {count} times one leg's. The tests "
+            "are written once, before the cut, and the gate, the critics and the goal run once, "
+            f"over the winner ({CITATION}).")
+
+
 def plan(resolved: reader.Config, item: str, root: str, estimate: str | None) -> reader.Block:
     """The stages in order, each with whether it runs for this item and why."""
     import research
@@ -221,8 +293,13 @@ def plan(resolved: reader.Config, item: str, root: str, estimate: str | None) ->
     scope = resolved.get("contract.scope")
     kept = _ledger_kept(resolved, root, item)
     critics = resolved.get("critics")
+    count, counted = attempts(resolved, root, item)
     stages: list[reader.Value] = []
     for key, leg in STAGES:
+        if key == "attempts" and count < 2:
+            # ⛔ At one attempt the stage is not laid out at all, so the plan is the one it was
+            # before the key; why one runs is said on the implementation stage instead.
+            continue
         runs: bool
         why: str
         readers: list[reader.Value] = []
@@ -241,11 +318,21 @@ def plan(resolved: reader.Config, item: str, root: str, estimate: str | None) ->
                    "blind test writer and confirmed by a critic (§ 44)") if kept else \
                   "the item keeps no criteria ledger, so no test writer is dispatched (§ 44)"
             readers = ["mjolnir:test-writer", "mjolnir:critic"] if kept else []
+        elif key == "attempts":
+            runs = True
+            why = (f"{counted}. The session runs `orchestrate.py cut` after the tests leg, "
+                   f"enters an `attempt` leg in each tree, then runs `orchestrate.py settle`. "
+                   f"{spend(count)}")
         elif key == "implementation":
             runs = True
             why = ("the project maps the implementing role" if _mapped(data, "implement") else
                    "the project maps no implementing role, and the leg is not skipped for it: "
                    "the pipeline's own leg does the work (§ The loop)")
+            if count > 1:
+                why += (f"; on the first pass it is carried by the {count} attempts, and on a "
+                        "return by the implementing leg in the claim tree")
+            elif resolved.get(ATTEMPTS_PATH) not in (None, 1):
+                why += f"; {counted}"
         elif key == "gate":
             runs = _mapped(data, "finish")
             why = ("the first finishing pass opens the change and reads the host's runs at its "
@@ -273,19 +360,52 @@ def plan(resolved: reader.Config, item: str, root: str, estimate: str | None) ->
                    "question tool, and the merge is the person's act (§ The loop)")
         stages.append({"stage": key, "carried_by": leg, "runs": runs, "why": why,
                        "readers": readers})
-    return {"item": item, "mode": decided["mode"], "runs": decided["runs"], "stages": stages}
+    answer: reader.Block = {"item": item, "mode": decided["mode"], "runs": decided["runs"],
+                            "stages": stages}
+    if count > 1:
+        answer["attempts"] = count
+        answer["spend"] = spend(count)
+    return answer
 
 
-def leg_prompt(key: str, item: str, root: str, skills_root: str) -> str:
-    """What one leg is told: the work it carries and the rules every leg is held to."""
+def leg_prompt(key: str, item: str, root: str, skills_root: str, count: int = 1,
+               number: int | None = None) -> str:
+    """What one leg is told: the work it carries and the rules every leg is held to.
+
+    `root` is the claim tree for every leg; an `attempt` leg is told its own attempt tree,
+    derived from it by the claim's carrier and never composed here.
+    """
+    import claim
+
     if key == "goal":
         return GOAL_PROMPT.format(script=os.path.join(HERE, "orchestrate.py"), root=root)
     if key not in LEG_WORK:
         raise OrchestrateError(f"`{key}` is no leg of the pipeline; the legs are "
-                               f"{', '.join((*LEG_ORDER, 'goal'))} ({CITATION}).")
-    return LEG_RULES.format(item=item, citation=CITATION, skill=SKILLS[key], root=root,
-                            work=LEG_WORK[key], readers=", ".join(READERS), scripts=HERE,
+                               f"{', '.join(LEG_CHOICES)} ({CITATION}).")
+    tree = root
+    if key in ATTEMPT_LEGS and count < 2:
+        raise OrchestrateError(f"the `{key}` leg runs only where several attempts do, and "
+                               f"{count} is not several ({CITATION}).")
+    if key == "attempt":
+        if number is None or not 1 <= number <= count:
+            raise OrchestrateError(f"an attempt leg names its attempt, one of 1 to {count} "
+                                   f"({CITATION}).")
+        # The same top the cut reads, so the tree a leg is told is the tree that was cut.
+        tree = str(claim.attempt_tree(_top(root), number))
+    work = LEG_WORK[key].format(count=count, number=number, item=item)
+    return LEG_RULES.format(item=item, citation=CITATION, skill=SKILLS[key], root=tree,
+                            work=work, readers=", ".join(READERS), scripts=HERE,
                             skills_root=skills_root)
+
+
+def command_prompt(operation: str, item: str, root: str, skills_root: str) -> str:
+    """What the agent running the cut or the settling is told: one command, verbatim."""
+    if operation not in COMMAND_STEPS:
+        raise OrchestrateError(f"`{operation}` is none of {', '.join(COMMAND_STEPS)} "
+                               f"({CITATION}).")
+    return COMMAND_PROMPT.format(script=os.path.join(HERE, "orchestrate.py"),
+                                 skills_root=skills_root, operation=operation, item=item,
+                                 root=root)
 
 
 def script_args(resolved: reader.Config, item: str, root: str, change: str | None) -> reader.Block:
@@ -312,7 +432,192 @@ def script_args(resolved: reader.Config, item: str, root: str, change: str | Non
                           "budget": budget if isinstance(budget, int) else 3}
     if change:
         args["change"] = change
+    # ⛔ At one attempt nothing below is added, so the run is the one it was before the key. ⛔ Nor
+    # where a change is already open: attempts are the first implementation of an item, and a run
+    # resumed over an open change carries work already settled, which a second set of attempts
+    # would spend the multiple on again.
+    count, _ = attempts(resolved, root, item)
+    if count > 1 and not change:
+        legs.append({"key": "tests", "phase": PHASES["tests"],
+                     "prompt": leg_prompt("tests", item, root, skills_root, count)})
+        for step in COMMAND_STEPS:
+            legs.append({"key": step, "phase": PHASES["attempt"],
+                         "prompt": command_prompt(step, item, root, skills_root)})
+        args["attempts"] = count
+        args["attempt_legs"] = [
+            {"key": f"attempt-{number}", "number": number, "phase": PHASES["attempt"],
+             "prompt": leg_prompt("attempt", item, root, skills_root, count, number)}
+            for number in range(1, count + 1)]
+        args["spend"] = spend(count)
     return {"name": WORKFLOW, "plugin": f"{WORKFLOW_PLUGIN}@{MARKETPLACE}", "args": args}
+
+
+# --- several attempts -------------------------------------------------------
+
+
+def _held_ledger(resolved: reader.Config, root: str, item: str) -> reader.Block:
+    import ledger
+
+    path = ledger.path_for(resolved, root, item)
+    if not os.path.isfile(path):
+        raise OrchestrateError(f"item {item} keeps no criteria ledger at {path}, so nothing "
+                               f"grades an attempt ({CITATION}, § 44).")
+    return ledger.load(path, item)
+
+
+def cut(resolved: reader.Config, item: str, root: str) -> reader.Block:
+    """Cut the item's attempt trees from the claim tree's head, its tests laid over each.
+
+    ⛔ Refused where fewer than two attempts run, and where a criterion carries neither a
+    confirmed test nor a written reason: an attempt would be graded on nothing for it.
+    """
+    import claim
+    import ledger
+
+    root = _top(root)
+    count, why = attempts(resolved, root, item)
+    if count < 2:
+        raise OrchestrateError(f"{why}, so no attempt tree is cut.")
+    held = _held_ledger(resolved, root, item)
+    unready = [reader.as_text(entry.get("id")) for entry in reader.as_blocks(held.get("criteria"))
+               if entry.get("state") != ledger.UNCOVERED
+               and not isinstance(reader.as_block(entry.get("test")).get("confirmed"), dict)]
+    if unready:
+        raise OrchestrateError(
+            f"criteria {', '.join(unready)} carry no confirmed test and stand uncovered with no "
+            f"reason, so an attempt would be graded on nothing for them. The tests leg leaves "
+            f"each one confirmed or uncovered before the cut ({CITATION}, § 44).")
+    laid = ledger.test_paths(held)
+    try:
+        if claim.attempt_trees(root, root):
+            raise OrchestrateError(
+                f"attempt trees of {root} are already standing, kept by a settling that refused. "
+                f"`orchestrate.py discard` removes them, carrying nothing ({CITATION}).")
+        made = claim.cut_attempts(root, root, count, laid)
+        base = claim.git(root, "rev-parse", "HEAD").stdout.strip()
+    except claim.ClaimError as error:
+        raise OrchestrateError(str(error)) from error
+    return {"item": item, "base": base, "laid": list(laid),
+            "trees": [str(place) for place in made], "spend": spend(count)}
+
+
+def _attempt_number(tree: str) -> int:
+    leaf = os.path.basename(tree.rstrip(os.sep))
+    return int(leaf) if leaf.isdigit() else 0
+
+
+def settle(resolved: reader.Config, item: str, root: str) -> reader.Block:
+    """Grade every attempt by the ledger's checks, carry the winner's work, remove every tree.
+
+    ⛔ The winner is the attempt holding the most criteria, the lowest-numbered one on a tie: a
+    count, never a reading of the work. Its work is carried into the claim tree as a diff from the
+    base, the laid tests left out, since the claim tree already holds them as registered. ⛔ Every
+    attempt tree is then removed, the winner's included, and the removal is read back.
+    """
+    import claim
+    import ledger
+
+    root = _top(root)
+    held = _held_ledger(resolved, root, item)
+    laid = ledger.test_paths(held)
+    try:
+        trees = sorted(claim.attempt_trees(root, root), key=_attempt_number)
+        if not trees:
+            raise OrchestrateError(f"no attempt tree of {root} is standing, so there is nothing "
+                                   f"to settle ({CITATION}).")
+        base = claim.git(root, "rev-parse", "HEAD").stdout.strip()
+        extra = claim.dirty_beyond(root, laid)
+        if extra:
+            raise OrchestrateError(
+                f"the claim tree changed while the attempts ran ({', '.join(extra[:5])}), so the "
+                f"winner's work cannot be carried into it whole. The attempt trees are kept; "
+                f"`orchestrate.py discard` removes them ({CITATION}).")
+        config = ledger.config_digest(resolved)
+        grades: list[reader.Value] = []
+        best: tuple[int, int] | None = None
+        winner = ""
+        for tree in trees:
+            number = _attempt_number(tree)
+            moved = claim.git(tree, "merge-base", "--is-ancestor", base, "HEAD", check=False)
+            if moved.returncode != 0:
+                grades.append({"attempt": number, "tree": tree, "held": 0,
+                               "why": "its head does not descend from the claim tree's head"})
+                continue
+            graded = ledger.grade(held, tree, config)
+            grades.append({"attempt": number, "tree": tree, "held": graded["held"],
+                           "of": graded["of"], "criteria": graded["criteria"]})
+            counted = graded["held"]
+            score = counted if isinstance(counted, int) else 0
+            if best is None or score > best[0]:
+                best, winner = (score, number), tree
+        if not winner:
+            raise OrchestrateError(f"no attempt descends from the claim tree's head, so none can "
+                                   f"be carried. The attempt trees are kept; "
+                                   f"`orchestrate.py discard` removes them ({CITATION}).")
+        claim.git(winner, "add", "-A")
+        excluded = [f":(exclude){path}" for path in laid]
+        patch = claim.git(winner, "diff", "--cached", "--binary", base, "--", ".",
+                          *excluded).stdout
+        changed = claim.git(winner, "diff", "--cached", "--name-only", base, "--", ".",
+                            *excluded).stdout.split()
+        if patch.strip():
+            applied = subprocess.run(["git", "-C", root, "apply", "--binary", "-"], input=patch,
+                                     capture_output=True, text=True, check=False)
+            if applied.returncode != 0:
+                raise OrchestrateError(
+                    f"the winning attempt's work did not apply to the claim tree: "
+                    f"{applied.stderr.strip()[-300:]}. The attempt trees are kept; "
+                    f"`orchestrate.py discard` removes them ({CITATION}).")
+        removed, left = claim.remove_attempts(root, root)
+    except (claim.ClaimError, ledger.LedgerError) as error:
+        raise OrchestrateError(str(error)) from error
+    # ⛔ The grade recorded nothing, so the claim tree's ledger would still read every tested
+    # criterion open over work that passes it, and the goal would spend a return on it. Each
+    # confirmed test is therefore run once more where the work now is, through `record`, the one
+    # path a criterion moves by (§ 44).
+    path = ledger.path_for(resolved, root, item)
+    recorded: list[reader.Value] = []
+    for entry in reader.as_blocks(held.get("criteria")):
+        if not isinstance(reader.as_block(entry.get("test")).get("confirmed"), dict):
+            continue
+        ident = reader.as_text(entry.get("id"))
+        try:
+            state = reader.as_text(ledger.record(path, item, ident, root, config).get("state"))
+            recorded.append({"id": ident, "state": state})
+        except ledger.LedgerError as error:
+            recorded.append({"id": ident, "state": "unrecorded", "why": str(error)})
+    number = _attempt_number(winner)
+    tie = [reader.as_block(g).get("attempt") for g in grades
+           if best is not None and reader.as_block(g).get("held") == best[0]]
+    return {"item": item, "base": base, "winner": number,
+            "why": (f"attempt {number} holds {best[0] if best else 0} criteria, the most of any"
+                    + (f"; attempts {', '.join(str(t) for t in tie)} tie, and the lowest wins"
+                       if len(tie) > 1 else "")),
+            "grades": grades, "carried": [*changed], "recorded": recorded,
+            "removed": [*removed], "left": [*left], "settled": not left}
+
+
+def discard(resolved: reader.Config, item: str, root: str) -> reader.Block:
+    """Remove every attempt tree of the claim tree, carrying nothing.
+
+    What clears the trees a refused settling kept, so the item can be cut again or go on in the
+    claim tree alone, without giving up its claim. ⛔ Nothing is graded and nothing is carried.
+    """
+    import claim
+
+    root = _top(root)
+    try:
+        removed, left = claim.remove_attempts(root, root)
+    except claim.ClaimError as error:
+        raise OrchestrateError(str(error)) from error
+    return {"item": item, "removed": [*removed], "left": [*left], "settled": not left}
+
+
+def _top(root: str) -> str:
+    """The top of the claim tree `root` is in: attempt trees and test paths are read from it."""
+    import ledger
+
+    return ledger.top(root)
 
 
 # --- the goal ---------------------------------------------------------------
@@ -490,6 +795,14 @@ def build_parser() -> argparse.ArgumentParser:
     told.add_argument("--stage", required=True, choices=LEG_CHOICES)
     told.add_argument("--item", required=True)
     told.add_argument("--root", default=".")
+    told.add_argument("--attempt", type=int, default=None,
+                      help="the attempt an `attempt` leg carries, numbered from one")
+    for step, said in (("cut", "cut the item's attempt trees from the claim tree's head"),
+                       ("settle", "grade every attempt, carry the winner, remove every tree"),
+                       ("discard", "remove every attempt tree, carrying nothing")):
+        node = sub.add_parser(step, help=said)
+        node.add_argument("--item", required=True)
+        node.add_argument("--root", default=".")
     run = sub.add_parser("script", help="the workflow's name and its arguments")
     run.add_argument("--item", required=True)
     run.add_argument("--root", default=".")
@@ -531,9 +844,21 @@ def main(argv: list[str]) -> int:
             _print(plan(resolved, item, root, _arg(args, "estimate")))
             return 0
         if chosen == "leg":
-            print(leg_prompt(_arg(args, "stage") or "", item, root,
-                             os.path.abspath(resolved.skills_root)))
+            number: object = getattr(args, "attempt", None)
+            stage = _arg(args, "stage") or ""
+            # Read only for the legs that run where attempts do, so every other leg is told what
+            # it was told before the key, whatever the tree.
+            count = attempts(resolved, root, item)[0] if stage in ATTEMPT_LEGS else 1
+            print(leg_prompt(stage, item, root, os.path.abspath(resolved.skills_root), count,
+                             number if isinstance(number, int) else None))
             return 0
+        if chosen == "cut":
+            _print(cut(resolved, item, root))
+            return 0
+        if chosen in ("settle", "discard"):
+            settled = (settle if chosen == "settle" else discard)(resolved, item, root)
+            _print(settled)
+            return 0 if settled["settled"] is True else 1
         if chosen == "script":
             _print(script_args(resolved, item, root, _arg(args, "change")))
             return 0
@@ -630,6 +955,72 @@ def _run_script_rounds() -> reader.Block:
     return reader.as_block(reader.as_value(parsed))
 
 
+# The workflow script run with two attempts and a planted `agent` that hands over every leg and
+# names attempt 2 the winner: the order the agents are started in, and every option they carry.
+ATTEMPTS_HARNESS = r"""
+const fs = require('fs')
+const src = fs.readFileSync(process.argv[2], 'utf8').replace('export const meta', 'const meta')
+const F = Object.getPrototypeOf(async function () {}).constructor
+const calls = []
+const agent = async (p, o) => {
+  calls.push({ label: o.label, phase: o.phase, keys: Object.keys(o).sort() })
+  if (o.schema && o.schema.properties.verdict) return { verdict: 'met', detail: 'm' }
+  if (o.schema && o.schema.properties.ok) return { ok: true, detail: 'd', winner: 2 }
+  return { status: 'handed_over', detail: o.label }
+}
+const parallel = async ts => Promise.all(ts.map(t => t()))
+const leg = (key, phase) => ({ key, phase, prompt: key })
+const args = { readers: ['mjolnir:critic'], max_rounds: 6, budget: 3, order: ['implement', 'gate'],
+  legs: [leg('implement', 'Implementation'), leg('gate', 'Gate'), leg('goal', 'Goal'),
+         leg('tests', 'Tests'), leg('cut', 'Attempts'), leg('settle', 'Attempts')],
+  attempts: 2, spend: 's',
+  attempt_legs: [{ ...leg('attempt-1', 'Attempts'), number: 1 },
+                 { ...leg('attempt-2', 'Attempts'), number: 2 }] }
+;(async () => {
+  const r = await new F('args', 'agent', 'parallel', 'log', src)(args, agent, parallel, () => {})
+  console.log(JSON.stringify({ calls, outcome: r.outcome }))
+})()
+"""
+
+
+def _run_script_attempts() -> reader.Block:
+    """What the shipped script starts, in order, with two attempts planted."""
+    with tempfile.TemporaryDirectory() as where:
+        harness = os.path.join(where, "attempts.js")
+        with open(harness, "w", encoding="utf-8") as handle:
+            handle.write(ATTEMPTS_HARNESS)
+        try:
+            done = subprocess.run(["node", harness, SCRIPT], capture_output=True, text=True,
+                                  timeout=60, check=False)
+        except (OSError, subprocess.SubprocessError) as error:
+            return {"unrun": f"node could not be run ({type(error).__name__})"}
+    if done.returncode != 0:
+        return {"unrun": done.stderr.strip()[-300:]}
+    parsed: object = json.loads(done.stdout)
+    return reader.as_block(reader.as_value(parsed))
+
+
+def _ledger_with_a_confirmed_test(resolved: reader.Config, root: str, item: str) -> None:
+    """Open the item's ledger in `root` with c1 read by a confirmed test, red at the head."""
+    import critic
+    import ledger
+
+    path = ledger.path_for(resolved, root, item)
+    ledger.init(path, item, ["done.txt exists", "the guide reads clearly"])
+    os.makedirs(os.path.join(root, "checks"))
+    with open(os.path.join(root, "checks", "c1.sh"), "w", encoding="utf-8") as handle:
+        handle.write("test -f done.txt\n")
+    config = ledger.config_digest(resolved)
+    files = ledger.file_digests(root, ["checks/c1.sh"])
+    command = "sh checks/c1.sh"
+    ledger.register_test(path, item, "c1", root, files, command,
+                         ledger.observe_red(root, config, files, command, None))
+    ledger.confirm(path, item, "c1", root, {"format": critic.FORMAT, "use": "test",
+                                            "head": ledger.head(root), "criterion": "c1",
+                                            "findings": []})
+    ledger.uncover(path, item, "c2", "prose for a person; no command reads it")
+
+
 def _without(*roles: str) -> reader.Config:
     """The base example running the workflow, with `roles` unmapped and their staging dropped."""
     import yaml
@@ -667,6 +1058,163 @@ def _scratch_repository(where: str, branch: str) -> str:
     for step in (("remote", "add", "origin", bare), ("push", "-q", "origin", "HEAD:refs/heads/main")):
         subprocess.run(["git", "-C", root, *step], check=True, capture_output=True, text=True)
     return root
+
+
+def _hold_attempts(check: Callable[[str, bool, str], None]) -> None:
+    """§ 50's several attempts: one changes nothing, and several are cut, graded and removed."""
+    import claim
+
+    print("\nSeveral attempts:")
+    with tempfile.TemporaryDirectory() as where:
+        root = _scratch_repository(where, "feature/7-the-export")
+        def counted(number: int) -> reader.Config:
+            overrides: dict[str, reader.Value] = {"orchestration.item": "workflow",
+                                                  "orchestration.attempts": number}
+            return _example(**overrides)
+
+        unstated = _example(**{"orchestration.item": "workflow"})
+        one, three = counted(1), counted(3)
+        check("⛔ `attempts: 1` hands the workflow exactly the arguments stating nothing does",
+              script_args(one, "7", root, None) == script_args(unstated, "7", root, None), "")
+        check("and lays out exactly the same stages",
+              plan(one, "7", root, None) == plan(unstated, "7", root, None), "")
+        check("⛔ which are the stages laid out before the key, with no attempts stage among them",
+              [reader.as_block(s).get("stage") for s in
+               reader.as_list(plan(one, "7", root, None).get("stages"))]
+              == ["research", "contract", "tests", "implementation", "gate", "critics", "goal",
+                  "merge_ask"], "")
+        no_ledger = script_args(three, "7", root, None)
+        check("⛔ three attempts over an item keeping no ledger run one, since nothing grades them",
+              no_ledger == script_args(unstated, "7", root, None)
+              and "no criteria ledger" in attempts(three, root, "7")[1],
+              attempts(three, root, "7")[1])
+        refused: Exception | None = None
+        try:
+            cut(three, "7", root)
+        except OrchestrateError as error:
+            refused = error
+        check("and no attempt tree is cut for it", refused is not None
+              and not claim.attempts_dir(root).exists(), str(refused))
+
+        two = counted(2)
+        _ledger_with_a_confirmed_test(two, root, "7")
+        handed = reader.as_block(script_args(two, "7", root, None).get("args"))
+        attempt_legs = [reader.as_block(leg) for leg in reader.as_list(handed.get("attempt_legs"))]
+        check("two attempts over an item keeping a ledger are handed to the workflow, with the "
+              "spend stated", handed.get("attempts") == 2 and "2 times one leg's"
+              in reader.as_text(handed.get("spend")), repr(handed.get("spend")))
+        check("⛔ every attempt leg is told the tree mjolnir's claim derives for it",
+              [str(claim.attempt_tree(_top(root), n)) in reader.as_text(leg.get("prompt"))
+               for n, leg in zip((1, 2), attempt_legs)] == [True, True], "")
+        check("and is told to leave the ledger and the tests alone",
+              all("register, confirm, record or uncover nothing" in
+                  reader.as_text(leg.get("prompt")) for leg in attempt_legs), "")
+        check("⛔ and to take its hand-over on the grade at its tree, never on `ledger.py read`",
+              all("ledger.py grade --item 7 --root" in reader.as_text(leg.get("prompt"))
+                  for leg in attempt_legs), "")
+        resumed = reader.as_block(script_args(two, "7", root, "o/r#9").get("args"))
+        check("⛔ a run started over an open change runs no attempts",
+              "attempts" not in resumed and "attempt_legs" not in resumed, repr(list(resumed)))
+        laid_out = {reader.as_text(reader.as_block(s).get("stage")): reader.as_block(s)
+                    for s in reader.as_list(plan(two, "7", root, None).get("stages"))}
+        check("the plan runs the attempts stage, naming the cut, the settling and the spend",
+              laid_out["attempts"]["runs"] is True and "orchestrate.py settle" in
+              reader.as_text(laid_out["attempts"]["why"]), repr(laid_out["attempts"]))
+
+        branches_before = claim.git(root, "branch", "--list").stdout
+        made = cut(two, "7", root)
+        trees = reader.as_list(made.get("trees"))
+        check("the cut makes one tree per attempt, where the claim derives them",
+              trees == [str(claim.attempt_tree(_top(root), n)) for n in (1, 2)], repr(trees))
+        check("each with the registered test laid over it",
+              all(os.path.isfile(os.path.join(reader.as_text(t), "checks", "c1.sh"))
+                  for t in trees), "")
+        with open(os.path.join(reader.as_text(trees[1]), "done.txt"), "w",
+                  encoding="utf-8") as handle:
+            handle.write("done\n")
+        with open(os.path.join(reader.as_text(trees[0]), "elsewhere.txt"), "w",
+                  encoding="utf-8") as handle:
+            handle.write("not what was asked\n")
+        settled = settle(two, "7", root)
+        check("⛔ the attempt holding more criteria by the ledger's checks wins",
+              settled.get("winner") == 2, repr(settled.get("why")))
+        check("and its work is carried into the claim tree, the loser's not",
+              os.path.isfile(os.path.join(root, "done.txt"))
+              and not os.path.exists(os.path.join(root, "elsewhere.txt")), "")
+        check("⛔ no attempt tree remains, the winner's included",
+              claim.attempt_trees(root, root) == [] and not claim.attempts_dir(root).exists()
+              and settled.get("settled") is True, repr(settled.get("left")))
+        check("⛔ and no branch was made or left by any attempt",
+              claim.git(root, "branch", "--list").stdout == branches_before, "")
+        import ledger
+
+        after = ledger.read(ledger.load(ledger.path_for(two, root, "7"), "7"),
+                            ledger.binding(root, ledger.config_digest(two)))
+        check("⛔ the carried work is recorded in the claim tree, so the goal reads nothing open",
+              after["holds"] is True and settled.get("recorded") == [{"id": "c1",
+                                                                       "state": "passing"}],
+              repr(after.get("open")))
+
+        refused = None
+        try:
+            cut(two, "7", root)
+        except OrchestrateError as error:
+            refused = error
+        check("⛔ a claim tree holding work beyond its head and its tests is not cut from",
+              refused is not None and "done.txt" in str(refused), str(refused))
+        claim.git(root, "add", "done.txt")
+        claim.git(root, "commit", "-q", "-m", "the winner's work")
+        from_inside = cut(two, "7", os.path.join(root, "checks"))
+        check("⛔ a cut asked from inside the claim tree cuts beside its top",
+              reader.as_list(from_inside.get("trees"))
+              == [str(claim.attempt_tree(_top(root), n)) for n in (1, 2)],
+              repr(from_inside.get("trees")))
+        tied = settle(two, "7", root)
+        check("on a tie the lowest-numbered attempt wins, and the tie is named",
+              tied.get("winner") == 1 and "tie" in reader.as_text(tied.get("why")),
+              repr(tied.get("why")))
+
+        cut(two, "7", root)
+        stray = os.path.join(root, "stray.txt")
+        with open(stray, "w", encoding="utf-8") as handle:
+            handle.write("written while the attempts ran\n")
+        refused = None
+        try:
+            settle(two, "7", root)
+        except OrchestrateError as error:
+            refused = error
+        check("a settling over a claim tree that moved is refused, the trees kept and `discard` "
+              "named", refused is not None and "discard" in str(refused)
+              and len(claim.attempt_trees(root, root)) == 2, str(refused))
+        os.remove(stray)
+        refused = None
+        try:
+            cut(two, "7", root)
+        except OrchestrateError as error:
+            refused = error
+        check("and a cut over the kept trees is refused, naming `discard`",
+              refused is not None and "discard" in str(refused), str(refused))
+        cleared = discard(two, "7", root)
+        check("⛔ `discard` removes every kept tree, carrying nothing, without the release",
+              cleared.get("settled") is True and claim.attempt_trees(root, root) == []
+              and not claim.attempts_dir(root).exists(), repr(cleared))
+        check("so the item can be cut again with its claim kept",
+              len(reader.as_list(cut(two, "7", root).get("trees"))) == 2, "")
+        discard(two, "7", root)
+
+    with open(SCRIPT, encoding="utf-8") as handle:
+        source = handle.read()
+    check("⛔ the script starts no agent under the runtime's isolation",
+          not re.search(r"isolation\s*:", source), "")
+    ran = _run_script_attempts()
+    calls = [reader.as_block(c) for c in reader.as_list(ran.get("calls"))]
+    labels = [reader.as_text(c.get("label")) for c in calls]
+    first = [label.split(" ")[0] for label in labels]
+    check("with two attempts the script writes the tests, cuts, runs each attempt, settles, "
+          "then goes on", first[:5] == ["tests", "cut", "attempt-1", "attempt-2", "settle"]
+          and first[5:] == ["gate", "goal"] and ran.get("outcome") == "merge_ask", repr(labels))
+    check("⛔ and no agent it starts carries an isolation option",
+          all("isolation" not in reader.as_list(c.get("keys")) for c in calls), repr(calls))
 
 
 def self_test() -> int:
@@ -751,7 +1299,7 @@ def _suite() -> int:
         names = [reader.as_text(reader.as_block(s).get("stage"))
                  for s in reader.as_list(laid.get("stages"))]
         check("every stage the item names is there, in its order",
-              names == [key for key, _ in STAGES], repr(names))
+              names == [key for key, _ in STAGES if key != "attempts"], repr(names))
         by = {reader.as_text(reader.as_block(s).get("stage")): reader.as_block(s)
               for s in reader.as_list(laid.get("stages"))}
         check("the contract does not run while § 46 marks its scope",
@@ -882,6 +1430,8 @@ def _suite() -> int:
           rounds.get("bound") ==
           {"entries": MAX_ROUNDS + 1, "dispatched": MAX_ROUNDS, "outcome": "merge_ask"},
           repr(rounds))
+
+    _hold_attempts(check)
 
     print("\nThe goal, from the `Stop` hook's own reading:")
     check("an open goal the reading counted is a return, with its brief",
