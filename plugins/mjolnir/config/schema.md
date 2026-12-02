@@ -12640,7 +12640,7 @@ carries. The session running the grouping owns the chain:
 | step | carried by | what it does |
 |---|---|---|
 | the contract | the filing role | where one is kept, it stands agreed before the first link: `milestone.py contract-read` exits zero |
-| the batch | the session | `milestone.py batch` names the items this link may start: open in the grouping, offered by the ordering, unblocked and unclaimed, at most `orchestration.width` of them. The items this run already holds — an item whose link returned a question, a stop, or a merge ask answered *later* — are named with `--held` and resumed first, inside the same width. It is read again for every link |
+| the batch | the session | `milestone.py batch` names the items this link may start: open in the grouping, offered by the ordering, unblocked and unclaimed, at most `orchestration.width` of them. The items this run already holds — an item whose link returned a question, a stop, or a merge ask answered *later* — are named with `--held` and resumed first, inside the same width. The items this run merged are named with `--landed`. It is read again for every link: the ordering through its command, the grouping's items, the claims and the blockers, so nothing read for one link is carried to the next |
 | the claims | the starting role | each item of the batch gated and claimed in turn, its tree cut and **not entered**: the work is the link's, and a session stands in one tree at a time |
 | the link | the session | one workflow, `mjolnir-orchestration:milestone`, started with what `milestone.py script` prints. It runs each item's pipeline side by side, each exactly as `orchestrate.py script` would run it alone. A resumed item's open change is named with `--change`, so its pipeline picks the change up as § 50's own `change` and runs no attempts over it |
 | the asks | the session | every merge ask a link returned, put through the finishing role's second pass for that item; every question, put through the harness's question tool; every stop, reported. Then the next link |
@@ -12661,16 +12661,17 @@ than filled by position, by § 12's own rule, and the session names the items in
 than free. A grouping the tracker could not list is unread, never an empty set, and a listing cut
 at the tracker's bound never reads `done`, however empty the part that was read.
 
-⛔ **An item whose claim has landed is not open work**, whatever status the tracker still shows. A
+⛔ **An item that has landed is not open work**, whatever status the tracker still shows. A
 ladder may put a status between the merge and the terminal one whose writer is a person, and an
-item resting there waits on that writer. It is never started again, and it does not hold the
+item resting there waits on that writer. It has landed where this run merged it, which `--landed`
+names, or where its claim reads landed. The run's own record comes first, because a claim whose ref
+was deleted on the merge reads free. A landed item is never started again, and it does not hold the
 grouping's QA back, which is read before the person's own acts. As a blocker it holds nothing back
 either: its code is on the base a dependent's claim is cut from, so the item it unblocked is offered
-to the next link while its status still lags. A blocker whose claim could not be read still blocks.
-
-⛔ **Every link reads the run's world again**: the ordering through its own command, the grouping's
-items, each item's claim and each candidate's blockers. Nothing read for one link is carried to the
-next, so an item that landed during the run is never offered again, and the item it unblocked is.
+to the next link while its status still lags. Where the project's own ordering withholds that item
+on its blocker's status, the ordering's answer stands, by the rule above. A blocker whose claim
+could not be read still blocks and is named unread. A blocker in another repository is held to its
+status, since a landing read here under its number is another item's.
 
 `script` refuses a tree that is not on the item's claim. A link's pipelines run in trees the
 starting role cut, so every tree a link touches is one the claim knows. And it starts no agent under
