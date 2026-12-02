@@ -980,6 +980,10 @@ release:
     kind: regex
     pattern: '"version": "(?P<version>\d+\.\d+\.\d+(?:-dev)?)"'
     replace: '"version": "{version}"'
+  - path: plugins/mjolnir-orchestration/.claude-plugin/plugin.json
+    kind: regex
+    pattern: '"version": "(?P<version>\d+\.\d+\.\d+(?:-dev)?)"'
+    replace: '"version": "{version}"'
   - path: .claude-plugin/marketplace.json
     kind: regex
     pattern: '"version": "(?P<version>\d+\.\d+\.\d+(?:-dev)?)"'

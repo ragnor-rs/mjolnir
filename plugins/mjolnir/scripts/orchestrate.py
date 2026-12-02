@@ -19,7 +19,7 @@ Usage:
     orchestrate.py [--skills-root S] leg --stage K --item N [--root R]
                                                    what one leg is told, for the `subagents` mechanism
     orchestrate.py [--skills-root S] script --item N [--root R] [--change O/R#N]
-                                                   the workflow script and its arguments
+                                                   the workflow's name and its arguments
     orchestrate.py goal [--root R]                 the goal at the tree, as the `Stop` hook reads it
     orchestrate.py [--skills-root S] records --item N --change O/R#N [--root R]
                                                    every record the hooks and later legs read
@@ -57,7 +57,20 @@ if TYPE_CHECKING:
     GoalRead = Callable[[str], dict[str, object]]
 
 CITATION = "§ 50"
-SCRIPT = os.path.join(HERE, "workflows", "item.js")
+# The workflow ships in a plugin of its own beside this one, and is started by name. ⛔ Never by a
+# path into that plugin: an installed copy sits in the harness's plugin cache under a version this
+# plugin cannot know, and a session may start a workflow from a path only where it may already
+# read. Why it is a second plugin at all is § 50's.
+WORKFLOW_PLUGIN = "mjolnir-orchestration"
+WORKFLOW_NAME = "item"
+WORKFLOW = f"{WORKFLOW_PLUGIN}:{WORKFLOW_NAME}"
+MARKETPLACE = "mjolnir"
+# The core plugin's root, and the tree both plugins are served from. Read by the suite alone: the
+# script and the second plugin's manifest sit beside this plugin in this repository, and nothing
+# a carrier runs reads them from here.
+CORE = os.path.dirname(HERE)
+PLUGINS = os.path.dirname(CORE)
+SCRIPT = os.path.join(PLUGINS, WORKFLOW_PLUGIN, "workflows", "item.js")
 MODES: tuple[str, ...] = ("none", "subagents", "workflow")
 RUNNING: tuple[str, ...] = ("subagents", "workflow")
 DEFAULT_MODE = "none"
@@ -276,7 +289,7 @@ def leg_prompt(key: str, item: str, root: str, skills_root: str) -> str:
 
 
 def script_args(resolved: reader.Config, item: str, root: str, change: str | None) -> reader.Block:
-    """The workflow script's path and the arguments it runs on. ⛔ Refused outside `workflow`."""
+    """The workflow's name, the plugin carrying it, and its arguments. ⛔ Refused outside `workflow`."""
     mode, why = _mode(resolved.data, resolved.undeclared())
     if mode != "workflow":
         raise OrchestrateError(f"{why}, so no workflow is run: the script is the `workflow` "
@@ -299,7 +312,7 @@ def script_args(resolved: reader.Config, item: str, root: str, change: str | Non
                           "budget": budget if isinstance(budget, int) else 3}
     if change:
         args["change"] = change
-    return {"scriptPath": SCRIPT, "args": args}
+    return {"name": WORKFLOW, "plugin": f"{WORKFLOW_PLUGIN}@{MARKETPLACE}", "args": args}
 
 
 # --- the goal ---------------------------------------------------------------
@@ -477,7 +490,7 @@ def build_parser() -> argparse.ArgumentParser:
     told.add_argument("--stage", required=True, choices=LEG_CHOICES)
     told.add_argument("--item", required=True)
     told.add_argument("--root", default=".")
-    run = sub.add_parser("script", help="the workflow script and its arguments")
+    run = sub.add_parser("script", help="the workflow's name and its arguments")
     run.add_argument("--item", required=True)
     run.add_argument("--root", default=".")
     run.add_argument("--change")
@@ -791,8 +804,10 @@ def _suite() -> int:
               refused is not None and "carriers.review" in str(refused))
         handed = script_args(workflow, "7", root, "o/r#9")
         args = reader.as_block(handed.get("args"))
-        check("the script is the shipped one", handed["scriptPath"] == SCRIPT
-              and os.path.isfile(SCRIPT))
+        check("the workflow is handed over by its name, and never by a path",
+              handed.get("name") == WORKFLOW and "scriptPath" not in handed, repr(handed.keys()))
+        check("with the plugin that carries it", handed.get("plugin") == "mjolnir-orchestration@mjolnir",
+              repr(handed.get("plugin")))
         check("the legs run in the stated order, the goal read after them",
               args.get("order") == ["implement", "gate", "critics"]
               and [reader.as_block(leg).get("key") for leg in reader.as_list(args.get("legs"))]
@@ -815,9 +830,40 @@ def _suite() -> int:
                                                      .get("stages"))}
         check("and the plan runs no critics there", nothing_to_review["critics"]["runs"] is False)
 
+    print("\nWhere the workflow ships:")
+    check("the core plugin carries no `workflows/` directory",
+          not os.path.exists(os.path.join(CORE, "workflows")))
+    with open(os.path.join(CORE, ".claude-plugin", "plugin.json"), encoding="utf-8") as handle:
+        core_manifest = reader.as_block(reader.as_value(json.load(handle)))
+    check("and its manifest names no `workflows` location", "workflows" not in core_manifest,
+          repr(sorted(core_manifest)))
+    shipped = [os.path.relpath(os.path.join(where, name), CORE)
+               for where, _, names in os.walk(CORE) for name in names if name.endswith(".js")]
+    check("and no workflow script sits anywhere in it", shipped == [], repr(shipped))
+    second = os.path.join(PLUGINS, WORKFLOW_PLUGIN)
+    with open(os.path.join(second, ".claude-plugin", "plugin.json"), encoding="utf-8") as handle:
+        second_manifest = reader.as_block(reader.as_value(json.load(handle)))
+    check("the second plugin is named as the handed-over name's namespace",
+          second_manifest.get("name") == WORKFLOW_PLUGIN, repr(second_manifest.get("name")))
+    check("and the script sits in its `workflows/` directory", os.path.isfile(SCRIPT))
+    with open(os.path.join(os.path.dirname(PLUGINS), ".claude-plugin", "marketplace.json"),
+              encoding="utf-8") as handle:
+        market = reader.as_block(reader.as_value(json.load(handle)))
+    listed = {reader.as_text(reader.as_block(p).get("name")):
+              reader.as_text(reader.as_block(p).get("source"))
+              for p in reader.as_list(market.get("plugins"))}
+    check("the marketplace is the one the plugin's id names",
+          market.get("name") == MARKETPLACE, repr(market.get("name")))
+    check("and it lists the second plugin from that directory",
+          listed.get(WORKFLOW_PLUGIN) == f"./plugins/{WORKFLOW_PLUGIN}", repr(listed))
+    check("beside the core one", listed.get("mjolnir") == "./plugins/mjolnir", repr(listed))
+
     with open(SCRIPT, encoding="utf-8") as handle:
         source = handle.read()
     check("the script opens with its meta literal", source.startswith("export const meta = {"))
+    named = re.search(r"^  name: '([^']+)',$", source, re.MULTILINE)
+    check("and its meta name is the handed-over name's own",
+          named is not None and named.group(1) == WORKFLOW_NAME, repr(named and named.group(1)))
     check("and calls nothing a resumed run cannot replay",
           not re.search(r"Date\.now|Math\.random|new Date\(\)", source))
     meta_phases = [found.group(1) for found in

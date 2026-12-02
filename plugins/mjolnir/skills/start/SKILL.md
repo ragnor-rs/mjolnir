@@ -438,7 +438,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" decide
 - **It exits 0** ⇒ this session owns the pipeline, from the work itself to the merge ask. Under
   `workflow`, start one workflow with what
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" script --item <the item> --root <the tree>`
-  prints — its `scriptPath` and its `args`, passed as they came back. Under `subagents`, dispatch
+  prints — the workflow by its `name` and its `args`, passed as they came back. The workflow ships
+  in the second plugin that output names, and a start refused because that plugin is not there,
+  or because workflows are turned off, is a stop reported as it came back, never a fallback to
+  `subagents` taken here
+  ([§ 50](../../config/schema.md#where-the-workflow-ships-and-what-runs-it)). Under `subagents`, dispatch
   each leg `orchestrate.py plan` lists as running, in its order, with what
   `orchestrate.py leg --stage <the leg> --item <the item> --root <the tree>` prints, and read the
   goal with `orchestrate.py goal --root <the tree>` after every pass. Either way, dispatch each

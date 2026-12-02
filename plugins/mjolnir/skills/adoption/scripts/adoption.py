@@ -81,6 +81,11 @@ except ModuleNotFoundError as error:  # pragma: no cover - environment, not logi
 CONFIG_PATH = os.path.join(".claude", "mjolnir.yaml")
 SETTINGS = ["settings.json", "settings.local.json"]
 PLUGIN_ID = "mjolnir@mjolnir"
+# The second plugin of the same marketplace, carrying the workflow scripts the orchestrators run
+# (§ 50 → Where the workflow ships). ⛔ Optional: it counts against a project only where that
+# project states `orchestration.item: workflow`, the one value that starts a workflow by name.
+ORCHESTRATION_ID = "mjolnir-orchestration@mjolnir"
+WORKFLOW_VALUE = "workflow"
 
 # A carrier root, and how a carrier is named inside it. A skill is a directory holding SKILL.md;
 # a command is a markdown file; a hook is an executable file -- and a hook is also registered in
@@ -570,8 +575,8 @@ def hold_carrier_map(carrier_map: config.Block, roles: list[str], classes: set[s
 # --- the plugin's reach into a project --------------------------------------
 
 
-def resolution(claude_dir: str) -> tuple[bool, str]:
-    """Whether the plugin resolves in this project, and what says so.
+def resolution(claude_dir: str, plugin_id: str = PLUGIN_ID) -> tuple[bool, str]:
+    """Whether a plugin of this marketplace resolves in this project, and what says so.
 
     The registration this repository documents is a **directory source at user scope**, whose
     registry entry is machine-wide -- so the per-project question is only whether something
@@ -593,9 +598,9 @@ def resolution(claude_dir: str) -> tuple[bool, str]:
     if os.path.isfile(user_settings):
         with open(user_settings, encoding="utf-8") as handle:
             enabled = config.as_block(
-                config.as_block(json_value(handle)).get("enabledPlugins")).get(PLUGIN_ID)
+                config.as_block(json_value(handle)).get("enabledPlugins")).get(plugin_id)
     if enabled is not True:
-        return False, f"`{PLUGIN_ID}` is not enabled at user scope"
+        return False, f"`{plugin_id}` is not enabled at user scope"
 
     for name in SETTINGS:
         path = os.path.join(claude_dir, name)
@@ -604,7 +609,7 @@ def resolution(claude_dir: str) -> tuple[bool, str]:
         try:
             with open(path, encoding="utf-8") as handle:
                 local = config.as_block(
-                    config.as_block(json_value(handle)).get("enabledPlugins")).get(PLUGIN_ID)
+                    config.as_block(json_value(handle)).get("enabledPlugins")).get(plugin_id)
         except (json.JSONDecodeError, OSError):
             continue
         if local is False:
@@ -612,6 +617,28 @@ def resolution(claude_dir: str) -> tuple[bool, str]:
 
     tree = "the tree this check is running out of" if served == PLUGIN_TREE else served
     return True, f"user scope, directory source → {tree}"
+
+
+def orchestration_plugin(claude_dir: str, loaded: config.Config | None) -> tuple[bool, str]:
+    """The second plugin's line: whether it resolves, and whether this project needs it.
+
+    ⛔ Optional, and said so on the line whichever way it reads. Returns whether the project is
+    short of it, which is true only where the project's own configuration states
+    `orchestration.item: workflow` and the plugin does not resolve. ⚠️ A probe's configuration
+    is the probe's statement and not the project's, so only the project's own file is read here.
+    """
+    resolves, why = resolution(claude_dir, ORCHESTRATION_ID)
+    stated: config.Value = loaded.get("orchestration.item") if loaded is not None else None
+    here = ("yes — " if resolves else "no — ") + why
+    if stated == WORKFLOW_VALUE:
+        need = (f"this project states `orchestration.item: {WORKFLOW_VALUE}`, which starts its "
+                "workflow by name from this plugin")
+        if not resolves:
+            return True, f"optional, and this project needs it: {here}; {need}"
+        return False, f"optional, and this project needs it: {here}; {need}"
+    reading = f"states `orchestration.item: {stated}`" if stated else "states no `orchestration.item`"
+    return False, (f"optional — {here}; needed only at `orchestration.item: {WORKFLOW_VALUE}`, "
+                   f"and this project {reading}")
 
 
 def tracker_evidence(claude_dir: str) -> str:
@@ -1022,6 +1049,9 @@ def main(argv: list[str]) -> int:
         print(line("configuration", source))
         if refusal:
             print(line("", f"⛔ {refusal.splitlines()[0]}"))
+        short_of_workflows, workflows_said = orchestration_plugin(
+            claude_dir, loaded if own_config else None)
+        print(line("orchestration plugin", workflows_said))
 
         # The kind the invocation passed, or — where the project wrote its own file — the kind
         # the reader found in it, which is the stronger of the two and is never overwritten by
@@ -1124,7 +1154,8 @@ def main(argv: list[str]) -> int:
             )
         elif not resolves:
             verdict = "NOT READY — the plugin does not resolve here"
-        elif missing or adapter == "absent" or loaded is None or not own_config:
+        elif (missing or adapter == "absent" or loaded is None or not own_config
+              or short_of_workflows):
             parts: list[str] = []
             if loaded is None:
                 parts.append("no configuration can be validated")
@@ -1134,6 +1165,9 @@ def main(argv: list[str]) -> int:
                 parts.append("no tracker adapter")
             if missing:
                 parts.append(f"{len(missing)} role(s) unshipped")
+            if short_of_workflows:
+                parts.append(f"`{ORCHESTRATION_ID}` does not resolve, and its configuration "
+                             f"states `orchestration.item: {WORKFLOW_VALUE}`")
             verdict = "NOT READY — " + "; ".join(parts)
         else:
             verdict = "READY"
@@ -1436,6 +1470,32 @@ def self_test() -> int:
         example = os.path.join(PLUGIN_ROOT, "config", "examples", "github-issues.yaml")
         with open(example, encoding="utf-8") as handle:
             example_text = handle.read()
+
+        # The second plugin is named as optional, and counts only against a project stating the
+        # one value that starts a workflow by name. The user scope above enables the core alone.
+        unstated = config.load_text(example_text, os.path.dirname(example))
+        short_of, said = orchestration_plugin(stage, unstated)
+        check("the orchestration plugin is named as optional where the project runs no workflow",
+              not short_of and said.startswith("optional — no — ")
+              and "`orchestration.item: none`" in said)
+        short_of, said = orchestration_plugin(stage, None)
+        check("and where the project wrote no configuration of its own",
+              not short_of and said.startswith("optional — ")
+              and "states no `orchestration.item`" in said)
+        stating = config.load_text(
+            example_text.replace("orchestration:\n  research: none\n  item: none",
+                                 "orchestration:\n  research: none\n  item: workflow"),
+            os.path.dirname(example))
+        short_of, said = orchestration_plugin(stage, stating)
+        check("a project stating `orchestration.item: workflow` is short of it where it does "
+              "not resolve", short_of and "needs it" in said)
+        with open(os.path.join(cfg, "settings.json"), "w", encoding="utf-8") as handle:
+            both: config.Block = {"enabledPlugins": {PLUGIN_ID: True, ORCHESTRATION_ID: True}}
+            json.dump(both, handle)
+        short_of, said = orchestration_plugin(stage, stating)
+        check("and is not short of it once it resolves", not short_of and "yes — " in said)
+        with open(os.path.join(cfg, "settings.json"), "w", encoding="utf-8") as handle:
+            json.dump(user_scope, handle)
 
         # A project this toolkit can fully serve: its own configuration, a registered adapter,
         # and every carrier it holds mapping to a role something here ships.

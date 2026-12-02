@@ -4,7 +4,7 @@
     "name": "ragnor-rs"
   },
   "metadata": {
-    "description": "A marketplace carrying one plugin: the issue-to-merge development process, as shared procedure over per-project configuration.",
+    "description": "A marketplace carrying the issue-to-merge development process, as shared procedure over per-project configuration, and an optional second plugin holding the workflow scripts its orchestrators run.",
     "version": "0.2.0-dev"
   },
   "plugins": [
@@ -24,6 +24,19 @@
         "github-projects",
         "jira",
         "trello"
+      ]
+    },
+    {
+      "name": "mjolnir-orchestration",
+      "version": "0.2.0-dev",
+      "source": "./plugins/mjolnir-orchestration",
+      "description": "Optional. The workflow scripts mjolnir's orchestrators run, kept out of the core plugin so the core installs where a plugin carrying workflows is refused. Needed only by a project stating `orchestration.item: workflow`.",
+      "license": "MIT",
+      "category": "development-workflow",
+      "keywords": [
+        "process",
+        "workflow",
+        "orchestration"
       ]
     }
   ]

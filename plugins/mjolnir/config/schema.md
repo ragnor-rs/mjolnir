@@ -11835,7 +11835,7 @@ project stating a marked value is not configured for anything by stating it.
 | `goal.budget` | **read**: the returns a goal may spend, the bound [§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) counts in [§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s iteration count, the fence's default where the project states none | a whole number of one or more |
 | `goal.on_spent` | `stop`: the reading that would spend one return past the budget is a stop for the person, naming the head, the criteria still failing and the returns spent | `ask` puts the same facts to the person as one question with its options |
 | `orchestration.research` | `none`: an item's research — the duplicate search, the specification, the built check and the code reading — runs in the window of the role that needs it. **Read, and unmarked**: the implementing role acts on every value, by [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) | `auto` hands it to read-only workers where the item is large enough to repay their cost; `always` does so for every item |
-| `orchestration.item` | `none`: each leg of [§ The loop](#the-loop) enters the next as that section states, in the session holding the item. **Read, and unmarked**: the session holding the claim acts on every value, by [§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) | `subagents` runs the legs through subagents the session dispatches; `workflow` runs them through one workflow the session starts |
+| `orchestration.item` | `none`: each leg of [§ The loop](#the-loop) enters the next as that section states, in the session holding the item. **Read, and unmarked**: the session holding the claim acts on every value, by [§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) | `subagents` runs the legs through subagents the session dispatches; `workflow` runs them through one workflow the session starts, which ships in the optional second plugin `mjolnir-orchestration` |
 | `orchestration.milestone` | `none`: items are started one at a time, from the ordering ([§ 12](#12-ordering)) | `workflow` names the mechanism a carrier would run a set of items through |
 | `merge.mode` | **read**: `ask`, every merge is put to the person, by [§ The loop → The merge ask is the default](#the-merge-ask-is-the-default) | `auto_when_proven` admits a change inside one of `merge.tiers` without the ask, where everything [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads admits it, under the record that section writes |
 
@@ -12268,7 +12268,7 @@ are unchanged, so every hook reads what it reads when no pipeline runs.
 This is no facet and no further leg of [§ The loop](#the-loop): no `carriers` entry answers for it.
 The starting role enters it, in its own step 7, in place of entering the implementing leg itself.
 The toolkit ships one carrier, `plugins/mjolnir/scripts/orchestrate.py`, and one workflow script,
-`plugins/mjolnir/scripts/workflows/item.js`.
+`plugins/mjolnir-orchestration/workflows/item.js`, in a plugin of its own.
 
 ### When it runs, and through what
 
@@ -12278,7 +12278,7 @@ Whether a pipeline runs is a project's setting, `orchestration.item`:
 |---|---|
 | `none`, the default | each leg enters the next in the session holding the item, exactly as § The loop states |
 | `subagents` | the session holding the claim dispatches each leg as a subagent, one at a time, in the order below |
-| `workflow` | the session holding the claim starts one workflow, handed the script and the arguments `orchestrate.py script` prints, and reads what it returns |
+| `workflow` | the session holding the claim starts one workflow by the name and with the arguments `orchestrate.py script` prints, and reads what it returns. The workflow is the second plugin's, below |
 
 The key is declared in [§ 46](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)'s
 fence and carries no `# unread` mark there, so every value of it is read: a stated `subagents` or
@@ -12293,6 +12293,36 @@ pipeline, naming the key, rather than running the toolkit's skill in the project
 place. ⛔ **And it runs only for an item no route matches**: the starting role reads
 [§ 7's route](#an-item-a-project-routes-to-a-carrier-of-its-own) first, and an item routed to a
 carrier of the project's own is handed to that carrier, with no pipeline run for it.
+
+### Where the workflow ships, and what runs it
+
+⛔ **The workflow script ships in a second plugin of this marketplace, `mjolnir-orchestration`,
+and the core plugin carries no `workflows/` directory and no `workflows` manifest field.** Claude
+Code loads a plugin's workflows from either of those, and states that claude.ai and Cowork refuse to
+install a plugin that carries one
+([*Distribute a workflow in a plugin*](https://code.claude.com/docs/en/workflows#distribute-a-workflow-in-a-plugin)).
+A workflow in the core plugin would make every role uninstallable on those surfaces to ship one
+mechanism of one setting. `orchestrate.py --self-test` holds the split: it fails on a `workflows/`
+directory, a `workflows` field or a `.js` file anywhere in the core plugin.
+
+| | |
+|---|---|
+| the name | `mjolnir-orchestration:item`: the plugin's name, then the script's `meta.name`, the namespace the harness gives a plugin workflow |
+| what starts it | the Workflow tool, given that name and the `args` `orchestrate.py script` prints, which the script reads as its `args` global. ⛔ Never a path into the plugin: an installed copy sits in the harness's plugin cache under a version the core cannot know, and a session may start a workflow from a path only where it may already read |
+| what approves it | the harness's own prompt, which offers *don't ask again* for a plugin workflow run by name. Under `claude -p`, an allow rule `Workflow(mjolnir-orchestration:item)` |
+| who installs it | a project stating `orchestration.item: workflow`, and nobody else: `/plugin install mjolnir-orchestration@mjolnir`. The adoption check names it as optional, and counts it against a project only where that project states this value |
+
+Measured on 2026-12-02 under `claude -p` with Claude Code 2.1.326, the plugin loaded by
+`--plugin-dir`: the session listed `mjolnir-orchestration:item` among its commands, the allow rule
+above approved the call with no denial, and the run returned a `detail` naming the `budget` it was
+handed. That is the script reading `args`. A marketplace install of the second plugin was not
+measured, and neither was the refusal on claude.ai and Cowork, which is the documentation's.
+
+⛔ **A start the harness refuses is a stop, never a fallback.** Where the plugin is not installed, or
+workflows are turned off for the person or the organisation (the documentation's
+`disableWorkflows`), the starting role reports the refusal as it came back. `subagents` is the
+mechanism that runs without the second plugin, and moving to it is the project's own edit of this
+key, not a value the starting role chooses for one run.
 
 ### The stages, and the leg that carries each
 
@@ -12398,8 +12428,8 @@ answered, after the pipeline has stopped.
 `orchestrate.py` holds the setting's reading, the stages and which of them run, the one statement of
 what each leg is told, the workflow's arguments, the goal's mapping and the records' list. `decide`
 says whether a pipeline runs and through what, and exits 3 where none does. `plan` lists the stages.
-`leg` prints what one leg is told. `script` prints the workflow script's path and its arguments, and
-is refused at any value but `workflow`. `goal` reads the goal at the tree. `records` reads what a
+`leg` prints what one leg is told. `script` prints the workflow's name, the plugin carrying it and its
+arguments, and is refused at any value but `workflow`. `goal` reads the goal at the tree. `records` reads what a
 run left. Whether a leg did its work is that leg's own record, judged where it is judged today. The
 carrier holds neither the work nor the judgement.
 
