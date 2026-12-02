@@ -1319,9 +1319,9 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
                                 held_here=["1"], landed_here=["1"]))
     check("⛔ an item named both held and landed is refused, never read as either",
           why is not None and "both held and landed" in why, str(why))
-    other = dict(item(7, "initial"))
-    other["repo"] = "someone/elsewhere"
-    span = batch(_planted_tracker(running, [other], {}), "grouping", "Sprint 4", ["7"], "read",
+    stranger = dict(item(7, "initial"))
+    stranger["repo"] = "someone/elsewhere"
+    span = batch(_planted_tracker(running, [stranger], {}), "grouping", "Sprint 4", ["7"], "read",
                  lambda n: (LANDED, "landed") if n == "7" else (FREE, "free"), 1,
                  landed_here=["7"], repo="ours/here")
     check("⛔ an item of the grouping in another repository is neither landed nor started here, "
