@@ -283,12 +283,27 @@ none of them as covered.
 
 Which runs the host actually made, and what each concluded, are
 [`§ 29`](../../config/schema.md#29-the-hosts-run-operations)'s operations — never a host client
-invoked here. Precondition 2 is the first of them, asked about the commit and never about the
-branch:
+invoked here.
+
+⛔ **The change's merge state is read before any run is listed or waited on**, by
+[`§ 2 → A change's merge state is read before its runs`](../../config/schema.md#a-changes-merge-state-is-read-before-its-runs),
+which states the three readings and what each one sends this role to do:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
-  --invoke runs_for_ref --argument <the commit this change is at>
+  --invoke merge_state --argument <the change's number>
+```
+
+A conflicting change is reported as conflicting, its conflicts resolved on this branch and pushed —
+which is step 3 and step 4 again — and the merge state read again; no wait begins on it. An
+uncomputed one is read again. The two calls below are handed the change too, so the same reading is
+made inside each and a conflict that arrives between them is not waited through.
+
+Precondition 2 is asked about the commit and never about the branch:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
+  --invoke runs_for_ref --argument <the commit this change is at> --argument <the change's number>
 ```
 
 Where § 1's collection carries several code roots, the call names the one step 2 resolved —
@@ -296,17 +311,19 @@ Where § 1's collection carries several code roots, the call names the one step 
 project-level answer and the port says so.
 
 The commit is written whole: the operation refuses anything shorter, a branch and an abbreviated
-name each coming back as a listing with nothing in it. An empty list is precondition 2 unmet and is
-not an absence. A capability that is absent reports the fallback the port states, and a capability
-that is present and did not answer is a *failed* outcome; neither is *no run*, and a role says
-which of the three it had.
+name each coming back as a listing with nothing in it. An answer carrying a merge state of
+`conflicting`, `uncomputed` or `not_open` made no listing, and is reported as that reading and
+never as precondition 2. An empty list from a change read not conflicting is precondition 2 unmet
+and is not an absence. A capability that is absent reports the fallback the port states, and a
+capability that is present and did not answer is a *failed* outcome; neither is *no run*, and a role
+says which of the three it had.
 
 How a run concluded is that port's too. Watching is the operation's own, under the same subsection:
 asked to wait, it blocks in the host's client, and a sleep and a poll are each refused by the rule.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
-  --invoke conclusion --argument <the run> --argument wait
+  --invoke conclusion --argument <the run> --argument wait --argument <the change's number>
 ```
 
 The host's own conclusion word never reaches this role, by
@@ -369,6 +386,8 @@ reply. What the first pass's reply carries:
 - what the commit took, and the dirty-tree finding of step 3 if there was one, as found and not
   acted on;
 - the upstream check of step 4, and that it was found set if it was;
+- the merge state step 6 read, and where it was conflicting, that the conflicts were resolved and
+  pushed before any run was waited on;
 - every one of the preconditions that ran in step 6, each with its verdict, and every one that
   could not be answered, said as unanswered;
 - that the reviewing role is being entered, and on what — or that the project maps none and this

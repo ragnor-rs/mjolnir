@@ -285,6 +285,23 @@ def _answers(over: config.Block | None = None) -> dict[str, config.Value]:
     return dict(sorted(answers.items(), key=_longest_first))
 
 
+# A change, and the call its merge state is read by. ⛔ The key is the call's own
+# head rather than the number alone, so a listing whose path happens to carry the
+# digits is never answered with a change view.
+A_CHANGE = "554"
+VIEW = f"pr view {A_CHANGE}"
+
+
+def _view(mergeable: str, merge: str, state: str = "OPEN") -> dict[str, config.Value]:
+    """A change view as the host answers one, keyed by the call that reads it."""
+    return {VIEW: {
+        "state": state,
+        "mergeable": mergeable,
+        "mergeStateStatus": merge,
+        "headRefOid": A_COMMIT,
+    }}
+
+
 def _longest_first(pair: tuple[str, config.Value]) -> int:
     return -len(pair[0])
 
@@ -468,6 +485,158 @@ def self_test() -> int:
             "a listing with no run list in it is a failed call and not an empty answer",
             broken.failed and not broken.performed,
             f"got {str(broken)!r}",
+        )
+
+        # --- a change's merge state, read before its runs --------------------
+        #
+        # ⛔ § 2: a conflicting change gets no run for its head, so a listing for
+        # it comes back empty and a wait on it can never end. Measured on PR
+        # #554, where exactly that wait was started.
+
+        for words, reading in (
+            (("CONFLICTING", "DIRTY"), "conflicting"),
+            (("UNKNOWN", "DIRTY"), "conflicting"),
+            (("CONFLICTING", "UNKNOWN"), "conflicting"),
+            (("MERGEABLE", "CLEAN"), "not_conflicting"),
+            (("MERGEABLE", "BEHIND"), "not_conflicting"),
+            (("MERGEABLE", "BLOCKED"), "not_conflicting"),
+            (("UNKNOWN", "UNKNOWN"), "uncomputed"),
+            (("MERGEABLE", "UNKNOWN"), "uncomputed"),
+        ):
+            viewed = _Host(_answers(_view(*words)))
+            state = _port(viewed).invoke("merge_state", A_CHANGE)
+            check(
+                f"a change the host states as {words!r} reads {reading}",
+                state.performed and answer(state).get("merge_state") == reading,
+                f"got {str(state)!r}",
+            )
+            check(
+                f"and the host's own words do not leave the operation ({words!r})",
+                not any(_within(word, str(answer(state))) for word in words),
+                f"answered {answer(state)!r}",
+            )
+            check(
+                f"and reading it writes nothing ({words!r})",
+                viewed.writing == [],
+                f"wrote {viewed.writing!r}",
+            )
+
+        # ⛔ An uncomputed state is read again inside the operation, a bounded
+        # number of times, and handed back as uncomputed -- never as clean.
+        pending = _Host(_answers(_view("UNKNOWN", "UNKNOWN")))
+        unread = _port(pending).invoke("merge_state", A_CHANGE)
+        check(
+            "an uncomputed merge state is read again before it is handed back",
+            sum(1 for shown in pending.asked if VIEW in shown) == implementation.MERGE_READS,
+            f"read {pending.asked!r}",
+        )
+        check(
+            "and comes back telling the caller to read it again",
+            _within("read the merge state again", str(answer(unread).get("unanswered"))),
+            f"got {answer(unread)!r}",
+        )
+
+        # ⚠️ Measured on this repository: a merged change answers the uncomputed
+        # word on both fields for ever, so without its state it is *read again*
+        # however many times it is read.
+        for closed in ("MERGED", "CLOSED"):
+            gone = _Host(_answers(_view("UNKNOWN", "UNKNOWN", closed)))
+            ended = _port(gone).invoke("merge_state", A_CHANGE)
+            check(
+                f"a {closed.lower()} change reads not_open rather than uncomputed",
+                answer(ended).get("merge_state") == "not_open",
+                f"got {answer(ended)!r}",
+            )
+            check(
+                f"and is read once, not re-read ({closed.lower()})",
+                sum(1 for shown in gone.asked if VIEW in shown) == 1,
+                f"read {gone.asked!r}",
+            )
+
+        # A view naming neither word is a failed call, never a clean change, and
+        # so is one naming no state.
+        viewless: list[tuple[config.Block, str]] = [
+            ({"state": "OPEN", "headRefOid": A_COMMIT}, "no merge words"),
+            ({"mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN"}, "no state word"),
+        ]
+        for body, what in viewless:
+            wordless = _Host(_answers({VIEW: body}))
+            silent = _port(wordless).invoke("merge_state", A_CHANGE)
+            check(
+                f"a change view with {what} in it is a failed call and not clean",
+                silent.failed and not silent.performed,
+                f"got {str(silent)!r}",
+            )
+        for given in ("", "main", "0", "pull/554"):
+            check(
+                f"a merge state asked of {given!r} is refused, naming the operation",
+                refused(_invoking(here, "merge_state", given)) == f"{operations}.merge_state",
+                f"reported {refused(_invoking(here, 'merge_state', given))!r}",
+            )
+
+        # ⛔ The planted case the item names: a conflicting change whose runs
+        # are waited on. Neither the listing nor the watch may be asked of the
+        # host, and the answer is the conflict -- never an empty list.
+        dirty = _Host(_answers({
+            **_view("CONFLICTING", "DIRTY"),
+            f"actions/runs?head_sha={A_COMMIT}": {"workflow_runs": []},
+        }))
+        on_dirty = _port(dirty)
+        held_listing = on_dirty.invoke("runs_for_ref", A_COMMIT, A_CHANGE)
+        held_wait = on_dirty.invoke("conclusion", A_RUN, "wait", A_CHANGE)
+        check(
+            "a conflicting change's runs are not listed",
+            position(dirty.asked, "actions/runs?head_sha") == -1,
+            f"asked {dirty.asked!r}",
+        )
+        check(
+            "and its runs are not waited on",
+            position(dirty.asked, "run watch") == -1,
+            f"asked {dirty.asked!r}",
+        )
+        check(
+            "and the listing reports the conflict rather than an empty list",
+            answer(held_listing).get("merge_state") == "conflicting"
+            and answer(held_listing).get("runs") is None
+            and _within("is the conflict", str(answer(held_listing).get("unanswered"))),
+            f"got {answer(held_listing)!r}",
+        )
+        check(
+            "and the wait reports the conflict with no reading",
+            answer(held_wait).get("merge_state") == "conflicting"
+            and answer(held_wait).get("reading") is None,
+            f"got {answer(held_wait)!r}",
+        )
+        undecided = _Host(_answers(_view("UNKNOWN", "UNKNOWN")))
+        on_undecided = _port(undecided)
+        on_undecided.invoke("conclusion", A_RUN, "wait", A_CHANGE)
+        check(
+            "an uncomputed change's runs are not waited on either",
+            position(undecided.asked, "run watch") == -1,
+            f"asked {undecided.asked!r}",
+        )
+
+        # And a change that does not conflict is listed and waited on as before,
+        # its merge state read first.
+        clean = _Host(_answers(_view("MERGEABLE", "CLEAN")))
+        on_clean = _port(clean)
+        clean_listing = on_clean.invoke("runs_for_ref", A_COMMIT, A_CHANGE)
+        on_clean.invoke("conclusion", A_RUN, "wait", A_CHANGE)
+        check(
+            "a change that does not conflict has its merge state read before its runs",
+            0 <= position(clean.asked, VIEW) < position(clean.asked, "actions/runs?head_sha"),
+            f"asked {clean.asked!r}",
+        )
+        check(
+            "and its runs are listed and waited on",
+            _count(answer(clean_listing).get("runs")) == 1
+            and position(clean.asked, "run watch") >= 0,
+            f"asked {clean.asked!r}",
+        )
+        check(
+            "a listing asked without a change reads no merge state, as before",
+            position(host.asked, VIEW) == -1,
+            f"asked {host.asked!r}",
         )
 
         # --- a listing longer than one page ----------------------------------

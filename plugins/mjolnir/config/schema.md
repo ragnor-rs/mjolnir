@@ -1437,6 +1437,25 @@ started no step, and a conflicted change produces no run at all. **A preconditio
 reported as the step it was**, never folded into the conclusion. *No checks reported* is almost
 always the conflicted case, and reads as *nothing to wait for* to anyone who has not been told.
 
+#### A change's merge state is read before its runs
+
+⛔ **Before any role lists or waits on a change's runs, it reads whether the change conflicts with
+its base** — [§ 29](#the-run-operations-and-what-each-absence-does)'s `merge_state`, and the same
+reading made first inside `runs_for_ref` and `conclusion` wherever they are handed the change. A
+conflicting change gets no run for its head, so the precondition that fails is none of the four: it
+is the one before them, and it is reported as itself.
+
+| Merge reading | What the role does | What it is never |
+|---|---|---|
+| **conflicting** | reports the conflict, resolves it on the change's own branch — the base merged in — and pushes, then reads the merge state again before any run is listed or waited on | a wait. ⛔ An empty run listing for this change is the conflict, never precondition 2 unanswered and never *nothing to wait for* |
+| **uncomputed** | reads the merge state again: the host has not yet said, and a read is what starts its computation | clean, and never conflicting |
+| **not conflicting** | lists and reads the runs under the four preconditions above | green, or a statement that the change may merge — which is the landing's own question |
+| **not open** | reports the change as merged or closed and waits on nothing through it | uncomputed. ⚠️ Measured: the one host read answers a merged change's merge state as not yet computed for ever, so this reading is what keeps *read again* from being a loop |
+
+⚠️ Measured twice in this repository: main moved under a change while a fix was pushed, the host
+marked it conflicting and made no run for the new head, and a wait for the checks was started that
+could never end.
+
 **How a run concluded is one of four readings, and the two preconditions above are what divide
 them.** One reading is green, one is about the change, and two are *no answer* — and those two are
 told apart from each other, their remedies being opposite: one is waited for and one is read
@@ -7953,8 +7972,9 @@ the reader's refusal naming this key, which is one line to answer.
 
 | Operation | What the procedure asks for | When the capability is absent |
 |---|---|---|
-| `runs_for_ref` | every run the host made **for one commit**, each named by the workflow [§ 2](#2-code-host)'s `checks` is keyed on | the role has **no answer** about which runs exist, so [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s precondition 2 is reported unanswered — never as *no run exists*, which is the same absence rule one key over |
-| `conclusion` | one run's own answer, as one of [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s four readings and never as the host's conclusion word — and the wait is asked for here, a run the host has not concluded being answered by the host's own blocking client rather than by a poll | preconditions 3 and 4 are reported unanswered and the run is reported **unread**: not green, not failed, and not something to wait for |
+| `merge_state` | whether **one change** conflicts with its base, as one of [§ 2](#a-changes-merge-state-is-read-before-its-runs)'s merge readings and never as the host's own words, a state the host has not computed yet being read again inside the operation before it is handed back as such | the merge state is reported **unread**, which is not *clean*: the role says so, and an empty listing that follows is reported as possibly the conflict rather than as precondition 2 unmet |
+| `runs_for_ref` | every run the host made **for one commit**, each named by the workflow [§ 2](#2-code-host)'s `checks` is keyed on — and, given the change, its merge state read first, a conflicting, uncomputed or closed one handed back with no listing made | the role has **no answer** about which runs exist, so [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s precondition 2 is reported unanswered — never as *no run exists*, which is the same absence rule one key over |
+| `conclusion` | one run's own answer, as one of [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s four readings and never as the host's conclusion word — and the wait is asked for here, a run the host has not concluded being answered by the host's own blocking client rather than by a poll. Given the change, its merge state is read before the wait, and a conflicting, uncomputed or closed one is handed back with the reading withheld and nothing watched | preconditions 3 and 4 are reported unanswered and the run is reported **unread**: not green, not failed, and not something to wait for |
 | `log` | the text one run printed, for the reading a conclusion cannot carry — and **how much of it came back out of how much there was**, since a log returned in part and reported as a log reads as the whole of what the run printed | the role has no log, so a failure stays undivided between an environment failure and a finding, and anything a log would have verified is reported **unverified** rather than taken off a conclusion |
 | `dispatch` | one run started by hand: the workflow, the ref it is against, and the typed inputs it takes. ⚠️ A dispatch's ref is the named kind — a branch or a tag — the opposite form from the listing's, and a host kind's shape rather than this port's choice | nothing is started, and the role **names what the operator must run by hand** — the workflow, the ref and every input — and reports no run made. ⛔ A deploy is never reported as performed |
 
@@ -7971,9 +7991,9 @@ run* about a run that may have executed everything. A run the host has not concl
 wait was not asked for, is precondition 4. ⛔ Neither is a verdict and neither is a red
 ([§ 11](#a-report-names-what-it-could-not-establish)).
 
-⛔ Every operation but `dispatch` writes nothing on the host. An implementation whose listing,
-conclusion or log makes a call that writes is a defect in that implementation, and is held there,
-where the calls are.
+⛔ Every operation but `dispatch` writes nothing on the host. An implementation whose merge state,
+listing, conclusion or log makes a call that writes is a defect in that implementation, and is held
+there, where the calls are.
 
 ⚠️ `runs_for_ref` is keyed on a commit, and a branch is not one. A branch names whatever is newest
 at the moment it is read, and precondition 2 asks about *this* commit, so an operation answering for

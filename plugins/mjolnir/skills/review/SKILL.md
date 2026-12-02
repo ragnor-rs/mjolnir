@@ -408,14 +408,33 @@ The runs are listed, waited for and read through
 [`§ 29`](../../config/schema.md#29-the-hosts-run-operations)'s operations, never through a host
 client invoked here — the same calls the finishing role makes. Where § 1's collection carries
 several code roots, every call below names the one step 2 resolved — `--root <that root's name>` —
-this port's kind sitting in a block a root may narrow:
+this port's kind sitting in a block a root may narrow.
+
+⛔ **The change's merge state is read first, before any run is listed or waited on**, by
+[`§ 2 → A change's merge state is read before its runs`](../../config/schema.md#a-changes-merge-state-is-read-before-its-runs).
+Main moving under the change while a fix is pushed is exactly when it turns conflicting, and the
+host then makes no run for the fix:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
-  --invoke runs_for_ref --argument <the commit the fix is at>
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
-  --invoke conclusion --argument <the run> --argument wait
+  --invoke merge_state --argument <the change's number>
 ```
+
+A conflicting change is reported as conflicting, its conflicts resolved on the change's branch and
+pushed under step 5, and the merge state read again; no wait begins on it, and the resolution
+consumes no fix cycle, its remedy being the base rather than a finding. An uncomputed one is read
+again. The listing and the wait are handed the change too, so the same reading is made inside each:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
+  --invoke runs_for_ref --argument <the commit the fix is at> --argument <the change's number>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
+  --invoke conclusion --argument <the run> --argument wait --argument <the change's number>
+```
+
+An answer carrying a merge state of `conflicting`, `uncomputed` or `not_open` made no listing and
+watched nothing, and is reported as that reading — never as precondition 2 unanswered, and never as
+nothing to wait for.
 
 ⛔ **Which of the two a red is, is the log's to say and never the conclusion's**, and the log comes
 back through the port with both counts beside it — then through the ingestion step, a check log
@@ -828,6 +847,8 @@ role writes to: the change's body, a review comment, and this reply.
 - every thread answered, and any answered by disagreement rather than by a change;
 - every plan item and **what was observed for it** — not *the plan passed*: the observations are the
   substance of this report, as the acceptance checks are for an item that carried no code;
+- the merge state step 8 read before any run, and where it was conflicting, that the conflicts were
+  resolved and pushed before any run was waited on;
 - which checks ran, by name, with the tree and commit each verdict came from; **every check that
   did not run, said as not run**, with what it was waiting on, and every skip named apart from the
   count;
