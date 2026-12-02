@@ -1441,10 +1441,9 @@ always the conflicted case, and reads as *nothing to wait for* to anyone who has
 
 ⛔ **Before any role lists or waits on a change's runs, it reads whether the change conflicts with
 its base** — [§ 29](#the-run-operations-and-what-each-absence-does)'s `merge_state`, and the same
-reading made first inside `runs_for_ref` and `conclusion` wherever they are handed the change. A
-conflicting change gets no run of its own event for its head, so the precondition that fails is
-none of the four: it
-is the one before them, and it is reported as itself.
+reading made first inside `runs_for_ref`, `conclusion` and `settle` wherever they are handed the
+change. A conflicting change gets no run of its own event for its head, so the precondition that
+fails is none of the four: it is the one before them, and it is reported as itself.
 
 | Merge reading | What the role does | What it is never |
 |---|---|---|
@@ -1499,7 +1498,14 @@ consumes no cycle, because its remedy is not in the diff.
 
 **Never sleep, and watch rather than poll.** The host's own client blocks until the runs settle,
 which costs nothing and cannot miss a transition between two polls. A sleep long enough to be worth
-writing is refused at the start of a command anyway, so a role that polls is a role that spins.
+writing is refused at the start of a command anyway, so a role that polls is a role that spins. ⚠️
+**One window has no client to block in**: between a push and the host creating a run, there is no
+run to watch. Measured on this repository, it lasted up to sixteen minutes. So [§
+29](#the-run-operations-and-what-each-absence-does)'s `settle` re-lists the commit's runs at its
+implementation's stated interval while a run that reaches the change does not exist yet, and watches
+once it does. ⛔ That pacing is the operation's, bounded and stated where its calls are. A role's own
+re-listing loop is the poll this rule refuses, and its failures are silent: a watcher that cannot
+reach the host reads as *no runs yet*.
 
 **An up-to-date verdict is not a run.** A job reporting nothing to do and a cached pass have both
 answered about an earlier state; by the rule above that is *no answer* for this commit, and the
@@ -7976,6 +7982,7 @@ the reader's refusal naming this key, which is one line to answer.
 | `merge_state` | whether **one change** conflicts with its base, as one of [§ 2](#a-changes-merge-state-is-read-before-its-runs)'s merge readings and never as the host's own words, a state the host has not computed yet being read again inside the operation before it is handed back as such | the merge state is reported **unread**, which is not *clean*: the role says so, and an empty listing that follows is reported as possibly the conflict rather than as precondition 2 unmet |
 | `runs_for_ref` | every run the host made **for one commit**, each named by the workflow [§ 2](#2-code-host)'s `checks` is keyed on — and, given the change, its merge state at that commit read first and carried beside the listing, a view of another head read again and then answered as uncomputed | the role has **no answer** about which runs exist, so [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s precondition 2 is reported unanswered — never as *no run exists*, which is the same absence rule one key over |
 | `conclusion` | one run's own answer, as one of [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s four readings and never as the host's conclusion word — and the wait is asked for here, a run the host has not concluded being answered by the host's own blocking client rather than by a poll. Given the change and asked to wait, its merge state is read before the wait, and anything but *not conflicting* is handed back with the reading withheld and nothing watched | preconditions 3 and 4 are reported unanswered and the run is reported **unread**: not green, not failed, and not something to wait for |
+| `settle` | for one change's head, whether **every run [§ 2](#2-code-host)'s `checks` says reaches the change** exists and has concluded, and each run's reading — the change's merge state read first, which workflows reach it read off the facet against the change's own base and paths, and every run's conclusion and step count read from one listing of the commit's runs rather than a request per run. Asked to wait, it holds until every reached workflow has a run and every run has concluded, or its bound passes: a run that exists is watched by the host's own blocking client, and only the window before the host has created a reached run is re-listed at the implementation's stated interval, the host offering no client that blocks on a run not yet made. A conflicting or closed change is handed back at once, an uncomputed one is read again, and a head the host reports ahead of the commit asked about is said at once rather than waited out. Only a run of the change's own event answers for a reached workflow, and a reached workflow with no such run is named, and a wait that ran out says so — never a listing reported whole | the role lists with `runs_for_ref`, compares the listing against what [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s `covers` reports reached, and reads each run with `conclusion` — and reports any reached workflow with no run as precondition 2 **unanswered**, never as green over the runs that were listed |
 | `log` | the text one run printed, for the reading a conclusion cannot carry — and **how much of it came back out of how much there was**, since a log returned in part and reported as a log reads as the whole of what the run printed | the role has no log, so a failure stays undivided between an environment failure and a finding, and anything a log would have verified is reported **unverified** rather than taken off a conclusion |
 | `dispatch` | one run started by hand: the workflow, the ref it is against, and the typed inputs it takes. ⚠️ A dispatch's ref is the named kind — a branch or a tag — the opposite form from the listing's, and a host kind's shape rather than this port's choice | nothing is started, and the role **names what the operator must run by hand** — the workflow, the ref and every input — and reports no run made. ⛔ A deploy is never reported as performed |
 
