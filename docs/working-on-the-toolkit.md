@@ -2,8 +2,9 @@
 
 The commands that register this tree as its own marketplace are on the front page, under
 [*Working on the toolkit itself*](../README.md#working-on-the-toolkit-itself): two for the core
-plugin, and a third for the optional `mjolnir-orchestration` plugin, which only a project stating
-`orchestration.item: workflow` needs. This document covers what they write and which copy of the
+plugin, and a third for the optional `mjolnir-orchestration` plugin, which only a project whose
+orchestration setting starts one of its workflows needs
+([§ 50](../plugins/mjolnir/config/schema.md#where-the-workflow-ships-and-what-runs-it)). This document covers what they write and which copy of the
 plugin a session resolves. What the toolkit installs into an
 adopting repository is
 [`schema.md`'s own section](../plugins/mjolnir/config/schema.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out)

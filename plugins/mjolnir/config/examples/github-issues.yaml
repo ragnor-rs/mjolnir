@@ -581,6 +581,7 @@ orchestration:
   research: none
   item: none
   milestone: none
+  width: 1
 merge:
   mode: auto_when_proven
   tiers:

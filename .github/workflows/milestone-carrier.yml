@@ -1,0 +1,53 @@
+name: Milestone carrier
+
+# The carrier that runs a grouping's items as a set, held to the contract the person agreed for the
+# grouping. What a gate can hold about it is every arm that needs no live session: a project stating
+# nothing runs no grouping as a set, a contract stands agreed only as the person answered it and
+# drops the answer when rewritten, an item names agreed criteria or is refused, a link starts at
+# most its width of items in the ordering's order, the link's workflow script run under the
+# runner's own node starts none where it is handed more, the grouping's QA reports every criterion
+# with its evidence or its reason, and deploy, release and acceptance are laid out as the person's.
+#
+# ⚠️ The repository and the tracker's answers are ones the suite builds. What stays unheld is stated
+# rather than assumed away: no grouping has been run as a set against a real tracker, and no
+# workflow of this name has been started by the harness.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the suite builds its own repository and hands the carrier a tracker
+# that answers from the suite.
+permissions: {}
+
+jobs:
+  milestone-carrier:
+    name: Milestone carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader this check runs on needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each contract, batch, link, QA reading and plan, and assert the reading
+        run: python3 plugins/mjolnir/scripts/milestone.py --self-test
