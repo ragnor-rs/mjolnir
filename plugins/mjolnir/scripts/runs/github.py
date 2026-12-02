@@ -212,11 +212,15 @@ LIST_SECONDS = 30
 # it reads. ⚠️ The jobs and steps are paged at a size a single workflow rarely
 # exceeds, and a suite whose jobs or steps run past it is counted through the
 # run's own job listing instead -- one request for that run, never a count of
-# the part that came back.
+# the part that came back. ⛔ **Fifteen suites a page, because the host's time
+# grows with the steps on a page and it answers HTTP 502 past its limit**:
+# measured on this repository against a 59-run commit, a page of fifty took 5 to
+# 7 seconds and two waits each ended on a 502 under load, while a page of fifteen
+# took 1.4 to 2.6.
 SUITES_QUERY = (
     "query($owner: String!, $name: String!, $oid: GitObjectID!, $after: String) {"
     " repository(owner: $owner, name: $name) { object(oid: $oid) { ... on Commit {"
-    " checkSuites(first: 50, after: $after) {"
+    " checkSuites(first: 15, after: $after) {"
     " pageInfo { hasNextPage endCursor }"
     " nodes { status conclusion"
     " workflowRun { databaseId createdAt event workflow { databaseId name } }"
@@ -1015,7 +1019,7 @@ def _suites(repo: str, commit: str) -> list[config.Block]:
 
     ⛔ **One query per page of suites, never one request per run**: the run
     listing, every run's conclusion and every job's steps come back together, so
-    a commit with sixty runs is read in two requests where a read per run made
+    a commit with sixty runs is read in four requests where a read per run made
     about two hundred and forty. ⚠️ A suite no workflow run made is another
     application's and is not a run of this port's.
     """
