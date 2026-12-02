@@ -523,7 +523,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" decide
    exits zero, or the pass stops and names the filing role, whose § 0b agrees it with the person.
    ⛔ This role writes no criterion and records no agreement.
 2. **The batch**: `milestone.py batch --value <the value> --root <the code root>`, with `--held
-   <N>` once for each item this run claimed in an earlier link and that is still open. Exit 3 with
+   <N>` once for each item this run claimed in an earlier link and that is still open, and
+   `--landed <N>` once for each item whose merge the finishing role read back in an earlier link
+   of this run. Exit 3 with
    `done` false means nothing may start now: the reply names every skipped item with its reason.
    Exit 3 with `done` true goes to the QA below.
 3. **The claims**: steps 2 to 4 of this file for each new item the batch named — the ingestion
