@@ -9622,6 +9622,7 @@ def _validate_built_check(data: Block, facts: Facts) -> None:
 CRITICS_KEY = "critics"
 GOAL_BUDGET_PATH = "goal.budget"
 ATTEMPTS_PATH = "orchestration.attempts"
+WIDTH_PATH = "orchestration.width"
 
 
 MERGE_TIERS_KEY = "merge.tiers"
@@ -9716,6 +9717,29 @@ def _validate_loop_settings(data: Block, facts: Facts) -> None:
             f"is {attempts!r}; it is how many implementations of an item a pipeline runs side "
             "by side, a whole number of one or more (§ 46, § 50). Zero would run none.",
         )
+    width = _get(data, WIDTH_PATH)
+    if _has(data, WIDTH_PATH) and (
+        isinstance(width, bool) or not isinstance(width, int) or width < 1
+    ):
+        raise ConfigError(
+            WIDTH_PATH,
+            f"is {width!r}; it is how many item pipelines one link of a grouping's run runs "
+            "side by side, a whole number of one or more (§ 46, § 51). Zero would run none.",
+        )
+    if _get(data, "contract.scope") == "grouping":
+        named = _get(data, "contract.grouping")
+        groupings, _ = _groupings(data, facts)
+        # ⛔ The single form stating `carrier: none` is the project planning into no grouping,
+        # so it carries none for a contract to name, whatever key it is read under.
+        carried = {name: entry for name, entry in groupings.items()
+                   if entry.get("carrier") != "none"}
+        if isinstance(named, str) and named and named not in carried:
+            raise ConfigError(
+                "contract.grouping",
+                f"names {named!r}, which is no grouping this project carries. It carries "
+                + (", ".join(repr(k) for k in sorted(carried)) if carried else "none")
+                + "; the single form is named `grouping` (§ 46, § 4.8).",
+            )
 
 
 def _validate_open_questions(data: Block) -> None:
@@ -16256,10 +16280,8 @@ MARKED_PRIVATE_BLOCKS = ["day_log", "carriers.day_log", "language.artifacts.day_
 # change to this list too -- and a mark dropped without a reader is one that
 # reddens here rather than leaving a stated value silently doing nothing.
 MARKED_UNREAD = [
-    "contract.scope",
     "critics",
     "goal.on_spent",
-    "orchestration.milestone",
 ]
 
 MARKED_PRIVATE = [
@@ -18503,6 +18525,9 @@ def self_test() -> int:
         for label, mutate, expected in grouping_plants:
             data = _must_block(_a_grouping_collection())
             mutate(data)
+            # ⛔ § 51's half, for `_unkeep_record`'s reason: a contract kept for a grouping the
+            # plant just made absent is refused by its own rule, which is not what these assert.
+            _unscope_contract(data)
             broken = _refused(data)
             check(
                 f"{label} is refused, with the key named",
@@ -18539,6 +18564,7 @@ def self_test() -> int:
                  # just went absent is refused by that section's own rule, which
                  # is correct and is not what this arm is asserting.
                  _unkeep_record(data, in_grouping=named[-1]),
+                 _unscope_contract(data),
              )),
         ]
         for label, mutate in loading_plants:
@@ -18824,6 +18850,7 @@ def self_test() -> int:
             "carrier": "none",
             "absent_reason": "the tracker has nowhere to put it",
         }
+        _unscope_contract(absent_grouping)
         stopped = None
         try:
             with open(SURFACE, encoding="utf-8") as handle:
@@ -18867,6 +18894,9 @@ def self_test() -> int:
         # ⛔ § 40's half of the same absence, for `_unscope_targets`' reason: an
         # order kept in a grouping the project no longer plans in is refused.
         _unkeep_record(stated_absent)
+        # ⛔ § 51's half, for `_unkeep_record`'s reason: a contract kept for a grouping the
+        # project no longer plans in is refused.
+        _unscope_contract(stated_absent)
         loaded_absent = _refused(stated_absent)
         check(
             "a project that plans in no grouping is a configuration, not a refusal",
@@ -18912,6 +18942,7 @@ def self_test() -> int:
         ]
         _unscope_targets(all_absent)
         _unkeep_record(all_absent)
+        _unscope_contract(all_absent)
         refused_all_absent = _refused(all_absent)
         check(
             "a collection whose every grouping is absent is a configuration, not a refusal",
@@ -27836,16 +27867,15 @@ def _unread_suite(check: _Check) -> None:
           bool(collection))
     if collection:
         several = copy.deepcopy(_must_block(collection))
-        several["contract"] = {"scope": "item"}
         several["goal"] = {**_must_block(several.get("goal") or {}), "on_spent": "ask"}
         several["critics"] = 2
-        wanted = {"critics": 2, "goal.on_spent": "ask", "contract.scope": "item"}
+        wanted = {"critics": 2, "goal.on_spent": "ask"}
         project = loaded(several)
         check("in the collection form the project's record holds every stated value",
               project.unread == wanted, f"kept {project.unread!r}")
         check("and so does every root's own view, each resolved to the default",
               len(project.views) > 1 and all(
-                  view.unread == wanted and view.get("contract.scope") == "none"
+                  view.unread == wanted and view.get("critics") == 1
                   and view.get("goal.on_spent") == "stop"
                   for view in project.views.values()),
               f"kept {[(k, v.unread) for k, v in project.views.items()]!r}")
@@ -27866,6 +27896,23 @@ def _unread_suite(check: _Check) -> None:
     check("a stated attempt count is read rather than resolved, the key carrying no mark",
           tried.get("orchestration.attempts") == 3 and tried.unread == {},
           f"read {tried.get('orchestration.attempts')!r}, unread {tried.unread!r}")
+    check("the width a project states nothing about is one",
+          unstated.get("orchestration.width") == 1,
+          f"read {unstated.get('orchestration.width')!r}")
+    widened = copy.deepcopy(stated)
+    widened["orchestration"] = {**_must_block(widened.get("orchestration") or {}),
+                                "milestone": "workflow", "width": 3}
+    wide = loaded(widened)
+    check("a stated width and a stated milestone mechanism are read rather than resolved (§ 51)",
+          wide.get("orchestration.width") == 3
+          and wide.get("orchestration.milestone") == "workflow" and wide.unread == {},
+          f"read {wide.get('orchestration.width')!r}, unread {wide.unread!r}")
+    scoped = copy.deepcopy(stated)
+    scoped["contract"] = {"scope": "item"}
+    item_scoped = loaded(scoped)
+    check("a stated item contract is read rather than resolved, the key carrying no mark",
+          item_scoped.get("contract.scope") == "item" and item_scoped.unread == {},
+          f"read {item_scoped.get('contract.scope')!r}, unread {item_scoped.unread!r}")
 
     refusals: tuple[tuple[str, Callable[[Block], None], str], ...] = (
         ("a value outside the key's alternation, which no mark resolves away",
@@ -27910,6 +27957,18 @@ def _unread_suite(check: _Check) -> None:
         ("a grouping contract naming no grouping",
          lambda d: _must_block(d["contract"]).__setitem__("scope", "grouping"),
          "contract.grouping"),
+        ("a grouping contract naming a grouping the project does not carry",
+         lambda d: d.__setitem__("contract", {"scope": "grouping", "grouping": "no_such"}),
+         "contract.grouping"),
+        ("a grouping contract on a project planning into no grouping, the single form named",
+         lambda d: d.__setitem__("contract", {"scope": "grouping", "grouping": "grouping"}),
+         "contract.grouping"),
+        ("a width of zero, which would run no item pipeline",
+         lambda d: d.__setitem__("orchestration", {"width": 0}), "orchestration.width"),
+        ("a width written as a boolean",
+         lambda d: d.__setitem__("orchestration", {"width": True}), "orchestration.width"),
+        ("a width written as text",
+         lambda d: d.__setitem__("orchestration", {"width": "2"}), "orchestration.width"),
     )
     for label, plant, key in refusals:
         document = copy.deepcopy(stated)
@@ -28769,6 +28828,29 @@ def _unkeep_record(data: Block, *, in_grouping: str | None = None) -> Block:
     record["absent_reason"] = (
         "the grouping the order was kept in is no longer planned in here."
     )
+    return data
+
+
+def _unscope_contract(data: Block) -> Block:
+    """§ 51's grouping contract moved off a grouping `data` no longer carries.
+
+    ⛔ The same shape as `_unkeep_record` and for the same reason: a contract kept for a grouping
+    the project has stopped planning in is refused (§ 46), which is the key working rather than
+    the fixture's problem. The contract falls back to the item's own, which needs no grouping.
+    """
+    contract = _get(data, "contract")
+    if not isinstance(contract, dict) or contract.get("scope") != "grouping":
+        return data
+    # ⚠️ Only where the grouping it names is no longer one the project plans in, so a plant that
+    # leaves that grouping standing still carries the contract it was written with.
+    stated = _get(data, GROUPING_KEY)
+    named = str(contract.get("grouping") or "")
+    entry = stated.get(named) if isinstance(stated, dict) and "carrier" not in stated else (
+        stated if named == ONE_GROUPING else None)
+    if isinstance(entry, dict) and entry.get("carrier") not in (None, "none"):
+        return data
+    contract.clear()
+    contract["scope"] = "item"
     return data
 
 

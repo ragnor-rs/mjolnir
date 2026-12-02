@@ -410,5 +410,6 @@ orchestration:
   research: none
   item: none
   milestone: none
+  width: 1
 merge:
   mode: ask

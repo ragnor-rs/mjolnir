@@ -11771,8 +11771,12 @@ critic names this section.
 
 The diff use is dispatched today, by the reviewing role's step 4b. The test use is dispatched by
 the implementing role wherever an item keeps a ledger, and the qa use by the reviewing role's step
-8b wherever an item keeps one; no role opens a ledger yet. The contract use is stated here so that
-a role dispatching one is held to the same rules.
+8b wherever an item keeps one. The contract use is dispatched by the implementing role before it
+opens an item's ledger, and by the filing role over a grouping's proposed criteria before they are
+put to the person, each where `contract.scope` reads other than `none`
+([§ 46](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps),
+[§ 51](#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set)); the implementing
+role's opening is what keeps a ledger for an item.
 
 ### Read-only by its tool list, never by an instruction
 
@@ -11862,7 +11866,7 @@ carrier holds neither.
 
 ```yaml
 contract:
-  scope: none | item | grouping           # default: none; unread
+  scope: none | item | grouping           # default: none
   grouping: <a grouping § 4.8 carries>    # required_when: contract.scope = grouping
 critics: 1                                # default; unread
 goal:
@@ -11874,7 +11878,8 @@ orchestration:
   research: none | auto | always          # default: none
   item: none | subagents | workflow       # default: none
   attempts: 1                             # default
-  milestone: none | workflow              # default: none; unread
+  milestone: none | workflow              # default: none
+  width: 1                                # default
 merge:
   mode: ask | auto_when_proven            # default: ask
   tiers:                                  # required_when: merge.mode = auto_when_proven
@@ -11902,7 +11907,7 @@ project stating a marked value is not configured for anything by stating it.
 
 | key | what its default does, which is what every value does while the key is marked | what the other values name |
 |---|---|---|
-| `contract.scope` | `none`: the item's own acceptance condition ([§ 4.4](#44-template)) is the only statement of what done means, and no criteria are written before the work for anything wider | `item` writes the item's criteria before the work begins; `grouping` writes them for a set of items, the one `contract.grouping` names, out of the groupings [§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into) carries |
+| `contract.scope` | **read**: `none`, the item's own acceptance condition ([§ 4.4](#44-template)) is the only statement of what done means, and no criteria are written before the work for anything wider | `item`: the implementing leg opens the item's criteria ledger from its acceptance condition before its first edit, after the contract critic's pass over them ([§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from), [§ 45](#45-the-critic-and-the-reader-that-judges-work-it-did-not-write)). `grouping` does the same for every item, and the grouping `contract.grouping` names keeps a contract of its own per value: criteria agreed by the person before any item is filed into it, every item filed naming the criteria it covers, and a QA over the whole grouping, by [§ 51](#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set) |
 | `critics` | `1`: one critic runs at each point a role dispatches one, which for the diff use is the reviewing role's one delegated read, by [§ 45](#how-many-critics-run) | a larger whole number, the critics run at each such point |
 | `goal.source` | **read**: `condition`, the goal a return is counted against is the item's stated acceptance condition, as [§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) states | `metric` adds a figure to it: the command in `goal.metric`, run at the tree's top, prints the figure and exits zero once it meets its target and non-zero while it is short of it. The target is the command's own, and no key states it |
 | `goal.budget` | **read**: the returns a goal may spend, the bound [§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask) counts in [§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s iteration count, the fence's default where the project states none | a whole number of one or more |
@@ -11910,11 +11915,13 @@ project stating a marked value is not configured for anything by stating it.
 | `orchestration.research` | `none`: an item's research — the duplicate search, the specification, the built check and the code reading — runs in the window of the role that needs it. **Read, and unmarked**: the implementing role acts on every value, by [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) | `auto` hands it to read-only workers where the item is large enough to repay their cost; `always` does so for every item |
 | `orchestration.item` | `none`: each leg of [§ The loop](#the-loop) enters the next as that section states, in the session holding the item. **Read, and unmarked**: the session holding the claim acts on every value, by [§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) | `subagents` runs the legs through subagents the session dispatches; `workflow` runs them through one workflow the session starts, which ships in the optional second plugin `mjolnir-orchestration` |
 | `orchestration.attempts` | **read**: `1`, the implementing leg runs once, in the claim tree, exactly as [§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) states without it | a whole number of two or more: a pipeline runs that many implementations of the item side by side, each in a tree cut from the same base, graded by the criteria ledger's checks, by [§ 50 → Several attempts](#several-attempts-and-what-grades-them) |
-| `orchestration.milestone` | `none`: items are started one at a time, from the ordering ([§ 12](#12-ordering)) | `workflow` names the mechanism a carrier would run a set of items through |
+| `orchestration.milestone` | **read**: `none`, items are started one at a time, from the ordering ([§ 12](#12-ordering)) | `workflow`: a grouping's items are run as a set, as a chain of workflows from the optional second plugin, split at every ask, by [§ 51](#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set) |
+| `orchestration.width` | **read**: `1`, a run over a grouping runs one item pipeline at a time | a whole number of two or more: the item pipelines one link of [§ 51](#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set)'s chain runs side by side, and never more |
 | `merge.mode` | **read**: `ask`, every merge is put to the person, by [§ The loop → The merge ask is the default](#the-merge-ask-is-the-default) | `auto_when_proven` admits a change inside one of `merge.tiers` without the ask, where everything [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads admits it, under the record that section writes |
 
-**The keys here a role reads carry no mark: `goal.source`, `goal.metric`, `goal.budget`,
-`orchestration.research`, `orchestration.item`, `orchestration.attempts`, `merge.mode` and
+**The keys here a role reads carry no mark: `contract.scope`, `contract.grouping`,
+`goal.source`, `goal.metric`, `goal.budget`, `orchestration.research`, `orchestration.item`,
+`orchestration.attempts`, `orchestration.milestone`, `orchestration.width`, `merge.mode` and
 `merge.tiers`.** What reads
 the two `merge` keys is the finishing role, through
 [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)'s carrier, and the guard on
@@ -11925,8 +11932,11 @@ return), and § The loop's returns are counted against the budget wherever they 
 [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) states what the
 implementing role does at each value of `orchestration.research`, and
 [§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) what the session
-holding a claim does at each value of `orchestration.item` and `orchestration.attempts`. An
-attempt count is a whole number of one or more, and zero is refused as it is for the budget. A
+holding a claim does at each value of `orchestration.item` and `orchestration.attempts`, and
+[§ 51](#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set) what a run over a
+grouping does at each value of `contract.scope`, `orchestration.milestone` and
+`orchestration.width`. An attempt count and a width are each a whole number of one or more, and zero
+is refused as it is for the budget. A
 stated budget is the bound, and the count it is held to is the ledger's, so a new window does not
 reset it. A budget of zero is refused, since it would not bound the returns but forbid them, and so
 is one written blank. A metric that is a figure with no target is not a goal, so the command
@@ -11935,11 +11945,10 @@ it prints.
 
 `goal.metric`, `contract.grouping` and `merge.tiers` carry no mark because they have no default to
 resolve to. Each is read only under its arm — `goal.source: metric`, `contract.scope: grouping`,
-`merge.mode: auto_when_proven` — and `contract.scope` is still marked, so `contract.grouping` is not
-read and a value stated for it does nothing. The reader holds each to being written where its arm is
-stated, holds `merge.tiers` to the shape § 49 states, and holds `contract.grouping` to nothing more:
-whether it names a grouping
-[§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into) carries is unchecked.
+`merge.mode: auto_when_proven`. The reader holds each to being written where its arm is stated,
+holds `merge.tiers` to the shape § 49 states, and holds `contract.grouping` to naming a grouping
+[§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into) carries: one of the collection's names,
+or `grouping` for the single form, which is the name the reader gives it.
 
 These keys belong to no facet of [§ 4](#4-work-item-facets) and to no leg of [§ The loop](#the-loop):
 no `carriers` entry answers for them. Which role reads each one is that role's own file, and while a
@@ -12387,7 +12396,7 @@ directory, a `workflows` field or a `.js` file anywhere in the core plugin.
 | the name | `mjolnir-orchestration:item`: the plugin's name, then the script's `meta.name`, the namespace the harness gives a plugin workflow |
 | what starts it | the Workflow tool, given that name and the `args` `orchestrate.py script` prints, which the script reads as its `args` global. ⛔ Never a path into the plugin: an installed copy sits in the harness's plugin cache under a version the core cannot know, and a session may start a workflow from a path only where it may already read |
 | what approves it | the harness's own prompt, which offers *don't ask again* for a plugin workflow run by name. Under `claude -p`, an allow rule `Workflow(mjolnir-orchestration:item)` |
-| who installs it | a project stating `orchestration.item: workflow`, and nobody else: `/plugin install mjolnir-orchestration@mjolnir`, at user scope or for that project. The adoption check reads it at both, the most local settings file answering first, names it as optional, and counts it against a project only where that project states this value |
+| who installs it | a project stating `orchestration.item: workflow` or `orchestration.milestone: workflow`, and nobody else: `/plugin install mjolnir-orchestration@mjolnir`, at user scope or for that project. The adoption check reads it at both, the most local settings file answering first, names it as optional, and counts it against a project only where that project states one of these values. It carries `milestone.js` beside `item.js`, the link of [§ 51](#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set)'s chain |
 
 Measured on 2026-12-02 under `claude -p` with Claude Code 2.1.326, the plugin loaded by
 `--plugin-dir`: the session listed `mjolnir-orchestration:item` among its commands, the allow rule
@@ -12406,7 +12415,7 @@ key, not a value the starting role chooses for one run.
 | stage | carried by | runs where |
 |---|---|---|
 | research | the implementing leg | [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to)'s setting runs workers, which are dispatched for the leg |
-| contract | the implementing leg | `contract.scope` reads other than `none`, which no project can state while § 46 marks it |
+| contract | the implementing leg | `contract.scope` reads other than `none`, and the item keeps no ledger yet: the leg opens it from the item's acceptance condition, the contract critic dispatched for it first |
 | tests | the implementing leg | the item keeps a criteria ledger, so the test writer and the test critic are dispatched for the leg ([§ 44](#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)) |
 | attempts | the session holding the claim, with one implementing leg per attempt | `orchestration.attempts` is two or more and the item keeps a criteria ledger, by [Several attempts](#several-attempts-and-what-grades-them) below |
 | implementation | the implementing leg | always: an absent implementing role does not skip its leg. Where attempts run, the first pass's implementation is theirs |
@@ -12563,6 +12572,145 @@ several attempts, and `discard` clears what a refused settling kept. None judges
 grade is the ledger's, and the winner is a count.
 Whether a leg did its work is that leg's own record, judged where it is judged today. The carrier
 holds neither the work nor the judgement.
+
+## 51. A grouping's contract, and the run that takes its items as a set
+
+[§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into) states what a set of items is planned
+into, and [§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) how one item's
+legs run as a pipeline. This section states the two things a grouping adds. The first is a
+statement of what done means for the whole grouping, agreed before its items exist. The second is a
+run that starts the grouping's items as a set rather than one at a time. Agreeing what done means
+before any code is written prevents under-scoping, and a planner that expands a request into a full
+specification before the work is filed is what does it
+([*Harness design for long-running apps*](https://www.anthropic.com/engineering/harness-design-long-running-apps)).
+
+This is no facet and no further leg of [§ The loop](#the-loop): no `carriers` entry answers for it.
+The toolkit ships one carrier, `plugins/mjolnir/scripts/milestone.py`, and one workflow script,
+`plugins/mjolnir-orchestration/workflows/milestone.js`, in the plugin § 50 ships its own in.
+
+### The settings, and a project stating none
+
+| key | read here as |
+|---|---|
+| `contract.scope` | `grouping` keeps a contract for the grouping `contract.grouping` names, one per value of it: a sprint, a milestone or a version each has its own. `item` and `grouping` both have the implementing leg open each item's ledger before its first edit, by [§ 50](#the-stages-and-the-leg-that-carries-each)'s contract stage |
+| `orchestration.milestone` | `workflow` runs a grouping's items as a set, through the chain below |
+| `orchestration.width` | how many item pipelines one link of that chain runs side by side. One where the project states nothing |
+
+⛔ **A project stating none of these keys plans exactly as it did before them.** `milestone.py
+decide` exits 3 for it, the starting role takes items one at a time from the ordering
+([§ 12](#12-ordering)), and no contract is written or read: every contract and QA subcommand of the
+carrier is refused for a grouping `contract.scope: grouping` does not name. ⛔ **A run over a grouping needs a grouping to run
+over.** A project stating `workflow` while it carries none is refused, and so is one carrying the
+implementing, finishing or reviewing role as anything but a skill, by
+[§ 50](#when-it-runs-and-through-what)'s own rule.
+
+### The grouping's contract, agreed before its items are filed
+
+A grouping's contract is a list of criteria, each one statement, numbered `G1`, `G2` and so on in
+their order. It is kept per grouping value in the store
+[§ 11](#11-session-context) resolves for a run's own records,
+keyed by repository, outside every tree.
+
+1. **Written**, by the filing role, from what the person asked the grouping to deliver:
+   `milestone.py contract-write`.
+2. **Read by the contract critic**
+   ([§ 45](#the-four-uses)), which judges whether each criterion can be read passing or failing
+   and whether together they answer what was asked. A finding it reproduces is fixed in the
+   criteria before they go any further.
+3. **Agreed by the person**, put to them as one question, approve or decline, and recorded as they
+   answered: `milestone.py contract-agree`. ⛔ An answer whose giver names the route rather than a
+   person is refused, and no run records one for itself.
+4. **Only then are items filed into the grouping, each derived from the agreed criteria.** An item's
+   body carries a line `Covers: G1, G3` naming the criteria it is filed to answer, and
+   `milestone.py covers` refuses a body naming none, one naming a criterion the contract does not
+   hold, and any body at all while the contract does not stand agreed.
+
+⛔ **An agreement is bound to the criteria as they stood when the person answered.** Rewriting them
+drops the agreement and every QA reading taken against them, and `contract-read` reports the
+contract unagreed until the person answers again. So a criterion cannot be loosened after the
+answer and still read as agreed.
+
+### The run, a chain of workflows split at every ask
+
+A workflow takes no input once it runs, so a run that put an ask mid-workflow would have nobody to
+answer it ([the workflows documentation](https://code.claude.com/docs/en/workflows)). The run is
+therefore a chain. Each link is one workflow, and each link ends at the first ask of every item it
+carries. The session running the grouping owns the chain:
+
+| step | carried by | what it does |
+|---|---|---|
+| the contract | the filing role | where one is kept, it stands agreed before the first link: `milestone.py contract-read` exits zero |
+| the batch | the session | `milestone.py batch` names the items this link may start: open in the grouping, offered by the ordering, unblocked and unclaimed, at most `orchestration.width` of them. The items this run already holds — an item whose link returned a question, a stop, or a merge ask answered *later* — are named with `--held` and resumed first, inside the same width. It is read again for every link |
+| the claims | the starting role | each item of the batch gated and claimed in turn, its tree cut and **not entered**: the work is the link's, and a session stands in one tree at a time |
+| the link | the session | one workflow, `mjolnir-orchestration:milestone`, started with what `milestone.py script` prints. It runs each item's pipeline side by side, each exactly as `orchestrate.py script` would run it alone. A resumed item's open change is named with `--change`, so its pipeline picks the change up as § 50's own `change` and runs no attempts over it |
+| the asks | the session | every merge ask a link returned, put through the finishing role's second pass for that item; every question, put through the harness's question tool; every stop, reported. Then the next link |
+| the QA | the session | once `batch` reads `done`, with no item of the grouping open: every grouping criterion read, below |
+| deploy, release, acceptance | the person | never entered by the run |
+
+⛔ **A link never runs more item pipelines than its width.** The width is held three times, so no
+one copy is the only thing standing between a misread setting and a burst of sessions. `batch`
+names at most that many. `script` refuses more items than the width and hands none. The workflow
+starts none of them where it is handed more. Several sessions running at once have drained the code
+host's hourly request limit in this repository, which is what the width bounds.
+
+⛔ **The ordering is read, never re-derived.** An open item of the grouping that the ordering does
+not offer is not started and is named. A project keeping no ordering has the link refused rather
+than filled by position, by § 12's own rule, and the session names the items instead.
+
+⛔ **An item whose blockers or claim could not be read is not started**, and is named unread rather
+than free. A grouping the tracker could not list is unread, never an empty set, and a listing cut
+at the tracker's bound never reads `done`, however empty the part that was read.
+
+⛔ **An item whose claim has landed is not open work**, whatever status the tracker still shows. A
+ladder may put a status between the merge and the terminal one whose writer is a person, and an
+item resting there waits on that writer. It is never started again, and it does not hold the
+grouping's QA back, which is read before the person's own acts.
+
+`script` refuses a tree that is not on the item's claim. A link's pipelines run in trees the
+starting role cut, so every tree a link touches is one the claim knows. And it starts no agent under
+the runtime's isolation, for [§ 50](#several-attempts-and-what-grades-them)'s reason.
+
+### The grouping's QA
+
+Where the grouping keeps a contract, the session reads it once no item of the grouping is open, at a
+tree standing where the grouping's items landed. For each criterion it does one of two things:
+
+- **It takes a reading**: `milestone.py qa-take`, one command run at that tree, kept with the
+  binding [§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from) states, its
+  exit status and what it executed by [§ 16](#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran).
+  A command that would drive a live environment is refused, for
+  [§ 48](#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)'s reason.
+- **It stands the criterion uncovered** with a written reason: `milestone.py qa-uncover`.
+
+⛔ **`milestone.py qa-read` reports every grouping criterion**, each with its evidence, uncovered
+with its reason, or open. It exits zero only where every criterion is passing on fresh evidence or
+uncovered with a reason. A criterion with neither is open, and so is one whose evidence was taken at
+another state of the tree or before the criterion was reworded.
+
+### What stays the person's
+
+⛔ **No deploy, no release and no acceptance is entered by the run.** Each is a role of its own that
+asks its own go: [§ 33](#33-the-deploy-targets-and-what-reaching-one-invokes)'s deploy,
+[§ 34](#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes)'s release, and
+[§ 41](#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)'s
+acceptance. The run ends with the grouping's QA reported and those acts named as the person's.
+Every merge ask stays the person's too, or the policy's, where
+[§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) admits a merge without one.
+`milestone.py plan` lays the three acts out as the person's, carried by nobody in the run, and the
+suite fails on a workflow script that names any of their skills.
+
+### What the milestone carrier holds, and what it never decides
+
+`milestone.py` holds the setting's reading and the width's, the contract's record and whether it
+stands agreed, whether a body names agreed criteria, which items a link may start, the link's
+arguments, and the grouping's QA readings. `decide` says whether a grouping runs as a set and how
+wide, and exits 3 where none does. `plan` lists the stages. None of its subcommands judges an item's
+work, writes a criterion's wording, or answers for the person: whether criteria are right is the
+contract critic's and the person's, and whether an item is done is its own pipeline's.
+
+What was measured: nothing live. The carrier and the link's script are held by their own suite, the
+script run under node with a planted agent. No grouping has been run as a set against a real
+tracker, and no workflow of this name has been started by the harness.
 
 ## What the toolkit installs into a project, and what takes it out
 
@@ -12825,8 +12973,9 @@ imported rather than reimplemented.
 
 The first fact is read for both plugins of the marketplace. The core's is required. The second's,
 [§ 50](#where-the-workflow-ships-and-what-runs-it)'s `mjolnir-orchestration`, is reported on every
-target as optional. It counts against a project only where that project's own file states
-`orchestration.item: workflow` and the plugin does not resolve. Where the project's file is refused,
+target as optional. It counts against a project only where that project's own file states a
+value [§ 50](#where-the-workflow-ships-and-what-runs-it)'s *who installs it* names and the plugin
+does not resolve. Where the project's file is refused,
 whether it needs the plugin is reported unestablished, never as a file that states nothing.
 
 A project's own facts and a probe of the port are kept apart. A target that has written
