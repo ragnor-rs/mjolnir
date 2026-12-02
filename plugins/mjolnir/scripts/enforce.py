@@ -2087,11 +2087,18 @@ def change_is_conflicted(slug: str, root: str,
     ⚠️ Asked only where no run was found, which is the one state the two answers
     share a shape in: § 2 records that *no checks reported* is almost always the
     conflicted case and reads as *nothing to wait for* to anyone not told.
+
+    ⛔ Read on both of the host's words, as the run port reads them (§ 2 → A
+    change's merge state is read before its runs): either one naming the
+    conflict is the conflict, and a state the host has not computed yet is
+    *unestablished* -- never read as *not conflicted*, which would tell the
+    reader that nothing has run when the reason is not yet known.
     """
     runner = run if run is not None else _run_host_in
     try:
         code, out = runner(
-            ["pr", "view", "--repo", slug, "--json", "mergeable"], root, ALREADY_RUN_TIMEOUT,
+            ["pr", "view", "--repo", slug, "--json", "mergeable,mergeStateStatus"], root,
+            ALREADY_RUN_TIMEOUT,
         )
     except Exception as error:  # noqa: BLE001 -- any failure is a named absence
         return False, f"{type(error).__name__} while asking whether this change is conflicted"
@@ -2104,7 +2111,14 @@ def change_is_conflicted(slug: str, root: str,
         parsed: object = json.loads(out or "{}")
     except json.JSONDecodeError:
         return False, "the host's answer about this change did not parse"
-    return str(as_block(as_value(parsed)).get("mergeable") or "").upper() == "CONFLICTING", None
+    view = as_block(as_value(parsed))
+    mergeable = str(view.get("mergeable") or "").upper()
+    state = str(view.get("mergeStateStatus") or "").upper()
+    if mergeable == "CONFLICTING" or state == "DIRTY":
+        return True, None
+    if "UNKNOWN" in (mergeable, state):
+        return False, "the host has not computed yet whether this change conflicts with its base"
+    return False, None
 
 
 def _in_flight(entity: Block) -> bool:
@@ -3929,7 +3943,8 @@ A_JOB_THAT_RAN: list[Value] = [
 
 
 def _a_host_making(runs: list[Value] | None = None, jobs: list[Value] | None = None,
-                   mergeable: str | None = None, code: int = 0) -> HostRunIn:
+                   mergeable: str | None = None, code: int = 0,
+                   merge_status: str | None = None) -> HostRunIn:
     """A stand-in for the host, answering the three reads this guard makes."""
 
     def run(args: list[str], _root: str, _timeout: int) -> tuple[int, str]:
@@ -3944,7 +3959,10 @@ def _a_host_making(runs: list[Value] | None = None, jobs: list[Value] | None = N
             # ordinary state and not a failure to establish anything.
             if mergeable is None:
                 return 1, ""
-            return 0, _dumps({"mergeable": mergeable})
+            view: Block = {"mergeable": mergeable}
+            if merge_status is not None:
+                view["mergeStateStatus"] = merge_status
+            return 0, _dumps(view)
         return 1, ""
 
     return run
@@ -5716,13 +5734,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         def already(command: str, project: Config | None = None, runs: list[Value] | None = None,
                     jobs: list[Value] | None = None, mergeable: str | None = None,
                     host_code: int = 0, tree: TreeRead | None = None,
+                    merge_status: str | None = None,
                     environment: Mapping[str, str] | None = None, probe: ShellRun | None = None,
                     cwd: str | None = None) -> Block:
             return already_run_guard(
                 project if project is not None else _a_project(A_MIRRORED_RUN),
                 command,
                 host=_a_host_making(runs=runs if runs is not None else [_a_run()],
-                                    jobs=jobs, mergeable=mergeable, code=host_code),
+                                    jobs=jobs, mergeable=mergeable, code=host_code,
+                                    merge_status=merge_status),
                 code=tree if tree is not None else _a_tree(),
                 environment=environment if environment is not None else {},
                 probe=probe,
@@ -5948,6 +5968,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               "conflicted" in message_of(conflicted), message_of(conflicted)[:200])
         check("while the same empty list with no conflict is the other answer",
               NOTHING_HAS_RUN in message_of(already("a-mirrored-command", runs=[], mergeable="MERGEABLE")))
+        dirty = already("a-mirrored-command", runs=[], mergeable="UNKNOWN", merge_status="DIRTY")
+        check("a conflict the state word names is the conflict too",
+              NOTHING_CAN_RUN in message_of(dirty), message_of(dirty)[:200])
+        pending = already("a-mirrored-command", runs=[], mergeable="UNKNOWN", merge_status="UNKNOWN")
+        check("and a merge state the host has not computed is unestablished, not nothing-has-run",
+              "has not computed" in message_of(pending) and NOTHING_CAN_RUN not in message_of(pending),
+              message_of(pending)[:200])
 
         # ⛔ The keying rule, held on the one shape that can disagree with it: a
         # workflow whose job mirrors the command, where a job-keyed reading
