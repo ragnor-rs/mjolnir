@@ -318,7 +318,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
 - **`ended: timed_out` or `not_waited`** ⇒ the reached workflows with no run are named under
   `missing`, and are precondition 2 unanswered. ⛔ Never green over the runs that were listed.
 - **A merge reading other than `not_conflicting`** is reported as that reading, with nothing
-  listed beside it.
+  listed beside it. **`head_moved`** means a later push is the change's head, which is asked
+  about instead.
 - **A workflow under `not_reached`** is one the facet could not place against this change, or
   one that does not reach it, named with its answer. It is not waited on.
 

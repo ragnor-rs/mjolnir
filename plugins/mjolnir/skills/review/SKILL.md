@@ -438,8 +438,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
 Only `ended: settled` is every reached run read. A workflow named under `missing` is precondition 2
 unanswered, and a wait that `timed_out` is reported as that, never as green over the runs that were
 listed. A merge reading other than `not_conflicting` is reported as that reading, and a withheld
-wait never as nothing to wait for. Where `settle` is unavailable, the fallback the port states is
-taken: `runs_for_ref`, then each run through `conclusion`.
+wait never as nothing to wait for. A `head_moved` answer means a later push is the head, and the
+head is asked about instead. Where `settle` is unavailable, the fallback the port states is taken:
+the listing through `runs_for_ref`, compared against what `covers` reports reached, then each run
+through `conclusion` — a reached workflow with no run being precondition 2 unanswered.
 
 ⛔ **Which of the two a red is, is the log's to say and never the conclusion's**, and the log comes
 back through the port with both counts beside it — then through the ingestion step, a check log

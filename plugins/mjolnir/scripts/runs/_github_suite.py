@@ -383,6 +383,7 @@ def _suite(
     steps: list[config.Block] | None = None,
     more_jobs: bool = False,
     created_at: str = "2026-03-04T10:00:00Z",
+    event: str = "pull_request",
 ) -> config.Block:
     """A check suite as the query interface answers one, in its upper-case words."""
     listed: list[config.Value] = list(
@@ -394,6 +395,7 @@ def _suite(
         "workflowRun": {
             "databaseId": int(run),
             "createdAt": created_at,
+            "event": event,
             "workflow": {"databaseId": A_WORKFLOW_ID if workflow == A_WORKFLOW else 66,
                          "name": workflow},
         },
@@ -1672,6 +1674,71 @@ def self_test() -> int:
             and [shown for shown in cut.asked if "actions/runs/" in shown]
             == [shown for shown in cut.asked if f"actions/runs/{A_RUN}/jobs" in shown],
             f"answered {counted!r}, asked {cut.asked!r}",
+        )
+        # f1: a watch that reaches the bound is the wait running out, never a
+        # failed call -- the clock moves during the watch, as it does for real.
+        clock.now, clock.paused = 0.0, []
+        bounded = _Host(_settling(_listing(_suite(A_RUN, A_WORKFLOW), in_flight)))
+
+        def timing_out(
+            args: list[str], *, parse: bool, timeout: int, tolerate_exit: bool, writes: bool
+        ) -> object:
+            clock.now += 0.3
+            if args[:2] == ["run", "watch"]:
+                clock.now += timeout
+                raise port.HostUnavailable(f"`gh run watch` timed out after {timeout}s")
+            return bounded(
+                args, parse=parse, timeout=timeout, tolerate_exit=tolerate_exit, writes=writes
+            )
+
+        on_bound = _port(bounded, TWO_REACHING)
+        implementation.TRANSPORT = timing_out
+        ran_out = on_bound.invoke("settle", A_COMMIT, A_CHANGE, "wait")
+        check(
+            "a watch that reaches the bound ends the wait as timed out, never as a failed call",
+            not ran_out.failed and answer(ran_out).get("ended") == "timed_out",
+            f"answered {ran_out!r} {answer(ran_out)!r}",
+        )
+
+        # f2: a head that moved past the commit asked about is said at once.
+        clock.now, clock.paused = 0.0, []
+        moved_view = dict(config.as_block(_view("MERGEABLE", "CLEAN")[VIEW]))
+        moved_view["headRefOid"] = ANOTHER_COMMIT
+        moved = _Host(_settling(both, moved_view, over={
+            f"compare/{A_COMMIT}...{ANOTHER_COMMIT}": {"status": "ahead"},
+        }))
+        moved_answer = answer(_port(moved, TWO_REACHING).invoke(
+            "settle", A_COMMIT, A_CHANGE, "wait"))
+        check(
+            "a head that moved past the commit is answered at once, not waited out",
+            moved_answer.get("ended") == "head_moved" and not clock.paused
+            and moved_answer.get("head") == ANOTHER_COMMIT,
+            f"answered {moved_answer!r}, paused {clock.paused!r}",
+        )
+        lagging_view = dict(moved_view)
+        lagging = _Host(_settling(both, _Sequence(
+            lagging_view, lagging_view, lagging_view, lagging_view, lagging_view,
+            config.as_block(_view("MERGEABLE", "CLEAN")[VIEW]),
+        ), over={f"compare/{A_COMMIT}...{ANOTHER_COMMIT}": {"status": "behind"}}))
+        clock.now, clock.paused = 0.0, []
+        caught_up = answer(_port(lagging, TWO_REACHING).invoke(
+            "settle", A_COMMIT, A_CHANGE, "wait"))
+        check(
+            "a view still naming the head before a push is read again, never taken as moved",
+            caught_up.get("settled") is True and clock.paused == [implementation.LIST_SECONDS],
+            f"answered {caught_up!r}",
+        )
+
+        # f3: another event's run of a reached workflow never stands in for it.
+        clock.now, clock.paused = 0.0, []
+        other_event = _Host(_settling(_listing(
+            _suite(A_RUN, A_WORKFLOW), _suite(SECOND_RUN, SECOND_WORKFLOW, event="push"))))
+        elsewhere = answer(_port(other_event, TWO_REACHING).invoke(
+            "settle", A_COMMIT, A_CHANGE))
+        check(
+            "a reached workflow run only by another event is still missing",
+            elsewhere.get("settled") is False and elsewhere.get("missing") == [SECOND_WORKFLOW],
+            f"answered {elsewhere!r}",
         )
         check(
             "the query interface is a read only for the document this module states",

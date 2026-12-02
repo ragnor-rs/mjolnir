@@ -80,6 +80,7 @@ What it implements, and the decisions that are this kind's rather than § 29's:
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import subprocess
@@ -218,7 +219,7 @@ SUITES_QUERY = (
     " checkSuites(first: 50, after: $after) {"
     " pageInfo { hasNextPage endCursor }"
     " nodes { status conclusion"
-    " workflowRun { databaseId createdAt workflow { databaseId name } }"
+    " workflowRun { databaseId createdAt event workflow { databaseId name } }"
     " checkRuns(first: 20, filterBy: {checkType: LATEST}) {"
     " pageInfo { hasNextPage }"
     " nodes { steps(first: 50) { pageInfo { hasNextPage } nodes { status conclusion } } }"
@@ -1059,6 +1060,7 @@ def _suites(repo: str, commit: str) -> list[config.Block]:
                 "workflow_id": _member_of(workflow, "databaseId", what),
                 "run": str(ident),
                 "created_at": _member_of(made_by, "createdAt", what),
+                "event": _member_of(made_by, "event", what),
                 "status": str(_member_of(node, "status", what) or "").lower(),
                 "passed": str(_member_of(node, "conclusion", what) or "").lower() == PASSED,
                 "steps": _suite_steps(node, what),
@@ -1145,6 +1147,36 @@ def _reading_of(repo: str, run: config.Block, listed: list[config.Block]) -> con
     return dict(read, steps=steps, **reading)
 
 
+# What a caller is told where the change's head is a later commit than the one asked
+# about. ⛔ Not uncomputed: that one is read again, and a head that moved on does not
+# come back, so reading it again spent the whole bound saying nothing. Measured by
+# review.
+HEAD_MOVED = (
+    "the change's head is a later commit than the one asked about, so this commit "
+    "is no longer what the change would merge and no wait on it can end in an answer "
+    "about the change. ⛔ Not uncomputed and not settled: ask about the head named "
+    "beside this answer (§ 2)."
+)
+
+
+def _moved_past(repo: str, commit: str, head: config.Value) -> bool:
+    """Whether the change's head is a later commit than the one asked about.
+
+    ⚠️ A view of another head is also what a push looks like before the host has
+    caught up, when the view still names the commit before it. The host's own
+    comparison tells the two apart: only a head that is *ahead* of the commit
+    asked about has moved past it, and every other answer is read again.
+    """
+    if not isinstance(head, str) or not COMMIT.match(head) or head == commit:
+        return False
+    compared = _body(
+        _host(["api", f"repos/{repo}/compare/{commit}...{head}"]),
+        "whether the change's head has moved past this commit",
+        f"the comparison of `{commit}` with the change's head `{head}` in `{repo}`",
+    )
+    return compared.get("status") == "ahead"
+
+
 def _created(run: config.Block) -> str:
     """When a listed run was created, the key the oldest unconcluded one is watched by."""
     return str(run.get("created_at") or "")
@@ -1191,6 +1223,12 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
     while True:
         merge = _merge_reading(repo, number, sha)
         state = str(merge["merge_state"])
+        if state == "uncomputed" and _moved_past(repo, sha, merge.get("head")):
+            return {
+                "repo": repo, "commit": sha, "change": number, **merge,
+                "merge_state": "head_moved", "settled": False, "ended": "head_moved",
+                "unanswered": HEAD_MOVED,
+            }
         if state == "uncomputed" and waited and _clock() < deadline:
             _pause(LIST_SECONDS)
             continue
@@ -1205,7 +1243,10 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
                 _configuration(), CHANGE_EVENT, base, stated_kind, paths
             )
         listed = _suites(repo, sha)
-        names = {run["workflow"] for run in listed}
+        # ⛔ Only a run of the change's own event answers for a reached workflow:
+        # the same workflow run by another trigger for this commit is listed and
+        # read, and never stands in for the run the facet said reaches the change.
+        names = {run["workflow"] for run in listed if run.get("event") == CHANGE_EVENT}
         missing = [
             workflow for workflow in config.as_texts(reach["reached"])
             if workflow not in names
@@ -1217,7 +1258,10 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
             if missing:
                 _pause(LIST_SECONDS)
                 continue
-            remaining = max(1, int(deadline - _clock()))
+            # ⛔ Rounded up and one second over: rounded down, the client's own
+            # timeout fired before the bound and the wait came back as a failed
+            # call rather than as the timeout it was. Measured by review.
+            remaining = math.ceil(deadline - _clock()) + 1
             try:
                 # ⛔ The host's own blocking client, its exit status discarded as
                 # `conclusion` discards it: a run that failed is an answer.
