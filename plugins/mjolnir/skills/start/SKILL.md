@@ -453,7 +453,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" decide
   leg, then `orchestrate.py cut --item <the item> --root <the tree>`, then one
   `leg --stage attempt --attempt <n>` per attempt dispatched side by side, then
   `orchestrate.py settle` with the same arguments, whatever the attempts returned. The winner's
-  return is the one the pass goes on with.
+  return is the one the pass goes on with. ⛔ An attempt is dispatched with no isolation of the
+  harness's own: the tree it works in is the one its `leg` prompt names, which the cut made. A
+  settling that refuses keeps the trees, and `orchestrate.py discard` removes them.
 
 **Which carrier the leg is entered through is `carriers`'s answer and never this role's choice**
 ([`§ 7`](../../config/schema.md#7-carrier)). Where the project maps the implementing role, this step

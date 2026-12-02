@@ -2159,6 +2159,18 @@ def release(
     # in the tree git does not track.
     if doomed and not force and Path(doomed).exists():
         _refuse_occupied(doomed)
+    # ⛔ The same two guards over every attempt tree the release would remove with it (§ 50): an
+    # attempt tree is a sibling of the claim tree, never below it, so neither reading of the claim
+    # tree reaches a leg still working in one.
+    for attempt in attempt_trees(root, doomed) if doomed else []:
+        if standing_in(attempt, here):
+            raise ClaimError(
+                f"refused: this release would remove the attempt tree `{attempt}`, which this "
+                "process is standing in.\nLeave it and run this again; --force does not cover "
+                "this."
+            )
+        if not force:
+            _refuse_occupied(attempt)
 
     if not force and remote_url(root, remote):
         standing = status(root, branch, remote, integration, tree_dir)
@@ -2228,6 +2240,20 @@ def release(
 
     # ⛔ `doomed`, not a second derivation of the same path: the guard above refused on one answer
     # and a re-read here is allowed to give another, which would remove a tree nothing checked.
+    # ⛔ The claim tree's attempt trees go with it (§ 50), and **before** it: their path is derived
+    # from the claim tree's, so a stuck attempt tree has to fail the release while the claim tree
+    # is still there for a re-run to resolve it from.
+    if doomed:
+        gone, stuck = remove_attempts(root, doomed)
+        if gone:
+            done.append(f"{len(gone)} attempt tree(s) removed")
+        if stuck:
+            raise ClaimError(
+                f"not released whole: an attempt tree of `{branch}` was **not** removed: "
+                f"{'; '.join(stuck)}.\nWhat was done beside it: {', '.join(done)}; the tree "
+                f"`{doomed}` is kept.\nClear what holds it and run this again."
+            )
+
     left = None
     if doomed and Path(doomed).exists():
         proc = git(root, "worktree", "remove", doomed, "--force", check=False)
@@ -2239,19 +2265,6 @@ def release(
         else:
             done.append(f"tree {doomed} removed")
     git(root, "worktree", "prune", check=False)
-    # ⛔ The claim tree's attempt trees go with it (§ 50): an attempt a dead pipeline cut and never
-    # settled is still the claim's, and a release that left one would leave a tree no later step
-    # derives a path for.
-    if doomed and left is None:
-        gone, stuck = remove_attempts(root, doomed)
-        if gone:
-            done.append(f"{len(gone)} attempt tree(s) removed")
-        if stuck:
-            raise ClaimError(
-                f"not released whole: an attempt tree of `{branch}` was **not** removed: "
-                f"{'; '.join(stuck)}.\nWhat was done beside it: {', '.join(done)}.\n"
-                "Clear what holds it and run this again."
-            )
 
     if left is not None:
         # ⛔ The local branch stays with the tree: it is what a later sweep or a re-run reads the
@@ -2468,6 +2481,25 @@ def _hold_attempts(suite: Suite) -> None:
                  _raises(lambda: cut_attempts(one, tree, 2, [])))
         suite.ok("and the refusal leaves no attempt tree behind",
                  not attempts_dir(tree).exists() and attempt_trees(one, tree) == [])
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        _, one, _two = _bare_world(stack)
+        tree = str(Path(tmp) / "trees" / "9-z")
+        take(one, "feature/9-z", tree)
+        made = cut_attempts(one, tree, 2, [])
+        suite.ok("⛔ a release asked from inside an attempt tree is refused, and removes nothing",
+                 _raises(lambda: release(one, "feature/9-z", tree, here=str(made[0])))
+                 and all(p.exists() for p in made) and Path(tree).exists())
+        git(one, "worktree", "lock", str(made[0]))
+        suite.ok("⛔ an attempt tree that will not go fails the release before the claim tree goes",
+                 _raises(lambda: release(one, "feature/9-z", tree)) and Path(tree).exists()
+                 and made[0].exists())
+        git(one, "worktree", "unlock", str(made[0]))
+        again = release(one, "feature/9-z")
+        suite.ok("so a re-run naming no tree still finds every attempt tree and removes it",
+                 attempt_trees(one, tree) == [] and not attempts_dir(tree).exists()
+                 and not Path(tree).exists(), again)
 
 
 def _instant(stamp: str) -> datetime:

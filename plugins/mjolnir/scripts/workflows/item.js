@@ -112,7 +112,8 @@ async function runCommand(step) {
 // implementing leg per tree side by side, and the settling. ⛔ Every attempt tree is cut by
 // mjolnir's own command and named in its leg's prompt; no agent here is started with an isolation
 // of the runtime's, whose trees branch from the default branch rather than from the claim.
-// ⛔ The settling runs whatever the attempts returned, so no tree outlives the run it was cut for.
+// ⛔ The settling runs whatever the attempts returned. A settling that refuses keeps the trees for
+// the person, and `orchestrate.py discard` or the claim's release is what removes them then.
 async function runAttempts() {
   log(A.spend)
   const t = await runLeg(by.tests, '')
@@ -134,7 +135,8 @@ for (let pass = 0; pass <= A.budget; pass++) {
   for (const key of A.order) {
     const leg = by[key]
     const where = change ? `The change is ${change}${head ? ' at ' + head : ''}.` : ''
-    const r = key === 'implement' && pass === 0 && A.attempts > 1
+    // Attempts are the first implementation only: never over a change already open.
+    const r = key === 'implement' && pass === 0 && A.attempts > 1 && !A.change
       ? await runAttempts()
       : await runLeg(leg, [key === 'implement' ? context : '', where].filter(Boolean).join('\n\n'))
     if (r.change) change = r.change

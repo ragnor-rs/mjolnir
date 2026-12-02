@@ -12388,13 +12388,20 @@ Where several run, the first pass goes in this order. Every later pass runs in t
    registered test file laid over it. ⛔ A claim tree holding any other work beyond its head is
    refused, and so is a criterion with neither a confirmed test nor a reason.
 3. **One implementing leg per attempt**, run side by side, each told its own tree and told to change
-   neither the ledger nor a test file.
+   neither the ledger nor a test file. Since an attempt records nothing, its hand-over is read with
+   `ledger.py grade` at its tree, never with `ledger.py read`.
 4. **The settling**, `orchestrate.py settle`. It grades every attempt by running each confirmed test
    in that attempt's tree (`ledger.py grade`, which records nothing). The attempt holding the most
    criteria wins, and on a tie the lowest-numbered one does. Its work is carried into the claim tree
    as a diff from the base, leaving out the laid tests. ⛔ Every attempt tree is then removed, the
-   winner's included, and the removal is read back. The settling runs whatever the attempts
-   returned, and the winner's own return is the one the pipeline goes on with.
+   winner's included, and the removal is read back. Each confirmed test is then recorded once in the
+   claim tree, so the goal reads the carried work rather than a ledger nothing wrote to. The
+   settling runs whatever the attempts returned, and the winner's own return is the one the pipeline
+   goes on with. A settling that refuses keeps the trees for the person, and `orchestrate.py
+   discard` removes them, carrying nothing.
+
+Attempts are the first implementation of an item. A run started over a change already open runs
+none, since the work it resumes was settled before the change was opened.
 
 ⛔ **Every attempt tree is one the claim knows.** `claim.py` cuts each one detached at
 `<tree>.attempts/<n>`, beside the claim tree. It carries no branch, so no ref is published for it,
@@ -12402,7 +12409,8 @@ nothing reads it as a claim, and no branch of a losing attempt can outlive the m
 that removes the claim tree removes every attempt tree beside it too. That covers a run that died
 between the cut and the settling. ⛔ **No attempt is cut by the runtime's own isolation**, whose
 trees branch from the default branch or from the session's head and never from a claim branch. The
-workflow script starts no agent with an isolation option.
+workflow script starts no agent with an isolation option, and under `subagents` the session
+dispatches each attempt leg with none either, the tree being the one its prompt names.
 
 ⛔ **The spend is stated before the run.** `plan` and `script` each carry a `spend` line naming the
 multiple: the implementation costs as many legs as there are attempts, while the tests, the gate,
@@ -12449,7 +12457,8 @@ the records' list. `decide` says whether a pipeline runs and through what, and e
 does. `plan` lists the stages. `leg` prints what one leg is told. `script` prints the workflow
 script's path and its arguments, and is refused at any value but `workflow`. `goal` reads the goal
 at the tree. `records` reads what a run left. `cut` and `settle` are the two command steps of
-several attempts. Neither judges an attempt: the grade is the ledger's, and the winner is a count.
+several attempts, and `discard` clears what a refused settling kept. None judges an attempt: the
+grade is the ledger's, and the winner is a count.
 Whether a leg did its work is that leg's own record, judged where it is judged today. The carrier
 holds neither the work nor the judgement.
 
