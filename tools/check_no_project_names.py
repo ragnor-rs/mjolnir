@@ -108,10 +108,15 @@ DATA_ROOTS = [EXAMPLES]
 # the toolkit's own code: it is written in some language, and saying so names the
 # toolkit's stack rather than any project's. A sweep that forbade it would forbid
 # the shared reader telling a user which package to install.
+#
+# `workflows/` is the same class. A workflow script is control flow the starting
+# role starts by name, and carries no word of what any leg is told, which the
+# carrier that prints its arguments holds (schema § 50).
 PLUGIN_NON_CARRIER = [
     "plugins/*/config/",
     "plugins/*/.claude-plugin/",
     "plugins/*/scripts/",
+    "plugins/*/workflows/",
 ]
 
 # The same distinction, keyed on what the file *is* rather than on which root its

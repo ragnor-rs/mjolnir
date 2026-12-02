@@ -1,0 +1,14 @@
+{
+  "name": "mjolnir-orchestration",
+  "version": "0.2.0-dev",
+  "description": "The workflow scripts mjolnir's orchestrators run, shipped apart from the core plugin so the core stays installable where a plugin carrying workflows is refused. Optional: needed only by a project stating `orchestration.item: workflow`.",
+  "author": {
+    "name": "Renat Sarymsakov"
+  },
+  "license": "MIT",
+  "keywords": [
+    "process",
+    "workflow",
+    "orchestration"
+  ]
+}
