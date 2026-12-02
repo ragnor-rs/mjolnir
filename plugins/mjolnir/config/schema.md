@@ -12664,7 +12664,13 @@ at the tracker's bound never reads `done`, however empty the part that was read.
 ⛔ **An item whose claim has landed is not open work**, whatever status the tracker still shows. A
 ladder may put a status between the merge and the terminal one whose writer is a person, and an
 item resting there waits on that writer. It is never started again, and it does not hold the
-grouping's QA back, which is read before the person's own acts.
+grouping's QA back, which is read before the person's own acts. As a blocker it holds nothing back
+either: its code is on the base a dependent's claim is cut from, so the item it unblocked is offered
+to the next link while its status still lags. A blocker whose claim could not be read still blocks.
+
+⛔ **Every link reads the run's world again**: the ordering through its own command, the grouping's
+items, each item's claim and each candidate's blockers. Nothing read for one link is carried to the
+next, so an item that landed during the run is never offered again, and the item it unblocked is.
 
 `script` refuses a tree that is not on the item's claim. A link's pipelines run in trees the
 starting role cut, so every tree a link touches is one the claim knows. And it starts no agent under

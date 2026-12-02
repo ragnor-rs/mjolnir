@@ -409,7 +409,9 @@ def batch(tracker: ports.Port, grouping: str, value: str, offered: list[str] | N
     started, and is named. ⛔ An item whose blockers or claim could not be read is not started
     either, and is named as unread rather than as free. ⛔ An item whose claim has landed is not
     open work, whatever status the tracker still shows: it waits on the status's own writer and is
-    never started again. `held_here` names the items this run claimed for an earlier link and that
+    never started again, and as a blocker it holds nothing back. Every input is read again on every
+    call, so a link reads the landings of the links before it. `held_here` names the items this run
+    claimed for an earlier link and that
     are still open; each is resumed first, before any new item, inside the same width.
     """
     if offered is None:
@@ -460,7 +462,12 @@ def batch(tracker: ports.Port, grouping: str, value: str, offered: list[str] | N
         listed = reader.as_blocks(reader.as_block(reader.as_value(blockers.result))
                                   .get("blockers"))
         reading = tracker.short_of(TERMINAL, [*listed]) if listed else {}
-        still = [_number(reader.as_block(b)) for b in reader.as_list(reading.get("short"))]
+        # ⛔ A blocker whose claim has landed blocks nothing, whatever status it still shows: its
+        # code is on the base the dependent's claim is cut from, and its status waits on a writer
+        # the run does not hold.
+        still = [blocker for blocker in (_number(reader.as_block(b))
+                                         for b in reader.as_list(reading.get("short")))
+                 if (claims[blocker] if blocker in claims else taken(blocker))[0] != LANDED]
         cannot = [_number(reader.as_block(b)) for b in reader.as_list(reading.get("unanswered"))]
         if still or cannot:
             skipped.append({"item": number, "why": (f"blocked by {', '.join(still)}" if still else
@@ -1175,6 +1182,44 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
     check("⛔ an item whose claim landed is never started again, and does not hold the QA back, "
           "whatever status the tracker still shows", waiting["items"] == []
           and waiting["landed"] == ["1"] and waiting["done"] is True, repr(waiting))
+
+    # A run of two links over one world that moves between them: item 2 rests on item 1, the
+    # first link takes item 1, item 1 lands, and the second link is read again from the ordering
+    # command, the tracker and the claims, as `batch` is on every invocation.
+    with tempfile.TemporaryDirectory() as where:
+        queue = os.path.join(where, "queue")
+        with open(queue, "w", encoding="utf-8") as handle:
+            handle.write("1\n")
+        ordered = _example(orchestration={"milestone": "workflow", "width": 1},
+                           **{"ordering.command": f"cat '{queue}'"})
+        world: dict[str, str] = {"1": "initial"}
+        claimed: dict[str, tuple[str, str]] = {}
+
+        def link() -> reader.Block:
+            offered, why = ordering(ordered)
+            return batch(_planted_tracker(running, [item(1, world["1"]), item(2, "initial")],
+                                          {"2": [item(1, world["1"])]}),
+                         "grouping", "Sprint 4", offered, why,
+                         lambda n: claimed.get(n, (FREE, "free")), 1)
+
+        first = link()
+        claimed["1"] = (LANDED, "`feature/1-x` has landed")
+        with open(queue, "w", encoding="utf-8") as handle:
+            handle.write("1\n2\n")
+        lagging = link()
+        world["1"] = "terminal"
+        closed = link()
+    check("⛔ in a run where an item lands, the next link reads the ordering again: the landed "
+          "item is not dispatched again, and the item it unblocked is, while its status lags",
+          first["items"] == ["1"] and lagging["items"] == ["2"] and lagging["landed"] == ["1"],
+          repr((first, lagging)))
+    check("and once its status reaches terminal too", closed["items"] == ["2"], repr(closed))
+    check("⛔ a blocker whose claim could not be read still blocks",
+          "blocked by 1" in reader.as_text(reader.as_block(reader.as_list(batch(
+              _planted_tracker(running, [item(2, "initial")], {"2": [item(1, "initial")]}),
+              "grouping", "Sprint 4", ["2"], "read",
+              lambda n: (UNREAD_CLAIM, "unread") if n == "1" else (FREE, "free"), 1
+          )["skipped"])[0]).get("why")))
 
     def cut_listing(value: str, *, grouping: reader.Block) -> reader.Block:
         return {"items": [item(5, "terminal")], "at_limit": True, "limit": 1}
