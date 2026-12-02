@@ -30,7 +30,7 @@
       "name": "mjolnir-orchestration",
       "version": "0.2.0-dev",
       "source": "./plugins/mjolnir-orchestration",
-      "description": "Optional. The workflow scripts mjolnir's orchestrators run, kept out of the core plugin so the core installs where a plugin carrying workflows is refused. Needed only by a project stating `orchestration.item: workflow`.",
+      "description": "Optional. The workflow scripts mjolnir's orchestrators run, kept out of the core plugin so the core installs where a plugin carrying workflows is refused. Needed only by a project stating `orchestration.item: workflow` or `orchestration.milestone: workflow`.",
       "license": "MIT",
       "category": "development-workflow",
       "keywords": [

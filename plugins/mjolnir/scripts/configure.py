@@ -1892,13 +1892,16 @@ ANSWERED_BY: dict[str, Answer] = {
     # --- § 46. The settings a verified loop reads --------------------------
     "contract.scope": ask(
         "Should criteria be written before the work begins — for each item, or for "
-        "a whole sprint, milestone or version? Unstated, none are: the item's own "
-        "acceptance condition is the only statement of what done means. "
-        + UNREAD_NOTE,
+        "a whole sprint, milestone or version as well? Unstated, none are: the item's "
+        "own acceptance condition is the only statement of what done means. With "
+        "`item`, each item's criteria ledger is opened from its acceptance condition "
+        "before its first edit; with `grouping`, each value of the grouping also keeps "
+        "criteria you agree to before its items are filed (§ 46, § 51).",
     ),
     "contract.grouping": ask(
         "Which of this project's groupings are those criteria written for? ⛔ Asked "
-        "only where the scope is a grouping (§ 46, § 4.8).",
+        "only where the scope is a grouping; the single form is named `grouping` "
+        "(§ 46, § 4.8).",
     ),
     "critics": ask(
         "How many critics should run at each point a role dispatches one — the "
@@ -1944,9 +1947,16 @@ ANSWERED_BY: dict[str, Answer] = {
         "one whatever is stated (§ 50).",
     ),
     "orchestration.milestone": ask(
-        "Should a set of items be run together through a workflow? Unstated, items "
-        "are started one at a time from the ordering. "
-        + UNREAD_NOTE,
+        "Should a grouping's items be run together as a set, through a chain of "
+        "workflows that stops at every ask? Unstated, items are started one at a "
+        "time from the ordering. `workflow` needs the optional second plugin, "
+        "mjolnir-orchestration, and a grouping this project carries; deploys, "
+        "releases and acceptance stay yours either way (§ 51).",
+    ),
+    "orchestration.width": ask(
+        "Where a grouping runs as a set, how many item pipelines should run side by "
+        "side? Each one is a session's worth of host requests, and several at once "
+        "have drained the hourly limit before. Unstated, one (§ 51).",
     ),
     "merge.mode": ask(
         "Should a change whose criteria the gate and the critics have read passing be "

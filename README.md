@@ -18,9 +18,9 @@ procedure in your project.** Adopting it in the next project costs that one file
 /plugin install mjolnir@mjolnir
 ```
 
-A second plugin, `mjolnir-orchestration@mjolnir`, is optional. It carries the workflow script that
-runs an item's legs as one pipeline, and you need it only if your configuration states
-`orchestration.item: workflow`. It ships apart from the core so that the core still installs where a
+A second plugin, `mjolnir-orchestration@mjolnir`, is optional. It carries the workflow scripts that
+run an item's legs as one pipeline and a grouping's items as a set, and you need it only if your
+configuration states `orchestration.item: workflow` or `orchestration.milestone: workflow`. It ships apart from the core so that the core still installs where a
 plugin carrying workflows is refused ([§ 50](plugins/mjolnir/config/schema.md#where-the-workflow-ships-and-what-runs-it)).
 
 ## What you get
@@ -173,7 +173,7 @@ you, and what it then carries is derived rather than remembered.
 | [`plugins/mjolnir/scripts/adapters/`](plugins/mjolnir/scripts/adapters/) | One implementation of the tracker port per tracker, installed by being there, per [`schema.md § 3`](plugins/mjolnir/config/schema.md#3-tracker-port). Which kinds are built is what the directory says, so no list of them is carried here |
 | [`plugins/mjolnir/scripts/destinations/`](plugins/mjolnir/scripts/destinations/) | The same, for where a day's time-log entry is recorded — a second port behind the same contract, per [`schema.md § 26`](plugins/mjolnir/config/schema.md#26-the-day-logs-destination-port). Which directory holds a port's implementations is a marker on the line stating its kind, so neither the toolkit nor this table carries a list |
 | [`plugins/mjolnir/scripts/runs/`](plugins/mjolnir/scripts/runs/) | The same again, for what a role *does* with the host's runs, per [`schema.md § 29`](plugins/mjolnir/config/schema.md#29-the-hosts-run-operations) — which states the operations, so no list of them is carried here either. No role invokes a host client for any of them, and a dispatch is refused without an approval that names it |
-| [`plugins/mjolnir-orchestration/`](plugins/mjolnir-orchestration/) | The optional second plugin: the workflow script that runs an item's legs as one pipeline, kept out of the core so the core installs where a plugin carrying workflows is refused, per [`schema.md § 50`](plugins/mjolnir/config/schema.md#where-the-workflow-ships-and-what-runs-it) |
+| [`plugins/mjolnir-orchestration/`](plugins/mjolnir-orchestration/) | The optional second plugin: the workflow scripts that run an item's legs as one pipeline and one link of a grouping's chain, kept out of the core so the core installs where a plugin carrying workflows is refused, per [`schema.md § 50`](plugins/mjolnir/config/schema.md#where-the-workflow-ships-and-what-runs-it) and [`§ 51`](plugins/mjolnir/config/schema.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set) |
 | [`docs/configuration-surface.md`](docs/configuration-surface.md) | Why the surface has this shape — the measurements behind it, taken by reading every copy of every process role across the six projects |
 | [`docs/build-surface.md`](docs/build-surface.md) | The same, for the half the roles do not carry: what the six projects build, check and deploy with, and why so little of it is on the surface |
 | [`docs/divergences-and-rulings.md`](docs/divergences-and-rulings.md) | Every divergence found between the old copies and which behaviour was kept, including where a ruling overrode a stated counter-argument |
@@ -239,7 +239,7 @@ session serves. Register the tree itself as the marketplace instead, at **user s
 ```
 claude plugin marketplace add /path/to/this/repo --scope user
 claude plugin install mjolnir@mjolnir --scope user
-claude plugin install mjolnir-orchestration@mjolnir --scope user   # optional, for `orchestration.item: workflow`
+claude plugin install mjolnir-orchestration@mjolnir --scope user   # optional, for `orchestration.item` or `orchestration.milestone: workflow`
 ```
 
 What those commands write, and which copy of the plugin a session resolves, are in

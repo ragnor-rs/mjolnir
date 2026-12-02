@@ -83,9 +83,11 @@ SETTINGS = ["settings.json", "settings.local.json"]
 PLUGIN_ID = "mjolnir@mjolnir"
 # The second plugin of the same marketplace, carrying the workflow scripts the orchestrators run
 # (§ 50 → Where the workflow ships). ⛔ Optional: it counts against a project only where that
-# project states `orchestration.item: workflow`, the one value that starts a workflow by name.
+# project states `workflow` for one of the keys whose value starts a workflow by name: an item's
+# pipeline (§ 50) or a grouping's chain (§ 51).
 ORCHESTRATION_ID = "mjolnir-orchestration@mjolnir"
 WORKFLOW_VALUE = "workflow"
+WORKFLOW_KEYS = ("orchestration.item", "orchestration.milestone")
 
 # A carrier root, and how a carrier is named inside it. A skill is a directory holding SKILL.md;
 # a command is a markdown file; a hook is an executable file -- and a hook is also registered in
@@ -642,15 +644,17 @@ def orchestration_plugin(claude_dir: str, loaded: config.Config | None,
                        "own configuration was refused, so what it states for "
                        "`orchestration.item` was not read")
     stated: config.Value = loaded.get("orchestration.item") if loaded is not None else None
-    if stated == WORKFLOW_VALUE:
-        need = (f"this project states `orchestration.item: {WORKFLOW_VALUE}`, which starts its "
-                "workflow by name from this plugin")
+    needing = [key for key in WORKFLOW_KEYS
+               if loaded is not None and loaded.get(key) == WORKFLOW_VALUE]
+    if needing:
+        need = (f"this project states {' and '.join(f'`{k}: {WORKFLOW_VALUE}`' for k in needing)}"
+                ", which starts a workflow by name from this plugin")
         if not resolves:
             return True, f"optional, and this project needs it: {here}; {need}"
         return False, f"optional, and this project needs it: {here}; {need}"
     reading = f"states `orchestration.item: {stated}`" if stated else "states no `orchestration.item`"
-    return False, (f"optional — {here}; needed only at `orchestration.item: {WORKFLOW_VALUE}`, "
-                   f"and this project {reading}")
+    return False, (f"optional — {here}; needed only at `orchestration.item: {WORKFLOW_VALUE}` "
+                   f"or `orchestration.milestone: {WORKFLOW_VALUE}`, and this project {reading}")
 
 
 def tracker_evidence(claude_dir: str) -> str:
@@ -1179,7 +1183,7 @@ def main(argv: list[str]) -> int:
                 parts.append(f"{len(missing)} role(s) unshipped")
             if short_of_workflows:
                 parts.append(f"`{ORCHESTRATION_ID}` does not resolve, and its configuration "
-                             f"states `orchestration.item: {WORKFLOW_VALUE}`")
+                             f"states `{WORKFLOW_VALUE}` for an orchestration key that needs it")
             verdict = "NOT READY — " + "; ".join(parts)
         else:
             verdict = "READY"
@@ -1501,6 +1505,12 @@ def self_test() -> int:
         short_of, said = orchestration_plugin(stage, stating, True)
         check("a project stating `orchestration.item: workflow` is short of it where it does "
               "not resolve", short_of and "needs it" in said)
+        chained = config.load_text(
+            example_text.replace("  milestone: none\n", "  milestone: workflow\n"),
+            os.path.dirname(example))
+        short_of, said = orchestration_plugin(stage, chained, True)
+        check("and so is one stating `orchestration.milestone: workflow` (§ 51)",
+              short_of and "`orchestration.milestone: workflow`" in said)
         with open(os.path.join(cfg, "settings.json"), "w", encoding="utf-8") as handle:
             both: config.Block = {"enabledPlugins": {PLUGIN_ID: True, ORCHESTRATION_ID: True}}
             json.dump(both, handle)

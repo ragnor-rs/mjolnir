@@ -284,6 +284,26 @@ worker's transcript.
 Every edit lands in `<work-root>` and nowhere else, by step 2 — including a file written through a
 tool that takes no root, which lands wherever the session is standing.
 
+**Where the project writes criteria before the work, the item's ledger is opened before the first
+edit.** That is `contract.scope` reading `item` or `grouping`
+([§ 46](../../config/schema.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)),
+and the stage is [§ 50](../../config/schema.md#the-stages-and-the-leg-that-carries-each)'s
+contract stage, which this role carries whether or not a pipeline runs. Where `ledger.py path`
+below already reports a ledger kept, the criteria written then stand and nothing is opened again.
+Otherwise, in this order:
+
+1. The proposed criteria are the condition step 3 read, one bullet each, worded as the item words
+   them.
+2. Dispatch `mjolnir:critic` in its `contract` use, handed the item and those criteria
+   ([§ 45](../../config/schema.md#the-four-uses)). Run its probes as § 45 states, and read
+   `critic.py tally`. Nothing counted ⇒ open the ledger. A counted finding is about the item's own
+   wording, which is the person's, so it is a bullet whose answer is a decision: asked in step 7's
+   form, and no ledger is opened over criteria a reader showed cannot be read.
+3. Open it: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" init --item <the item> --criterion
+   <each bullet>… --root <work-root>`.
+
+A project stating `none`, the default, opens no ledger here, and the reply mentions none.
+
 **Where the item keeps a ledger, the test each criterion is read by is not this role's to write.**
 [§ 44 → The test a criterion is read by](../../config/schema.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)
 states the steps and what refuses each. Whether a ledger is kept is the carrier's answer:

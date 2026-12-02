@@ -309,9 +309,18 @@ def plan(resolved: reader.Config, item: str, root: str, estimate: str | None) ->
             readers = ["mjolnir:researcher"] if runs else []
         elif key == "contract":
             runs = scope not in (None, "none")
-            why = (f"`contract.scope` resolves to `{scope or 'none'}`: the item's own acceptance "
-                   "condition is the only statement of what done means (§ 46)") if not runs \
-                else f"`contract.scope` is `{scope}`"
+            if not runs:
+                why = (f"`contract.scope` resolves to `{scope or 'none'}`: the item's own "
+                       "acceptance condition is the only statement of what done means (§ 46)")
+            elif kept:
+                why = (f"`contract.scope` is `{scope}`, and the item keeps its criteria ledger "
+                       "already, so the criteria written before the work stand (§ 44, § 46)")
+            else:
+                why = (f"`contract.scope` is `{scope}`: the implementing leg opens the item's "
+                       "criteria ledger from its acceptance condition before its first edit, "
+                       "after the contract critic's pass over them counted nothing (§ 44, § 45, "
+                       "§ 46)")
+            readers = ["mjolnir:critic"] if runs and not kept else []
         elif key == "tests":
             runs = kept
             why = ("the item keeps a criteria ledger, so each criterion's test is written by the "
@@ -415,6 +424,18 @@ def script_args(resolved: reader.Config, item: str, root: str, change: str | Non
         raise OrchestrateError(f"{why}, so no workflow is run: the script is the `workflow` "
                                f"mechanism's alone ({CITATION}).")
     _legs_enterable(resolved.data, why)
+    return {"name": WORKFLOW, "plugin": f"{WORKFLOW_PLUGIN}@{MARKETPLACE}",
+            "args": pipeline_args(resolved, item, root, change)}
+
+
+def pipeline_args(resolved: reader.Config, item: str, root: str, change: str | None,
+                  tag: str | None = None) -> reader.Block:
+    """One item's pipeline arguments: what `item.js` reads, and what `milestone.js` hands each item.
+
+    ⛔ The one statement of an item's pipeline, so a grouping's link (§ 51) runs each item exactly
+    as `script` would run it alone. `tag` names the item in every label where several share a run,
+    and is absent for one item, so the arguments `script` hands are the ones it handed before.
+    """
     skills_root = os.path.abspath(resolved.skills_root)
     # The route ends at the first unmapped finishing role, so nothing after the gate runs
     # without it (§ The loop's absent-leg rules).
@@ -432,6 +453,8 @@ def script_args(resolved: reader.Config, item: str, root: str, change: str | Non
                           "budget": budget if isinstance(budget, int) else 3}
     if change:
         args["change"] = change
+    if tag:
+        args["tag"] = tag
     # ⛔ At one attempt nothing below is added, so the run is the one it was before the key. ⛔ Nor
     # where a change is already open: attempts are the first implementation of an item, and a run
     # resumed over an open change carries work already settled, which a second set of attempts
@@ -449,7 +472,7 @@ def script_args(resolved: reader.Config, item: str, root: str, change: str | Non
              "prompt": leg_prompt("attempt", item, root, skills_root, count, number)}
             for number in range(1, count + 1)]
         args["spend"] = spend(count)
-    return {"name": WORKFLOW, "plugin": f"{WORKFLOW_PLUGIN}@{MARKETPLACE}", "args": args}
+    return args
 
 
 # --- several attempts -------------------------------------------------------
@@ -1302,8 +1325,18 @@ def _suite() -> int:
               names == [key for key, _ in STAGES if key != "attempts"], repr(names))
         by = {reader.as_text(reader.as_block(s).get("stage")): reader.as_block(s)
               for s in reader.as_list(laid.get("stages"))}
-        check("the contract does not run while § 46 marks its scope",
+        check("the contract does not run where the project writes no criteria before the work",
               by["contract"]["runs"] is False)
+        scoping: dict[str, reader.Value] = {"orchestration.item": "workflow",
+                                            "contract": {"scope": "item"}}
+        scoped = plan(_example(**scoping), "7", root, None)
+        contract_stage = next(reader.as_block(s) for s in reader.as_list(scoped.get("stages"))
+                              if reader.as_block(s).get("stage") == "contract")
+        check("⛔ an item contract runs it, the contract critic dispatched before the ledger opens "
+              "(§ 51)", contract_stage.get("runs") is True
+              and contract_stage.get("readers") == ["mjolnir:critic"]
+              and "ledger.py" not in reader.as_text(contract_stage.get("why")),
+              repr(contract_stage))
         check("no test writer is dispatched for an item keeping no ledger",
               by["tests"]["runs"] is False and by["tests"]["readers"] == [])
         check("research runs as § 47's setting says, here not at all",
@@ -1421,6 +1454,15 @@ def _suite() -> int:
     check("and it dispatches only from the reader list it is handed",
           "READERS.includes(d.agentType)" in source and "agentType: d.agentType" in source)
     check("and no leg prompt is written in it", "Invoke the skill" not in source)
+    with open(os.path.join(os.path.dirname(SCRIPT), "milestone.js"), encoding="utf-8") as handle:
+        link_source = handle.read()
+
+    def pipeline_block(text: str) -> str:
+        begin, end = "// --- the item pipeline: begin", "// --- the item pipeline: end"
+        return text[text.find(begin):text.find(end)] if begin in text and end in text else ""
+
+    check("⛔ the item pipeline a grouping's link runs is item.js's own, byte for byte (§ 51)",
+          pipeline_block(source) != "" and pipeline_block(source) == pipeline_block(link_source))
     rounds = _run_script_rounds()
     check("a leg that always asks for a dispatch gets the bound in dispatches and one entry "
           "more to read the last, then stops", rounds.get("always") ==
