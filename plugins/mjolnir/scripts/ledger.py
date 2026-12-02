@@ -1500,8 +1500,8 @@ def self_test() -> int:
                    held["holds"] is True and held["open"] == [], f"{held}")
 
         print("\nGrading a tree by the ledger's checks (§ 50):")
-        with open(path, "rb") as handle:
-            before_grade = handle.read()
+        with open(path, "rb") as raw:
+            before_grade = raw.read()
         graded = grade(load(path, "7"), root, config)
         check_that("the tree the confirmed test passes in holds every criterion",
                    graded["held"] == 2 and graded["of"] == 2 and graded["ungraded"] == [],
@@ -1512,8 +1512,8 @@ def self_test() -> int:
         check_that("⛔ a tree lacking the registered test file grades that criterion failing, "
                    "the uncovered one holding alike", readings == [GRADED_FAILING, UNCOVERED]
                    and elsewhere["held"] == 1, f"{elsewhere}")
-        with open(path, "rb") as handle:
-            check_that("⛔ and grading wrote nothing to the ledger", handle.read() == before_grade)
+        with open(path, "rb") as raw:
+            check_that("⛔ and grading wrote nothing to the ledger", raw.read() == before_grade)
         check_that("every registered test file is named once",
                    test_paths(load(path, "7")) == sorted(
                        {reader.as_text(f.get("path")) for f in reader.as_blocks(test_of().get("files"))}),

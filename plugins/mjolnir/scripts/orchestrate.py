@@ -543,7 +543,7 @@ def settle(resolved: reader.Config, item: str, root: str) -> reader.Block:
             "why": (f"attempt {number} holds {best[0] if best else 0} criteria, the most of any"
                     + (f"; attempts {', '.join(str(t) for t in tie)} tie, and the lowest wins"
                        if len(tie) > 1 else "")),
-            "grades": grades, "carried": changed, "removed": removed, "left": left,
+            "grades": grades, "carried": [*changed], "removed": [*removed], "left": [*left],
             "settled": not left}
 
 
@@ -993,9 +993,13 @@ def _hold_attempts(check: Callable[[str, bool, str], None]) -> None:
     print("\nSeveral attempts:")
     with tempfile.TemporaryDirectory() as where:
         root = _scratch_repository(where, "feature/7-the-export")
+        def counted(number: int) -> reader.Config:
+            overrides: dict[str, reader.Value] = {"orchestration.item": "workflow",
+                                                  "orchestration.attempts": number}
+            return _example(**overrides)
+
         unstated = _example(**{"orchestration.item": "workflow"})
-        one = _example(**{"orchestration.item": "workflow", "orchestration.attempts": 1})
-        three = _example(**{"orchestration.item": "workflow", "orchestration.attempts": 3})
+        one, three = counted(1), counted(3)
         check("⛔ `attempts: 1` hands the workflow exactly the arguments stating nothing does",
               script_args(one, "7", root, None) == script_args(unstated, "7", root, None), "")
         check("and lays out exactly the same stages",
@@ -1013,7 +1017,7 @@ def _hold_attempts(check: Callable[[str, bool, str], None]) -> None:
         check("and no attempt tree is cut for it", refused is not None
               and not claim.attempts_dir(root).exists(), str(refused))
 
-        two = _example(**{"orchestration.item": "workflow", "orchestration.attempts": 2})
+        two = counted(2)
         _ledger_with_a_confirmed_test(two, root, "7")
         handed = reader.as_block(script_args(two, "7", root, None).get("args"))
         attempt_legs = [reader.as_block(leg) for leg in reader.as_list(handed.get("attempt_legs"))]
