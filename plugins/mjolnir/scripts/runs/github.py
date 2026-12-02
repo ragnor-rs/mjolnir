@@ -84,6 +84,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `runs.github`, so the contract beside it is not otherwise on the path, and
@@ -187,6 +188,52 @@ MERGE_READS = 5
 
 # A change, as this host numbers one.
 CHANGE = re.compile(r"^[1-9][0-9]*$")
+
+# The event a change's own runs are made on, and the type a caller names it by.
+# ⚠️ The host's own vocabulary, and the event § 2's triggers are matched against
+# for a change -- the ref being the change's base.
+CHANGE_EVENT = "pull_request"
+
+# How long `settle` waits between two listings while a run `host.checks` says
+# reaches the change does not exist yet. ⛔ **The one paced re-read in this
+# package, and the reason it is one**: the host offers a blocking client for a
+# run that exists and none for a run it has not created, and the window between
+# a push and creation was measured at up to sixteen minutes. Once every reached
+# run exists, the wait blocks in the host's own client again and nothing is
+# paced. ⚠️ Long enough that a wait costs a handful of listings a minute, which
+# is the measured cost this operation replaces.
+LIST_SECONDS = 30
+
+# The commit's runs, each with its jobs and their steps, in one query per page
+# of suites. ⛔ **A fixed document and the only one this package sends to the
+# query interface**: `_writes` places a query-interface call as a read only where
+# its document is this text, since nothing else about such a call says whether
+# it reads. ⚠️ The jobs and steps are paged at a size a single workflow rarely
+# exceeds, and a suite whose jobs or steps run past it is counted through the
+# run's own job listing instead -- one request for that run, never a count of
+# the part that came back.
+SUITES_QUERY = (
+    "query($owner: String!, $name: String!, $oid: GitObjectID!, $after: String) {"
+    " repository(owner: $owner, name: $name) { object(oid: $oid) { ... on Commit {"
+    " checkSuites(first: 50, after: $after) {"
+    " pageInfo { hasNextPage endCursor }"
+    " nodes { status conclusion"
+    " workflowRun { databaseId createdAt workflow { databaseId name } }"
+    " checkRuns(first: 20, filterBy: {checkType: LATEST}) {"
+    " pageInfo { hasNextPage }"
+    " nodes { steps(first: 50) { pageInfo { hasNextPage } nodes { status conclusion } } }"
+    " } } } } } } }"
+)
+READ_QUERIES = frozenset((SUITES_QUERY,))
+
+# The suite status that says a run has concluded, in this host's query words.
+COMPLETED = "completed"
+
+# The clock and the pause `settle` reads, as names this module's own suite can
+# replace. ⛔ A seam rather than a convenience: a suite that could not stand in
+# for them would either sleep for real or assert nothing about the wait.
+CLOCK: object = None
+PAUSE: object = None
 
 # The configuration the port last handed down, and the only place one comes from.
 # ⛔ Never resolved here, and never from the working directory: which repository's
@@ -378,11 +425,20 @@ def _writes(args: list[str]) -> bool | None:
     close; read as a write it would make every future query declare one. So it
     is refused where it is made, which is the direction § 7's table puts an
     unestablished fact for an act that cannot be undone.
+
+    ⚠️ **Except a document this module states**: a query-interface call whose
+    document is one of `READ_QUERIES` is a read, placed by the document's
+    identity rather than by parsing it, so no other text reaches that arm.
     """
     words = [word for word in args if word]
     if not words:
         return False
     if words[:2] == ["api", "graphql"]:
+        documents = [
+            word.partition("=")[2] for word in words if word.startswith("query=")
+        ]
+        if len(documents) == 1 and documents[0] in READ_QUERIES:
+            return False
         return None
     if words[0] == "api":
         method = ""
@@ -818,6 +874,394 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
     return dict(read, steps=steps, **reading)
 
 
+def _clock() -> float:
+    """Now, on a clock that only moves forward, through the suite's seam."""
+    clock: object = CLOCK if CLOCK is not None else time.monotonic
+    if not callable(clock):
+        raise TypeError(f"{clock!r} is not a clock")
+    now: object = clock()
+    if not isinstance(now, (int, float)):
+        raise TypeError(f"the clock answered {now!r}, not a number")
+    return float(now)
+
+
+def _pause(seconds: float) -> None:
+    """The one paced wait in this package, through the suite's seam."""
+    pause: object = PAUSE if PAUSE is not None else time.sleep
+    if not callable(pause):
+        raise TypeError(f"{pause!r} is not a pause")
+    pause(seconds)
+
+
+def _entries(path: str, what: str, unestablished: str) -> list[config.Value]:
+    """Every entry of a listing this host answers as a bare list, walked to its end.
+
+    `_paged`'s rule for a listing the host does not wrap in a key: a short page
+    ends the walk, and a host that never ends one is a failed call.
+    """
+    collected: list[config.Value] = []
+    joiner = "&" if "?" in path else "?"
+    for page in range(1, PAGES + 1):
+        answer = _host(["api", f"{path}{joiner}per_page={PAGE}&page={page}"])
+        if not isinstance(answer, list):
+            raise port.HostUnavailable(
+                f"{what} came back as something other than a list, so "
+                f"{unestablished} is unestablished"
+            )
+        listed: list[config.Value] = answer
+        collected += listed
+        if len(listed) < PAGE:
+            return collected
+    raise port.HostUnavailable(
+        f"{what} answered a full page of {PAGE} for {PAGES} pages running, so "
+        f"{unestablished} is unestablished"
+    )
+
+
+def _change_facts(repo: str, number: str) -> tuple[str, list[str]]:
+    """The ref a change is against and every path it touches, as § 2's triggers read them.
+
+    ⛔ Read off the host and never off the working directory: the change is the
+    host's, and a tree may carry files the change does not.
+    """
+    what = f"change `{number}` in `{repo}`"
+    view = _body(
+        _host(["api", f"repos/{repo}/pulls/{number}"]),
+        "which ref the change is against",
+        what,
+    )
+    base = view.get("base")
+    ref = base.get("ref") if isinstance(base, dict) else None
+    if not isinstance(ref, str) or not ref:
+        raise port.HostUnavailable(
+            f"{what} came back without the ref it is against, so which runs reach "
+            "it is unestablished"
+        )
+    paths: list[str] = []
+    for touched in _entries(
+        f"repos/{repo}/pulls/{number}/files",
+        f"the paths {what} touches",
+        "which runs reach it",
+    ):
+        filename = touched.get("filename") if isinstance(touched, dict) else None
+        if not isinstance(filename, str) or not filename:
+            raise port.HostUnavailable(
+                f"the paths {what} touches list an entry with no file name, so "
+                "which runs reach it is unestablished"
+            )
+        paths.append(filename)
+    return ref, paths
+
+
+def _member_of(node: config.Value, key: str, what: str) -> config.Value:
+    """One member of a query answer's object, or a failed call where it is no object."""
+    if not isinstance(node, dict):
+        raise port.HostUnavailable(
+            f"{what} came back with `{key}` under something other than an object, "
+            "so which runs exist for this commit is unestablished"
+        )
+    return node.get(key)
+
+
+# A step count the query could not give whole: the suite's jobs or one job's steps
+# ran past the page the query asks for, so the run's own job listing counts it.
+OVERFLOW = "overflow"
+
+
+def _suite_steps(node: config.Value, what: str) -> int | str | None:
+    """How many steps one suite's jobs executed, `None` where unstated, `OVERFLOW` where cut.
+
+    `_steps`'s rules, read off the query's answer: an empty job list and a job
+    with no steps are *unavailable* and never zero, a step that started counts,
+    and a skipped one ran nothing.
+    """
+    jobs = _member_of(node, "checkRuns", what)
+    if _member_of(_member_of(jobs, "pageInfo", what), "hasNextPage", what):
+        return OVERFLOW
+    nodes = _member_of(jobs, "nodes", what)
+    if not isinstance(nodes, list):
+        raise port.HostUnavailable(
+            f"{what} states a suite's jobs as something other than a list, so how "
+            "many steps its run executed is unestablished"
+        )
+    if not nodes:
+        return None
+    executed = 0
+    for job in nodes:
+        steps = _member_of(job, "steps", what)
+        if _member_of(_member_of(steps, "pageInfo", what), "hasNextPage", what):
+            return OVERFLOW
+        listed = _member_of(steps, "nodes", what)
+        if not isinstance(listed, list):
+            raise port.HostUnavailable(
+                f"{what} states a job's steps as something other than a list, so "
+                "how many steps its run executed is unestablished"
+            )
+        if not listed:
+            return None
+        for step in listed:
+            concluded = str(_member_of(step, "conclusion", what) or "").lower()
+            status = str(_member_of(step, "status", what) or "").lower()
+            if concluded:
+                executed += 1 if concluded != SKIPPED else 0
+            elif status in STARTED:
+                executed += 1
+    return executed
+
+
+def _suites(repo: str, commit: str) -> list[config.Block]:
+    """Every run the host made for one commit, each with its conclusion and step count.
+
+    ⛔ **One query per page of suites, never one request per run**: the run
+    listing, every run's conclusion and every job's steps come back together, so
+    a commit with sixty runs is read in two requests where a read per run made
+    about two hundred and forty. ⚠️ A suite no workflow run made is another
+    application's and is not a run of this port's.
+    """
+    owner, name = repo.split("/")
+    what = f"the runs of `{commit}` in `{repo}`"
+    runs: list[config.Block] = []
+    after = ""
+    for _ in range(PAGES):
+        args = [
+            "api", "graphql", "-f", f"query={SUITES_QUERY}",
+            "-f", f"owner={owner}", "-f", f"name={name}", "-f", f"oid={commit}",
+        ]
+        if after:
+            args += ["-f", f"after={after}"]
+        body = _body(_host(args), "which runs exist for this commit", what)
+        found = _member_of(_member_of(body.get("data"), "repository", what), "object", what)
+        if found is None:
+            # The host holds no such commit: the listing matches nothing, as the
+            # run listing does -- § 2's precondition 1 rather than a reading here.
+            return runs
+        suites = _member_of(found, "checkSuites", what)
+        nodes = _member_of(suites, "nodes", what)
+        if not isinstance(nodes, list):
+            raise port.HostUnavailable(
+                f"{what} came back without a suite list in it, so which runs exist "
+                "for this commit is unestablished"
+            )
+        for node in nodes:
+            made_by = _member_of(node, "workflowRun", what)
+            if made_by is None:
+                continue
+            workflow = _member_of(made_by, "workflow", what)
+            ident = _member_of(made_by, "databaseId", what)
+            named = _member_of(workflow, "name", what)
+            if not ident or not isinstance(named, str) or not named:
+                raise port.HostUnavailable(
+                    f"{what} lists a run the host named or numbered nothing for, so "
+                    "which runs exist for this commit is unestablished"
+                )
+            runs.append({
+                "workflow": named,
+                "workflow_id": _member_of(workflow, "databaseId", what),
+                "run": str(ident),
+                "created_at": _member_of(made_by, "createdAt", what),
+                "status": str(_member_of(node, "status", what) or "").lower(),
+                "passed": str(_member_of(node, "conclusion", what) or "").lower() == PASSED,
+                "steps": _suite_steps(node, what),
+            })
+        page = _member_of(suites, "pageInfo", what)
+        if not _member_of(page, "hasNextPage", what):
+            return runs
+        cursor = _member_of(page, "endCursor", what)
+        if not isinstance(cursor, str) or not cursor:
+            raise port.HostUnavailable(
+                f"{what} said another page follows and named no cursor for it, so "
+                "which runs exist for this commit is unestablished"
+            )
+        after = cursor
+    raise port.HostUnavailable(
+        f"{what} answered another page for {PAGES} pages running, so which runs "
+        "exist for this commit is unestablished"
+    )
+
+
+def _created_then_id(run: config.Block) -> tuple[str, int]:
+    """The key a successor is the largest of in a listing: creation, then the run's id."""
+    return str(run.get("created_at") or ""), _whole(run["run"])
+
+
+def _successor_in(listed: list[config.Block], run: config.Block) -> str | None:
+    """The run that retired this one, read off the commit's own listing.
+
+    `_superseded_by`'s rule -- the newest run of the same workflow for the same
+    commit, ties broken on the run's id -- with the listing already in hand, so
+    no request is made for it. Asked nothing where no group is stated.
+    """
+    stated = host_checks.runner(_configuration())
+    runner = stated["runner"]
+    if not stated["stated"] or not isinstance(runner, dict) or not runner.get("supersedes"):
+        return None
+    workflow, created = run.get("workflow_id"), run.get("created_at")
+    if not workflow or not isinstance(created, str):
+        return None
+    newer = [
+        other for other in listed
+        if other.get("workflow_id") == workflow
+        and other["run"] != run["run"]
+        and _later({"created_at": other.get("created_at"), "id": other["run"]},
+                   created, run["run"])
+    ]
+    if not newer:
+        return None
+    latest = max(newer, key=_created_then_id)
+    return str(latest["run"])
+
+
+def _reading_of(repo: str, run: config.Block, listed: list[config.Block]) -> config.Block:
+    """One listed run's reading, as `conclusion` gives it, from the listing alone."""
+    read: config.Block = {
+        "workflow": run["workflow"],
+        "run": run["run"],
+        "created_at": run.get("created_at"),
+    }
+    if run["status"] != COMPLETED:
+        return dict(
+            read,
+            reading=None,
+            unanswered=(
+                "the host has not concluded this run, so § 2's precondition 4 is "
+                "unanswered. ⛔ Not a failing check and not green: ask `settle` "
+                "for the wait, which blocks in the host's own client."
+            ),
+        )
+    steps = run["steps"]
+    if steps == OVERFLOW:
+        steps = _steps(repo, str(run["run"]))
+    if not isinstance(steps, int):
+        return dict(
+            read,
+            reading=None,
+            unanswered=(
+                "the host states no step list for this run, so how many steps its "
+                "jobs executed is unestablished and § 2's precondition 3 is "
+                "unanswered. ⛔ Never read as zero steps."
+            ),
+        )
+    reading = host_checks.conclusion(steps, run["passed"] is True, _successor_in(listed, run))
+    return dict(read, steps=steps, **reading)
+
+
+def _created(run: config.Block) -> str:
+    """When a listed run was created, the key the oldest unconcluded one is watched by."""
+    return str(run.get("created_at") or "")
+
+
+def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config.Block:
+    """Whether every run `host.checks` says reaches a change exists and has concluded.
+
+    ⛔ **The wait for the window from a push to the last conclusion** (§ 29):
+    the change's merge state first, then which workflows reach it -- read off
+    the facet against the change's own base and paths -- then one listing of the
+    commit's runs carrying every conclusion and step count. Asked to wait, it
+    holds until every reached workflow has a run and every listed run has
+    concluded, or `WATCH_SECONDS` pass.
+
+    ⛔ **Ended at the first run it would read green over the rest**, so a
+    reached workflow with no run keeps the wait going and is named in the
+    answer; ⛔ a wait that ran out says `timed_out`, never a listing reported
+    whole. A run that exists but has not concluded is watched in the host's own
+    blocking client; only the window before the host has created a run is
+    paced, at `LIST_SECONDS`, the host offering no client that blocks on it.
+
+    ⛔ A conflicting or closed change is handed back at once with that
+    reading, and an uncomputed one is read again inside the wait. A host that
+    does not answer is a failed call, never *no runs*.
+
+    `kind` is the change event's type (`opened` for the first head,
+    `synchronize` after a push); omitted, a trigger filtering on types cannot be
+    placed and its workflow is named under `not_reached` rather than waited on.
+    """
+    sha = str(commit).strip()
+    if not COMMIT.match(sha):
+        raise config.ConfigError(
+            f"{_operations()}.settle",
+            f"was given {commit!r}, which is not a commit this host's runs are "
+            "keyed on: a full 40-character object name (§ 29).",
+        )
+    number = _change(change, "settle")
+    repo = _repo()
+    waited = str(wait).strip().lower() in YES
+    stated_kind = str(kind).strip() or None
+    deadline = _clock() + WATCH_SECONDS
+    reach: config.Block | None = None
+    while True:
+        merge = _merge_reading(repo, number, sha)
+        state = str(merge["merge_state"])
+        if state == "uncomputed" and waited and _clock() < deadline:
+            _pause(LIST_SECONDS)
+            continue
+        if state != "not_conflicting":
+            return {
+                "repo": repo, "commit": sha, "change": number, **merge,
+                "settled": False, "ended": state, "unanswered": UNANSWERED[state],
+            }
+        if reach is None:
+            base, paths = _change_facts(repo, number)
+            reach = host_checks.reaching(
+                _configuration(), CHANGE_EVENT, base, stated_kind, paths
+            )
+        listed = _suites(repo, sha)
+        names = {run["workflow"] for run in listed}
+        missing = [
+            workflow for workflow in config.as_texts(reach["reached"])
+            if workflow not in names
+        ]
+        unconcluded = sorted(
+            (run for run in listed if run["status"] != COMPLETED), key=_created
+        )
+        if waited and _clock() < deadline and (missing or unconcluded):
+            if missing:
+                _pause(LIST_SECONDS)
+                continue
+            remaining = max(1, int(deadline - _clock()))
+            try:
+                # ⛔ The host's own blocking client, its exit status discarded as
+                # `conclusion` discards it: a run that failed is an answer.
+                _host(
+                    ["run", "watch", str(unconcluded[0]["run"]), "--repo", repo],
+                    parse=False,
+                    timeout=remaining,
+                    tolerate_exit=True,
+                )
+            except port.HostUnavailable:
+                if _clock() < deadline:
+                    raise
+            continue
+        break
+    settled = not missing and not unconcluded
+    # ⛔ Read off the clock and never inferred from having waited: a wait that
+    # stopped short of its bound is not one that ran out, and saying so would
+    # report a timeout nobody reached.
+    timed_out = waited and not settled and _clock() >= deadline
+    answer: config.Block = {
+        "repo": repo,
+        "commit": sha,
+        "change": number,
+        **merge,
+        "reached": reach["reached"],
+        "not_reached": reach["not_reached"],
+        "missing": [*missing],
+        "runs": [_reading_of(repo, run, listed) for run in listed],
+        "settled": settled,
+        "ended": "settled" if settled else ("timed_out" if timed_out else "not_waited"),
+    }
+    if not settled:
+        answer["unanswered"] = (
+            (f"the wait ran out after {WATCH_SECONDS}s. " if timed_out else "")
+            + "⛔ Not a listing reported whole: "
+            + (f"{len(missing)} reached workflow(s) have no run for this commit "
+               "yet, named under `missing`" if missing else "")
+            + ("; " if missing and unconcluded else "")
+            + (f"{len(unconcluded)} run(s) have not concluded" if unconcluded else "")
+            + ("." if timed_out else ". Ask for the wait to hold until they do.")
+        )
+    return answer
+
+
 def log(run: str, lines: int = LOG_LINES) -> config.Block:
     """What one run printed, as a tail with both counts beside it.
 
@@ -1149,6 +1593,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
         "merge_state": merge_state,
         "runs_for_ref": runs_for_ref,
         "conclusion": conclusion,
+        "settle": settle,
         "log": log,
         "dispatch": dispatch,
     }.items()

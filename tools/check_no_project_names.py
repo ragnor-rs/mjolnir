@@ -482,11 +482,12 @@ def _client_call(*words: str) -> re.Pattern[str]:
 
 HOST_RUN_CALLS = [
     (_client_call("run"),
-     "the host's own run commands, which are § 29's `runs_for_ref`, `conclusion` and `log`"),
+     "the host's own run commands, which are § 29's `runs_for_ref`, `conclusion`, "
+     "`settle` and `log`"),
     (_client_call("workflow", "run"),
      "a manual dispatch, which is § 29's `dispatch` and carries its own approval"),
     (_client_call("pr", "checks"),
-     "a pull request's runs, which are § 29's `runs_for_ref` and `conclusion`"),
+     "a pull request's runs, which are § 29's `settle`, `runs_for_ref` and `conclusion`"),
 ]
 
 # The endpoints behind those commands, ⛔ matched in a **file** that names the

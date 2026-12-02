@@ -423,18 +423,23 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
 A conflicting change is reported as conflicting, its conflicts resolved on the change's branch and
 pushed under step 5, and the merge state read again; no wait begins on it, and the resolution
 consumes no fix cycle, its remedy being the base rather than a finding. An uncomputed one is read
-again. The listing and the wait are handed the change too, so the same reading is made inside each:
+again.
+
+**The window from the push to the last conclusion is `settle`**, the finishing role's own
+operation for it, handed the change too so the same reading is made inside it. Ask it first
+without the wait, then with it where it answers `not_waited`:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
-  --invoke runs_for_ref --argument <the commit the fix is at> --argument <the change's number>
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
-  --invoke conclusion --argument <the run> --argument wait --argument <the change's number>
+  --invoke settle --argument <the commit the fix is at> --argument <the change's number> \
+  --argument <wait, or no> --argument synchronize
 ```
 
-An answer carrying a merge state other than `not_conflicting` is reported as that reading — an
-empty list beside it never as precondition 2 unanswered, and a withheld wait never as nothing to
-wait for.
+Only `ended: settled` is every reached run read. A workflow named under `missing` is precondition 2
+unanswered, and a wait that `timed_out` is reported as that, never as green over the runs that were
+listed. A merge reading other than `not_conflicting` is reported as that reading, and a withheld
+wait never as nothing to wait for. Where `settle` is unavailable, the fallback the port states is
+taken: `runs_for_ref`, then each run through `conclusion`.
 
 ⛔ **Which of the two a red is, is the log's to say and never the conclusion's**, and the log comes
 back through the port with both counts beside it — then through the ingestion step, a check log

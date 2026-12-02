@@ -296,35 +296,42 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
 
 A conflicting change is reported as conflicting, its conflicts resolved on this branch and pushed —
 which is step 3 and step 4 again — and the merge state read again; no wait begins on it. An
-uncomputed one is read again. The two calls below are handed the change too, so the same reading is
-made inside each and a conflict that arrives between them is not waited through.
+uncomputed one is read again. The call below is handed the change too, so the same reading is made
+inside it and a conflict that arrives while it waits is not waited through.
 
-Precondition 2 is asked about the commit and never about the branch:
+**The window from the push to the last conclusion is one operation, `settle`**, asked about the
+commit and never about the branch. It answers whether every run `host.checks` says reaches the
+change exists and has concluded, with each run's reading, from one listing rather than one read per
+run. Asked to wait, it holds until they all have:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
-  --invoke runs_for_ref --argument <the commit this change is at> --argument <the change's number>
+  --invoke settle --argument <the commit this change is at> --argument <the change's number> \
+  --argument <wait, or no> \
+  --argument <the event's type: opened for the first head, synchronize after a push>
 ```
+
+- **Asked without the wait first.** It is one pass, and a change whose runs already concluded
+  is answered without a watch.
+- **`ended: settled`** ⇒ every reached workflow has a run and every run concluded; the readings
+  are under `runs`.
+- **`ended: timed_out` or `not_waited`** ⇒ the reached workflows with no run are named under
+  `missing`, and are precondition 2 unanswered. ⛔ Never green over the runs that were listed.
+- **A merge reading other than `not_conflicting`** is reported as that reading, with nothing
+  listed beside it.
+- **A workflow under `not_reached`** is one the facet could not place against this change, or
+  one that does not reach it, named with its answer. It is not waited on.
 
 Where § 1's collection carries several code roots, the call names the one step 2 resolved —
 `--root <that root's name>` — since a project stating this port's kind per root has no
 project-level answer and the port says so.
 
-The commit is written whole: the operation refuses anything shorter, a branch and an abbreviated
-name each coming back as a listing with nothing in it. An answer carrying a merge state other
-than `not_conflicting` is reported as that reading, and an empty list beside it never as
-precondition 2. An empty list from a change read not conflicting is precondition 2 unmet and is
-not an absence. A capability that is absent reports the fallback the port states, and a
-capability that is present and did not answer is a *failed* outcome; neither is *no run*, and a role
-says which of the three it had.
-
-How a run concluded is that port's too. Watching is the operation's own, under the same subsection:
-asked to wait, it blocks in the host's client, and a sleep and a poll are each refused by the rule.
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
-  --invoke conclusion --argument <the run> --argument wait --argument <the change's number>
-```
+The commit is written whole: the operation refuses anything shorter. A capability that is absent
+reports the fallback the port states — the listing through `runs_for_ref`, the reached set through
+`covers` and each run through `conclusion` — and a capability that is present and did not answer is
+a *failed* outcome; neither is *no run*, and a role says which of the three it had. A sleep and a
+poll of the role's own are each refused by the rule: the one paced re-listing is inside the
+operation, for a run the host has not created yet.
 
 The host's own conclusion word never reaches this role, by
 [`§ 29`](../../config/schema.md#the-run-operations-and-what-each-absence-does): one word arrives on

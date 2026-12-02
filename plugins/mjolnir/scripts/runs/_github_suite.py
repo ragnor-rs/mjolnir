@@ -28,7 +28,7 @@ from __future__ import annotations
 import functools
 import os
 import sys
-from collections.abc import Callable, Sized
+from collections.abc import Callable, Mapping, Sized
 
 _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
@@ -73,6 +73,38 @@ RUNNING = "in_progress"
 QUEUED = "queued"
 
 
+class _Sequence:
+    """Answers one call after another, the last repeated -- a host whose state moves.
+
+    ⚠️ What a wait is about: the runs a listing names change between two reads,
+    so a fixture answering every read alike could never let a wait end.
+    """
+
+    def __init__(self, *answers: object) -> None:
+        self.answers = list(answers)
+        self.read = 0
+
+    def next(self) -> object:
+        answer = self.answers[min(self.read, len(self.answers) - 1)]
+        self.read += 1
+        return answer
+
+
+class _Clock:
+    """A clock the pause moves, so a wait's bound is reached without sleeping."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.paused: list[float] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def pause(self, seconds: float) -> None:
+        self.paused.append(seconds)
+        self.now += seconds
+
+
 class _Host:
     """A transport that answers as the host does, and records what was asked.
 
@@ -95,12 +127,12 @@ class _Host:
 
     def __init__(
         self,
-        answers: dict[str, config.Value] | None = None,
+        answers: Mapping[str, object] | None = None,
         *,
         fail_on: str | None = None,
         exit_on: dict[str, int] | None = None,
     ) -> None:
-        self.answers = answers or {}
+        self.answers: dict[str, object] = dict(answers or {})
         self.fail_on = fail_on
         # `{what the call contains: the status the client exits with}`.
         self.exit_on = exit_on or {}
@@ -120,6 +152,8 @@ class _Host:
                 raise port.HostUnavailable(f"`gh {shown}` failed: exit {status}")
         for key, answer in self.answers.items():
             if key in shown:
+                if isinstance(answer, _Sequence):
+                    return answer.next()
                 return answer
         if parse:
             # ⛔ A fake that refuses an unexpected call rather than answering one.
@@ -302,7 +336,7 @@ def _view(mergeable: str, merge: str, state: str = "OPEN") -> dict[str, config.V
     }}
 
 
-def _longest_first(pair: tuple[str, config.Value]) -> int:
+def _longest_first(pair: tuple[str, object]) -> int:
     return -len(pair[0])
 
 
@@ -323,6 +357,88 @@ def _runner(**over: config.Value) -> config.Block:
     return {"host.runner": {k: v for k, v in block.items() if v is not None}}
 
 
+# --- what `settle` reads ------------------------------------------------------
+#
+# Two workflows `host.checks` says reach every pull request, and the host's
+# answers for the change's facts and the commit's suites. ⛔ The repository is the
+# example's own slug, written out for the reason the commits are.
+A_REPO = "OWNER/REPO"
+SECOND_WORKFLOW = "Suite"
+SECOND_RUN = "7003"
+TWO_REACHING: config.Block = {"host.checks": [
+    {"workflow": A_WORKFLOW, "mirrors": "a-deploy-command", "triggers": ["pull_request -> *"]},
+    {"workflow": SECOND_WORKFLOW, "mirrors": "a-suite-command",
+     "triggers": ["pull_request -> *"]},
+]}
+GRAPHQL = "api graphql"
+A_CURSOR = "a-cursor"
+
+
+def _suite(
+    run: str,
+    workflow: str,
+    *,
+    status: str = "COMPLETED",
+    conclusion: str | None = "SUCCESS",
+    steps: list[config.Block] | None = None,
+    more_jobs: bool = False,
+    created_at: str = "2026-03-04T10:00:00Z",
+) -> config.Block:
+    """A check suite as the query interface answers one, in its upper-case words."""
+    listed: list[config.Value] = list(
+        steps if steps is not None else [{"status": "COMPLETED", "conclusion": "SUCCESS"}]
+    )
+    return {
+        "status": status,
+        "conclusion": conclusion,
+        "workflowRun": {
+            "databaseId": int(run),
+            "createdAt": created_at,
+            "workflow": {"databaseId": A_WORKFLOW_ID if workflow == A_WORKFLOW else 66,
+                         "name": workflow},
+        },
+        "checkRuns": {
+            "pageInfo": {"hasNextPage": more_jobs},
+            "nodes": [{"steps": {"pageInfo": {"hasNextPage": False}, "nodes": listed}}],
+        },
+    }
+
+
+def _listing(*suites: config.Block, cursor: str | None = None) -> config.Block:
+    """One page of the commit's suites, naming the next page's cursor where one follows."""
+    nodes: list[config.Value] = list(suites)
+    return {"data": {"repository": {"object": {"checkSuites": {
+        "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor},
+        "nodes": nodes,
+    }}}}}
+
+
+def _settling(
+    listing: object,
+    view: object = None,
+    over: config.Block | None = None,
+) -> dict[str, object]:
+    """Every answer `settle` reads, the listing and the change view as given.
+
+    ⛔ **The per-run endpoints are answered too**, so an implementation that
+    reads a run one request at a time is caught by the arm counting requests
+    rather than by this fake refusing the call: refused, the suite exited on a
+    traceback with no assertion red. Measured, planting exactly that read.
+    """
+    answers: dict[str, object] = {
+        f"pulls/{A_CHANGE}/files": [{"filename": "a-tree/a-file"}],
+        f"pulls/{A_CHANGE}": {"base": {"ref": "main"}},
+        GRAPHQL: listing,
+        f"actions/runs/{A_RUN}/jobs": _jobs([_step(PASSED)]),
+        f"actions/runs/{SECOND_RUN}/jobs": _jobs([_step(PASSED)]),
+        f"actions/runs/{A_RUN}": _run_record(),
+        f"actions/runs/{SECOND_RUN}": _run_record(id=int(SECOND_RUN), name=SECOND_WORKFLOW),
+    }
+    answers.update(_view("MERGEABLE", "CLEAN") if view is None else {VIEW: view})
+    answers.update(over or {})
+    return dict(sorted(answers.items(), key=_longest_first))
+
+
 def _invoking(on: port.Port, operation: str, *args: object) -> Callable[[], object]:
     """An invocation not yet made, for a helper that makes it inside its own guard."""
     return lambda: on.invoke(operation, *args)
@@ -340,6 +456,14 @@ def _within(item: str, container: object) -> bool:
         members: list[object] = list(container)
         return item in members
     raise TypeError(f"argument of type '{type(container).__name__}' is not iterable")
+
+
+def _as_list(container: object) -> list[object]:
+    """An answer's member as a list, or empty where it is none -- so an arm fails, not raises."""
+    if isinstance(container, list):
+        items: list[object] = container
+        return items
+    return []
 
 
 def _count(container: object) -> int:
@@ -1383,8 +1507,183 @@ def self_test() -> int:
             bool(listing["runs"] and isinstance(_member(_member(listing["runs"], 0), "run"), str)),
             f"listed {listing!r}",
         )
+
+        # --- settle: every reached run, existing and concluded ---------------
+        clock = _Clock()
+        implementation.CLOCK = clock
+        implementation.PAUSE = clock.pause
+        both = _listing(_suite(A_RUN, A_WORKFLOW), _suite(SECOND_RUN, SECOND_WORKFLOW))
+        host = _Host(_settling(both))
+        settled = answer(_port(host, TWO_REACHING).invoke("settle", A_COMMIT, A_CHANGE))
+        readings = [_member(run, "reading") for run in _as_list(settled.get("runs"))]
+        check(
+            "settle reads every reached run's reading from the commit's listing",
+            settled.get("settled") is True and settled.get("ended") == "settled"
+            and readings == [host_checks.GREEN, host_checks.GREEN],
+            f"answered {settled!r}",
+        )
+        # ⛔ The acceptance's third plant: a conclusion read per run.
+        per_run = [shown for shown in host.asked if "actions/runs/" in shown]
+        check(
+            "settle makes no request per run to read conclusions or steps",
+            not per_run and sum(GRAPHQL in shown for shown in host.asked) == 1,
+            f"asked {host.asked!r}",
+        )
+        check(
+            "settle's query is placed as a read, and the run port writes nothing",
+            not host.writing,
+            f"wrote {host.writing!r}",
+        )
+        check(
+            "settle addresses the configured repository in every call",
+            all(
+                (f"owner={owner} " in shown and f"name={name} " in shown)
+                if GRAPHQL in shown else A_REPO in shown
+                for shown in host.asked
+                for owner, name in [A_REPO.split("/")]
+            ),
+            f"asked {host.asked!r}",
+        )
+
+        # A page of suites names a cursor, and the walk follows it.
+        suite_pages = _Host(_settling(_listing(_suite(SECOND_RUN, SECOND_WORKFLOW))))
+        suite_pages.answers = {
+            f"after={A_CURSOR}": _listing(_suite(SECOND_RUN, SECOND_WORKFLOW)),
+            **suite_pages.answers,
+        }
+        suite_pages.answers[GRAPHQL] = _listing(_suite(A_RUN, A_WORKFLOW), cursor=A_CURSOR)
+        walked = answer(_port(suite_pages, TWO_REACHING).invoke("settle", A_COMMIT, A_CHANGE))
+        check(
+            "settle walks every page of the commit's suites",
+            walked.get("settled") is True and _count(walked.get("runs")) == 2,
+            f"answered {walked!r}",
+        )
+
+        # ⛔ The acceptance's second plant: a wait that ends while a reached
+        # workflow has no run. The listing never gains the second run, so the
+        # wait runs to its bound and says so.
+        clock.now, clock.paused = 0.0, []
+        partial = _Host(_settling(_listing(_suite(A_RUN, A_WORKFLOW))))
+        short = answer(_port(partial, TWO_REACHING).invoke("settle", A_COMMIT, A_CHANGE, "wait"))
+        check(
+            "a wait never ends while a reached workflow has no run, and its timeout says so",
+            short.get("settled") is False and short.get("ended") == "timed_out"
+            and short.get("missing") == [SECOND_WORKFLOW]
+            and _within("ran out", short.get("unanswered", "")),
+            f"answered {short!r}",
+        )
+        check(
+            "the wait for a run not yet created is paced, never spun",
+            bool(clock.paused) and all(
+                seconds == implementation.LIST_SECONDS for seconds in clock.paused
+            ),
+            f"paused {clock.paused!r}",
+        )
+        clock.now, clock.paused = 0.0, []
+        arriving = _Host(_settling(_Sequence(
+            _listing(_suite(A_RUN, A_WORKFLOW)),
+            _listing(_suite(A_RUN, A_WORKFLOW), _suite(SECOND_RUN, SECOND_WORKFLOW)),
+        )))
+        arrived = answer(_port(arriving, TWO_REACHING).invoke(
+            "settle", A_COMMIT, A_CHANGE, "wait"))
+        check(
+            "a wait holds until the missing run is created, then settles",
+            arrived.get("settled") is True and clock.paused == [implementation.LIST_SECONDS],
+            f"answered {arrived!r}, paused {clock.paused!r}",
+        )
+
+        # A run that exists and has not concluded is watched, not paced.
+        clock.now, clock.paused = 0.0, []
+        in_flight = _suite(SECOND_RUN, SECOND_WORKFLOW, status="IN_PROGRESS", conclusion=None)
+        watching = _Host(_settling(_Sequence(
+            _listing(_suite(A_RUN, A_WORKFLOW), in_flight),
+            both,
+        )))
+        watched_answer = answer(_port(watching, TWO_REACHING).invoke(
+            "settle", A_COMMIT, A_CHANGE, "wait"))
+        check(
+            "an unconcluded run is waited on in the host's own blocking client",
+            watched_answer.get("settled") is True and not clock.paused
+            and position(watching.asked, f"run watch {SECOND_RUN}") >= 0,
+            f"answered {watched_answer!r}, asked {watching.asked!r}",
+        )
+        unwaited = answer(_port(_Host(_settling(_listing(
+            _suite(A_RUN, A_WORKFLOW), in_flight))), TWO_REACHING).invoke(
+            "settle", A_COMMIT, A_CHANGE))
+        pending_runs = [
+            run for run in _as_list(unwaited.get("runs"))
+            if _member(run, "run") == SECOND_RUN
+        ]
+        check(
+            "not asked to wait, an unconcluded run is precondition 4 and the answer is not settled",
+            unwaited.get("ended") == "not_waited" and len(pending_runs) == 1
+            and _member(pending_runs[0], "reading") is None
+            and _within("precondition 4", _member(pending_runs[0], "unanswered")),
+            f"answered {unwaited!r}",
+        )
+
+        # ⛔ The acceptance's first plant: a host that cannot be reached is a
+        # failed call, never an empty listing.
+        unreachable_wait = _port(
+            _Host(_settling(both), fail_on=GRAPHQL), TWO_REACHING
+        ).invoke("settle", A_COMMIT, A_CHANGE, "wait")
+        check(
+            "a host that does not answer during the wait is a failed outcome, never no runs",
+            unreachable_wait.failed and not answer(unreachable_wait).get("runs"),
+            f"answered {unreachable_wait!r}",
+        )
+
+        # The merge state first: a conflict is handed back at once, and an
+        # uncomputed state is read again inside the wait.
+        conflicted = _Host(_settling(both, _member(_view("CONFLICTING", "DIRTY"), VIEW)))
+        handed = answer(_port(conflicted, TWO_REACHING).invoke(
+            "settle", A_COMMIT, A_CHANGE, "wait"))
+        check(
+            "a conflicting change is handed back at once, with no run read",
+            handed.get("ended") == "conflicting"
+            and not any(GRAPHQL in shown for shown in conflicted.asked),
+            f"answered {handed!r}",
+        )
+        clock.now, clock.paused = 0.0, []
+        computing = _Host(_settling(both, _Sequence(
+            *([_member(_view("UNKNOWN", "UNKNOWN"), VIEW)] * implementation.MERGE_READS),
+            _member(_view("MERGEABLE", "CLEAN"), VIEW),
+        )))
+        computed = answer(_port(computing, TWO_REACHING).invoke(
+            "settle", A_COMMIT, A_CHANGE, "wait"))
+        check(
+            "an uncomputed merge state is read again inside the wait",
+            computed.get("settled") is True and computed.get("merge_state") == "not_conflicting",
+            f"answered {computed!r}",
+        )
+
+        # A suite whose jobs run past the query's page is counted through that
+        # run's own job listing, and only that run's.
+        cut = _Host(_settling(
+            _listing(
+                _suite(A_RUN, A_WORKFLOW, more_jobs=True), _suite(SECOND_RUN, SECOND_WORKFLOW)),
+            over={f"actions/runs/{A_RUN}/jobs": _jobs([_step(PASSED)], [_step(PASSED)])},
+        ))
+        counted = answer(_port(cut, TWO_REACHING).invoke("settle", A_COMMIT, A_CHANGE))
+        first = [run for run in _as_list(counted.get("runs")) if _member(run, "run") == A_RUN]
+        check(
+            "a suite cut by the query's page is counted through that run's jobs alone",
+            len(first) == 1 and _member(first[0], "steps") == 2
+            and [shown for shown in cut.asked if "actions/runs/" in shown]
+            == [shown for shown in cut.asked if f"actions/runs/{A_RUN}/jobs" in shown],
+            f"answered {counted!r}, asked {cut.asked!r}",
+        )
+        check(
+            "the query interface is a read only for the document this module states",
+            implementation._writes(
+                ["api", "graphql", "-f", f"query={implementation.SUITES_QUERY}"]) is False
+            and implementation._writes(
+                ["api", "graphql", "-f", "query=mutation { a }"]) is None,
+        )
     finally:
         implementation.TRANSPORT = was
+        implementation.CLOCK = None
+        implementation.PAUSE = None
         implementation._bound = None
 
     if failures:

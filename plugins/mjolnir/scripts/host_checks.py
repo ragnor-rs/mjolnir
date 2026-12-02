@@ -603,6 +603,56 @@ def covers(
     }
 
 
+def reaching(
+    configuration: config.Config,
+    event: str,
+    ref: str,
+    kind: str | None = None,
+    paths: list[str] | None = None,
+) -> config.Block:
+    """Which workflows of § 2's facet reach this change, read off every record.
+
+    The question a wait on a change's runs asks before it can end: which runs
+    should exist for this change at all. ⛔ **Asked of every record and not of
+    one command**, since a wait is about the change and every run reaching it,
+    whatever command each mirrors -- and answered per **workflow**, the key the
+    host lists a run under (§ 2).
+
+    ⚠️ A workflow is reached where any of its records answers `reached`, by
+    § 2's ranking: a run that reaches the change exists, so a sibling job that
+    filters it out does not unmake it. A workflow none of whose records reaches
+    the change is named with the answer `_ranked` puts first and its reason, so
+    a caller can say which workflows nothing could place -- ⛔ never read as
+    reached, and never as a run that is missing.
+    """
+    paths = paths or []
+    per_workflow: dict[str, list[dict[str, str]]] = {}
+    for record in configuration.mirrors():
+        workflow = config.as_text(record["workflow"])
+        per_workflow.setdefault(workflow, []).append(
+            _answer_for(record, event, ref, kind, paths)
+        )
+    reached: list[str] = []
+    elsewhere: list[config.Value] = []
+    for workflow in sorted(per_workflow):
+        answers = per_workflow[workflow]
+        answered = {answer["answer"] for answer in answers}
+        verdict = next(answer for answer in ANSWERS if answer in answered)
+        if verdict == REACHED:
+            reached.append(workflow)
+            continue
+        elsewhere.append({
+            "workflow": workflow,
+            "answer": verdict,
+            "because": next(a["because"] for a in answers if a["answer"] == verdict),
+        })
+    return {
+        "change": {"event": event, "ref": ref, "type": kind, "paths": [*paths]},
+        "reached": [*reached],
+        "not_reached": elsewhere,
+    }
+
+
 def conclusion(steps: object, passed: bool, superseded_by: str | None = None) -> config.Block:
     """Which of § 2's four readings a run that was `reached` concluded in.
 
@@ -1288,6 +1338,46 @@ def self_test() -> int:
                      None, paths)
         check(f"{label} is {expected}", got["verdict"] == expected,
               f"answered {got['verdict']!r} -- {got['because']}")
+
+    print("\nwhich workflows reach a change, across every record")
+    # Three workflows: one reached, one filtered out by path, and one whose
+    # trigger filters on a type the change did not state.
+    three_workflows = _a_configuration([
+        *FILTERED,
+        {"workflow": "Another workflow", "mirrors": "another-mirrored-command",
+         "triggers": "pull_request -> *", "paths": ["another-tree/**"]},
+        {"workflow": "A typed workflow", "mirrors": "a-third-mirrored-command",
+         "triggers": "pull_request(opened) -> *"},
+    ])
+    reach_three = reaching(three_workflows, A_PULL_REQUEST, "main", None, ["a-tree/a-file"])
+    check(
+        "a workflow whose filters admit the change is reached",
+        reach_three["reached"] == ["A workflow"],
+        f"reached {reach_three['reached']!r}",
+    )
+    named_elsewhere = {
+        config.as_text(config.as_block(entry)["workflow"]): config.as_block(entry)["answer"]
+        for entry in config.as_list(reach_three["not_reached"])
+    }
+    check(
+        "a workflow a path filter excludes is named out of scope, never reached",
+        named_elsewhere.get("Another workflow") == OUT_OF_SCOPE,
+        f"named {named_elsewhere!r}",
+    )
+    check(
+        "a workflow nothing could place is named with its answer, never reached",
+        named_elsewhere.get("A typed workflow") == NO_ANSWER,
+        f"named {named_elsewhere!r}",
+    )
+    # ⛔ § 2's ranking per workflow: a job that filters the change out does not
+    # unmake a sibling job's run that reaches it.
+    reach_jobs = reaching(_a_configuration(FOUR_JOBS), A_PULL_REQUEST, "main", None,
+                          ["a-tree/two/a-file"])
+    check(
+        "a workflow one job of which reaches the change is reached",
+        reach_jobs["reached"] == ["A workflow"] and not reach_jobs["not_reached"],
+        f"answered {reach_jobs!r}",
+    )
 
     # ⛔ `**/` carries its separator and the host reads it as *zero or more
     # directories*, so a root-level path is inside it. ⚠️ Measured by review as
