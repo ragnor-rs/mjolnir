@@ -8,7 +8,9 @@ argument-hint: "[<each target's checkout, and its tracker kind after a colon>]"
 
 Four facts per project, never averaged into one: whether the plugin **resolves** there, whether a
 **configuration** exists that the shared reader accepts, what the **tracker port** answers for its
-kind, and which of the loop's **roles** it carries against which this toolkit ships.
+kind, and which of the loop's **roles** it carries against which this toolkit ships. The first is
+read for the optional second plugin as well, by
+[`§ Whether a project can adopt → Four facts`](../../config/schema.md#four-facts-and-the-third-value-of-the-answer).
 
 Which projects, and every value about them, arrive on the invocation. Nothing in this directory
 names a project, a directory, a tracker or a path, by
@@ -135,7 +137,8 @@ The shape of the reply here:
 - The verdict per project, in the order they were passed, in a table.
 - Which targets were passed, so a verdict is never read as covering a project nobody named.
 - For each, the shortest honest statement of what is missing — unshipped roles by name, the
-  adapter's work item, the configuration's absence.
+  adapter's work item, the configuration's absence, and the second plugin where the project states
+  the value that needs it.
 - The critical path's open items, as numbers with their titles.
 - Anything the run could not establish, stated as such and not as a gap in the toolkit, including
   which of the causes in § 4 it was, since one of them is the invocation's and the rest are a

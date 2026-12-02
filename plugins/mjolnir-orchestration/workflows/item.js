@@ -1,5 +1,5 @@
 export const meta = {
-  name: 'mjolnir-item',
+  name: 'item',
   description: "Run one claimed item's legs as a pipeline, from its tree to the merge ask (mjolnir schema § 50)",
   whenToUse: 'Started by the session holding an item claim, with the args orchestrate.py script prints; never by hand',
   phases: [

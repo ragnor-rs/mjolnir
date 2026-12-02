@@ -1,8 +1,10 @@
 # Working on the toolkit: what registering it writes, and what a session serves
 
-The two commands that register this tree as its own marketplace are on the front page, under
-[*Working on the toolkit itself*](../README.md#working-on-the-toolkit-itself). This document covers
-what they write and which copy of the plugin a session resolves. What the toolkit installs into an
+The commands that register this tree as its own marketplace are on the front page, under
+[*Working on the toolkit itself*](../README.md#working-on-the-toolkit-itself): two for the core
+plugin, and a third for the optional `mjolnir-orchestration` plugin, which only a project stating
+`orchestration.item: workflow` needs. This document covers what they write and which copy of the
+plugin a session resolves. What the toolkit installs into an
 adopting repository is
 [`schema.md`'s own section](../plugins/mjolnir/config/schema.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out)
 instead. Every rule and flow is stated in
@@ -24,14 +26,14 @@ and a `remove` from one project emptied it for all of them — leaving the first
 declaration pointing at nothing. So `local` is not a narrower `user`; it is the same machine-wide
 entry with its declaration filed somewhere that does not govern it.
 
-## What those two commands write
+## What those commands write
 
 Paths are inside the harness's own user configuration directory, wherever `CLAUDE_CONFIG_DIR`
 puts it:
 
 | | |
 |---|---|
-| `settings.json` | `extraKnownMarketplaces.mjolnir` — `source: directory` with the path — and `enabledPlugins["mjolnir@mjolnir"]` |
+| `settings.json` | `extraKnownMarketplaces.mjolnir` — `source: directory` with the path — and `enabledPlugins["mjolnir@mjolnir"]`, with `enabledPlugins["mjolnir-orchestration@mjolnir"]` beside it where the third command ran |
 | `plugins/known_marketplaces.json` | `installLocation`, which for a directory source **is the working tree** |
 | `plugins/installed_plugins.json` | `scope`, a `version`, a `gitCommitSha`, and an `installPath` under `plugins/cache/` |
 
