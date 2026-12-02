@@ -12310,7 +12310,7 @@ directory, a `workflows` field or a `.js` file anywhere in the core plugin.
 | the name | `mjolnir-orchestration:item`: the plugin's name, then the script's `meta.name`, the namespace the harness gives a plugin workflow |
 | what starts it | the Workflow tool, given that name and the `args` `orchestrate.py script` prints, which the script reads as its `args` global. ⛔ Never a path into the plugin: an installed copy sits in the harness's plugin cache under a version the core cannot know, and a session may start a workflow from a path only where it may already read |
 | what approves it | the harness's own prompt, which offers *don't ask again* for a plugin workflow run by name. Under `claude -p`, an allow rule `Workflow(mjolnir-orchestration:item)` |
-| who installs it | a project stating `orchestration.item: workflow`, and nobody else: `/plugin install mjolnir-orchestration@mjolnir`. The adoption check names it as optional, and counts it against a project only where that project states this value |
+| who installs it | a project stating `orchestration.item: workflow`, and nobody else: `/plugin install mjolnir-orchestration@mjolnir`, at user scope or for that project. The adoption check reads it at both, the most local settings file answering first, names it as optional, and counts it against a project only where that project states this value |
 
 Measured on 2026-12-02 under `claude -p` with Claude Code 2.1.326, the plugin loaded by
 `--plugin-dir`: the session listed `mjolnir-orchestration:item` among its commands, the allow rule
@@ -12691,6 +12691,12 @@ that tree at all, whether a configuration exists that [§ 1](#1-roots)'s own rea
 [§ 3](#3-tracker-port) port answers for its kind, and which of [§ The loop](#the-loop)'s roles it
 carries against which the toolkit ships. The reader and the port are the ones a role would run on,
 imported rather than reimplemented.
+
+The first fact is read for both plugins of the marketplace. The core's is required. The second's,
+[§ 50](#where-the-workflow-ships-and-what-runs-it)'s `mjolnir-orchestration`, is reported on every
+target as optional. It counts against a project only where that project's own file states
+`orchestration.item: workflow` and the plugin does not resolve. Where the project's file is refused,
+whether it needs the plugin is reported unestablished, never as a file that states nothing.
 
 A project's own facts and a probe of the port are kept apart. A target that has written
 no configuration can still have its port asked, through a configuration the invocation names or the
