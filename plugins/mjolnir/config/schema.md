@@ -12664,14 +12664,20 @@ at the tracker's bound never reads `done`, however empty the part that was read.
 ⛔ **An item that has landed is not open work**, whatever status the tracker still shows. A
 ladder may put a status between the merge and the terminal one whose writer is a person, and an
 item resting there waits on that writer. It has landed where this run merged it, which `--landed`
-names, or where its claim reads landed. The run's own record comes first, because a claim whose ref
-was deleted on the merge reads free. A landed item is never started again, and it does not hold the
-grouping's QA back, which is read before the person's own acts. As a blocker it holds nothing back
-either: its code is on the base a dependent's claim is cut from, so the item it unblocked is offered
-to the next link while its status still lags. Where the project's own ordering withholds that item
-on its blocker's status, the ordering's answer stands, by the rule above. A blocker whose claim
-could not be read still blocks and is named unread. A blocker in another repository is held to its
-status, since a landing read here under its number is another item's.
+names, or where its claim reads landed. The run's own record comes first: the finishing role's
+release takes the tree and the local branch, and the published ref too where the procedure deletes
+it, so a claim [§ 10](#the-claim-on-a-work-item) could read landed from either is left with nothing
+to read and reads free. The record is held by the one session that owns the chain, and it names
+every item whose merge the finishing role read back in an earlier link and nothing else. An item
+named both held and landed is refused. A landed item is never started again, and it does not hold
+the grouping's QA back, which is read before the person's own acts. As a blocker it holds nothing
+back either: its code is on the base a dependent's claim is cut from, so the item it unblocked is
+offered to the next link while its status still lags. Where the project's own ordering withholds
+that item on its blocker's status, the ordering's answer stands, by the rule above. A blocker whose
+claim could not be read still blocks and is named unread. A blocker in another repository is held
+to its status, since a landing read here under its number is another item's. For the same reason an
+item of the grouping in another repository is never read landed or claimed here: it is named and
+stays open.
 
 `script` refuses a tree that is not on the item's claim. A link's pipelines run in trees the
 starting role cut, so every tree a link touches is one the claim knows. And it starts no agent under

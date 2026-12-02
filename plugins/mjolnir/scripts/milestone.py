@@ -412,10 +412,11 @@ def batch(tracker: ports.Port, grouping: str, value: str, offered: list[str] | N
     work, whatever status the tracker still shows: it waits on the status's own writer, is never
     started again, and as a blocker of this repository it holds nothing back. It has landed where
     this run merged it, which `landed_here` names, or where its claim reads landed. The run's own
-    record comes first because a claim whose ref was deleted on the merge reads free. `held_here`
-    names the items this run claimed for an earlier link and that are still open; each is resumed
-    first, before any new item, inside the same width. `repo` is the repository the claims are
-    read in: a blocker stating another one is never cleared by a landing read here.
+    record comes first because a released claim has neither ref nor branch left and reads free.
+    `held_here` names the items this run claimed for an earlier link and that are still open; each
+    is resumed first, before any new item, inside the same width, and an item named under both is
+    refused. `repo` is the repository the claims are read in: an item or a blocker stating another
+    one is never read landed or claimed here.
     """
     if offered is None:
         raise MilestoneError(f"{offered_why}; name the items to start instead ({CITATION}).")
@@ -431,7 +432,17 @@ def batch(tracker: ports.Port, grouping: str, value: str, offered: list[str] | N
     cut = listing.get("at_limit") is True
     ours = [number for number in (held_here or []) if number]
     merged = [number for number in (landed_here or []) if number]
-    readings: dict[str, tuple[str, str]] = {}
+    both = sorted(set(ours) & set(merged))
+    if both:
+        raise MilestoneError(f"item {', '.join(both)} is named both held and landed; a run holds "
+                             f"an item it has not merged, so one of the two is wrong ({CITATION}).")
+    # An item of the grouping that states another repository is not this root's to claim or to
+    # read a landing of: a claim read here under its number is another item's.
+    abroad_items = {_number(one): reader.as_text(one.get("repo")) for one in items
+                    if reader.as_text(one.get("repo")).lower() not in ("", (repo or "").lower())}
+    readings: dict[str, tuple[str, str]] = {
+        number: (ELSEWHERE, f"in {where}, not the repository this run claims in")
+        for number, where in abroad_items.items()}
 
     def claim_of(number: str) -> tuple[str, str]:
         # Each claim is read once per link, however many candidates name it as a blocker: a
@@ -529,14 +540,14 @@ def link_batch(resolved: reader.Config, tracker: ports.Port, grouping: str, valu
 
 
 def repo_at(resolved: reader.Config, root: str) -> str | None:
-    """The repository the code root `root` addresses, or None where no root of the project is it."""
-    for view in resolved.views.values():
-        if os.path.abspath(view.code_root) == os.path.abspath(root):
-            return reader.as_text(view.get("host.repo")) or None
-    return None
+    """The repository a call standing in `root` addresses, by § 1's own reading, or None."""
+    try:
+        return reader.as_text(resolved.standing_in(root).get("host.repo")) or None
+    except reader.ConfigError:
+        return None
 
 
-FREE, HELD, LANDED, UNREAD_CLAIM = "free", "held", "landed", "unread"
+FREE, HELD, LANDED, UNREAD_CLAIM, ELSEWHERE = "free", "held", "landed", "unread", "elsewhere"
 
 
 def claim_reading(root: str, tree_dir: str) -> Taken:
@@ -1247,13 +1258,18 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
             handle.write("1\n")
         ordered = _example(orchestration={"milestone": "workflow", "width": 1},
                            **{"ordering.command": f"cat '{queue}'"})
-        here = next(iter(ordered.views.values())).code_root
+        # The root is handed as a directory inside the code root, and every blocker states the
+        # project's own repository, as the code host's adapters write one on every blocker.
+        view = next(iter(ordered.views.values()))
+        here = os.path.join(view.code_root, "inside")
         world: dict[str, str] = {"1": "initial"}
         claimed: dict[str, tuple[str, str]] = {}
 
         def link(merged: list[str]) -> reader.Block:
+            blocker = dict(item(1, world["1"]))
+            blocker["repo"] = reader.as_text(view.get("host.repo"))
             return link_batch(ordered, _planted_tracker(
-                running, [item(1, world["1"]), item(2, "initial")], {"2": [item(1, world["1"])]}),
+                running, [item(1, world["1"]), item(2, "initial")], {"2": [blocker]}),
                 "grouping", "Sprint 4", here, lambda n: claimed.get(n, (FREE, "free")), [], merged)
 
         first = link([])
@@ -1298,6 +1314,19 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
           "grouping", "Sprint 4", ["2", "3"], "read", counting, 2)
     check("a blocker two candidates share has its claim read once in a link",
           asked.count("9") == 1, repr(asked))
+    why = refused(lambda: batch(_planted_tracker(running, [item(1, "initial")], {}), "grouping",
+                                "Sprint 4", ["1"], "read", lambda n: (FREE, "free"), 1,
+                                held_here=["1"], landed_here=["1"]))
+    check("⛔ an item named both held and landed is refused, never read as either",
+          why is not None and "both held and landed" in why, str(why))
+    other = dict(item(7, "initial"))
+    other["repo"] = "someone/elsewhere"
+    span = batch(_planted_tracker(running, [other], {}), "grouping", "Sprint 4", ["7"], "read",
+                 lambda n: (LANDED, "landed") if n == "7" else (FREE, "free"), 1,
+                 landed_here=["7"], repo="ours/here")
+    check("⛔ an item of the grouping in another repository is neither landed nor started here, "
+          "and stays open", span["landed"] == [] and span["items"] == []
+          and span["open"] == ["7"] and span["done"] is False, repr(span))
 
     def cut_listing(value: str, *, grouping: reader.Block) -> reader.Block:
         return {"items": [item(5, "terminal")], "at_limit": True, "limit": 1}
