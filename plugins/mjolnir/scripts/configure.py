@@ -37,6 +37,12 @@ What this module owns, which none of its callers should perform again:
     that it still loads, and once that it carries the change.
   * **The routing**, so that a value a repository may not hold reaches § 28's
     own file and never the tracked one.
+  * **The proposal**, which is what a person is shown first: a whole
+    configuration built from what was read, what the best-matching configured
+    project beside this one states, and the surface's own defaults, every value
+    saying which. ⛔ **Held to the reader before anything is asked**, so a
+    question is never put whose answer the write would refuse, and what is left
+    to ask is counted in decisions rather than in keys.
 
 ⛔ **It writes nothing to the tracker and nothing to the code host.** Every call
 it makes is a read; a setup step that labelled, filed or moved anything would be
@@ -45,12 +51,18 @@ adopting a project by changing it.
 ⚠️ **What it does not decide is an answer.** Where a value is neither detected nor
 derivable, the question is put and this module waits: the carrier that invokes it
 asks the person, hands the answers back, and nothing here picks a default for a
-key the surface does not mark one for.
+key the surface does not mark one for. A proposed value is not a decision
+either: it is shown with where it came from, and it is written only once a
+person hands the proposal back.
 
 Usage:
     configure.py [--skills-root DIR]          whether this project is configured, what
                                           the interrogation sees, and how many
                                           questions stand
+    configure.py propose [--answers FILE] [--search-root DIR] [--sibling NAME]
+                         [--out FILE]     a whole configuration, every value
+                                          saying where it came from, and the
+                                          decisions left to ask
     configure.py questions [--answers FILE]   every question, in the surface's order
     configure.py interrogate [--code-root DIR]
                                           what the host and the tracker answer,
@@ -71,9 +83,11 @@ answer is not the same thing as a write that would have been wrong.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import fnmatch
 import importlib
+import io
 import json
 import os
 import re
@@ -2555,9 +2569,17 @@ def questions(
         # rather than off the key: a project that wrote `day_log:` and no
         # `extra_exclusions` has addressed that facet, while one that wrote no
         # `host.runner` at all has not been asked about a runner yet.
+        # ⛔ **Except a block that states its carrier and nothing else**, which
+        # has answered *which* carrier and none of what that carrier reads: a
+        # priority answered `label` still owes the prefix its labels carry, and
+        # reading the bare discriminator as the facet addressed is how those
+        # keys never reached a question at all.
         if answers is not None and not _owed(facts, answers, path):
             parent = path.rpartition(".")[0]
-            if parent and _at(answers, parent) is not None:
+            if (
+                parent and _at(answers, parent) is not None
+                and not _names_its_carrier_alone(_at(answers, parent))
+            ):
                 continue
         condition = sorted(
             f"{on} = {value}"
@@ -2608,6 +2630,21 @@ def questions(
 # A literal discriminator: the one value a fence shows for a block's `kind` or
 # `carrier`, rather than the alternation the facet's own statement carries.
 DISCRIMINATORS = ("kind", "carrier")
+
+
+def _names_its_carrier_alone(value: Value) -> bool:
+    """Whether a block states which carrier it has and none of that carrier's keys.
+
+    ⚠️ The absence record beside a carrier is part of naming it, so a block
+    carrying only those is still one that says nothing about what is carried.
+    """
+    return (
+        isinstance(value, dict)
+        and any(name in value for name in DISCRIMINATORS)
+        # An absent carrier reads nothing, so there is nothing beside it to owe.
+        and not any(value.get(name) == ABSENT for name in DISCRIMINATORS)
+        and all(name in DISCRIMINATORS or name in RECORD_LEAVES for name in value)
+    )
 LITERAL = re.compile(r"^[A-Za-z][\w-]*$")
 
 
@@ -3976,6 +4013,1005 @@ def unmark(skills_root: str) -> Unmarked:
     ]}
 
 
+# --- the proposal -----------------------------------------------------------
+#
+# ⛔ **A proposal is offered and never taken.** Every value it carries is shown
+# with where it came from, and writing it is still `write`'s act on answers a
+# person handed over -- so a value proposed here is a value the person confirmed
+# by handing the proposal back, which is their decision as much as an answer
+# typed out is. What stays forbidden is the silent half: a value this module
+# picked that no report names.
+#
+# ⛔ **And every refusal here is the reader's own.** This section states no rule
+# about what a configuration may hold: it asks the reader, which is the one
+# statement of those rules, and turns what the reader says into a question that
+# is dropped, reopened or added. A constraint written out a second time here
+# would be free to disagree with the one that refuses the write.
+
+# Where one proposed value came from. The four the reply names, and the one a
+# person's own answer carries.
+FROM_READ, FROM_SIBLING, FROM_DEFAULT, FROM_ANSWER, FROM_FILE = (
+    "read", "sibling", "default", "answered", "stated",
+)
+
+# What a sibling's configuration states that is **that project's own** and so is
+# never proposed here. ⛔ Each is a decision rather than a shape a parser could
+# find, which is why the reason sits beside it -- `COLLECTIONS`' own placement.
+# ⚠️ The directories § 40 offers per repository join this at run time, read off
+# the reader's own list rather than spelled again.
+NOT_CARRIED: dict[str, str] = {
+    "roots":
+        "where this project's code sits is read from its own tree (§ 1)",
+    "host.kind":
+        "the host is read from this project's own remote (§ 2)",
+    "host.repo":
+        "the slug is read from this project's own remote (§ 2)",
+    "host.checks":
+        "the workflows are the ones this project's own tree defines (§ 2)",
+}
+
+# What a sibling states that names something outside any repository -- a board,
+# a machine, a document. ⛔ Offered with the question and never proposed: a
+# sibling's board accepted unread is another project's backlog written to, and a
+# sibling's target is another project's machine deployed to, each having done
+# something plausible first.
+OFFERED_FROM_SIBLING: dict[str, str] = {
+    "tracker.project":
+        "the project a tracker is addressed by is each repository's own (§ 3)",
+    "tracker.project_key":
+        "the key a tracker is addressed by is each repository's own (§ 3)",
+    "tracker.board":
+        "the board a tracker is addressed by is each repository's own (§ 3)",
+    "tracker.lists":
+        "a board's lists are that board's own (§ 3)",
+    "deploy":
+        "a deploy target names a machine and the command that reaches it (§ 33)",
+    "verify.identity":
+        "what a target is judged on is keyed by that project's own targets (§ 33)",
+    "verify.browser":
+        "the instrument is keyed by that project's own targets (§ 33)",
+    "billing.projects":
+        "which projects a period spans is that project's own list (§ 37)",
+    "ordering.record.document":
+        "the document an order is kept in is that project's own file (§ 40)",
+}
+
+# What `_refusal` names where the reader could not read a trial at all, which
+# is neither a refusal of a key nor an acceptance.
+UNREADABLE = "<the reader>"
+
+# How far the walk below goes before it stops and says so.
+WALK_LIMIT = 80
+OPTION_LIMIT = 16
+
+INDEXED = re.compile(r"\[\d+\]")
+
+
+class Sibling(TypedDict):
+    """One configured project beside this one, and how closely it matches."""
+
+    name: str
+    path: str
+    score: float
+    stack: float
+    host: bool
+    owner: bool
+
+
+class Tagged(TypedDict):
+    """One proposed value, with where it came from."""
+
+    key: str
+    value: Value
+    source: str
+    because: str
+
+
+class Refused(TypedDict):
+    """One value the reader refused, taken back out of the proposal."""
+
+    key: str
+    value: Value
+    source: str
+    because: str
+
+
+class Decision(TypedDict, total=False):
+    """One thing a person is asked: a question, and the keys that follow from it."""
+
+    key: str
+    section: str
+    question: str
+    menu: Value | Sequence[Value]
+    menu_from: str | None
+    required: bool
+    private: bool
+    absent_case: str | None
+    offered: str | None
+    follows: list[str]
+    then_asks: dict[str, list[str]]
+    dropped: dict[str, str]
+    owed_because: str
+    refused: Value
+    refused_because: str
+    sibling_states: Value
+    sibling: str
+    sibling_because: str
+
+
+class Proposal(TypedDict):
+    """The whole configuration this project is offered, and what is left to ask."""
+
+    skills_root: str
+    configured: bool
+    search_root: str
+    sibling: Sibling | None
+    siblings: list[Sibling]
+    interrogation: list[Reading]
+    proposal: Block
+    values: list[Tagged]
+    defaults: list[Tagged]
+    left_unset: list[Tagged]
+    refused: list[Refused]
+    to_ask: list[Decision]
+    decisions: int
+    keys_behind_them: int
+    plan: Written
+    report: list[str]
+
+
+def _over(base: Value, top: Value) -> Value:
+    """`top` laid over `base`: a mapping is merged, anything else replaces.
+
+    ⚠️ A list replaces whole, for the reason `_value_paths` reads one as a
+    value: an entry's position carries meaning, so merging two lists would be
+    choosing which entry each one names.
+
+    ⛔ **And a block answered under another kind replaces whole.** The keys
+    beside a `carrier` or a `kind` are that carrier's, so an answer of `label`
+    laid over a sibling's `field` block would keep the field's keys under a
+    carrier that reads none of them -- and hide the label's own from the
+    reader, which then has nothing to ask for.
+    """
+    if isinstance(base, dict) and isinstance(top, dict):
+        if any(
+            name in top and name in base and top[name] != base[name]
+            for name in DISCRIMINATORS
+        ):
+            return top
+        merged: Block = dict(base)
+        for key, value in top.items():
+            merged[key] = _over(merged.get(key), value) if key in merged else value
+        return merged
+    return top
+
+
+def _copied(value: Value) -> Value:
+    return copy.deepcopy(value)
+
+
+def _raw_parts(key: str) -> list[str | int]:
+    """A reader's own key -- `tiers[0].tier` -- as the steps that reach it."""
+    parts: list[str | int] = []
+    for segment in key.split("."):
+        name, _, rest = segment.partition("[")
+        parts.append(name)
+        for index in re.finditer(r"\d+", rest):
+            parts.append(int(index.group()))
+    return parts
+
+
+def _raw_at(data: Value, key: str) -> Value:
+    """What a block states at a key as the reader spells it, or `None`."""
+    node = data
+    for part in _raw_parts(key):
+        if isinstance(part, int):
+            if not isinstance(node, list) or part >= len(node):
+                return None
+            node = node[part]
+        else:
+            if not isinstance(node, dict) or part not in node:
+                return None
+            node = node[part]
+    return node
+
+
+def _settable(key: str) -> str:
+    """The path a reader's key is put at or taken from: up to the list it is inside.
+
+    ⚠️ A key inside a list is answered by the list, which is edited whole, so
+    what is reopened for `tiers[0].tier` is `tiers`.
+    """
+    return key.split("[", 1)[0]
+
+
+def _taken_out(data: Block, path: str) -> None:
+    """Take one dotted path out, and every block above it that this empties.
+
+    ⚠️ `_unset` leaves an emptied block in place, because a project that wrote
+    one has said something. Here the block was a sibling's and what emptied it
+    is this module declining to carry its one key, so an empty block left
+    behind would be a statement nobody made.
+    """
+    _unset(data, path)
+    parts = path.split(".")
+    for depth in range(len(parts) - 1, 0, -1):
+        above = ".".join(parts[:depth])
+        if _at(data, above) == {}:
+            _unset(data, above)
+        else:
+            break
+
+
+def _put(data: Block, path: str, value: Value) -> None:
+    """State one dotted path in a block, making the mappings above it."""
+    *parents, leaf = path.split(".")
+    node = data
+    for name in parents:
+        inner = node.get(name)
+        if not isinstance(inner, dict):
+            inner = {}
+            node[name] = inner
+        node = inner
+    node[leaf] = value
+
+
+def _pattern(key: str) -> str:
+    """A reader's key as the surface declares it: no index, and `*` for a chosen name."""
+    return normalized(INDEXED.sub("", key))
+
+
+def _stack(root: str) -> dict[str, int]:
+    """What a tree is made of: how many files it tracks under each extension.
+
+    ⛔ Counted and never named: a table of build files here would be this module
+    deciding which stacks exist. Two trees built the same way track the same
+    kinds of file in the same proportions, whatever the kinds are.
+    """
+    listed = _git(root, "ls-files")
+    names = listed.splitlines() if listed else []
+    if not names:
+        try:
+            names = [one for one in os.listdir(root) if not one.startswith(".")]
+        except OSError:
+            names = []
+    counted: dict[str, int] = {}
+    for name in names:
+        base = os.path.basename(name)
+        kind = os.path.splitext(base)[1] or base
+        counted[kind] = counted.get(kind, 0) + 1
+    return counted
+
+
+def _alike(one: dict[str, int], other: dict[str, int]) -> float:
+    """How alike two trees' makeups are, from 0 to 1."""
+    kinds = set(one) | set(other)
+    most = sum(max(one.get(kind, 0), other.get(kind, 0)) for kind in kinds)
+    if not most:
+        return 0.0
+    return sum(min(one.get(kind, 0), other.get(kind, 0)) for kind in kinds) / most
+
+
+def siblings(
+    skills_root: str, search_root: str, detected: dict[str, Value],
+) -> tuple[list[tuple[Sibling, Block]], list[str]]:
+    """Every configured project under the search root, best match first.
+
+    ⛔ **Stack first, then host**: two projects built the same way share their
+    checks, their tiers and their deploy shape, which is most of a
+    configuration, while two on one host share a landing method. The match is
+    reported with both halves, so a person sees why a sibling was preferred.
+    """
+    found: list[tuple[Sibling, Block]] = []
+    report: list[str] = []
+    here = os.path.realpath(skills_root)
+    try:
+        entries = sorted(os.listdir(search_root))
+    except OSError as error:
+        return [], [f"{search_root} could not be listed ({error}), so no sibling was read."]
+    mine = _stack(skills_root)
+    repo = detected.get("host.repo")
+    owner = repo.split("/", 1)[0] if isinstance(repo, str) and "/" in repo else None
+    for name in entries:
+        root = os.path.join(search_root, name)
+        path = os.path.join(root, config.CONFIG_PATH)
+        if os.path.realpath(root) == here or not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as handle:
+                stated = _loaded(handle.read())
+        except (OSError, ConfigError, yaml.YAMLError) as error:
+            report.append(f"{name}: its configuration could not be read ({error}), so it is no candidate.")
+            continue
+        if not isinstance(stated, dict):
+            report.append(f"{name}: its configuration is not a block of keys, so it is no candidate.")
+            continue
+        theirs = _at(stated, "host.repo")
+        same_host = (
+            detected.get("host.kind") is not None
+            and _at(stated, "host.kind") == detected.get("host.kind")
+        )
+        same_owner = (
+            owner is not None and isinstance(theirs, str)
+            and theirs.split("/", 1)[0] == owner
+        )
+        stack = _alike(mine, _stack(root))
+        found.append(({
+            "name": name,
+            "path": root,
+            "score": round(2 * stack + (1.0 if same_host else 0.0) + (0.5 if same_owner else 0.0), 3),
+            "stack": round(stack, 3),
+            "host": same_host,
+            "owner": same_owner,
+        }, stated))
+    found.sort(key=_best_first)
+    return found, report
+
+
+def _best_first(pair: tuple[Sibling, Block]) -> tuple[float, str]:
+    """The order siblings are ranked in: the closest match, then the name."""
+    return -pair[0]["score"], pair[0]["name"]
+
+
+def _backdrop(answers: Block) -> Block:
+    """A whole configuration for the reader to read a partial one against.
+
+    ⚠️ The shipped example for the tracker the answers state, or the one for no
+    tracker. It is never output: every block the answers state replaces its
+    block here, so what the reader says is about the answers, and a block they
+    do not state yet is read as some project's rather than as missing.
+    """
+    kind = _at(answers, "tracker.kind")
+    names = _examples()
+    wanted = next(
+        (name for name in names if os.path.splitext(name)[0] == kind), "none.yaml",
+    )
+    return _an_example(wanted)
+
+
+def _refusal(
+    surface_text: str, skills_root: str, answers: Block, backdrop: Block,
+) -> ConfigError | None:
+    """What the reader refuses these answers for, read against the backdrop, or `None`."""
+    whole: Block = dict(backdrop)
+    whole.update(answers)
+    # ⚠️ Routed as the write routes it, where the project states § 28's file.
+    # Where it states none the value is left in place for the trial alone: the
+    # reader would otherwise report a key the answers carry as missing, and
+    # what is actually short -- the private layer -- is `propose`'s to ask.
+    tracked: Block = whole
+    private: Block = {}
+    if _at(whole, "private.carrier") == config.PRIVATE_FILE:
+        tracked, private = routed(surface_text, whole)
+    try:
+        config.load_text(
+            render(surface_text, tracked, mark=False), skills_root, check_paths=False,
+            private_layer=private if _named_blocks(tracked) else None,
+        )
+    except ConfigError as refused:
+        return refused
+    except OSError as error:
+        return ConfigError(UNREADABLE, str(error))
+    except (TypeError, ValueError, AttributeError, KeyError, IndexError) as error:
+        # ⚠️ A shape the reader has no refusal for and falls over on. Only a
+        # stand-in produces one here -- a value no person gave -- and it is
+        # answered as unreadable so the walk tries another, never as accepted.
+        return ConfigError(UNREADABLE, f"{type(error).__name__}: {error}")
+    return None
+
+
+ALTERNATION = re.compile(r"[\w-]+(?: \| [\w-]+)+")
+
+
+def _stand_ins(every: dict[str, Question], pattern: str, because: str = "") -> list[Value]:
+    """Values to try at a key the reader asks for, so the walk can go on past it.
+
+    ⛔ Never output and never written: a stand-in exists to find out what the
+    reader asks for *next*, which is the whole of what makes a follow-up
+    question arrive with the one it follows.
+    """
+    question = every.get(pattern)
+    tried: list[Value] = []
+    menu = question["menu"] if question else None
+    if isinstance(menu, (list, tuple)):
+        members = [one for one in menu if isinstance(one, (str, int, bool))]
+        # The absent case first: it asks for nothing after it, so the walk
+        # learns what the reader wants beside the facet rather than inside it.
+        tried += [one for one in members if one == ABSENT]
+        tried += [one for one in members if one != ABSENT][:3]
+        tried += [[one] for one in members[:1]]
+    # ⚠️ And the words the reader's own refusal offers -- `automatic | asked` --
+    # which is the reader stating a closed set this module has no other copy of.
+    for stated in ALTERNATION.finditer(because):
+        tried += [one for one in stated.group().split(" | ") if one != ABSENT][:3]
+    tried += ["a-stand-in", ["a-stand-in"], [], 1, True, {"a-stand-in": "a-stand-in"}]
+    return tried
+
+
+def _stood_in(trial: Block, at: str, stand_in: Value) -> Block:
+    """A trial with one stand-in placed, and its reason where it is an absence."""
+    attempt: Block = config.as_block(_copied(trial))
+    _put(attempt, at, stand_in)
+    facet, _, leaf = at.rpartition(".")
+    if stand_in == ABSENT and leaf == "carrier" and facet:
+        _put(attempt, f"{facet}.absent_reason", "a-stand-in")
+    return attempt
+
+
+def _follows_a_stand_in(placed: list[str], key: str, because: str) -> bool:
+    """Whether what the reader asks for is a consequence of a stand-in, not of the answers.
+
+    ⛔ A stand-in is this module's guess at a value nobody gave, so a key the
+    reader wants *because of* one is no question for a person: it is under the
+    block a stood-in discriminator opened, or the reader's own words name the
+    stand-in. Reporting it would ask about a carrier nobody chose.
+    """
+    for at in placed:
+        facet, _, leaf = at.rpartition(".")
+        if leaf in DISCRIMINATORS and facet and key.startswith(f"{facet}."):
+            return True
+        if f"`{at}`" in because:
+            return True
+    return "a-stand-in" in because
+
+
+def _walk(
+    surface_text: str, skills_root: str, answers: Block, backdrop: Block,
+    every: dict[str, Question], sources: dict[str, tuple[str, str]],
+) -> tuple[list[Refused], dict[str, str], list[str], Block]:
+    """Ask the reader about the proposal until it accepts or stops making progress.
+
+    What comes back is `(the values it refused, the keys it asks for, a report,
+    the answers with every stand-in the walk placed)` -- the last for a caller
+    that has to ask the reader one more thing against the same backdrop.
+    ⛔ A refused value is **taken out** of `answers`, which is what reopens its
+    question; a key asked for is left unstated and named.
+
+    ⚠️ A refusal of a *stated* value that rests on a stand-in -- the reader's
+    words name one -- proves nothing about that value, so the walk stops there
+    and says so. The next run, with the asked-for keys answered, reads it clean.
+    """
+    refused: list[Refused] = []
+    owed: dict[str, str] = {}
+    report: list[str] = []
+    trial: Block = config.as_block(_copied(answers))
+    filled = False
+    placed: list[str] = []
+    for _step in range(WALK_LIMIT):
+        said = _refusal(surface_text, skills_root, trial, backdrop)
+        if said is None:
+            return refused, owed, report, trial
+        key = str(said.key)
+        because = " ".join(str(said).split())
+        if key == UNREADABLE:
+            report.append(f"the reader's walk stopped: the reader could not read the proposal ({because}).")
+            return refused, owed, report, trial
+        at = _settable(key)
+        top = at.split(".", 1)[0]
+        if _raw_at(answers, key) is not None and _raw_at(trial, key) == _raw_at(answers, key):
+            source, _note = _source_of(sources, at)
+            # ⚠️ A refusal that rests on a stand-in proves nothing about the
+            # value it names, and a value a person stated is never taken out on
+            # that evidence. One a sibling or a default supplied is: the
+            # proposal is built again on every run, so it is back on the next.
+            rests = filled and _follows_a_stand_in(placed, at, because)
+            if source == FROM_READ or (rests and source in (FROM_ANSWER, FROM_FILE)):
+                report.append(
+                    f"the reader's walk stopped at `{key}`"
+                    + (", on a refusal that rests on a stand-in, so nothing is "
+                       "concluded about it" if rests
+                       else ", a value this project's own tree states")
+                    + f": {because}"
+                )
+                return refused, owed, report, trial
+            facet, _, leaf = at.rpartition(".")
+            if leaf in DISCRIMINATORS and facet:
+                # The keys beside a refused carrier were that carrier's, so the
+                # block goes back to being asked as one thing.
+                at = facet
+            refused.append({
+                "key": at, "value": _copied(_raw_at(answers, at)),
+                "source": source, "because": because,
+            })
+            _unset(answers, at)
+            _unset(trial, at)
+            continue
+        if top not in answers and _raw_at(trial, key) is not None:
+            # The backdrop's own block, which the answers do not state: nothing
+            # here is about this project.
+            report.append(
+                f"the reader's walk stopped at `{key}`, in a block the proposal "
+                f"does not state yet: {because}"
+            )
+            return refused, owed, report, trial
+        pattern = _pattern(key)
+        moved = False
+        for stand_in in _stand_ins(every, pattern, because):
+            attempt = _stood_in(trial, at, stand_in)
+            again = _refusal(surface_text, skills_root, attempt, backdrop)
+            if again is None or _settable(str(again.key)) not in (at, UNREADABLE):
+                trial = attempt
+                moved = True
+                break
+        if not _follows_a_stand_in(placed, at, because):
+            owed.setdefault(pattern, because)
+        placed.append(at)
+        filled = True
+        if not moved:
+            report.append(
+                f"the reader's walk stopped at `{key}`, which no stand-in "
+                f"satisfies: {because}"
+            )
+            return refused, owed, report, trial
+    report.append(
+        f"the reader's walk stopped after {WALK_LIMIT} steps without the reader "
+        "accepting, so what it asks for beyond them is unestablished."
+    )
+    return refused, owed, report, trial
+
+
+def _source_of(sources: dict[str, tuple[str, str]], path: str) -> tuple[str, str]:
+    """Where the value at a path came from: the nearest statement at or above it."""
+    parts = path.split(".")
+    for depth in range(len(parts), 0, -1):
+        found = sources.get(".".join(parts[:depth]))
+        if found:
+            return found
+    under = sorted(
+        {found for key, found in sources.items() if key.startswith(f"{path}.")}
+    )
+    return under[0] if under else (FROM_ANSWER, "")
+
+
+def _option(
+    surface_text: str, skills_root: str, answers: Block, walked: Block, backdrop: Block,
+    every: dict[str, Question], key: str, option: Value,
+) -> tuple[str | None, list[str]]:
+    """Whether the reader would refuse one option of a menu, and what it asks for under it.
+
+    `(why the option is dropped, or None; the keys that option then asks)`.
+    ⛔ Dropped on two readings and no third: the reader refuses the option
+    itself, or it names a value the answers already state **outside** this
+    key's own block, so no later answer under the option can clear it.
+    """
+    facet = key.rpartition(".")[0]
+    # ⚠️ Against the walked answers, so the reader gets as far as this option:
+    # read against the bare ones it would stop at the first key anything else
+    # still owes. The facet's own stand-ins come out first, being the walk's
+    # guess at the very thing this trial varies.
+    trial: Block = config.as_block(_copied(walked))
+    if facet and _at(answers, facet) is None:
+        _unset(trial, facet)
+    trial = _stood_in(trial, key, option)
+    asks: list[str] = []
+    for _step in range(OPTION_LIMIT):
+        said = _refusal(surface_text, skills_root, trial, backdrop)
+        if said is None:
+            return None, asks
+        named = str(said.key)
+        at = _settable(named)
+        because = " ".join(str(said).split())
+        if named == UNREADABLE:
+            return None, asks
+        inside = at == facet or at.startswith(f"{facet}.") if facet else at == key
+        if not inside:
+            stated = _raw_at(answers, named) is not None or (
+                _raw_at(answers, at.rpartition(".")[0] or at) is not None
+            )
+            return (because if stated else None), asks
+        if at == key:
+            return because, asks
+        moved = False
+        for stand_in in _stand_ins(every, _pattern(named), because):
+            attempt = _stood_in(trial, at, stand_in)
+            again = _refusal(surface_text, skills_root, attempt, backdrop)
+            if again is None or _settable(str(again.key)) not in (at, UNREADABLE):
+                trial = attempt
+                moved = True
+                break
+        if _pattern(named) not in asks:
+            asks.append(_pattern(named))
+        if not moved:
+            # ⚠️ Not a reason to drop the option: a stand-in is a crude value,
+            # and a key none of them satisfies may be one a person's own answer
+            # does. What is known is that the option asks for the key.
+            return None, asks
+        if _pattern(named) not in asks:
+            asks.append(_pattern(named))
+    return None, asks
+
+
+def _group(answers: Block, path: str) -> str:
+    """The decision a standing question belongs to: the shortest prefix nothing states.
+
+    ⛔ This is what makes the count a count of decisions. Every key under a
+    block nobody has addressed follows from one answer -- whether the project
+    carries the block at all -- so they are one thing to ask and not one each.
+    """
+    parts = absolute(path).split(".")
+    for depth in range(1, len(parts) + 1):
+        prefix = ".".join(parts[:depth])
+        stated = _at(answers, prefix)
+        # ⚠️ A block naming its carrier alone has not addressed what the carrier
+        # reads, so those keys are one decision under it too.
+        if stated is None or (depth < len(parts) and _names_its_carrier_alone(stated)):
+            return prefix
+    return absolute(path)
+
+
+def propose(
+    skills_root: str, answers: Block | None = None, *,
+    search_root: str | None = None, sibling: str | None = None,
+) -> Proposal:
+    """A whole configuration for this project, and the few things left to ask.
+
+    ⛔ **Built from four places, most trusted last, and every value says which**:
+    the sibling that matches best, what the interrogation read, the surface's
+    own defaults for a block nothing else states, and the answers a person has
+    given so far, which win over all of it. The file a configured project
+    already has counts as its answers.
+
+    ⛔ **Then held to the reader before anything is asked**, which is what keeps
+    a question from being put whose answer the write would refuse.
+    """
+    surface = config.surface_for(skills_root)
+    with open(surface, encoding="utf-8") as handle:
+        surface_text = handle.read()
+    facts = config.surface_facts(surface_text)
+    given: Block = config.as_block(_copied(answers or {}))
+    report: list[str] = []
+    sources: dict[str, tuple[str, str]] = {}
+
+    configured = config.configured(skills_root)
+    stated: Block = {}
+    if configured:
+        with open(os.path.join(skills_root, config.CONFIG_PATH), encoding="utf-8") as handle:
+            stated = config.as_block(_loaded(handle.read()))
+
+    # The readings, taken against everything stated so far so the tracker can be
+    # addressed where the answers or the file address it.
+    seen = interrogate(skills_root, config.as_block(_over(stated, given)))
+    detected = seen["detected"]
+
+    where = os.path.abspath(
+        search_root if search_root else os.path.dirname(os.path.abspath(skills_root))
+    )
+    ranked, unread = siblings(skills_root, where, detected)
+    report += unread
+    chosen: tuple[Sibling, Block] | None = None
+    if sibling:
+        wanted = os.path.realpath(sibling if os.path.isabs(sibling) else os.path.join(where, sibling))
+        chosen = next(
+            (pair for pair in ranked if os.path.realpath(pair[0]["path"]) == wanted), None,
+        )
+        if chosen is None:
+            report.append(
+                f"`{sibling}` is no configured project under {where}, so no sibling "
+                "was read. ⛔ Not replaced by the best match: a named sibling that "
+                "is not there is a question, never a second choice."
+            )
+    elif ranked:
+        chosen = ranked[0]
+
+    proposal: Block = {}
+    offers: dict[str, Value] = {}
+    declared_blocks = blocks(surface_text)
+    if chosen:
+        about, theirs = chosen
+        note = f"`{about['name']}` states it"
+        left_out = dict(NOT_CARRIED)
+        for path in config.OFFERED_LEAF:
+            left_out[path] = "the directory is offered per repository (§ 40)"
+        for path in sorted(facts["private"]):
+            left_out.setdefault(normalized(path), "a value a repository may not hold (§ 28)")
+        carried: Block = config.as_block(_copied(theirs))
+        for path in sorted(left_out):
+            _taken_out(carried, path)
+        for path in sorted(OFFERED_FROM_SIBLING):
+            value = _at(carried, path)
+            # ⚠️ A sibling stating the key **empty** names nothing of its own,
+            # so that statement is carried like any other.
+            if value:
+                offers[path] = _copied(value)
+                _taken_out(carried, path)
+        strays = sorted(key for key in carried if key not in declared_blocks)
+        for key in strays:
+            del carried[key]
+        if strays:
+            report.append(
+                f"`{about['name']}` states "
+                + ", ".join(f"`{key}`" for key in strays)
+                + ", which this surface does not declare, so it is not proposed."
+            )
+        for key, value in carried.items():
+            proposal[key] = value
+            sources[key] = (FROM_SIBLING, note)
+        report.append(
+            f"`{about['name']}` is the sibling read: its makeup matches this "
+            f"tree's by {about['stack']}, "
+            + ("it is on the same host" if about["host"] else "it is on another host")
+            + (" under the same owner" if about["owner"] else "")
+            + f". {len(ranked)} configured project(s) sit under {where}."
+        )
+    else:
+        report.append(
+            f"No configured project was read from {where}, so nothing is proposed "
+            "from a sibling and every block the readings and the defaults do not "
+            "reach is asked."
+        )
+
+    # What the interrogation read, over the sibling's.
+    root_path = detected.get("roots.code.*.path")
+    if root_path is not None:
+        proposal["roots"] = {"code": root_path}
+        sources["roots"] = (FROM_READ, "the work tree git reports")
+    for path in ("host.kind", "host.repo"):
+        if detected.get(path) is not None:
+            _put(proposal, path, detected[path])
+            sources[path] = (FROM_READ, "this project's own remote")
+    for reading in seen["report"]:
+        if reading["reading"] == HOST_CLIENT and reading["answer"] == NONE_STATED:
+            if isinstance(proposal.get("host"), dict):
+                _put(proposal, "host.checks", [])
+                sources["host.checks"] = (FROM_READ, reading["because"])
+
+    # The file a configured project has, and then the person's own answers.
+    for layer, source, note in (
+        (stated, FROM_FILE, f"{config.CONFIG_PATH} states it"),
+        (given, FROM_ANSWER, "the answers state it"),
+    ):
+        if not layer:
+            continue
+        proposal = config.as_block(_over(proposal, layer))
+        for path in _value_paths(layer):
+            for known in [one for one in sources if one.startswith(f"{path}.")]:
+                del sources[known]
+            sources[path] = (source, note)
+
+    every = {
+        one["key"]: one
+        for one in questions(surface_text, None, detected, seen["menus"])
+    }
+
+    # ⛔ A value a repository may not hold is named in `private.keys` here, where
+    # the project states § 28's file: the write routes the value there, and the
+    # reader resolves it from there only for a key that list names. Derived and
+    # shown rather than asked -- the list follows from the values, and a person
+    # has nothing to decide about it. ⚠️ Where the project states no such file
+    # the private layer is what is asked, after the walk below.
+    _tracked, held_out = routed(surface_text, proposal)
+    lone = [key for key in sorted(held_out) if key not in _named_blocks(proposal)]
+    if lone and _at(proposal, "private.carrier") == config.PRIVATE_FILE:
+        named = config.as_texts(_at(proposal, "private.keys"))
+        added = [key for key in lone if key not in named]
+        if added:
+            _put(proposal, "private.keys", [*named, *added])
+            sources["private.keys"] = (
+                _source_of(sources, added[0])[0],
+                "each key names a value the answers carry that a repository may "
+                "not hold, so the reader resolves it from `private.source` (§ 28)",
+            )
+
+    # The surface's own defaults, for a block nothing else states and at least
+    # one key of which has one. ⛔ The keys beside them that carry no default
+    # are left unset, which is the surface's own reading of an optional key, and
+    # each is **named** as left unset rather than dropped: the reader then says
+    # which of them it needs after all, and those are asked.
+    defaults: list[Tagged] = []
+    unset: list[Tagged] = []
+    standing = questions(surface_text, proposal, detected, seen["menus"])
+    grouped: dict[str, list[Question]] = {}
+    for one in standing:
+        grouped.setdefault(_group(proposal, one["key"]), []).append(one)
+    for group, members in grouped.items():
+        if "." in group or not any(one["has_default"] for one in members):
+            continue
+        for one in members:
+            if not one["has_default"]:
+                continue
+            at = absolute(one["key"])
+            _put(proposal, at, _copied(one["default"]))
+            sources[at] = (FROM_DEFAULT, f"§ {one['section']} marks it the default")
+            defaults.append({
+                "key": at, "value": one["default"], "source": FROM_DEFAULT,
+                "because": f"§ {one['section']} marks it the default",
+            })
+
+    backdrop = _backdrop(proposal)
+    refused, owed, said, walked = _walk(
+        surface_text, skills_root, proposal, backdrop, every, sources,
+    )
+    report += said
+    if lone and _at(proposal, "private.carrier") != config.PRIVATE_FILE:
+        because = (
+            "the answers carry a value at " + ", ".join(f"`{key}`" for key in lone)
+            + ", each marked `# private` on the surface, and this project states no "
+            "file to resolve them from. A value a repository may not hold is routed "
+            "to § 28's own file or it is not collected at all."
+        )
+        if _at(proposal, "private") is not None:
+            refused.append({
+                "key": "private", "value": _copied(_at(proposal, "private")),
+                "source": _source_of(sources, "private")[0], "because": because,
+            })
+            _unset(proposal, "private")
+        owed["private.carrier"] = because
+
+    standing = questions(surface_text, proposal, detected, seen["menus"])
+    # ⛔ A key nothing requires, under a block a sibling or the defaults
+    # addressed, is that block's own stated absence and is not asked again: a
+    # sibling that states no runner has decided it has none, and proposing its
+    # block proposes that too. Named as left unset, so the person reading the
+    # proposal sees the omission they are confirming.
+    kept_standing: list[Question] = []
+    for one in standing:
+        group = _group(proposal, one["key"])
+        above = group.rpartition(".")[0]
+        # Whoever stated the block the group is, where it names its carrier
+        # alone, and whoever stated the block above it otherwise.
+        within = sorted(
+            found for key, found in sources.items()
+            if key == group or key.startswith(f"{group}.")
+        )
+        source, note = (
+            within[0] if within
+            else _source_of(sources, above) if above else (FROM_ANSWER, "")
+        )
+        needed = (
+            not above
+            or one["required"]
+            or _owed(facts, proposal, one["key"])
+            or one["key"] in owed
+        )
+        if needed or source not in (FROM_SIBLING, FROM_DEFAULT):
+            kept_standing.append(one)
+            continue
+        if not any(entry["key"] == group for entry in unset):
+            unset.append({
+                "key": group, "value": None, "source": source,
+                "because":
+                    f"{note}, and states nothing here" if source == FROM_SIBLING
+                    else "no default is marked for it and nothing requires it",
+            })
+    standing = kept_standing
+    asked = {one["key"] for one in standing}
+    # ⚠️ What the reader named may be a key no question is keyed on -- a list,
+    # whose questions are its entries' -- and then every question under it
+    # stands, which the grouping below folds back into the one decision.
+    reopened = list(owed) + [_pattern(taken["key"]) for taken in refused]
+    for pattern in reopened:
+        if _at(proposal, pattern) is not None:
+            continue
+        for key, question in every.items():
+            if key in asked:
+                continue
+            if key == pattern or absolute(key).startswith(f"{pattern}."):
+                standing.append(question)
+                asked.add(key)
+
+    # One decision per group: the question that opens it, and the keys that
+    # follow from its answer. What opens a group is the key the group is, or the
+    # discriminator directly under it; a group with neither is opened by the
+    # first of its keys in the surface's order.
+    decisions: dict[str, Decision] = {}
+    opened_by: dict[str, bool] = {}
+    order: list[str] = []
+    for one in standing:
+        at = absolute(one["key"])
+        group = _group(proposal, one["key"])
+        parent, _, leaf = at.rpartition(".")
+        opens = at == group or (leaf in DISCRIMINATORS and parent == group)
+        if group in decisions and (opened_by[group] or not opens):
+            decisions[group]["follows"].append(at)
+            continue
+        follows: list[str] = []
+        if group in decisions:
+            follows = [decisions[group]["key"], *decisions[group]["follows"]]
+        else:
+            order.append(group)
+        opened_by[group] = opens
+        decisions[group] = {
+            "key": at,
+            "section": one["section"],
+            "question": one["question"],
+            "menu": one["menu"],
+            "menu_from": one["menu_from"],
+            "required": one["required"],
+            "private": one["private"],
+            "absent_case": one["absent_case"],
+            "offered": one["offered"],
+            "follows": follows,
+        }
+
+    opened: list[Decision] = []
+    for group in order:
+        entry = decisions[group]
+        key = entry["key"]
+        pattern = _pattern(key)
+        if pattern in owed:
+            entry["owed_because"] = owed[pattern]
+        for pattern, because in owed.items():
+            if pattern == group or pattern.startswith(f"{group}."):
+                entry.setdefault("owed_because", because)
+        for taken in refused:
+            if taken["key"] in (key, group) or taken["key"].startswith(f"{group}."):
+                entry["refused"] = taken["value"]
+                entry["refused_because"] = taken["because"]
+        for path, value in offers.items():
+            if path == group or path == key or path.startswith(f"{group}."):
+                entry["sibling_states"] = value if path in (group, key) else {
+                    **config.as_block(entry.get("sibling_states")),
+                    path[len(group) + 1:]: value,
+                }
+                entry["sibling"] = chosen[0]["name"] if chosen else ""
+                entry["sibling_because"] = OFFERED_FROM_SIBLING[path]
+        menu = entry.get("menu")
+        if (
+            isinstance(menu, (list, tuple))
+            and key.rpartition(".")[2] in DISCRIMINATORS
+            and entry.get("menu_from") == "the surface"
+        ):
+            kept: list[Value] = []
+            dropped: dict[str, str] = {}
+            then: dict[str, list[str]] = {}
+            for option in menu:
+                why, asks = _option(
+                    surface_text, skills_root, proposal, walked, backdrop, every,
+                    key, option,
+                )
+                if why is None:
+                    kept.append(option)
+                    if asks:
+                        then[str(option)] = asks
+                else:
+                    dropped[str(option)] = why
+            if kept:
+                entry["menu"] = kept
+                if dropped:
+                    entry["dropped"] = dropped
+                if then:
+                    entry["then_asks"] = then
+        opened.append(entry)
+
+    values: list[Tagged] = []
+    for path in _value_paths(proposal):
+        source, note = _source_of(sources, path)
+        values.append({
+            "key": path, "value": _raw_at(proposal, path),
+            "source": source, "because": note,
+        })
+
+    # ⛔ The plan is the write's own dry run, taken on every pass: what it
+    # would change where the proposal holds, and every key still short where a
+    # decision stands -- so the first thing a person sees is the file the
+    # proposal would write and what is between it and that file.
+    plan = write(skills_root, proposal, dry_run=True)
+    if not opened and not plan["holds"]:
+        report.append(
+            "Nothing stands to ask and the plan does not hold: what the write "
+            "would refuse is in `plan`, and is this module's to have asked about."
+        )
+
+    return {
+        "skills_root": os.path.abspath(skills_root),
+        "configured": configured,
+        "search_root": where,
+        "sibling": chosen[0] if chosen else None,
+        "siblings": [pair[0] for pair in ranked],
+        "interrogation": seen["report"],
+        "proposal": proposal,
+        "values": values,
+        "defaults": defaults,
+        "left_unset": unset,
+        "refused": refused,
+        "to_ask": opened,
+        "decisions": len(opened),
+        "keys_behind_them": sum(1 + len(one.get("follows") or []) for one in opened),
+        "plan": plan,
+        "report": report,
+    }
+
+
 # --- the state this project is in ------------------------------------------
 
 
@@ -5019,6 +6055,310 @@ def self_test() -> int:
           not _marked("tracker:\n  kind: none\n# " + MARKER + ": quoted\n"),
           "a quoted marker read as this module's own")
 
+    # --- the proposal ------------------------------------------------------
+    #
+    # ⛔ Every arm below is taken on planted trees under one search root, with a
+    # sibling this suite composed off a shipped example -- so nothing here reads
+    # a project on the machine it runs on, and nothing reaches a tracker.
+    print("\nThe proposal:")
+    search_dir = tempfile.mkdtemp(prefix="mjolnir-setup-")
+
+    def a_project(project_name: str, planted_files: dict[str, str], stated: Block | None = None) -> str:
+        """A repository under the search root, tracking the files named."""
+        project_dir = os.path.join(search_dir, project_name)
+        os.makedirs(project_dir)
+        _git(project_dir, "init", "-q")
+        _git(project_dir, "remote", "add", "origin", f"https://a-host.example/an-owner/{project_name}.git")
+        if stated is not None:
+            planted_files = {**planted_files, config.CONFIG_PATH: _dumped(stated)}
+        for file_path, file_text in planted_files.items():
+            full_path = os.path.join(project_dir, file_path)
+            os.makedirs(os.path.dirname(full_path), exist_ok=True)
+            with open(full_path, "w", encoding="utf-8") as handle:
+                handle.write(file_text)
+        _git(project_dir, "add", "-A")
+        return project_dir
+
+    def a_sibling_block() -> Block:
+        """What the planted sibling states: a shipped example, with the facets
+        the arms below answer for themselves stated absent or left out."""
+        sibling_block = _an_example("none.yaml")
+        sibling_work_item = config._must_block(sibling_block["work_item"])
+        for a_facet in ("priority", "classification", "grouping"):
+            sibling_work_item[a_facet] = {"carrier": ABSENT, "absent_reason": "a stated reason"}
+        sibling_block.pop("spec_corpus", None)
+        sibling_block["deploy"] = [{"name": "a-target", "command": "a-command"}]
+        return sibling_block
+
+    my_project = a_project("mine", {"a-source.kt": "\n", "another.kt": "\n", "a-build.kts": "\n"})
+    a_project("a-sibling-built-otherwise", {"a-source.py": "\n", "another.py": "\n"},
+              a_sibling_block())
+    a_project("the-sibling-built-alike", {"a-source.kt": "\n", "a-build.kts": "\n"},
+              a_sibling_block())
+    alike_name = "the-sibling-built-alike"
+
+    with open(config.SURFACE, encoding="utf-8") as handle:
+        every_key = questions(handle.read())
+
+    def on_the_menu(decision: Decision) -> list[Value]:
+        """The options one decision offers, or none where it offers no menu."""
+        menu = decision.get("menu")
+        return list(menu) if isinstance(menu, (list, tuple)) else []
+
+    proposed_first = propose(my_project, search_root=search_dir)
+    check("a host whose definitions cannot be opened has its checks asked, not assumed none",
+          any(each["key"].startswith("host.checks") for each in proposed_first["to_ask"])
+          and _at(proposed_first["proposal"], "host.checks") is None,
+          f"proposed {_at(proposed_first['proposal'], 'host.checks')!r}")
+    chosen_sibling = proposed_first["sibling"]
+    check("the sibling whose makeup matches is preferred, whatever its name sorts as",
+          chosen_sibling is not None and chosen_sibling["name"] == alike_name
+          and chosen_sibling["stack"] > 0,
+          f"chose {chosen_sibling!r}")
+    check("and the proposal says which one it read",
+          any(f"`{alike_name}`" in said_line for said_line in proposed_first["report"]),
+          f"said {proposed_first['report']!r}")
+    check("every proposed value says where it came from",
+          bool(proposed_first["values"]) and all(
+              each["source"] in (FROM_READ, FROM_SIBLING, FROM_DEFAULT)
+              for each in proposed_first["values"]),
+          f"sources {sorted({each['source'] for each in proposed_first['values']})!r}")
+    tagged_first: dict[str, Tagged] = {
+        each["key"]: each for each in proposed_first["values"]
+    }
+    the_slug = tagged_first.get("host.repo")
+    the_model = tagged_first.get("branch_model.kind")
+    check("the slug is read from this project's own remote, not the sibling's",
+          the_slug is not None and the_slug["source"] == FROM_READ
+          and _at(proposed_first["proposal"], "host.repo") == "an-owner/mine",
+          f"proposed {the_slug!r}")
+    check("and what the sibling states about how it works is proposed as the sibling's",
+          the_model is not None and the_model["source"] == FROM_SIBLING
+          and alike_name in the_model["because"],
+          f"proposed {the_model!r}")
+    check("a first setup beside one sibling asks a handful of things, not the surface",
+          0 < proposed_first["decisions"] <= 15 and len(every_key) > 300,
+          f"{proposed_first['decisions']} decision(s) against {len(every_key)} keys")
+    check("the first output carries the plan, which names what is still short of a write",
+          not proposed_first["plan"]["holds"] and bool(proposed_first["plan"]["report"])
+          and not proposed_first["plan"]["written"],
+          f"plan {proposed_first['plan']!r}")
+    check("and what is asked is counted in decisions, the keys behind them apart",
+          proposed_first["decisions"] == len(proposed_first["to_ask"])
+          and proposed_first["keys_behind_them"] > proposed_first["decisions"],
+          f"{proposed_first['decisions']} decision(s), {proposed_first['keys_behind_them']} key(s)")
+    opened_first = {each["key"]: each for each in proposed_first["to_ask"]}
+    target_decision = next((each for each in proposed_first["to_ask"] if each["key"].startswith("deploy")), None)
+    check("a sibling's deploy target is offered with the question, never proposed",
+          "deploy" not in proposed_first["proposal"] and target_decision is not None
+          and target_decision.get("sibling") == alike_name
+          and target_decision.get("sibling_states") == [{"name": "a-target", "command": "a-command"}],
+          f"asked {target_decision!r}")
+    check("and its keys are one decision rather than one each",
+          target_decision is not None and len(target_decision.get("follows") or []) > 10,
+          f"asked {target_decision!r}")
+
+    # The option the reader would refuse is gone from the menu before it is put.
+    corpus_decision = opened_first.get("spec_corpus.carrier")
+    check("an option the reader would refuse given the answers is dropped from its menu",
+          corpus_decision is not None and "repository" not in on_the_menu(corpus_decision)
+          and "repository" in (corpus_decision.get("dropped") or {})
+          and ABSENT in on_the_menu(corpus_decision),
+          f"asked {corpus_decision!r}")
+    check("and the reader's own words say why",
+          corpus_decision is not None
+          and "ref_prefix" in str((corpus_decision.get("dropped") or {}).get("repository")),
+          f"said {corpus_decision!r}")
+    sibling_planning = a_sibling_block()
+    config._must_block(sibling_planning["work_item"])["grouping"] = _at(
+        _an_example("github-issues.yaml"), "work_item.grouping")
+    a_project("a-sibling-planning-in-versions", {"a-source.kt": "\n", "a-build.kts": "\n"},
+              sibling_planning)
+    proposed_kept = propose(my_project, search_root=search_dir, sibling="a-sibling-planning-in-versions")
+    kept_corpus_decision = next(
+        (each for each in proposed_kept["to_ask"] if each["key"] == "spec_corpus.carrier"), None)
+    check("the same option stands where the answers carry what it reads",
+          kept_corpus_decision is not None and "repository" in on_the_menu(kept_corpus_decision),
+          f"asked {kept_corpus_decision!r}")
+    check("and says which keys it then asks for",
+          kept_corpus_decision is not None
+          and "spec_corpus.files" in (kept_corpus_decision.get("then_asks") or {}).get("repository", []),
+          f"asked {kept_corpus_decision!r}")
+
+    def refused_at(the_answers: Block, refused_key: str) -> tuple[Refused | None, Decision | None, Proposal]:
+        outcome = propose(my_project, the_answers, search_root=search_dir, sibling=alike_name)
+        return (
+            next((each for each in outcome["refused"] if each["key"] == refused_key), None),
+            next((each for each in outcome["to_ask"]
+                  if any(asked_keys == refused_key or asked_keys.startswith(f"{refused_key}.")
+                         for asked_keys in (each["key"], *(each.get("follows") or [])))), None),
+            outcome,
+        )
+
+    # The six answers a first setup gave and the write then refused, each held
+    # at the question: the value is taken back out and its question put again.
+    planted_tiers = config._two_suites_naming_one_verdict({
+        "host": {"checks": [{"workflow": "a-workflow", "mirrors": "a-command",
+                             "triggers": "pull_request -> main"}]},
+    })
+    a_refusal, reopened_decision, outcome = refused_at(
+        {"host": {"checks": _at(planted_tiers, "host.checks")},
+         "test_tiers": planted_tiers["test_tiers"]}, "test_tiers.tiers")
+    check("two tiers sharing one workflow are refused before any write",
+          a_refusal is not None and a_refusal["source"] == FROM_ANSWER
+          and "workflow" in a_refusal["because"],
+          f"refused {outcome['refused']!r}; said {outcome['report']!r}")
+    check("and the tiers are asked again, with the reader's reason",
+          reopened_decision is not None and "refused_because" in reopened_decision
+          and not outcome["plan"]["holds"],
+          f"asked {reopened_decision!r}")
+    one_suite = config.as_blocks(config.as_block(planted_tiers["test_tiers"]).get("tiers"))[0]
+    a_refusal, reopened_decision, outcome = refused_at(
+        {"test_tiers": {"carrier": "list", "tiers": [{**one_suite, "tier": "test", "workflow": None}]}},
+        "test_tiers.tiers")
+    check("a tier under a project's own name is refused before any write",
+          a_refusal is not None and "'test'" in a_refusal["because"] and reopened_decision is not None,
+          f"refused {outcome['refused']!r}; said {outcome['report']!r}")
+    a_refusal, reopened_decision, outcome = refused_at(
+        {"live_guard": {"session_tools": [{"command": "a-command"}]}}, "live_guard.allowlist")
+    check("a session tool with no allowlist turns the allowlist into a question",
+          a_refusal is None and reopened_decision is not None and "owed_because" in reopened_decision
+          and "§ 21" in reopened_decision["owed_because"],
+          f"asked {reopened_decision!r}; said {outcome['report']!r}")
+    a_refusal, reopened_decision, outcome = refused_at(
+        {"spec_corpus": {"carrier": "repository", "files": ["a-glob/**"],
+                         "load_bearing": ["a-glob/a-file"]}}, "work_item.grouping")
+    check("a corpus read at a version, with no grouping to name one, is refused before any write",
+          a_refusal is not None and "ref_prefix" in a_refusal["because"] and reopened_decision is not None,
+          f"refused {outcome['refused']!r}; said {outcome['report']!r}")
+    a_refusal, reopened_decision, outcome = refused_at(
+        {"ordering": {"record": {"carrier": "grouping", "grouping": "work_item.grouping"}}},
+        "ordering.record.grouping")
+    check("an order kept in a grouping spelled as a key path is refused before any write",
+          a_refusal is not None and a_refusal["value"] == "work_item.grouping"
+          and reopened_decision is not None and "refused_because" in reopened_decision,
+          f"refused {outcome['refused']!r}; said {outcome['report']!r}")
+    a_refusal, reopened_decision, outcome = refused_at(
+        {"branch_model": {"kind": "worktree", "work_in_shared_checkout": "never",
+                          "parallel_trees": True, "tree_dir": "a-tree-dir",
+                          "regenerable": [], "exclusive_resources": []},
+         "context": {"artifacts": {"carrier": "file", "dir": "an-in-tree-dir",
+                                   "committed": False}}},
+        "context.artifacts.dir")
+    check("an artifacts directory inside a tree-per-item project is refused before any write",
+          a_refusal is not None and "inside the tree" in a_refusal["because"]
+          and reopened_decision is not None and "refused_because" in reopened_decision,
+          f"refused {outcome['refused']!r}; said {outcome['report']!r}")
+
+    # A label carrier's own keys arrive with it.
+    def asked_under(the_answers: Block, a_facet: str) -> set[str]:
+        outcome = propose(my_project, the_answers, search_root=search_dir, sibling=alike_name)
+        found_keys: set[str] = set()
+        for each in outcome["to_ask"]:
+            found_keys.update([each["key"], *(each.get("follows") or [])])
+        return {refused_key for refused_key in found_keys if refused_key.startswith(f"work_item.{a_facet}.")}
+
+    for a_facet, wanted_leaves in (
+        ("priority", {"label_prefix", "values", "writer"}),
+        ("classification", {"name", "values"}),
+        ("grouping", {"label_prefix", "kind"}),
+    ):
+        asked_keys = asked_under({"work_item": {a_facet: {"carrier": "label"}}}, a_facet)
+        check(f"a `label` carrier for the {a_facet} puts its own keys as questions",
+              {f"work_item.{a_facet}.{a_leaf}" for a_leaf in wanted_leaves} <= asked_keys,
+              f"asked {sorted(asked_keys)!r}")
+    asked_keys = asked_under({
+        "roots": {"code": {"a-root": {"path": "."}, "another-root": {"path": "another"}}},
+        "work_item": {"code_root": {"carrier": "label"}},
+    }, "code_root")
+    check("a `label` carrier for the code root puts its own keys as questions",
+          {"work_item.code_root.label_prefix", "work_item.code_root.roots.*"} <= asked_keys,
+          f"asked {sorted(asked_keys)!r}")
+
+    # The first setup, end to end: every decision answered, then the write.
+    given_answers: Block = {
+        "host": {"checks": []},
+        "deploy": [],
+        "spec_corpus": {"carrier": ABSENT, "absent_reason": "a stated reason"},
+    }
+    for each in proposed_first["to_ask"]:
+        if not each["key"].startswith(("host.checks", "deploy", "spec_corpus")):
+            check(f"the fixture answers every decision the first run opened ({each['key']})",
+                  False, f"asked {each!r}")
+    proposed_settled = propose(my_project, given_answers, search_root=search_dir, sibling=alike_name)
+    check("with every decision answered nothing stands and the plan holds",
+          not proposed_settled["to_ask"] and proposed_settled["plan"]["holds"],
+          f"open {[each['key'] for each in proposed_settled['to_ask']]!r}; "
+          f"plan {proposed_settled['plan']['report']!r}; said {proposed_settled['report']!r}")
+    check("which took no more answers than a person gives in one sitting",
+          len(given_answers) <= 15, f"{len(given_answers)} answer(s)")
+    check("and a person's own answer is tagged as theirs",
+          any(each["key"] == "deploy" and each["source"] == FROM_ANSWER
+              for each in proposed_settled["values"]),
+          f"tagged {[each for each in proposed_settled['values'] if each['key'] == 'deploy']!r}")
+    written_out = write(my_project, proposed_settled["proposal"])
+    check("the proposal handed back is written", written_out["holds"] and bool(written_out["written"]),
+          f"said {written_out['report']!r}")
+    proposed_after = propose(my_project, search_root=search_dir, sibling=alike_name)
+    check("and a configured project is proposed its own file, with nothing left to ask",
+          proposed_after["configured"] and not proposed_after["to_ask"]
+          and proposed_after["plan"]["holds"] and not proposed_after["plan"]["changed"],
+          f"open {[each['key'] for each in proposed_after['to_ask']]!r}; plan {proposed_after['plan']!r}")
+
+    # No sibling at all: the readings and the defaults, and blocks as decisions.
+    empty_dir = tempfile.mkdtemp(prefix="mjolnir-setup-")
+    lone_project = _a_tree({"a-file": "a line\n"})
+    _git(lone_project, "init", "-q")
+    _git(lone_project, "remote", "add", "origin", "https://a-host.example/an-owner/a-name.git")
+    proposed_bare = propose(lone_project, search_root=empty_dir)
+    check("with no sibling under the search root, none is read and that is said",
+          proposed_bare["sibling"] is None
+          and any("No configured project" in said_line for said_line in proposed_bare["report"]),
+          f"said {proposed_bare['report']!r}")
+    check("the count is still decisions and not keys",
+          proposed_bare["decisions"] * 3 < proposed_bare["keys_behind_them"] and proposed_bare["decisions"] < 60,
+          f"{proposed_bare['decisions']} decision(s), {proposed_bare['keys_behind_them']} key(s)")
+    defaulted_keys = {each["key"] for each in proposed_bare["defaults"]}
+    check("a key the surface marks a default for is proposed once, in the defaults",
+          {"merge.mode", "orchestration.item", "day_log.round_to"} <= defaulted_keys
+          and all(each["source"] == FROM_DEFAULT for each in proposed_bare["defaults"]),
+          f"defaults {sorted(defaulted_keys)!r}")
+    check("and is not asked",
+          not any(each["key"] in defaulted_keys or set(each.get("follows") or []) & defaulted_keys
+                  for each in proposed_bare["to_ask"]),
+          f"asked {[each['key'] for each in proposed_bare['to_ask'] if each['key'] in defaulted_keys]!r}")
+    proposed_narrowed = propose(lone_project, {
+        "deploy": [],
+        "test_tiers": {"carrier": ABSENT, "absent_reason": "a stated reason"},
+    }, search_root=empty_dir)
+    check("a block answered `[]` or `none` takes every key under it out of the count",
+          proposed_narrowed["decisions"] == proposed_bare["decisions"] - 2
+          and not any(each["key"].startswith(("deploy", "test_tiers"))
+                      for each in proposed_narrowed["to_ask"]),
+          f"{proposed_bare['decisions']} then {proposed_narrowed['decisions']}: "
+          f"{[each['key'] for each in proposed_narrowed['to_ask']][:8]!r}")
+    proposed_missing = propose(my_project, search_root=search_dir, sibling="a-sibling-that-is-not-there")
+    check("a named sibling that is not there is reported, never swapped for the best match",
+          proposed_missing["sibling"] is None
+          and any("a-sibling-that-is-not-there" in said_line for said_line in proposed_missing["report"]),
+          f"chose {proposed_missing['sibling']!r}; said {proposed_missing['report']!r}")
+
+    # The verb, as a command line takes it.
+    answers_out = os.path.join(tempfile.mkdtemp(prefix="mjolnir-setup-"), "answers.yaml")
+    printed_out = io.StringIO()
+    with contextlib.redirect_stdout(printed_out):
+        exit_status = main(["propose", "--skills-root", lone_project, "--search-root", empty_dir,
+                       "--out", answers_out])
+    check("`propose` exits with the status reserved for questions standing",
+          exit_status == UNANSWERED, f"exited {exit_status}")
+    with open(answers_out, encoding="utf-8") as handle:
+        handed_over = _loaded(handle.read())
+    shown: object = json.loads(printed_out.getvalue())
+    check("and `--out` carries the proposal as an answers file",
+          isinstance(handed_over, dict)
+          and handed_over == config.as_block(config.as_value(shown)).get("proposal"),
+          f"wrote {handed_over!r}")
+
     print("\nThis project's own answer:")
     try:
         answer = state(config.REPO_ROOT)
@@ -5054,10 +6394,13 @@ def main(argv: list[str] | None = None) -> int:
 
 def _main(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    verbs: list[str] = ["questions", "interrogate", "write", "unmark"]
+    verbs: list[str] = ["propose", "questions", "interrogate", "write", "unmark"]
     parser.add_argument("what", nargs="?", choices=verbs)
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--answers", default=None)
+    parser.add_argument("--search-root", default=None)
+    parser.add_argument("--sibling", default=None)
+    parser.add_argument("--out", default=None)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
@@ -5096,6 +6439,24 @@ def _main(argv: list[str] | None) -> int:
     if what == "interrogate":
         print(json.dumps(interrogate(root, answers), indent=2, ensure_ascii=False))
         return 0
+
+    if what == "propose":
+        search_root: object = args.search_root
+        named_sibling: object = args.sibling
+        out: object = args.out
+        proposed = propose(
+            root, answers,
+            search_root=search_root if isinstance(search_root, str) and search_root else None,
+            sibling=named_sibling if isinstance(named_sibling, str) and named_sibling else None,
+        )
+        if isinstance(out, str) and out:
+            # The proposal as an answers file, for `write` to be handed. ⚠️ A
+            # path the caller names, and outside the tree is the caller's to
+            # choose: this step writes one file in a project and this is not it.
+            with open(out, "w", encoding="utf-8") as handle:
+                handle.write(_dumped(proposed["proposal"]))
+        print(json.dumps(proposed, indent=2, ensure_ascii=False, default=str))
+        return UNANSWERED if proposed["to_ask"] else 0
 
     if what == "questions":
         seen = interrogate(root, answers)
