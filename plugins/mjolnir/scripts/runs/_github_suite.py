@@ -660,8 +660,12 @@ def self_test() -> int:
 
         # ⛔ A view stating no address hands back none, never one composed from
         # the slug and the number: a composed page reads as one the host confirmed.
-        addressless_view = dict(_view("MERGEABLE", "CLEAN")[VIEW])
-        del addressless_view["url"]
+        addressless_view: config.Block = {
+            "state": "OPEN",
+            "mergeable": "MERGEABLE",
+            "mergeStateStatus": "CLEAN",
+            "headRefOid": A_COMMIT,
+        }
         addressless = _port(_Host(_answers({VIEW: addressless_view}))).invoke(
             "merge_state", A_CHANGE
         )
