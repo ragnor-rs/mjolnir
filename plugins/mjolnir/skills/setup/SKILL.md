@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Write a project's configuration by proposing it rather than by hand — a whole configuration built from what the tree, the code host and the tracker can be read for, what the best-matching configured project beside this one states and the surface's own defaults, every value saying where it came from, the person correcting it and answering only the few decisions nothing could infer, an absence captured as a stated decision, a value a repository may not hold routed outside it, and the file edited key by key rather than re-rendered. Use when adopting the toolkit in a project that states no configuration yet, when asked to configure a project, to set up mjolnir here, to write or fix `.claude/mjolnir.yaml`, or to answer a facet a role reported as unavailable.
+description: Write a project's configuration by proposing it rather than by hand — a whole configuration built from what the tree, the code host and the tracker can be read for, what the best-matching configured project beside this one states and the surface's own defaults, every value saying where it came from, the person correcting it and answering only the few decisions nothing could infer, an absence captured as a stated decision, a value a repository may not hold routed outside it, the file edited key by key rather than re-rendered, and the project then prepared for it (the labels it names created, the paths it keeps untracked ignored, and every red facet check reported with a proposed remedy) on one confirmation. Use when adopting the toolkit in a project that states no configuration yet, when asked to configure a project, to set up mjolnir here, to write or fix `.claude/mjolnir.yaml`, or to answer a facet a role reported as unavailable.
 argument-hint: "[<the skills root to configure, where it is not this directory>]"
 ---
 
@@ -25,9 +25,10 @@ whole proposed configuration, and what they are asked is the handful of decision
 infer — the rule, and what makes a proposed value the person's own decision, are that section's.
 
 This role writes one file, and a second only where
-[`§ 28`](../../config/schema.md#28-a-configured-value-a-repository-may-not-hold) applies. It
-writes nothing to the tracker and nothing to the code host: every reading it takes is a read, and a
-step that labelled, filed or moved anything would be adopting a project by changing it.
+[`§ 28`](../../config/schema.md#28-a-configured-value-a-repository-may-not-hold) applies. While it
+asks, every reading it takes is a read. Once the file is written, it **prepares the project** the
+file describes (step 5): adopting a project changes it, and § What a project is asked states what
+is changed and on what confirmation.
 
 The artifacts the toolkit generates are a different step, by that section's own split, and this
 role waits on none of them.
@@ -161,7 +162,36 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" unmark --skills-root <skill
 ⛔ **The marker and never the file.** Removing a project's configuration is removing its adoption,
 which is a person's act and not this role's.
 
-## 5. The reply
+## 5. Prepare the project the file describes
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" prepare --skills-root <skills-root> --dry-run \
+  > <a file outside the tree>
+```
+
+What the written configuration depends on outside its own file, read off that file:
+
+| what comes back | what this role does with it |
+|---|---|
+| `changes` | ⛔ **shown once, whole, each change listed**: every label to create on the tracker, with the key that names it, and every entry to add to the code root's ignore file, with the key that says the path stays untracked. Then **one** question through the harness's question tool, apply or not, and never one question per change |
+| `red` | each facet check that is red on this tree, with its `cause` and its proposed `remedy`. Shown with the plan, and the remedy is proposed and not made: whether the document or its row is wrong is a reading of the document |
+| `left` | what this step cannot do itself, each with `because`: a label set that could not be read, a label the tracker holds under another case, a private file already tracked. Said with the reason, never as a list of things the person has to do |
+| `report` | said as it came back |
+
+On the person's yes, apply the plan they saw, naming the file the dry run wrote:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" prepare --skills-root <skills-root> \
+  --plan <that file>
+```
+
+Then read what came back. ⛔ **A non-empty `unconfirmed` means the plan moved since it was shown**:
+nothing was applied, and the plan is shown again and confirmed again. Otherwise every change in
+`outcomes` answers for itself as done, or carries the host's own words for why not; a change that
+failed is reported with those words and the rest stand. An empty `changes` is a project already
+prepared, and nothing is asked.
+
+## 6. The reply
 
 Held to [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role), with a table where
 the content enumerates. Beyond the shared rules, it states:
@@ -181,6 +211,10 @@ the content enumerates. Beyond the shared rules, it states:
 - anything that could not be established
   ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)): a reading that
   failed, a key that could not be placed, a coverage entry;
+- **what was prepared**: each label created and each ignore entry added, as `outcomes` reported
+  them, every red facet check with its cause and remedy, and everything under `left` with why this
+  step could not do it. ⛔ No item in the reply tells the person to do something this step could
+  have done;
 - **what the project can now do, and what it still cannot.** A configuration this role wrote is
   one the reader accepts; which roles of the loop it maps is `carriers`' own answer, and a role a
   project did not map is a legitimate configuration, not a partial install

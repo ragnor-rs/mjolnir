@@ -2217,7 +2217,14 @@ ADAPTER = port.Adapter(binder=bind, operations={
 # a parent's sub-issues between issues and no link type a project can name, so a
 # relation that blocks nothing stays the prose line a body carries -- § 3's stated
 # fallback, and the same answer that module gives on the same host.
+#
+# `create_label` is absent because a board spans repositories and a label belongs
+# to one of them, so "the board's label set" names nothing a label could be added
+# to. `read_vocabulary` answers the label set unestablished for the same reason,
+# and a label created in one repository the board reads would be one this module
+# picked.
 DELIBERATELY_ABSENT = (
+    "create_label",
     "mark_grouping_released",
     "create_grouping",
     "read_current_grouping",

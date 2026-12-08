@@ -1337,6 +1337,37 @@ def read_comments(number: int) -> Block:
     return {"number": item_number(card), "comments": found}
 
 
+# The colour a created label is given: none. ⛔ A colour is somebody's choice about
+# how the board reads, so a label this module brings into existence carries no
+# colour rather than one picked here. ⚠️ The host documents `color` as required
+# and publishes no value list on the page; `null` is the word its own label
+# objects carry for a label with no colour. Not yet measured on a live board.
+NO_COLOUR = "null"
+
+
+def create_label(name: str) -> Block:
+    """One label brought into the board's own label set, by its name.
+
+    ⛔ **A label already on the board is reported and left alone**, read off a
+    fresh reading of the board rather than the one this process may hold, so a
+    label somebody added a minute ago is not created a second time: this tracker
+    holds no uniqueness for a label's name, and a duplicate would make every later
+    `set_labels` naming it refuse as ambiguous.
+    """
+    label = str(name).strip()
+    if not label:
+        raise ConfigError(
+            "tracker.operations.create_label",
+            f"was handed {name!r}; a label is created by its name, and a blank one "
+            "is no name a configuration could carry.",
+        )
+    if _board(again=True).labels.get(label):
+        return {"label": label, "created": False}
+    _call("POST", f"/boards/{_board_id()}/labels", name=label, color=NO_COLOUR)
+    _board(again=True)
+    return {"label": label, "created": True}
+
+
 def set_labels(number: int, labels: list[str]) -> Block:
     """Every label set in one call, so there is no partial set to report.
 
@@ -1690,6 +1721,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "comment": comment,
     "read_comments": read_comments,
     "set_labels": set_labels,
+    "create_label": create_label,
     "assign": assign,
     "checklist_read": checklist_read,
     "checklist_write": checklist_write,

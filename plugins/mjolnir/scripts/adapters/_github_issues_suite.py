@@ -81,6 +81,7 @@ COVERED = {
     "item_number",
     "link_for_close",
     "set_labels",
+    "create_label",
     "set_state",
     "grouping_items",
     "create_grouping",
@@ -1532,6 +1533,70 @@ def self_test() -> int:
         )
     finally:
         under_test.SEARCHABLE = was
+
+    # --- `create_label`: asked by name first, created only where absent -------
+    def labelling(looked_up: tuple[int, str]) -> tuple[list[list[str]], list[list[str]], Block]:
+        """What `create_label` asked the host, at both seams, for one lookup answer."""
+        label_looks: list[list[str]] = []
+        label_writes: list[list[str]] = []
+        was_client, was_transport = subprocess, under_test.TRANSPORT
+        code, stderr = looked_up
+
+        class _Looked:
+            stdout, returncode = "", code
+
+            def __init__(self) -> None:
+                self.stderr = stderr
+
+        class _Client:
+            TimeoutExpired = was_client.TimeoutExpired
+            CalledProcessError = was_client.CalledProcessError
+
+            @staticmethod
+            def run(arguments: list[str], **keywords: object) -> _Looked:
+                label_looks.append(list(arguments))
+                return _Looked()
+
+        def recorded(args: list[str], parse: bool) -> Value:
+            label_writes.append(list(args))
+            return ""
+
+        setattr(under_test, "subprocess", _Client)
+        under_test.TRANSPORT = recorded
+        try:
+            label_answer = ran(lambda: under_test.create_label("priority: top"))
+        finally:
+            setattr(under_test, "subprocess", was_client)
+            under_test.TRANSPORT = was_transport
+        return label_looks, label_writes, label_answer
+
+    label_looks, label_writes, label_answer = labelling(
+        (1, f"gh: Not Found {under_test.NOT_FOUND}"))
+    check(
+        "a label the repository lacks is created there by its name, after a lookup "
+        "that quotes the name into the path",
+        label_writes == [["label", "create", "priority: top", "--repo", A_REPO]]
+        and bool(label_looks) and label_looks[0][2] == f"repos/{A_REPO}/labels/priority%3A%20top"
+        and label_answer == {"label": "priority: top", "created": True},
+        f"looked up {label_looks!r}; wrote {label_writes!r}; answered {label_answer!r}",
+    )
+    label_looks, label_writes, label_answer = labelling((0, ""))
+    check(
+        "a label already there is reported and nothing is created or recoloured",
+        not label_writes and label_answer == {"label": "priority: top", "created": False},
+        f"wrote {label_writes!r}; answered {label_answer!r}",
+    )
+    label_looks, label_writes, label_answer = labelling((1, "gh: something else broke"))
+    check(
+        "a lookup that answered neither is a failed call and creates nothing",
+        not label_writes and "<raised>" in label_answer,
+        f"wrote {label_writes!r}; answered {label_answer!r}",
+    )
+    check(
+        "a blank name is refused naming the operation",
+        refused(lambda: under_test.create_label("  ")) == "tracker.operations.create_label",
+        f"refused on {refused(lambda: under_test.create_label('  '))!r}",
+    )
 
     # --- the operation set, against what the surface states -------------------
     #
