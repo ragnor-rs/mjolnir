@@ -165,7 +165,8 @@ which is a person's act and not this role's.
 ## 5. Prepare the project the file describes
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" prepare --skills-root <skills-root> --dry-run
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" prepare --skills-root <skills-root> --dry-run \
+  > <a file outside the tree>
 ```
 
 What the written configuration depends on outside its own file, read off that file:
@@ -174,13 +175,21 @@ What the written configuration depends on outside its own file, read off that fi
 |---|---|
 | `changes` | ⛔ **shown once, whole, each change listed**: every label to create on the tracker, with the key that names it, and every entry to add to the code root's ignore file, with the key that says the path stays untracked. Then **one** question through the harness's question tool, apply or not, and never one question per change |
 | `red` | each facet check that is red on this tree, with its `cause` and its proposed `remedy`. Shown with the plan, and the remedy is proposed and not made: whether the document or its row is wrong is a reading of the document |
-| `left` | what this step cannot do itself, each with `because`: a tracker with no `create_label`, a label set that could not be read, a private file already tracked. Said with the reason, never as a list of things the person has to do |
+| `left` | what this step cannot do itself, each with `because`: a label set that could not be read, a label the tracker holds under another case, a private file already tracked. Said with the reason, never as a list of things the person has to do |
 | `report` | said as it came back |
 
-On the person's yes, run the same command without `--dry-run`. Then read `outcomes`: every change
-answers for itself as done, or carries the host's own words for why not. A change that failed is
-reported with those words and the rest stand. An empty `changes` is a project already prepared, and
-nothing is asked.
+On the person's yes, apply the plan they saw, naming the file the dry run wrote:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" prepare --skills-root <skills-root> \
+  --plan <that file>
+```
+
+Then read what came back. ⛔ **A non-empty `unconfirmed` means the plan moved since it was shown**:
+nothing was applied, and the plan is shown again and confirmed again. Otherwise every change in
+`outcomes` answers for itself as done, or carries the host's own words for why not; a change that
+failed is reported with those words and the rest stand. An empty `changes` is a project already
+prepared, and nothing is asked.
 
 ## 6. The reply
 
