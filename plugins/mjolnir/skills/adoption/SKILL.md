@@ -132,6 +132,12 @@ project fact off a probe.
 
 ## 6. The reply
 
+The reply opens with the position statement, and what this section lists goes below the outcome
+and the decisions the person makes, or on the change, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+A go this role needs is asked for in the pass and a wait is waited out, by
+[`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+
 The shape of the reply here:
 
 - The verdict per project, in the order they were passed, in a table.

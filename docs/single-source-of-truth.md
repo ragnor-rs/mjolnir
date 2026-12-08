@@ -1320,14 +1320,20 @@ covers the budget **plus** what one tree is allowed to cost.
 
 `plugins/mjolnir/scripts/load_the_rules.py`, on a `SessionStart` hook and on a `PostToolUse` hook
 matched on the tool that enters a tree. It reads a table out of the
-surface under each of two subsections' anchors and hands both to the session as context: the
+surface under each of three subsections' anchors and hands them to the session as context: the
 property table of
-[schema § 8](../plugins/mjolnir/config/schema.md#the-reply-to-the-person-running-a-role), and what a
-shell command may be once the session is standing in its own tree,
+[schema § 8](../plugins/mjolnir/config/schema.md#the-reply-to-the-person-running-a-role), the lines
+every reply opens with,
+[schema § 8](../plugins/mjolnir/config/schema.md#where-the-item-stands-said-before-anything-else),
+and what a shell command may be once the session is standing in its own tree,
 [schema § 10](../plugins/mjolnir/config/schema.md#what-a-session-standing-in-a-tree-can-run). No
-copy of either table lives in the script, and neither do their column names: a row edited on the
+copy of any table lives in the script, and neither do their column names: a row edited on the
 surface is a row the next session is handed, and the heading row is read out of the document like
 every other row.
+
+The same run holds that every role's own file cites the opening lines and
+[what a pass does where it needs a go or meets a held resource](../plugins/mjolnir/config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out),
+so a rule stated once on the surface is one no role's file has stopped pointing at.
 
 It is also the carrier for the one message a project that states no configuration ever gets, by
 [schema § 7](../plugins/mjolnir/config/schema.md#a-hook-in-a-project-that-states-no-configuration):
@@ -1336,10 +1342,10 @@ loaded and the person is invited to write one, with the file to write and the do
 stated in both named. The two answers are exclusive, and the run asserts each against the other.
 This script carries that message only because it answers the event the exception is scoped to.
 
-One loader serves both rules, unlike the gates here, which are one script per question: both are a
+One loader serves every rule, unlike the gates here, which are one script per question: each is a
 table in a subsection, read at an event that reaches a writer before it writes, with the same
 failure mode. What is held per rule is the assertion — the self-test runs its plants once per
-anchor, and asserts that a rule it cannot read leaves the other one loaded.
+anchor, and asserts that a rule it cannot read leaves the others loaded.
 
 One script runs on two events, and the second carries the tree-scoped rule alone: re-handing the
 register on every entry would re-send a rule the session has had since it opened. The matcher is
@@ -1378,7 +1384,7 @@ leaving the session in the checkout. A hook that loads a rule must not be able t
 and that event's payload predates the tree, naming the checkout as `cwd` and the new tree by name
 alone. `CwdChanged` did not fire on entering one at all.
 
-Both rules reach every session, including the ones the tree rule is not live for yet; where the
+Every rule reaches every session, including the ones the tree rule is not live for yet; where the
 session is standing decides the sentence, never whether the table arrives. It is read off the
 repository, not off a path: a linked worktree's `.git` is a **file** naming a `worktrees` segment,
 where the main checkout's is a directory and a submodule's names `modules/`. A tree that reading
@@ -1391,11 +1397,11 @@ worktrees has no pointer to read — is told what would make the rule live, rath
   procedure: failing loudly would interrupt a person over a file they may be mid-edit on. Nothing
   in a session says a rule went unloaded; the gate covers that — the `Rules loaded` run asserts each
   table is found and every row reaches the context, with a planted surface it cannot read.
-- **It does not check that either rule was followed.** Nothing reads the reply afterwards for any
-  property in § 8's table, and nothing reads a command before it runs for anything in § 10's — the
-  refusal that holds the second half is the harness's own and is not this project's to configure.
+- **It does not check that any rule was followed.** Nothing reads the reply afterwards for any
+  property in § 8's tables, and nothing reads a command before it runs for anything in § 10's — the
+  refusal that holds the latter is the harness's own and is not this project's to configure.
 - **It cannot tell which role is running**, so every session of a project that states a
-  configuration is handed both rules — the safe direction, per
+  configuration is handed every rule — the safe direction, per
   [#87](https://github.com/ragnor-rs/mjolnir/issues/87)'s ruling.
 - **Nothing is handed over when a session *leaves* a tree.** After an exit the live sentence names
   a tree the session has left, so the rule reads as live where it no longer is. That is the safe
