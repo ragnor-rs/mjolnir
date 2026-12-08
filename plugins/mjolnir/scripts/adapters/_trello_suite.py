@@ -57,6 +57,7 @@ from adapters.trello import (  # noqa: E402
     checklist_write,
     comment,
     create_item,
+    create_label,
     forbidden,
     item_number,
     matches,
@@ -212,6 +213,7 @@ CHECKLISTS: list[Block] = [
 ROUTES = [
     ("GET", r"^/boards/[^/]+/lists$", "lists"),
     ("GET", r"^/boards/[^/]+/labels$", "labels"),
+    ("POST", r"^/boards/[^/]+/labels$", "new label"),
     ("GET", r"^/boards/[^/]+/members$", "members"),
     ("GET", r"^/boards/[^/]+/cards/all$", "cards"),
     ("GET", r"^/cards/[^/]+/checklists$", "checklists"),
@@ -301,6 +303,7 @@ class _Host:
             "tick": {"id": "item-1"},
             "update": {"id": "card-1"},
             "detach label": "",
+            "new label": {"id": "label-new", "name": "delta", "color": None},
             "me": MEMBERS[0],
             "new checklist": {"id": "checklist-2", "name": "acceptance"},
             "add item": {"id": "item-3", "name": "a new thing", "state": "incomplete"},
@@ -1062,6 +1065,32 @@ def self_test() -> int:
         f"reported {reported!r} after {stateless.calls}",
     )
     bind(configuration)
+
+    # --- `create_label`: one label on the board, never a second of a name -----
+    labelled = host()
+    made = with_host(labelled, lambda: create_label("delta"))
+    check(
+        "a label the board lacks is created on the board by its name, with no colour",
+        labelled.params_for("new label")
+        and sent(labelled, "new label").get("name") == "delta"
+        and sent(labelled, "new label").get("color") == "null"
+        and made == {"label": "delta", "created": True},
+        f"answered {made!r} sending {labelled.params_for('new label')!r}",
+    )
+    there = host()
+    made = with_host(there, lambda: create_label("alpha"))
+    check(
+        "a label already on the board is reported and nothing is created",
+        not there.params_for("new label") and made == {"label": "alpha", "created": False},
+        f"answered {made!r} after {there.calls}",
+    )
+    blank = host()
+    reported = with_host(blank, lambda: refused(lambda: create_label("  ")))
+    check(
+        "a blank name is refused naming the operation, and nothing is created",
+        reported == "tracker.operations.create_label" and not blank.params_for("new label"),
+        f"refused on {reported!r} after {blank.calls}",
+    )
 
     # --- `set_labels`: set, not union, and the one arm that degrades ---------
     relabelled = host()

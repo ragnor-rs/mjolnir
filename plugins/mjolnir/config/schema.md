@@ -1976,6 +1976,7 @@ the operations the survey reached and says which it did not.
 | `comment` | a note on the item, a gate result being the measured case | it goes into the item's description instead |
 | `read_comments` | the item's comments, oldest first and every page of them, each with who wrote it, when, and when it was last edited | the role reports the comments **unread** and never as none, by § 2's rule that absence of signal is not an answer ([below](#an-items-comments-and-what-an-unread-one-is)) |
 | `set_labels` | every label set in one call | one call per label, and a set that is left partial is reported rather than retried silently |
+| `create_label` | one label brought into the tracker's own label set by its name, so a label the configuration names is one an item can be given — ⛔ a label already there is reported and left as it is, its colour and description being somebody's choice | nothing is created, and [setup's preparation](#what-a-project-is-asked-and-the-one-file-the-answers-are-written-into) names each label for whoever creates it by hand, with why it could not |
 | `set_field` | a value written onto the item where a facet states where it goes — § 4.3's estimate and § 4.6's priority wherever either carrier is not a label, § 4.5's date, and § 4.7's code root where its carrier is `field` | the value is reported for whoever does write it, and the gating role leaves the item where it stands: an item advanced without the commitment it was meant to carry reads as gated to every role after it |
 | `assign` | the item assigned to the person the role acts for | the report names who holds the item; a session's **claim** is not this operation and does not fall back to it — it rides the branch ref ([§ 10](#the-claim-on-a-work-item)) |
 | `checklist_read` | the item's check items, and which of them are ticked | the role has **no answer** about the checklist and says so; an unreadable checklist is never read as an empty one, by § 2's rule that absence of signal is not an answer |
@@ -12933,8 +12934,27 @@ carrier reads, so a priority answered `label` still owes its prefix, its values 
 asked for and not refused on: whether a facet *has* a `revisit_when` to state is a judgement about
 the project, so the question puts it and nothing here reddens on an answer of none.
 
-⛔ **It writes nothing to the tracker and nothing to the code host.** Every call it makes is a read:
-a step that labelled, filed or moved anything would be adopting a project by changing it.
+⛔ **Its questions write nothing to the tracker or to the code host. Once the file is written, it
+prepares the project the file describes.** Adopting a project changes it, and a configuration
+whose labels do not exist or whose private file sits one `git add` from being tracked has not been
+adopted. So the step reads the configuration it wrote and computes a **preparation**:
+
+- each label the configuration names and the tracker lacks, created through
+  [§ 3](#the-operations-and-what-an-absent-capability-does)'s `create_label`. These are the
+  labels of every facet carried on labels (§ 4.1, § 4.3, § 4.6, § 4.7, § 4.9, and § 4.8's values
+  where `default_map` names them), a route's label and a `label_absent` gate's label;
+- each path that must stay untracked and is not ignored, added to the code root's ignore file:
+  [§ 28](#28-a-configured-value-a-repository-may-not-hold)'s private file, a `tree_dir` inside
+  the repository, and an artifact store inside it that is not committed;
+- each facet check that is red on the tree the file was written for, reported with its cause and
+  a proposed fix.
+
+⛔ **The whole change set is shown once and applied on one confirmation**, and never one change at
+a time. A dry run reports it and changes nothing, and a second run over a prepared project changes
+nothing. A label the tracker could not be read for is reported unread and never created blind. What
+the step cannot do itself (a tracker with no `create_label`, a red check whose fix is a judgement
+about the document) is named with why. It is never handed to the person as a list of things to do
+that the step could have done.
 
 ⛔ **A value this surface marks `# private` is routed to
 [§ 28](#28-a-configured-value-a-repository-may-not-hold)'s own file, or it is not collected at

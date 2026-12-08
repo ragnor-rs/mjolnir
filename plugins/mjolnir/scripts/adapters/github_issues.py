@@ -72,6 +72,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.parse
 from typing import Callable
 
 # The package's parent, appended rather than prepended: this module is imported
@@ -364,8 +365,12 @@ def _label_exists(repo: str, label: str) -> bool:
     the same refusal. So the three cases are separated here -- present, absent,
     and could-not-be-established -- and only the third raises.
     """
+    # ⛔ The name is a path segment, so it goes on quoted: a label carrying a
+    # space or a slash -- `priority: top` -- otherwise reaches the host as a
+    # different path, or as two arguments.
     done = subprocess.run(
-        ["gh", "api", f"repos/{repo}/labels/{label}", "--jq", ".name"],
+        ["gh", "api", f"repos/{repo}/labels/{urllib.parse.quote(label, safe='')}",
+         "--jq", ".name"],
         capture_output=True, text=True, timeout=30,
     )
     if done.returncode == 0:
@@ -675,6 +680,29 @@ def set_labels(number: int | str, labels: list[str]) -> Block:
         args += ["--remove-label", label]
     _gh(args, parse=False)
     return read_item(_number(item))
+
+
+def create_label(name: str) -> Block:
+    """One label brought into the repository's own label set, by its name.
+
+    ⛔ **A label already there is reported and left alone**, never recreated or
+    recoloured: the repository's own colour and description for it are somebody's
+    choice, and `gh label create --force` would overwrite both. Asked by name
+    first, through the reading that separates *absent* from *could not be read*,
+    so a label nobody could look up is a failure rather than a create made blind.
+    """
+    label = str(name).strip()
+    if not label:
+        raise ConfigError(
+            "tracker.operations.create_label",
+            f"was handed {name!r}; a label is created by its name, and a blank one "
+            "is no name a configuration could carry.",
+        )
+    repo = _repo()
+    if _label_exists(repo, label):
+        return {"label": label, "created": False}
+    _gh(["label", "create", label, "--repo", repo], parse=False)
+    return {"label": label, "created": True}
 
 
 def assign(number: int | str, who: str = "@me") -> Block:
@@ -1288,6 +1316,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "comment": comment,
     "read_comments": read_comments,
     "set_labels": set_labels,
+    "create_label": create_label,
     "assign": assign,
     "link_dependency": link_dependency,
     "read_blockers": read_blockers,
