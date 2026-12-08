@@ -597,7 +597,7 @@ def _merge_reading(repo: str, number: str, commit: str = "") -> config.Block:
         view = _body(
             _host([
                 "pr", "view", number, "--repo", repo,
-                "--json", "state,mergeable,mergeStateStatus,headRefOid",
+                "--json", "state,mergeable,mergeStateStatus,headRefOid,url",
             ]),
             "whether this change conflicts with its base",
             what,
@@ -610,7 +610,7 @@ def _merge_reading(repo: str, number: str, commit: str = "") -> config.Block:
                 "the host still computes a merge state for it is unestablished"
             )
         if open_word != OPEN:
-            return {"merge_state": "not_open", "head": head}
+            return {"merge_state": "not_open", "head": head, "url": _address(view)}
         said = {
             (field, str(view.get(field) or "").upper())
             for field in ("mergeable", "mergeStateStatus")
@@ -626,10 +626,25 @@ def _merge_reading(repo: str, number: str, commit: str = "") -> config.Block:
         if commit and head != commit:
             continue
         if said & CONFLICTING:
-            return {"merge_state": "conflicting", "head": head}
+            return {"merge_state": "conflicting", "head": head, "url": _address(view)}
         if not said & UNCOMPUTED:
-            return {"merge_state": "not_conflicting", "head": head}
-    return {"merge_state": "uncomputed", "head": view.get("headRefOid")}
+            return {"merge_state": "not_conflicting", "head": head, "url": _address(view)}
+    return {
+        "merge_state": "uncomputed", "head": view.get("headRefOid"), "url": _address(view),
+    }
+
+
+def _address(view: config.Block) -> str | None:
+    """The change's page on the host, as the host states it, `None` where it states none.
+
+    ⛔ **Read and never composed** (§ The loop → The merge ask is the default): a
+    URL assembled from the slug and the number names a page whether or not the
+    host serves one there, and an ask carrying it reads as one the host
+    confirmed. A view stating no address hands back `None`, which the asking role
+    reports as unread rather than filling in.
+    """
+    url = view.get("url")
+    return url if isinstance(url, str) and url.strip() else None
 
 
 # What a caller is told beside a merge reading that is not *not conflicting*.

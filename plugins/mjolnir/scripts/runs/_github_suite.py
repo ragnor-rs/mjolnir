@@ -324,6 +324,9 @@ def _answers(over: config.Block | None = None) -> dict[str, config.Value]:
 # digits is never answered with a change view.
 A_CHANGE = "554"
 VIEW = f"pr view {A_CHANGE}"
+# ⚠️ Deliberately not the page a slug and a number would compose to, so a reading
+# that assembled the address rather than reading it shows here.
+A_CHANGE_URL = "https://host.example/a-mirror/changes/554"
 
 
 def _view(mergeable: str, merge: str, state: str = "OPEN") -> dict[str, config.Value]:
@@ -333,7 +336,16 @@ def _view(mergeable: str, merge: str, state: str = "OPEN") -> dict[str, config.V
         "mergeable": mergeable,
         "mergeStateStatus": merge,
         "headRefOid": A_COMMIT,
+        "url": A_CHANGE_URL,
     }}
+
+
+def _json_fields(shown: str) -> list[str]:
+    """The fields a recorded call names after `--json`, empty where it names none."""
+    words = shown.split()
+    if "--json" not in words or words.index("--json") + 1 >= len(words):
+        return []
+    return words[words.index("--json") + 1].split(",")
 
 
 def _longest_first(pair: tuple[str, object]) -> int:
@@ -645,6 +657,52 @@ def self_test() -> int:
                 f"and reading it writes nothing ({words!r})",
                 viewed.writing == [],
                 f"wrote {viewed.writing!r}",
+            )
+            # ⛔ The change's page is the host's own statement, carried whatever
+            # the reading is, so the merge ask can quote it (§ The loop).
+            check(
+                f"and it carries the change's address as the host states it ({words!r})",
+                answer(state).get("url") == A_CHANGE_URL,
+                f"got {answer(state)!r}",
+            )
+            # ⛔ This fake answers the whole view whatever fields were asked for,
+            # so the address above is only the host's where the call asks for it:
+            # a real client hands back only the fields named after `--json`.
+            check(
+                f"and the change view asks the host for the address ({words!r})",
+                all(
+                    "url" in _json_fields(shown)
+                    for shown in viewed.asked if VIEW in shown
+                ),
+                f"asked {viewed.asked!r}",
+            )
+
+        # ⛔ A view stating no address hands back none, never one composed from
+        # the slug and the number: a composed page reads as one the host confirmed.
+        addressless_view: config.Block = {
+            "state": "OPEN",
+            "mergeable": "MERGEABLE",
+            "mergeStateStatus": "CLEAN",
+            "headRefOid": A_COMMIT,
+        }
+        addressless = _port(_Host(_answers({VIEW: addressless_view}))).invoke(
+            "merge_state", A_CHANGE
+        )
+        check(
+            "a change view stating no address reads with `url` empty, not composed",
+            addressless.performed
+            and answer(addressless).get("merge_state") == "not_conflicting"
+            and answer(addressless).get("url") is None
+            and not _within(f"/pull/{A_CHANGE}", str(answer(addressless))),
+            f"got {answer(addressless)!r}",
+        )
+        for closed in ("MERGED", "CLOSED"):
+            check(
+                f"and a {closed.lower()} change still carries its address",
+                answer(_port(_Host(_answers(_view("UNKNOWN", "UNKNOWN", closed)))).invoke(
+                    "merge_state", A_CHANGE
+                )).get("url") == A_CHANGE_URL,
+                "the address was dropped on a change that is not open",
             )
 
         # ⛔ An uncomputed state is read again inside the operation, a bounded
