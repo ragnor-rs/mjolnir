@@ -572,8 +572,8 @@ It does not fill one in: § 2's rule that absence of signal is not an answer.
 
 #### A go is asked for in the pass, and a wait is waited out
 
-**Where a leg needs a go only the person can give, the role asks for it through the harness's
-question tool in the same pass, and acts on the answer in that pass.** The gos are the ones the
+**Where a leg needs a go only the person can give, the role asks for it in the same pass, through
+the harness's question tool, and acts on the answer in that pass.** The gos are the ones the
 sections above and below already make the person's — a spend
 ([§ 19](#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)), a dispatch
 ([§ 29](#a-dispatch-is-the-only-write-and-it-carries-its-own-go)), a command a guard holds — and
@@ -582,32 +582,44 @@ this adds none. The question states what the act spends and what it unblocks, be
 given blind. Measured on an adopter: a role that needed a spend-guarded run asked, was told yes,
 ended its turn on a wait and named the command for the person to run themselves.
 
-⛔ **A pass does not end by naming a command for the person to run.** Two cases are the whole of
-the exception, and the reply says which it is:
+⛔ **Where this subsection has a role ask or wait, the pass does not end by naming a command for
+the person to run instead.** It ends that way in two cases, and the reply says which it is:
 
 - **The person declined**, or the ask reached nobody — silence is not a yes, by the rule above.
-- **The guard refuses the call over a recorded go.** A project stating `approval: denied` has said
-  no answer inside a session releases the spend, so what is asked is whether the person runs the
-  command themselves now. On their word that it ran, the role reads what the run produced and
-  carries on; the command is named in the question, and the pass does not end on it.
+- **A guard refused the call although the go was given.** The refusal is reported as it came back,
+  with what it names as unblocking it
+  ([§ 7](#what-a-hook-refuses-and-the-record-it-reads)), and is not argued with.
 
-A prompt the guard itself raises at the call is the guard's record of the same go and not a second
-question of the role's.
+**An act the configuration gives to the person is not a go, and nothing here reaches it.** A deploy
+target a person runs by hand, a live write a person applies and a plan that could not be run where
+the role stands are each handed over by their own sections, as before.
+
+**Where a guard puts the call to the person itself, that prompt is the question and the role
+composes no second one.** A project stating `approval: per_invocation` has the harness ask at the
+call, and the prompt waits for the answer without ending the turn, as the question tool does. So
+the role says what the call spends and what it unblocks, makes the call in the same pass, and acts
+on what comes back. The question tool carries every go no guard asks for.
+
+**Where no answer inside a session releases the call, what is asked is whether the person runs it
+now.** That is a project stating `approval: denied`. The question names the command, and on the
+person's word that it ran the role reads what the run produced and carries on in the same pass.
+Their decline is the first case above.
 
 **Where a leg is waiting on an exclusive resource another tree holds, the pass waits and resumes by
 itself.** The role runs the wait the refusal names
-([§ 7](#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)) — run so that its end
-re-enters the session where it outlasts one call — runs it again where it ran out with the resource
-still held, and makes the held call when the place is free. A reply written while it waits carries
-the resource and the holder in the position statement's waiting line
-([§ 8](#where-the-item-stands-said-before-anything-else)) and hands the person nothing to run.
-Where the resource states no wait, the project has said refuse: that is a stop naming the holder,
-and never a call made again until one gets through.
+([§ 7](#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)), for as long as the
+resource's own bound on a wait allows and no longer, and makes the held call when the place is
+free. A wait that outlasts one call is run so that its end re-enters the session, and the pass it
+re-enters is the same pass. A reply written while it waits carries the resource and the holder in
+the position statement's waiting line ([§ 8](#where-the-item-stands-said-before-anything-else))
+and hands the person nothing to run. A wait that ran out is § 7's refusal, a stop naming who holds
+the places; so is a resource stating no wait, where the project has said refuse. Neither is a call
+made again until one gets through.
 
 **A go already given covers the act it was asked for across the wait**, so nothing is asked a
 second time when the resource frees. It is asked again only where it no longer covers the act: the
-command, its scope or what it spends changed, or the wait ended in another pass than the one the go
-was given in.
+command, its scope or what it spends changed, or the session the go was given in has ended and
+another one holds the item.
 
 ### Nothing is deferred
 
@@ -6614,8 +6626,8 @@ release: the remedy a refusal names is then a person running the command themsel
 loop. It is the stricter value and not the default, a guard nobody can satisfy being one somebody
 edits.
 
-What a role does on meeting either value — ask in the pass and act on the answer, rather than
-report the refusal and stop — is
+What a role does on meeting each value, so that its pass neither ends on the refusal nor asks
+twice, is
 [§ The loop → A go is asked for in the pass](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
 `resume_bar_usd` is the one price the harness states before a turn runs, and a session priced above

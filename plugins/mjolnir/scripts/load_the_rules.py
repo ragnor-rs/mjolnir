@@ -174,12 +174,11 @@ RULES: list[dict[str, str]] = [
             "file carries the lines."
         ),
         "live": (
-            "After those lines come the outcome and anything the person must decide, and only "
-            "then the detail the role owes — on the change where one is open, under one heading "
-            "otherwise. Where the waiting line names the person, the question is put through "
-            "the harness's question tool in the same pass and acted on; where it names a "
-            "resource another tree holds, the pass waits and resumes by itself. Neither ends "
-            "the pass by handing the person a command to run."
+            "The table is the lines and nothing else. What follows them in a reply is stated "
+            "under the same subsection, and what a pass does where the waiting line names the "
+            "person or a resource another tree holds is stated under schema § The loop → A go "
+            "is asked for in the pass, and a wait is waited out. Read both there before the "
+            "first reply: neither is repeated here."
         ),
     },
     {
@@ -344,8 +343,8 @@ def context(text: str, tree: str | None = None, scopes: tuple[str, ...] = (ALWAY
     """The rules that could be read, in the order they are stated above.
 
     ⚠️ `scopes` is which rules this event carries and not a filter on what is
-    live: the event that opens a session carries both, and the event that enters
-    a tree carries the tree-scoped ones alone -- re-handing the register there
+    live: the event that opens a session carries every rule, and the event that
+    enters a tree carries the tree-scoped ones alone -- re-handing the register there
     would re-send a rule the session already has, once per tree it enters.
     """
     blocks: list[str] = []
@@ -743,8 +742,8 @@ def self_test() -> int:
 
     # ⛔ The next rule's table is not this one's shape, and the reader must not
     # be written against the shapes that happen to be here now. Asserted over a
-    # fabricated document rather than the surface, there being no two-column
-    # rule to read yet.
+    # fabricated document rather than the surface, so the assertion does not
+    # depend on which shapes the surface's own tables have.
     print("Asserting the reader is not written against three columns:")
     fabricated = ("### A rule with two columns\n\n| What | Instead |\n|---|---|\n"
                   "| a thing | another thing |\n")
@@ -762,7 +761,7 @@ def self_test() -> int:
         failures += 1
     print()
 
-    # ⛔ One rule unreadable must not take the other down with it: the rules are
+    # ⛔ One rule unreadable must not take the others down with it: the rules are
     # independent, and a session handed one of them is strictly better off than
     # a session handed none.
     print("Asserting one unreadable rule still leaves the others loaded:")

@@ -859,9 +859,10 @@ the content enumerates. It is not hard-wrapped, by
 [`§ 8 → Prose line width`](../../config/schema.md#prose-line-width), which binds every surface this
 role writes to: the change's body, a review comment, and this reply.
 
-- the verdict, first line: green and **read at depth `delegated`** · green and **read by this role
-  alone**, with what kept the critic from being dispatched · green and **the diff not read, with
-  what stopped the reading** · the plan unrunnable here, with the reason · held, and why;
+- the verdict, as the outcome sentence: green and **read at depth `delegated`** · green and **read
+  by this role alone**, with what kept the critic from being dispatched · green and **the diff not
+  read, with what stopped the reading** · the plan unrunnable here, with the reason · held, and
+  why;
 - what was read in step 3, as counts, and which prior decisions were respected;
 - the critic's findings as `tally` read them: how many counted, and each unreproduced or stale one
   with why;

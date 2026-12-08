@@ -212,7 +212,7 @@ Register and language are
 [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s, with a table where the
 content enumerates.
 
-- **the verdict, first sentence** — cut · cut and not published · stopped, and on what;
+- **the verdict, as the outcome sentence** — cut · cut and not published · stopped, and on what;
 - **the version, and the version it replaced** — never the new one alone;
 - what was resolved — the project, the configuration file, and **which code root's files were
   edited**;

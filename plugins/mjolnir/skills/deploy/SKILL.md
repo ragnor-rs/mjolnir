@@ -672,8 +672,8 @@ Register and language are
 [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s, with a table where the
 content enumerates.
 
-- **the verdict, first sentence** — deployed · deployed with items held · deployed with the grouping
-  still open · handed over · stopped, and on what;
+- **the verdict, as the outcome sentence** — deployed · deployed with items held · deployed with
+  the grouping still open · handed over · stopped, and on what;
 - **the target by name, and whether the entry states it live** — never the name alone;
 - what was resolved — the project, the configuration file, and **which of
   [`§ 1`](../../config/schema.md#a-projects-code-is-not-always-one-repository)'s repositories this
