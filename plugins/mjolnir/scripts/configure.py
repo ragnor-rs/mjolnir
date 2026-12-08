@@ -44,9 +44,13 @@ What this module owns, which none of its callers should perform again:
     question is never put whose answer the write would refuse, and what is left
     to ask is counted in decisions rather than in keys.
 
-⛔ **It writes nothing to the tracker and nothing to the code host.** Every call
-it makes is a read; a setup step that labelled, filed or moved anything would be
-adopting a project by changing it.
+  * **The preparation**, once the file is written: the labels the configuration
+    names and the tracker lacks, the ignore entries for the paths it says stay
+    untracked, and every facet check red on the tree, each reported with its
+    cause and a proposed fix. ⛔ Computed whole and applied on one confirmation.
+
+⛔ **The questions write nothing to the tracker or to the code host.** What the
+preparation changes, it changes after the person has seen the whole set.
 
 ⚠️ **What it does not decide is an answer.** Where a value is neither detected nor
 derivable, the question is put and this module waits: the carrier that invokes it
@@ -70,6 +74,11 @@ Usage:
     configure.py write --answers FILE [--dry-run]
                                           the configuration, and § 28's own file
                                           where the answers carry a private value
+    configure.py prepare --dry-run            what the written configuration needs
+                                          outside its file -- labels, ignore
+                                          entries, red facet checks
+    configure.py prepare --plan FILE          that plan applied, where FILE is the
+                                          dry run's output the person confirmed
     configure.py unmark                       take this module's own head marker out
     configure.py --self-test                  assert every answer against planted
                                           trees, then report this project's own
@@ -2884,9 +2893,9 @@ def _in_surface_order(surface_text: str, declared: dict[str, str]) -> list[str]:
 
 # --- the interrogation ------------------------------------------------------
 #
-# ⛔ Every reading here is a **read**. A setup step that labelled, filed or moved
-# anything would be adopting a project by changing it, and the one act this step
-# performs on a tree is writing the configuration it was asked for.
+# ⛔ Every reading here is a **read**. Nothing is changed while questions are put:
+# the configuration is written once they are answered, and what it needs outside
+# its own file is the preparation's, below, on the person's one confirmation.
 #
 # ⛔ And a reading that did not answer is reported as unestablished with the
 # reason, never as the thing it was looking for being absent -- § 2's rule that
@@ -5057,6 +5066,570 @@ def propose(
     }
 
 
+# --- the preparation --------------------------------------------------------
+#
+# ⛔ What the written configuration depends on outside its own file, brought into
+# being once the file is there: the labels it names, the paths it says stay
+# untracked, and a report of every facet check the tree fails on day one. Read
+# off the configuration the write left rather than off the answers, so what is
+# prepared is what the reader resolves. The whole set is computed first and
+# applied on one confirmation, which is the caller's to collect: `dry_run` is the
+# plan, and a run without it is the confirmation given.
+
+# The port operations the preparation reaches a tracker through, as an adapter
+# registers them.
+CREATE_LABEL = "create_label"
+
+# What one change is about.
+LABEL_CHANGE = "label"
+IGNORE_CHANGE = "ignore"
+
+# The file the ignore entries go into, at the code root. ⛔ The repository's own
+# shared ignore file and never `.git/info/exclude`: the entries protect every
+# clone, and a private file kept out of one checkout alone is tracked in the next.
+IGNORE_FILE = ".gitignore"
+
+# The facets carried on labels whose labels are `label_prefix` joined to each of
+# `values`. ⛔ The reader's own list of label-owning facets, less the two whose
+# labels are not spelled by `values`: § 4.7 names its labels under `roots` and
+# § 4.8 under `default_map`, each read below.
+VALUED_LABEL_FACETS = tuple(
+    one for one in config.CLASSIFICATION_PREFIXED
+    if one not in ("work_item.code_root", "work_item.grouping")
+)
+
+# What each facet check that reads a tree proposes when one of its checks is red,
+# keyed by the check's own name. ⛔ The cause is the check's own message, which
+# names the file and the line. What is here is the fix that message implies,
+# proposed and never applied: whether a document or its row is wrong is a reading
+# of the document (§ 38). The suite holds every check of both modules to an entry
+# here, so a check added there is never reported without a fix.
+PROPOSED_FIX: dict[str, dict[str, str]] = {
+    "documents": {
+        "every governed document has a row":
+            "add a row for the document to `documents.graph`, or narrow "
+            "`documents.files` so it is not governed",
+        "a document names only what its row allows":
+            "add the named document to the row's `may_name`, or take the mention "
+            "out of the text",
+        "a row names only edges the text carries":
+            "take the edge out of the row's `may_name`, or name the document in "
+            "the text",
+        "every document is reachable from an entry point":
+            "link the document from an entry point or from a document one reaches, "
+            "or add it to `documents.entry_points`",
+        "every link resolves":
+            "point the link at a file and a heading that exist, or exempt its target "
+            "under `documents.exempt_targets`",
+        "no forbidden name appears":
+            "replace the name in the text, or take it off `documents.forbidden`",
+        "a table keeps its shape":
+            "give the row as many cells as the table's header, escaping a `|` inside "
+            "a cell",
+        "a table row keeps its table":
+            "remove the blank line or the text that splits the table, so the row "
+            "stays inside it",
+        "no document leaves a fence open":
+            "close the fence the message names, with a line carrying the same "
+            "delimiter",
+        "a box diagram keeps its edges":
+            "realign the diagram's edges at the column the message names",
+        "a quoted sentence is still in its document":
+            "restore the quoted sentence, or update the quote in "
+            "`documents.quoted` to what the document now says",
+    },
+    "host.checks": {
+        "every entry names a workflow the host defines":
+            "rename the entry's `workflow` to a definition's own name, or remove the "
+            "entry",
+        "every workflow the host defines has an entry":
+            "add a `host.checks` entry for the workflow, naming the command it mirrors",
+        "every entry's triggers are its workflow's own":
+            "set the entry's `triggers` to the ones its definition states",
+        "every entry's paths are its workflow's own":
+            "set the entry's `paths` to the ones its definition states",
+        "every job an entry names is its workflow's own":
+            "rename or remove the job the entry names, to match the definition",
+        "every job runs where the project says its jobs run":
+            "set the job's runner to `host.runner.label`, or change that key",
+        "every job carries the stated budget":
+            "give the job the timeout `host.runner.budget_minutes` states, or change that key",
+        "the supersession group is the stated one":
+            "set the workflow's concurrency group to `host.runner.supersedes`, or "
+            "change that key",
+    },
+}
+
+
+class Change(TypedDict):
+    kind: str
+    target: str
+    key: str
+    because: str
+    # The ignore file an ignore entry goes into, which is the one of the
+    # repository the path sits in; empty for a label.
+    where: str
+
+
+class Outcome(TypedDict):
+    kind: str
+    target: str
+    done: bool
+    detail: str
+
+
+class Red(TypedDict):
+    facet: str
+    check: str
+    cause: str
+    remedy: str
+
+
+class Left(TypedDict):
+    what: str
+    because: str
+
+
+class Preparation(TypedDict):
+    skills_root: str
+    dry_run: bool
+    changes: list[Change]
+    outcomes: list[Outcome]
+    # The changes a confirmation did not cover: what this run planned and the
+    # shown plan did not carry, or the other way round. Nothing is applied while
+    # any stands.
+    unconfirmed: list[Change]
+    red: list[Red]
+    left: list[Left]
+    report: list[str]
+
+
+def labels_named(configuration: config.Config) -> list[tuple[str, str]]:
+    """Every label the configuration names, each with the key that names it, once.
+
+    ⛔ Read off the resolved configuration and never off the answers, and only
+    where the facet's carrier is `label`: a prefix stated under another carrier
+    names no label anybody gives an item.
+    """
+    found: dict[str, str] = {}
+
+    def named(label: Value, key: str) -> None:
+        text = str(label).strip() if label is not None else ""
+        if text and text not in found:
+            found[text] = key
+
+    def stated(path: str) -> Value:
+        try:
+            return configuration.get(path)
+        except ConfigError:
+            return None
+
+    for facet in VALUED_LABEL_FACETS:
+        if stated(f"{facet}.carrier") != "label":
+            continue
+        prefix = stated(f"{facet}.label_prefix")
+        prefix = prefix if isinstance(prefix, str) else ""
+        for value in config.as_list(stated(f"{facet}.values") or []):
+            named(f"{prefix}{value}", f"{facet}.values")
+    if stated("work_item.code_root.carrier") == "label":
+        prefix = stated("work_item.code_root.label_prefix")
+        prefix = prefix if isinstance(prefix, str) else ""
+        for value in config.as_block(stated("work_item.code_root.roots") or {}).values():
+            named(f"{prefix}{value}", "work_item.code_root.roots")
+    for name, grouping in sorted(configuration.groupings.items()):
+        if grouping.get("carrier") != "label":
+            continue
+        prefix = grouping.get("label_prefix")
+        prefix = prefix if isinstance(prefix, str) else ""
+        for value in config.as_block(grouping.get("default_map") or {}).values():
+            named(f"{prefix}{value}", f"work_item.grouping ({name}).default_map")
+    if stated(f"{config.CLASSIFICATION_KEY}.carrier") == "label":
+        for value in config.as_list(stated(f"{config.CLASSIFICATION_KEY}.values") or []):
+            named(value, f"{config.CLASSIFICATION_KEY}.values")
+    for index, entry in enumerate(config.as_list(stated(config.ROUTES_KEY) or [])):
+        if isinstance(entry, dict) and entry.get("label") is not None:
+            named(entry["label"], f"{config.ROUTES_KEY}[{index}].label")
+    for index, entry in enumerate(config.as_list(stated("readiness") or [])):
+        if isinstance(entry, dict) and entry.get("check") == "label_absent":
+            named(entry.get("label"), f"readiness[{index}].label")
+    return list(found.items())
+
+
+# A variable a configured path names that this shell does not set. ⛔ Left in
+# the path by `os.path.expandvars`, which expands what it can and keeps the rest
+# as text: read as a path, `$TMPDIR/x` is then a relative directory inside
+# whatever it is joined to. Measured on the host's runner, which sets no
+# `TMPDIR`, as an ignore entry planned for `/$TMPDIR/<project>/artifacts/`.
+UNSET_VARIABLE = re.compile(r"\$(\w+|\{\w+\})")
+
+
+def _views(configuration: config.Config) -> list[config.Config]:
+    """One configuration per code root: each root's own view, or the project where it carries one."""
+    return list(configuration.views.values()) if len(configuration.views) > 1 else [configuration]
+
+
+def untracked_paths(configuration: config.Config) -> list[tuple[str, str, bool, str]]:
+    """Every path the configuration says stays out of a repository.
+
+    Each is `(the path, the key naming it, whether it is a directory, why it
+    could not be resolved)`, the last empty where it was. ⛔ A path naming a
+    variable this shell does not set is returned unresolved rather than joined
+    to anything: where it points is not known here.
+    """
+    skills_root = os.path.abspath(configuration.skills_root)
+    out: list[tuple[str, str, bool, str]] = []
+
+    def stated(view: config.Config, path: str) -> Value:
+        try:
+            return view.get(path)
+        except ConfigError:
+            return None
+
+    def placed(path: str, base: str, key: str, directory: bool) -> None:
+        full = os.path.expanduser(os.path.expandvars(path))
+        unset = UNSET_VARIABLE.search(full)
+        if unset:
+            out.append((path, key, directory,
+                        f"it names `{unset.group(0)}`, which this shell does not set"))
+            return
+        full = os.path.realpath(full if os.path.isabs(full) else os.path.join(base, full))
+        if all(one[0] != full for one in out):
+            out.append((full, key, directory, ""))
+
+    source = stated(configuration, config.PRIVATE_SOURCE_PATH)
+    if (
+        stated(configuration, f"{config.PRIVATE_KEY}.carrier") == config.PRIVATE_FILE
+        and isinstance(source, str)
+    ):
+        placed(source, skills_root, config.PRIVATE_SOURCE_PATH, False)
+    for view in _views(configuration):
+        tree_dir = stated(view, "branch_model.tree_dir")
+        code = stated(view, "roots.code")
+        if (
+            stated(view, "branch_model.kind") == "worktree" and isinstance(tree_dir, str)
+            and tree_dir and isinstance(code, str)
+        ):
+            placed(tree_dir, view.code_root, "branch_model.tree_dir", True)
+    store = stated(configuration, "context.artifacts.dir")
+    if (
+        stated(configuration, "context.artifacts.carrier") == "file"
+        and isinstance(store, str) and store
+        and stated(configuration, "context.artifacts.committed") is not True
+    ):
+        placed(store, skills_root, "context.artifacts.dir", True)
+    return out
+
+
+def _git_code(root: str, *args: str) -> int | None:
+    """git's exit status for a question it answers by status, or `None` where git could not run."""
+    try:
+        return subprocess.run(
+            ["git", "-C", root, *args], capture_output=True, text=True, timeout=30,
+        ).returncode
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _repository_of(path: str) -> str | None:
+    """The work tree a path sits in, read from its nearest directory that exists, or `None`."""
+    here = path
+    while not os.path.isdir(here):
+        parent = os.path.dirname(here)
+        if parent == here:
+            return None
+        here = parent
+    top = _git(here, "rev-parse", "--show-toplevel")
+    return os.path.realpath(top) if top else None
+
+
+# The characters an ignore pattern reads as more than themselves. ⛔ Escaped in
+# an entry so it names the one path the configuration states: unescaped, a path
+# carrying `[1]` is a pattern matching `1` and not itself, so it never holds and
+# every later run plans it again.
+PATTERN_CHARACTERS = re.compile(r"([\\*?\[\]])")
+
+
+def _ignore_entry(relative: str, directory: bool) -> str:
+    """The ignore-file line naming exactly one path, anchored at its repository's top."""
+    entry = PATTERN_CHARACTERS.sub(r"\\\1", relative)
+    if entry.startswith(("!", "#")):
+        entry = "\\" + entry
+    return f"/{entry}" + ("/" if directory else "")
+
+
+def _facet_checks(configuration: config.Config) -> tuple[list[Red], list[str]]:
+    """Every facet check that reads a tree, run over this one: what is red, and what could not run.
+
+    ⛔ The checks a project's own gates run, called as those gates call them, so a
+    red here is the red the host will report. A check with no subject -- a
+    project governing no document -- is no verdict, and is said as that. Where
+    the project carries several code roots, `host.checks` is each root's, and
+    each is checked.
+    """
+    import check_host_checks
+    import documents
+
+    red: list[Red] = []
+    said: list[str] = []
+    skills_root = os.path.abspath(configuration.skills_root)
+    facet = config.as_block(configuration.get(documents.FACET) or {})
+    if facet.get("carrier") == documents.LIST:
+        results = documents.run(documents.read_subject(skills_root, facet))
+        for name, problems in results.items():
+            red += [{"facet": "documents", "check": name, "cause": problem,
+                     "remedy": PROPOSED_FIX["documents"].get(name, "")} for problem in problems]
+    else:
+        said.append(
+            "`documents` governs no document here, so its check has no subject and "
+            "was not run"
+        )
+    several = len(configuration.views) > 1
+    for root in (list(configuration.views) if several else [None]):
+        named = f" for the root `{root}`" if root else ""
+        try:
+            subject = check_host_checks.read_subject(skills_root, root)
+        except ConfigError as refused:
+            said.append(
+                f"`host.checks`{named} could not be checked against the host's "
+                f"definitions: {refused}"
+            )
+            continue
+        for name, problems in check_host_checks.run(subject).items():
+            red += [{"facet": f"host.checks{named}", "check": name, "cause": problem,
+                     "remedy": PROPOSED_FIX["host.checks"].get(name, "")}
+                    for problem in problems]
+        said += [
+            f"`host.checks`{named}: {line}"
+            for line in check_host_checks.undeterminable(subject)
+        ]
+    return red, said
+
+
+def _key_of(change: Change) -> tuple[str, str, str]:
+    return change["kind"], change["target"], change["where"]
+
+
+def prepare(
+    skills_root: str, *, dry_run: bool = False, adapter: tracker_port.Adapter | None = None,
+    shown: list[Change] | None = None,
+) -> Preparation:
+    """What the written configuration needs outside its file, and with `dry_run` false, done.
+
+    ⛔ **One plan, computed whole before anything is changed**, so the person
+    confirms the set and not a change at a time. A second run over a prepared
+    project plans nothing.
+
+    ⛔ **What is applied is what was shown.** `shown` is the plan the person
+    confirmed. The plan is computed again here, and where it differs from the
+    one shown, nothing is applied and the difference is returned under
+    `unconfirmed`: a state that moved while the person read the plan would
+    otherwise be changed on a yes given to something else.
+
+    ⛔ **What could not be read is never prepared blind.** A label set the tracker
+    could not answer for creates no label, and the reading is reported. An ignore
+    file git cannot be asked about adds no entry.
+
+    `adapter` is the tracker's implementation handed in, which is the suite's
+    seam; a run leaves it out and the port resolves the configured kind.
+    """
+    configuration = config.load(skills_root)
+    changes: list[Change] = []
+    left: list[Left] = []
+    report: list[str] = []
+
+    # The labels. The capability is asked first: a tracker that cannot create a
+    # label has no reading to take for this plan.
+    wanted = labels_named(configuration)
+    tracker = tracker_port.Port(configuration, adapter=adapter)
+    shown_labels = ", ".join(f"`{label}`" for label, _key in wanted)
+    if not wanted:
+        report.append("the configuration names no label, so none is prepared")
+    elif not tracker.configured:
+        report.append(
+            f"the configuration names the labels {shown_labels} and states no tracker "
+            "to hold them, so none is prepared"
+        )
+    elif not tracker.implements(CREATE_LABEL):
+        # ⛔ A report and never a thing left for the person: on a tracker where a
+        # label comes into being when an item first carries it there is nothing
+        # anybody has to do, and the port's own fallback says what holds here.
+        report.append(
+            f"the configuration names the labels {shown_labels}, and `{tracker.kind}` "
+            f"does not implement `{CREATE_LABEL}`, so {tracker.fallback(CREATE_LABEL)}"
+        )
+    else:
+        existing: set[str] | None = None
+        unread = ""
+        if not tracker.implements(READ_VOCABULARY):
+            unread = (f"`{tracker.kind}` does not implement `{READ_VOCABULARY}`, so "
+                      f"{tracker.fallback(READ_VOCABULARY)}")
+        else:
+            outcome = tracker.invoke(READ_VOCABULARY)
+            reading = config.as_block(
+                config.as_block(config.as_value(outcome.result)).get("labels") or {}
+            ) if outcome.performed else {}
+            if reading.get("answer") in (READ, NONE_STATED):
+                existing = {str(one) for one in config.as_list(reading.get("values") or [])}
+            else:
+                unread = str(reading.get("because") or outcome.detail)
+        if existing is None:
+            left.append({
+                "what": f"the labels {shown_labels}",
+                "because":
+                    f"which of them the tracker already has could not be read: {unread}. "
+                    "⛔ None is created blind",
+            })
+        else:
+            folded = {one.casefold(): one for one in existing}
+            missing: list[tuple[str, str]] = []
+            for label, key in wanted:
+                if label in existing:
+                    continue
+                held = folded.get(label.casefold())
+                if held is not None:
+                    # ⛔ Neither created nor read as present. A tracker matching
+                    # names whatever their case holds this label already; one that
+                    # does not would hold two. Which spelling is the project's is
+                    # a person's choice, and planning it would plan it on every run.
+                    left.append({
+                        "what": f"the label `{label}`, which `{key}` names",
+                        "because":
+                            f"the tracker holds `{held}`, which differs from it in case "
+                            "alone. Whether the configuration or the tracker is renamed "
+                            "is the project's choice, and creating it would hold both "
+                            "spellings on a tracker that tells them apart",
+                    })
+                    continue
+                missing.append((label, key))
+            report.append(
+                f"{len(wanted) - len(missing)} of the {len(wanted)} label(s) the "
+                "configuration names are on the tracker or named above"
+            )
+            changes += [{
+                "kind": LABEL_CHANGE, "target": label, "key": key, "where": "",
+                "because": f"`{key}` names it and the tracker does not have it",
+            } for label, key in missing]
+
+    # The ignore entries, each in the repository its path sits in.
+    for path, key, directory, unresolved in untracked_paths(configuration):
+        if unresolved:
+            report.append(
+                f"`{key}` is `{path}`, and {unresolved}, so whether it sits inside a "
+                "repository could not be read and no ignore entry is prepared for it"
+            )
+            continue
+        top = _repository_of(path)
+        if top is None:
+            continue
+        shown_path = os.path.relpath(path, top).replace(os.sep, "/")
+        ignore_path = os.path.join(top, IGNORE_FILE)
+        if _git_code(top, "ls-files", "--error-unmatch", shown_path) == 0:
+            # ⛔ Asked before the ignore question and on every run, so a file
+            # already tracked is said every time and not only until its ignore
+            # entry exists: an entry does not untrack it.
+            left.append({
+                "what": f"untracking `{shown_path}` in {top}",
+                "because":
+                    f"`{key}` names it as staying out of the repository and it is "
+                    "already tracked. An ignore entry does not untrack a file, and "
+                    "taking it out of the index is a change to what the repository "
+                    "holds, which is a person's act",
+            })
+        # ⚠️ A directory is asked about with its trailing slash. One not yet
+        # created is otherwise read as a file, which a directory pattern does not
+        # match -- measured as the entry this step wrote not holding on its own
+        # second run.
+        ignored = _git_code(top, "check-ignore", "-q", "--no-index",
+                            shown_path + ("/" if directory else ""))
+        if ignored == 0:
+            continue
+        if ignored != 1:
+            left.append({
+                "what": f"an ignore entry for `{shown_path}` in {top}",
+                "because": "git could not say whether it is already ignored",
+            })
+            continue
+        changes.append({
+            "kind": IGNORE_CHANGE, "target": _ignore_entry(shown_path, directory),
+            "key": key, "where": ignore_path,
+            "because": f"`{key}` names it as staying out of the repository",
+        })
+
+    red, said = _facet_checks(configuration)
+    report += said
+    unconfirmed: list[Change] = []
+    if not dry_run:
+        # ⛔ An apply handed no plan has had nothing confirmed, so every change it
+        # would make is unconfirmed and none is made.
+        confirmed = shown or []
+        planned_keys = {_key_of(one) for one in changes}
+        shown_keys = {_key_of(one) for one in confirmed}
+        unconfirmed = [one for one in changes if _key_of(one) not in shown_keys] + [
+            one for one in confirmed if _key_of(one) not in planned_keys]
+    outcomes: list[Outcome] = []
+    if not dry_run and not unconfirmed:
+        outcomes = _applied(changes, tracker)
+    elif not dry_run:
+        report.append(
+            f"{len(unconfirmed)} change(s) differ from the plan that was confirmed, so "
+            "nothing was applied; the plan is shown again and confirmed again"
+        )
+    return {
+        "skills_root": os.path.abspath(skills_root),
+        "dry_run": dry_run,
+        "changes": changes,
+        "outcomes": outcomes,
+        "unconfirmed": unconfirmed,
+        "red": red,
+        "left": left,
+        "report": report,
+    }
+
+
+def _applied(changes: list[Change], tracker: tracker_port.Port) -> list[Outcome]:
+    """Each change made, each answering for itself: a failed one is reported and the rest go on."""
+    outcomes: list[Outcome] = []
+    files: dict[str, list[str]] = {}
+    for change in changes:
+        if change["kind"] == IGNORE_CHANGE:
+            files.setdefault(change["where"], []).append(change["target"])
+    for path, entries in files.items():
+        try:
+            text = ""
+            if os.path.exists(path):
+                with open(path, encoding="utf-8") as handle:
+                    text = handle.read()
+            if text and not text.endswith("\n"):
+                text += "\n"
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(text + "".join(f"{entry}\n" for entry in entries))
+        except OSError as error:
+            outcomes += [{"kind": IGNORE_CHANGE, "target": entry, "done": False,
+                          "detail": f"{path} could not be written: {error}"}
+                         for entry in entries]
+        else:
+            outcomes += [{"kind": IGNORE_CHANGE, "target": entry, "done": True,
+                          "detail": f"added to {path}"} for entry in entries]
+    for change in changes:
+        if change["kind"] != LABEL_CHANGE:
+            continue
+        outcome = tracker.invoke(CREATE_LABEL, change["target"])
+        # ⚠️ An implementation answers whether it created the label or found it
+        # there: a tracker matching names in a way this plan's reading did not
+        # finds a label the plan read as missing.
+        created = config.as_block(config.as_value(outcome.result)).get("created") \
+            if outcome.performed else None
+        outcomes.append({
+            "kind": LABEL_CHANGE, "target": change["target"], "done": outcome.performed,
+            "detail": (
+                outcome.detail if not outcome.performed else
+                "created on the tracker" if created is not False else
+                "already on the tracker under the tracker's own matching, left as it is"
+            ),
+        })
+    return outcomes
+
+
 # --- the state this project is in ------------------------------------------
 
 
@@ -6507,6 +7080,298 @@ def self_test() -> int:
           and handed_over == config.as_block(config.as_value(shown)).get("proposal"),
           f"wrote {handed_over!r}")
 
+    print("\nThe preparation:")
+    # A project written by this step: labels on three facets, a private file and
+    # an in-tree `tree_dir` nothing ignores yet, and a governed document with a
+    # fence left open. The tracker is a fake holding one of the labels.
+    prep_answers = _an_example("github-issues.yaml")
+    config.as_block(prep_answers["work_item"])["classification"] = {
+        "carrier": "label", "name": "area", "values": ["core", "infra"]}
+    prep_answers["private"] = {"carrier": "file", "source": ".claude/mjolnir.private.yaml",
+                               "keys": ["ordering.record.dir"]}
+    config.as_block(config.as_block(prep_answers["ordering"])["record"])["dir"] = None
+    config.as_block(prep_answers["host"])["checks"] = []
+    config.as_block(prep_answers["documents"]).update({
+        "files": ["*.md"], "entry_points": ["README.md"],
+        "graph": [{"document": "README.md", "may_name": [], "derived_from": []}]})
+
+    def a_project_to_prepare(tracked_private: bool = False) -> str:
+        planted_root = _a_tree({
+            config.CONFIG_PATH: _dumped(prep_answers),
+            ".claude/mjolnir.private.yaml": "ordering:\n  record:\n    dir: /tmp/a-plan-dir\n",
+            "README.md": "# A project\n\n```\nnever closed\n",
+        })
+        subprocess.run(["git", "init", "-q", planted_root], check=True)
+        subprocess.run(["git", "-C", planted_root, "add", "README.md", config.CONFIG_PATH]
+                       + ([".claude/mjolnir.private.yaml"] if tracked_private else []),
+                       check=True)
+        return planted_root
+
+    labels_held: set[str] = {"type:bug"}
+    labels_created: list[str] = []
+
+    def held_labels() -> Block:
+        held_values: list[Value] = [one for one in sorted(labels_held)]
+        return {"labels": {"answer": READ, "values": held_values, "because": "planted"}}
+
+    def a_label_created(name: str) -> Block:
+        labels_created.append(name)
+        labels_held.add(name)
+        return {"label": name, "created": True}
+
+    a_tracker = tracker_port.Adapter(
+        {READ_VOCABULARY: held_labels, CREATE_LABEL: a_label_created})
+    to_prepare = a_project_to_prepare()
+    ignore_path = os.path.join(to_prepare, IGNORE_FILE)
+    planned = prepare(to_prepare, dry_run=True, adapter=a_tracker)
+    planned_labels = [one["target"] for one in planned["changes"] if one["kind"] == LABEL_CHANGE]
+    planned_ignores = [one["target"] for one in planned["changes"] if one["kind"] == IGNORE_CHANGE]
+    check("every label the configuration names and the tracker lacks is planned, once",
+          planned_labels == ["type:feature", "type:chore", "priority:top", "core", "infra"],
+          f"planned {planned_labels!r}")
+    check("the private file and the in-tree tree_dir are planned as ignore entries",
+          planned_ignores == ["/.claude/mjolnir.private.yaml", "/.claude/worktrees/items/"],
+          f"planned {planned_ignores!r}")
+    check("a dry run changes nothing: no label created, no ignore file written",
+          not labels_created and not planned["outcomes"] and not os.path.exists(ignore_path),
+          f"created {labels_created!r}; outcomes {planned['outcomes']!r}")
+    check("a red governed document is reported with its cause and a proposed fix",
+          [(one["facet"], one["check"]) for one in planned["red"]]
+          == [("documents", "no document leaves a fence open")]
+          and planned["red"][0]["cause"].startswith("README.md:3:")
+          and bool(planned["red"][0]["remedy"]),
+          f"red {planned['red']!r}")
+    def ignore_file_text() -> str:
+        """The ignore file as the run left it, empty where no run wrote one."""
+        if not os.path.exists(ignore_path):
+            return ""
+        with open(ignore_path, encoding="utf-8") as handle:
+            return handle.read()
+
+    prepared_once = prepare(to_prepare, adapter=a_tracker, shown=planned["changes"])
+    ignore_text = ignore_file_text()
+    check("applied, every missing label is created on the tracker",
+          labels_created == planned_labels, f"created {labels_created!r}")
+    check("and every ignore entry is added to the ignore file",
+          ignore_text == "/.claude/mjolnir.private.yaml\n/.claude/worktrees/items/\n",
+          f"wrote {ignore_text!r}")
+    check("and every change answers for itself as done",
+          len(prepared_once["outcomes"]) == len(planned["changes"])
+          and all(one["done"] for one in prepared_once["outcomes"]),
+          f"outcomes {prepared_once['outcomes']!r}")
+    prepared_twice = prepare(to_prepare, adapter=a_tracker)
+    ignore_again = ignore_file_text()
+    check("a second run is a no-op: nothing planned, nothing done, the ignore file unchanged",
+          not prepared_twice["changes"] and not prepared_twice["outcomes"]
+          and ignore_again == ignore_text and labels_created == planned_labels,
+          f"planned {prepared_twice['changes']!r}")
+
+    # A tracker that cannot create a label, and one whose labels could not be read.
+    def unread_labels() -> Block:
+        return {"labels": {"answer": UNESTABLISHED, "values": None,
+                           "because": "a planted reason"}}
+
+    def one_label_held() -> Block:
+        return {"labels": {"answer": READ, "values": ["type:bug"], "because": "planted"}}
+
+    no_create = prepare(a_project_to_prepare(), dry_run=True, adapter=tracker_port.Adapter(
+        {READ_VOCABULARY: one_label_held}))
+    check("a tracker with no create_label plans no label, reports why, and leaves nothing to do",
+          not [one for one in no_create["changes"] if one["kind"] == LABEL_CHANGE]
+          and any(CREATE_LABEL in line for line in no_create["report"])
+          and not any(one["what"].startswith("the labels") for one in no_create["left"]),
+          f"reported {no_create['report']!r}; left {no_create['left']!r}")
+    unread_set = prepare(a_project_to_prepare(), adapter=tracker_port.Adapter(
+        {READ_VOCABULARY: unread_labels, CREATE_LABEL: a_label_created}))
+    check("a label set that could not be read creates no label, and says what was unread",
+          not [one for one in unread_set["outcomes"] if one["kind"] == LABEL_CHANGE]
+          and any("a planted reason" in one["because"] for one in unread_set["left"]),
+          f"left {unread_set['left']!r}")
+    tracked_project = a_project_to_prepare(tracked_private=True)
+    tracked_already = prepare(tracked_project, adapter=a_tracker, shown=prepare(
+        tracked_project, dry_run=True, adapter=a_tracker)["changes"])
+    tracked_again = prepare(tracked_project, dry_run=True, adapter=a_tracker)
+    check("a private file already tracked is ignored and its untracking left to a person",
+          "/.claude/mjolnir.private.yaml" in [one["target"] for one in tracked_already["changes"]]
+          and any(one["what"].startswith("untracking") for one in tracked_already["left"]),
+          f"left {tracked_already['left']!r}")
+    check("and it is said again on the next run, its ignore entry untracking nothing",
+          any(one["what"].startswith("untracking") for one in tracked_again["left"]),
+          f"left {tracked_again['left']!r}")
+
+    # A label the tracker holds under another case is neither planned nor read as there.
+    def held_in_another_case() -> Block:
+        return {"labels": {"answer": READ, "values": ["TYPE:BUG", "type:feature"],
+                           "because": "planted"}}
+
+    cased = prepare(a_project_to_prepare(), dry_run=True, adapter=tracker_port.Adapter(
+        {READ_VOCABULARY: held_in_another_case, CREATE_LABEL: a_label_created}))
+    check("a label held only under another case is left to a person, and never planned",
+          "type:bug" not in [one["target"] for one in cased["changes"]]
+          and any("`TYPE:BUG`" in one["because"] for one in cased["left"]),
+          f"planned {[one['target'] for one in cased['changes']]!r}; left {cased['left']!r}")
+
+    # A path carrying the characters an ignore pattern reads, written so it holds.
+    bracketed_answers = copy.deepcopy(prep_answers)
+    config.as_block(bracketed_answers["private"])["source"] = ".claude/private[1].yaml"
+    bracketed = _a_tree({
+        config.CONFIG_PATH: _dumped(bracketed_answers),
+        ".claude/private[1].yaml": "ordering:\n  record:\n    dir: /tmp/a-plan-dir\n",
+        "README.md": "# A project\n",
+    })
+    subprocess.run(["git", "init", "-q", bracketed], check=True)
+    bracketed_once = prepare(bracketed, adapter=a_tracker, shown=prepare(
+        bracketed, dry_run=True, adapter=a_tracker)["changes"])
+    bracketed_twice = prepare(bracketed, dry_run=True, adapter=a_tracker)
+    check("a path carrying a pattern character is escaped, so its entry holds on the next run",
+          "/.claude/private\\[1\\].yaml" in [one["target"] for one in bracketed_once["changes"]]
+          and not bracketed_twice["changes"],
+          f"planned {[one['target'] for one in bracketed_once['changes']]!r}, then "
+          f"{[one['target'] for one in bracketed_twice['changes']]!r}")
+
+    # A code root that is a repository of its own: the private file stays the
+    # skills root's, and its entry goes into that repository's ignore file.
+    nested_answers = copy.deepcopy(prep_answers)
+    config.as_block(nested_answers["roots"])["code"] = "app"
+    nested_project = _a_tree({
+        config.CONFIG_PATH: _dumped(nested_answers),
+        ".claude/mjolnir.private.yaml": "ordering:\n  record:\n    dir: /tmp/a-plan-dir\n",
+        "README.md": "# A project\n",
+        "app/README.md": "# The code\n",
+    })
+    subprocess.run(["git", "init", "-q", nested_project], check=True)
+    subprocess.run(["git", "init", "-q", os.path.join(nested_project, "app")], check=True)
+    nested_plan = prepare(nested_project, dry_run=True, adapter=a_tracker)
+    nested_ignores = {(one["target"], os.path.dirname(one["where"]))
+                      for one in nested_plan["changes"] if one["kind"] == IGNORE_CHANGE}
+    check("with the code root its own repository, each entry goes to the repository it is in",
+          ("/.claude/mjolnir.private.yaml", os.path.realpath(nested_project)) in nested_ignores
+          and ("/.claude/worktrees/items/", os.path.realpath(os.path.join(nested_project, "app")))
+          in nested_ignores,
+          f"planned {sorted(nested_ignores)!r}")
+
+    # Several code roots: each root's tree_dir and host.checks, and no traceback.
+    several_answers = _an_example("trello.yaml")
+    several_files: dict[str, str] = {}
+    for root_name, root_block in config.as_block(
+            config.as_block(several_answers["roots"])["code"]).items():
+        config.as_block(root_block)["path"] = root_name
+        several_files[f"{root_name}/README.md"] = "x\n"
+        for command_root in config.as_block(
+                config.as_block(root_block).get("command_roots") or {}).values():
+            config.as_block(command_root)["path"] = "pkg"
+            several_files[f"{root_name}/pkg/README.md"] = "x\n"
+    several_files[config.CONFIG_PATH] = _dumped(several_answers)
+    several = _a_tree(several_files)
+    subprocess.run(["git", "init", "-q", several], check=True)
+    several_raised: Exception | None = None
+    several_plan: Preparation | None = None
+    try:
+        several_plan = prepare(several, dry_run=True, adapter=tracker_port.Adapter({}))
+    except Exception as error:  # the defect this holds: a project-level read refused
+        several_raised = error
+    # ⚠️ The example's `app` root cuts trees and its `site` root works in place,
+    # so one entry is planned, and it is the `app` root's.
+    check("a project with several code roots is prepared: each root's tree_dir, each host.checks",
+          several_raised is None and several_plan is not None
+          and [(one["target"], one["key"]) for one in several_plan["changes"]]
+          == [("/app/.claude/worktrees/items/", "branch_model.tree_dir")]
+          and not any("could not be checked" in line for line in several_plan["report"]),
+          f"raised {several_raised!r}; "
+          f"reported {several_plan['report'] if several_plan else None!r}")
+
+    # A path naming a variable this shell does not set.
+    unset_answers = copy.deepcopy(prep_answers)
+    config.as_block(config.as_block(unset_answers["context"])["artifacts"])["dir"] = \
+        "$A_VARIABLE_NOBODY_SETS/artifacts"
+    unset_project = _a_tree({
+        config.CONFIG_PATH: _dumped(unset_answers),
+        ".claude/mjolnir.private.yaml": "ordering:\n  record:\n    dir: /tmp/a-plan-dir\n",
+        "README.md": "# A project\n",
+    })
+    subprocess.run(["git", "init", "-q", unset_project], check=True)
+    unset_plan = prepare(unset_project, dry_run=True, adapter=a_tracker)
+    check("a path naming an unset variable is reported, and never read as a path in the tree",
+          not any("A_VARIABLE_NOBODY_SETS" in one["target"] for one in unset_plan["changes"])
+          and any("$A_VARIABLE_NOBODY_SETS" in line for line in unset_plan["report"]),
+          f"planned {[one['target'] for one in unset_plan['changes']]!r}")
+
+    # What is applied is what was shown.
+    moved_project = a_project_to_prepare()
+    moved_shown = prepare(moved_project, dry_run=True, adapter=a_tracker)["changes"]
+    moved_labels: set[str] = set()
+
+    def labels_since_moved() -> Block:
+        moved_values: list[Value] = [one for one in sorted(moved_labels)]
+        return {"labels": {"answer": READ, "values": moved_values, "because": "planted"}}
+
+    created_before_moved = list(labels_created)
+    moved_apply = prepare(moved_project, shown=moved_shown, adapter=tracker_port.Adapter(
+        {READ_VOCABULARY: labels_since_moved, CREATE_LABEL: a_label_created}))
+    check("a plan that moved since it was confirmed applies nothing and names the difference",
+          bool(moved_apply["unconfirmed"]) and not moved_apply["outcomes"]
+          and labels_created == created_before_moved
+          and not os.path.exists(os.path.join(moved_project, IGNORE_FILE)),
+          f"unconfirmed {moved_apply['unconfirmed']!r}; outcomes {moved_apply['outcomes']!r}")
+    confirmed_apply = prepare(moved_project, shown=moved_shown, adapter=a_tracker)
+    unconfirmed_apply = prepare(a_project_to_prepare(), adapter=a_tracker)
+    check("an apply handed no confirmed plan makes no change",
+          not unconfirmed_apply["outcomes"] and bool(unconfirmed_apply["unconfirmed"]),
+          f"outcomes {unconfirmed_apply['outcomes']!r}")
+    check("and the plan that was confirmed is applied",
+          not confirmed_apply["unconfirmed"] and len(confirmed_apply["outcomes"])
+          == len(moved_shown) and all(one["done"] for one in confirmed_apply["outcomes"]),
+          f"outcomes {confirmed_apply['outcomes']!r}")
+    cli_refused: object = None
+    with contextlib.redirect_stderr(io.StringIO()):
+        try:
+            main(["prepare", "--skills-root", moved_project])
+        except SystemExit as stopped:
+            cli_refused = stopped.code
+    check("`prepare` with neither --dry-run nor --plan applies nothing and is refused",
+          cli_refused == 2, f"exited {cli_refused!r}")
+
+    # The label sources the planted project does not carry, read off a stub that
+    # answers the reader's getter: § 4.7's roots, § 4.8's `default_map`, a route
+    # and a `label_absent` gate, and a prefix under a carrier that is no label.
+    label_stub = _Provisional({
+        "work_item": {
+            "code_root": {"carrier": "label", "label_prefix": "R:",
+                          "roots": {"app": "app", "site": "site"}},
+            "estimate": {"carrier": "field", "label_prefix": "E:", "values": [1, 2]},
+        },
+        config.ROUTES_KEY: [{"label": "design", "carrier": "a-carrier"}],
+        "readiness": [{"check": "label_absent", "label": "blocked"}],
+    })
+    label_stub.groupings = {"release": {"carrier": "label", "label_prefix": "G:",
+                                        "default_map": {"top": "next", "low": "later"}}}
+    named_by_stub = [label for label, _key in labels_named(label_stub)]
+    check("a code root's, a grouping's, a route's and a gate's labels are named; a field's are not",
+          named_by_stub == ["R:app", "R:site", "G:next", "G:later", "design", "blocked"],
+          f"named {named_by_stub!r}")
+
+    import check_host_checks
+    import documents
+    unfixed = [f"documents: {name}" for name, _kind, _check in documents.CHECKS
+               if name not in PROPOSED_FIX["documents"]] + [
+        f"host.checks: {name}" for name, _check in check_host_checks.CHECKS
+        if name not in PROPOSED_FIX["host.checks"]]
+    check("every facet check that reads a tree has a proposed fix", not unfixed,
+          f"no fix for {unfixed!r}")
+    remedy_key_set: set[str] = set()
+    for remedies in PROPOSED_FIX.values():
+        for remedy in remedies.values():
+            for named_match in re.finditer(r"`([a-z_]+(?:\.[a-z_]+)+)`", remedy):
+                remedy_key_set.add(named_match.group(1))
+    remedy_keys = sorted(remedy_key_set)
+    # A list's own key is declared through its entries' keys, which is how the
+    # inventory carries it.
+    unknown_keys = [one for one in remedy_keys if one not in declared
+                    and not any(each.startswith(f"{one}.") for each in declared)]
+    check("every key a remedy names is a key the surface declares",
+          bool(remedy_keys) and not unknown_keys,
+          f"undeclared {unknown_keys!r} of {remedy_keys!r}")
+
     print("\nThis project's own answer:")
     try:
         answer = state(config.REPO_ROOT)
@@ -6551,7 +7416,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _main(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    verbs: list[str] = ["propose", "questions", "interrogate", "write", "unmark"]
+    verbs: list[str] = ["propose", "questions", "interrogate", "write", "prepare", "unmark"]
     parser.add_argument("what", nargs="?", choices=verbs)
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--answers", default=None)
@@ -6559,6 +7424,7 @@ def _main(argv: list[str] | None) -> int:
     parser.add_argument("--sibling", default=None)
     parser.add_argument("--out", default=None)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--plan", default=None)
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
     # What the parser read, each narrowed where it is used.
@@ -6596,6 +7462,29 @@ def _main(argv: list[str] | None) -> int:
     if what == "interrogate":
         print(json.dumps(interrogate(root, answers), indent=2, ensure_ascii=False))
         return 0
+
+    if what == "prepare":
+        plan_file: object = args.plan
+        shown: list[Change] | None = None
+        if dry_run is not True:
+            # ⛔ An apply names the plan the person confirmed: the dry run's own
+            # output, saved. Without it there is nothing to hold the apply to.
+            if not isinstance(plan_file, str) or not plan_file:
+                parser.error("`prepare` applies only the plan that was confirmed: "
+                             "--plan FILE, the saved output of `prepare --dry-run`")
+            with open(plan_file, encoding="utf-8") as handle:
+                confirmed: object = json.load(handle)
+            shown = [
+                {"kind": str(one.get("kind")), "target": str(one.get("target")),
+                 "key": str(one.get("key")), "because": str(one.get("because")),
+                 "where": str(one.get("where") or "")}
+                for one in config.as_blocks(
+                    config.as_block(config.as_value(confirmed)).get("changes") or [])
+            ]
+        prepared = prepare(root, dry_run=dry_run is True, shown=shown)
+        print(json.dumps(prepared, indent=2, ensure_ascii=False))
+        return 1 if prepared["unconfirmed"] or any(
+            not one["done"] for one in prepared["outcomes"]) else 0
 
     if what == "propose":
         search_root: object = args.search_root

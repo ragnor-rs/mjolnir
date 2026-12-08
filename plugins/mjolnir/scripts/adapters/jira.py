@@ -2861,11 +2861,18 @@ ADAPTER = port.Adapter(binder=bind, operations={
 # measured needing a version brought into existence. A project adds the value
 # where the field's allowed set or its versions live, which is a configuration of
 # the tracker rather than a write about one grouping.
+#
+# `create_label` is absent because a label here has no existence apart from the
+# items carrying it: it belongs to the whole site, it comes into being the first
+# time an item is given it, and there is no endpoint that creates one on its own.
+# So there is nothing to prepare, and `read_vocabulary` already answers the label
+# set unestablished for the same reason.
 DELIBERATELY_ABSENT = (
     "link_for_close",
     "read_closing_change",
     "read_closing_list",
     "create_grouping",
+    "create_label",
     "checklist_read",
     "checklist_write",
     "checklist_item_delete",

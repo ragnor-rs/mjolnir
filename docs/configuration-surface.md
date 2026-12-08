@@ -535,9 +535,10 @@ below and already has a home of its own.
 
 ### The operations added after the survey
 
-Eight operations joined § 3's list after the survey, each because a role needed a reading no
-project's copy took: `read_comments`, `read_vocabulary`, `read_closing_list`, `grouping_items`,
-`read_current_grouping`, `open_groupings`, `link_relation` and `read_relations`. No copy's measurement stands behind
+Nine operations joined § 3's list after the survey, each because a role needed a reading or a
+write no project's copy took: `read_comments`, `read_vocabulary`, `read_closing_list`,
+`grouping_items`, `read_current_grouping`, `open_groupings`, `link_relation`, `read_relations` and
+`create_label`. No copy's measurement stands behind
 them, so the table records what each implementation in `plugins/mjolnir/scripts/adapters/` does.
 An absence is that implementation's, declared in its module with the reason
 ([`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema.md#who-declares-a-capability)),
@@ -553,8 +554,9 @@ and § 3's stated fallback is what a role gets there.
 | `open_groupings` | the open milestones by due date, ties by number; an undated one listed apart as unplaced | the same, for a grouping in the milestone; a field's option or a label is refused, carrying no order the board states | the project's unreleased, unarchived versions in the project's own version order, for a field holding versions; any other field refused | **absent**: a board's lists are its statuses, so it holds no grouping |
 | `link_relation` | **absent**: the host records a dependency and sub-issues, and no link type a project can name | **absent**, for the same host's reason | a link of the type `tracker.relations` maps, written with the inward/outward inversion `link_dependency` has | **absent**: no relation exists between two cards |
 | `read_relations` | **absent**, with `link_relation` | **absent**, with `link_relation` | the links that arrive with the item; a type the project maps no name for comes back under `unnamed`, and the dependency's type never appears | **absent**, with `link_relation` |
+| `create_label` | asked for by name first, the name quoted into the path, and created only on the host's `404`; a label already there is left with its colour | **absent**: a board spans repositories, so no one label set exists to add to | **absent**: a label is site-wide and exists once an item carries it | the board read again, and a label it lacks posted with no colour |
 
-What the table states is the code, and this document records no live run of any of the eight.
+What the table states is the code, and this document records no live run of any of the nine.
 `link_relation` and `read_relations` in particular were exercised only against the Jira suite's fake
 host: the link-type names a real site uses, and which side of a link each item reads, are
 unmeasured. So is `read_current_grouping` against a live board: the sprint field's schema and its
