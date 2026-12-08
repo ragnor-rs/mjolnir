@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Write a project's configuration by asking for it rather than by hand — the question set derived from the toolkit's own surface, the code host and the tracker interrogated for what can be read, a menu wherever a vocabulary is published, an absence captured as a stated decision, a value a repository may not hold routed outside it, and the file edited key by key rather than re-rendered. Use when adopting the toolkit in a project that states no configuration yet, when asked to configure a project, to set up mjolnir here, to write or fix `.claude/mjolnir.yaml`, or to answer a facet a role reported as unavailable.
+description: Write a project's configuration by proposing it rather than by hand — a whole configuration built from what the tree, the code host and the tracker can be read for, what the best-matching configured project beside this one states and the surface's own defaults, every value saying where it came from, the person correcting it and answering only the few decisions nothing could infer, an absence captured as a stated decision, a value a repository may not hold routed outside it, and the file edited key by key rather than re-rendered. Use when adopting the toolkit in a project that states no configuration yet, when asked to configure a project, to set up mjolnir here, to write or fix `.claude/mjolnir.yaml`, or to answer a facet a role reported as unavailable.
 argument-hint: "[<the skills root to configure, where it is not this directory>]"
 ---
 
@@ -19,6 +19,10 @@ subsection *What every role does before it acts, and how it reports*.
 The question set is not stated here or anywhere else. It is derived from the surface's own key
 inventory when the carrier runs: a facet the surface states and no question reaches is a **bug in
 the carrier**, reported by its own suite, and never a facet this role asks a person to hand-write.
+
+⛔ **The key count is the carrier's workload and never the person's.** What a person is shown is a
+whole proposed configuration, and what they are asked is the handful of decisions it could not
+infer — the rule, and what makes a proposed value the person's own decision, are that section's.
 
 This role writes one file, and a second only where
 [`§ 28`](../../config/schema.md#28-a-configured-value-a-repository-may-not-hold) applies. It
@@ -44,70 +48,86 @@ the interrogation could read, how many questions stand, and what the carrier's o
 says. Read `coverage` first and stop on anything in it — an entry there is a facet the surface
 states and the carrier does not reach, which makes every answer below incomplete.
 
+`questions_standing` there counts keys, and it is the carrier's own inventory: it is not what a
+person is asked and is never quoted to them as that. Step 2's `decisions` is.
+
 A project that states no configuration is the ordinary case here and is reported, not refused: it
 is what this role is for. A project that already has one is the other ordinary case — the questions
 that stand are then the facets it has not addressed, and § What a project is asked's editing rule
 keeps the rest of its file untouched.
 
-## 2. The interrogation, in two passes rather than one
+## 2. The proposal, which is the first thing the person sees
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" interrogate --skills-root <skills-root> \
-  --answers <the answers so far, where there are any>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" propose --skills-root <skills-root> \
+  [--search-root <where the configured projects beside this one sit>] [--sibling <one of them>] \
+  [--answers <the person's answers so far>] [--out <a file outside the tree>]
 ```
 
-Two passes, in this order. The code host can be read from a tree alone; a tracker cannot be reached
-until the keys that **address** it have been answered — which tracker it is, and the project, board
-or site within it. So the first run reports the tracker's vocabularies as unestablished because
-nothing has been answered yet; that is not a failure. Run it again once the addressing questions are
-answered, and the vocabularies arrive then.
+One command reads everything that can be read and builds the whole configuration from it. What
+comes back, and what this role does with each part:
 
-Every reading is reported, the ones that could not be taken included
-([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)), and an unestablished
-reading is never read as the thing it looked for being absent — a label listing the host did not
-answer is not a repository with no labels. Each one turns into a question instead.
+| what comes back | what this role does with it |
+|---|---|
+| `sibling`, `siblings` | say which configured project was read and why it was preferred — its makeup against this tree's, and whether it is on the same host. `--search-root` names another directory to look in, the default being the one this project sits in; `--sibling` names one outright, where the person prefers another |
+| `interrogation` | every reading, the unestablished ones included ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)); an unestablished reading is never read as the thing it looked for being absent |
+| `values` | ⛔ **show the proposal whole, grouped by where each value came from**: `read` from the tree, the host or the tracker, `sibling` naming the project, `default` from the surface, and `answered` or `stated` for what the person or the file already says. A value nobody is shown is a value taken silently |
+| `defaults`, `left_unset` | shown **once, as a group**, and never asked one by one: the keys left at the surface's default, and the optional keys nothing states |
+| `refused` | each value the reader refused, with the reader's own reason. It is already out of the proposal and its question is open again |
+| `to_ask`, `decisions` | the only things asked — step 3 |
+| `plan` | the write's own dry run, taken on every pass: every key still short of a write while a decision stands, and what the write would change once none does — which step 4 performs |
 
-What a tracker publishes is a menu and not an answer, by § What a project is asked's third
-property: the question is still put, with the published set as its options.
+⛔ **Nothing in the proposal is written by this step**, and nothing in it is the person's until they
+have seen it. A project with no configured project beside it is proposed the readings and the
+defaults, and asked about each block nothing reached — one decision per block, not one per key.
 
-## 3. The questions, asked in the surface's own order
+## 3. The decisions, and only those
 
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" questions --skills-root <skills-root> \
-  --answers <the answers so far, where there are any>
-```
+Each entry of `to_ask` is one decision: the question that opens it, and under `follows` the keys its
+answer settles or leads to. ⛔ **`decisions` is the count the person is told**, never the number of
+keys behind it.
 
-Each question carries its key, the section of the surface that states it, whether it is required and
-under which condition, its menu where there is one and where that menu came from, its default where
-the surface marks one, and whether its value is one a repository may not hold.
-
-- **Ask them, and compose neither the set nor the order here.** The order is the surface's own,
-  which is the order a person reads those keys in.
-- **A menu is offered as a menu** and never as a free-text field, which is that section's fifth
-  property. Where the menu came from the tracker, say so: the person is choosing which of their own
-  tracker's words this project means.
-- **A default is offered as the default**, and silence takes it. A key the surface marks none for
-  has no default to offer, and silence there leaves the question open.
+- **Ask them in a few rounds, most consequential first**, through the harness's question tool, and
+  compose neither the set nor the order here.
+- **A menu is offered as a menu** and never as a free-text field. An option listed under `dropped`
+  is one the reader would refuse given what is already answered: it is not offered, and the reason
+  is said where the person asks for it. `then_asks` says which keys an option leads to, so the
+  person sees the cost of an option before choosing it.
+- **`sibling_states` is an offer and not a default**: the sibling's own value for a key that names
+  something outside any repository — a board, a deploy target. Put it with the question; silence
+  leaves the question open.
 - **A question carrying `offered` is put with that value as a suggestion**, and it is not a
-  default: silence leaves the question open
+  default either
   ([`§ 40`](../../config/schema.md#a-directory-that-outlives-a-checkout-and-the-two-ways-one-goes-missing)).
+- **`refused_because` and `owed_because` are the reader's own words** for why a question is open —
+  an answer it refused, or a key an earlier answer made necessary. Say them with the question.
 - **A facet answered as absent is asked for its reason in the same breath**, and for the trigger
   that would revisit it where one exists. The carrier refuses to write an absence without its
   reason.
 - **A question about a value a repository may not hold says so when it is put.** The answer is
   routed to § 28's own file, and the person needs to know that before they give it.
-- **Nothing is defaulted on a person's behalf and no question is carried forward**
-  ([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)): a facet nobody answered
-  is a facet this pass asks about, in the form that section states, and the pass is not finished
-  while a question it raised is open.
+- **A correction is an answer.** Where the person changes a proposed value, it goes in the answers
+  file beside the decisions, keyed exactly as the configuration is.
 
-Where a question's answer makes another one meaningful, it is asked next rather than in order —
-which tracker it is before the keys that address that tracker, the branch model before the
-directory its trees sit under. That is the conditional requiredness the question already carries.
+Then run step 2 again with the answers. ⛔ **Every answer is held to the reader on that run**, before
+any write: one the reader refuses comes back under `refused` with its question open again, and a
+key an answer made necessary comes back as a new decision. The pass repeats until `to_ask` is empty,
+and it is not finished while a decision it raised is open
+([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)).
+
+The key-by-key readings stay available for a question about one facet:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" interrogate --skills-root <skills-root> \
+  --answers <the answers so far, where there are any>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" questions --skills-root <skills-root> \
+  --answers <the answers so far, where there are any>
+```
 
 ## 4. Write it
 
-Put the answers in one block, keyed exactly as the configuration is, and hand the file over:
+Once `to_ask` is empty, run step 2 a last time with `--out`, which writes the whole proposal as an
+answers file. ⛔ **That file is what the person confirmed**, so it is handed over as it came back:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" write --skills-root <skills-root> \
@@ -152,8 +172,11 @@ the content enumerates. Beyond the shared rules, it states:
   became questions;
 - what was written: the file, the keys it changed, and § 28's own file where one was written, with
   the count of values routed there and never the values themselves;
-- **which questions were asked and what each was answered**, so that a later pass reading this
-  can tell a facet somebody decided from one nobody reached;
+- **which sibling was read and why**, or that none was, and how many values came from each source;
+- **which decisions were asked and what each was answered**, with the count the person was told, so
+  that a later pass reading this can tell a facet somebody decided from one a sibling or a default
+  supplied;
+- every value the reader refused on the way, and what replaced it;
 - **every facet answered as absent, with its stated reason**, never as a blank;
 - anything that could not be established
   ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)): a reading that

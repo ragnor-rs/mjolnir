@@ -12887,6 +12887,34 @@ answering.
 | **The writer question is a person's, always** | Statuses can be enumerated from a tracker; ⛔ **nothing in any tracker records who is allowed to set one** ([§ 4.2](#42-status--an-ordered-set-of-name-role-writer)), so that half is asked wherever the words were read. The same class is a target that publishes ([§ 33](#33-the-deploy-targets-and-what-reaching-one-invokes)) and what a local verdict proves ([§ 17](#17-the-local-verdict-and-the-conditions-under-which-it-counts)) |
 | **A menu, never a free-text field, wherever this surface names a shared vocabulary** | The readiness predicates ([§ 5](#5-readiness-gate--an-ordered-predicate-list)), the `done:` checks ([§ 13](#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)) and the day log's exclusions ([§ 9](#9-day-log)) are each a closed set this file states, so a value added there reaches the question without the step changing |
 
+⛔ **What a person is shown first is a whole configuration, and what they are asked is what it
+could not infer.** The step builds the proposal from four places and every value says which: what
+it read, what the configured project beside this one states, this surface's own default, and what
+the person or the project's own file has already answered, which wins over the rest. The key count
+is the step's workload and never the person's: what is asked is counted in **decisions**, a block
+nobody has addressed being one decision however many keys it carries, and a key this surface marks
+a default for being shown once among the defaults and not asked.
+
+⛔ **A proposed value is offered and never taken.** It is shown with where it came from and written
+only once the person hands the proposal back, which makes it their decision as much as an answer
+they typed. What this step may not do is the silent half — state a value no report names. The
+readings are no exception to the second property above: a key a reading answers is never proposed
+from anywhere else, so a slug that could not be read is asked and not filled in from a sibling.
+
+**The sibling is the configured project whose makeup matches this tree's best, and then whose host
+does**, read from the directory this project sits in or from one the invocation names — an
+argument and never a key, by this section's own rule. Which sibling was read, and why, is reported.
+What it states about how it works is proposed; ⛔ **what it states that names something outside any
+repository — a board, a deploy target, a document — is offered with the question and never
+proposed**, the first property above arriving where a sibling's value is most plausible. A key it
+leaves unset under a block it states is its own stated absence, proposed with the block and named.
+
+⛔ **Every answer is held to the reader before the next question is put, and never first at the
+write.** The reader is the one statement of what a configuration may hold, so the step asks it and
+states none of those rules again: a value it refuses is taken back out and its question put again
+with the reader's reason, a key an answer makes necessary becomes a question in the same pass, and
+an option the reader would refuse given what is already answered is dropped from its menu.
+
 ⛔ **A question the answers have already decided is not put again**, and the decision is read off
 what they state, or what this surface's own default states for them, never off a block they merely
 leave out. A key inside a list is answered by the list's entries, and by `[]` where there are none;
@@ -12896,7 +12924,9 @@ counting as the kind where the answers state none, and a key marked `# required`
 being every kind's; a key every named root states for itself is not asked of the project; and a key
 [§ 28](#28-a-configured-value-a-repository-may-not-hold)'s list names has its value in the private
 layer. What stands is narrowed and what is covered is not: the step's own suite still holds every
-facet this surface states to a question, and a block nobody has addressed is still asked.
+facet this surface states to a question, and a block nobody has addressed is still asked. So is a
+block that states its carrier and nothing else: it has answered which carrier and none of what that
+carrier reads, so a priority answered `label` still owes its prefix, its values and its writer.
 
 ⛔ **An absence is captured as a decision and never left unset.** A facet answered as absent carries
 `absent_reason`, and the step refuses to write a `carrier` of `none` without one. The trigger is
