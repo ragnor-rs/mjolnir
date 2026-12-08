@@ -4092,7 +4092,6 @@ class Sibling(TypedDict):
 
     name: str
     path: str
-    score: float
     stack: float
     host: bool
     owner: bool
@@ -4292,7 +4291,7 @@ def _alike(one: dict[str, int], other: dict[str, int]) -> float:
     return sum(min(one.get(kind, 0), other.get(kind, 0)) for kind in kinds) / most
 
 
-def siblings(
+def sibling_candidates(
     skills_root: str, search_root: str, detected: dict[str, Value],
 ) -> tuple[list[tuple[Sibling, Block]], list[str]]:
     """Every configured project under the search root, best match first.
@@ -4320,7 +4319,7 @@ def siblings(
         try:
             with open(path, encoding="utf-8") as handle:
                 stated = _loaded(handle.read())
-        except (OSError, ConfigError, yaml.YAMLError) as error:
+        except (OSError, ConfigError, yaml.YAMLError, UnicodeDecodeError) as error:
             report.append(f"{name}: its configuration could not be read ({error}), so it is no candidate.")
             continue
         if not isinstance(stated, dict):
@@ -4339,7 +4338,6 @@ def siblings(
         found.append(({
             "name": name,
             "path": root,
-            "score": round(2 * stack + (1.0 if same_host else 0.0) + (0.5 if same_owner else 0.0), 3),
             "stack": round(stack, 3),
             "host": same_host,
             "owner": same_owner,
@@ -4348,9 +4346,15 @@ def siblings(
     return found, report
 
 
-def _best_first(pair: tuple[Sibling, Block]) -> tuple[float, str]:
-    """The order siblings are ranked in: the closest match, then the name."""
-    return -pair[0]["score"], pair[0]["name"]
+def _best_first(pair: tuple[Sibling, Block]) -> tuple[float, bool, bool, str]:
+    """The order siblings are ranked in: makeup, then host, then owner, then name.
+
+    ⛔ An order and never a sum: a weight would let a sibling on this host
+    outrank one built the same way, which is the preference the surface states
+    the other way round.
+    """
+    about = pair[0]
+    return -about["stack"], not about["host"], not about["owner"], about["name"]
 
 
 def _backdrop(answers: Block) -> Block:
@@ -4649,7 +4653,7 @@ def propose(
     the sibling that matches best, what the interrogation read, the surface's
     own defaults for a block nothing else states, and the answers a person has
     given so far, which win over all of it. The file a configured project
-    already has counts as its answers.
+    already has stands between: each block it states is its own, whole.
 
     ⛔ **Then held to the reader before anything is asked**, which is what keeps
     a question from being put whose answer the write would refuse.
@@ -4676,7 +4680,7 @@ def propose(
     where = os.path.abspath(
         search_root if search_root else os.path.dirname(os.path.abspath(skills_root))
     )
-    ranked, unread = siblings(skills_root, where, detected)
+    ranked, unread = sibling_candidates(skills_root, where, detected)
     report += unread
     chosen: tuple[Sibling, Block] | None = None
     if sibling:
@@ -4755,18 +4759,26 @@ def propose(
                 _put(proposal, "host.checks", [])
                 sources["host.checks"] = (FROM_READ, reading["because"])
 
-    # The file a configured project has, and then the person's own answers.
-    for layer, source, note in (
-        (stated, FROM_FILE, f"{config.CONFIG_PATH} states it"),
-        (given, FROM_ANSWER, "the answers state it"),
-    ):
-        if not layer:
-            continue
-        proposal = config.as_block(_over(proposal, layer))
-        for path in _value_paths(layer):
+    # ⛔ The file a configured project has replaces, block by block, whatever a
+    # sibling or a reading put there: a block the project states is its own,
+    # the keys it leaves out included, so a sibling's key laid under it would be
+    # a value written into a project's file that the project chose not to state.
+    for key, value in stated.items():
+        proposal[key] = _copied(value)
+        for known in [one for one in sources if one == key or one.startswith(f"{key}.")]:
+            del sources[known]
+        sources[key] = (FROM_FILE, f"{config.CONFIG_PATH} states it")
+        # And nothing of a sibling's is offered into a block the file states.
+        for path in [one for one in offers if one == key or one.startswith(f"{key}.")]:
+            del offers[path]
+
+    # Then the person's own answers, which win over all of it.
+    if given:
+        proposal = config.as_block(_over(proposal, given))
+        for path in _value_paths(given):
             for known in [one for one in sources if one.startswith(f"{path}.")]:
                 del sources[known]
-            sources[path] = (source, note)
+            sources[path] = (FROM_ANSWER, "the answers state it")
 
     every = {
         one["key"]: one
@@ -4804,7 +4816,12 @@ def propose(
     for one in standing:
         grouped.setdefault(_group(proposal, one["key"]), []).append(one)
     for group, members in grouped.items():
-        if "." in group or not any(one["has_default"] for one in members):
+        # ⚠️ Only a block nothing states at all: one that names its carrier and
+        # no more is somebody's statement, and what it owes is asked of them.
+        if (
+            "." in group or _at(proposal, group) is not None
+            or not any(one["has_default"] for one in members)
+        ):
             continue
         for one in members:
             if not one["has_default"]:
@@ -4838,11 +4855,13 @@ def propose(
         owed["private.carrier"] = because
 
     standing = questions(surface_text, proposal, detected, seen["menus"])
-    # ⛔ A key nothing requires, under a block a sibling or the defaults
-    # addressed, is that block's own stated absence and is not asked again: a
-    # sibling that states no runner has decided it has none, and proposing its
-    # block proposes that too. Named as left unset, so the person reading the
-    # proposal sees the omission they are confirming.
+    # ⛔ A key nothing requires, under a block a sibling, the defaults or the
+    # project's own file addressed, is that block's own stated absence and is
+    # not asked again: a sibling that states no runner has decided it has none,
+    # and proposing its block proposes that too -- and a project whose file
+    # leaves a key unset has answered it, by the rule `questions` states. Named
+    # as left unset, so the person reading the proposal sees the omission they
+    # are confirming.
     kept_standing: list[Question] = []
     for one in standing:
         group = _group(proposal, one["key"])
@@ -4853,26 +4872,19 @@ def propose(
             found for key, found in sources.items()
             if key == group or key.startswith(f"{group}.")
         )
-        source, note = (
+        source, _note = (
             within[0] if within
             else _source_of(sources, above) if above else (FROM_ANSWER, "")
         )
         needed = (
-            not above
+            # A block nothing states at all is always a decision.
+            (not above and _at(proposal, group) is None)
             or one["required"]
             or _owed(facts, proposal, one["key"])
             or one["key"] in owed
         )
-        if needed or source not in (FROM_SIBLING, FROM_DEFAULT):
+        if needed or source not in (FROM_SIBLING, FROM_DEFAULT, FROM_FILE):
             kept_standing.append(one)
-            continue
-        if not any(entry["key"] == group for entry in unset):
-            unset.append({
-                "key": group, "value": None, "source": source,
-                "because":
-                    f"{note}, and states nothing here" if source == FROM_SIBLING
-                    else "no default is marked for it and nothing requires it",
-            })
     standing = kept_standing
     asked = {one["key"] for one in standing}
     # ⚠️ What the reader named may be a key no question is keyed on -- a list,
@@ -4972,6 +4984,39 @@ def propose(
                 if then:
                     entry["then_asks"] = then
         opened.append(entry)
+
+    # ⛔ What is left unset is read off the **whole** inventory and not off the
+    # questions still standing: `questions` drops an optional key under a
+    # stated block before anything here sees it, and a key dropped there would
+    # be an omission the person confirms without ever being shown it. Every key
+    # of the surface is therefore one of four things on the way out -- stated,
+    # asked, ruled out by an answer, or named here.
+    put = {
+        key
+        for one in opened
+        for key in (one["key"], *(one.get("follows") or []))
+    }
+    for key, question in every.items():
+        at = absolute(key)
+        if at in put or _at(proposal, at) is not None:
+            continue
+        if _decided(surface_text, facts, proposal, key):
+            continue
+        group = _group(proposal, key)
+        if any(entry["key"] == group for entry in unset):
+            continue
+        above = group.rpartition(".")[0]
+        source, note = _source_of(sources, above) if above else (FROM_ANSWER, "")
+        unset.append({
+            "key": group,
+            "value": question["default"] if question["has_default"] and group == at else None,
+            "source": source,
+            "because": (
+                f"{note or 'nothing states the block above it'}, and states nothing "
+                "here"
+                + (", so the surface's default stands" if question["has_default"] else "")
+            ),
+        })
 
     values: list[Tagged] = []
     for path in _value_paths(proposal):
@@ -6275,23 +6320,39 @@ def self_test() -> int:
           {"work_item.code_root.label_prefix", "work_item.code_root.roots.*"} <= asked_keys,
           f"asked {sorted(asked_keys)!r}")
 
-    # The first setup, end to end: every decision answered, then the write.
-    given_answers: Block = {
-        "host": {"checks": []},
-        "deploy": [],
-        "spec_corpus": {"carrier": ABSENT, "absent_reason": "a stated reason"},
+    # The first setup, end to end: every decision answered as it is asked,
+    # round by round, the answers counted as they are given.
+    supplied: dict[str, Block] = {
+        "host.checks": {"host": {"checks": []}},
+        "deploy": {"deploy": []},
+        "spec_corpus": {"spec_corpus": {"carrier": ABSENT, "absent_reason": "a stated reason"}},
     }
-    for each in proposed_first["to_ask"]:
-        if not each["key"].startswith(("host.checks", "deploy", "spec_corpus")):
-            check(f"the fixture answers every decision the first run opened ({each['key']})",
-                  False, f"asked {each!r}")
-    proposed_settled = propose(my_project, given_answers, search_root=search_dir, sibling=alike_name)
+    given_answers: Block = {}
+    answers_given = 0
+    rounds = 0
+    proposed_settled = proposed_first
+    while proposed_settled["to_ask"] and rounds < 5:
+        rounds += 1
+        for each in proposed_settled["to_ask"]:
+            answer_for = next(
+                (reply for prefix, reply in supplied.items() if each["key"].startswith(prefix)),
+                None)
+            if answer_for is None:
+                check(f"the fixture answers every decision a round opens ({each['key']})",
+                      False, f"asked {each!r}")
+                continue
+            given_answers = config.as_block(_over(given_answers, answer_for))
+            answers_given += 1
+        proposed_settled = propose(
+            my_project, given_answers, search_root=search_dir, sibling=alike_name)
     check("with every decision answered nothing stands and the plan holds",
           not proposed_settled["to_ask"] and proposed_settled["plan"]["holds"],
           f"open {[each['key'] for each in proposed_settled['to_ask']]!r}; "
           f"plan {proposed_settled['plan']['report']!r}; said {proposed_settled['report']!r}")
-    check("which took no more answers than a person gives in one sitting",
-          len(given_answers) <= 15, f"{len(given_answers)} answer(s)")
+    check("which took no more answers, counted as given, than a person gives in one sitting",
+          0 < answers_given <= 15 and answers_given == proposed_first["decisions"],
+          f"{answers_given} answer(s) over {rounds} round(s), "
+          f"{proposed_first['decisions']} decision(s) first asked")
     check("and a person's own answer is tagged as theirs",
           any(each["key"] == "deploy" and each["source"] == FROM_ANSWER
               for each in proposed_settled["values"]),
@@ -6304,6 +6365,22 @@ def self_test() -> int:
           proposed_after["configured"] and not proposed_after["to_ask"]
           and proposed_after["plan"]["holds"] and not proposed_after["plan"]["changed"],
           f"open {[each['key'] for each in proposed_after['to_ask']]!r}; plan {proposed_after['plan']!r}")
+
+    sibling_stating_more = a_sibling_block()
+    config._must_block(sibling_stating_more["branch_model"])["teardown"] = "a-teardown"
+    a_project("a-sibling-stating-more", {"a-source.kt": "\n"}, sibling_stating_more)
+    beside_more = propose(my_project, search_root=search_dir, sibling="a-sibling-stating-more")
+    check("a sibling's key is never laid under a block the project's own file states",
+          _at(beside_more["proposal"], "branch_model.teardown") is None
+          and not any(each["source"] == FROM_SIBLING for each in beside_more["values"])
+          and beside_more["plan"]["holds"] and not beside_more["plan"]["changed"],
+          f"proposed {[each['key'] for each in beside_more['values'] if each['source'] == FROM_SIBLING]!r}; "
+          f"plan {beside_more['plan']['changed']!r}")
+    check("and what the file leaves unset is named as its own, not asked again",
+          not beside_more["to_ask"]
+          and any(each["source"] == FROM_FILE for each in beside_more["left_unset"]),
+          f"asked {[each['key'] for each in beside_more['to_ask']]!r}; "
+          f"left unset {beside_more['left_unset']!r}")
 
     # No sibling at all: the readings and the defaults, and blocks as decisions.
     empty_dir = tempfile.mkdtemp(prefix="mjolnir-setup-")
@@ -6343,6 +6420,77 @@ def self_test() -> int:
           and any("a-sibling-that-is-not-there" in said_line for said_line in proposed_missing["report"]),
           f"chose {proposed_missing['sibling']!r}; said {proposed_missing['report']!r}")
 
+    # Every key of the surface is accounted for on the way out.
+    with open(config.SURFACE, encoding="utf-8") as handle:
+        the_surface = handle.read()
+    the_facts = config.surface_facts(the_surface)
+
+    def unaccounted(proposed: Proposal) -> list[str]:
+        """The keys a proposal neither states, asks, rules out nor names."""
+        asked_there = {
+            found_key for each in proposed["to_ask"]
+            for found_key in (each["key"], *(each.get("follows") or []))
+        }
+        named_there = [each["key"] for each in proposed["left_unset"]]
+        return [
+            absolute(each["key"]) for each in every_key
+            if _at(proposed["proposal"], absolute(each["key"])) is None
+            and absolute(each["key"]) not in asked_there
+            and not _decided(the_surface, the_facts, proposed["proposal"], each["key"])
+            and not any(absolute(each["key"]) == named
+                        or absolute(each["key"]).startswith(f"{named}.")
+                        for named in named_there)
+        ]
+
+    for said_of, proposed_one in (
+        ("with no sibling", proposed_bare), ("beside a sibling", proposed_first),
+    ):
+        lost_keys = unaccounted(proposed_one)
+        check(f"{said_of}, every key is stated, asked, ruled out or named as left unset",
+              not lost_keys, f"unaccounted {lost_keys[:8]!r}")
+    check("and an optional key directly under a defaulted block is among those named",
+          any(each["key"] == "day_log.streams" for each in proposed_bare["left_unset"]),
+          f"named {[each['key'] for each in proposed_bare['left_unset']][:12]!r}")
+
+    # A sibling that cannot be read is no candidate, and one built alike on
+    # another host outranks one built otherwise on this one.
+    ranked_dir = tempfile.mkdtemp(prefix="mjolnir-setup-")
+
+    def planted_at(file_path: str, data: bytes) -> None:
+        full_path = os.path.join(ranked_dir, file_path)
+        os.makedirs(os.path.dirname(full_path), exist_ok=True)
+        with open(full_path, "wb") as handle:
+            handle.write(data)
+
+    planted_at("ranked/a.kt", b"")
+    planted_at("ranked/b.kt", b"")
+    planted_at("built-alike/a.kt", b"")
+    planted_at("built-alike/b.kt", b"")
+    planted_at(f"built-alike/{config.CONFIG_PATH}",
+               b"host:\n  kind: another-host\n  repo: another-owner/built-alike\n")
+    planted_at("a-neighbour/a.kt", b"")
+    planted_at("a-neighbour/c.py", b"")
+    planted_at(f"a-neighbour/{config.CONFIG_PATH}",
+               b"host:\n  kind: a-host\n  repo: an-owner/a-neighbour\n")
+    planted_at(f"not-text/{config.CONFIG_PATH}", bytes([255, 254, 0]))
+    crashed_on: Exception | None = None
+    in_order: list[tuple[Sibling, Block]] = []
+    said_of_them: list[str] = []
+    try:
+        in_order, said_of_them = sibling_candidates(
+            os.path.join(ranked_dir, "ranked"), ranked_dir,
+            {"host.kind": "a-host", "host.repo": "an-owner/ranked"})
+    except Exception as error:  # the defect this holds: a traceback
+        crashed_on = error
+    check("a sibling whose configuration is not text is reported and is no candidate",
+          crashed_on is None and any(line.startswith("not-text:") for line in said_of_them)
+          and all(pair[0]["name"] != "not-text" for pair in in_order),
+          f"raised {crashed_on!r}; said {said_of_them!r}")
+    check("makeup is compared before host: a sibling built alike elsewhere outranks a neighbour",
+          [pair[0]["name"] for pair in in_order] == ["built-alike", "a-neighbour"]
+          and in_order[1][0]["host"] and not in_order[0][0]["host"],
+          f"ranked {[(pair[0]['name'], pair[0]['stack'], pair[0]['host']) for pair in in_order]!r}")
+
     # The verb, as a command line takes it.
     answers_out = os.path.join(tempfile.mkdtemp(prefix="mjolnir-setup-"), "answers.yaml")
     printed_out = io.StringIO()
@@ -6372,6 +6520,15 @@ def self_test() -> int:
               not answer["coverage"], f"said {answer['coverage'][:2]!r}")
         print(f"        {answer['keys_in_the_surface']} keys in the surface, "
               f"{answer['questions_standing']} question(s) standing")
+        # ⚠️ Against a search root holding nothing, so what is proposed is this
+        # project's own file and no machine's neighbours are read.
+        own = propose(config.REPO_ROOT, search_root=tempfile.mkdtemp(prefix="mjolnir-setup-"))
+        check("and it is proposed its own file whole: nothing asked, nothing changed",
+              not own["to_ask"] and own["plan"]["holds"] and not own["plan"]["changed"]
+              and all(each["source"] == FROM_FILE for each in own["values"]),
+              f"asked {[each['key'] for each in own['to_ask']]!r}; "
+              f"would change {own['plan']['changed']!r}; "
+              f"sources {sorted({each['source'] for each in own['values']})!r}")
         for one in answer["interrogation"]:
             print(f"        {one['reading']}: {one['answer']} -- {one['because']}")
 
