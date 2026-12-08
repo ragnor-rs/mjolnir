@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Put the rules nothing mechanical reads into the session, before anything is written.
 
-Two of the surface's rules are held by being known rather than by a check --
+Some of the surface's rules are held by being known rather than by a check --
 `schema.md § 8 -> The reply to the person running a role` states that of the
-register, and `§ 10 -> What a session standing in a tree can run` states it of
+register, `§ 8 -> Where the item stands, said before anything else` of the lines
+a reply opens with, and `§ 10 -> What a session standing in a tree can run` of
 the shell a pinned session runs commands in. A rule enforced by being known has
 to actually be known, so this is what makes it so: a hook that reads each
 subsection's own table out of the surface and hands it to the session as
@@ -46,7 +47,7 @@ refused as unverifiable in their tree, 52 refusals in all, each session's first
 one 134 to 1,030 transcript entries after the rule and after the session had
 entered a tree.
 
-⚠️ **Both rules still reach every session of a project that states a
+⚠️ **Every rule still reaches every session of a project that states a
 configuration, including the ones the tree rule is not live for yet.** What the
 standing decides is the sentence the table arrives under and never whether it
 arrives: a session launched already in a tree is told the rule is live there, a
@@ -137,6 +138,12 @@ SURFACE = Path(__file__).resolve().parent.parent / "config" / "schema.md"
 ALWAYS = "always"
 TREE = "tree"
 
+# What every role's own file cites rather than restates: the lines a reply opens
+# with, and what a pass does where it needs a go or meets a held resource. ⛔ The
+# first is also a rule handed to the session below, so its anchor is written once.
+POSITION_ANCHOR = "where-the-item-stands-said-before-anything-else"
+ASKS_AND_WAITS_ANCHOR = "a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out"
+
 RULES: list[dict[str, str]] = [
     {
         "anchor": "the-reply-to-the-person-running-a-role",
@@ -154,6 +161,24 @@ RULES: list[dict[str, str]] = [
             "what the hand-back asks for is the work — under the current branch, pull request "
             "and item — or the one question that blocks it. It never asks for the reply to be "
             "rewritten."
+        ),
+    },
+    {
+        "anchor": POSITION_ANCHOR,
+        "citation": "schema § 8 → Where the item stands, said before anything else",
+        "scope": ALWAYS,
+        "lead": (
+            "The position statement every reply a role writes opens with ({citation}): the "
+            "lines of the table below, in its order, each written as the line's name, a colon "
+            "and its content. It is procedure, and it is this table's to state — no role's own "
+            "file carries the lines."
+        ),
+        "live": (
+            "The table is the lines and nothing else. What follows them in a reply is stated "
+            "under the same subsection, and what a pass does where the waiting line names the "
+            "person or a resource another tree holds is stated under schema § The loop → A go "
+            "is asked for in the pass, and a wait is waited out. Read both there before the "
+            "first reply: neither is repeated here."
         ),
     },
     {
@@ -204,6 +229,15 @@ CARRIER_EVENTS: dict[str, Optional[str]] = {OPENS_A_SESSION: None, ENTERS_A_TREE
 # invitation and the silence around it. Grammar, as above: a reword is free, a
 # reanchoring is not.
 UNCONFIGURED_ANCHOR = "a-hook-in-a-project-that-states-no-configuration"
+
+CITED_BY_EVERY_ROLE = (POSITION_ANCHOR, ASKS_AND_WAITS_ANCHOR)
+ROLES = Path(__file__).resolve().parent.parent / "skills"
+
+
+def uncited(role_text: str) -> list[str]:
+    """The anchors a role's file is held to cite and does not, in their stated order."""
+    return [anchor for anchor in CITED_BY_EVERY_ROLE if f"#{anchor})" not in role_text]
+
 
 FENCE = re.compile(r"^\s{0,3}(?P<marker>`{3,}|~{3,})")
 HEADING = re.compile(r"^\s*#{1,6}\s+")
@@ -309,8 +343,8 @@ def context(text: str, tree: str | None = None, scopes: tuple[str, ...] = (ALWAY
     """The rules that could be read, in the order they are stated above.
 
     ⚠️ `scopes` is which rules this event carries and not a filter on what is
-    live: the event that opens a session carries both, and the event that enters
-    a tree carries the tree-scoped ones alone -- re-handing the register there
+    live: the event that opens a session carries every rule, and the event that
+    enters a tree carries the tree-scoped ones alone -- re-handing the register there
     would re-send a rule the session already has, once per tree it enters.
     """
     blocks: list[str] = []
@@ -708,8 +742,8 @@ def self_test() -> int:
 
     # ⛔ The next rule's table is not this one's shape, and the reader must not
     # be written against the shapes that happen to be here now. Asserted over a
-    # fabricated document rather than the surface, there being no two-column
-    # rule to read yet.
+    # fabricated document rather than the surface, so the assertion does not
+    # depend on which shapes the surface's own tables have.
     print("Asserting the reader is not written against three columns:")
     fabricated = ("### A rule with two columns\n\n| What | Instead |\n|---|---|\n"
                   "| a thing | another thing |\n")
@@ -727,7 +761,7 @@ def self_test() -> int:
         failures += 1
     print()
 
-    # ⛔ One rule unreadable must not take the other down with it: the rules are
+    # ⛔ One rule unreadable must not take the others down with it: the rules are
     # independent, and a session handed one of them is strictly better off than
     # a session handed none.
     print("Asserting one unreadable rule still leaves the others loaded:")
@@ -758,6 +792,37 @@ def self_test() -> int:
     else:
         print("  FAIL                   a reanchored subsection stayed green")
         failures += 1
+
+    # ⛔ A rule stated once is a rule every role cites, and a role's file that
+    # stopped citing it reads exactly like one that never had to: the reply it
+    # shapes opens however that role's author last thought it should.
+    print("\nAsserting every role's own file cites what its reply opens with and waits on:")
+    if ASKS_AND_WAITS_ANCHOR in anchors:
+        print(f"  ok                     {ASKS_AND_WAITS_ANCHOR} is a heading of the surface")
+    else:
+        print(f"  FAIL                   {ASKS_AND_WAITS_ANCHOR} is not a heading of the surface")
+        failures += 1
+    role_files = sorted(ROLES.glob("*/SKILL.md"))
+    if not role_files:
+        print(f"  FAIL                   no role's file was found under {ROLES}")
+        failures += 1
+    for role_file in role_files:
+        missing = uncited(role_file.read_text(encoding="utf-8"))
+        if not missing:
+            print(f"  ok                     {role_file.parent.name}")
+        else:
+            print(f"  FAIL                   {role_file.parent.name} does not cite "
+                  f"{', '.join(missing)}")
+            failures += 1
+    for cited_anchor in CITED_BY_EVERY_ROLE:
+        stripped = "\n".join(
+            line for line in role_files[0].read_text(encoding="utf-8").splitlines()
+            if f"#{cited_anchor})" not in line) if role_files else ""
+        if role_files and uncited(stripped) == [cited_anchor]:
+            print(f"  ok                     and a file without `{cited_anchor}` reddens")
+        else:
+            print(f"  FAIL                   a file without `{cited_anchor}` stayed green")
+            failures += 1
 
     # ⛔ The two answers this hook has, each asserted against the other: an
     # invitation where nothing is stated, every rule where something is. A suite

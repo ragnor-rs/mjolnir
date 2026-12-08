@@ -662,12 +662,18 @@ the writer guard sits inside the resolution, exactly as step 8's does for a stat
 
 ## 10. The reply
 
+The reply opens with the position statement, and what this section lists goes below the outcome
+and the decisions the person makes, or on the change, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+A go this role needs is asked for in the pass and a wait is waited out, by
+[`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+
 Register and language are
 [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s, with a table where the
 content enumerates.
 
-- **the verdict, first sentence** — deployed · deployed with items held · deployed with the grouping
-  still open · handed over · stopped, and on what;
+- **the verdict, as the outcome sentence** — deployed · deployed with items held · deployed with
+  the grouping still open · handed over · stopped, and on what;
 - **the target by name, and whether the entry states it live** — never the name alone;
 - what was resolved — the project, the configuration file, and **which of
   [`§ 1`](../../config/schema.md#a-projects-code-is-not-always-one-repository)'s repositories this

@@ -306,13 +306,19 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --revert-on acceptance_rejected 
 
 ## 9. The reply
 
+The reply opens with the position statement, and what this section lists goes below the outcome
+and the decisions the person makes, or on the change, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+A go this role needs is asked for in the pass and a wait is waited out, by
+[`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+
 Register and language are
 [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s, with a table where the
 content enumerates.
 
-- **the standing, first sentence** — every criterion read and the move waiting on the orderer · held
-  by a criterion with no referent · held by a failing criterion and stepped back · stopped, and on
-  what. Never *accepted*, which is a word for a status this role does not write;
+- **the standing, as the outcome sentence** — every criterion read and the move waiting on the
+  orderer · held by a criterion with no referent · held by a failing criterion and stepped back ·
+  stopped, and on what. Never *accepted*, which is a word for a status this role does not write;
 - what was resolved — the project, the configuration file, and **which of
   [`§ 1`](../../config/schema.md#a-projects-code-is-not-always-one-repository)'s repositories the
   target's act is in**, read off the entry's own `code_root`;

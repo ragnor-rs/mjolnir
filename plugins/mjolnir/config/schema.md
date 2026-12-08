@@ -570,6 +570,57 @@ there, and an ask carrying it reads as one the host confirmed. Where `merge_stat
 came back with no `url`, the ask says the address is **unread** and names the change by its number.
 It does not fill one in: § 2's rule that absence of signal is not an answer.
 
+#### A go is asked for in the pass, and a wait is waited out
+
+**Where a leg needs a go only the person can give, the role asks for it in the same pass, through
+the harness's question tool, and acts on the answer in that pass.** The gos are the ones the
+sections above and below already make the person's — a spend
+([§ 19](#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)), a dispatch
+([§ 29](#a-dispatch-is-the-only-write-and-it-carries-its-own-go)), a command a guard holds — and
+this adds none. The question states what the act spends and what it unblocks, beside
+[*Nothing is deferred*](#nothing-is-deferred)'s form, since a go asked without either is a go
+given blind. Measured on an adopter: a role that needed a spend-guarded run asked, was told yes,
+ended its turn on a wait and named the command for the person to run themselves.
+
+⛔ **Where this subsection has a role ask or wait, the pass does not end by naming a command for
+the person to run instead.** It ends that way in two cases, and the reply says which it is:
+
+- **The person declined**, or the ask reached nobody — silence is not a yes, by the rule above.
+- **A guard refused the call although the go was given.** The refusal is reported as it came back,
+  with what it names as unblocking it
+  ([§ 7](#what-a-hook-refuses-and-the-record-it-reads)), and is not argued with.
+
+**An act the configuration gives to the person is not a go, and nothing here reaches it.** A deploy
+target a person runs by hand, a live write a person applies and a plan that could not be run where
+the role stands are each handed over by their own sections, as before.
+
+**Where a guard puts the call to the person itself, that prompt is the question and the role
+composes no second one.** A project stating `approval: per_invocation` has the harness ask at the
+call, and the prompt waits for the answer without ending the turn, as the question tool does. So
+the role says what the call spends and what it unblocks, makes the call in the same pass, and acts
+on what comes back. The question tool carries every go no guard asks for.
+
+**Where no answer inside a session releases the call, what is asked is whether the person runs it
+now.** That is a project stating `approval: denied`. The question names the command, and on the
+person's word that it ran the role reads what the run produced and carries on in the same pass.
+Their decline is the first case above.
+
+**Where a leg is waiting on an exclusive resource another tree holds, the pass waits and resumes by
+itself.** The role runs the wait the refusal names
+([§ 7](#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)), for as long as the
+resource's own bound on a wait allows and no longer, and makes the held call when the place is
+free. A wait that outlasts one call is run so that its end re-enters the session, and the pass it
+re-enters is the same pass. A reply written while it waits carries the resource and the holder in
+the position statement's waiting line ([§ 8](#where-the-item-stands-said-before-anything-else))
+and hands the person nothing to run. A wait that ran out is § 7's refusal, a stop naming who holds
+the places; so is a resource stating no wait, where the project has said refuse. Neither is a call
+made again until one gets through.
+
+**A go already given covers the act it was asked for across the wait**, so nothing is asked a
+second time when the resource frees. It is asked again only where it no longer covers the act: the
+command, its scope or what it spends changed, or the session the go was given in has ended and
+another one holds the item.
+
 ### Nothing is deferred
 
 **This is the first rule, and every other statement on this surface yields to it.** Where it
@@ -3894,6 +3945,8 @@ A wait inside the hook is ended by the hook's own time limit, and a guard ended 
 through unheld. Where the resource states a `wait_up_to` ([§ 10](#exclusive-resources)) the refusal
 names the command that waits, which rests until a place is free or the bound is reached, and never
 past the time its caller says it has. A wait that runs out refuses and names who holds the places.
+What the role does with that wait, and with one that ran out, is
+[§ The loop → A go is asked for in the pass](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
 **Where the resource states `wait_holds_for`, its waits are served in arrival order, and a wait
 ends holding the place it waited for.** The wait takes a place in line, keyed by the session the
@@ -4001,10 +4054,15 @@ takes the fallback the port states and says in its reply which one it took.
 [§ 14](#the-hidden-half-is-shown-before-a-role-acts-on-the-text)) before the role acts on it. A run
 that found nothing is not a clearance: the reply says the step ran, never that the text was clean.
 
-**The reply** is held to [§ 8](#the-reply-to-the-person-running-a-role): the outcome in the first
-sentence, then the facts. It names anything the role could not establish
-([§ 11](#a-report-names-what-it-could-not-establish)), and it asks, with the options, anything that
-needs the person running the role ([Nothing is deferred](#nothing-is-deferred)).
+**The reply** is held to [§ 8](#the-reply-to-the-person-running-a-role). It opens with the position
+statement, then the outcome, then anything the person must decide, with the detail the role owes
+below them or on the change
+([§ 8](#where-the-item-stands-said-before-anything-else)). It names anything the role could not
+establish ([§ 11](#a-report-names-what-it-could-not-establish)), and it asks, with the options,
+anything that needs the person running the role ([Nothing is deferred](#nothing-is-deferred)).
+A go only the person can give is asked for in the pass and a wait is waited out, by
+[§ The loop](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out); no role ends its pass by
+handing the person a command where that subsection has it ask or wait.
 
 **`§ N` in a skill always names a section of this surface**, never a step of the skill. Steps
 inside a skill are referred to by number.
@@ -4106,10 +4164,10 @@ the invocation rule under § 7: procedure, stated inside the axis it would other
 
 | Property | Required | Not |
 |---|---|---|
-| Opening | The finding or the outcome, in the first sentence | Preamble, or restating the request |
+| Opening | The position statement the next subsection fixes, then the finding or the outcome in the first sentence after it | Preamble, or restating the request |
 | Structure | Headed sections, lists, tables where the content enumerates | Continuous prose carrying enumerable facts |
 | Register | Reference and technical, as a textbook states a result | Narrative, dramatic, or persuasive |
-| Length | What the content needs | Padding, or compression into fragments and arrow chains |
+| Length | The position, the outcome and anything the person must decide, read without scrolling; the detail the role owes below them or on the change | Padding, a decision placed under the detail, or compression into fragments and arrow chains |
 | Emphasis | Where a fact is load-bearing | As a default texture |
 | Uncertainty | Stated plainly, once | Hedging throughout |
 | Completeness | The work the turn was asked for, done — or the one question that blocks it, asked | Work the reply names and the turn does not do, a menu of scopes, or a note for later |
@@ -4126,7 +4184,9 @@ This is also the one artifact an account of the run belongs in, by
 Readable and short are different things, and readable wins. **Selection** drops what does not
 change the reader's next action; **compression** keeps every fact while destroying the reading —
 sentences crushed into fragments and arrow chains. Compression scores better on length than
-selection does, which is why the Length row names it instead of naming a limit.
+selection does, which is why the Length row names it and bounds where a thing is said rather than
+how many words say it. What goes above the detail, and where the detail goes, is
+[the subsection below](#where-the-item-stands-said-before-anything-else).
 
 **The language is the one the person addressed the role in** — not `language.repo`, and not
 `language.work_item`. It is the only part of this artifact's triple that varies, and it varies by
@@ -4152,6 +4212,52 @@ nothing and enforced by being known.
 document, or on a comment.** A machine judging prose was tried on two artifacts and retired from
 both; what a project configures under this section is read by the roles that write, and by no gate.
 The wrapping below is the one property held mechanically, as a column, not a judgement.
+
+### Where the item stands, said before anything else
+
+**Every reply a role writes opens with the position statement: these lines, in this order, each
+written as its name, a colon and its content, before the outcome sentence and before anything
+else.** A person running several legs in one pass reads the first lines of each reply to learn
+where the item is on the route. Measured on an adopter: one pass ran four legs on a bare *start*,
+every reply carried the tables its role owes, and none of them said which leg the item was in — the
+person asked where they were in the cycle.
+
+| Line | Carries |
+|---|---|
+| `Item` | The item's identifier and its title, quoted as the tracker holds it. A role working no item writes `none` |
+| `Leg` | The leg the pass is in now, by the name [the route's table](#what-carries-the-item-forward-and-where-it-stops-to-ask) gives it. A role that table does not carry writes its own name |
+| `Done` | The legs behind this one on this item, in the route's order, each in a word or two, or `none` |
+| `Waiting on` | What the route cannot move without, and whose it is: the person and the question put to them, a run on the host, an exclusive resource and the tree holding it. `nothing` where the pass is moving |
+| `Next` | The leg entered next and what enters it, or that the route ends here |
+
+The lines are this table's and are stated nowhere else. A role's own file cites this subsection and
+carries no copy of them, and the table is read out of this file at run time and handed to every
+session beside the register above, so a line edited here is the line every later reply opens with.
+
+**A position is a reading, never a recollection.** `Done` names a leg only where its record exists —
+a claim published, a change open, a review recorded at the head — and `Waiting on` names a holder
+only as the refusal or the host named it. A line the role could not read says `unread`
+([§ 11](#a-report-names-what-it-could-not-establish)).
+
+**Then the outcome, then anything the person must decide, and only then the detail.** Those three —
+the position, the outcome sentence and every question or decision that is the person's — are read
+without scrolling, so nothing the person has to act on sits under a table. What each role's own file
+lists as owed in its reply is the **detail**, and it goes in one of two places:
+
+- **On the change, where one is open** — its body or a comment on it, by the rules that already
+  govern each — and the reply then gives the change's address and what is there, not a second copy.
+- **Below the decisions, under one heading**, where no change is open to carry it.
+
+**In the detail, an enumeration whose every row came back the unremarkable way is one line naming
+the rows.** A row that failed, a row nothing could answer and a row that needs the person are each
+stated whole. That is selection, by the register above: every verdict is still reported, and the
+ones that change nothing the reader does next cost a line between them rather than a row each.
+⛔ **Nothing a role owes is dropped to make the reply short** — an unanswered predicate, a fallback
+taken and a reading that went unread are each rows that are stated whole, by § 11.
+
+**What a pass is waiting on, and what it does about it, are
+[§ The loop's](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)**: this subsection states
+where a wait is said, and that one states that the pass asks or waits rather than ends.
 
 ### Prose line width
 
@@ -6519,6 +6625,10 @@ answered, arriving at a call.
 release: the remedy a refusal names is then a person running the command themselves, outside every
 loop. It is the stricter value and not the default, a guard nobody can satisfy being one somebody
 edits.
+
+What a role does on meeting each value, so that its pass neither ends on the refusal nor asks
+twice, is
+[§ The loop → A go is asked for in the pass](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
 `resume_bar_usd` is the one price the harness states before a turn runs, and a session priced above
 it is reported with the figure. Resuming a long session after a gap pays to rewrite the prompt

@@ -848,14 +848,21 @@ names what would unblock it, by
 
 ## 12. The reply
 
+The reply opens with the position statement, and what this section lists goes below the outcome
+and the decisions the person makes, or on the change, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+A go this role needs is asked for in the pass and a wait is waited out, by
+[`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+
 Held to [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role), with a table where
 the content enumerates. It is not hard-wrapped, by
 [`§ 8 → Prose line width`](../../config/schema.md#prose-line-width), which binds every surface this
 role writes to: the change's body, a review comment, and this reply.
 
-- the verdict, first line: green and **read at depth `delegated`** · green and **read by this role
-  alone**, with what kept the critic from being dispatched · green and **the diff not read, with
-  what stopped the reading** · the plan unrunnable here, with the reason · held, and why;
+- the verdict, as the outcome sentence: green and **read at depth `delegated`** · green and **read
+  by this role alone**, with what kept the critic from being dispatched · green and **the diff not
+  read, with what stopped the reading** · the plan unrunnable here, with the reason · held, and
+  why;
 - what was read in step 3, as counts, and which prior decisions were respected;
 - the critic's findings as `tally` read them: how many counted, and each unreproduced or stale one
   with why;

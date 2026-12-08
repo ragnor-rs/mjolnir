@@ -162,6 +162,12 @@ This role converts nothing to money and reads no rate, by
 
 ## 5. The reply
 
+The reply opens with the position statement, and what this section lists goes below the outcome
+and the decisions the person makes, or on the change, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+A go this role needs is asked for in the pass and a wait is waited out, by
+[`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+
 Register and language are [§ 8](../../config/schema.md#the-reply-to-the-person-running-a-role)'s,
 with a table where the content enumerates. The reply carries:
 

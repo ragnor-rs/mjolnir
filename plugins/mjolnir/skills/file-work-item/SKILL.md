@@ -620,7 +620,13 @@ on the body as the tracker returns it. Each finding is reported with its section
 stands is fixed on the item before the pass ends.
 
 Then report, in the register
-[`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role) states:
+[`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role) states.
+The reply opens with the position statement, and what this list names goes below the outcome and
+the decisions the person makes, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+A go this role needs is asked for in the pass and a wait is waited out, by
+[`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+It carries:
 
 - what was resolved — the root, the configuration file, the repository and the tracker;
 - every item filed or rewritten, with its identifier and title;

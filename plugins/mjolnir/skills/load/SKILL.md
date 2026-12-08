@@ -297,6 +297,12 @@ comes from and which channel it arrives on. What this role does with it:
 
 ## 10. The reply
 
+The reply opens with the position statement, and what this section lists goes below the outcome
+and the decisions the person makes, or on the change, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+A go this role needs is asked for in the pass and a wait is waited out, by
+[`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+
 The report is the whole deliverable of this role, so the register is
 [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s with nothing else behind
 it. The reply carries:
