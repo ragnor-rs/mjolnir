@@ -2198,7 +2198,10 @@ def _grouping_facet(data: Block, facts: Facts) -> dict[str, Block]:
     # the names alone would admit an order kept in it.
     if _get(data, "ordering.record.carrier") == "grouping":
         named = _get(data, "ordering.record.grouping")
-        if named not in carried:
+        # ⚠️ A name is text. A list or a mapping written here is refused by
+        # name like any other value the facet does not answer to, rather than
+        # ending in a traceback on the membership test below.
+        if not isinstance(named, str) or named not in carried:
             raise ConfigError(
                 "ordering.record.grouping",
                 f"is {named!r}, and the groupings `{GROUPING_KEY}` carries here "
