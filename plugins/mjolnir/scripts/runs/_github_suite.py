@@ -340,6 +340,14 @@ def _view(mergeable: str, merge: str, state: str = "OPEN") -> dict[str, config.V
     }}
 
 
+def _json_fields(shown: str) -> list[str]:
+    """The fields a recorded call names after `--json`, empty where it names none."""
+    words = shown.split()
+    if "--json" not in words or words.index("--json") + 1 >= len(words):
+        return []
+    return words[words.index("--json") + 1].split(",")
+
+
 def _longest_first(pair: tuple[str, object]) -> int:
     return -len(pair[0])
 
@@ -656,6 +664,17 @@ def self_test() -> int:
                 f"and it carries the change's address as the host states it ({words!r})",
                 answer(state).get("url") == A_CHANGE_URL,
                 f"got {answer(state)!r}",
+            )
+            # ⛔ This fake answers the whole view whatever fields were asked for,
+            # so the address above is only the host's where the call asks for it:
+            # a real client hands back only the fields named after `--json`.
+            check(
+                f"and the change view asks the host for the address ({words!r})",
+                all(
+                    "url" in _json_fields(shown)
+                    for shown in viewed.asked if VIEW in shown
+                ),
+                f"asked {viewed.asked!r}",
             )
 
         # ⛔ A view stating no address hands back none, never one composed from

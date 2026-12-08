@@ -547,8 +547,7 @@ and the asking form is the same section's citation of
   was not read.
 - **The ask carries the change's address in its own text**, by
   [`§ The loop → The ask names the change by its address on the host`](../../config/schema.md#the-ask-names-the-change-by-its-address-on-the-host),
-  which states where the address is read from and what an unread one does. The address is the
-  `url` of a `merge_state` reading taken in this pass.
+  which states where the address is read from and what an unread one does.
 - **The ask points at the change's `Evidence` section**, by its link on the change, and quotes the
   `summary` line precondition 6 printed: the head it was read at, whether the QA pass is confirmed,
   and whether the bundle holds. Every criterion that is not passing is named in the ask with its
