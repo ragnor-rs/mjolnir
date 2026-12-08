@@ -434,7 +434,9 @@ and step 6's verdict, and the reply says so.
   an answer to it.** Read whatever record already exists — the reviewing role writes one about its
   own pass, [`skills/review/`](../review/), and that is a disclosure rather than an answer to any of
   these checks — or hand the check over with its own stop message and the state the change is in.
-  A `done:` check a person answers is not the merge ask either.
+  A `done:` check a person answers is not the merge ask either. Where one is put to the person,
+  the question carries the change's address the same way, by
+  [`§ The loop → The ask names the change by its address on the host`](../../config/schema.md#the-ask-names-the-change-by-its-address-on-the-host).
 - **The answer that comes back is written down by this role, on the change, naming who answered and
   what they saw.** An answer arriving in conversation and living only in this reply is one the next
   pass cannot read ([`§ 11`](../../config/schema.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)),
@@ -543,6 +545,10 @@ and the asking form is the same section's citation of
 - **Read the reviewing leg's record and say what it holds in the same message as the ask**, quoted
   rather than summarised, and the depth with it. The person deciding the merge is owed what was and
   was not read.
+- **The ask carries the change's address in its own text**, by
+  [`§ The loop → The ask names the change by its address on the host`](../../config/schema.md#the-ask-names-the-change-by-its-address-on-the-host),
+  which states where the address is read from and what an unread one does. The address is the
+  `url` of a `merge_state` reading taken in this pass.
 - **The ask points at the change's `Evidence` section**, by its link on the change, and quotes the
   `summary` line precondition 6 printed: the head it was read at, whether the QA pass is confirmed,
   and whether the bundle holds. Every criterion that is not passing is named in the ask with its

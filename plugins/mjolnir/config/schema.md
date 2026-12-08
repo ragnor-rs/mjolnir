@@ -477,7 +477,8 @@ act before the irreversible one:
   stopped the merge is established and before the merge itself. Later is an answer, not a failure:
   the change stays open, the item stays where it is, and the reply says which. A project's merge
   setting, [below](#the-merge-ask-is-the-default), is the one thing that may put a recorded policy
-  in this ask's place.
+  in this ask's place. The ask names the change by its address on the host, by
+  [the rule below](#the-ask-names-the-change-by-its-address-on-the-host).
 
 **A stop is not an ask.** A readiness gate that refused, a predicate nothing could answer, a claim
 another session holds — each of those halts the route and reports, and none of them is a question
@@ -551,6 +552,23 @@ the head, under a record the guard holds. The reason forbids the key only where 
 exists for the act, which is why [§ 35](#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)'s
 go on a live write keeps none: nothing read at a head stands to a write on a live store as
 *implemented* stands to a merge.
+
+#### The ask names the change by its address on the host
+
+**The merge ask carries the change's full address on the host — the URL of its page, whole — in
+the question's own text.** The same holds for every `done:` check a person answers
+([§ 13](#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)) that the
+finishing pass puts to them beside it. A question may reach the person as a dialog with nothing of
+the reply around it, so an address given earlier in the reply is not in the ask. Measured on an
+adopter: an ask naming its change only as `owner/repo#number` and a head commit was refused by the
+person for that alone, since nothing in front of them opened the change.
+
+⛔ **The address is the host's statement, read through the port and never composed.** It is the
+`url` [§ 29](#the-run-operations-and-what-each-absence-does)'s `merge_state` hands back for the
+change. A URL assembled from the slug and the number names a page whether or not the host serves one
+there, and an ask carrying it reads as one the host confirmed. Where `merge_state` is unavailable or
+came back with no `url`, the ask says the address is **unread** and names the change by its number.
+It does not fill one in: § 2's rule that absence of signal is not an answer.
 
 ### Nothing is deferred
 
@@ -7979,7 +7997,7 @@ the reader's refusal naming this key, which is one line to answer.
 
 | Operation | What the procedure asks for | When the capability is absent |
 |---|---|---|
-| `merge_state` | whether **one change** conflicts with its base, as one of [§ 2](#a-changes-merge-state-is-read-before-its-runs)'s merge readings and never as the host's own words, a state the host has not computed yet being read again inside the operation before it is handed back as such | the merge state is reported **unread**, which is not *clean*: the role says so, and an empty listing that follows is reported as possibly the conflict rather than as precondition 2 unmet |
+| `merge_state` | whether **one change** conflicts with its base, as one of [§ 2](#a-changes-merge-state-is-read-before-its-runs)'s merge readings and never as the host's own words, a state the host has not computed yet being read again inside the operation before it is handed back as such — and, whatever the reading, the change's page as the host states it, as `url`, empty where the host states none and never composed, which is the address [§ The loop](#the-ask-names-the-change-by-its-address-on-the-host)'s merge ask carries | the merge state is reported **unread**, which is not *clean*: the role says so, and an empty listing that follows is reported as possibly the conflict rather than as precondition 2 unmet. The merge ask then says the change's address is unread |
 | `runs_for_ref` | every run the host made **for one commit**, each named by the workflow [§ 2](#2-code-host)'s `checks` is keyed on — and, given the change, its merge state at that commit read first and carried beside the listing, a view of another head read again and then answered as uncomputed | the role has **no answer** about which runs exist, so [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s precondition 2 is reported unanswered — never as *no run exists*, which is the same absence rule one key over |
 | `conclusion` | one run's own answer, as one of [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s four readings and never as the host's conclusion word — and the wait is asked for here, a run the host has not concluded being answered by the host's own blocking client rather than by a poll. Given the change and asked to wait, its merge state is read before the wait, and anything but *not conflicting* is handed back with the reading withheld and nothing watched | preconditions 3 and 4 are reported unanswered and the run is reported **unread**: not green, not failed, and not something to wait for |
 | `settle` | for one change's head, whether **every run [§ 2](#2-code-host)'s `checks` says reaches the change** exists and has concluded, and each run's reading — the change's merge state read first, which workflows reach it read off the facet against the change's own base and paths, and every run's conclusion and step count read from one listing of the commit's runs rather than a request per run. Asked to wait, it holds until every reached workflow has a run and every run has concluded, or its bound passes: a run that exists is watched by the host's own blocking client, and only the window before the host has created a reached run is re-listed at the implementation's stated interval, the host offering no client that blocks on a run not yet made. A conflicting or closed change is handed back at once, an uncomputed one is read again, and a head the host reports ahead of the commit asked about is said at once rather than waited out. Only a run of the change's own event answers for a reached workflow, and a reached workflow with no such run is named, and a wait that ran out says so — never a listing reported whole | the role lists with `runs_for_ref`, compares the listing against what [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s `covers` reports reached, and reads each run with `conclusion` — and reports any reached workflow with no run as precondition 2 **unanswered**, never as green over the runs that were listed |
