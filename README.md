@@ -318,8 +318,10 @@ unticketed tooling work was *larger* than the ticketed product changes beside it
 [the measurement](docs/configuration-surface.md#the-changes-that-never-entered-the-loop-and-the-rule-nobody-had-written).
 
 **A role's reply to the person running it has a fixed register** —
-[the register rule](plugins/mjolnir/config/schema.md#the-reply-to-the-person-running-a-role). It is
-held in the session by a hook, since a reply is not a file:
+[the register rule](plugins/mjolnir/config/schema.md#the-reply-to-the-person-running-a-role) — and
+opens by saying
+[where the item stands](plugins/mjolnir/config/schema.md#where-the-item-stands-said-before-anything-else)
+on the route. It is held in the session by a hook, since a reply is not a file:
 [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md#the-reply-defers-nothing-held-in-the-session-not-on-the-gate).
 
 **A guard refuses an act on the strength of a record, never on a reading of the work** — where a
