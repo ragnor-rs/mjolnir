@@ -7270,8 +7270,12 @@ def self_test() -> int:
         several_plan = prepare(several, dry_run=True, adapter=tracker_port.Adapter({}))
     except Exception as error:  # the defect this holds: a project-level read refused
         several_raised = error
-    check("a project with several code roots is prepared, each root's host.checks read",
+    # ⚠️ The example's `app` root cuts trees and its `site` root works in place,
+    # so one entry is planned, and it is the `app` root's.
+    check("a project with several code roots is prepared: each root's tree_dir, each host.checks",
           several_raised is None and several_plan is not None
+          and [(one["target"], one["key"]) for one in several_plan["changes"]]
+          == [("/app/.claude/worktrees/items/", "branch_model.tree_dir")]
           and not any("could not be checked" in line for line in several_plan["report"]),
           f"raised {several_raised!r}; "
           f"reported {several_plan['report'] if several_plan else None!r}")
