@@ -726,6 +726,11 @@ A tree git refuses to remove fails the command, which names the tree, git's reas
 of the ref — the reply carries all three, by
 [`§ 10`](../../config/schema.md#pruning-a-tree-whose-branch-has-landed).
 
+The command's `status:` line says what became of the item's status, and the reply carries it as it
+came back. After a landing it reports that nothing was asked, the item's move being the merge's.
+A claim given up with its work unlanded asks for the step back the project rules for it, and moves
+nothing where it rules none — [`§ 10`](../../config/schema.md#the-claim-on-a-work-item).
+
 The command reaches the published ref too, and which of step 8's three arms applied decides whether
 it may. Under `procedure` this is where the ref goes, step 8 having left it standing; under `host`
 it is already gone by then, and the half reports what was gone rather than failing on it. A ref

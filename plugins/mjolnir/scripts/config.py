@@ -14153,10 +14153,9 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
             raise ConfigError(
                 f"{where}.trigger",
                 f"is {entry['trigger']!r}; the surface states "
-                f"{' | '.join(triggers)}. The set is closed on what the survey "
-                "measured a project's work doing, ruled or not, so a case no "
-                "project was found doing is a change to the surface rather than a "
-                "word in this file.",
+                f"{' | '.join(triggers)}. The set is closed, by § 32's own "
+                "criterion, so a case outside it is a change to the surface "
+                "rather than a word in this file.",
             )
         if trigger in seen_triggers:
             raise ConfigError(

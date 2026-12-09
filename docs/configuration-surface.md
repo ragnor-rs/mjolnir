@@ -2772,6 +2772,13 @@ A facet that lets a project rule what is already happening to it cannot take *al
 admission test. What would add a missing trigger is a project found doing it; the section below is
 where that was looked for end to end.
 
+One word is in the set on a different ground, and it is the only one: `claim_released`. No project
+was measured stepping an item back when a claim on it is given up. The case is created by the
+procedure itself, which advances an item to `in_flight` when its claim is taken, so a claim
+released with its work unlanded leaves an item in a role nothing is working it under. That is the
+test the section below states for the word it leaves out — an advance that runs first — met by the
+procedure's own advance, not by a project's.
+
 ## Seven deploying carriers read in full, and the provisional ruling they revise
 
 Ruling (10) was settled on one copy read in full and the rest read structurally, against a set that
@@ -2892,7 +2899,9 @@ that fails after the advance was already written. The state is unreachable by co
 one of the six that advances an item writes the advance after the deploy it advances on has been
 verified. One states the prohibition outright — a card is never moved back a column by that skill —
 and another assigns the reverse move to the person who ordered the work. Nothing is added to the
-trigger set; a project whose advance runs first would add it.
+trigger set on this reading; a project whose advance runs first would add it. That test is the one
+`claim_released` entered the set on, the advance in its case being the procedure's own at the
+claim.
 
 ### What a deploy verifies, which is the half the copies spend their length on
 
