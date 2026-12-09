@@ -4791,18 +4791,28 @@ the claim too.** An assignee says who took an item and no status says it is unde
 read by status showed claimed work as unstarted from the claim to the merge, and an ordering that
 offers every `initial` item kept offering it. That was measured on 2026-12-08. The advance is asked
 for by role through the port, so [§ 4.2](#42-status--an-ordered-set-of-name-role-writer)'s answers
-are its answers: a project mapping no such role, a writer that is not the procedure and a tracker
-with no `set_state` each leave the item where the gate read it. The carrier's `status:` line says
-which status the item moved to, or that it did not move and why, and the claim stands either way.
-Nothing reads the status as the claim.
+are its answers, each reported as the port gave it. The carrier's `status:` line says which status
+the item moved to, or that it did not move and why, and the claim stands either way. Nothing reads
+the status as the claim.
+
+⛔ **The advance is made only over an item the carrier itself read short of `in_flight`.** A claim
+can be taken on an item that already stands past that role — a second change under an item whose
+first one landed — and writing `in_flight` over it is a step backwards inside an advance, which
+[§ 32](#32-a-status-that-moves-backwards) lets nothing perform. So the item's role is read where it
+is acted on, by that section's rule: an item at or past `in_flight` is left where it stands, and so
+is one whose role could not be read.
 
 ⛔ **A claim that was refused or given back moves nothing**, the advance being asked for only over
 a claim that is taken. **A claim released with its work unlanded asks for a step back on
 [§ 32](#32-a-status-that-moves-backwards)'s `claim_released` trigger**, and only that section's
 ruling performs one: where the project rules no edge for it the ask is refused, the item stays in
-the status the claim advanced it to, and the release says so. A release whose work landed asks for
-nothing, the item's move being the merge's, and so does one that keeps the ref, whose claim still
-stands. A landing that could not be read is not an unlanded one, and no step back is asked on it.
+the status the claim advanced it to, and the release says so. ⚠️ An item left there fails a gate
+that requires the starting status, so a project that maps `in_flight` and wants a released item
+takeable again rules the edge. The ask is made only over an item read in `in_flight` at the
+release: one a person closed, dropped or moved on while it was claimed is not where the claim put
+it, and is left alone. A release whose work landed asks for nothing, the item's move being the
+merge's, and so does one that keeps the ref, whose claim still stands. A landing that could not be
+read is not an unlanded one, and no step back is asked on it.
 
 ⛔ **The ref is claimed before the tree is cut, and a failure after it is claimed releases it.** The
 ref is the only half another machine can see, so it is the half that arbitrates; the local cut is an

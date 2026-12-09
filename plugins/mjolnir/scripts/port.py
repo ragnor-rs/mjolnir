@@ -1530,6 +1530,30 @@ class Port:
         status = self._mapped_status(role)
         return None if status is None else _word(status.get("name"))
 
+    def role_held(self, item: object) -> tuple[str | None, str | None, str | None]:
+        """`(the role the item stands in, its status word, why neither was read)`.
+
+        Read from the tracker at the moment of asking, for a caller about to move
+        the item on the strength of where it stands (§ 32: a role is read where it
+        is acted on). ⛔ **An item that could not be placed is unread, never
+        `initial`**: `read_item` absent, a read that did not go through, a word no
+        status here maps and a project mapping no status at all each come back with
+        the third element saying which.
+        """
+        if not self.implements("read_item"):
+            return None, None, f"`read_item` is unavailable here, so {self.fallback('read_item')}"
+        outcome = self.invoke("read_item", item)
+        if not outcome.performed:
+            return None, None, outcome.detail
+        ladder = self.roles()
+        if not ladder:
+            return None, None, "no status here maps a role, so no item can be placed"
+        placed = self._short_of(ladder[0], [outcome.result], None)["placed"]
+        if not isinstance(placed, list) or len(placed) != 1 or not isinstance(placed[0], dict):
+            word = _item_word(outcome.result)
+            return None, word, f"the item answered the status word {word!r}, which no status here maps"
+        return _word(placed[0].get("role")), _word(placed[0].get("status")), None
+
     def advance_to(
         self,
         role: str,
