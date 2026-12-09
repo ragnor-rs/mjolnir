@@ -1520,6 +1520,16 @@ class Port:
             "The move is reported for a person rather than made.",
         )
 
+    def status_named(self, role: str) -> str | None:
+        """The status word this project maps to `role`, or `None` where it maps none.
+
+        For a caller that has to *say* where a move put an item: the word is this
+        layer's to resolve (§ 4.2), so a report naming it asks here rather than
+        reading `statuses` a second time.
+        """
+        status = self._mapped_status(role)
+        return None if status is None else _word(status.get("name"))
+
     def advance_to(
         self,
         role: str,

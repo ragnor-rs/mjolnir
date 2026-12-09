@@ -4786,6 +4786,24 @@ for a role the start states, and the identity the tracker authenticates as where
 stops. Where `assign` is unavailable or the write fails, the claim stands and the carrier says so;
 it never releases a claim over an assignee, and nothing reads the assignee as the claim.
 
+⛔ **The same carrier then advances the item to § 4.2's `in_flight` role, and that write is outside
+the claim too.** An assignee says who took an item and no status says it is under way, so a board
+read by status showed claimed work as unstarted from the claim to the merge, and an ordering that
+offers every `initial` item kept offering it. That was measured on 2026-12-08. The advance is asked
+for by role through the port, so [§ 4.2](#42-status--an-ordered-set-of-name-role-writer)'s answers
+are its answers: a project mapping no such role, a writer that is not the procedure and a tracker
+with no `set_state` each leave the item where the gate read it. The carrier's `status:` line says
+which status the item moved to, or that it did not move and why, and the claim stands either way.
+Nothing reads the status as the claim.
+
+⛔ **A claim that was refused or given back moves nothing**, the advance being asked for only over
+a claim that is taken. **A claim released with its work unlanded asks for a step back on
+[§ 32](#32-a-status-that-moves-backwards)'s `claim_released` trigger**, and only that section's
+ruling performs one: where the project rules no edge for it the ask is refused, the item stays in
+the status the claim advanced it to, and the release says so. A release whose work landed asks for
+nothing, the item's move being the merge's, and so does one that keeps the ref, whose claim still
+stands. A landing that could not be read is not an unlanded one, and no step back is asked on it.
+
 ⛔ **The ref is claimed before the tree is cut, and a failure after it is claimed releases it.** The
 ref is the only half another machine can see, so it is the half that arbitrates; the local cut is an
 atomic test-and-set too, but only against this machine. A refused start leaves no ref, no branch and
@@ -8665,7 +8683,7 @@ member of a list sits at no path a marker can reach:
 
 ```yaml
 reversals:
-    trigger: merged_under_a_later_role | work_added_under_a_finished_item | acceptance_rejected
+    trigger: merged_under_a_later_role | work_added_under_a_finished_item | acceptance_rejected | claim_released
     to_role: "<one of § 4.2's own roles, read there>"
     writer:  "<one of § 4.2's own writers, read there>"
 ```
@@ -8705,15 +8723,16 @@ and so steps an already-deployed item back with no rule anywhere and nothing rep
 
 Both halves of that pair have a caller, and they are different roles.
 [§ 33](#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s role reads an item's role
-where it advances it and is held to the rule below; the **ask for a step back** is
-[§ 39](#what-a-failing-criterion-does-and-the-step-this-facet-does-not-invent)'s, made on this
-section's `acceptance_rejected` trigger when a criterion fails against the target the item was
-deployed to. That caller invents no edge of its own: a project ruling none has the ask refused with
-this key named. The other two triggers are reached by no invocation; what is stated for each of
-them is the rule.
+where it advances it and is held to the rule below. The **ask for a step back** has two callers.
+One is [§ 39](#what-a-failing-criterion-does-and-the-step-this-facet-does-not-invent)'s, made on
+this section's `acceptance_rejected` trigger when a criterion fails against the target the item was
+deployed to. The other is the claim's own carrier, made on `claim_released` when a claim is given
+up with its work unlanded ([§ 10](#the-claim-on-a-work-item)). Neither invents an edge of its own:
+a project ruling none has the ask refused with this key named. The other two triggers are reached
+by no invocation; what is stated for each of them is the rule.
 
 **The trigger set is closed on what the survey measured a project's work actually doing**, ruled or
-not
+not, and on one case the procedure's own advance creates, stated below
 ([the measurement](../../../docs/configuration-surface.md#a-status-that-moves-backwards-in-three-of-six-projects-and-ruled-in-two)).
 Ruled is not the test: one of the cases happens in a project whose process rules it nowhere — the
 tracker's own automation performs it and the only statement near it forbids correcting a status by
@@ -8725,6 +8744,13 @@ written — because no project was found doing it **or** ruling it, and one stat
 outright. A case a project's work performs is a word here whether or not that project has a rule for
 it and whether or not a role in this procedure observes it; whether *this* project configures it is
 a separate question its own `[]` answers.
+
+⚠️ `claim_released` is the one word the survey did not put here. It is admitted by the test the
+next paragraph states for the excluded case — an advance that runs first: the procedure itself
+advances an item to `in_flight` when its claim is taken, so a claim given up unlanded leaves an
+item standing in a role nothing is working it under. No project was measured stepping such an item
+back, which is why the edge is ruled per project like every other and `[]` leaves the item where
+the claim put it.
 
 Every deploying carrier in the survey was read in full for
 [§ 33](#33-the-deploy-targets-and-what-reaching-one-invokes), and the case is **unreachable by
