@@ -311,6 +311,14 @@ The command's `assignee:` line says which of the two it wrote and where the iden
 or that nothing was written and why: `assign` unavailable, or the write failed. Either way the
 claim stands, the exit is the claim's, and the reply carries the line as it came back.
 
+**The item's status is advanced beside the claim, by the same command, and is not part of it
+either.** ⛔ This role asks for no move of its own: the command advances the item to the role an
+item under way stands in, through the port, once the claim is taken —
+[`§ 10`](../../config/schema.md#the-claim-on-a-work-item) states the rule and what a refused, a
+given-back and a released claim each do. Its `status:` line names the status the item moved to, or
+says that it did not move and why. The claim stands either way, and the reply carries the line as
+it came back.
+
 ## 5. The tree, and the two things that go wrong after the cut
 
 ⛔ **Enter the tree. Cutting it is not working in it.** Under
@@ -399,6 +407,9 @@ content enumerates.
   identity with the stop it fell back from, or that nothing was written and why
   ([`§ 27`](../../config/schema.md#27-the-role-to-person-map)). Never the identity alone: one with
   no provenance reads as a fact this role held;
+- **which status the item is in after the claim**, as the claim command's `status:` line states
+  it — the status it was advanced to, or that it was not moved and why
+  ([`§ 10`](../../config/schema.md#the-claim-on-a-work-item));
 - anything that could not be established, named rather than omitted
   ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish));
 - ⛔ **that the work itself is under way, and which carrier the leg was entered through** — the

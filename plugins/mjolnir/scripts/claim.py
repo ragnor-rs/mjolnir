@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import io
 import json
 import os
@@ -1827,6 +1828,185 @@ def assign_claimed(
     return f"{ASSIGNEE_LINE} not written: the write {kind}: {outcome.detail} {stands}"
 
 
+# How a release that stopped with the ref already gone opens, read by the command to tell it
+# from a refusal that left the claim whole.
+NOT_RELEASED_WHOLE = "not released whole"
+
+# How every status line opens, for the reason the assignee line has an opening of its own.
+STATUS_LINE = "status:"
+
+# § 4.2's role an item under way stands in, which a taken claim advances the item to.
+IN_FLIGHT = "in_flight"
+
+# § 32's trigger a release of an unlanded claim asks for a step back on.
+CLAIM_RELEASED = "claim_released"
+
+
+def _status_moved(
+    item: str,
+    skills_root: str | Path,
+    move: Callable[[port.Port], port.Outcome | str],
+    verb: str,
+    stands: str,
+) -> str:
+    """Ask the port for one move of `item`'s status, and say what moved or why nothing did.
+
+    `move` answers with the port's outcome, or with the reason it asked the port for nothing.
+
+    ⛔ **Every exit is a line, never a raise**, for `assign_claimed`'s reason: the move sits
+    beside the claim and outside it, so nothing here can undo a claim or hold up a release.
+    """
+    import config  # noqa: PLC0415 -- only a claim with an item needs the configuration
+
+    configuration, stop = config.read_or_why(str(skills_root))
+    if configuration is None:
+        why = stop or f"no configuration was found at {str(skills_root)!r}"
+        return f"{STATUS_LINE} not moved: the tracker could not be addressed, {why}. {stands}"
+    try:
+        tracker = _load_tracker_port(configuration)
+        outcome = move(tracker)
+        if isinstance(outcome, str):
+            return f"{STATUS_LINE} not moved: {outcome} {stands}"
+        word = tracker.status_named(outcome.to_role) if outcome.to_role else None
+    except Exception as error:  # noqa: BLE001 -- any failure is reported, never raised past the claim
+        return (
+            f"{STATUS_LINE} not moved: the move raised {error.__class__.__name__}: "
+            f"{error}. {stands}"
+        )
+    if outcome.performed:
+        named = f" (`{word}`)" if word else ""
+        return f"{STATUS_LINE} item {item} {verb} the `{outcome.to_role}` status{named}."
+    why = outcome.detail if outcome.detail.rstrip().endswith(".") else f"{outcome.detail.rstrip()}."
+    return f"{STATUS_LINE} not moved: {why} {stands}"
+
+
+def advance_claimed(item: str, *, skills_root: str | Path = ".") -> str:
+    """Advance a claimed item to the `in_flight` role, and say that it moved or why it did not.
+
+    ⛔ **By role and through the port** (§ 4.2): which status word that is, whether this project
+    maps one and who may write it are the port's answers, reported as they came back.
+
+    ⛔ **Only over an item read short of that role.** The item's own role is read here, where it
+    is acted on (§ 32), and an item standing at or past `in_flight` is left where it is: writing
+    `in_flight` over a later role is a step backwards, which § 32 lets no advance perform. An
+    item whose role could not be read is not moved either.
+    """
+
+    def asked(tracker: port.Port, stands_in: str) -> port.Outcome | str:
+        # The port's own answer, with the status the item was read in said beside a refusal.
+        outcome = tracker.advance_to(IN_FLIGHT, item)
+        if outcome.performed or not stands_in:
+            return outcome
+        detail = outcome.detail.rstrip()
+        return f"{detail if detail.endswith('.') else detail + '.'} {stands_in}"
+
+    def move(tracker: port.Port) -> port.Outcome | str:
+        role, word, why = tracker.role_held(item)
+        stands_in = f"Item {item} is in the `{role}` status (`{word}`)." if role else ""
+        if tracker.status_named(IN_FLIGHT) is None:
+            # No status to stand short of: the port's own answer for an unmapped role.
+            return asked(tracker, stands_in)
+        if role is None:
+            return (
+                f"the status item {item} holds could not be read ({why}), and an advance is "
+                f"asked for only over an item read short of `{IN_FLIGHT}`."
+            )
+        if role == IN_FLIGHT:
+            return f"item {item} already stands in the `{IN_FLIGHT}` status (`{word}`)."
+        if role not in tracker.roles_before(IN_FLIGHT):
+            return (
+                f"item {item} stands in the `{role}` status (`{word}`), which is not short of "
+                f"`{IN_FLIGHT}`: moving it there is a step backwards, and only a reverse edge "
+                "§ 32 rules performs one."
+            )
+        return asked(tracker, stands_in)
+
+    return _status_moved(item, skills_root, move, "advanced to", "The claim stands.")
+
+
+def step_back_released(item: str, *, skills_root: str | Path = ".") -> str:
+    """Ask for the step back § 32 rules for a claim released with its work unlanded.
+
+    ⛔ **Asked for as a reversal, on its trigger, and never as an advance to wherever the item
+    was.** A project ruling no edge for `claim_released` has the ask refused with the key named.
+
+    ⛔ **Only over an item read in `in_flight`**, which is where a claim puts one. An item
+    somebody closed, dropped or moved on while it was claimed is not where the claim left it, so
+    stepping it to the edge's role would overwrite a move this release knows nothing about.
+    """
+
+    def move(tracker: port.Port) -> port.Outcome | str:
+        role, word, why = tracker.role_held(item)
+        if role is None:
+            return (
+                f"the status item {item} holds could not be read ({why}), and a step back is "
+                f"asked for only over an item read in `{IN_FLIGHT}`."
+            )
+        if role != IN_FLIGHT:
+            return (
+                f"item {item} stands in the `{role}` status (`{word}`), not in the "
+                f"`{IN_FLIGHT}` status a claim advances an item to, so no step back is asked for."
+            )
+        return tracker.revert_to(CLAIM_RELEASED, item)
+
+    return _status_moved(item, skills_root, move, "stepped back to", "The claim is released.")
+
+
+def landed_before_release(
+    root: str | Path,
+    branch: str,
+    remote: str = "origin",
+    integration: str | None = None,
+    tree_dir: str | Path | None = None,
+) -> bool | None:
+    """Whether the claim's work landed, read **before** the release removes what answers it.
+
+    `None` where no claim is standing to read or the reading stopped: an unread landing is not
+    an unlanded one, and a step back is asked for on the second alone (§ 2's rule that absence of
+    signal is not an answer).
+    """
+    try:
+        standing = status(root, branch, remote, integration, tree_dir)
+    except ClaimError:
+        return None
+    if standing.liveness is None:
+        return None
+    if standing.liveness.landed:
+        return True
+    return False if standing.taken else None
+
+
+def released_status_line(
+    branch: str, landed: bool | None, *, keep_ref: bool, skills_root: str | Path = "."
+) -> str:
+    """The status line a release prints: the step back where one is owed, or why none was asked.
+
+    ⛔ **Only an unlanded claim that was given up asks for anything.** A landed claim's item is
+    moved by the merge's own route, a kept ref is a claim still standing, and a landing nobody
+    could read is no ground for a move.
+    """
+    item = item_in_branch(branch)
+    if not item:
+        return f"{STATUS_LINE} not moved: `{branch}` names no item to step back."
+    if landed:
+        return (
+            f"{STATUS_LINE} not moved: the work on `{branch}` landed, so no step back is asked "
+            "for and the item's move is the merge's."
+        )
+    if landed is None:
+        return (
+            f"{STATUS_LINE} not moved: whether the work on `{branch}` landed went unread -- no "
+            "claim was standing to read, or the reading stopped -- so no step back was asked "
+            f"for on item {item}."
+        )
+    if keep_ref:
+        return (
+            f"{STATUS_LINE} not moved: the ref of `{branch}` is kept, so the claim on item "
+            f"{item} still stands and no step back is asked for."
+        )
+    return step_back_released(item, skills_root=skills_root)
+
+
 def main_checkout(root: str | Path) -> str:
     """The repository's main checkout, whichever of its trees `root` is.
 
@@ -2249,7 +2429,7 @@ def release(
             done.append(f"{len(gone)} attempt tree(s) removed")
         if stuck:
             raise ClaimError(
-                f"not released whole: an attempt tree of `{branch}` was **not** removed: "
+                f"{NOT_RELEASED_WHOLE}: an attempt tree of `{branch}` was **not** removed: "
                 f"{'; '.join(stuck)}.\nWhat was done beside it: {', '.join(done)}; the tree "
                 f"`{doomed}` is kept.\nClear what holds it and run this again."
             )
@@ -2271,7 +2451,7 @@ def release(
         # tree's landing from, and git may have dropped the registration that would protect it.
         done.append("local branch kept" if _local_branch(root, branch) else "no local branch")
         raise ClaimError(
-            f"not released whole: the tree `{doomed}` of `{branch}` was **not** removed: {left}.\n"
+            f"{NOT_RELEASED_WHOLE}: the tree `{doomed}` of `{branch}` was **not** removed: {left}.\n"
             f"What was done beside it: {', '.join(done)}.\n"
             "Clear what holds the tree (a locked one: `git worktree unlock`) and run this again."
         )
@@ -2743,6 +2923,276 @@ def _hold_assignee(suite: Suite) -> None:
             suite.ok("and the command's output carries the failure in words",
                      "not written" in out.getvalue() and "claim stands" in out.getvalue(),
                      out.getvalue())
+
+
+def _status_project(root: Path, example: str, reversal: str | None = None) -> str:
+    """A project at `root` stating a shipped example, one reverse edge appended where one is given."""
+    text = (
+        Path(__file__).resolve().parent.parent / "config" / "examples" / example
+    ).read_text()
+    if reversal is not None:
+        ruled = "reversals:\n"
+        if text.count(ruled) != 1:
+            raise ClaimError(f"the fixture's example {example} no longer rules a reverse edge")
+        text = text.replace(ruled, ruled + f"  - {reversal}\n", 1)
+    # The example's two tree commands are placeholders no shell can run; a release through the
+    # command runs both, so each is answered by one that succeeds and prints nothing.
+    text = re.sub(r'^(  (?:resource_up|teardown): )"<[^"\n]*>"$', r'\1"true"', text, flags=re.MULTILINE)
+    stated = root / ".claude" / "mjolnir.yaml"
+    stated.parent.mkdir(parents=True, exist_ok=True)
+    stated.write_text(text)
+    return str(root)
+
+
+def _hold_status(suite: Suite) -> None:
+    """The item's status beside the claim: advanced where it is taken, stepped back only as ruled."""
+    import port  # noqa: PLC0415 -- see `_load_tracker_port`
+
+    this_module = sys.modules[__name__]
+    held: dict[str, object] = {}
+    moved: list[tuple[str, object]] = []
+
+    def reads(number: str) -> dict[str, object]:
+        return {"number": number, "status": held.get(str(number))}
+
+    def moves(number: str, status: object = None) -> dict[str, object]:
+        moved.append((str(number), status))
+        held[str(number)] = status
+        return {"number": number, "status": status}
+
+    def refuses(number: str, status: object = None) -> dict[str, object]:
+        raise port.HostUnavailable(f"the host turned away moving {number}")
+
+    def explodes(number: str, status: object = None) -> dict[str, object]:
+        raise RuntimeError("an adapter fault")
+
+    def assigns(number: str, who: str = AUTHENTICATED) -> dict[str, object]:
+        return {"number": number, "assignees": [who]}
+
+    def under(tracker: dict[str, object], call: Callable[[], object]) -> object:
+        kept = _load_tracker_port
+        setattr(this_module, "_load_tracker_port", _fake_tracker(tracker))
+        try:
+            return call()
+        finally:
+            setattr(this_module, "_load_tracker_port", kept)
+
+    def advanced(root: str, tracker: dict[str, object], stands_in: object) -> str:
+        moved.clear()
+        held["12"] = stands_in
+        return str(under(tracker, functools.partial(advance_claimed, "12", skills_root=root)))
+
+    def stepped(root: str, tracker: dict[str, object], stands_in: object) -> str:
+        moved.clear()
+        held["12"] = stands_in
+        return str(under(tracker, functools.partial(step_back_released, "12", skills_root=root)))
+
+    def ran(tracker: dict[str, object], argv: list[str]) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = under(tracker, functools.partial(main, argv))
+        return int(str(code)), out.getvalue(), err.getvalue()
+
+    whole: dict[str, object] = {"read_item": reads, "set_state": moves}
+    edge = "{ trigger: claim_released, to_role: initial, writer: procedure }"
+    with tempfile.TemporaryDirectory() as tmp:
+        board = _status_project(Path(tmp) / "board", "github-projects.yaml")
+        ruled = _status_project(Path(tmp) / "ruled", "github-projects.yaml", edge)
+        handed = _status_project(
+            Path(tmp) / "handed", "github-projects.yaml",
+            "{ trigger: claim_released, to_role: initial, writer: orderer }",
+        )
+        two_state = _status_project(Path(tmp) / "plain", "github-issues.yaml")
+        never = _status_project(Path(tmp) / "never", "jira.yaml")
+
+        said = advanced(board, whole, "Todo")
+        suite.ok("⛔ a taken claim advances the item to the status mapped to `in_flight`",
+                 moved == [("12", "In Progress")], repr(moved) + " " + said)
+        suite.ok("and the line says which status the item is in",
+                 said.startswith(STATUS_LINE) and "advanced to" in said and "`in_flight`" in said
+                 and "`In Progress`" in said, said)
+
+        # ⛔ The planted violation § 32 names: an item already past `in_flight` -- a second change
+        # under an item whose first one landed. Writing `in_flight` over it is a step backwards.
+        said = advanced(board, whole, "Merged")
+        suite.ok("⛔ an item past `in_flight` is not written back to it by a claim",
+                 not moved and "not moved" in said and "`code_landed`" in said
+                 and "step backwards" in said and "claim stands" in said, repr(moved) + " " + said)
+        said = advanced(board, whole, "In Progress")
+        suite.ok("an item already in `in_flight` is left there, and the line names the status",
+                 not moved and "already stands" in said and "`In Progress`" in said, said)
+        said = advanced(board, {"set_state": moves}, "Todo")
+        suite.ok("⛔ an item whose status cannot be read is not advanced",
+                 not moved and "could not be read" in said and "read_item" in said, said)
+        said = advanced(board, whole, "a column nothing maps")
+        suite.ok("⛔ nor is one answering a status word no status here maps",
+                 not moved and "could not be read" in said and "no status here maps" in said, said)
+
+        said = advanced(two_state, whole, "open")
+        suite.ok("⛔ a project mapping no `in_flight` role moves nothing and says so",
+                 not moved and "not moved" in said and "No status here maps the `in_flight`" in said
+                 and "claim stands" in said and "in the `initial` status (`open`)" in said, said)
+
+        said = advanced(never, whole, "<not started>")
+        suite.ok("⛔ a status the procedure may not write is reported for its writer, never written",
+                 not moved and "not moved" in said and "writer: never" in said
+                 and "claim stands" in said,
+                 said)
+
+        said = advanced(board, {"read_item": reads}, "Todo")
+        suite.ok("⛔ `set_state` unavailable is reported as not moved, naming the operation's fallback",
+                 "not moved" in said and "the move is reported for whoever does make it" in said
+                 and "claim stands" in said, said)
+
+        said = advanced(board, {"read_item": reads, "set_state": refuses}, "Todo")
+        suite.ok("⛔ a move the host turns away is reported with the host's words",
+                 "not moved" in said and "turned away" in said and "claim stands" in said, said)
+
+        said = advanced(board, {"read_item": reads, "set_state": explodes}, "Todo")
+        suite.ok("and a move that raises is reported, never raised past the claim",
+                 "not moved" in said and "an adapter fault" in said, said)
+
+        said = stepped(ruled, whole, "In Progress")
+        suite.ok("⛔ a ruled `claim_released` edge steps the item back to the role it names",
+                 moved == [("12", "Todo")] and "stepped back to" in said and "`Todo`" in said,
+                 repr(moved) + " " + said)
+
+        # ⛔ The planted violations: an item somebody moved while it was claimed. The edge is ruled,
+        # and the item is not where a claim puts one, so the release overwrites nothing.
+        for stands_in, role in (("Done", "terminal"), ("Merged", "code_landed"), ("Todo", "initial")):
+            said = stepped(ruled, whole, stands_in)
+            suite.ok(f"⛔ an item standing in `{role}` at release is not stepped anywhere",
+                     not moved and "not moved" in said and f"`{role}`" in said
+                     and "no step back is asked for" in said, repr(moved) + " " + said)
+        said = stepped(ruled, {"set_state": moves}, "In Progress")
+        suite.ok("⛔ an item whose status cannot be read at release is not stepped back",
+                 not moved and "could not be read" in said, said)
+
+        said = stepped(board, whole, "In Progress")
+        suite.ok("⛔ a project ruling no such edge has the ask refused and moves nothing",
+                 not moved and "not moved" in said and "claim_released" in said
+                 and "reversals" in said, said)
+
+        said = stepped(handed, whole, "In Progress")
+        suite.ok("⛔ an edge another writer holds is reported for that writer, never written",
+                 not moved and "not moved" in said and "orderer" in said, said)
+
+        held["12"] = "In Progress"
+        for landed, keep, wants, label in (
+            (True, False, "landed", "a landed claim asks for no step back"),
+            (None, False, "went unread", "an unread landing asks for no step back"),
+            (False, True, "still stands", "a kept ref asks for no step back"),
+        ):
+            moved.clear()
+            said = str(under(
+                whole,
+                functools.partial(
+                    released_status_line, "feature/12-x", landed, keep_ref=keep,
+                    skills_root=ruled,
+                ),
+            ))
+            suite.ok(f"⛔ {label}", not moved and "not moved" in said and wants in said, said)
+        said = str(under(
+            whole,
+            functools.partial(
+                released_status_line, "no-item-here", False, keep_ref=False, skills_root=ruled
+            ),
+        ))
+        suite.ok("and a branch naming no item has nothing to step back",
+                 not moved and "names no item" in said, said)
+
+    # ⛔ Through the command, against a host: the claim, the refusal and the release.
+    with tempfile.TemporaryDirectory() as world:
+        class _Stack:
+            name = world
+
+        origin, one, two = _bare_world(_Stack())
+        _status_project(Path(one), "github-projects.yaml", edge)
+        _status_project(Path(two), "github-projects.yaml", edge)
+        trees = str(Path(world) / "trees")
+        tracker: dict[str, object] = {**whole, "assign": assigns}
+        take = ["take", "--branch-prefix", "feature", "--item", "12", "--title", "x"]
+        release = ["release", "--repo-root", one, "--branch", "feature/12-x",
+                   "--tree-dir", trees, "--skills-root", one]
+
+        moved.clear()
+        held["12"] = "Todo"
+        code, out, err = ran(tracker, [*take, "--repo-root", one, "--tree-dir", trees,
+                                       "--skills-root", one])
+        suite.ok("⛔ the command that takes the claim advances the item in the same run",
+                 code == 0 and moved == [("12", "In Progress")] and "claimed `feature/12-x`" in out
+                 and f"{STATUS_LINE} item 12 advanced to" in out, out + err)
+        lines = [line.split(":", 1)[0] for line in out.strip().splitlines()]
+        suite.ok("and the status line follows the assignee line",
+                 lines[-2:] == ["assignee", "status"], repr(lines))
+
+        moved.clear()
+        code, out, err = ran(tracker, [*take, "--repo-root", two,
+                                       "--tree-dir", str(Path(world) / "other"),
+                                       "--skills-root", two])
+        suite.ok("⛔ a refused claim moves nothing",
+                 code == 1 and not moved and STATUS_LINE not in out, out + err)
+
+        # The planted violation: a claim given back after the ref was created -- the tree's place
+        # is taken, so the cut fails and `take` releases what it published.
+        blocked = Path(world) / "blocked" / "13-y"
+        blocked.mkdir(parents=True)
+        (blocked / "in-the-way").write_text("x\n")
+        moved.clear()
+        held["13"] = "Todo"
+        code, out, err = ran(tracker, ["take", "--branch-prefix", "feature", "--item", "13",
+                                       "--title", "y", "--repo-root", one,
+                                       "--tree-dir", str(Path(world) / "blocked"),
+                                       "--skills-root", one])
+        gone = git(origin, "rev-parse", "--verify", "--quiet",
+                   f"{REFS_PREFIX}feature/13-y", check=False).stdout.strip()
+        suite.ok("⛔ a claim given back moves nothing",
+                 code == 1 and not moved and not gone and held["13"] == "Todo"
+                 and STATUS_LINE not in out, out + err)
+
+        moved.clear()
+        code, out, err = ran(tracker, release)
+        suite.ok("⛔ releasing an unlanded claim steps the item back where the project rules it",
+                 code == 0 and moved == [("12", "Todo")] and "released `feature/12-x`" in out
+                 and f"{STATUS_LINE} item 12 stepped back to" in out, out + err)
+
+        # ⛔ A release that stops after the ref went has given the claim up, and its re-run reads
+        # no claim to call unlanded: the step back is asked for on the stopped run, once. The tree
+        # is locked, which is what git refuses a removal over.
+        ran(tracker, [*take, "--repo-root", one, "--tree-dir", trees, "--skills-root", one])
+        git(one, "worktree", "lock", str(Path(trees) / "12-x"))
+        moved.clear()
+        code, out, err = ran(tracker, release)
+        ref_left = git(origin, "rev-parse", "--verify", "--quiet",
+                       f"{REFS_PREFIX}feature/12-x", check=False).stdout.strip()
+        suite.ok("⛔ a release that stops after the ref went still asks for the step back",
+                 code == 1 and not ref_left and moved == [("12", "Todo")]
+                 and NOT_RELEASED_WHOLE in err and f"{STATUS_LINE} item 12 stepped back to" in err,
+                 out + err)
+        git(one, "worktree", "unlock", str(Path(trees) / "12-x"))
+        moved.clear()
+        code, out, err = ran(tracker, release)
+        suite.ok("and its re-run finishes the release and asks for nothing a second time",
+                 code == 0 and not moved and "went unread" in out, out + err)
+
+        # ⛔ A refusal left the claim whole, so it asks for nothing: the release is made from a
+        # clone that does not hold the claim, which § 10 refuses without the override.
+        ran(tracker, [*take, "--repo-root", one, "--tree-dir", trees, "--skills-root", one])
+        moved.clear()
+        code, out, err = ran(tracker, ["release", "--repo-root", two, "--branch", "feature/12-x",
+                                       "--tree-dir", str(Path(world) / "other"),
+                                       "--skills-root", two])
+        suite.ok("⛔ a refused release moves nothing",
+                 code == 1 and not moved and STATUS_LINE not in out + err
+                 and held["12"] == "In Progress", out + err)
+
+        # The same release in a project ruling no edge: the item stays, and the line says so.
+        _status_project(Path(one), "github-projects.yaml")
+        moved.clear()
+        code, out, err = ran(tracker, release)
+        suite.ok("⛔ and an unlanded release moves nothing where the project rules no edge",
+                 code == 0 and not moved and "not moved" in out and "claim_released" in out
+                 and held["12"] == "In Progress", out + err)
 
 
 def self_test() -> int:
@@ -4781,6 +5231,7 @@ def self_test() -> int:
                  recorded_base(one, "feature/8-x") is None, str(recorded_base(one, "feature/8-x")))
 
     _hold_assignee(suite)
+    _hold_status(suite)
     _hold_attempts(suite)
 
     print()
@@ -5022,24 +5473,50 @@ def main(argv: list[str]) -> int:
             # exit is the claim's. A branch carrying no item names nothing on a tracker to assign.
             if args.item:
                 print(assign_claimed(args.item, skills_root=args.skills_root, role=args.assign_role))
+                # ⛔ The same command and the same standing: a claim that was refused or given
+                # back raised above, so this line is reached only over a claim that is taken.
+                print(advance_claimed(args.item, skills_root=args.skills_root))
             else:
                 print(f"{ASSIGNEE_LINE} not written: the claim names no item to assign.")
+                print(f"{STATUS_LINE} not moved: the claim names no item to advance.")
         elif args.command == "release":
             stated, unread = stated_before_removal(args.skills_root, args.repo_root)
-            # `--branch` is required by `release`'s parser, and `--tree` is one of its arguments.
-            said = release(
-                args.repo_root,
-                args.branch or "",
-                args.tree,
-                args.remote,
-                args.integration,
-                force=args.force,
-                keep_ref=args.keep_ref,
-                tree_dir=args.tree_dir,
-                teardown=stated.teardown,
-                resource_up=stated.resource_up,
+            # ⛔ Read before the release: the ref and the tree are what answer it, and both are
+            # gone after.
+            landed = landed_before_release(
+                args.repo_root, args.branch or "", args.remote, args.integration, args.tree_dir
             )
+            # `--branch` is required by `release`'s parser, and `--tree` is one of its arguments.
+            try:
+                said = release(
+                    args.repo_root,
+                    args.branch or "",
+                    args.tree,
+                    args.remote,
+                    args.integration,
+                    force=args.force,
+                    keep_ref=args.keep_ref,
+                    tree_dir=args.tree_dir,
+                    teardown=stated.teardown,
+                    resource_up=stated.resource_up,
+                )
+            except ClaimError as stopped:
+                # ⛔ A release that stopped after the ref went has given the claim up, and its
+                # re-run reads no claim to call unlanded -- so the step back is asked for here
+                # or nowhere. A refusal moved nothing and asks for nothing.
+                if str(stopped).startswith(NOT_RELEASED_WHOLE) and not args.keep_ref:
+                    line = released_status_line(
+                        args.branch or "", landed, keep_ref=False, skills_root=args.skills_root
+                    )
+                    raise ClaimError(f"{stopped}\n{line}") from stopped
+                raise
             print(said + (f" {unread}." if unread else ""))
+            print(
+                released_status_line(
+                    args.branch or "", landed, keep_ref=args.keep_ref,
+                    skills_root=args.skills_root,
+                )
+            )
         else:
             if args.item and args.branch:
                 print(
