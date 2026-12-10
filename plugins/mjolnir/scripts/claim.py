@@ -5719,12 +5719,13 @@ def self_test() -> int:
 
         # ⚠️ The example's corpus is read at the grouping's ref and so requires the prefix; the
         # project under test here states neither, which is the configuration the default arm is for.
+        # A fit step reading that corpus is refused once no corpus is kept (§ 52), so it is skipped.
         corpus = example.index("\nspec_corpus:\n")
         unprefixed = (
             example[:corpus]
             + "\nspec_corpus:\n  carrier: none\n  absent_reason: a fixture keeping no corpus\n"
             + example[example.index("\nbuilt_check:", corpus):]
-        )
+        ).replace("\n  corpus: read\n", "\n  corpus: skip\n", 1)
         stated.write_text(unprefixed.replace(prefixed, "", 1))
         code, out, err = started("8", "--grouping-value", "x")
         suite.ok("⛔ a grouping stating no ref_prefix keeps the remote's default",

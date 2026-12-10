@@ -98,6 +98,11 @@ host:
     - workflow: "Built check carrier"
       mirrors: "python3 plugins/mjolnir/scripts/built.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # ⚠️ `fit_check` below runs at filing, but what this run holds is every shape § 52 refuses,
+    # planted against a tree the suite builds, and never a verdict on a real request.
+    - workflow: "Fit check carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/fit.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     # ⚠️ `approach_ask` below is at its default, so no leg here asks. What this run holds is every
     # shape § 43 refuses, against a tracker the suite fakes.
     - workflow: "Approach ask carrier"
@@ -1236,6 +1241,14 @@ approach_ask:
   # § 43 at its default. One person files, orders and merges here, and the merge ask is where
   # they read the work; a second stop per item would ask them about a plan they wrote.
   asked: never
+
+fit_check:
+  # § 52 stated, because this repository is where the gap was measured: a request contradicting a
+  # standing ruling was nearly filed as build work. The rulings and the surface are the design; there
+  # is no corpus to read (`spec_corpus.carrier: none` above).
+  runs: at_filing
+  sources: ["docs/divergences-and-rulings.md", "plugins/mjolnir/config/schema.md"]
+  corpus: skip
 
 verify:
   # § 40's absent case, and it holds here for the first of that section's two shapes: `deploy: []`
