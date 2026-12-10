@@ -1126,6 +1126,32 @@ def self_test() -> int:
             f"sent {[args for args in written]!r}",
         )
 
+    # ⛔ § 10's take-over: `replace` takes the assignee the read found off in the
+    # same edit, and without it nobody is removed.
+    for replace, wanted in ((False, None), (True, "somebody")):
+        _boards.clear()
+        taking = _Host({
+            "Board": _board_payload_for(_page_of(FIELD_NODES)),
+            "Item": _issue_payload(11),
+        })
+        with_host(taking, lambda: assign(11, "@me", replace=replace))
+        edits = [args for args in taking.sent if "--add-assignee" in args]
+        removed = [
+            args[args.index("--remove-assignee") + 1] for args in edits
+            if "--remove-assignee" in args
+        ]
+        check(
+            "⛔ a replacement removes the assignee the read found, in the same edit" if replace
+            else "⛔ an assignment that is not a replacement removes nobody",
+            len(edits) == 1 and removed == ([wanted] if wanted else []),
+            f"sent {edits!r}",
+        )
+    # ⚠️ This fake wraps every object in a GraphQL envelope, which a REST answer
+    # does not carry; an answer already holding a `data` key passes through whole.
+    me = with_host(_Host({"api user": {"data": None, "login": "me"}}), under_test.read_identity)
+    check("`read_identity` answers the login in an assignee's shape", me == {"login": "me"},
+          f"got {me!r}")
+
     # ⛔ The answer's own number, which this kind had no guard on: the sibling
     # kind's, for its reason. ⚠️ One per shape the guard holds, the bool because
     # it is an `int` and passed a type test while naming no item.

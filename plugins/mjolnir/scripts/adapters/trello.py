@@ -1428,7 +1428,18 @@ def set_labels(number: int, labels: list[str]) -> Block:
     return item
 
 
-def assign(number: int, who: str = "@me") -> Block:
+def read_identity() -> Block:
+    """Who the credential is, in the shape `read_item` gives an assignee (`id`, `username`)."""
+    member = _block(_call("GET", "/members/me", fields="id,username,fullName"))
+    if not isinstance(member.get("id"), str) or not member.get("id"):
+        raise HostUnavailable(
+            "`GET /members/me` answered with no id, so who this credential is could "
+            "not be established -- which is not the same as nobody."
+        )
+    return {"id": member["id"], "username": member.get("username"), "name": member.get("fullName")}
+
+
+def assign(number: int, who: str = "@me", replace: bool = False) -> Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
@@ -1456,6 +1467,12 @@ def assign(number: int, who: str = "@me") -> Block:
         )
     member = _block(_call("GET", f"/members/{handle}", fields="id,username"))
     card = _card_for(number)
+    if replace:
+        # A person's answer to a take-over (§ 10), never the default: every other
+        # member comes off the card before this one goes on.
+        for other in config.as_list(card.get("idMembers") or []):
+            if isinstance(other, str) and other != member.get("id"):
+                _call("DELETE", f"/cards/{card['id']}/idMembers/{other}", parse=False)
     if member.get("id") in config.as_list(card.get("idMembers") or []):
         # ⛔ The same answer the written path gives, read back rather than
         # shaped from the index. An operation that answered two different
@@ -1723,6 +1740,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "set_labels": set_labels,
     "create_label": create_label,
     "assign": assign,
+    "read_identity": read_identity,
     "checklist_read": checklist_read,
     "checklist_write": checklist_write,
     "checklist_item_delete": checklist_item_delete,

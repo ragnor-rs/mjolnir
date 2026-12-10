@@ -1531,19 +1531,39 @@ def set_labels(number: int | str, labels: list[str]) -> Block:
     return read_item(number)
 
 
-def assign(number: int | str, who: str = "@me") -> Block:
+def assign(number: int | str, who: str = "@me", replace: bool = False) -> Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
     one account it cannot say **which** session holds the item, so a claim does not
     rest on it -- that is § 10's, and `assign`'s own stated fallback says as much.
+
+    `replace` removes every assignee the read found in the same edit -- a person's
+    answer to a take-over (§ 10), never the default.
     """
     item = read_item(number)
-    _gh(
-        ["issue", "edit", str(item["number"]), "--repo", _repo(), "--add-assignee", who],
-        parse=False,
-    )
+    args = ["issue", "edit", str(item["number"]), "--repo", _repo(), "--add-assignee", who]
+    if replace:
+        held = [
+            str(one.get("login")) for one in config.as_list(item.get("assignees") or [])
+            if isinstance(one, dict) and one.get("login")
+        ]
+        if held:
+            args += ["--remove-assignee", ",".join(held)]
+    _gh(args, parse=False)
     return read_item(_item_number_of(item))
+
+
+def read_identity() -> Block:
+    """Who the credential is, in the shape `read_item` gives an assignee (`login`)."""
+    answer = _gh(["api", "user"])
+    login = answer.get("login") if isinstance(answer, dict) else None
+    if not isinstance(login, str) or not login:
+        raise port.HostUnavailable(
+            "`gh api user` answered with no login, so who this credential is "
+            "could not be established -- which is not the same as nobody."
+        )
+    return {"login": login}
 
 
 def link_dependency(blocked: int | str, blocked_by: int | str) -> Block:
@@ -2172,6 +2192,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "read_comments": read_comments,
     "set_labels": set_labels,
     "assign": assign,
+    "read_identity": read_identity,
     "link_dependency": link_dependency,
     "read_blockers": read_blockers,
     "link_for_close": link_for_close,

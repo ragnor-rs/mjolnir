@@ -3117,6 +3117,21 @@ def self_test() -> int:
         and ahead != behind,
         f"answered {ahead!r} and {behind!r}",
     )
+    # `read_identity` answers in the shape `read_item` gives an assignee, so § 10's
+    # tracker reading can match the two; an answer with no account id is a failed
+    # call and never an identity of nobody.
+    me = with_host(host(), under_test.read_identity)
+    check(
+        "`read_identity` answers the account id in an assignee's shape",
+        me == {"id": ME, "name": "This Credential"},
+        f"answered {me!r}",
+    )
+    nobody = with_host(host({"me": lambda *_: {}}), under_test.read_identity)
+    check(
+        "and an answer with no account id is a failed call, never nobody",
+        "no account id" in str(nobody),
+        f"answered {nobody!r}",
+    )
     unknown = _day_in("Nowhere/Such_Zone")
     check(
         "and a zone this machine cannot read falls back to its own day, not a failure",
