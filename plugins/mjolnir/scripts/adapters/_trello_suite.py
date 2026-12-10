@@ -225,6 +225,7 @@ ROUTES = [
     ("PUT", r"^/cards/[^/]+/checkItem/[^/]+$", "tick"),
     ("PUT", r"^/cards/[^/]+$", "update"),
     ("DELETE", r"^/cards/[^/]+/idLabels/[^/]+$", "detach label"),
+    ("DELETE", r"^/cards/[^/]+/idMembers/[^/]+$", "remove member"),
     ("GET", r"^/members/[^/]+$", "me"),
     ("POST", r"^/checklists$", "new checklist"),
     ("POST", r"^/checklists/[^/]+/checkItems$", "add item"),
@@ -303,6 +304,7 @@ class _Host:
             "tick": {"id": "item-1"},
             "update": {"id": "card-1"},
             "detach label": "",
+            "remove member": "",
             "new label": {"id": "label-new", "name": "delta", "color": None},
             "me": MEMBERS[0],
             "new checklist": {"id": "checklist-2", "name": "acceptance"},
@@ -1278,6 +1280,30 @@ def self_test() -> int:
         "and a card the member already holds is not assigned again",
         "add member" not in held.calls,
         f"called {held.calls}",
+    )
+
+    # ⛔ § 10's take-over: `replace` takes every other member off the card before
+    # this one goes on, and without it nobody comes off.
+    shared = host({"cards": [_card(1, "a first card", members=["member-other"])]})
+    with_host(shared, lambda: assign(1))
+    check(
+        "⛔ an assignment that is not a replacement removes no member",
+        "remove member" not in shared.calls and "add member" in shared.calls,
+        f"called {shared.calls}",
+    )
+    replaced = host({"cards": [_card(1, "a first card", members=["member-other"])]})
+    with_host(replaced, lambda: assign(1, "@me", replace=True))
+    check(
+        "⛔ a replacement removes every other member, then adds this one",
+        replaced.calls.count("remove member") == 1 and "add member" in replaced.calls
+        and replaced.calls.index("remove member") < replaced.calls.index("add member"),
+        f"called {replaced.calls}",
+    )
+    me = with_host(host(), under_test.read_identity)
+    check(
+        "`read_identity` answers the member in an assignee's shape",
+        me == {"id": "member-me", "username": "whoever", "name": "Who Ever"},
+        f"got {me!r}",
     )
 
     # --- the checklists, which no other implementation has ------------------

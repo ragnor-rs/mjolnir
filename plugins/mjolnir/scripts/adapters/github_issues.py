@@ -705,7 +705,7 @@ def create_label(name: str) -> Block:
     return {"label": label, "created": True}
 
 
-def assign(number: int | str, who: str = "@me") -> Block:
+def assign(number: int | str, who: str = "@me", replace: bool = False) -> Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
@@ -718,13 +718,34 @@ def assign(number: int | str, who: str = "@me") -> Block:
     guard covered it: an argument the client reads as naming its own repository
     had the assignment land there, and the read that would have refused it ran
     afterwards.
+
+    `replace` removes every assignee the read found in the same edit, which is a
+    person's answer to a take-over (§ 10) and never the default: without it the
+    identity is added beside whoever is already there.
     """
     item = read_item(number)
-    _gh(
-        ["issue", "edit", str(item["number"]), "--repo", _repo(), "--add-assignee", who],
-        parse=False,
-    )
+    args = ["issue", "edit", str(item["number"]), "--repo", _repo(), "--add-assignee", who]
+    if replace:
+        held = [
+            str(one.get("login")) for one in as_list(item.get("assignees") or [])
+            if isinstance(one, dict) and one.get("login")
+        ]
+        if held:
+            args += ["--remove-assignee", ",".join(held)]
+    _gh(args, parse=False)
     return read_item(_number(item))
+
+
+def read_identity() -> Block:
+    """Who the credential is, in the shape `read_item` gives an assignee (`login`)."""
+    answer = _gh(["api", "user"])
+    login = answer.get("login") if isinstance(answer, dict) else None
+    if not isinstance(login, str) or not login:
+        raise port.HostUnavailable(
+            "`gh api user` answered with no login, so who this credential is "
+            "could not be established -- which is not the same as nobody."
+        )
+    return {"login": login}
 
 
 def link_dependency(blocked: int | str, blocked_by: int | str) -> Block:
@@ -1318,6 +1339,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "set_labels": set_labels,
     "create_label": create_label,
     "assign": assign,
+    "read_identity": read_identity,
     "link_dependency": link_dependency,
     "read_blockers": read_blockers,
     "link_for_close": link_for_close,

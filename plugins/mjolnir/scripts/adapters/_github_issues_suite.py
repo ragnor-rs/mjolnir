@@ -76,6 +76,7 @@ COVERED = {
     "read_blockers",
     "advance_on_merge",
     "assign",
+    "read_identity",
     "comment",
     "read_comments",
     "item_number",
@@ -711,6 +712,36 @@ def self_test() -> int:
                               for args in assigned)),
         f"sent {assigned!r}",
     )
+    # ⛔ § 10's take-over: `replace` takes every assignee the read found off in the
+    # same edit, and without it nobody is removed -- the default adds beside them.
+    held_issue = _issue(BLOCKED)
+    held_people: list[Value] = [{"login": "somebody"}, {"login": "other"}]
+    held_issue["assignees"] = held_people
+    beside = _Host(issues={BLOCKED: held_issue})
+    with_host(beside, lambda: under_test.assign(BLOCKED))
+    replacing = _Host(issues={BLOCKED: dict(held_issue)})
+    with_host(replacing, lambda: under_test.assign(BLOCKED, "@me", replace=True))
+    edits = [args for args in replacing.sent if "--add-assignee" in args]
+    check(
+        "⛔ an assignment that is not a replacement removes nobody",
+        not [args for args in beside.sent if "--remove-assignee" in args],
+        f"sent {beside.sent!r}",
+    )
+    check(
+        "⛔ a replacement removes every assignee the read found, in the same edit",
+        len(edits) == 1 and "--remove-assignee" in edits[0]
+        and edits[0][edits[0].index("--remove-assignee") + 1] == "somebody,other",
+        f"sent {edits!r}",
+    )
+    # `read_identity` answers in an assignee's shape, and an answer with no login
+    # is a failed call rather than an identity of nobody.
+    me = with_host(_Host({"api user": {"login": "me", "id": 7}}), under_test.read_identity)
+    check("`read_identity` answers the login in an assignee's shape", me == {"login": "me"},
+          f"got {me!r}")
+    loginless = with_host(_Host({"api user": {}}),
+                          lambda: unavailable(under_test.read_identity))
+    check("and an answer carrying no login is a failed call, never nobody",
+          loginless is not None and "no login" in loginless, f"got {loginless!r}")
     # ⛔ One per write, because each builds its own call and the rule is per call.
     # ⚠️ `set_labels` asks for a label the fixture does not carry: asking for the
     # ones it has returns on the operation's own short-circuit before any write.

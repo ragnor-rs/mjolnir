@@ -2029,7 +2029,8 @@ the operations the survey reached and says which it did not.
 | `set_labels` | every label set in one call | one call per label, and a set that is left partial is reported rather than retried silently |
 | `create_label` | one label brought into the tracker's own label set by its name, so a label the configuration names is one an item can be given — ⛔ a label already there is reported and left as it is, its colour and description being somebody's choice | nothing is created, and [setup's preparation](#what-a-project-is-asked-and-the-one-file-the-answers-are-written-into) reports the labels with the absence: a tracker on which a label comes into being when an item first carries it needs none created, and one that holds a label set of its own has it filled where that set is kept |
 | `set_field` | a value written onto the item where a facet states where it goes — § 4.3's estimate and § 4.6's priority wherever either carrier is not a label, § 4.5's date, and § 4.7's code root where its carrier is `field` | the value is reported for whoever does write it, and the gating role leaves the item where it stands: an item advanced without the commitment it was meant to carry reads as gated to every role after it |
-| `assign` | the item assigned to the person the role acts for | the report names who holds the item; a session's **claim** is not this operation and does not fall back to it — it rides the branch ref ([§ 10](#the-claim-on-a-work-item)) |
+| `assign` | the item assigned to the person the role acts for — beside whoever already holds it, or **in their place** where the role asks for a replacement, which is a person's answer and never the default ([§ 10](#what-the-tracker-says-before-a-claim-is-taken)) | the report names who holds the item; a session's **claim** is not this operation and does not fall back to it — it rides the branch ref ([§ 10](#the-claim-on-a-work-item)) |
+| `read_identity` | who the credential the tracker is addressed with is, in the shape `read_item` gives an assignee — the identity `assign` writes when it is handed the authenticated identity | whether an assignee is this session's own identity is **unestablished**, and the claim's tracker reading reports the assignee as somebody's without saying whose ([§ 10](#what-the-tracker-says-before-a-claim-is-taken)); never read as *not ours* and never as *ours* |
 | `checklist_read` | the item's check items, and which of them are ticked | the role has **no answer** about the checklist and says so; an unreadable checklist is never read as an empty one, by § 2's rule that absence of signal is not an answer |
 | `checklist_write` | a check item added, or ticked | the change goes into the item's description, as `comment` above |
 | `checklist_item_delete` | a check item removed | the item is reworded and ticked instead |
@@ -4808,7 +4809,8 @@ a claim that is taken. **A claim released with its work unlanded asks for a step
 ruling performs one: where the project rules no edge for it the ask is refused, the item stays in
 the status the claim advanced it to, and the release says so. ⚠️ An item left there fails a gate
 that requires the starting status, so a project that maps `in_flight` and wants a released item
-takeable again rules the edge. The ask is made only over an item read in `in_flight` at the
+takeable again rules the edge — and its assignee still holds a later take until a person answers
+it ([below](#what-the-tracker-says-before-a-claim-is-taken)). The ask is made only over an item read in `in_flight` at the
 release: one a person closed, dropped or moved on while it was claimed is not where the claim put
 it, and is left alone. A release whose work landed asks for nothing, the item's move being the
 merge's, and so does one that keeps the ref, whose claim still stands. A landing that could not be
@@ -4987,6 +4989,43 @@ guards it: nothing can arbitrate between two machines that share no remote.
 **The predicate that reads this is one statement, not two.** § 5's `claim_free` asks whether the ref
 is taken; `assignee_matches_role` asks whether the person on the item is the one the role acts for —
 different questions on different stores, so a gate configuring both is not asking one thing twice.
+
+#### What the tracker says before a claim is taken
+
+⛔ **Before the ref is published, the carrier reads the item's status and its assignees through
+the port, whatever `readiness` lists.** The ref sees only another session of this procedure. A
+person who assigns themselves, or moves the item to a status past the first by hand, publishes no
+ref, and a claim that read only refs took the item over in silence. That was found on 2026-12-09
+(#587). This reading does not make the tracker the claim. It only stops a take the ref cannot see,
+and nothing reads the status or the assignee as the claim.
+
+The reading is taken once no ref claims the item, and it holds the take in four cases:
+
+| what the tracker answers | what the carrier says |
+|---|---|
+| a status mapped to `in_flight`, or to any role after it in § 4.2's order where no change under the item has landed | held: the item reads as under way, or as further on, with no ref claiming it. An item past `in_flight` with a landed change under it is the second change the advance above already provides for, and is not held |
+| an assignee other than the identity the claim would write | held: the item is somebody else's, named |
+| an assignee equal to that identity, with no ref claiming it | held: a possible orphan or an item started by hand — every session may authenticate as one account, so this is never read as free |
+| a status or an assignee that could not be read | held: the reading is named **unread**, never as free |
+
+The identity the claim would write is § 27's answer where it gives a handle, and otherwise
+`read_identity`'s answer for the authenticated identity. Where neither can be read, an assignee is
+reported held without saying whose. A project that maps no status to a role has no status to read,
+and the carrier says so instead of holding the take on it. Where a ref of the very name this start
+derives is already live, the reading is not taken: the push refuses on that ref, which is the true
+answer.
+
+⚠️ **A release does not clear the assignee the claim wrote.** An item given back unlanded therefore
+still names this identity with no ref claiming it, and a later take reads it as a possible orphan:
+skipped when the ordering picked it, and put to the person when it was named, whose take-over
+answers it. Ruling the `claim_released` edge steps the status back and leaves the assignee where it
+is.
+
+⛔ **A held take is a refusal, and how the item was chosen decides what follows it**, exactly as for
+a ref that is taken: an item the ordering picked is skipped and named, and an item named on the
+invocation is put to the person. Where the person says to take it over, the take is run again with
+their answer — keep the existing assignee beside this one, or replace it. The `assignee:` line says
+which was done. ⛔ Taking an item over is a person's answer and is never the carrier's default.
 
 ### The branch name a claim is taken on
 
