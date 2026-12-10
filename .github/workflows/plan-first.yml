@@ -1,0 +1,43 @@
+name: Plan first
+
+# A start with nothing named reads the person's recorded plan before the ordering, and asks before
+# it claims anything over one. This run holds the carrier that reads it: that an item named is
+# never read against the plan, that no plan recorded goes on the ordering, that an unread plan is
+# never taken for no plan, and that a recorded plan puts one question with the item it names first
+# and an answer that claims nothing -- each case first shown a planted violation.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the carrier reads plans it records in scratch repositories.
+permissions: {}
+
+jobs:
+  plan-first:
+    name: Plan first
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader the plan's store module imports needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command — the string `host.checks` states this run mirrors.
+      - name: Plant each case and assert the reading
+        run: python3 plugins/mjolnir/scripts/plan_first.py --self-test

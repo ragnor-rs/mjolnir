@@ -66,7 +66,23 @@ address carries it in the last path segment. It still goes through step 3 and st
 grouping value named instead of an item is
 [*A grouping named on the invocation*](#a-grouping-named-on-the-invocation-run-as-a-set), below.
 
-**Nothing named** — take the next item the project's ordering makes available.
+**Nothing named** — ⛔ **the person's recorded plan is read before anything else in this step.**
+[`§ 12 → A start with nothing named`](../../config/schema.md#a-start-with-nothing-named-and-the-plan-the-person-stated)
+states the four cases and the question, cited and not restated here. One command answers which case
+this start is in, and reads the ordering itself where a plan is recorded:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_first.py" read --root <skills-root>
+```
+
+| Exit | Row of that table | What this step does |
+|---|---|---|
+| 0 | no plan recorded | the bullets below, with the line it printed in the reply |
+| 3 | a plan recorded | puts the `question` it printed through the harness's question tool; an item the answer names enters step 3 as a named item |
+| 4 | the plan unread | asks for an item by its identifier |
+| any other exit | none: the carrier failed | a stop, reported as it printed it |
+
+Where no plan is recorded, take the next item the project's ordering makes available.
 [`§ 12`](../../config/schema.md#12-ordering) states where that comes from and what its output is:
 a command the project configures, run from the skills root, printing the takeable items most
 takeable first, one identifier per line.
