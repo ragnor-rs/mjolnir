@@ -22,6 +22,8 @@ owns what neither the role nor a later pass should perform twice:
     calls the transcript records rather than from a hope that it can.
   * **The window's own reading**, where the harness hands one to a `SessionStart`
     arm.
+  * **The plan the person stated for this session**, read where the bookkeeping
+    role recorded it and carried in every arm of the default output.
 
 ⛔ **Every subcommand is read-only, and that is asserted rather than asserted
 about.** The suite runs each of them against a tree where a naive implementation
@@ -55,6 +57,7 @@ Usage:
     load.py replay --missing PATH      whether a file that is gone replays, and
                 --transcript PATH      from what
     load.py resume                     the `SessionStart` arm, payload on stdin
+    load.py plan --root DIR            the plan the person stated for this session
 
 ⚠️ **`--base` and `--exclude` are the two flags a role is expected to pass** and
 the reason each exists is a reading that is wrong without it: an underived base
@@ -68,9 +71,11 @@ somebody else's words.
 Exit status, and ⛔ **four values rather than two**: 0 the reading was produced,
 1 nothing is being asked about -- a path that is not a repository, a store that
 is not there, a transcript that is not one -- 2 something that had to be read
-could not be, which is a configuration that does not resolve and a store whose
-location could not be derived at all, and 3 there is nothing to answer about,
-this project mapping no restoring role or stating no configuration. ⚠️ **2 and 1
+could not be, which is a configuration that does not resolve, a store whose
+location could not be derived at all and a plan file that could not be read, and
+3 there is nothing to answer about, this project mapping no restoring role or
+stating no configuration -- and recording no plan, a recorded one being an
+answer that exits 0. ⚠️ **2 and 1
 are apart on purpose**, as they are in the sibling module: a store nothing could
 locate has not answered that there is nothing in it, and a role told the second
 would report a clean resume. ⚠️ **A reading that came back with entries in its
@@ -404,6 +409,68 @@ def readings(configuration: Gets, *, tracker: Tracker | None = None) -> list[Rea
             available = True
         out.append({"reading": name, "reads": READS[name], "available": available})
     return out
+
+
+class StatedPlan(TypedDict):
+    """The plan a person stated for this session, as the reply opens with it (§ 24)."""
+
+    path: Optional[str]
+    plan: Optional["save.Plan"]
+    stated_on: Optional[str]
+    from_checkout: bool
+    unestablished: Optional[str]
+    report: list[str]
+
+
+def plan_reading(root: str | Path) -> StatedPlan:
+    """The person's plan for this session, read where the bookkeeping role recorded it.
+
+    ⛔ Shown as the person's statement and never as an instruction: this role is
+    read-only and enters nothing (§ 24). Which steps the readings show as already
+    done is the role's to mark against what it read, step by step -- this carrier
+    reads no outcome of a step and so marks none.
+    """
+    found = save.read_plan(str(root))
+    plan = found["plan"]
+    if found["unestablished"]:
+        said = [f"No plan could be read: {found['unestablished']}. ⛔ Not *no plan*."]
+    elif plan is None and found["path"] is None:
+        said = [f"No plan: git places no repository at {str(root)!r}, so none can be recorded there."]
+    elif plan is None:
+        said = ["No plan for this session was recorded."]
+    else:
+        earlier = plan["replaced"]
+        replaced = (
+            f"; it replaced a plan stated {earlier['stated']} ({len(earlier['steps'])} "
+            "step(s), under `plan.replaced`)" if earlier else ""
+        )
+        where = (
+            f"in the main checkout, on `{found['stated_on']}`, this branch having none of its own"
+            if found["from_checkout"] else f"on `{found['stated_on']}`"
+        )
+        said = [
+            f"A plan the person stated {plan['stated']} is recorded {where} "
+            f"({len(plan['steps'])} step(s)){replaced}. It is the latest plan stated there: "
+            "a save that states none leaves it, so its date is what says whether it still "
+            "stands. The reply shows it after the position statement, in the person's order "
+            "and words, each step marked read-back done only where a reading shows it done "
+            "-- and never carries it out (§ 24)."
+        ]
+    return {
+        "path": found["path"],
+        "plan": plan,
+        "stated_on": found["stated_on"],
+        "from_checkout": found["from_checkout"],
+        "unestablished": found["unestablished"],
+        "report": said,
+    }
+
+
+def _plan_exit(stated: StatedPlan, otherwise: int) -> int:
+    """The exit an arm that takes no reading gives: a plan is an answer, an unread one is not."""
+    if stated["plan"] is not None:
+        return 0
+    return COULD_NOT_BE_READ if stated["unestablished"] else otherwise
 
 
 def report_for(configuration: Gets, taken: list[Reading]) -> list[str]:
@@ -2769,6 +2836,114 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         )
 
     print()
+    print("the plan a person stated for the next session (§ 24)")
+    import subprocess  # noqa: PLC0415 -- the fixture's own git
+
+    with tempfile.TemporaryDirectory() as planned_dir:
+        _plan_origin, plan_tree = _a_world(Path(planned_dir))
+        plan_none = plan_reading(plan_tree)
+        check("with no plan recorded, the reading says so in one line",
+              plan_none["plan"] is None and plan_none["unestablished"] is None
+              and plan_none["report"] == ["No plan for this session was recorded."],
+              repr(plan_none))
+        check("and `plan` exits one: nothing is asked about",
+              main(["plan", "--root", plan_tree]) == NOTHING_IS_ASKED_ABOUT)
+
+        save.record_plan(plan_tree, ["manual check of staging", "release 5.7.3 to prod"],
+                         "2026-12-09T18:00:00+00:00", "2026-12-09T18:01:00+00:00")
+        save.record_plan(plan_tree, ["release 5.7.3 to prod", "resume 5.8 by rebasing"],
+                         "2026-12-09T19:00:00+00:00", "2026-12-09T19:01:00+00:00")
+        plan_shown = plan_reading(plan_tree)
+        plan_held = plan_shown["plan"]
+        check("⛔ the plan reads back as the person's steps, in their order",
+              plan_held is not None
+              and plan_held["steps"] == ["release 5.7.3 to prod", "resume 5.8 by rebasing"],
+              repr(plan_shown))
+        check("⛔ with when it was stated, the branch it was stated on, and the plan it replaced "
+              "kept with its own steps",
+              plan_held is not None and plan_held["stated"] == "2026-12-09T19:00:00+00:00"
+              and plan_shown["stated_on"] == "feature/31-a-branch"
+              and plan_held["replaced"] is not None
+              and plan_held["replaced"]["stated"] == "2026-12-09T18:00:00+00:00"
+              and plan_held["replaced"]["steps"] == ["manual check of staging",
+                                                     "release 5.7.3 to prod"]
+              and "replaced a plan stated 2026-12-09T18:00:00+00:00" in plan_shown["report"][0],
+              repr(plan_shown))
+        check("⛔ and the report says the plan is shown and never carried out",
+              "never carries it out" in plan_shown["report"][0], repr(plan_shown["report"]))
+
+        # ⛔ One plan per branch: a sibling tree's save does not overwrite this one, and a
+        # tree with none of its own reads the main checkout's, named as that.
+        plan_side = str(Path(planned_dir) / "side")
+        subprocess.run(["git", "-C", plan_tree, "worktree", "add", "--quiet", "-b", "side",
+                        plan_side], capture_output=True, check=False)
+        plan_from_side = plan_reading(plan_side)
+        check("⛔ a tree whose branch has no plan reads the main checkout's, and says so",
+              plan_from_side["plan"] is not None and plan_from_side["from_checkout"]
+              and "in the main checkout" in plan_from_side["report"][0], repr(plan_from_side))
+        save.record_plan(plan_side, ["finish 580"], "2026-12-10T09:00:00+00:00", "now")
+        plan_mine = plan_reading(plan_tree)["plan"]
+        plan_theirs = plan_reading(plan_side)["plan"]
+        check("⛔ a sibling tree's save leaves this branch's plan as it was",
+              plan_mine is not None and plan_mine["steps"][0] == "release 5.7.3 to prod"
+              and plan_theirs is not None and plan_theirs["steps"] == ["finish 580"],
+              repr((plan_mine, plan_theirs)))
+        check("and nothing of it is in any tree's working files",
+              not subprocess.run(["git", "-C", plan_tree, "status", "--porcelain"],
+                                 capture_output=True, text=True, check=False).stdout.strip())
+
+        # ⛔ A project mapping no restoring role still shows a recorded plan, and is never
+        # told there is nothing to restore over one -- nor over one it could not read.
+        plan_unmapped = _a_project_without_the_role(Path(planned_dir) / "unmapped")
+        subprocess.run(["git", "init", "--quiet", str(plan_unmapped)], capture_output=True,
+                       check=False)
+        save.record_plan(str(plan_unmapped), ["finish the review"], "2026-12-10T08:00:00+00:00",
+                         "2026-12-10T08:00:00+00:00")
+
+        def plan_main(*argv: str) -> tuple[int, str]:
+            plan_printed = io.StringIO()
+            plan_stdout = sys.stdout
+            try:
+                sys.stdout = plan_printed
+                plan_code = main(list(argv))
+            finally:
+                sys.stdout = plan_stdout
+            return plan_code, plan_printed.getvalue()
+
+        plan_exit, plan_out = plan_main("--skills-root", str(plan_unmapped))
+        check("⛔ a project mapping no restoring role shows the recorded plan",
+              plan_exit == 0 and "finish the review" in plan_out
+              and "nothing here to restore" not in plan_out, plan_out[-400:])
+        plan_unmapped_file = save.plan_path(str(plan_unmapped))
+        if plan_unmapped_file:
+            Path(plan_unmapped_file).write_text("{", encoding="utf-8")
+        plan_exit, plan_out = plan_main("--skills-root", str(plan_unmapped))
+        check("⛔ and one whose plan cannot be read names it unread and exits two, never "
+              "*nothing to restore*",
+              plan_exit == COULD_NOT_BE_READ and "could not be read" in plan_out
+              and "nothing here to restore" not in plan_out, plan_out[-400:])
+
+        # ⛔ A plan is recorded with no configuration, so it is read with none too.
+        plan_bare = Path(planned_dir) / "bare"
+        subprocess.run(["git", "init", "--quiet", str(plan_bare)], capture_output=True,
+                       check=False)
+        save.record_plan(str(plan_bare), ["finish the review"], "2026-12-10T08:00:00+00:00",
+                         "now")
+        plan_exit, plan_out = plan_main("--skills-root", str(plan_bare))
+        check("⛔ a project stating no configuration still shows a recorded plan",
+              plan_exit == 0 and "finish the review" in plan_out, plan_out[-400:])
+
+        plan_broken = save.plan_path(plan_tree)
+        if plan_broken:
+            Path(plan_broken).write_text("not json", encoding="utf-8")
+        plan_unread = plan_reading(plan_tree)
+        check("⛔ a plan file that cannot be read is unread, never *no plan*",
+              plan_unread["plan"] is None and plan_unread["unestablished"] is not None
+              and "Not *no plan*" in plan_unread["report"][0], repr(plan_unread))
+        check("and `plan` exits two over it",
+              main(["plan", "--root", plan_tree]) == COULD_NOT_BE_READ)
+
+    print()
     check(
         "this run executed assertions rather than reporting a green nothing",
         ran > 1,
@@ -2835,6 +3010,9 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("resume", help="the `SessionStart` arm, payload on stdin")
 
+    planned = sub.add_parser("plan", help="the plan a person stated for the next session")
+    planned.add_argument("--root", required=True)
+
     args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
@@ -2864,6 +3042,13 @@ def main(argv: list[str] | None = None) -> int:
         _print(replayed)
         return NOTHING_IS_ASKED_ABOUT if "unestablished" in replayed else 0
 
+    if args.what == "plan":
+        stated = plan_reading(args.root)
+        _print(stated)
+        if stated["plan"] is not None:
+            return 0
+        return COULD_NOT_BE_READ if stated["unestablished"] else NOTHING_IS_ASKED_ABOUT
+
     if args.what == "resume":
         try:
             stdin: TextIO = sys.stdin
@@ -2881,15 +3066,20 @@ def main(argv: list[str] | None = None) -> int:
     # refused, per § 7: whoever invoked this by name is owed the answer that the
     # project states nothing.
     if not config.configured(args.skills_root):
+        # ⛔ A plan is recorded without any configuration, so it is read without one
+        # too: an unconfigured project is never told nothing is known over a plan.
+        unconfigured_plan = plan_reading(args.skills_root)
         _print({
+            "plan": unconfigured_plan,
             "readings": [],
             "report": [
                 "This project states no configuration, so nothing is known about its "
                 "restoring role. Write `.claude/mjolnir.yaml`; the keys are stated in "
-                "the configuration surface shipped with the toolkit."
+                "the configuration surface shipped with the toolkit.",
+                *unconfigured_plan["report"],
             ],
         })
-        return NOTHING_TO_ANSWER
+        return _plan_exit(unconfigured_plan, NOTHING_TO_ANSWER)
 
     try:
         configuration = config.load(args.skills_root)
@@ -2897,15 +3087,42 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return COULD_NOT_BE_READ
 
+    # ⛔ Read at the code root, which is where the bookkeeping role records it: a
+    # skills root in another repository would read another repository's plan or
+    # none. Where the project carries several roots there is no one answer here,
+    # and the report sends the role to `plan --root` per root.
+    views = configuration.views
+    several = len(views) != 1
+    plan_root = args.skills_root if several else next(iter(views.values())).code_root
+    stated = plan_reading(plan_root)
+    if several:
+        stated["report"].append(
+            f"This project carries {len(views)} code roots, so the plan was read at the "
+            "skills root only: ask `load.py plan --root <code root>` for each root the "
+            "work is in."
+        )
     if ROLE not in as_block(configuration.get("carriers")):
-        _print({
-            "readings": [],
-            "report": [
+        # ⛔ Never *nothing here to restore* over a recorded plan, nor over one that
+        # could not be read: the plan is the person's own statement of what this
+        # session is for, and a project mapping no restoring role still has one
+        # (§ 24).
+        if stated["plan"] is not None:
+            said = (
+                f"This project maps no `{ROLE}` role (§ 7), so no reading is taken -- but a "
+                f"plan for this session is recorded at {stated['path']}, shown under `plan`."
+            )
+        elif stated["unestablished"]:
+            said = (
+                f"This project maps no `{ROLE}` role (§ 7), so no reading is taken -- and a "
+                f"plan for this session could not be read: {stated['unestablished']}."
+            )
+        else:
+            said = (
                 f"This project maps no `{ROLE}` role (§ 7), so there is nothing here to "
                 "restore a session for and no reading to take."
-            ],
-        })
-        return NOTHING_TO_ANSWER
+            )
+        _print({"plan": stated, "readings": [], "report": [said, *stated["report"]]})
+        return _plan_exit(stated, NOTHING_TO_ANSWER)
 
     tracker: Tracker | None = None
     try:
@@ -2916,9 +3133,10 @@ def main(argv: list[str] | None = None) -> int:
         tracker = None
     taken = readings(configuration, tracker=tracker)
     _print({
+        "plan": stated,
         "readings": taken,
         "store": configuration.get("context.artifacts.carrier"),
-        "report": report_for(configuration, taken),
+        "report": [*stated["report"], *report_for(configuration, taken)],
     })
     return 0
 

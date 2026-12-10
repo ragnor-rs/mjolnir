@@ -874,6 +874,189 @@ def standing_in_a_tree(where: str) -> tuple[bool | None, str | None]:
     return os.path.normpath(own) != os.path.normpath(shared), checkout
 
 
+# --- the plan a person stated for the next session -----------------------------
+#
+# ⛔ Kept in the repository's own git directory, the one every tree of it shares
+# (`--git-common-dir`), and nowhere a project has to configure: a plan has to be
+# readable by the next session whether or not an artifact store is carried, and
+# it is neither a memory entry (a fact checked against the tree) nor a record a
+# gate reads. Untracked by construction, so no commit carries it and no tree
+# removal takes it (§ 24).
+#
+# ⛔ **One plan per branch**, never one per repository: sibling trees are the
+# ordinary way parallel sessions work here, and a single file let one session's
+# save overwrite the plan another stated -- which the other's load then opened
+# with as its own. Found by review on this change, reproduced. A tree with no
+# plan of its own reads the plan stated in the main checkout, named as that.
+
+PLAN_DIR = "mjolnir"
+PLAN_SUBDIR = "plans"
+
+
+class ReplacedPlan(TypedDict):
+    """The plan a later one replaced: its steps and when it was stated."""
+
+    steps: list[str]
+    stated: str
+
+
+class Plan(TypedDict):
+    """The plan as the person stated it: their steps in their order, and when."""
+
+    steps: list[str]
+    stated: str
+    recorded: str
+    branch: str
+    replaced: Optional[ReplacedPlan]
+
+
+class PlanReading(TypedDict):
+    """Where the plan lives, the plan or `None`, whose it is, and what was not established."""
+
+    path: Optional[str]
+    plan: Optional[Plan]
+    stated_on: Optional[str]
+    from_checkout: bool
+    unestablished: Optional[str]
+
+
+def _branch_of(where: str) -> str | None:
+    """The branch `where` has checked out, `HEAD` where it is detached, None where git cannot say."""
+    # ⚠️ The symbolic name first: a repository with no commit yet has a branch and
+    # no `HEAD` commit, and `rev-parse --abbrev-ref` answers nothing for it.
+    named = _git(where, "symbolic-ref", "--short", "-q", "HEAD")
+    if named:
+        return named
+    return "HEAD" if _git(where, "rev-parse", "--verify", "-q", "HEAD") else None
+
+
+def _plan_file(shared: str, branch: str) -> str:
+    slug = "".join(one if one.isalnum() or one in "._-" else "_" for one in branch) or "_"
+    return os.path.join(shared, PLAN_DIR, PLAN_SUBDIR, slug + ".json")
+
+
+def plan_path(where: str) -> str | None:
+    """The plan's file for the branch `where` has checked out, or None where git cannot say."""
+    shared = _git(where, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    branch = _branch_of(where)
+    return _plan_file(shared, branch) if shared and branch else None
+
+
+def _read_plan_file(path: str) -> tuple[Optional[Plan], Optional[str]]:
+    """(the plan the file holds or None where there is none, what could not be read)."""
+    if not os.path.exists(path):
+        return None, None
+    try:
+        with open(path, encoding="utf-8") as handle:
+            raw: object = json.load(handle)
+    except (OSError, ValueError) as exc:
+        return None, f"the plan at {path} could not be read: {exc}"
+    held = config.as_block(config.as_value(raw))
+    steps = held.get("steps")
+    stated = held.get("stated")
+    if not isinstance(steps, list) or not all(isinstance(one, str) for one in steps) \
+            or not isinstance(stated, str):
+        return None, f"the plan at {path} does not carry `steps` as a list of text and `stated` as text"
+    recorded = held.get("recorded")
+    branch = held.get("branch")
+    earlier = config.as_block(held.get("replaced"))
+    earlier_steps = earlier.get("steps")
+    earlier_stated = earlier.get("stated")
+    replaced: Optional[ReplacedPlan] = None
+    if isinstance(earlier_steps, list) and isinstance(earlier_stated, str):
+        replaced = {"steps": [str(one) for one in earlier_steps], "stated": earlier_stated}
+    return {
+        "steps": [str(one) for one in steps],
+        "stated": stated,
+        "recorded": recorded if isinstance(recorded, str) else "",
+        "branch": branch if isinstance(branch, str) else "",
+        "replaced": replaced,
+    }, None
+
+
+def read_plan(where: str) -> PlanReading:
+    """The plan recorded for the branch `where` stands on, else the main checkout's.
+
+    ⛔ Three answers and never two: a plan, no plan recorded, and a store nothing
+    could place or read -- the last named, so a load never says *no plan* over a
+    file it could not open.
+    """
+    shared = _git(where, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    branch = _branch_of(where)
+    if not shared:
+        # No repository: nowhere a plan could have been recorded, which is not a
+        # plan that could not be read.
+        return {"path": None, "plan": None, "stated_on": None, "from_checkout": False,
+                "unestablished": None}
+    if not branch:
+        return {"path": None, "plan": None, "stated_on": None, "from_checkout": False,
+                "unestablished": (
+                    f"git placed a repository at {where!r} and no branch in it, so which "
+                    "plan is this session's is unknown"
+                )}
+    path = _plan_file(shared, branch)
+    plan, unread = _read_plan_file(path)
+    if plan is not None or unread is not None:
+        return {"path": path, "plan": plan, "stated_on": branch if plan else None,
+                "from_checkout": False, "unestablished": unread}
+    # Nothing on this branch: the plan the main checkout's branch carries, which is
+    # where a person who states a plan for the project rather than an item stands.
+    checkout_branch = _branch_of(os.path.dirname(os.path.normpath(shared)))
+    if checkout_branch and checkout_branch != branch:
+        checkout_path = _plan_file(shared, checkout_branch)
+        plan, unread = _read_plan_file(checkout_path)
+        if plan is not None or unread is not None:
+            return {"path": checkout_path, "plan": plan,
+                    "stated_on": checkout_branch if plan else None,
+                    "from_checkout": True, "unestablished": unread}
+    return {"path": path, "plan": None, "stated_on": None, "from_checkout": False,
+            "unestablished": None}
+
+
+def record_plan(where: str, steps: list[str], stated: str, now: str) -> PlanReading:
+    """Record the person's plan for the branch `where` stands on, replacing any earlier one.
+
+    The plan it replaced is kept beside it, steps and all, so a load can say what
+    the person stated before and when. ⛔ An empty plan is refused rather than
+    recorded: a plan with no steps reads as *no plan* to every reader, and clearing
+    one is not what a person stating a plan asked for. ⛔ So is a plan with no
+    statement of when the person stated it: the save's own time is not that.
+    """
+    import tempfile  # noqa: PLC0415 -- only the plan's write needs a scratch file
+
+    words = [one.strip() for one in steps if one.strip()]
+    if not words:
+        raise ValueError("a plan carries at least one step, in the person's own words")
+    if not stated.strip():
+        raise ValueError("a plan carries when the person stated it; the save's own time is not that")
+    shared = _git(where, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    branch = _branch_of(where)
+    if not shared or not branch:
+        raise ValueError(
+            f"git could not place a repository and a branch at {where!r}, so the plan has "
+            "nowhere to go"
+        )
+    path = _plan_file(shared, branch)
+    earlier, _unread = _read_plan_file(path)
+    plan: Plan = {
+        "steps": words,
+        "stated": stated.strip(),
+        "recorded": now,
+        "branch": branch,
+        "replaced": {"steps": earlier["steps"], "stated": earlier["stated"]} if earlier else None,
+    }
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    # ⚠️ A scratch name of its own per write, so two saves racing on one branch each
+    # replace the file whole rather than writing into one shared partial file.
+    handle_no, partial = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".partial")
+    with os.fdopen(handle_no, "w", encoding="utf-8") as handle:
+        json.dump(plan, handle, indent=2, ensure_ascii=False)
+        handle.write("\n")
+    os.replace(partial, path)
+    return {"path": path, "plan": plan, "stated_on": branch, "from_checkout": False,
+            "unestablished": None}
+
+
 def memory(configuration: _Reads, standing_in: str) -> Memory:
     """§ 25's store, the write decision for one working directory, and what is open.
 
@@ -2482,6 +2665,50 @@ def self_test() -> int:
             )
 
     print()
+    print("the plan a person states for the next session (§ 24)")
+    import subprocess  # noqa: PLC0415 -- the fixture's own git
+    import tempfile  # noqa: PLC0415 -- the arm that needs a repository
+
+    with tempfile.TemporaryDirectory() as plan_dir:
+        subprocess.run(["git", "init", "--quiet", plan_dir], capture_output=True, check=False)
+        try:
+            record_plan(plan_dir, ["  ", ""], "2026-12-10T08:00:00+00:00", "now")
+            empty_refused = False
+        except ValueError:
+            empty_refused = True
+        check("⛔ a plan with no step is refused, never recorded as *no plan*", empty_refused)
+        check("and nothing was written for it", read_plan(plan_dir)["plan"] is None)
+        kept = record_plan(plan_dir, [" step one ", "step two"], "2026-12-10T08:00:00+00:00",
+                           "2026-12-10T08:01:00+00:00")
+        kept_plan = kept["plan"]
+        check("⛔ the steps are kept in the person's order and words, trimmed only",
+              kept_plan is not None and kept_plan["steps"] == ["step one", "step two"]
+              and kept_plan["replaced"] is None, repr(kept))
+        try:
+            record_plan(plan_dir, ["a step"], "  ", "now")
+            plan_undated = True
+        except ValueError:
+            plan_undated = False
+        check("⛔ a plan with no statement of when the person stated it is refused",
+              not plan_undated)
+        check("⛔ a repository with no commit yet still has a branch the plan is kept on",
+              kept["stated_on"] == _branch_of(plan_dir) and bool(kept["stated_on"]), repr(kept))
+        check("and the store is the repository's own git directory, outside every tree",
+              bool(kept["path"]) and f"{os.sep}.git{os.sep}" in str(kept["path"]), repr(kept))
+    with tempfile.TemporaryDirectory() as no_repo:
+        try:
+            record_plan(no_repo, ["a step"], "2026-12-10T08:00:00+00:00", "now")
+            plan_placed = True
+        except ValueError:
+            plan_placed = False
+        check("⛔ where git places no repository, the plan is refused rather than put anywhere",
+              not plan_placed)
+        plan_nowhere = read_plan(no_repo)
+        check("and the reading places no store there, rather than reading a plan as unread",
+              plan_nowhere["path"] is None and plan_nowhere["plan"] is None
+              and plan_nowhere["unestablished"] is None, repr(plan_nowhere))
+
+    print()
     check(
         "this run executed assertions rather than reporting a green nothing",
         ran > 1,
@@ -2515,6 +2742,8 @@ class _Arguments:
     entry: str
     name: str
     line: str
+    steps: list[str] | None
+    stated: str | None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2559,6 +2788,22 @@ def main(argv: list[str] | None = None) -> int:
     located.add_argument("--skills-root", default=".")
     located.add_argument("--standing-in", default=".")
 
+    # ⛔ The person's plan for the next session, recorded as their words in their
+    # order. Procedure, with no key: it reads no configuration, so a project that
+    # carries no artifact store still has somewhere the plan goes (§ 24).
+    planning = sub.add_parser(
+        "plan", help="record the plan the person stated for the next session"
+    )
+    planning.add_argument("--standing-in", default=".")
+    planning.add_argument(
+        "--step", action="append", default=None, dest="steps",
+        help="one step, in the person's own words; repeated, in their order",
+    )
+    planning.add_argument(
+        "--stated", required=True,
+        help="when the person stated it, ISO 8601 -- never the save time unless they stated it then",
+    )
+
     writing = sub.add_parser(
         "remember", help="admit one entry and append its index line under a lock"
     )
@@ -2580,6 +2825,17 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.what == "entry":
         print(json.dumps(entry_form(), indent=2, ensure_ascii=False))
+        return 0
+    if args.what == "plan":
+        import datetime  # noqa: PLC0415 -- only the plan's stamp needs a clock
+
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        try:
+            recorded = record_plan(args.standing_in, args.steps or [], args.stated or "", now)
+        except (ValueError, OSError) as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        print(json.dumps(recorded, indent=2, ensure_ascii=False))
         return 0
 
     if args.what in ("check", "recall"):
