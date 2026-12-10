@@ -1918,7 +1918,7 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "fit_check.sources": ask(
         "Which documents hold the project's design — rulings, a decision log, the "
-        "specification it is built to — written as globs from the repository root? "
+        "specification it is built to — written as globs from the code root? "
         "Unstated, the step reads no document (§ 52).",
     ),
     "fit_check.corpus": ask(

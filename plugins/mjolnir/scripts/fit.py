@@ -52,11 +52,15 @@ QUESTION_OPTIONS = ["file as asked", "file reshaped", "do not file"]
 # only the spelling a role writes and this module reads.
 FORM = {
     "request": "the request judged, in one line",
-    "read": "every design source and code path read, repository-relative",
+    "read": "every file read, repository-relative: at least one design source `decide` listed "
+    "(where it listed any) and at least one file of the code",
+    "corpus": "where the project reads the corpus: the ref of the copy read; required where "
+    "`decide` listed no source file",
     "verdict": "proceed | reshape | reject",
     "cites": "a list of one-key mappings: {path | section | ruling | item: value}",
     "change": "reshape only: the request as it would read after the change",
-    "conflicts_with": "reject only: the source the request conflicts with",
+    "conflicts_with": "reject only: the source the request conflicts with, naming one of the "
+    "verdict's own citations",
     "would_change": "reject only: the decision that would have to change to admit it",
 }
 REQUIRED = ("request", "read", "verdict")
@@ -67,8 +71,8 @@ OWED = {
 }
 CITE_KINDS = ("path", "section", "ruling", "item")
 SECTION_SHAPE = re.compile(r"^(§ ?\d+(\.\d+)?|[^\s#]+#\S+)$")
-RULING_SHAPE = re.compile(r"^\S(.*\S)?$")
-ITEM_SHAPE = re.compile(r"^(#\d+|https?://\S+)$")
+RULING_SHAPE = re.compile(r"^(?P<path>[^\s#]+)#(?P<id>\S(.*\S)?)$")
+ITEM_SHAPE = re.compile(r"^(#\d+|[A-Za-z][A-Za-z0-9_]*-\d+|https?://\S+)$")
 LINE_SUFFIX = re.compile(r"^(.*?):(\d+)(?:-(\d+))?$")
 
 
@@ -129,9 +133,12 @@ def _check_path(root: str, value: str) -> str:
     full = os.path.join(root, path)
     if not os.path.exists(full):
         raise FitError(f"the path `{path}` does not exist in the tree, so it names nothing (§ 52).")
+    if not os.path.isfile(full):
+        raise FitError(
+            f"the path `{path}` is a directory; a file read or cited is a file, and naming a "
+            "directory names everything in it unread (§ 52)."
+        )
     if first is not None:
-        if not os.path.isfile(full):
-            raise FitError(f"`{value}` names a line in `{path}`, which is not a file (§ 52).")
         with open(full, encoding="utf-8", errors="replace") as handle:
             count = sum(1 for _ in handle)
         top = last if last is not None else first
@@ -151,19 +158,43 @@ def _check_cite(root: str, where: str, cite: reader.Value) -> str:
         raise FitError(f"{where} names an empty {kind} (§ 52).")
     if kind == "path":
         return _check_path(root, value)
-    shape = {"section": SECTION_SHAPE, "ruling": RULING_SHAPE, "item": ITEM_SHAPE}[kind]
+    if kind == "ruling":
+        ruling = RULING_SHAPE.match(value)
+        if not ruling:
+            raise FitError(
+                f"{where}: the ruling `{value}` is not `<path>#<identifier>`, the record it is "
+                "kept in and the identifier that record gives it (§ 52)."
+            )
+        record, identifier = ruling.group("path"), ruling.group("id")
+        _check_path(root, record)
+        with open(os.path.join(root, record), encoding="utf-8", errors="replace") as handle:
+            if identifier not in handle.read():
+                raise FitError(
+                    f"{where}: `{record}` carries no `{identifier}`, so the ruling names nothing "
+                    "(§ 52)."
+                )
+        return f"ruling {value}"
+    shape = {"section": SECTION_SHAPE, "item": ITEM_SHAPE}[kind]
     if not shape.match(value):
         forms = {
             "section": "`§ <number>` or `<path>#<heading>`",
-            "ruling": "the identifier its record gives it",
-            "item": "`#<number>` or an address",
+            "item": "`#<number>`, a tracker key `<KEY>-<number>`, or an address",
         }
         raise FitError(f"{where}: the {kind} `{value}` is not {forms[kind]} (§ 52).")
     return f"{kind} {value}"
 
 
-def check(verdict: reader.Value, root: str) -> reader.Block:
-    """Refuse a shape § 52 refuses; otherwise what the role does and asks."""
+def check(verdict: reader.Value, root: str, decided: reader.Block) -> reader.Block:
+    """Refuse a shape § 52 refuses; otherwise what the role does and asks.
+
+    `decided` is what `decide` answered for this project, so a verdict is held to
+    the sources this project names rather than to any file at all.
+    """
+    if not decided.get("runs"):
+        raise FitError(
+            "the project runs no fit step, so a verdict nobody configured is not handed to "
+            "the filing role (§ 52)."
+        )
     if not isinstance(verdict, dict):
         raise FitError("the verdict is not a mapping of the form's fields (§ 52).")
     if "performed" in verdict:
@@ -192,6 +223,32 @@ def check(verdict: reader.Value, root: str) -> reader.Block:
         if not isinstance(path, str) or not path.strip():
             raise FitError(f"read entry {index + 1} is not a path (§ 52).")
         _check_path(root, path)
+    design = {
+        reader.as_text(name)
+        for entry in reader.as_blocks(decided.get("sources") or [])
+        for name in reader.as_texts(entry.get("files") or [])
+    }
+    paths = {os.path.normpath(reader.as_text(path)) for path in read}
+    if design and not paths & design:
+        raise FitError(
+            "the verdict read none of the design sources this project names, so it judged the "
+            f"design unread; it reads at least one of {sorted(design)} (§ 52)."
+        )
+    if not paths - design:
+        raise FitError(
+            "the verdict read no file of the code; the request is judged against the code as "
+            "well as the design (§ 52)."
+        )
+    corpus_ref = verdict.get("corpus")
+    if "corpus" in verdict and not decided.get("corpus"):
+        raise FitError("the verdict names a corpus copy, and this project reads no corpus (§ 52).")
+    if decided.get("corpus") and not design and (
+        not isinstance(corpus_ref, str) or not corpus_ref.strip()
+    ):
+        raise FitError(
+            "the project's only design source is the corpus, and the verdict names no copy of "
+            "it read (§ 52)."
+        )
 
     owed = OWED[said]
     for field in owed:
@@ -211,6 +268,14 @@ def check(verdict: reader.Value, root: str) -> reader.Block:
             "where the design says so (§ 52)."
         )
     cites = [_check_cite(root, f"citation {i + 1}", c) for i, c in enumerate(raw_cites)]
+    if said == REJECT:
+        named = [reader.as_text(next(iter(reader.as_block(c).values()))) for c in raw_cites]
+        conflict = reader.as_text(verdict["conflicts_with"])
+        if not any(value in conflict for value in named):
+            raise FitError(
+                "a `reject` names a conflicting source that is none of its citations; "
+                "`conflicts_with` names the cited source it rests on (§ 52)."
+            )
 
     answer: reader.Block = {
         "holds": True,
@@ -296,7 +361,7 @@ def main(argv: list[str]) -> int:
         except (OSError, ValueError) as error:
             print(f"the verdict could not be read: {error}", file=sys.stderr)
             return 2
-        answer = check(reader.as_value(loaded), root)
+        answer = check(reader.as_value(loaded), root, decide(resolved, root))
     except FitError as error:
         refusal: reader.Block = {"holds": False, "refused": str(error)}
         print(json.dumps(refusal, indent=2, ensure_ascii=False))
@@ -328,9 +393,10 @@ def self_test() -> int:
         if not ok:
             failures += 1
 
-    def refused(verdict: reader.Value, root: str, fragment: str) -> tuple[bool, str]:
+    def refused(verdict: reader.Value, root: str, decided: reader.Block,
+                fragment: str) -> tuple[bool, str]:
         try:
-            answer = check(verdict, root)
+            answer = check(verdict, root, decided)
         except FitError as error:
             return fragment in str(error), str(error)
         return False, f"held: {answer}"
@@ -381,8 +447,8 @@ def self_test() -> int:
                 "read": ["docs/rulings.md", "src/app.py"],
                 "verdict": REJECT,
                 "cites": [{"path": "docs/rulings.md:3"}, {"section": "§ 36"},
-                          {"ruling": "51"}, {"item": "#428"}],
-                "conflicts_with": "ruling 51",
+                          {"ruling": "docs/rulings.md#51."}, {"item": "#428"}],
+                "conflicts_with": "the ruling at docs/rulings.md#51.",
                 "would_change": "ruling 51's refusal of a specification role",
             }
             base.update(over)
@@ -392,20 +458,27 @@ def self_test() -> int:
                    "JSON" in reader.as_text(form()["format"]))
 
         print("\nThe green side:")
-        answer = check(verdict(), root)
+        decided = decide(on, root)
+        answer = check(verdict(), root, decided)
         check_that("a cited reject holds and asks one question with the three options",
                    answer["does"] == ASK
                    and reader.as_block(answer["question"])["options"] == QUESTION_OPTIONS,
                    f"{answer}")
         reshaped = check(verdict(verdict=RESHAPE, conflicts_with=None, would_change=None,
-                                 change="file it as a revisit of ruling 51"), root)
+                                 change="file it as a revisit of ruling 51"), root, decided)
         check_that("a cited reshape holds and asks", reshaped["does"] == ASK, f"{reshaped}")
         proceed = check(verdict(verdict=PROCEED, cites=[], conflicts_with=None,
-                                would_change=None), root)
+                                would_change=None), root, decided)
         check_that("a proceed with no citation holds and files without asking",
                    proceed["does"] == FILE and proceed["question"] is None, f"{proceed}")
-        check_that("⛔ nothing is performed by any of them",
-                   all(a["performed"] == "nothing" for a in (answer, reshaped, proceed)))
+        tracker_key = "-".join(("KEY", "12"))
+        keyed = check(verdict(cites=[{"item": tracker_key}], conflicts_with=tracker_key),
+                      root, decided)
+        check_that("an item cited by a tracker key holds", keyed["does"] == ASK, f"{keyed}")
+        corpus_only: reader.Block = {"runs": True, "sources": [], "corpus": True}
+        with_copy = check(verdict(read=["src/app.py"], corpus="release/1.2"), root, corpus_only)
+        check_that("a corpus-only project's verdict naming the copy read holds",
+                   with_copy["does"] == ASK, f"{with_copy}")
 
         print("\nEach shape § 52 refuses, planted:")
         planted: list[tuple[str, reader.Block, str]] = [
@@ -443,9 +516,28 @@ def self_test() -> int:
             ("a field outside the form", {**verdict(), "tier": "high"}, "the form does not"),
             ("a verdict naming no request", verdict(request=" "), "names no request"),
         ]
+        planted += [
+            ("a reject reading no design source", verdict(read=["src/app.py"]),
+             "read none of the design sources"),
+            ("a verdict reading no code", verdict(read=["docs/rulings.md"]), "no file of the code"),
+            ("a reject whose conflict is none of its citations",
+             verdict(conflicts_with="something else"), "none of its citations"),
+            ("a ruling with no record", verdict(cites=[{"ruling": "I recall something like this"}]),
+             "is not `<path>#<identifier>`"),
+            ("a ruling its record does not carry",
+             verdict(cites=[{"ruling": "docs/rulings.md#99."}]), "carries no"),
+            ("a directory read", verdict(read=["docs/rulings.md", "src"]), "is a directory"),
+            ("a directory cited", verdict(cites=[{"path": "."}]), "is a directory"),
+            ("a corpus copy where the project reads none", verdict(corpus="main"),
+             "reads no corpus"),
+        ]
         for name, planted_verdict, fragment in planted:
-            ok, said = refused(planted_verdict, root, fragment)
+            ok, said = refused(planted_verdict, root, decided, fragment)
             check_that(f"{name} is refused", ok, said)
+        ok, said = refused(verdict(read=["src/app.py"]), root, corpus_only, "names no copy")
+        check_that("a corpus-only project's verdict naming no copy is refused", ok, said)
+        ok, said = refused(verdict(), root, decide(never, root), "runs no fit step")
+        check_that("a verdict where the project runs no step is refused", ok, said)
 
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")

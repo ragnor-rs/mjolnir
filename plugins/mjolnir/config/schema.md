@@ -12984,19 +12984,10 @@ fit_check:
 ```
 
 The filing role can stop a request on three grounds, and none of them reads the project's design
-or code to decide whether the request fits. Each one stops short of that question:
-
-- [§ 3](#3-tracker-port)'s contradiction outcome compares the request with what an **open item**
-  states. A closed ruling, or the project's own design document, is read only where the duplicate
-  search happens to return an item that leads to it.
-- [§ 39](#39-the-specification-corpus-and-which-copy-of-it-governs)'s corpus is read only where a
-  project keeps one. A project whose design lives in documents it holds another way has nothing
-  read at filing.
-- [§ 42](#42-whether-the-work-is-already-built-and-where-a-role-asks)'s step asks whether the
-  code already does what the request asks. It says nothing about whether the code's shape admits
-  the change, what the change would break, or whether something else already does the same job by
-  another route.
-
+or code to decide whether the request fits: [§ 3](#3-tracker-port)'s contradiction outcome,
+[§ 39](#39-the-specification-corpus-and-which-copy-of-it-governs)'s corpus read and
+[§ 42](#42-whether-the-work-is-already-built-and-where-a-role-asks)'s step, each with the subject
+[the table below](#how-it-sits-beside-the-three-steps-it-extends) gives it.
 So a request that a ruling forbids is filed as build work wherever its wording shares nothing with
 the item that would have led to the ruling. This was found on 2026-12-10 (#581), while filing a
 request that contradicted a standing refusal: the conflict surfaced only because a keyword search
@@ -13024,8 +13015,9 @@ that weighed the design. ⛔ **`corpus: read` beside a corpus the project does n
 since it is a source somebody configured that nothing opens. A glob that matches no file is
 refused when the step runs, by name, never skipped.
 
-`sources` and `corpus` are left unchecked under `never`, so a project can state them before it turns
-the step on.
+Under `never` nothing has to be listed, so a project can state the sources before it turns the step
+on. What it does state is still held to its shape, and `corpus: read` beside no corpus is refused
+under either value.
 
 ### The verdict, and what each one has to carry
 
@@ -13043,16 +13035,21 @@ citation is one of these:
 
 | citation | what it names, and what holds it |
 |---|---|
-| `path` | a file in the tree, with any line it names, held to exist there |
+| `path` | a file in the tree, with any line it names, held to be a file there |
+| `ruling` | a ruling, as `<path>#<identifier>`: the file its record is kept in, held to be a file, and the identifier that record gives it, held to appear in that file |
 | `section` | a section of a document, as `<path>#<heading>` or `§ <number>`, held to its form |
-| `ruling` | a ruling, by the identifier its own record gives it, held to its form |
-| `item` | an item, as `#<number>` or an address, held to its form |
+| `item` | an item, as `#<number>`, a tracker key `<KEY>-<number>`, or an address, held to its form |
 
-What a citation cannot establish is that the cited text actually forbids the request: that is the
-role's reading. What the carrier holds is that the reading points at something real or well formed.
+A `reject` names the source it conflicts with by one of its own citations, so the conflict it
+reports is one it pointed at. What a citation cannot establish is that the cited text actually
+forbids the request: that is the role's reading. What the carrier holds is that the reading points
+at something real or well formed.
 
-Every verdict names what was read, the design sources and the code alike. A verdict that read
-nothing is a guess, and it is refused whatever it says.
+Every verdict names the files it read, and they are files, never a directory standing for
+everything in it. They include at least one of the design sources the project lists, where it
+lists any, and at least one file of the code. Where the corpus is the project's only design
+source, the verdict names the copy it read. A verdict that read nothing, or read the code and none
+of the design, is a guess, and it is refused whatever it says.
 
 ### What a verdict does, and what it never does
 
@@ -13091,7 +13088,8 @@ format. `check --file` reads a verdict, refuses the shapes above, and prints wha
 and the question it puts. The carrier never reads the design or the code: whether a request fits is
 a reading only the role can take, and the carrier holds that reading to its shape.
 
-What was measured: the carrier's own suite only. No project runs the step, this one included.
+What was measured: the carrier's own suite only. This repository states `at_filing`, and no filing
+has yet run under it.
 
 ## What the toolkit installs into a project, and what takes it out
 
