@@ -5005,8 +5005,16 @@ The reading is taken once no ref claims the item, and it holds the take in four 
 |---|---|
 | a status mapped to `in_flight`, or to any role after it in § 4.2's order where no change under the item has landed | held: the item reads as under way, or as further on, with no ref claiming it. An item past `in_flight` with a landed change under it is the second change the advance above already provides for, and is not held |
 | an assignee other than the identity the claim would write | held: the item is somebody else's, named |
-| an assignee equal to that identity, with no ref claiming it | held: a possible orphan or an item started by hand — every session may authenticate as one account, so this is never read as free |
+| an assignee equal to that identity, with no ref claiming it, and a status past `initial` or one not read | held: a possible orphan or an item started by hand — every session may authenticate as one account, so this is never read as free |
 | a status or an assignee that could not be read | held: the reading is named **unread**, never as free |
+
+⛔ **An item read in a status mapped to `initial`, assigned to the identity the claim would write
+and to nobody else, is not held.** A tracker that assigns a new item to whoever filed it, or a
+filing role that does, makes every item the person running the loop filed read this way, so the
+assignee is no evidence of work under way: the status says nobody has started it. The take
+proceeds with no take-over, nothing is written as the assignee, and the `assignee:` line says the
+item already read as this claim's own. A co-assignee besides that identity is the second row, and a
+project that maps no status to a role has no `initial` to read, so the third row holds there.
 
 The identity the claim would write is § 27's answer where it gives a handle, and otherwise
 `read_identity`'s answer for the authenticated identity. Where neither can be read, an assignee is
@@ -5016,10 +5024,12 @@ derives is already live, the reading is not taken: the push refuses on that ref,
 answer.
 
 ⚠️ **A release does not clear the assignee the claim wrote.** An item given back unlanded therefore
-still names this identity with no ref claiming it, and a later take reads it as a possible orphan:
-skipped when the ordering picked it, and put to the person when it was named, whose take-over
-answers it. Ruling the `claim_released` edge steps the status back and leaves the assignee where it
-is.
+still names this identity with no ref claiming it. Where the item stands in `initial` again — the
+take advanced nothing because no status maps `in_flight`, or the project rules the
+`claim_released` edge and the release stepped it back — a later take reads it as unstarted and
+already this claim's own, and takes it. Where the status stays where the take advanced it, a later
+take reads a possible orphan: skipped when the ordering picked it, and put to the person when it was
+named, whose take-over answers it.
 
 ⛔ **A held take is a refusal, and how the item was chosen decides what follows it**, exactly as for
 a ref that is taken: an item the ordering picked is skipped and named, and an item named on the

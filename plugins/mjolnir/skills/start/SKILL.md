@@ -262,7 +262,8 @@ carries it.
   names whichever half it could not establish. Auto-picked: go back to step 2 and take the next
   candidate. Named: stop and report the refusal as it came back.
 - **Refused as held on the tracker** ⇒ no ref claims the item, but the tracker reads it as somebody
-  else's, as under way, or could not be read, and the refusal names which —
+  else's, as under way, as this claim's own past its first status, or could not be read, and the
+  refusal names which —
   [`§ 10 → What the tracker says before a claim is taken`](../../config/schema.md#what-the-tracker-says-before-a-claim-is-taken)
   states the reading, which runs whatever `readiness` lists. Auto-picked: skip it, name it with
   what the tracker said, and take the next candidate. Named: stop and put it to the person, through
@@ -317,8 +318,11 @@ not resolve, a map naming no such role — the write falls back to the identity 
 authenticates as.
 
 The command's `assignee:` line says which of the two it wrote and where the identity came from,
-or that nothing was written and why: `assign` unavailable, or the write failed. Either way the
-claim stands, the exit is the claim's, and the reply carries the line as it came back.
+or that nothing was written and why: `assign` unavailable, the write failed, or the item already
+read as this claim's own, unstarted, which
+[`§ 10`](../../config/schema.md#what-the-tracker-says-before-a-claim-is-taken) takes without a
+question. Either way the claim stands, the exit is the claim's, and the reply carries the line as
+it came back.
 
 **The item's status is advanced beside the claim, by the same command, and is not part of it
 either.** ⛔ This role asks for no move of its own: the command advances the item to the role an
