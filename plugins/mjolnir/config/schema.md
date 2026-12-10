@@ -5785,6 +5785,38 @@ read this facet: `carrier: none` here is an *answer*, so a check reading it woul
 anything on a project that keeps no ordering, where § 5 refuses the same gap in [`§
 4.6`](#46-priority) outright. That check compares the priority § 4.6 carries.
 
+### A start with nothing named, and the plan the person stated
+
+The ordering answers which item is most takeable. It cannot answer what the person said the session
+is for. [§ 24](#the-plan-a-person-stated-for-the-next-session) records that plan as free text in the
+person's words, and a plan may name an item, a set of items, or work that is no item at all, such as
+a release. Before this subsection only the restoring role read the plan. A start with nothing named
+read the ordering alone and claimed its first free candidate, even where the recorded plan named
+other work. That was measured on 2026-12-11 (#595): the plan named a set of items and then a
+release, and the start claimed an item outside the set, cut its tree, and had to give the claim
+back.
+
+⛔ **A start with nothing named reads the recorded plan before it reads the ordering**, through the
+same reading the restoring role uses. A tree whose branch has no plan reads the main checkout's, as
+§ 24 states. It is procedure with no key. Four cases follow, and every one is settled before the
+readiness gate, so a start that stops at any of them leaves no ref, no assignee and no tree:
+
+| Case | What the start does |
+|---|---|
+| An item is named on the invocation | Takes that item. Naming it already chose it, so the plan is not read against it |
+| No plan is recorded | Proceeds on the ordering exactly as above, and its reply says in one line that no plan is recorded |
+| The plan could not be read | Reports it unread and asks for an item by its identifier. ⛔ It is never read as *no plan*: the start cannot tell whether the ordering's choice agrees with a plan it could not read |
+| A plan is recorded | Shows the plan, when the person stated it, and the ordering's candidates, then puts one question before any claim |
+
+⛔ **Whether the ordering's first candidate serves the plan is the person's call, and the start
+does not make it.** The plan is the person's words, and deciding that a step such as *finish the
+upkeep* is or is not served by a given item is a judgement about those words. So the question has
+three answers: take the ordering's candidate, take an item the person names, or do other work the
+plan names, in which case nothing is claimed. Where a step of the plan names an item by its
+identifier, the first such item is offered as the recommended answer. The carrier finds the
+identifier in the text. Whether that step is already done is not something it reads, so the start
+says so where a reading shows it, as the restoring role marks a step.
+
 ## 13. What counts as done — an ordered check list, and who answers each check
 
 ```yaml
@@ -7376,6 +7408,11 @@ in one line.
 ⛔ **The plan is the person's statement, not an instruction this role carries out.** A load stays
 read-only and enters nothing, by this section's opening rule. A project mapping no restoring role
 still has its recorded plan shown, and is never told there is nothing to restore over one.
+
+⛔ **A start with nothing named reads the same plan before it reads the ordering**, and asks the
+person before it claims anything over a recorded one.
+[§ 12 → A start with nothing named](#a-start-with-nothing-named-and-the-plan-the-person-stated)
+states the four cases and the question.
 
 ### The window's own reading
 

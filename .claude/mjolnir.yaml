@@ -331,6 +331,9 @@ host:
     - workflow: "Tree entry"
       mirrors: "python3 plugins/mjolnir/scripts/entering.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    - workflow: "Plan first"
+      mirrors: "python3 plugins/mjolnir/scripts/plan_first.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     - workflow: "Save artifact"
       mirrors: "python3 plugins/mjolnir/scripts/save.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
