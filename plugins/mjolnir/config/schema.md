@@ -4809,7 +4809,8 @@ a claim that is taken. **A claim released with its work unlanded asks for a step
 ruling performs one: where the project rules no edge for it the ask is refused, the item stays in
 the status the claim advanced it to, and the release says so. ⚠️ An item left there fails a gate
 that requires the starting status, so a project that maps `in_flight` and wants a released item
-takeable again rules the edge. The ask is made only over an item read in `in_flight` at the
+takeable again rules the edge — and its assignee still holds a later take until a person answers
+it ([below](#what-the-tracker-says-before-a-claim-is-taken)). The ask is made only over an item read in `in_flight` at the
 release: one a person closed, dropped or moved on while it was claimed is not where the claim put
 it, and is left alone. A release whose work landed asks for nothing, the item's move being the
 merge's, and so does one that keeps the ref, whose claim still stands. A landing that could not be
@@ -5002,7 +5003,7 @@ The reading is taken once no ref claims the item, and it holds the take in four 
 
 | what the tracker answers | what the carrier says |
 |---|---|
-| a status mapped to `in_flight` or to any role after it in § 4.2's order — anything but `initial` and `ready` | held: the item reads as under way, or as further on, with no ref claiming it |
+| a status mapped to `in_flight`, or to any role after it in § 4.2's order where no change under the item has landed | held: the item reads as under way, or as further on, with no ref claiming it. An item past `in_flight` with a landed change under it is the second change the advance above already provides for, and is not held |
 | an assignee other than the identity the claim would write | held: the item is somebody else's, named |
 | an assignee equal to that identity, with no ref claiming it | held: a possible orphan or an item started by hand — every session may authenticate as one account, so this is never read as free |
 | a status or an assignee that could not be read | held: the reading is named **unread**, never as free |
@@ -5010,7 +5011,15 @@ The reading is taken once no ref claims the item, and it holds the take in four 
 The identity the claim would write is § 27's answer where it gives a handle, and otherwise
 `read_identity`'s answer for the authenticated identity. Where neither can be read, an assignee is
 reported held without saying whose. A project that maps no status to a role has no status to read,
-and the carrier says so instead of holding the take on it.
+and the carrier says so instead of holding the take on it. Where a ref of the very name this start
+derives is already live, the reading is not taken: the push refuses on that ref, which is the true
+answer.
+
+⚠️ **A release does not clear the assignee the claim wrote.** An item given back unlanded therefore
+still names this identity with no ref claiming it, and a later take reads it as a possible orphan:
+skipped when the ordering picked it, and put to the person when it was named, whose take-over
+answers it. Ruling the `claim_released` edge steps the status back and leaves the assignee where it
+is.
 
 ⛔ **A held take is a refusal, and how the item was chosen decides what follows it**, exactly as for
 a ref that is taken: an item the ordering picked is skipped and named, and an item named on the

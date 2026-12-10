@@ -1574,7 +1574,7 @@ def take(
     _release_on_tree_failure: bool = True,
     _item_precheck: bool = True,
     _item_postcheck: bool = True,
-    before_publish: Callable[[], None] | None = None,
+    before_publish: Callable[[bool], None] | None = None,
 ) -> str:
     """Claim the item, then cut the tree. Raises `ClaimError` on a refusal.
 
@@ -1639,6 +1639,8 @@ def take(
     url = remote_url(root, remote)
     published = False
 
+    same_name_live = False
+    landed_change = False
     if item and _item_precheck:
         held = status_for_item(root, item, remote, integration)
         contending = held.contending(mine=branch)
@@ -1648,11 +1650,23 @@ def take(
                 f"{', '.join('`' + b + '`' for b, _ in contending)}, which is not the name this "
                 f"start would have used (`{branch}`).\n{held.report()}"
             )
+        same_name_live = any(
+            name == branch and reading.taken and not (reading.liveness and reading.liveness.landed)
+            for name, reading in held.readings
+        )
+        landed_change = any(
+            reading.taken and bool(reading.liveness and reading.liveness.landed)
+            for _, reading in held.readings
+        )
 
     # ⛔ § 10's tracker reading, once no ref claims the item and before this session's own is
     # published: a hold raises here and leaves nothing behind, since nothing has been written yet.
-    if before_publish is not None:
-        before_publish()
+    # ⛔ Not where a live ref of this very name already stands: the push below refuses on it with
+    # the true answer -- a claim that is taken -- and a tracker reading would call that sibling's
+    # item one with no ref claiming it. Whether a landed change sits under the item is handed over,
+    # since that is what places an item past `in_flight` legitimately (§ 10).
+    if before_publish is not None and not same_name_live:
+        before_publish(landed_change)
 
     if url:
         args = ["push", "--porcelain", remote, f"{base}:{REFS_PREFIX}{branch}"]
@@ -1840,7 +1854,9 @@ def _claiming_identity(
     who, _provenance = _identity_to_assign(configuration, role)
     if who != AUTHENTICATED:
         handle = who.lstrip("@")
-        return {"login": handle, "username": handle}, ""
+        # Every key an adapter matches a person on, the map's handle being whichever one this
+        # tracker addresses people by: a login, a username, or an account id.
+        return {"id": handle, "login": handle, "username": handle}, ""
     if not tracker.implements("read_identity"):
         return None, f"`read_identity` is unavailable here, so {tracker.fallback('read_identity')}"
     outcome = tracker.invoke("read_identity")
@@ -1854,8 +1870,15 @@ def tracker_hold(
     *,
     skills_root: str | Path = ".",
     role: str | None = None,
+    landed_change: bool = False,
+    notes: list[str] | None = None,
 ) -> str | None:
     """What the tracker says against taking `item`, or `None` where it says nothing (§ 10).
+
+    `landed_change` is whether a change under the item has already landed, which places an item
+    past `in_flight` legitimately: a second change under it is an ordinary take, so only
+    `in_flight` itself holds it then. `notes` collects what the reading did not take and does not
+    hold the take on -- a project that maps no status to a role has no status to read.
 
     Read once no ref claims the item and before this session's own is published. ⛔ **Every
     reading that could not be taken holds the take**, named unread: an item whose status or
@@ -1877,11 +1900,19 @@ def tracker_hold(
                 f"{HELD_ON_TRACKER}: `read_item` is unavailable here, so item {item}'s status "
                 "and assignees are unread."
             )
-        if tracker.roles():
+        if not tracker.roles():
+            if notes is not None:
+                notes.append(
+                    f"item {item}'s status was not read: no status here maps a role, so there is "
+                    "no status to read and the take is not held on one"
+                )
+        else:
             held_role, word, unread_why = tracker.role_held(item)
             if held_role is None:
                 found.append(f"its status is unread ({unread_why})")
-            elif held_role not in SHORT_OF_IN_FLIGHT:
+            elif held_role not in SHORT_OF_IN_FLIGHT and (
+                held_role == IN_FLIGHT or not landed_change
+            ):
                 found.append(
                     f"it stands in the `{held_role}` status (`{word}`), under way or further on, "
                     "with no ref claiming it"
@@ -3158,6 +3189,86 @@ def _hold_tracker_reading(suite: Suite) -> None:
         said = held(board, whole, status="a column nothing maps", assignees=[])
         suite.ok("⛔ a status word nothing maps reads the status unread",
                  said is not None and "status is unread" in said, repr(said))
+
+        # ⛔ A landed change places an item past `in_flight` legitimately -- a second change under
+        # it -- so only `in_flight` itself holds then.
+        item.clear()
+        item.update(status="Merged", assignees=[])
+        kept_loader = _load_tracker_port
+        setattr(this_module, "_load_tracker_port", _fake_tracker(whole))
+        try:
+            second = tracker_hold("12", skills_root=board, landed_change=True)
+            item.update(status="In Progress")
+            flying = tracker_hold("12", skills_root=board, landed_change=True)
+        finally:
+            setattr(this_module, "_load_tracker_port", kept_loader)
+        suite.ok("⛔ an item past `in_flight` with a landed change under it is not held",
+                 second is None, repr(second))
+        suite.ok("but one in `in_flight` is held even with a landed change under it",
+                 flying is not None and "`in_flight`" in flying, repr(flying))
+
+        # ⛔ A project mapping no status to a role is told so, rather than held or left silent.
+        def no_ladder() -> list[str]:
+            return []
+
+        def unmapped_loader(configuration: config.Config) -> port.Port:
+            # A port over a project mapping no status to a role: its ladder is empty.
+            tracker = _fake_tracker(whole)(configuration)
+            setattr(tracker, "roles", no_ladder)
+            return tracker
+
+        notes: list[str] = []
+        item.clear()
+        item.update(status="Todo", assignees=[])
+        setattr(this_module, "_load_tracker_port", unmapped_loader)
+        try:
+            quiet = tracker_hold("12", skills_root=board, notes=notes)
+        finally:
+            setattr(this_module, "_load_tracker_port", kept_loader)
+        suite.ok("⛔ a project mapping no status to a role is told the status was not read",
+                 any("no status here maps a role" in note for note in notes), repr((quiet, notes)))
+
+        # ⛔ A map's handle matches an assignee by an account id as well as a login, the shape a
+        # tracker addressing people by id gives one.
+        import config  # noqa: PLC0415 -- see `_load_tracker_port`
+
+        board_config, _stop = config.read_or_why(board)
+        kept_identity = _identity_to_assign
+
+        def by_handle(configuration: config.Config, stated: str | None) -> tuple[str, str]:
+            return "acc-1", "the map's answer"
+
+        by_map: dict[str, object] | None = None
+        if board_config is not None:
+            setattr(this_module, "_identity_to_assign", by_handle)
+            try:
+                by_map, _unknown = _claiming_identity(
+                    board_config, _fake_tracker(whole)(board_config), None
+                )
+            finally:
+                setattr(this_module, "_identity_to_assign", kept_identity)
+        suite.ok("⛔ a map's handle is this claim's own identity on a tracker that matches by id",
+                 by_map is not None and _same_person({"id": "acc-1", "name": "Me"}, by_map),
+                 repr(by_map))
+
+    # ⛔ A live ref of the very name this start derives is the push's to refuse, with the true
+    # answer; the tracker reading is not taken over it.
+    with tempfile.TemporaryDirectory() as world:
+        class _Sibling:
+            name = world
+
+        origin, one, _ = _bare_world(_Sibling())
+        git(one, "push", "-q", "origin", f"HEAD:{REFS_PREFIX}feature/12-x")
+        asked: list[bool] = []
+        try:
+            take(one, prefix="feature", item="12", title="x", tree=str(Path(world) / "t"),
+                 before_publish=asked.append)
+            refused = ""
+        except ClaimError as error:
+            refused = str(error)
+        suite.ok("⛔ a live ref of this start's own name is refused by the push, not read as held "
+                 "on the tracker", not asked and "is taken" in refused and HELD_ON_TRACKER not in refused,
+                 repr((asked, refused)))
 
         # ⛔ Through the command: a hold is a refusal that leaves nothing behind, and a take-over is
         # the person's answer carried into the assignee write.
@@ -5595,7 +5706,7 @@ class _Arguments:
     take_over: str | None
 
 
-def _tracker_gate(args: "_Arguments") -> Callable[[], None] | None:
+def _tracker_gate(args: "_Arguments") -> Callable[[bool], None] | None:
     """The hook `take` runs before it publishes: § 10's tracker reading, or nothing to run.
 
     A branch carrying no item names nothing on a tracker. ⛔ A take-over the person answered
@@ -5605,8 +5716,14 @@ def _tracker_gate(args: "_Arguments") -> Callable[[], None] | None:
     if not item:
         return None
 
-    def gate() -> None:
-        held = tracker_hold(item, skills_root=args.skills_root, role=args.assign_role)
+    def gate(landed_change: bool) -> None:
+        notes: list[str] = []
+        held = tracker_hold(
+            item, skills_root=args.skills_root, role=args.assign_role,
+            landed_change=landed_change, notes=notes,
+        )
+        for note in notes:
+            print(f"tracker: {note}.")
         if held is None:
             return
         if args.take_over is None:
