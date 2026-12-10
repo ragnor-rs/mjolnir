@@ -80,7 +80,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_first.py" read --root <skills-root>
 | 0 | no plan recorded | the bullets below, with the line it printed in the reply |
 | 3 | a plan recorded | puts the `question` it printed through the harness's question tool; an item the answer names enters step 3 as a named item |
 | 4 | the plan unread | asks for an item by its identifier |
-| any other | none: the carrier failed | a stop, reported as it printed it |
+| any other exit | none: the carrier failed | a stop, reported as it printed it |
 
 Where no plan is recorded, take the next item the project's ordering makes available.
 [`§ 12`](../../config/schema.md#12-ordering) states where that comes from and what its output is:
