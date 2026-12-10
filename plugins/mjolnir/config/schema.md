@@ -5805,16 +5805,22 @@ readiness gate, so a start that stops at any of them leaves no ref, no assignee 
 |---|---|
 | An item is named on the invocation | Takes that item. Naming it already chose it, so the plan is not read against it |
 | No plan is recorded | Proceeds on the ordering exactly as above, and its reply says in one line that no plan is recorded |
-| The plan could not be read | Reports it unread and asks for an item by its identifier. ⛔ It is never read as *no plan*: the start cannot tell whether the ordering's choice agrees with a plan it could not read |
-| A plan is recorded | Shows the plan, when the person stated it, and the ordering's candidates, then puts one question before any claim |
+| The plan could not be read | Reports it unread and asks for an item by its identifier. ⛔ It is never read as *no plan*: the start cannot tell whether the ordering's choice agrees with a plan it could not read. A skills root git places no repository at is this case, since whether a plan is recorded there could not be asked |
+| A plan is recorded | Reads the ordering after it, shows the plan, when the person stated it, and the ordering's candidates, then puts one question before any claim. An ordering that could not be read is named, and the question offers no candidate of it |
 
 ⛔ **Whether the ordering's first candidate serves the plan is the person's call, and the start
 does not make it.** The plan is the person's words, and deciding that a step such as *finish the
-upkeep* is or is not served by a given item is a judgement about those words. So the question has
-three answers: take the ordering's candidate, take an item the person names, or do other work the
-plan names, in which case nothing is claimed. Where a step of the plan names an item by its
-identifier, the first such item is offered as the recommended answer. The carrier finds the
-identifier in the text. Whether that step is already done is not something it reads, so the start
+upkeep* is or is not served by a given item is a judgement about those words. So the question
+offers up to four answers: take the item a step of the plan names, take the ordering's first
+candidate, take an item the person names, or do other work the plan names, in which case nothing is
+claimed. Where the plan's item is the ordering's first candidate the first two are one answer.
+
+The plan's item is the first identifier a step names that the ordering offers, and it is the
+recommended answer. A step's text can name what is no takeable item: a change, an item blocked or
+closed, a token that only looks like a key. The ordering is what lists the takeable items, so an
+identifier it does not offer is named in the report and never recommended. Where the ordering could
+not be read there is nothing to check against: the first identifier named is recommended and said to
+be unchecked. Whether that step is already done is not something the carrier reads, so the start
 says so where a reading shows it, as the restoring role marks a step.
 
 ## 13. What counts as done — an ordered check list, and who answers each check

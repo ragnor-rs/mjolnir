@@ -66,26 +66,23 @@ address carries it in the last path segment. It still goes through step 3 and st
 grouping value named instead of an item is
 [*A grouping named on the invocation*](#a-grouping-named-on-the-invocation-run-as-a-set), below.
 
-**Nothing named** — ⛔ **the person's recorded plan is read first, then the ordering.**
+**Nothing named** — ⛔ **the person's recorded plan is read before anything else in this step.**
 [`§ 12 → A start with nothing named`](../../config/schema.md#a-start-with-nothing-named-and-the-plan-the-person-stated)
 states the four cases and the question, cited and not restated here. One command answers which case
-this start is in, given each line the ordering printed, in its order:
+this start is in, and reads the ordering itself where a plan is recorded:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_first.py" read --root <skills-root> \
-  --candidate <first line> --candidate <second line>…
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_first.py" read --root <skills-root>
 ```
 
-- **It exits 0** ⇒ no plan is recorded. Go on with the ordering as below, and the reply carries the
-  one line it printed.
-- **It exits 3** ⇒ a plan is recorded. Show its steps, its date and the candidates, then put the
-  question it printed through the harness's question tool, with the recommended option first. ⛔
-  Nothing is gated or claimed before the answer. An item the answer names goes through step 3
-  as a named item. Other work the plan names ends this role with nothing claimed.
-- **It exits 4** ⇒ the plan could not be read. Report it unread and ask for an item by its
-  identifier. ⛔ It is never read as *no plan*.
+| Exit | Row of that table | What this step does |
+|---|---|---|
+| 0 | no plan recorded | the bullets below, with the line it printed in the reply |
+| 3 | a plan recorded | puts the `question` it printed through the harness's question tool; an item the answer names enters step 3 as a named item |
+| 4 | the plan unread | asks for an item by its identifier |
+| any other | none: the carrier failed | a stop, reported as it printed it |
 
-Then take the next item the project's ordering makes available.
+Where no plan is recorded, take the next item the project's ordering makes available.
 [`§ 12`](../../config/schema.md#12-ordering) states where that comes from and what its output is:
 a command the project configures, run from the skills root, printing the takeable items most
 takeable first, one identifier per line.
