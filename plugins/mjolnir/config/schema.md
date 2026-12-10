@@ -7320,6 +7320,8 @@ nothing. This role reports rather than acts, so what it leaves out is all it can
   this rule, and where that section's carrier leaves the store unreachable from here the reading is
   reported unavailable like any other.
 - The readings themselves are not listed here, by the rule § 23 gives for a save artifact's form.
+  The person's plan for the session [below](#the-plan-a-person-stated-for-the-next-session) is not
+  one of them: it is a statement the reply opens with, never a reading taken.
   ⚠️ A reading the carrier adds and this section's prose can fall out of step with no check
   reporting it.
 
@@ -7351,15 +7353,21 @@ restoring role, the load reported *nothing to restore* with a plan sitting in th
 found on 2026-12-09 (#579).
 
 ⛔ **The bookkeeping role records a plan as a plan**: the person's steps in their words and their
-order, and when they stated it. It is procedure with no key. The plan is kept in the repository's
-own git directory, the one every tree of it shares, so it needs no artifact store. It is readable
-from the checkout and from any tree, and no commit carries it and no tree removal takes it. A plan
-recorded later replaces the earlier one and names when that one was stated. A plan with no step is
+order, and when they stated it. That time is the person's and is required, since the save's own
+time is not it. It is procedure with no key, and it is not one of this section's readings. The
+plan is kept in the repository's own git directory, the one every tree of it shares, so it needs
+no artifact store. No commit carries it and no tree removal takes it. ⛔ **There is one plan per
+branch**, because parallel sessions stand in sibling trees and a single plan let one session's save
+overwrite the plan another had stated. A tree whose branch has no plan of its own reads the plan
+stated in the main checkout, and says so. A plan recorded later on a branch replaces the earlier
+one and keeps it beside the new one, with its steps and when it was stated. A plan with no step is
 refused rather than recorded, since every reader would take it for *no plan*.
 
 ⛔ **The restoring role's reply opens with it**, directly after the position statement and before
-the readings. It shows the steps as stated, says when they were stated, and says whether a later
-save replaced them. A step the readings show as already done — the release tagged, the branch
+the readings. It shows the steps as stated, which branch they were stated on, and when, and it
+names the plan this one replaced, with that plan's date. The plan shown is the latest one stated
+on its branch. A save that states no plan leaves it in place, so its date is what tells the person
+whether it still stands. A step the readings show as already done — the release tagged, the branch
 rebased — is shown marked *read-back done*. It is not dropped, and it is not restated as owed. That
 marking is the role's, made against what it read; the carrier reads no step's outcome. A plan that
 could not be read is reported unread, never as no plan, and with no plan recorded the reply says so
@@ -7410,12 +7418,14 @@ has. The axes are independent of one another; this store is not — whether it m
 at all is decided by `branch_model.kind` ([§ 10](#10-branch-model)), and the rule below is read off
 that key.
 
-It is a third store, neither of the two already on this surface.
+It is a store of its own, none of the others on this surface.
 [§ 11](#the-store-and-when-an-in-tree-store-is-safe) names the store a role boundary is crossed in —
-a plan, a progress file, read by the next role and then spent — and
-[§ 7](#what-a-hook-refuses-and-the-record-it-reads) the record a gate reads. This one holds what
-**outlives the work entirely**. A fact written into the wrong one of the three is either spent with
-the item or unreadable by the thing that needed it.
+a work plan, a progress file, read by the next role and then spent — and
+[§ 7](#what-a-hook-refuses-and-the-record-it-reads) the record a gate reads.
+[§ 24](#the-plan-a-person-stated-for-the-next-session) keeps the plan a person stated for the next
+session, which is their instruction about a session rather than a fact, and stands until they state
+another. This one holds what **outlives the work entirely**. A fact written into the wrong one of
+the four is either spent with the item or unreadable by the thing that needed it.
 
 ### The carrier and the third have to agree, in both directions
 

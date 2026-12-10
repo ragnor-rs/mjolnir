@@ -298,13 +298,16 @@ not an artifact store is carried —
 [`§ 24 → The plan a person stated for the next session`](../../config/schema.md#the-plan-a-person-stated-for-the-next-session):
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" plan --standing-in <the code root> \
-  --step "<the first step, in their words>" --step "<the next>" … [--stated <when they said it>]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" plan --standing-in <the tree or checkout the plan is for> \
+  --step "<the first step, in their words>" --step "<the next>" … --stated <when they said it>
 ```
 
-One `--step` per step, in the person's order and in their words, never summarised. A plan this
-session inferred is not a plan the person stated, and nothing is recorded for it. What comes back
-names where it went and, under `replaced`, when the plan it replaced was stated.
+One `--step` per step, in the person's order and in their words, never summarised. `--stated` is
+when the person said it, read off the transcript, and never this save's own time. A plan this
+session inferred is not a plan the person stated, and nothing is recorded for it. The plan is kept
+per branch: one stated for the project is recorded from the main checkout, and one for an item
+from that item's tree. What comes back names where it went and, under `replaced`, the plan it
+replaced.
 
 ## 8. The reply
 
