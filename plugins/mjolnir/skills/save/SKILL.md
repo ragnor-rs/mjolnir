@@ -293,6 +293,19 @@ belongs on the change itself by
 [`§ 7`](../../config/schema.md#what-a-hook-refuses-and-the-record-it-reads). A save never writes a
 verdict another role's gate reads, which is the acting this role does not do.
 
+**Where the person has stated a plan for the next session, it is recorded as a plan**, whether or
+not an artifact store is carried —
+[`§ 24 → The plan a person stated for the next session`](../../config/schema.md#the-plan-a-person-stated-for-the-next-session):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" plan --standing-in <the code root> \
+  --step "<the first step, in their words>" --step "<the next>" … [--stated <when they said it>]
+```
+
+One `--step` per step, in the person's order and in their words, never summarised. A plan this
+session inferred is not a plan the person stated, and nothing is recorded for it. What comes back
+names where it went and, under `replaced`, when the plan it replaced was stated.
+
 ## 8. The reply
 
 The reply opens with the position statement, and what this section lists goes below the outcome
@@ -315,6 +328,8 @@ Register, and the language, are
 - that the ingestion step ran over anything read from outside the procedure, and what it surfaced;
 - the commit: its staging mode and that it was **this role's** entry, what the dirty-tree reading
   found, what was staged and what was left alone, and that the scan § 6 requires ran;
+- the plan the person stated for the next session, where they stated one: its steps as recorded,
+  where it went, and the plan it replaced;
 - the artifact: where it was written, the boundary named in it, and that reading it back held — or
   which fields it named and that they were fixed and read back; and where no store is carried, that
   nothing was written and why;

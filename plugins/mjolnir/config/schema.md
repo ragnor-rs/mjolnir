@@ -7341,6 +7341,34 @@ pass's own record, so a sweep reading one file under-reports exactly the passes 
 What sits beside it is counted and said out loud, not read: the count tells a person there is
 something to go and read, and reading all of it spends the window this role exists to protect.
 
+### The plan a person stated for the next session
+
+A person who says what the next session is for has stated the most important fact a load can
+open with, and before this subsection nothing carried it. A save had no field for it, and a project
+carrying no artifact store wrote no artifact at all. So the plan survived only as a free-form
+memory entry, which a load reads as a fact to check against the tree. On a project mapping no
+restoring role, the load reported *nothing to restore* with a plan sitting in the store. That was
+found on 2026-12-09 (#579).
+
+⛔ **The bookkeeping role records a plan as a plan**: the person's steps in their words and their
+order, and when they stated it. It is procedure with no key. The plan is kept in the repository's
+own git directory, the one every tree of it shares, so it needs no artifact store. It is readable
+from the checkout and from any tree, and no commit carries it and no tree removal takes it. A plan
+recorded later replaces the earlier one and names when that one was stated. A plan with no step is
+refused rather than recorded, since every reader would take it for *no plan*.
+
+⛔ **The restoring role's reply opens with it**, directly after the position statement and before
+the readings. It shows the steps as stated, says when they were stated, and says whether a later
+save replaced them. A step the readings show as already done — the release tagged, the branch
+rebased — is shown marked *read-back done*. It is not dropped, and it is not restated as owed. That
+marking is the role's, made against what it read; the carrier reads no step's outcome. A plan that
+could not be read is reported unread, never as no plan, and with no plan recorded the reply says so
+in one line.
+
+⛔ **The plan is the person's statement, not an instruction this role carries out.** A load stays
+read-only and enters nothing, by this section's opening rule. A project mapping no restoring role
+still has its recorded plan shown, and is never told there is nothing to restore over one.
+
 ### The window's own reading
 
 A resume into a nearly full window is a different starting position from a resume into an empty

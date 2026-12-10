@@ -56,7 +56,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root>
 | a reading reported **unavailable** | **name it in the reply and do not take it** — the mechanism it reads is absent, which is a stated absence and not a failure of this pass |
 | a reading reported **unanswered** (`available: null`) | name it as unanswered, never as absent: a mechanism that said nothing and one that was never asked are different facts |
 | a report line | it is addressed to this reply — say it, rather than restating it in words of your own |
-| nothing at all | this project maps no restoring role, so there is nothing to do and the reply says so |
+| `plan` | the plan the person stated for this session, which the reply opens with — step 10 |
+| no readings | this project maps no restoring role: the reply shows the plan where `plan` carries one, and otherwise says there is nothing to do |
 
 The steps below are this file's copy of a sequence the carrier derives. Where the command's order
 and these headings disagree, the command's is the one followed and the difference goes in the reply.
@@ -305,7 +306,19 @@ A go this role needs is asked for in the pass and a wait is waited out, by
 
 The report is the whole deliverable of this role, so the register is
 [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s with nothing else behind
-it. The reply carries:
+it.
+
+⛔ **Directly after the position statement, the plan the person stated for this session**, as
+step 2's `plan` carries it —
+[`§ 24 → The plan a person stated for the next session`](../../config/schema.md#the-plan-a-person-stated-for-the-next-session).
+Show its steps in their order and words, when they were stated, and whether a later save replaced
+them. Mark each step the readings below show as already done *read-back done*, naming the reading,
+and leave the rest as stated. It is the person's statement and not an instruction: nothing in it is
+entered by this role. Where none was recorded, one line says so; where it could not be read, it is
+named unread. The same reading is asked on its own with
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" plan --root <code-root>`.
+
+The reply then carries:
 
 - what was resolved — the root, the configuration file, the repository; and which code root this
   sweep is about where the project carries several;
