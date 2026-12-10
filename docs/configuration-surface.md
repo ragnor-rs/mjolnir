@@ -4680,3 +4680,41 @@ and it ran only after the paid run had started. The rule is
   otherwise spend on every reading.
 - **A need with no stated way is unestablished, as before.** The key is optional, and a project
   that states none behaves exactly as it did.
+
+## Whether a request fits the design, a judgement filing never made
+
+**The filing role could stop a request on three grounds, and none of them read the project's design
+or its code to decide whether the request fits.** A contradiction was judged only against an open
+item, the corpus was read only where a project keeps one, and the already-built step answered
+whether the work exists, not whether it should. Measured on 2026-12-10 while filing #580: the
+request contradicted a standing ruling, and the conflict surfaced only because a keyword search
+happened to return the item that recorded the refusal. A request worded differently would have been
+filed as build work. The rule is
+[`schema.md § 52`](../plugins/mjolnir/config/schema.md#52-whether-a-request-fits-the-projects-design-judged-before-it-is-filed).
+
+- **Off by default, and the sources are the project's**, at
+  [`schema.md § 52 → What the project states`](../plugins/mjolnir/config/schema.md#what-the-project-states).
+  A project that states nothing files as before. What a project's design lives in differs per
+  project (a ruling log, a surface, a decision directory, a corpus), so the sources are globs the
+  project names rather than a list of kinds this surface would have to guess at. A step that runs
+  with nothing to read is refused, because its verdict would look like a judgement of the design
+  while resting on the code alone.
+- **A verdict that turns a request down or reshapes it cites where**, at
+  [`schema.md § 52 → The verdict`](../plugins/mjolnir/config/schema.md#the-verdict-and-what-each-one-has-to-carry). It follows § 42's rule that a
+  `built` must point somewhere. A path is held to exist, and a section, a ruling or an item is held
+  to its form. Whether the cited text actually forbids the request is the role's reading, and the
+  carrier holds only that the reading points at something.
+- **Anything but `proceed` is one question to the person**, at
+  [`schema.md § 52 → What a verdict does`](../plugins/mjolnir/config/schema.md#what-a-verdict-does-and-what-it-never-does). Filing over a conflict and dropping a
+  request are both decisions about work somebody asked for, and neither belongs to the role. A run
+  that cannot reach a person stops.
+- **It extends the three existing steps and replaces none of them**, at
+  [`schema.md § 52 → How it sits beside the three steps`](../plugins/mjolnir/config/schema.md#how-it-sits-beside-the-three-steps-it-extends).
+  A contradiction with an open
+  item is still § 3's, the governing corpus copy is still § 39's, and whether the work exists is
+  still § 42's. This step adds the one comparison none of them made, between the request and the
+  decisions the project already took.
+- **The carrier holds the shape and never reads the design**, at
+  [`schema.md § 52 → The fit carrier`](../plugins/mjolnir/config/schema.md#the-fit-carrier-and-what-it-holds). Whether a
+  request fits is a reading only the role can take. What a script can hold is that every citation
+  exists or is well formed, that a verdict read something, and that nothing was performed.

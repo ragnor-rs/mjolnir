@@ -1911,6 +1911,20 @@ ANSWERED_BY: dict[str, Answer] = {
         "change, and wait for your go, before it writes its first edit? Unstated, it asks "
         "nothing and starts writing once the item is claimed (§ 43).",
     ),
+    "fit_check.runs": ask(
+        "Before an item is filed, should the filing role judge the request against your "
+        "design documents and the code, and ask you before filing one that conflicts with "
+        "a decision you made? Unstated, it judges nothing and files as asked (§ 52).",
+    ),
+    "fit_check.sources": ask(
+        "Which documents hold the project's design — rulings, a decision log, the "
+        "specification it is built to — written as globs from the repository root? "
+        "Unstated, the step reads no document (§ 52).",
+    ),
+    "fit_check.corpus": ask(
+        "Should that judgement also read the specification corpus, where you keep one? "
+        "Unstated, it does not (§ 52).",
+    ),
 
     # --- § 46. The settings a verified loop reads --------------------------
     "contract.scope": ask(

@@ -5500,6 +5500,11 @@ FIELD_PRESENT_CHECK = "field_present"
 SPEC_CORPUS_KEY = "spec_corpus"
 BUILT_CHECK_KEY = "built_check"
 BUILT_CHECK_POINTS_PATH = f"{BUILT_CHECK_KEY}.points"
+# § 52's fit step: whether it runs at filing, and the design sources it reads.
+FIT_CHECK_KEY = "fit_check"
+FIT_CHECK_RUNS = f"{FIT_CHECK_KEY}.runs"
+FIT_CHECK_SOURCES = f"{FIT_CHECK_KEY}.sources"
+FIT_CHECK_CORPUS = f"{FIT_CHECK_KEY}.corpus"
 # § 5's open questions, and the one readiness check whose label is the mark the
 # filing role sets under `file_marked`.
 OPEN_QUESTIONS_KEY = "open_questions"
@@ -9618,6 +9623,51 @@ def _validate_built_check(data: Block, facts: Facts) -> None:
         if point in seen:
             raise ConfigError(key, f"names {point!r} twice; it is a set (§ 42).")
         seen.add(point)
+
+
+def _validate_fit_check(data: Block) -> None:
+    """§ 52's sources: globs, something to read where the step runs, and a corpus kept.
+
+    `runs` and `corpus` are alternations, marked and answered before this runs.
+    What is here is what no marker reaches: each source is a repository-relative
+    glob, a step that runs reads at least one source, and `corpus: read` names a
+    corpus the project keeps.
+
+    ⛔ Under `never` the sources are still held to being globs, since a project
+    may state them before it turns the step on, and a malformed glob stated early
+    is the same mistake found later. What is not held under `never` is that
+    there is something to read.
+    """
+    sources = _get(data, FIT_CHECK_SOURCES)
+    if sources is not None:
+        if not isinstance(sources, list):
+            raise ConfigError(
+                FIT_CHECK_SOURCES,
+                f"is {sources!r}; it is a list of globs relative to the code root (§ 52), "
+                "and `[]` where the step reads no document.",
+            )
+        for index, glob in enumerate(sources):
+            _a_document(
+                glob,
+                f"{FIT_CHECK_SOURCES}[{index}]",
+                "a glob a design document the fit step reads matches",
+                "§ 52",
+            )
+    corpus = _get(data, FIT_CHECK_CORPUS)
+    if corpus == "read" and _get(data, SPEC_CORPUS_CARRIER) != SPEC_CORPUS_REPOSITORY:
+        raise ConfigError(
+            FIT_CHECK_CORPUS,
+            f"is `read` while `{SPEC_CORPUS_CARRIER}` keeps no corpus, so it names a "
+            "source nothing opens (§ 52). A project with no corpus states `skip`.",
+        )
+    if _get(data, FIT_CHECK_RUNS) == "at_filing" and not sources and corpus != "read":
+        raise ConfigError(
+            FIT_CHECK_RUNS,
+            "is `at_filing` with no source listed and the corpus skipped, so the step "
+            "would judge a request against the design while reading none of it (§ 52). "
+            f"List the design documents in `{FIT_CHECK_SOURCES}`, or state "
+            f"`{FIT_CHECK_CORPUS}: read`.",
+        )
 
 
 # § 46's two keys whose values no marker constrains: how many critics run, and
@@ -14228,6 +14278,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     # block, so it runs in `_grouping_facet` where the set exists.
     _validate_spec_corpus(data)
     _validate_built_check(data, facts)
+    _validate_fit_check(data)
     _validate_loop_settings(data, facts)
     _validate_merge_tiers(data)
     _validate_open_questions(data)
@@ -24881,6 +24932,22 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a built-check finding outcome outside the alternation",
          f"{BUILT_CHECK_KEY}.on_finding",
          at(f"{BUILT_CHECK_KEY}.on_finding", "close")),
+        # § 52. A step that runs reading nothing would judge the design unread;
+        # a corpus read where none is kept is a source nothing opens; and a
+        # source that is not a glob is a path no reader can match.
+        ("a fit step that runs with nothing to read", FIT_CHECK_RUNS,
+         at(FIT_CHECK_KEY, {"runs": "at_filing", "sources": [], "corpus": "skip"})),
+        ("a fit step reading a corpus the project does not keep", FIT_CHECK_CORPUS,
+         lambda data: at(SPEC_CORPUS_KEY, {"carrier": "none",
+                                           "absent_reason": "no corpus here"})(
+             at(FIT_CHECK_KEY, {"runs": "at_filing", "sources": [],
+                                "corpus": "read"})(data))),
+        ("fit-step sources that are not a list", FIT_CHECK_SOURCES,
+         at(FIT_CHECK_KEY, {"runs": "at_filing", "sources": "docs/*.md"})),
+        ("a fit-step source that is not a path", f"{FIT_CHECK_SOURCES}[0]",
+         at(FIT_CHECK_KEY, {"runs": "never", "sources": [{"glob": "docs/*.md"}]})),
+        ("a fit-step run value outside the alternation", FIT_CHECK_RUNS,
+         at(FIT_CHECK_RUNS, "always")),
         ("a glob list stated beside a corpus carrier that reads none",
          f"{SPEC_CORPUS_KEY}.files",
          at(SPEC_CORPUS_KEY, {"carrier": "none", "absent_reason": "no corpus here",

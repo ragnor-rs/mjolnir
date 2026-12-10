@@ -395,6 +395,36 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/built.py" decide --point file
 - **Nothing is reopened, closed or rewritten by this step.** Whichever offer the person takes is
   then carried out by § 3 or by §§ 4–6, as that outcome already is.
 
+**3c. Whether the request fits the project's design, where the project runs that step.**
+[`§ 52`](../../config/schema.md#52-whether-a-request-fits-the-projects-design-judged-before-it-is-filed)
+states the step, the verdict and what it does, and how it sits beside § 3's contradiction outcome,
+§ 0a's corpus read and § 42's step. What is this role's is where it falls: after 3b, once per
+confirmed item, and before section 4 writes a body.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fit.py" decide
+```
+
+- **It exits 3** ⇒ the project runs no step, and the reply mentions none.
+- **It exits 1** ⇒ a source matches no file. That is a stop naming the glob, never a step run
+  over the sources that did match.
+- **It exits 0** ⇒ read the request against every file it lists, against the corpus copy § 0a
+  already read where it says `corpus: true`, and against the code the request would touch. Write
+  the verdict in the form `fit.py form` prints, and hand it over:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fit.py" check --file <the verdict> --root <code-root>
+  ```
+
+  A refusal is fixed and handed over again.
+- **What comes back decides what this role does.** `file` ⇒ carry on to section 4. `ask` ⇒ ⛔
+  **put its question to the person through the harness's question tool before anything is
+  written**, with the three options it names and the citations it carries. The answer decides:
+  file as asked, file the reshaped request, or file nothing and say so. ⛔ **A run that cannot
+  reach a person stops here** and answers for neither side.
+- ⛔ **Nothing is filed, closed, reopened or rewritten by this step.** Whichever answer the person
+  gives is carried out by sections 4–6, or by filing nothing.
+
 ## 4. Type, template, and the body
 
 **The type** comes from [`§ 4.1`](../../config/schema.md#41-type)'s carrier, whichever that is —
@@ -668,6 +698,8 @@ It carries:
 - **which code repository each item was written against**, where the project carries several — and
   where its carrier is `none`, that the item states none and the root reaches a later role on its
   invocation ([`§ 4.7`](../../config/schema.md#47-code-root));
+- **where the project runs the fit step**, each item's verdict with what it read and cited, and
+  for anything but `proceed` the question put and the person's answer as it came back;
 - **every fallback taken**, naming the operation and what it did instead;
 - anything barred by policy, and anything that could not be established.
 

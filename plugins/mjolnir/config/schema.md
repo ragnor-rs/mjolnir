@@ -12974,6 +12974,125 @@ What was measured: nothing live. The carrier and the link's script are held by t
 script run under node with a planted agent. No grouping has been run as a set against a real
 tracker, and no workflow of this name has been started by the harness.
 
+## 52. Whether a request fits the project's design, judged before it is filed
+
+```yaml
+fit_check:
+  runs: never | at_filing  # default: never
+  sources: []              # default: []
+  corpus: skip | read      # default: skip
+```
+
+The filing role can stop a request on three grounds, and none of them reads the project's design
+or code to decide whether the request fits. Each one stops short of that question:
+
+- [§ 3](#3-tracker-port)'s contradiction outcome compares the request with what an **open item**
+  states. A closed ruling, or the project's own design document, is read only where the duplicate
+  search happens to return an item that leads to it.
+- [§ 39](#39-the-specification-corpus-and-which-copy-of-it-governs)'s corpus is read only where a
+  project keeps one. A project whose design lives in documents it holds another way has nothing
+  read at filing.
+- [§ 42](#42-whether-the-work-is-already-built-and-where-a-role-asks)'s step asks whether the
+  code already does what the request asks. It says nothing about whether the code's shape admits
+  the change, what the change would break, or whether something else already does the same job by
+  another route.
+
+So a request that a ruling forbids is filed as build work wherever its wording shares nothing with
+the item that would have led to the ruling. This was found on 2026-12-10 (#581), while filing a
+request that contradicted a standing refusal: the conflict surfaced only because a keyword search
+happened to return the item that recorded the refusal.
+
+This facet makes the question a step: before anything is written, the filing role judges the
+request against the design sources the project names and against the code, and records one verdict.
+
+This is a facet and no further leg of [§ The loop](#the-loop), by § 42's reasoning. No `carriers`
+key answers for it and no role enters it. It is a step inside the filing role, and that role's own
+file says where the step falls: after the duplicate check, the relationships and § 42's step, and
+before the body is written.
+
+### What the project states
+
+| key | what it states |
+|---|---|
+| `runs` | `never`, the default, runs no step and no reply mentions one, so a project stating nothing files exactly as before. `at_filing` runs it for every item the filing role is about to write |
+| `sources` | the design documents the step reads, as globs relative to the code root: the rulings, the surface, a decision log, any document the project holds its design in |
+| `corpus` | `read` also reads § 39's corpus, at the copy § 39 says governs. `skip`, the default, does not |
+
+⛔ **A step that runs with nothing to read is refused.** Under `at_filing`, a project that lists no
+source and states `corpus: skip` would get a verdict resting on the code alone, while reading as one
+that weighed the design. ⛔ **`corpus: read` beside a corpus the project does not keep is refused**,
+since it is a source somebody configured that nothing opens. A glob that matches no file is
+refused when the step runs, by name, never skipped.
+
+`sources` and `corpus` are left unchecked under `never`, so a project can state them before it turns
+the step on.
+
+### The verdict, and what each one has to carry
+
+The step records one verdict per item:
+
+| verdict | what it has to carry |
+|---|---|
+| `proceed` | the sources and code read. The request fits, and it is filed as asked |
+| `reshape` | at least one citation, and the **change** to the request, stated as the request would read after it |
+| `reject` | at least one citation, the source the request **conflicts with**, and the **decision that would have to change** to admit it |
+
+⛔ **A `reshape` or `reject` with no citation is refused**, as § 42 refuses a `built` with none. A
+role may not turn a request down, or rewrite one, without pointing at where the design says so. A
+citation is one of these:
+
+| citation | what it names, and what holds it |
+|---|---|
+| `path` | a file in the tree, with any line it names, held to exist there |
+| `section` | a section of a document, as `<path>#<heading>` or `§ <number>`, held to its form |
+| `ruling` | a ruling, by the identifier its own record gives it, held to its form |
+| `item` | an item, as `#<number>` or an address, held to its form |
+
+What a citation cannot establish is that the cited text actually forbids the request: that is the
+role's reading. What the carrier holds is that the reading points at something real or well formed.
+
+Every verdict names what was read, the design sources and the code alike. A verdict that read
+nothing is a guess, and it is refused whatever it says.
+
+### What a verdict does, and what it never does
+
+- **`proceed`** ⇒ the item is written as the request asked, and the reply carries the verdict.
+- **`reshape` or `reject`** ⇒ ⛔ **one question goes to the person before anything is written**:
+  file as asked, file reshaped, or do not file. The question carries the verdict and its citations,
+  so the person sees what the recommendation rests on. Their answer decides, and the filing role
+  then carries it out through its own sections.
+- ⛔ **A run that cannot reach a person stops**, naming the verdict. It never answers the question
+  itself, in either direction: filing over a `reject` puts work into the backlog that the design
+  forbids, and dropping a request on the role's own reading loses work somebody asked for.
+
+⛔ **The step closes nothing, reopens nothing and rewrites nothing by itself**, for § 42's reason. A
+verdict that names an act it performed is refused.
+
+### How it sits beside the three steps it extends
+
+Each of the three keeps its own subject, and this one adds the subject none of them has:
+
+| step | what it compares the request with | what it decides |
+|---|---|---|
+| § 3's contradiction outcome | what an open item states | whether to resolve the conflict before writing |
+| § 39's read at filing | the corpus copy that governs the version the item is for | which copy the other judgements read |
+| § 42 at `file` | the code, bullet by bullet | whether the work already exists |
+| this step | the design sources named here, the corpus where `corpus: read`, and the code | whether the request should be filed as asked, reshaped or not at all |
+
+Where the step reads the corpus, it reads the copy § 39 already resolved and does not read it a
+second time. A contradiction with an open item stays § 3's outcome. A conflict with a closed ruling
+or a design document is this step's `reject`, and a finding that the work exists stays § 42's.
+
+### The fit carrier, and what it holds
+
+`plugins/mjolnir/scripts/fit.py` is the one carrier. `decide` says whether the step runs and lists
+the files its sources resolve to, refusing a glob that matches nothing. `form` prints the verdict's
+format. `check --file` reads a verdict, refuses the shapes above, and prints what the role does next
+and the question it puts. The carrier never reads the design or the code: whether a request fits is
+a reading only the role can take, and the carrier holds that reading to its shape.
+
+What was measured: the carrier's own suite only. No project runs the step, this one included.
+
 ## What the toolkit installs into a project, and what takes it out
 
 Adoption costs one file a project writes, and a short list of files the toolkit writes; the second
