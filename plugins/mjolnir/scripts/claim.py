@@ -3292,6 +3292,28 @@ def _hold_tracker_reading(suite: Suite) -> None:
                  unladdered is not None and "possible orphan" in unladdered and not ours,
                  repr((unladdered, ours)))
 
+        # ⛔ `ready` is short of `in_flight` but past `initial`, so an item standing in it and
+        # assigned to this claim's identity is gated and may be under way: still held.
+        def in_ready(number: object) -> tuple[str | None, str | None, str | None]:
+            return "ready", "Ready", None
+
+        def ready_loader(configuration: config.Config) -> port.Port:
+            # A port over a project whose item stands in a status mapped to `ready`.
+            tracker = _fake_tracker(whole)(configuration)
+            setattr(tracker, "role_held", in_ready)
+            return tracker
+
+        item.update(status="Ready", assignees=[{"login": "me"}])
+        ours.clear()
+        setattr(this_module, "_load_tracker_port", ready_loader)
+        try:
+            gated = tracker_hold("12", skills_root=board, already_ours=ours)
+        finally:
+            setattr(this_module, "_load_tracker_port", kept_loader)
+        suite.ok("⛔ an item in `ready` assigned to this claim's identity alone is held, never read "
+                 "as unstarted", gated is not None and "possible orphan" in gated and not ours,
+                 repr((gated, ours)))
+
         # ⛔ A map's handle matches an assignee by an account id as well as a login, the shape a
         # tracker addressing people by id gives one.
         import config  # noqa: PLC0415 -- see `_load_tracker_port`
