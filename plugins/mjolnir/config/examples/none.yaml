@@ -378,6 +378,11 @@ built_check:
 approach_ask:
   asked: never
 
+fit_check:
+  runs: never
+  sources: []
+  corpus: skip
+
 # § 40's absent case, and on this project both of its shapes hold at once: no deploy target and no
 # status ladder at all. ⛔ The absence is still written rather than left out — a project that never
 # looked and a project that decided read identically otherwise.
