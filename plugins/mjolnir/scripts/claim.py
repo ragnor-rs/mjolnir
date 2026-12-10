@@ -1823,6 +1823,9 @@ HELD_ON_TRACKER = "held on the tracker"
 # under way or further on, whether or not this project maps `in_flight` itself.
 SHORT_OF_IN_FLIGHT = ("initial", "ready")
 
+# § 4.2's role an item nobody has started stands in.
+INITIAL = "initial"
+
 # The keys an assignee is matched on, across the shapes the adapters give one.
 _PERSON_KEYS = ("id", "login", "username")
 
@@ -1872,6 +1875,7 @@ def tracker_hold(
     role: str | None = None,
     landed_change: bool = False,
     notes: list[str] | None = None,
+    already_ours: list[str] | None = None,
 ) -> str | None:
     """What the tracker says against taking `item`, or `None` where it says nothing (§ 10).
 
@@ -1879,6 +1883,9 @@ def tracker_hold(
     past `in_flight` legitimately: a second change under it is an ordinary take, so only
     `in_flight` itself holds it then. `notes` collects what the reading did not take and does not
     hold the take on -- a project that maps no status to a role has no status to read.
+    `already_ours` collects the assignees of an item read as unstarted and already this claim's
+    own: standing in the `initial` role, assigned to the claiming identity alone. That item is not
+    held, and the assignee line says it already read as ours rather than writing it again.
 
     Read once no ref claims the item and before this session's own is published. ⛔ **Every
     reading that could not be taken holds the take**, named unread: an item whose status or
@@ -1893,6 +1900,9 @@ def tracker_hold(
         return f"{HELD_ON_TRACKER}: the tracker could not be addressed, {why}, so item {item}'s " \
             "status and assignees are unread."
     found: list[str] = []
+    # Whether the status was read as `initial`: the one reading under which an item assigned to
+    # this claim's own identity alone is unstarted rather than a possible orphan.
+    unstarted = False
     try:
         tracker = _load_tracker_port(configuration)
         if not tracker.implements("read_item"):
@@ -1908,6 +1918,7 @@ def tracker_hold(
                 )
         else:
             held_role, word, unread_why = tracker.role_held(item)
+            unstarted = held_role == INITIAL
             if held_role is None:
                 found.append(f"its status is unread ({unread_why})")
             elif held_role not in SHORT_OF_IN_FLIGHT and (
@@ -1937,7 +1948,13 @@ def tracker_hold(
                         )
                     elif others:
                         found.append(f"it is assigned to {_names(others)}, not to this claim's identity")
-                    if ours and not others:
+                    if ours and not others and unstarted:
+                        # ⛔ Unstarted and already ours: a tracker assigning new items to their
+                        # filer reads every self-filed item this way, so it is no evidence of work
+                        # under way and holds nothing (§ 10).
+                        if already_ours is not None:
+                            already_ours.extend(_named_person(one) for one in ours)
+                    elif ours and not others:
                         found.append(
                             f"it is assigned to {_names(ours)}, the identity this claim would write, "
                             "with no ref claiming it: a possible orphan or an item started by hand"
@@ -1951,6 +1968,18 @@ def tracker_hold(
         + "; and ".join(found)
         + ". An item the ordering picked is skipped and named; an item named on the invocation is "
         "put to the person, and `--take-over keep` or `--take-over replace` carries their answer."
+    )
+
+
+def already_ours_line(item: str, ours: list[str]) -> str:
+    """The assignee line for an item the tracker read as unstarted and already this claim's (§ 10).
+
+    Nothing is written: the item already says on the tracker what the claim would have it say.
+    """
+    names = ", ".join(f"`{one}`" for one in ours)
+    return (
+        f"{ASSIGNEE_LINE} not rewritten: item {item} already read as ours, assigned to {names}, "
+        "the identity this claim would write, in its `initial` status. Nothing was written."
     )
 
 
@@ -3137,13 +3166,16 @@ def _hold_tracker_reading(suite: Suite) -> None:
     def raises(number: str) -> dict[str, object]:
         raise port.HostUnavailable("the host did not answer")
 
+    ours: list[str] = []
+
     def held(root: str, tracker: dict[str, object], **stands: object) -> str | None:
         item.clear()
         item.update(stands)
+        ours.clear()
         kept = _load_tracker_port
         setattr(this_module, "_load_tracker_port", _fake_tracker(tracker))
         try:
-            return tracker_hold("12", skills_root=root)
+            return tracker_hold("12", skills_root=root, already_ours=ours)
         finally:
             setattr(this_module, "_load_tracker_port", kept)
 
@@ -3169,9 +3201,28 @@ def _hold_tracker_reading(suite: Suite) -> None:
                  repr(said))
 
         said = held(board, whole, status="Todo", assignees=[{"login": "me"}])
-        suite.ok("⛔ an item assigned to this claim's own identity with no ref is held as a possible "
-                 "orphan, never read as free",
-                 said is not None and "possible orphan" in said and "`me`" in said, repr(said))
+        suite.ok("⛔ an item in `initial` assigned to this claim's own identity alone is not held, "
+                 "and reads as already ours",
+                 said is None and ours == ["me"], repr((said, ours)))
+
+        said = held(board, whole, status="In Progress", assignees=[{"login": "me"}])
+        suite.ok("⛔ an item past `initial` assigned to this claim's own identity with no ref is "
+                 "held as a possible orphan, never read as free",
+                 said is not None and "possible orphan" in said and "`me`" in said and not ours,
+                 repr((said, ours)))
+        said = held(board, whole, status="Merged", assignees=[{"login": "me"}])
+        suite.ok("⛔ so is one further on, the status and the possible orphan both named",
+                 said is not None and "`code_landed`" in said and "possible orphan" in said
+                 and not ours, repr((said, ours)))
+
+        said = held(board, whole, status="Todo", assignees=[{"login": "me"}, {"login": "somebody"}])
+        suite.ok("⛔ an item in `initial` with a co-assignee besides this claim's identity is held",
+                 said is not None and "`somebody`" in said and not ours, repr((said, ours)))
+
+        said = held(board, whole, status="a column nothing maps", assignees=[{"login": "me"}])
+        suite.ok("⛔ an item assigned to this claim's identity whose status is unread is held",
+                 said is not None and "status is unread" in said and "possible orphan" in said
+                 and not ours, repr((said, ours)))
 
         said = held(board, {"read_item": reads}, status="Todo", assignees=[{"login": "me"}])
         suite.ok("⛔ where whose identity it is cannot be read, the assignee still holds the take",
@@ -3227,6 +3278,41 @@ def _hold_tracker_reading(suite: Suite) -> None:
             setattr(this_module, "_load_tracker_port", kept_loader)
         suite.ok("⛔ a project mapping no status to a role is told the status was not read",
                  any("no status here maps a role" in note for note in notes), repr((quiet, notes)))
+
+        # ⛔ With no status to read, nothing says the item is unstarted, so an item assigned to
+        # this claim's own identity is still held as a possible orphan.
+        item.update(assignees=[{"login": "me"}])
+        ours.clear()
+        setattr(this_module, "_load_tracker_port", unmapped_loader)
+        try:
+            unladdered = tracker_hold("12", skills_root=board, already_ours=ours)
+        finally:
+            setattr(this_module, "_load_tracker_port", kept_loader)
+        suite.ok("⛔ and an item assigned to this claim's identity there is held, its status unread",
+                 unladdered is not None and "possible orphan" in unladdered and not ours,
+                 repr((unladdered, ours)))
+
+        # ⛔ `ready` is short of `in_flight` but past `initial`, so an item standing in it and
+        # assigned to this claim's identity is gated and may be under way: still held.
+        def in_ready(number: object) -> tuple[str | None, str | None, str | None]:
+            return "ready", "Ready", None
+
+        def ready_loader(configuration: config.Config) -> port.Port:
+            # A port over a project whose item stands in a status mapped to `ready`.
+            tracker = _fake_tracker(whole)(configuration)
+            setattr(tracker, "role_held", in_ready)
+            return tracker
+
+        item.update(status="Ready", assignees=[{"login": "me"}])
+        ours.clear()
+        setattr(this_module, "_load_tracker_port", ready_loader)
+        try:
+            gated = tracker_hold("12", skills_root=board, already_ours=ours)
+        finally:
+            setattr(this_module, "_load_tracker_port", kept_loader)
+        suite.ok("⛔ an item in `ready` assigned to this claim's identity alone is held, never read "
+                 "as unstarted", gated is not None and "possible orphan" in gated and not ours,
+                 repr((gated, ours)))
 
         # ⛔ A map's handle matches an assignee by an account id as well as a login, the shape a
         # tracker addressing people by id gives one.
@@ -3318,6 +3404,22 @@ def _hold_tracker_reading(suite: Suite) -> None:
             suite.ok("and keep writes beside the existing assignee, the line naming both",
                      code == 0 and assigned == [("13", AUTHENTICATED, False)]
                      and "asked to keep" in said and "`somebody`, `me`" in said, said)
+
+            assigned.clear()
+            item.update(status="Todo", assignees=[{"login": "me"}])
+            code, said = took("14")
+            suite.ok("⛔ an unstarted item already ours is claimed with no take-over, the tree cut",
+                     code == 0 and bool(published("14")) and (Path(trees) / "14-x").is_dir()
+                     and HELD_ON_TRACKER not in said, said)
+            suite.ok("and the assignee line says it already read as ours, nothing rewritten",
+                     not assigned and "already read as ours" in said and "`me`" in said
+                     and "Nothing was written" in said, said)
+
+            item.update(status="In Progress", assignees=[{"login": "me"}])
+            code, said = took("15")
+            suite.ok("⛔ but one already in flight and ours is refused, nothing left behind",
+                     code != 0 and "possible orphan" in said and not published("15")
+                     and not assigned, said)
 
 
 def _listed(value: object) -> list[object]:
@@ -5706,11 +5808,14 @@ class _Arguments:
     take_over: str | None
 
 
-def _tracker_gate(args: "_Arguments") -> Callable[[bool], None] | None:
+def _tracker_gate(
+    args: "_Arguments", already_ours: list[str]
+) -> Callable[[bool], None] | None:
     """The hook `take` runs before it publishes: § 10's tracker reading, or nothing to run.
 
     A branch carrying no item names nothing on a tracker. ⛔ A take-over the person answered
     still has the reading taken, so the reply can say what was taken over, but it holds nothing.
+    `already_ours` receives the assignees of an item read as unstarted and already this claim's.
     """
     item = args.item
     if not item:
@@ -5720,7 +5825,7 @@ def _tracker_gate(args: "_Arguments") -> Callable[[bool], None] | None:
         notes: list[str] = []
         held = tracker_hold(
             item, skills_root=args.skills_root, role=args.assign_role,
-            landed_change=landed_change, notes=notes,
+            landed_change=landed_change, notes=notes, already_ours=already_ours,
         )
         for note in notes:
             print(f"tracker: {note}.")
@@ -5891,6 +5996,7 @@ def main(argv: list[str]) -> int:
                 )[0]
             )
         elif args.command == "take":
+            already_ours: list[str] = []
             print(
                 take(
                     args.repo_root,
@@ -5905,16 +6011,19 @@ def main(argv: list[str]) -> int:
                     grouping_value=args.grouping_value,
                     grouping=args.grouping,
                     skills_root=args.skills_root,
-                    before_publish=_tracker_gate(args),
+                    before_publish=_tracker_gate(args, already_ours),
                 )
             )
             # ⛔ After the claim and outside it: whatever this answers, the claim stands and the
             # exit is the claim's. A branch carrying no item names nothing on a tracker to assign.
             if args.item:
-                print(assign_claimed(
-                    args.item, skills_root=args.skills_root, role=args.assign_role,
-                    take_over=args.take_over,
-                ))
+                print(
+                    already_ours_line(args.item, already_ours) if already_ours
+                    else assign_claimed(
+                        args.item, skills_root=args.skills_root, role=args.assign_role,
+                        take_over=args.take_over,
+                    )
+                )
                 # ⛔ The same command and the same standing: a claim that was refused or given
                 # back raised above, so this line is reached only over a claim that is taken.
                 print(advance_claimed(args.item, skills_root=args.skills_root))
