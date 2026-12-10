@@ -2089,7 +2089,19 @@ def set_labels(key: str, labels: list[str]) -> Block:
     return read_item(key)
 
 
-def assign(key: str, who: str = "@me") -> Block:
+def read_identity() -> Block:
+    """Who the credential is, in the shape `read_item` gives an assignee (`id`, `name`)."""
+    me = _site_facts()["me"]
+    account = me.get("accountId")
+    if not isinstance(account, str) or not account:
+        raise HostUnavailable(
+            f"`GET {API}/myself` answered with no account id, so who this "
+            "credential is could not be established -- which is not the same as nobody."
+        )
+    return {"id": account, "name": me.get("displayName")}
+
+
+def assign(key: str, who: str = "@me", replace: bool = False) -> Block:
     """The item assigned to the person the role acts for.
 
     ⚠️ This says *taken* and nothing more. Where every session authenticates as
@@ -2104,7 +2116,13 @@ def assign(key: str, who: str = "@me") -> Block:
     the host. ⚠️ Which is why there is no handle guard here of the kind the
     tracker next door needs: an id this module puts into a body came out of an
     answer it read, and holding it would be checking the host against itself.
+
+    ⚠️ `replace` changes nothing here: an issue holds one assignee, so every write
+    replaces whoever held it, asked for or not. It is taken so the port's one call
+    reads the same on every tracker, and the claim's `assignee:` line reads the
+    item back to say what the write actually left.
     """
+    del replace
     item = read_item(key)
     if who in ("@me", "me"):
         account = str(_site_facts()["me"].get("accountId") or "")
@@ -2822,6 +2840,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "read_comments": read_comments,
     "set_labels": set_labels,
     "assign": assign,
+    "read_identity": read_identity,
     "link_dependency": link_dependency,
     "read_blockers": read_blockers,
     "link_relation": link_relation,

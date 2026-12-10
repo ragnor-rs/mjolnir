@@ -38,6 +38,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Callable, Protocol
 
 if TYPE_CHECKING:
@@ -1573,6 +1574,7 @@ def take(
     _release_on_tree_failure: bool = True,
     _item_precheck: bool = True,
     _item_postcheck: bool = True,
+    before_publish: Callable[[], None] | None = None,
 ) -> str:
     """Claim the item, then cut the tree. Raises `ClaimError` on a refusal.
 
@@ -1646,6 +1648,11 @@ def take(
                 f"{', '.join('`' + b + '`' for b, _ in contending)}, which is not the name this "
                 f"start would have used (`{branch}`).\n{held.report()}"
             )
+
+    # ⛔ § 10's tracker reading, once no ref claims the item and before this session's own is
+    # published: a hold raises here and leaves nothing behind, since nothing has been written yet.
+    if before_publish is not None:
+        before_publish()
 
     if url:
         args = ["push", "--porcelain", remote, f"{base}:{REFS_PREFIX}{branch}"]
@@ -1789,13 +1796,145 @@ def _identity_to_assign(configuration: config.Config, stated: str | None) -> tup
     )
 
 
+# The person's two answers to a take-over (§ 10): the identity written beside the existing
+# assignee, or in their place.
+TAKE_OVER_KEEP = "keep"
+TAKE_OVER_REPLACE = "replace"
+TAKE_OVER = (TAKE_OVER_KEEP, TAKE_OVER_REPLACE)
+
+# How a take the tracker held opens, so a role tells it from a ref that is taken.
+HELD_ON_TRACKER = "held on the tracker"
+
+# § 4.2's roles short of `in_flight`, in its own order. An item standing in any other role reads as
+# under way or further on, whether or not this project maps `in_flight` itself.
+SHORT_OF_IN_FLIGHT = ("initial", "ready")
+
+# The keys an assignee is matched on, across the shapes the adapters give one.
+_PERSON_KEYS = ("id", "login", "username")
+
+
+def _named_person(one: Mapping[str, object]) -> str:
+    """An assignee by the most readable name its shape carries."""
+    for key in ("login", "username", "name", "id"):
+        value = one.get(key)
+        if isinstance(value, str) and value:
+            return value
+    return "an assignee with no name"
+
+
+def _names(group: list[dict[str, config.Value]]) -> str:
+    return ", ".join(f"`{_named_person(one)}`" for one in group)
+
+
+def _same_person(one: Mapping[str, object], other: Mapping[str, object]) -> bool:
+    return any(
+        isinstance(one.get(key), str) and one.get(key) and one.get(key) == other.get(key)
+        for key in _PERSON_KEYS
+    )
+
+
+def _claiming_identity(
+    configuration: config.Config, tracker: port.Port, role: str | None
+) -> tuple[dict[str, object] | None, str]:
+    """`(the identity the claim would write, why it is unestablished)`, in an assignee's shape."""
+    who, _provenance = _identity_to_assign(configuration, role)
+    if who != AUTHENTICATED:
+        handle = who.lstrip("@")
+        return {"login": handle, "username": handle}, ""
+    if not tracker.implements("read_identity"):
+        return None, f"`read_identity` is unavailable here, so {tracker.fallback('read_identity')}"
+    outcome = tracker.invoke("read_identity")
+    if not outcome.performed or not isinstance(outcome.result, dict):
+        return None, f"`read_identity` did not answer: {outcome.detail}"
+    return dict(outcome.result), ""
+
+
+def tracker_hold(
+    item: str,
+    *,
+    skills_root: str | Path = ".",
+    role: str | None = None,
+) -> str | None:
+    """What the tracker says against taking `item`, or `None` where it says nothing (§ 10).
+
+    Read once no ref claims the item and before this session's own is published. ⛔ **Every
+    reading that could not be taken holds the take**, named unread: an item whose status or
+    assignees went unread is never read as free. The ref stays the claim, and nothing here is
+    read as one.
+    """
+    import config  # noqa: PLC0415 -- only `take` with an item needs the configuration
+
+    configuration, stop = config.read_or_why(str(skills_root))
+    if configuration is None:
+        why = stop or f"no configuration was found at {str(skills_root)!r}"
+        return f"{HELD_ON_TRACKER}: the tracker could not be addressed, {why}, so item {item}'s " \
+            "status and assignees are unread."
+    found: list[str] = []
+    try:
+        tracker = _load_tracker_port(configuration)
+        if not tracker.implements("read_item"):
+            return (
+                f"{HELD_ON_TRACKER}: `read_item` is unavailable here, so item {item}'s status "
+                "and assignees are unread."
+            )
+        if tracker.roles():
+            held_role, word, unread_why = tracker.role_held(item)
+            if held_role is None:
+                found.append(f"its status is unread ({unread_why})")
+            elif held_role not in SHORT_OF_IN_FLIGHT:
+                found.append(
+                    f"it stands in the `{held_role}` status (`{word}`), under way or further on, "
+                    "with no ref claiming it"
+                )
+        outcome = tracker.invoke("read_item", item)
+        if not outcome.performed or not isinstance(outcome.result, dict):
+            found.append(f"its assignees are unread ({outcome.detail})")
+        else:
+            raw = outcome.result.get("assignees")
+            if raw is None:
+                found.append("its assignees are unread (the read carried no assignee field)")
+            else:
+                people = [dict(one) for one in config.as_list(raw) if isinstance(one, dict)]
+                if people:
+                    mine, unknown = _claiming_identity(configuration, tracker, role)
+                    others = [one for one in people if mine is None or not _same_person(one, mine)]
+                    ours = [one for one in people if mine is not None and _same_person(one, mine)]
+                    if mine is None:
+                        found.append(
+                            f"it is assigned to {_names(people)}, and whether that is the identity "
+                            f"this claim would write is unestablished ({unknown})"
+                        )
+                    elif others:
+                        found.append(f"it is assigned to {_names(others)}, not to this claim's identity")
+                    if ours and not others:
+                        found.append(
+                            f"it is assigned to {_names(ours)}, the identity this claim would write, "
+                            "with no ref claiming it: a possible orphan or an item started by hand"
+                        )
+    except Exception as error:  # noqa: BLE001 -- a reading that raised is unread, never free
+        found.append(f"the reading raised {error.__class__.__name__}: {error}")
+    if not found:
+        return None
+    return (
+        f"{HELD_ON_TRACKER}: item {item} is not claimed, because "
+        + "; and ".join(found)
+        + ". An item the ordering picked is skipped and named; an item named on the invocation is "
+        "put to the person, and `--take-over keep` or `--take-over replace` carries their answer."
+    )
+
+
 def assign_claimed(
     item: str,
     *,
     skills_root: str | Path = ".",
     role: str | None = None,
+    take_over: str | None = None,
 ) -> str:
     """Write the assignee beside a claim already taken, and say what was written or why not.
+
+    `take_over` is the person's answer where the tracker held the take (§ 10): `keep` writes
+    beside the existing assignee, `replace` in their place, and the line says what the item reads
+    afterwards.
 
     ⛔ **Nothing here can undo the claim.** The ref is the claim and the assignee sits beside it
     (§ 10). A write that could not be made is reported in words the reply carries, the claim
@@ -1809,6 +1948,7 @@ def assign_claimed(
         why = stop or f"no configuration was found at {str(skills_root)!r}"
         return f"{ASSIGNEE_LINE} not written: the tracker could not be addressed, {why}. {stands}"
     who, provenance = _identity_to_assign(configuration, role)
+    replace = take_over == TAKE_OVER_REPLACE
     try:
         tracker = _load_tracker_port(configuration)
         if not tracker.implements("assign"):
@@ -1816,14 +1956,28 @@ def assign_claimed(
                 f"{ASSIGNEE_LINE} not written: `assign` is unavailable here, so "
                 f"{tracker.fallback('assign')} {stands}"
             )
-        outcome = tracker.invoke("assign", item, who)
+        outcome = (
+            tracker.invoke("assign", item, who, replace=True) if replace
+            else tracker.invoke("assign", item, who)
+        )
     except Exception as error:  # noqa: BLE001 -- any failure is reported, never raised past the claim
         return (
             f"{ASSIGNEE_LINE} not written: the write raised {error.__class__.__name__}: "
             f"{error}. {stands}"
         )
     if outcome.performed:
-        return f"{ASSIGNEE_LINE} written on item {item} as {provenance}."
+        written = f"{ASSIGNEE_LINE} written on item {item} as {provenance}."
+        if take_over is None:
+            return written
+        # ⛔ What the write left, read back off the item the port answered with, so the line says
+        # which of the person's answers was carried out rather than which was asked for (§ 10).
+        result = outcome.result
+        raw = result.get("assignees") if isinstance(result, dict) else None
+        people: list[config.Value] = raw if isinstance(raw, list) else []
+        left = [_named_person(one) for one in people if isinstance(one, dict)]
+        now = ", ".join(f"`{one}`" for one in left) if left else "nobody it could name"
+        asked = "replace" if replace else "keep"
+        return f"{written} Taken over, asked to {asked} the existing assignee; the item now reads {now}."
     kind = "failed" if outcome.failed else "was not performed"
     return f"{ASSIGNEE_LINE} not written: the write {kind}: {outcome.detail} {stands}"
 
@@ -2742,6 +2896,11 @@ def _bare_world(stack: _Named) -> tuple[str, str, str]:
     return str(origin), str(one), str(two)
 
 
+def _free_item(number: str) -> dict[str, object]:
+    """An item § 10's tracker reading finds nothing against: open, and assigned to nobody."""
+    return {"number": number, "state": "open", "assignees": []}
+
+
 def _fake_tracker(operations: dict[str, object]) -> Callable[[config.Config], port.Port]:
     """A tracker port over the configuration handed in, answered by `operations` and no host."""
     import port  # noqa: PLC0415 -- see `_load_tracker_port`
@@ -2906,7 +3065,7 @@ def _hold_assignee(suite: Suite) -> None:
             trees = str(Path(world) / "trees")
             out, err = io.StringIO(), io.StringIO()
             kept = _load_tracker_port
-            setattr(this_module, "_load_tracker_port", _fake_tracker({"assign": refuses}))
+            setattr(this_module, "_load_tracker_port", _fake_tracker({"assign": refuses, "read_item": _free_item}))
             try:
                 with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                     code = main([
@@ -2923,6 +3082,136 @@ def _hold_assignee(suite: Suite) -> None:
             suite.ok("and the command's output carries the failure in words",
                      "not written" in out.getvalue() and "claim stands" in out.getvalue(),
                      out.getvalue())
+
+
+def _hold_tracker_reading(suite: Suite) -> None:
+    """§ 10's tracker reading before a take: each arm planted, and a take-over carried out."""
+    import port  # noqa: PLC0415 -- see `_load_tracker_port`
+
+    this_module = sys.modules[__name__]
+    item: dict[str, object] = {}
+    assigned: list[tuple[str, str, bool]] = []
+
+    def reads(number: str) -> dict[str, object]:
+        return {"number": number, **item}
+
+    def identity() -> dict[str, object]:
+        return {"login": "me"}
+
+    def assigns(number: str, who: str = AUTHENTICATED, replace: bool = False) -> dict[str, object]:
+        assigned.append((str(number), who, replace))
+        held = [] if replace else list(_listed(item.get("assignees")))
+        return {"number": number, "assignees": [*held, {"login": "me"}]}
+
+    def raises(number: str) -> dict[str, object]:
+        raise port.HostUnavailable("the host did not answer")
+
+    def held(root: str, tracker: dict[str, object], **stands: object) -> str | None:
+        item.clear()
+        item.update(stands)
+        kept = _load_tracker_port
+        setattr(this_module, "_load_tracker_port", _fake_tracker(tracker))
+        try:
+            return tracker_hold("12", skills_root=root)
+        finally:
+            setattr(this_module, "_load_tracker_port", kept)
+
+    whole: dict[str, object] = {"read_item": reads, "read_identity": identity}
+    with tempfile.TemporaryDirectory() as tmp:
+        board = _status_project(Path(tmp) / "board", "github-projects.yaml")
+
+        said = held(board, whole, status="Todo", assignees=[])
+        suite.ok("an item in its first status with nobody assigned is not held", said is None,
+                 repr(said))
+
+        said = held(board, whole, status="In Progress", assignees=[])
+        suite.ok("⛔ an item in `in_flight` with no ref claiming it is held, the status named",
+                 said is not None and HELD_ON_TRACKER in said and "`in_flight`" in said
+                 and "`In Progress`" in said, repr(said))
+        said = held(board, whole, status="Merged", assignees=[])
+        suite.ok("⛔ so is one further on than `in_flight`", said is not None
+                 and "`code_landed`" in said, repr(said))
+
+        said = held(board, whole, status="Todo", assignees=[{"login": "somebody"}])
+        suite.ok("⛔ an item assigned to somebody else is held, and the assignee is named",
+                 said is not None and "`somebody`" in said and "not to this claim's identity" in said,
+                 repr(said))
+
+        said = held(board, whole, status="Todo", assignees=[{"login": "me"}])
+        suite.ok("⛔ an item assigned to this claim's own identity with no ref is held as a possible "
+                 "orphan, never read as free",
+                 said is not None and "possible orphan" in said and "`me`" in said, repr(said))
+
+        said = held(board, {"read_item": reads}, status="Todo", assignees=[{"login": "me"}])
+        suite.ok("⛔ where whose identity it is cannot be read, the assignee still holds the take",
+                 said is not None and "unestablished" in said and "read_identity" in said, repr(said))
+
+        said = held(board, {}, status="Todo", assignees=[])
+        suite.ok("⛔ `read_item` unavailable holds the take, the reading named unread",
+                 said is not None and "unread" in said and "read_item" in said, repr(said))
+        said = held(board, {"read_item": raises, "read_identity": identity})
+        suite.ok("⛔ a read the host did not answer holds the take, never reads as free",
+                 said is not None and "unread" in said and "did not answer" in said, repr(said))
+        said = held(board, whole, status="Todo")
+        suite.ok("⛔ an answer carrying no assignee field reads the assignees unread",
+                 said is not None and "assignees are unread" in said, repr(said))
+        said = held(board, whole, status="a column nothing maps", assignees=[])
+        suite.ok("⛔ a status word nothing maps reads the status unread",
+                 said is not None and "status is unread" in said, repr(said))
+
+        # ⛔ Through the command: a hold is a refusal that leaves nothing behind, and a take-over is
+        # the person's answer carried into the assignee write.
+        with tempfile.TemporaryDirectory() as world:
+            class _Stack:
+                name = world
+
+            origin, one, _ = _bare_world(_Stack())
+            _status_project(Path(one), "github-projects.yaml")
+            trees = str(Path(world) / "trees")
+            tracker = {**whole, "assign": assigns}
+
+            def took(number: str, *extra: str) -> tuple[int, str]:
+                out, err = io.StringIO(), io.StringIO()
+                kept = _load_tracker_port
+                setattr(this_module, "_load_tracker_port", _fake_tracker(tracker))
+                try:
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        code = main([
+                            "take", "--repo-root", one, "--branch-prefix", "feature",
+                            "--item", number, "--title", "x", "--tree-dir", trees,
+                            "--skills-root", one, *extra,
+                        ])
+                finally:
+                    setattr(this_module, "_load_tracker_port", kept)
+                return int(str(code)), out.getvalue() + err.getvalue()
+
+            def published(number: str) -> str:
+                return git(origin, "rev-parse", "--verify", "--quiet",
+                           f"{REFS_PREFIX}feature/{number}-x", check=False).stdout.strip()
+
+            item.clear()
+            item.update(status="Todo", assignees=[{"login": "somebody"}])
+            code, said = took("12")
+            suite.ok("⛔ a take the tracker holds is refused before any ref or tree exists",
+                     code != 0 and HELD_ON_TRACKER in said and not published("12")
+                     and not (Path(trees) / "12-x").exists() and not assigned, said)
+
+            code, said = took("12", "--take-over", "replace")
+            suite.ok("⛔ the person's take-over claims it, and replace is what the write asks for",
+                     code == 0 and bool(published("12")) and assigned == [("12", AUTHENTICATED, True)]
+                     and "asked to replace" in said and "now reads `me`" in said, said)
+
+            assigned.clear()
+            item.update(status="Todo", assignees=[{"login": "somebody"}])
+            code, said = took("13", "--take-over", "keep")
+            suite.ok("and keep writes beside the existing assignee, the line naming both",
+                     code == 0 and assigned == [("13", AUTHENTICATED, False)]
+                     and "asked to keep" in said and "`somebody`, `me`" in said, said)
+
+
+def _listed(value: object) -> list[object]:
+    """A list, or the empty one: the fixtures' own reading of an assignee field."""
+    return list(value) if isinstance(value, list) else []
 
 
 def _status_project(root: Path, example: str, reversal: str | None = None) -> str:
@@ -2953,7 +3242,7 @@ def _hold_status(suite: Suite) -> None:
     moved: list[tuple[str, object]] = []
 
     def reads(number: str) -> dict[str, object]:
-        return {"number": number, "status": held.get(str(number))}
+        return {"number": number, "status": held.get(str(number)), "assignees": []}
 
     def moves(number: str, status: object = None) -> dict[str, object]:
         moved.append((str(number), status))
@@ -5087,7 +5376,7 @@ def self_test() -> int:
             # ⛔ The fixture is a shipped example naming a real tracker, so the assignee write
             # `take` now performs is pointed at a tracker that assigns nothing and reaches no host.
             kept_loader = _load_tracker_port
-            setattr(this_module, "_load_tracker_port", _fake_tracker({}))
+            setattr(this_module, "_load_tracker_port", _fake_tracker({"read_item": _free_item}))
             try:
                 with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                     code = main([
@@ -5232,6 +5521,7 @@ def self_test() -> int:
 
     _hold_assignee(suite)
     _hold_status(suite)
+    _hold_tracker_reading(suite)
     _hold_attempts(suite)
 
     print()
@@ -5302,6 +5592,28 @@ class _Arguments:
     force: bool
     keep_ref: bool
     assign_role: str | None
+    take_over: str | None
+
+
+def _tracker_gate(args: "_Arguments") -> Callable[[], None] | None:
+    """The hook `take` runs before it publishes: § 10's tracker reading, or nothing to run.
+
+    A branch carrying no item names nothing on a tracker. ⛔ A take-over the person answered
+    still has the reading taken, so the reply can say what was taken over, but it holds nothing.
+    """
+    item = args.item
+    if not item:
+        return None
+
+    def gate() -> None:
+        held = tracker_hold(item, skills_root=args.skills_root, role=args.assign_role)
+        if held is None:
+            return
+        if args.take_over is None:
+            raise ClaimError(f"refused: {held}")
+        print(f"take-over ({args.take_over}): {held}")
+
+    return gate
 
 
 def main(argv: list[str]) -> int:
@@ -5391,6 +5703,15 @@ def main(argv: list[str]) -> int:
                 help="the role whose holder § 27's map writes as the assignee, read only where "
                 "`readiness` names no `assignee_matches_role` role, which otherwise wins",
             )
+            # ⛔ A person's answer and never a default (§ 10): the tracker held the take, the
+            # person said to take the item over, and this says what becomes of the assignee.
+            node.add_argument(
+                "--take-over",
+                choices=TAKE_OVER,
+                default=None,
+                help="take an item the tracker reads as held, keeping the existing assignee "
+                "beside this one or replacing it -- the person's answer, never a default",
+            )
             grouping_flags(node)
         if name in ("take", "release"):
             # ⛔ Not required for `take` any more, and the refusal moved into `take` itself rather
@@ -5467,12 +5788,16 @@ def main(argv: list[str]) -> int:
                     grouping_value=args.grouping_value,
                     grouping=args.grouping,
                     skills_root=args.skills_root,
+                    before_publish=_tracker_gate(args),
                 )
             )
             # ⛔ After the claim and outside it: whatever this answers, the claim stands and the
             # exit is the claim's. A branch carrying no item names nothing on a tracker to assign.
             if args.item:
-                print(assign_claimed(args.item, skills_root=args.skills_root, role=args.assign_role))
+                print(assign_claimed(
+                    args.item, skills_root=args.skills_root, role=args.assign_role,
+                    take_over=args.take_over,
+                ))
                 # ⛔ The same command and the same standing: a claim that was refused or given
                 # back raised above, so this line is reached only over a claim that is taken.
                 print(advance_claimed(args.item, skills_root=args.skills_root))
