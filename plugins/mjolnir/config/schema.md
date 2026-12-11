@@ -310,8 +310,10 @@ reviewing role **records** — the verdicts, and the answer to every ask it make
 **never merges and never waives**; a hook (§7) is what refuses an act on the strength of that
 record, and the record is written whether or not one is installed.
 
-**Launching a change's test tiers is the reviewing leg's, and no role on this list launches one
-anywhere else.** [§ 31](#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) states what
+**Launching a change's test tiers is the reviewing leg's, and the one other launch is a
+release's, at the head it releases
+([§ 56](#56-the-runs-a-release-takes-at-the-head-it-releases)).** No role on this list launches one
+anywhere else. [§ 31](#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) states what
 each tier needs before it can run at all, and the launch is the act over that list. What the act
 comprises and which suites it is owed for are the role's own — the first because the report's form
 is procedure, the second because it is a question about what the project's own build already runs.
@@ -473,9 +475,10 @@ the only reader, which is a reason to map one rather than a reason to trust the 
   ask was already the finishing role's. Neither half is a `done:` check a project could configure —
   §13 refuses both, because a check an adopter answers is either a route's own thoroughness turned
   down by configuration or a merge licensed by it. The skipped leg also takes the launch: the
-  finishing role launches no tier, so such a project has its § 31 suites answered by whatever its
-  own build runs and by nothing else — **named in the merge ask beside the missing leg**, since a
-  suite nobody launched is a suite nothing reports.
+  finishing role launches no tier, so such a project has its § 31 suites answered, for a change, by
+  whatever its own build runs and by nothing else (a release's runs at its head being § 56's) —
+  **named in the merge ask beside the missing leg**, since a suite nobody launched is a suite
+  nothing reports.
 - **An absent finishing role is where the route ends**, not a leg to hand past: nothing else opens
   a change, so handed-over work stops there. The starting role says so in its reply.
 - **An absent closing-out role leaves [§ 12](#12-ordering)'s ordering to whatever else a project
@@ -6371,8 +6374,9 @@ And no check in `host.checks` whose command answers about this project's counts,
 one's.
 
 **What reads this facet.** The verdict is produced by the carrier shipped with this surface, run as
-a host check like any other (§ 2). The role that launches a tier is the reviewing one
-([§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask)) and is not this facet's to
+a host check like any other (§ 2). The roles that launch a tier are the reviewing one
+([§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask)) and a release at its head
+([§ 56](#56-the-runs-a-release-takes-at-the-head-it-releases)), and neither is this facet's to
 state: what is configuration here is the declaration, the report and the floor, and what is
 procedure is the arithmetic over them.
 
@@ -8603,6 +8607,9 @@ test_tiers:
       named:                # optional; how the tests an item names are run, § 55's
         cases: "<the glob a file this suite's cases live in matches>"
         command: "<runs exactly the node ids appended to it, printing § 16's report>"
+  at_release:               # optional; absent, a release runs nothing at its head (§ 56)
+    smoke: "<the tier a release runs whole>"
+    item_tests: false
   absent_reason: "…"        # required where the carrier is none
   revisit_when: "…"         # where a trigger for the absence exists
 ```
@@ -8806,8 +8813,9 @@ names the project states. ⛔ Held to the list and never to a root of it: a tier
 and a target names its own repository, so a tier refused on a target says nothing about which
 repository either is in. A project stating `deploy: []` may refuse a tier on nothing.
 
-The role that launches a tier is the reviewing one
-([§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask)), and the refusal is that
+The roles that launch a tier are the reviewing one
+([§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask)) and a release at its head
+([§ 56](#56-the-runs-a-release-takes-at-the-head-it-releases)), and the refusal is the launching
 role's to perform — ⛔ on a reading, not on this list parsed again: the reader answers whether a
 named target refuses a suite, so the role matches no target name of its own. That is why a tier's
 record is printable rather than only validated.
@@ -11752,8 +11760,9 @@ precondition and never a hope: a scenario that did not run is reported against t
 deployed commit declares, by that section's arithmetic, and ⛔ **a tier that did not run is never
 reported as a tier that passed**.
 
-A project mapping no reviewing role has nothing that launches a tier at all, so this role's machine
-half is whatever that project's own build already ran and the record says so. That is not a licence
+A project mapping no reviewing role has nothing that launches a change's tiers, so this role's
+machine half is whatever that project's own build already ran and the record says so. A release's
+runs at its head (§ 56) are of the release and not of this item's change. That is not a licence
 for this role to launch one.
 
 An environment failure consumes no cycle of the pass and is reported as a precondition, never as a
@@ -13699,6 +13708,86 @@ name, and is never committed, for § 44's reason.
 Whether a test exercises the behaviour its criterion names is the tying role's judgement and the
 reviewer's after it. The carrier holds that the test exists where a suite runs it, the requirement,
 the exact command, the count and the binding.
+
+## 56. The runs a release takes at the head it releases
+
+Every run § The loop launches is taken at one change's head, before that change merges. A release
+combines several merges, so its head is one no run was taken at, and a release resting on runs
+taken at other heads is resting on runs of code it does not hold. This section states the runs a
+release takes at the head it releases, and the refusal a run that does not pass is.
+
+### What a project states
+
+```yaml
+test_tiers:
+  at_release:                # optional; absent, a release runs nothing at its head
+    smoke: "<the § 31 tier a release runs whole>"
+    item_tests: true         # whether each carried item's named tests (§ 55) run too
+```
+
+⛔ The block is refused empty, beside `test_tiers.carrier: none`, or carrying another key, and
+`item_tests` is true or false. `smoke` names a tier some § 31 suite is classified under, never the
+person-judged one, and no suite of it is opt-in, which the carrier never starts. Every suite of it
+states a `command`: the release launches the tier itself, and a
+suite whose verdict is a host workflow is one it cannot launch at the head, whose run carries no
+§ 16 count, so it would read as not run at every release. A project stating neither key releases
+as it did before this section.
+
+### The runs, and the launch they go through
+
+Before anything is written, the release takes its runs at the head of the tree being released. ⛔
+A tree carrying changes beyond its head is refused, since a run there is not of that head.
+
+- **The smoke tier is launched whole**, suite by suite, through the reviewing leg's launch: each
+  suite's needs are established by
+  [§ 31 → How a need is established](#how-a-need-is-established-before-a-suite-is-launched), and
+  then its own command runs in its own command root.
+- **Each carried item's named tests run** where `item_tests` is true, through
+  [§ 55](#55-an-items-criteria-tied-to-the-tests-that-exercise-them)'s own run. Which items a release
+  carries is the batch
+  [§ 34](#what-a-release-publishes-and-what-this-section-does-not-carry) reads. An item keeping no
+  ledger, or naming no test, contributes no run and refuses nothing.
+- A suite refused on the target asked about, short of a need, opt-in, or whose command § 19 says
+  spends is **not run**, for § 55's reason that a command a carrier runs is one the spend guard
+  never sees. ⛔ Not run is not passing.
+
+Each run is kept with its command, exit status, the count it printed (§ 16), the tail of its output
+and the head it ran at. The record is kept per version in § 11's store under `releases/`, bound to
+§ 44's binding, and is what a later reader of the release's evidence reads.
+
+### What refuses the release
+
+⛔ **A run that failed, could not run, or executed nothing refuses the release before anything is
+bumped, tagged or marked released.** A run passes only where it exited zero, executed one case or
+more, and every skip says what it wanted — § 48's rule. The refusal names each smoke suite by its
+command, and each item with each of its tests.
+
+⛔ **Runs taken at another head, tree or configuration refuse it too**, and so does a version with
+no runs kept. A record whose verdict disagrees with its own runs is unreadable, which is a stop. The
+one move admitted is the release's own: a head the runs' head is an ancestor of, whose commits since
+touch only the files `release.files` lists, is that head with its version written, and the runs
+stand for it. That is how the deploying role reads them at the commit a target serves.
+
+The gate is read in two places. The cutting role's plan reads it before any file is written, so a
+refused version writes nothing. ⛔ Where `item_tests` is true the plan is handed the batch it cuts,
+and a record whose items are not that batch is refused: runs taken for fewer items are not runs of
+the release. The deploying role reads it at the commit the target serves before
+it marks a grouping released.
+
+### What the release runs carrier holds
+
+`plugins/mjolnir/scripts/release_runs.py` is the one carrier:
+
+| Operation | What it does | Exits |
+|---|---|---|
+| `run` | takes every run at the head and keeps the record | 0 every run passed, 1 refused |
+| `read` | reports whether the kept record holds at the head now | 0 it holds, 1 not |
+| `path` | names where the record is kept | — |
+
+Every operation exits 2 where something could not be read, and `run` and `read` exit 3 where
+the project states no `at_release`. A version is kept under a file name derived from it, so any
+value a grouping carries can be one. Which tests an item names, and whether they exercise it, are
+§ 55's.
 
 ## What the toolkit installs into a project, and what takes it out
 

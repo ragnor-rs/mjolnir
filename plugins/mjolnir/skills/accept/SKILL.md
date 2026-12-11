@@ -145,7 +145,7 @@ rule: the handover is made one criterion wide, not one item wide.
 
 ⛔ **This role launches no tier.** Launching a change's test tiers is the **reviewing leg's**, by
 [`§ The loop`](../../config/schema.md#the-loop), which states
-that no role on that list launches one anywhere else — so this step **reads what that launch
+that the one other launch is a release's at its head — so this step **reads what that launch
 reported**, as the deploying role does. Which tiers exist and what each needs is
 [`§ 31`](../../config/schema.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)'s.
 Where the project maps no reviewing role nothing launched one at all: the machine half is whatever

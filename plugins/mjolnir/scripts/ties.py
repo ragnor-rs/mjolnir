@@ -738,6 +738,7 @@ def main(argv: list[str]) -> int:
 
 NAMED_SCRIPT = """\
 shift
+if [ $# -eq 0 ]; then echo "executed 3"; exit 0; fi
 n=$#
 case "$*" in *empty*) echo "executed 0"; exit 0;; esac
 echo "executed $n"
@@ -785,6 +786,7 @@ def _a_repository(where: str) -> str:
     _write(root, "e2e/test_whole.py", "def test_all():\n    pass\n")
     _write(root, "docs/e2e.md", E2E_REGISTER)
     _write(root, "named.sh", NAMED_SCRIPT)
+    _write(root, "VERSION", "0.9.0\n")
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "base")
     _git(root, "checkout", "-q", "-b", "feature")
