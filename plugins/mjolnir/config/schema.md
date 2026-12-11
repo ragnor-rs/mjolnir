@@ -5117,6 +5117,13 @@ which was done. ⛔ Taking an item over is a person's answer and is never the ca
 The name is `(prefix, number, slug)` — the prefix a function of the item's type
 ([§ 4.1](#41-type)), the number the item's own identifier, and the slug derived from its title.
 
+**The identifier is the one the tracker's `item_number` answers for the item as handed**
+([§ 3](#the-operations-and-what-an-absent-capability-does)), read before the name, the tree and the
+by-item lookup are derived. On a tracker whose identifier carries a project key, the number alone
+and the key are one item, and derived apart they would be two refs that neither lookup matches, so
+two sessions could each hold the item. An item the tracker refuses is a stop naming its refusal. A
+tracker with no `item_number` leaves the item as handed, which is that operation's fallback.
+
 **The derivation is performed by the carrier and is not a rule a role applies.** A slug described
 in prose is followed differently by two readers — measured 2026-10-19, when three items were started
 twice under two names each, one session carrying the first few words of the title and the other the
