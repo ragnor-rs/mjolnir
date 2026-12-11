@@ -383,6 +383,11 @@ fit_check:
   sources: []
   corpus: skip
 
+try_it:
+  # § 53's absent case: no not-live target is named, so `human_verification` is put as before
+  # and the hand-over says no target is configured.
+  target: none
+
 # § 40's absent case, and on this project both of its shapes hold at once: no deploy target and no
 # status ladder at all. ⛔ The absence is still written rather than left out — a project that never
 # looked and a project that decided read identically otherwise.

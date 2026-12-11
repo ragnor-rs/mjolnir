@@ -736,6 +736,11 @@ fit_check:
   sources: []
   corpus: skip
 
+try_it:
+  # § 53's absent case: no not-live target is named, so `human_verification` is put as before
+  # and the hand-over says no target is configured.
+  target: none
+
 # § 40's stated arm, and the only shipped example that carries one: this is the ladder with an
 # `accepted` role in it, so it is the one project here where somebody judges a deployed item
 # before a release may carry it. ⛔ `identity` is keyed by a target's own `name` from `deploy`

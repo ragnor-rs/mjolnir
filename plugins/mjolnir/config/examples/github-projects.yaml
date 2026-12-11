@@ -627,6 +627,11 @@ fit_check:
   sources: []
   corpus: skip
 
+try_it:
+  # § 53's absent case: no not-live target is named, so `human_verification` is put as before
+  # and the hand-over says no target is configured.
+  target: none
+
 # § 40's absent case, and the shape worth showing: this project **deploys** and still judges
 # nothing through the procedure, because its ladder maps no `accepted` role at all — an item goes
 # from code landed to finished and there is no state between them for a verdict to be written
