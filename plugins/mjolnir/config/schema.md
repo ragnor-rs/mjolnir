@@ -5680,6 +5680,45 @@ branch_model:
   spell the prefix it cannot know.
 - **It is read only under `kind: worktree`**, there being no tree to prune under `in_place`.
 
+### A directory under `tree_dir` that is no longer a tree
+
+**What `tree_dir` holds besides its trees is read by the sweep on the event that opens a session,
+and an entry holding no file is removed.** The removal above and the release act on the trees git
+lists, so a directory git no longer lists is outside both. Whatever recreates one after its tree is
+removed leaves it there for good. Measured in one adopting project: a build daemon that had served
+four released trees started a build for the main checkout, and in the same second recreated two
+empty cache directories at each of the four old paths, sixteen directories and no file, which
+nothing removed. The cause is the build tool's, and stopping it before a removal would also stop
+the daemons other sessions use. So the carrier is a sweep over what the directory holds, which does
+not depend on what recreated it.
+
+Each entry directly under `tree_dir` is held against the registered worktrees, and it is one of
+these:
+
+| the entry | what the sweep does |
+|---|---|
+| a registered worktree, or a directory one is under | nothing, whatever it holds: [the subsection above](#pruning-a-tree-whose-branch-has-landed) decides it |
+| not a tree, and holding no file however deep | removed, and the report names it. An empty directory tree is one, and so is one holding only symlinks, by the symlink rule above |
+| not a tree, and holding any file | named with what it holds, and never removed: it may be the only copy of something, and nothing here can tell a cache from a credential |
+| not a tree, and unreadable | named with the reason it could not be read, and kept |
+
+- **The removal deletes symlinks and empty directories, and nothing else.** It works from the
+  bottom up and stops at the first file, keeping what remains and naming it, so a file written in
+  since the entry was read is never removed with it. A tree being cut exists before git lists it,
+  which is the window this closes. The registrations are also read again at the removal, so an
+  entry registered as a tree since the first reading is kept.
+- **A registration whose directory git reports gone is not a tree.** A directory recreated at its
+  path is a shell like any other, and the list-only sweep, which clears no registration, lists it
+  as the removing sweep would remove it.
+- **An entry is held against a tree by what it is, not by how its path is spelt**, so a tree
+  recorded in another case on a filesystem that ignores case is still the tree.
+- **A `tree_dir` that cannot be read is reported as unread, never as empty.** One that does not
+  exist holds nothing: no tree was ever cut there.
+- **A list-only sweep lists these entries too**, as *would remove*, and removes none.
+- **It runs on the event that opens a session and on the sweep run by hand**, and not on the event
+  after a merge, which answers for the one tree that merge landed.
+- **It is read only under `kind: worktree`**, for the same reason as the subsection above.
+
 ## 11. Session context
 
 ```yaml
