@@ -7,16 +7,15 @@ argument behind it. Neither is restated here.
 ⛔ **This module runs no try-it step.** Which steps exercise a change is the
 finishing role's reading of it. What is here is the part a carrier can hold:
 whether a target is configured, standing it up from a tree at the change's head
-and never a live one, stopping it and reading back that it stopped, and whether
-the run record the role wrote is complete before the check is put.
+and never a live one, and whether the run record the role wrote is complete
+before the check is put. Stopping the stack is § 10's teardown, which the release
+runs, so this module stops nothing.
 
 Usage:
     try_it.py decide                          whether a target is configured, and what
                                               it is (exit 3 where none is)
     try_it.py start --tree T --head SHA       stand the target up from tree T, which is
                                               clean and at SHA, the change's head
-    try_it.py stop --tree T                   run the stop command in T, then read
-                                              `resource_up` back
     try_it.py form                            the run record's format and fields
     try_it.py check --file F --tree T         hold a run record to § 53, and print the
                                               comment the change carries and the
@@ -24,8 +23,8 @@ Usage:
     try_it.py --self-test                     plant each refused shape and assert it
 
 Exit status: 0 the answer was produced, 1 the record, the tree or the target was
-refused or the stack is still up, 2 the configuration or the file could not be
-read, 3 no target is configured.
+refused or the target did not come up, 2 the configuration or the file could not
+be read, 3 no target is configured, from every subcommand.
 """
 
 from __future__ import annotations
@@ -49,9 +48,8 @@ NONE = reader.TRY_IT_NONE
 READ = "read"
 WRITE = "write"
 SHA = re.compile(r"^[0-9a-f]{40}$")
-SUBCOMMANDS: tuple[str, ...] = ("decide", "start", "stop", "form", "check")
+SUBCOMMANDS: tuple[str, ...] = ("decide", "start", "form", "check")
 START_SECONDS = 900
-STOP_SECONDS = 300
 TAIL_LINES = 20
 
 # The run record's form. ⛔ Each field's meaning is § 53's; what is written here
@@ -61,14 +59,14 @@ FORM: reader.Block = {
     "head": "the full commit the target was started from, which is the change's head",
     "target": "the configured target's name",
     "started": "{command, exit}: what `start` ran and how it exited",
-    "steps": "a list, one entry per step run or meant to be run: the project's own steps by "
-    "their names, then this change's own",
+    "steps": "a list, one entry per step run or meant to be run: the project's own steps as "
+    "`decide` lists them, kind, command and expected answer unchanged, then this change's own",
     "only_reads_because": "where every step is a read: why the change has nothing else to "
     "try. Refused beside any step that is not a read",
 }
 STEP_FORM: reader.Block = {
     "name": "the step, in a few words; unique in the record",
-    "kind": "read | write | refusal | edge",
+    "kind": "one of the kinds § 53's surface states for a step",
     "command": "the whole command a person runs to repeat it",
     "expected": "what a working change answers",
     "ran": "true where it ran against the running target, false where it could not",
@@ -82,6 +80,17 @@ STEP_REQUIRED = ("name", "kind", "command", "expected", "ran")
 
 class TryItError(Exception):
     """A target, a tree or a run record § 53 refuses, named so the role can fix it."""
+
+
+class NotConfigured(TryItError):
+    """No target is configured, which every subcommand answers with exit 3 (§ 53)."""
+
+
+def step_kinds() -> list[str]:
+    """The kinds a step may be, read off the surface: the reader's vocabulary, never a copy."""
+    with open(reader.SURFACE, encoding="utf-8") as handle:
+        facts = reader.surface_facts(handle.read())
+    return reader.vocabulary(facts, f"{reader.TRY_IT_STEPS}.kind", "a try-it step's kind")
 
 
 # --- the configured target --------------------------------------------------
@@ -101,7 +110,6 @@ def decide(resolved: reader.Config) -> reader.Block:
         "configured": True,
         "target": target,
         "services": [dict(one) for one in reader.as_blocks(resolved.get(reader.TRY_IT_SERVICES))],
-        "stop": resolved.get(reader.TRY_IT_STOP),
         "steps": [dict(one) for one in reader.as_blocks(resolved.get(reader.TRY_IT_STEPS))],
         "reason": f"`try_it.target` is `{target}`, so the finishing role stands it up from the "
         "item's tree, runs every step against it and writes the run onto the change before "
@@ -121,6 +129,17 @@ def _refuse_unstartable(answer: reader.Block) -> None:
             f"the target `{target}` is reached by `{answer.get('reached_by')}`, which stands "
             "nothing up in the tree (§ 53)."
         )
+    if answer.get("background") is not None:
+        raise TryItError(
+            f"the target `{target}` states a `background` run, and a start waits for a command "
+            "that returns once the stack is up (§ 53)."
+        )
+    for condition in reader.as_blocks(answer.get("tree")):
+        if condition.get("holds") in ("deploy", "both") and condition.get("condition") != "clean":
+            raise TryItError(
+                f"the target `{target}` holds its tree to `{condition.get('condition')}`, and the "
+                "start stands in the item's tree, clean and at the change's head (§ 53)."
+            )
     if answer.get("grouping_unhanded"):
         raise TryItError(
             f"the target `{target}` places a grouping value this run has none of (§ 33), so its "
@@ -177,7 +196,9 @@ def _at_head(tree: str, head: str) -> None:
             f"the tree `{tree}` is at {actual}, not at the change's head {head}, so what would "
             "run is not what the person is asked about (§ 53). Push, or check the head out."
         )
-    dirty = _git(tree, "status", "--porcelain", "--untracked-files=no").strip()
+    # Untracked files count: a source file never committed is built into the stack as
+    # readily as an edited one, and § 33's `clean` reads them the same way.
+    dirty = _git(tree, "status", "--porcelain", "--untracked-files=normal").strip()
     if dirty:
         raise TryItError(
             f"the tree `{tree}` carries changes its head does not, so what would run is not "
@@ -206,7 +227,7 @@ def _run(command: str, cwd: str, seconds: int, variables: dict[str, str]) -> rea
 def start(resolved: reader.Config, tree: str, head: str) -> reader.Block:
     decided = decide(resolved)
     if not decided["configured"]:
-        raise TryItError(reader.as_text(decided["reason"]))
+        raise NotConfigured(reader.as_text(decided["reason"]))
     tree = os.path.realpath(tree)
     _at_head(tree, head)
     invocation = _invocation(resolved, decided, tree)
@@ -224,34 +245,9 @@ def start(resolved: reader.Config, tree: str, head: str) -> reader.Block:
         "reason": (
             "the target is up; run every step against it and record the run (§ 53)."
             if started
-            else "the target did not start, so no step can run against it. The check is not "
-            "put as though one had (§ 53)."
-        ),
-    }
-
-
-def stop(resolved: reader.Config, tree: str) -> reader.Block:
-    """Run `stop` in the tree, then ask `resource_up` what is still up."""
-    import claim  # noqa: PLC0415 -- the one reading of `resource_up`, never a second
-
-    decided = decide(resolved)
-    if not decided["configured"]:
-        raise TryItError(reader.as_text(decided["reason"]))
-    tree = os.path.realpath(tree)
-    ran = _run(reader.as_text(decided["stop"]), tree, STOP_SECONDS, {"MJOLNIR_TREE": tree})
-    resource_up = resolved.get("branch_model.resource_up")
-    up, why = claim.resources_up(tree, tree, reader.as_text(resource_up))
-    stopped = ran["exit"] == 0 and why is None and not up
-    return {
-        "stopped": stopped,
-        **ran,
-        "still_up": [*up],
-        "unanswered": why,
-        "reason": (
-            "nothing the tree started is up, so the release may remove it (§ 53, § 10)."
-            if stopped
-            else "the stack is not shown stopped, so the release keeps the tree; clear what is "
-            "named and stop again (§ 53, § 10)."
+            else "the target did not come up, which is a stop: no step ran, so the check is "
+            "not put. Name this exit and tail in the reply; what the start left running is the "
+            "teardown's, which the release runs (§ 53)."
         ),
     }
 
@@ -269,7 +265,7 @@ def _text(block: reader.Block, key: str, where: str) -> str:
 def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Block:
     """Refuse a record § 53 refuses; otherwise the comment and the question."""
     if not decided.get("configured"):
-        raise TryItError(
+        raise NotConfigured(
             "no target is configured, so there is no run to record; put the check saying "
             "no target is configured (§ 53)."
         )
@@ -305,8 +301,9 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
     steps = record["steps"]
     if not isinstance(steps, list) or not steps:
         raise TryItError("`steps` is empty; the person would be handed nothing to repeat (§ 53).")
-    kinds = ["read", "write", "refusal", "edge"]
+    kinds = step_kinds()
     seen: list[str] = []
+    stated: dict[str, reader.Block] = {}
     for index, step in enumerate(steps):
         where = f"steps[{index}]."
         if not isinstance(step, dict):
@@ -322,6 +319,7 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
         if name in seen:
             raise TryItError(f"{where}`name` repeats {name!r}; a name answers for one step.")
         seen.append(name)
+        stated[name] = step
         if step["kind"] not in kinds:
             raise TryItError(f"{where}`kind` is {step['kind']!r}; it is {' | '.join(kinds)}.")
         _text(step, "command", where)
@@ -343,19 +341,31 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
                     )
         else:
             raise TryItError(f"{where}`ran` is {ran!r}; it is true or false.")
-    standing = [reader.as_text(one["name"]) for one in reader.as_blocks(decided.get("steps"))]
-    missing = [name for name in standing if name not in seen]
-    if missing:
-        raise TryItError(
-            f"the project's own steps {', '.join(repr(m) for m in missing)} are not in the "
-            "record; every run includes them (§ 53)."
-        )
+    for own in reader.as_blocks(decided.get("steps")):
+        name = reader.as_text(own["name"])
+        if name not in stated:
+            raise TryItError(
+                f"the project's own step {name!r} is not in the record; every run includes it "
+                "(§ 53)."
+            )
+        for key in ("kind", "command", "expected"):
+            if stated[name].get(key) != own.get(key):
+                raise TryItError(
+                    f"the project's own step {name!r} is recorded with {key} "
+                    f"{stated[name].get(key)!r}, where the project states {own.get(key)!r}. A "
+                    "standing step is run and handed over as stated (§ 53)."
+                )
     only_reads = all(step.get("kind") == READ for step in reader.as_blocks(steps))
     if only_reads:
         _text(record, "only_reads_because", "")
     elif "only_reads_because" in record:
         raise TryItError("`only_reads_because` is stated beside a step that is not a read.")
     return _render(change, head, record, decided)
+
+
+def _cell(value: reader.Value) -> str:
+    """One table cell: a line break or a pipe would end the cell or the row it is in."""
+    return " ".join(reader.as_text(value).splitlines()).replace("|", "\\|")
 
 
 def _render(change: str, head: str, record: reader.Block, decided: reader.Block) -> reader.Block:
@@ -378,8 +388,8 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
             else f"not run: {step['not_run_because']}"
         )
         lines.append(
-            f"| {step['name']} | {step['kind']} | {'yes' if step['ran'] else 'no'} | "
-            f"{observed.replace('|', '/')} |"
+            f"| {_cell(step['name'])} | {_cell(step['kind'])} | {'yes' if step['ran'] else 'no'} "
+            f"| {_cell(observed)} |"
         )
     if record.get("only_reads_because"):
         lines += ["", f"Every step is a read: {record['only_reads_because']}"]
@@ -418,6 +428,11 @@ def form() -> reader.Block:
 
 
 # --- the invocation ---------------------------------------------------------
+
+
+def _exit_for(error: TryItError) -> int:
+    """3 where no target is configured, from every subcommand; 1 for any other refusal."""
+    return 3 if isinstance(error, NotConfigured) else 1
 
 
 def _arg(args: argparse.Namespace, name: str) -> str | None:
@@ -463,9 +478,6 @@ def main(argv: list[str]) -> int:
         elif command == "start":
             answer = start(resolved, tree or "", head or "")
             code = 0 if answer["started"] else 1
-        elif command == "stop":
-            answer = stop(resolved, tree or "")
-            code = 0 if answer["stopped"] else 1
         else:
             try:
                 with open(file or "", encoding="utf-8") as handle:
@@ -478,7 +490,7 @@ def main(argv: list[str]) -> int:
     except TryItError as error:
         refusal: reader.Block = {"holds": False, "refused": str(error)}
         print(json.dumps(refusal, indent=2, ensure_ascii=False))
-        return 1
+        return _exit_for(error)
     except reader.ConfigError as error:
         print(f"{reader.REFUSAL_PREFACE} {error}", file=sys.stderr)
         return 2
@@ -518,7 +530,8 @@ def self_test() -> int:
         return False, f"held: {answer}"
 
     with tempfile.TemporaryDirectory() as scratch:
-        root = os.path.realpath(scratch)
+        root = os.path.join(os.path.realpath(scratch), "checkout")
+        os.makedirs(root)
         for args in (["init", "-q", "-b", "main"], ["config", "user.email", "t@t"],
                      ["config", "user.name", "t"]):
             subprocess.run(["git", "-C", root, *args], check=True)
@@ -527,19 +540,18 @@ def self_test() -> int:
         subprocess.run(["git", "-C", root, "add", "app.txt"], check=True)
         subprocess.run(["git", "-C", root, "commit", "-q", "-m", "app"], check=True)
         head = tree_head(root)
-        marker = os.path.join(root, ".git", "stack-up")
+        # The item's tree is a tree of its own, so a start that ran at the checkout instead
+        # of the tree it was handed reads differently from one that did not.
+        item = os.path.join(os.path.realpath(scratch), "item")
+        subprocess.run(["git", "-C", root, "worktree", "add", "-q", "-b", "item", item],
+                       check=True)
+        marker = os.path.join(os.path.realpath(scratch), "stack-up")
 
-        def planted(**over: reader.Value) -> reader.Mutation:
+        def planted(command: str | None = None) -> reader.Mutation:
             def mutate(data: reader.Block) -> reader.Block:
-                data = reader._with_try_it(  # noqa: SLF001 -- the reader's own fixture
-                    target_over={"command": f"echo up && touch {marker}"},
-                    try_it_over={"stop": f"rm -f {marker}"},
+                return reader._with_try_it(  # noqa: SLF001 -- the reader's own fixture
+                    target_over={"command": command or f"pwd > {marker}"},
                 )(data)
-                model = reader.as_block(data["branch_model"])
-                model["resource_up"] = f"test -f {marker} && echo stack || true"
-                for key, value in over.items():
-                    reader.as_block(data[reader.TRY_IT_KEY])[key] = value
-                return data
             return mutate
 
         print("Whether a target is configured:")
@@ -549,7 +561,7 @@ def self_test() -> int:
                    and "no target is configured" in reader.as_text(decide(unstated)["reason"]))
         on = _resolved(root, planted())
         decided = decide(on)
-        check_that("a stated target is configured, with its services, stop and steps",
+        check_that("a stated target is configured, with its services and steps",
                    decided["configured"] is True
                    and decided["target"] == reader.TRY_IT_PLANTED_TARGET
                    and reader.as_blocks(decided["services"])[0]["name"] == "api"
@@ -557,21 +569,38 @@ def self_test() -> int:
                    f"{decided}")
 
         print("\nStanding it up:")
-        ok, detail = refused(lambda: start(on, root, "0" * 40), "not at the change's head")
+        ok, detail = refused(lambda: start(on, item, "0" * 40), "not at the change's head")
         check_that("a tree not at the change's head is refused before anything starts",
                    ok and not os.path.exists(marker), detail)
-        with open(os.path.join(root, "app.txt"), "a", encoding="utf-8") as handle:
+        with open(os.path.join(item, "app.txt"), "a", encoding="utf-8") as handle:
             handle.write("edit\n")
-        ok, detail = refused(lambda: start(on, root, head), "carries changes")
-        check_that("a dirty tree is refused before anything starts",
+        ok, detail = refused(lambda: start(on, item, head), "carries changes")
+        check_that("a tree with an edit is refused before anything starts",
                    ok and not os.path.exists(marker), detail)
-        subprocess.run(["git", "-C", root, "checkout", "-q", "app.txt"], check=True)
-        ok, detail = refused(lambda: start(unstated, root, head), "no target is configured")
-        check_that("a start with no target configured is refused", ok, detail)
-        answer = start(on, root, head)
-        check_that("a clean tree at the head starts the target from the tree",
-                   answer["started"] is True and os.path.exists(marker)
-                   and answer["runs_at"] == root, f"{answer}")
+        subprocess.run(["git", "-C", item, "checkout", "-q", "app.txt"], check=True)
+        untracked = os.path.join(item, "new.py")
+        with open(untracked, "w", encoding="utf-8") as handle:
+            handle.write("x\n")
+        ok, detail = refused(lambda: start(on, item, head), "carries changes")
+        check_that("⛔ a tree with an untracked file is refused, since it would be built too",
+                   ok and not os.path.exists(marker), detail)
+        os.remove(untracked)
+        ok, detail = refused(lambda: start(unstated, item, head), "no target is configured")
+        check_that("a start with no target configured is refused as not configured",
+                   ok and detail.startswith("`try_it.target` is `none`"), detail)
+        answer = start(on, item, head)
+        with open(marker, encoding="utf-8") as handle:
+            ran_in = handle.read().strip()
+        check_that("⛔ a clean tree at the head starts the target in that tree, not the checkout",
+                   answer["started"] is True and answer["runs_at"] == item and ran_in == item,
+                   f"{answer}; the command ran in {ran_in}")
+        failing = _resolved(root, planted("echo it broke && exit 4"))
+        answer = start(failing, item, head)
+        check_that("⛔ a start that did not come up is a stop, naming its exit and tail",
+                   answer["started"] is False and answer["exit"] == 4
+                   and answer["tail"] == ["it broke"]
+                   and "the check is not put" in reader.as_text(answer["reason"]),
+                   f"{answer}")
         resolved_target = on.deploy_target(reader.TRY_IT_PLANTED_TARGET)
         ok, detail = refused(lambda: _refuse_unstartable({**resolved_target, "not_live": False}),
                              "is live")
@@ -583,15 +612,17 @@ def self_test() -> int:
         check_that("⛔ a dispatching target is refused at the start", ok, detail)
         ok, detail = refused(lambda: _refuse_unstartable(resolved_target), "")
         check_that("and the configured not-live command target is not", not ok, detail)
-
-        print("\nStopping it:")
-        sticky = _resolved(root, planted(stop="true"))
-        answer = stop(sticky, root)
-        check_that("a stop that leaves the stack up is read back as still up",
-                   answer["stopped"] is False and answer["still_up"] == ["stack"], f"{answer}")
-        answer = stop(on, root)
-        check_that("a stop that took is read back as nothing up",
-                   answer["stopped"] is True and not os.path.exists(marker), f"{answer}")
+        ok, detail = refused(
+            lambda: _refuse_unstartable({**resolved_target, "background": {"log": "up.log"}}),
+            "`background` run",
+        )
+        check_that("⛔ a target run in the background is refused at the start", ok, detail)
+        ok, detail = refused(
+            lambda: _refuse_unstartable({**resolved_target, "tree": [
+                {"condition": "primary_checkout", "holds": "deploy"}]}),
+            "primary_checkout",
+        )
+        check_that("⛔ a target held to another tree is refused at the start", ok, detail)
 
         print("\nThe run record:")
 
@@ -669,6 +700,10 @@ def self_test() -> int:
             ("a step of a kind outside the alternation",
              record(steps=steps_with(0, kind="look")), "`kind`"),
             ("a field the record does not carry", record(restore="x"), "not a field"),
+            ("the project's own step recorded with another command",
+             record(steps=steps_with(0, command="true")), "recorded with command"),
+            ("the project's own step recorded as another kind",
+             record(steps=steps_with(0, kind="write", restored="n/a")), "recorded with kind"),
         ):
             def run_check(planted_one: reader.Block = planted_record) -> reader.Block:
                 return check(planted_one, decided, root)
@@ -681,8 +716,36 @@ def self_test() -> int:
         ok, detail = refused(lambda: check(record(), decide(unstated), root),
                              "no target is configured")
         check_that("a record with no target configured is refused, naming the absence", ok, detail)
+        multiline = check(record(steps=steps_with(
+            1, name="create | list", observed="HTTP/1.1 201\n{\"id\": 7}"
+        )), decided, root)
+        rows = [line for line in reader.as_text(multiline["comment"]).splitlines()
+                if line.startswith("| create")]
+        check_that("⛔ an observation over several lines, and a pipe in a name, stay in one row",
+                   len(rows) == 1 and rows[0].endswith("|") and "create \\| list" in rows[0]
+                   and "HTTP/1.1 201 {\"id\": 7}" in rows[0], f"{rows}")
+        # The two kinds this module branches on are the surface's, so a renamed kind there
+        # reddens here rather than leaving a rule that reads a word nothing states.
+        check_that("the step kinds are read off the surface, and carry the two this module reads",
+                   {READ, WRITE} <= set(step_kinds()), f"{step_kinds()}")
         check_that("the form names the format `check` reads",
                    "JSON" in reader.as_text(form()["format"]))
+
+        print("\nThe exit a role reads:")
+        unconfigured: list[tuple[str, Callable[[], reader.Block]]] = [
+            ("start", lambda: start(unstated, item, head)),
+            ("check", lambda: check(record(), decide(unstated), item)),
+        ]
+        for what, call in unconfigured:
+            try:
+                call()
+                check_that(f"⛔ `{what}` with no target configured is not-configured (exit 3)",
+                           False, "it held")
+            except TryItError as error:
+                check_that(f"⛔ `{what}` with no target configured is not-configured (exit 3)",
+                           _exit_for(error) == 3, f"{type(error).__name__}: {error}")
+        check_that("and a refusal of a configured target is exit 1",
+                   _exit_for(TryItError("refused")) == 1)
 
     print(f"\n{'FAILED' if failures else 'passed'}: {failures} failure(s)")
     return 1 if failures else 0

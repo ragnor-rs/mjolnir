@@ -13154,7 +13154,6 @@ has yet run under it.
 try_it:
   target: none             # default
   services: []             # default
-  stop: null               # default
   steps: []                # default
 ```
 
@@ -13199,30 +13198,40 @@ observed.
 |---|---|
 | `target` | `none`, the default, or the `name` of one of § 33's targets. Under `none` the check is put as before, and the hand-over says that no target is configured |
 | `services` | each service the target stands up, by `name` and the `address` it answers on, so the ask says where the stack is running |
-| `stop` | the whole command that stops the target, run in the tree it was started from |
-| `steps` | steps every run includes, whatever the change, such as a health read. The change's own steps are the finishing role's to write, and they are added to these |
+| `steps` | steps every run includes, whatever the change, such as a health read. The change's own steps are the finishing role's to write, and they are added to these. A record carries each one as stated here: its kind, its command and what it should answer, not only its name |
 
-⛔ **The target is one a session may stand up alone.** It is refused unless its entry states
-`not_live: true` and `invoke: command`. A live target is reached by an act somebody cannot take
-back, by § 33, so it is never started for this. A dispatch or a handover by hand stands up nothing
-in the tree the change is in.
+⛔ **The target is one a session may stand up alone, from the item's tree, with a command that
+returns.** It is refused unless its entry states `not_live: true` and `invoke: command`. A live
+target is reached by an act somebody cannot take back, by § 33, so it is never started for this. A
+dispatch or a handover by hand stands up nothing in the tree the change is in. The entry is also
+refused where it states a `background` run, or a `tree` condition holding the deploy other than
+`clean`. The start's own condition is the item's tree, clean and at the change's head, and a target
+asking for the primary checkout, a branch or a remote tip asks for a tree this start does not stand
+in. A command that never returns is not a stack this start can tell came up.
 
 ⛔ **A target serves a check, so one stated beside no `human_verification` entry in `done:` is
 refused.** It would stand a stack up for a question nobody is asked.
 
-⛔ **A stack this facet starts must be visible to the release.** A target stated without
-[§ 10's `resource_up`](#the-resource-a-tree-started-and-the-removal-it-holds) is refused, because
-that command is what keeps a tree whose stack is still up. Without it, the tree could be removed
-while the stack it started kept running. Under a target, `services` and `stop` are required. Under
-`none`, each of the other three keys is refused by name, since nothing would read it.
+⛔ **Stopping the stack is § 10's, so this facet names no stop of its own.** A target is refused
+unless the project states
+[§ 10's `teardown`](#the-teardown-a-removal-runs-first) and
+[`resource_up`](#the-resource-a-tree-started-and-the-removal-it-holds). The release runs the
+teardown before it removes a tree, and keeps the tree while `resource_up` still prints what it
+started. So the stack is stopped before the tree goes, and a stop that did not take keeps the tree
+rather than orphaning the stack. A second stop command here would state the same fact twice.
+Under a target, `services` is required. Under `none`, `services` and `steps` are refused by name,
+since nothing would read them.
 
 ### What the finishing role does with it
 
 In this order, before the check is put, at the change's head:
 
 1. **The target is started from the item's tree**, which is clean and at the change's head, so what
-   runs is built from what the person is asked about. A tree that is dirty, or whose head is not the
-   change's, is refused before anything starts.
+   runs is built from what the person is asked about. A tree carrying any file its head does not,
+   untracked ones included, or whose head is not the change's, is refused before anything starts.
+   ⛔ **A start that did not come up is a stop.** No step ran, so there is no run to hand over and
+   the check is not put. The reply names the start's exit and the end of what it printed. Whatever
+   the start left running is the teardown's, which the release runs.
 2. **Every step is run against the running copy.** That means the project's own `steps`, and every
    step the finishing role writes for this change: its writes, its refusals and its edge cases, not
    only its reads. A run whose steps are all reads states why the change has nothing else to try,
@@ -13244,9 +13253,8 @@ whose steps were not all exercised, and says which. It is never put as though ev
 
 The person's answer is recorded as § 13 states.
 
-⛔ **The stack is stopped before the tree is released.** The finishing role runs `stop` and reads
-`resource_up` back. The release's own refusal, by § 10, holds a tree whose stack is still up, so a
-stop that did not take keeps the tree rather than orphaning the stack.
+The stack stays up until the tree is released, so the person tests against the same running copy.
+The release stops it, by the teardown above.
 
 ### The try-it carrier, and what it holds
 
@@ -13254,15 +13262,14 @@ stop that did not take keeps the tree rather than orphaning the stack.
 
 | subcommand | what it does |
 |---|---|
-| `decide` | says whether a target is configured, and what it is |
+| `decide` | says whether a target is configured, and what it is. Every subcommand exits 3 where none is |
 | `start` | stands the target up from a tree, refusing a live target and a tree not at the change's head |
-| `stop` | runs `stop` and reads `resource_up` back |
 | `form` | prints the run record's format |
 | `check --file` | holds a run record to this section, then prints the comment the change carries and the question the person is asked |
 
 The carrier runs no step itself: which steps exercise a change is the role's reading of it. What the
 carrier holds is that the record is complete. That means a head that is the tree's, the project's
-steps present, a write with its restoration, and a step not run with its reason.
+steps present as stated, a write with its restoration, and a step not run with its reason.
 
 What was measured: the carrier's own suite only. No project states a target yet, and this
 repository has no deploy target to state.

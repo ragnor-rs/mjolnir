@@ -5510,7 +5510,6 @@ FIT_CHECK_CORPUS = f"{FIT_CHECK_KEY}.corpus"
 TRY_IT_KEY = "try_it"
 TRY_IT_TARGET = f"{TRY_IT_KEY}.target"
 TRY_IT_SERVICES = f"{TRY_IT_KEY}.services"
-TRY_IT_STOP = f"{TRY_IT_KEY}.stop"
 TRY_IT_STEPS = f"{TRY_IT_KEY}.steps"
 TRY_IT_NONE = "none"
 TRY_IT_SERVICE_KEYS = ("name", "address")
@@ -9686,13 +9685,16 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
     ⛔ Every refusal here is one § 53 states. The target is one of § 33's by name,
     stating `not_live: true` and `invoke: command`, because a live target is never
     started for this and a dispatch stands nothing up in the change's tree. It
-    serves `human_verification`, so a target beside no such check is refused. And
-    `branch_model.resource_up` is stated, because that is what keeps a tree whose
-    stack is still up; without it the release could orphan the stack.
+    serves `human_verification`, so a target beside no such check is refused. Its
+    start is the item's tree at the change's head and a command that returns, so a
+    `background` run or a deploy-holding `tree` condition other than `clean` is
+    refused. And `branch_model.teardown` and `resource_up` are stated, because the
+    release stops the stack with the first and keeps a tree whose stack is still up
+    on the second; this facet carries no stop of its own.
     """
     target = _get(data, TRY_IT_TARGET)
     if target is None or target == TRY_IT_NONE:
-        for key in (TRY_IT_SERVICES, TRY_IT_STOP, TRY_IT_STEPS):
+        for key in (TRY_IT_SERVICES, TRY_IT_STEPS):
             if _get(data, key) not in (None, []):
                 raise ConfigError(
                     key,
@@ -9727,6 +9729,25 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
             f"names {target!r}, reached by `{entry.get('invoke')}`. Only a `command` "
             "target stands the change up from the tree it is in (§ 53).",
         )
+    if "background" in entry:
+        raise ConfigError(
+            TRY_IT_TARGET,
+            f"names {target!r}, which states a `background` run. The try-it start waits "
+            "for a command that returns once the stack is up, and one that never returns "
+            "is not a stack it can tell came up (§ 53).",
+        )
+    for index, condition in enumerate(as_list(entry.get("tree"))):
+        if (
+            isinstance(condition, dict)
+            and condition.get("holds") in ("deploy", "both")
+            and condition.get("condition") != "clean"
+        ):
+            raise ConfigError(
+                TRY_IT_TARGET,
+                f"names {target!r}, whose `tree[{index}]` holds the deploy to "
+                f"`{condition.get('condition')}`. The try-it start stands in the item's tree, "
+                "clean and at the change's head, which is no other condition (§ 53).",
+            )
     done = _absent_as(_get(data, "done"), [])
     if not isinstance(done, list) or not any(
         isinstance(check, dict) and check.get("check") == "human_verification"
@@ -9737,20 +9758,16 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
             "is stated beside no `human_verification` entry in `done`, so it would stand "
             "a stack up for a question nobody is asked (§ 53).",
         )
-    resource_up = _get(data, "branch_model.resource_up")
-    if not isinstance(resource_up, str) or not resource_up.strip():
-        raise ConfigError(
-            TRY_IT_TARGET,
-            "is stated while `branch_model.resource_up` is not, so nothing keeps a tree "
-            "whose stack is still up and the release could orphan it (§ 53, § 10).",
-        )
-    stop = _get(data, TRY_IT_STOP)
-    if not isinstance(stop, str) or not stop.strip():
-        raise ConfigError(
-            TRY_IT_STOP,
-            f"is {stop!r}; under a target it is the whole command that stops it, run in "
-            "the tree it was started from (§ 53).",
-        )
+    for key, why in (
+        ("branch_model.teardown", "nothing stops the stack before its tree is removed"),
+        ("branch_model.resource_up", "nothing keeps a tree whose stack is still up, and the "
+         "release could orphan it"),
+    ):
+        stated = _get(data, key)
+        if not isinstance(stated, str) or not stated.strip():
+            raise ConfigError(
+                TRY_IT_TARGET, f"is stated while `{key}` is not, so {why} (§ 53, § 10)."
+            )
     services = _get(data, TRY_IT_SERVICES)
     if not isinstance(services, list) or not services:
         raise ConfigError(
@@ -25099,8 +25116,13 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          _with_try_it(human=False)),
         ("a try-it target the release cannot see is up", TRY_IT_TARGET,
          _with_try_it(resource_up=False)),
-        ("a try-it target with no stop command", TRY_IT_STOP,
-         _with_try_it(try_it_over={"stop": None})),
+        ("a try-it target the release cannot stop", TRY_IT_TARGET,
+         _with_try_it(teardown=False)),
+        ("a try-it target run in the background", TRY_IT_TARGET,
+         _with_try_it(target_over={"background": {"log": "up.log"}})),
+        ("a try-it target held to the primary checkout", TRY_IT_TARGET,
+         _with_try_it(target_over={"tree": [{"condition": "primary_checkout",
+                                             "holds": "deploy"}]})),
         ("a try-it target with no service named", TRY_IT_SERVICES,
          _with_try_it(try_it_over={"services": []})),
         ("a try-it service with no address", f"{TRY_IT_SERVICES}[0].address",
@@ -25112,8 +25134,9 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          _with_try_it(try_it_over={"steps": [
              {"name": "a", "kind": "read", "command": "c", "expected": "e"},
              {"name": "a", "kind": "write", "command": "d", "expected": "f"}]})),
-        ("a try-it key stated beside no target", TRY_IT_STOP,
-         at(TRY_IT_KEY, {"target": "none", "stop": "make down"})),
+        ("a try-it key stated beside no target", TRY_IT_SERVICES,
+         at(TRY_IT_KEY, {"target": "none",
+                         "services": [{"name": "api", "address": "http://localhost"}]})),
         ("a glob list stated beside a corpus carrier that reads none",
          f"{SPEC_CORPUS_KEY}.files",
          at(SPEC_CORPUS_KEY, {"carrier": "none", "absent_reason": "no corpus here",
@@ -27836,6 +27859,7 @@ def _with_try_it(
     try_it_over: Block | None = None,
     human: bool = True,
     resource_up: bool = True,
+    teardown: bool = True,
 ) -> Mutation:
     """A § 53 target that loads, written into an example, with one thing changed.
 
@@ -27868,12 +27892,14 @@ def _with_try_it(
         data["done"] = done
         model = data.setdefault("branch_model", {})
         if isinstance(model, dict):
-            if resource_up:
-                model["resource_up"] = "make ps"
-            else:
-                model.pop("resource_up", None)
+            for key, stated, command in (("resource_up", resource_up, "make ps"),
+                                         ("teardown", teardown, "make down")):
+                if stated:
+                    model[key] = command
+                else:
+                    model.pop(key, None)
         block: Block = {
-            "target": TRY_IT_PLANTED_TARGET, "stop": "make down",
+            "target": TRY_IT_PLANTED_TARGET,
             "services": [{"name": "api", "address": "http://localhost:8000"}],
             "steps": [{"name": "health", "kind": "read", "command": "curl localhost:8000/health",
                        "expected": "200"}],

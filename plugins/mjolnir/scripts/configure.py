@@ -1938,9 +1938,6 @@ ANSWERED_BY: dict[str, Answer] = {
     "try_it.services.address": skip(
         "Asked with `try_it.services.name`: the address is the second half of the same answer.",
     ),
-    "try_it.stop": ask(
-        "What command stops that target, run in the tree it was started from (§ 53)?",
-    ),
     "try_it.steps.name": ask(
         "Are there steps every run should include whatever the change, such as a health "
         "check? Each has a name, a kind (read, write, refusal or edge), the command and what "
