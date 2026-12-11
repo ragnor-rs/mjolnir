@@ -120,7 +120,9 @@ class Layout(TypedDict):
     `ranked` holds the labels whose places are ordered with respect to one another, earliest
     first; `closed` the labels of groupings the tracker holds closed; `unordered` why no order
     could be read, or `None` where one was; `notes` what the read found about the order itself,
-    each with whether it needs an edit.
+    each with whether it needs an edit. `elsewhere` is the items another grouping holds, which a
+    pass over one grouping with no order between them leaves to that grouping's own pass, and
+    `elsewhere_read` what that reading found -- `None` where a pass reads every place at once.
     """
 
     places: Places
@@ -128,6 +130,8 @@ class Layout(TypedDict):
     closed: list[int]
     unordered: Optional[str]
     notes: list[tuple[str, bool]]
+    elsewhere: list[int]
+    elsewhere_read: Optional[str]
 
 
 class Backlog(TypedDict):
@@ -546,6 +550,42 @@ def grouping_places(tracker: ports.Port, record: Record, value: str | None) -> P
     return {0: (str(value).strip(), _held_in(tracker, record, str(value).strip()))}
 
 
+def held_elsewhere(tracker: ports.Port, record: Record, value: str) -> tuple[list[int], str]:
+    """`(the items every other open grouping holds, what was read)` for a pass over `value`.
+
+    ⛔ **An item planned into another grouping is that grouping's, and never unplaced here** (§ 40):
+    where no order stands between two groupings, a pass over one judges coverage over its own
+    items, and reporting the rest as unplaced asks for each to be moved into the wrong set.
+    ⚠️ **An item in no open grouping stays this pass's**, which is the unplaced item the check
+    exists for -- a grouping that is closed is not listed, so a live item held only there reads as
+    unplaced too.
+
+    ⛔ **A listing that went unread is said and is not an empty one**: with nothing to tell an item
+    in another grouping from an item in none, every item outside `value` stays in the pass and the
+    report names why, rather than dropping items nobody established were planned elsewhere.
+    """
+    _order, known, read = tracker_order(tracker, record)
+    if known is None:
+        return [], f"the other groupings went unread, so an item outside this one is read as " \
+            f"unplaced -- {read}"
+    found: set[int] = set()
+    unheld: list[str] = []
+    for other in known:
+        if other.casefold() == value.casefold():
+            continue
+        try:
+            canonical, numbers, _state = _read_grouping(tracker, record, other)
+        except (reader.ConfigError, Stop) as error:
+            unheld.append(f"{other!r} ({error})")
+            continue
+        if canonical.casefold() != value.casefold():
+            found |= set(numbers)
+    said = f"{len(known)} open grouping(s) listed"
+    if unheld:
+        said += "; unread, so their items are read as unplaced here: " + "; ".join(unheld)
+    return sorted(found), said
+
+
 def _held_in(tracker: ports.Port, record: Record, value: str) -> list[int]:
     """The item numbers one grouping value holds, read through the port."""
     return _read_grouping(tracker, record, value)[1]
@@ -724,6 +764,8 @@ def grouping_layout(tracker: ports.Port, record: Record) -> Layout:
         "closed": [label for label, (value, _numbers) in places.items() if value in closed],
         "unordered": unordered,
         "notes": notes,
+        "elsewhere": [],
+        "elsewhere_read": None,
     }
 
 
@@ -743,11 +785,13 @@ def places_of(tracker: ports.Port, record: Record, value: str | None = None
                     "that order and takes no value for one -- drop `--in` (§ 40)."
                 )
             return grouping_layout(tracker, record), None
+        places = grouping_places(tracker, record, value)
+        elsewhere, read = held_elsewhere(tracker, record, places[0][0])
         return {
-            "places": grouping_places(tracker, record, value), "ranked": [], "closed": [],
+            "places": places, "ranked": [], "closed": [],
             "unordered": "the record is a grouping, and the surface states no order between two "
                          f"of them where `{ORDER}` states none (§ 4.8, § 40)",
-            "notes": [],
+            "notes": [], "elsewhere": elsewhere, "elsewhere_read": read,
         }, None
     try:
         with open(record["document"], encoding="utf-8") as handle:
@@ -761,11 +805,12 @@ def places_of(tracker: ports.Port, record: Record, value: str | None = None
     except OSError as error:
         return _no_layout(), f"{record['document']} could not be read -- {error}"
     return {"places": rows, "ranked": sorted(rows), "closed": [], "unordered": None,
-            "notes": []}, None
+            "notes": [], "elsewhere": [], "elsewhere_read": None}, None
 
 
 def _no_layout() -> Layout:
-    return {"places": {}, "ranked": [], "closed": [], "unordered": None, "notes": []}
+    return {"places": {}, "ranked": [], "closed": [], "unordered": None, "notes": [],
+            "elsewhere": [], "elsewhere_read": None}
 
 
 def states_an_order(record: Record) -> bool:
@@ -801,6 +846,43 @@ def read_baseline(path: str) -> reader.Block | None:
         return None
     held = reader.as_value(loaded)
     return held if isinstance(held, dict) else None
+
+
+def section_of(record: Record, layout: Layout) -> str | None:
+    """The grouping value a pass's baseline is kept under, or `None` where it is the whole file.
+
+    ⛔ **One reading per grouping where no order stands between them** (§ 40). A pass over one
+    grouping reads that grouping's items, so a baseline it wrote whole would carry no reading at
+    all for every other grouping's items -- and the next pass over another grouping would read each
+    of them as filed since, and every one it flagged as carried unresolved. Keyed by the value as
+    the tracker spells it, so one grouping asked two ways is one section.
+    """
+    if record["carrier"] != A_GROUPING or states_an_order(record) or not layout["places"]:
+        return None
+    return layout["places"][min(layout["places"])][0]
+
+
+def baseline_section(whole: reader.Block | None, section: str | None) -> reader.Block | None:
+    """The readings a pass compares against: the whole file, or its grouping's own section."""
+    if section is None or whole is None:
+        return whole
+    found = reader.as_block(whole.get("groupings")).get(section)
+    return found if isinstance(found, dict) else None
+
+
+def write_section(path: str, whole: reader.Block | None, section: str | None,
+                  state: Mapping[str, object]) -> None:
+    """Write `state` as the baseline, or as its grouping's section with every other one kept.
+
+    ⚠️ A file written whole before sections existed carries readings mixed across groupings, which
+    is the defect sections answer, so it is not carried over: its sections start empty.
+    """
+    if section is None:
+        write_baseline(path, state)
+        return
+    kept = dict(reader.as_block((whole or {}).get("groupings")))
+    kept[section] = reader.as_value(dict(state))
+    write_baseline(path, {"groupings": kept})
 
 
 def write_baseline(path: str, state: Mapping[str, object]) -> None:
@@ -996,7 +1078,7 @@ def report_order(record: Record, layout: Layout, placement: dict[int, list[int]]
 
 
 def report_drift(record: Record, baseline: reader.Block | None, state: State, live: list[int],
-                 edges: list[Edge]) -> None:
+                 edges: list[Edge], elsewhere: Iterable[int] = ()) -> None:
     """What was filed, what landed, and which relations moved -- the one reading no query answers.
 
     ⛔ **Measured against a baseline a pass wrote, and never against a modification time**: no
@@ -1015,8 +1097,13 @@ def report_drift(record: Record, baseline: reader.Block | None, state: State, li
         return ", ".join(f"#{b}→#{n}" for b, n in sorted(found)) or "none"
 
     gone = was_edges - now_edges
+    # ⚠️ An item now held in another grouping is still live: it left this one, which is a
+    # placement that moved and not a landing.
+    moved_out = set(elsewhere)
     print(f"  filed              : {sorted(set(live) - was_live) or 'none'}")
-    print(f"  no longer live     : {sorted(was_live - set(live)) or 'none'}")
+    print(f"  no longer live     : {sorted(was_live - set(live) - moved_out) or 'none'}")
+    if was_live & moved_out:
+        print(f"  now in another grouping: {sorted(was_live & moved_out)}")
     print(f"  relations added    : {shown(now_edges - was_edges)}")
     # An edge also disappears when its dependent leaves the live set; that is the item landing
     # rather than a relation anybody removed, and only the first list is a graph edit to account
@@ -1211,11 +1298,21 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
                    + ", ".join(map(repr, unranked)) + " (§ 40).")
     places = layout["places"]
     held = backlog(tracker)
+    # ⛔ Every live item's blockers are read, the ones another grouping holds included: an item in
+    # this grouping that blocks one elsewhere has a relation only that item's own read names.
     edges, unreadable = relations(tracker, held["live"])
-    baseline = read_baseline(record["baseline"])
+    # ⛔ The pass's own live set is what this grouping holds and what no other open grouping does
+    # (§ 40). Where every place is read at once nothing is elsewhere, and this is the whole set.
+    everything_live = set(held["live"])
+    elsewhere = set(layout["elsewhere"]) & everything_live
+    live = [one for one in held["live"] if one not in elsewhere]
+    scope = set(live)
+    section = section_of(record, layout)
+    whole_baseline = read_baseline(record["baseline"])
+    baseline = baseline_section(whole_baseline, section)
     state: State = {
-        "live": held["live"],
-        "edges": [list(edge) for edge in edges],
+        "live": live,
+        "edges": [list(edge) for edge in edges if edge[0] in scope or edge[1] in scope],
         # Where each item was placed, so a pass can say **which** placements moved under it.
         # ⛔ Carried because the record has no author: a file outside version control and a
         # grouping a tracker holds neither say who edited them, so what another session's residue
@@ -1228,6 +1325,7 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
                 places[where][0] if record["carrier"] == A_GROUPING else str(where)
                 for where in held_at)
             for one, held_at in _placement(places).items()
+            if one in scope or one not in everything_live
         },
         "record_sha": digest_of(record.get("document", "")) if record["carrier"] == A_DOCUMENT
         else None,
@@ -1245,20 +1343,30 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
     print(f"record               : {record['carrier']} — {record['names']}")
     if record["carrier"] == A_DOCUMENT:
         print(f"  at                 : {record['document']}  sha {state['record_sha']}")
-    print(f"live items           : {len(held['live'])}")
+    print(f"live items           : {len(live)}"
+          + (f" of {len(held['live'])}" if elsewhere else ""))
+    if layout["elsewhere_read"] is not None:
+        print(f"  in other groupings : {len(elsewhere)}  — each is its own grouping's to place "
+              f"and test, never this pass's ({layout['elsewhere_read']})")
+    if section is not None and whole_baseline is not None and baseline is None:
+        print(f"  ⚠️ the baseline holds no reading for {section!r} — "
+              + ("a stamp writes this grouping's own" if "groupings" in whole_baseline else
+                 "it was written whole, mixing every grouping's items, and is read for none; "
+                 "a stamp keeps one reading per grouping"))
     if held["at_limit"]:
         print(f"  ⚠️ AT THE BOUND     : the read filled its bound of {held['limit']}, so every "
               "figure below may be short")
     if held["unplaced_state"]:
         print(f"  ⛔ UNPLACED STATE   : {held['unplaced_state']}  — items no status here maps, "
               "counted as neither live nor landed")
-    outside = report_tiers(configuration, held["items"], held["live"])
+    outside = report_tiers(configuration, held["items"], live)
     _strata, behind, isolated, fresh = report_relations(
-        held["items"], held["live"], edges, unreadable, known, settled)
+        held["items"], live, edges, unreadable, known, settled)
     placement, unplaced, twice, still, stranded = report_coverage(
-        tracker, record, layout, held["live"], held["landed"])
-    violations, readings = report_order(record, layout, placement, held["live"], edges)
-    report_drift(record, baseline, state, held["live"], edges)
+        tracker, record, layout, live, held["landed"])
+    violations, readings = report_order(record, layout, placement, live, edges)
+    report_drift(record, baseline, state, live,
+                 [edge for edge in edges if edge[0] in scope or edge[1] in scope], elsewhere)
 
     # Printed in the record's own order, because that order is the whole answer to *which item is
     # next* and the starting role reads this as its queue. An item with no place has no order to be
@@ -1270,9 +1378,10 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
     def in_record_order(one: int) -> tuple[bool, int, int]:
         return place_of(one) is None, place_of(one) or 0, one
 
-    live_set = set(held["live"])
-    blocked = {n for b, n in edges if b in live_set}
-    ready = sorted((one for one in held["live"] if one not in blocked), key=in_record_order)
+    # ⚠️ A blocker another grouping holds still blocks: it is live, wherever it is planned.
+    blocked = {n for b, n in edges if b in everything_live}
+    live_set = scope
+    ready = sorted((one for one in live if one not in blocked), key=in_record_order)
     if not quiet:
         print(f"\nunblocked now        : {len(ready)}")
         for number in ready:
@@ -1306,7 +1415,7 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
             "carried": {"unplaced": unplaced, "isolated": fresh},
             "tested": sorted(settled & live_set),
         })
-        write_baseline(record["baseline"], state)
+        write_section(record["baseline"], whole_baseline, section, state)
         if not quiet:
             print(f"\nbaseline written     : {record['baseline']}"
                   + ("  ⚠️ written while not clean" if dirty else ""))
