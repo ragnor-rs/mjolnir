@@ -1,0 +1,52 @@
+name: Inventory carrier
+
+# The carrier that lists every script mjolnir runs in a project, with § 54's checker's verdict on
+# each. What a gate can hold about it is every arm that needs no real checker: a configured
+# command's failing script listed failing with its key, a hook's and a skill's script listed with
+# where it came from, a command running no script listed as not a script, a script no entry covers
+# listed uncovered, and a red run naming no file, a checker that could not start and the opt-out
+# each read as anything but a pass.
+#
+# ⚠️ The checker is a plant that prints mypy's form and this repository's gate's form, because
+# this run installs no real one. Whether a real checker's lines are read was measured by hand and
+# is not held here.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the suite reads only the configuration examples in the checkout and
+# a tree it stands up itself.
+permissions: {}
+
+jobs:
+  inventory-carrier:
+    name: Inventory carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader this check runs on needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each verdict and assert the listing
+        run: python3 plugins/mjolnir/scripts/inventory.py --self-test
