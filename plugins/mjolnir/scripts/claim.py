@@ -141,6 +141,9 @@ SAID_CHARACTERS = 300
 # item -- so those projects state `--item` and the parse declines.
 NUMERIC_ITEM = re.compile(r"^(\d+)(?:-|$)")
 
+# An identifier a tracker qualifies with its project key, `<KEY>-<number>`, and the number in it.
+KEYED_ITEM = re.compile(r"^[A-Za-z][A-Za-z0-9_]*-([1-9]\d*)$")
+
 
 class ClaimError(RuntimeError):
     """A refusal, or a failure to read the store the claim lives in."""
@@ -286,10 +289,18 @@ def ref_is_for_item(branch: str, item: str) -> bool:
     names the item is the leaf. ⚠️ This is a **candidate** test and never an answer -- a ref it
     matches may have landed, and reading the match itself as *taken* is the defect it exists to
     feed, not to commit.
+
+    ⛔ **An identifier carrying a project key also matches a leaf led by its number alone**: a
+    claim taken before the tracker's identifier named the branch carries the number only, and a
+    later start resolves the item to its key. Matched apart, the earlier claim reads as free and
+    two sessions hold one item. A tracker's key is one project's (§ 3), so the number alone names
+    no other item there.
     """
     tail = branch.rsplit("/", 1)[-1]
     item = str(item)
-    return tail == item or tail.startswith(item + "-")
+    keyed = KEYED_ITEM.match(item)
+    forms = [item, str(keyed.group(1))] if keyed else [item]
+    return any(tail == form or tail.startswith(form + "-") for form in forms)
 
 
 # --------------------------------------------------------------------------------------------
@@ -3550,6 +3561,23 @@ def _hold_identifier(suite: Suite) -> None:
         suite.ok("and `status` asked by number reads that claim as taken",
                  asked[0] == 0 and f"feature/{project}-7-x" in asked[1]
                  and "free" not in asked[1].split("\n", 1)[0], repr(asked))
+
+        # ⛔ A claim published by number before the tracker's identifier named branches: a
+        # tracker with no `item_number` takes it under the bare name, and a start that resolves
+        # the item to its key still finds it.
+        earlier = ran(unnumbered, [*take, "--item", "9", "--repo-root", one,
+                                   "--tree-dir", str(Path(world) / "trees-one"),
+                                   "--skills-root", one])
+        later = ran(keyed, [*take, "--item", "9", "--repo-root", two,
+                            "--tree-dir", str(Path(world) / "trees-two"), "--skills-root", two])
+        suite.ok("⛔ a claim named by the bare number refuses a later start resolved to the key",
+                 earlier[0] == 0 and "claimed `feature/9-x`" in earlier[1] and later[0] == 1
+                 and "feature/9-x" in later[2], repr((earlier, later)))
+        suite.ok("and a key matches only a leaf led by its own number",
+                 ref_is_for_item("feature/9-x", f"{project}-9")
+                 and not ref_is_for_item("feature/19-x", f"{project}-9")
+                 and not ref_is_for_item("feature/9-x", f"{project}-19")
+                 and not ref_is_for_item(f"feature/{project}-9-x", "9"), "")
 
 
 def _hold_status(suite: Suite) -> None:
