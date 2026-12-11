@@ -1279,6 +1279,43 @@ def self_test() -> int:
         reported == "tracker.operations.read_item" and shapeless.calls == [],
         f"reported {reported!r} after {shapeless.calls}",
     )
+    # ⛔ A bare number is this project's item, qualified before the call -- the
+    # form a start hands over -- and the path the host is asked for carries the
+    # key, never the digits alone.
+    numbered = host()
+    item = with_host(numbered, lambda: read_item("1"))
+    read_at = [str(what["path"]) for what in numbered.sent_for("issue")]
+    check(
+        "a bare number reads this project's item, the path carrying its key",
+        got(item, "key") == key(1) and read_at == [f"/issue/{key(1)}"],
+        f"read {got(item, 'key')!r} at {read_at}",
+    )
+    for label, call, called in (
+        ("assign", lambda: assign("1"), "assignee"),
+        ("comment", lambda: comment("1", "a note"), "comment"),
+        ("set_state", lambda: set_state("1", status=second), "transition"),
+    ):
+        written = host()
+        with_host(written, call)
+        paths = [str(what["path"]) for what in written.sent_for(called)]
+        check(
+            f"`{label}` handed a bare number writes this project's item",
+            bool(paths) and all(key(1) in path for path in paths),
+            f"wrote at {paths}",
+        )
+    for shape in ("0", "01", "-1", "1a"):
+        misnumbered = host()
+
+        def misread(shape: str = shape) -> str | None:
+            return refused(lambda: read_item(shape))
+
+        reported = with_host(misnumbered, misread)
+        check(
+            f"a number of no item's shape ({shape!r}) is still refused before any call",
+            reported == "tracker.operations.read_item" and misnumbered.calls == [],
+            f"reported {reported!r} after {misnumbered.calls}",
+        )
+
     # ⛔ And the guard covers the **writes**, which is the whole reason every
     # operation resolves its key through `read_item` first.
     for label, call in (

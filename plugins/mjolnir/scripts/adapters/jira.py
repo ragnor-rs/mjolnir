@@ -27,7 +27,10 @@ What it implements, and what it deliberately does not:
     another project resolves and answers perfectly, and an operation handed one
     would read and write someone else's backlog. `tracker.project_key` is what
     that is held to, and every operation that takes a key resolves it through
-    `read_item` first so the one guard covers all of them.
+    `read_item` first so the one guard covers all of them. ⚠️ A bare number is
+    taken too, read as this project's item and qualified with that key before any
+    call: it is what a role carries where the invocation or the branch named only
+    the digits. `item_number` still answers the key.
   * **A state is reached by a transition, and the transition is found by the
     status it leads to.** ⛔ Not by its own name: measured, a transition's `name`
     and its `to.name` are separate fields, and § 4.2's vocabulary is the status
@@ -188,6 +191,13 @@ UNREACHED = 0
 # project key is upper-case letters and digits by this tracker's own rule, and
 # the number is the only part that counts up.
 ITEM_KEY = re.compile(r"^(?P<project>[A-Z][A-Z0-9_]{0,9})-(?P<number>[1-9]\d*)$")
+
+# An item named by its number alone, which is what a role hands over where the
+# invocation, the branch name or a pull request carried only the digits. ⛔ Read
+# as this project's item and nothing else: the key is `tracker.project_key`'s, so
+# the qualified value cannot reach another project's backlog, and digits alone
+# cannot address another endpoint.
+BARE_NUMBER = re.compile(r"^[1-9]\d*$")
 
 # What a label may not carry here. ⛔ Refused before the write: measured through
 # an interface over this tracker, a label is one word and a space is not a
@@ -960,15 +970,26 @@ def _held_to_project(key: str, *, operation: str = "read_item") -> tuple[str, st
     other than the one the call means; a key of another **project** is perfectly
     valid here and resolves site-wide, so an operation handed one would work on
     somebody else's backlog and report success.
+
+    ⛔ **A bare number is this project's item**, qualified with
+    `tracker.project_key` here, before any call. A role handed `693` reads, assigns
+    and moves the same item it would have reached as `<KEY>-693`; refusing the
+    number instead turned a start of a named item into a refusal worded like a
+    claim somebody else holds. A number with a leading zero is no item's number
+    and is refused with the other shapes.
     """
-    found = ITEM_KEY.match(str(key).strip())
+    text = str(key).strip()
+    if BARE_NUMBER.match(text):
+        text = f"{_project_key()}-{text}"
+    found = ITEM_KEY.match(text)
     if not found:
         raise ConfigError(
             f"tracker.operations.{operation}",
             f"was asked for `{key!r}`, which is not an item key. An identifier on "
-            "this tracker is the project's key and the item's number, and this "
-            "value is put into a request path -- so anything else would address "
-            "an endpoint other than the one the call means.",
+            "this tracker is the project's key and the item's number, or the "
+            "number alone, read as this project's; this value is put into a "
+            "request path -- so anything else would address an endpoint other "
+            "than the one the call means.",
         )
     project = _project_key()
     if str(found.group("project")) != project:
