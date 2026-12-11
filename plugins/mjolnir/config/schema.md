@@ -379,7 +379,18 @@ never from the reply, so a reply calling the work finished is handed back all th
 goal cannot be read, the hook reports that and hands nothing back. ⛔ **While a goal is open, a
 question for the person is asked through the harness's own question tool**, which waits for the
 answer without ending the turn, so no stop is taken and no return is spent; a question written into
-a reply instead ends the turn, and is handed back and counted like any other stop. **The bound
+a reply instead ends the turn, and is handed back and counted like any other stop. ⛔ **A stop taken
+while an agent the session dispatched is still running spends no return either**: the hook reads
+the session's transcript as
+[§ 10](#what-entering-a-tree-does-to-the-agents-a-session-dispatched) does, but for every agent
+type and not only one holding a shell, and where it names an agent it hands nothing back, reports
+the goal open with the agents named, and leaves the session to be resumed by each one's completion
+notification — since a turn whose only possible act is waiting on its own agents cannot move the
+goal, and counting it would bound waiting rather than attempts. An agent that will never notify,
+one an earlier process of a resumed session took with it, holds every stop in that report until it
+is stopped with the harness's own stop for it, which the report names; each such stop still reaches
+the person as a report. A transcript that could not be read
+is counted like any other stop, and the hand-back says it could not be read. **The bound
 counts returns, the
 project's `goal.budget` per goal and § 46's default where it states none**
 ([§ 45](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)) — the goal being
