@@ -635,6 +635,20 @@ writing a status word this role chose, which
 ⛔ **A target whose `publishes` is `false` marks nothing, and this step does not run** — the reply
 says the target publishes no grouping.
 
+⛔ **Where the project states `test_tiers.at_release`, the grouping is not marked released until its
+runs hold at the commit the target serves**, by
+[`§ 56`](../../config/schema.md#56-the-runs-a-release-takes-at-the-head-it-releases). This role
+launches nothing at a target. It reads the record, in a tree standing at that commit:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_runs.py" read --skills-root <the skills root> \
+  --version "<the grouping's own value>" --root <a tree at the commit the target serves>
+```
+
+Exit 0 or 3 lets the mark go on. Exit 1 is a stop: the mark is not made, and the reply names every
+refusal, the grouping staying open. The runs are taken by `release_runs.py run` at that commit,
+which the releasing role does.
+
 **Otherwise the mark goes through the port, and the writer read is
 [`§ 4.8`](../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s `closed_by`
 and never a status's**:

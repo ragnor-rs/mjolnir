@@ -6096,6 +6096,13 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
                 "absence is the statement, so a suite here is one nothing reads: "
                 "delete the key, or state the carrier it belongs to.",
             )
+        if _has(data, "test_tiers.at_release"):
+            raise ConfigError(
+                "test_tiers.at_release",
+                "is written beside `test_tiers.carrier: none` (§ 56). A project "
+                "stating no tier has no suite a release could run at its head, so "
+                "the key states a run nothing performs.",
+            )
         hold_against_executed(set(), carried=False)
         return
     if carrier != "list":
@@ -6523,6 +6530,72 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
     # with no count beside it, and reporting that here would be a second
     # statement of that section's rule.
     hold_against_executed(stated_needs, carried=True)
+    _validate_at_release(data, tiers)
+
+
+# The keys of § 56's `test_tiers.at_release`, each optional, at least one stated.
+AT_RELEASE_KEYS = ("smoke", "item_tests")
+
+
+def _validate_at_release(data: Block, tiers: list[Value]) -> None:
+    """§ 56's `at_release`: the tier a release runs whole, and whether items' tests run.
+
+    ⛔ Every arm refuses a statement no release could perform. A smoke tier no
+    suite is classified under runs nothing, and a suite of it whose verdict is a
+    host workflow is one the release cannot launch at the head and whose run
+    carries no § 16 count, so a release would read it as not run every time.
+    """
+    if not _has(data, "test_tiers.at_release"):
+        return
+    at = "test_tiers.at_release"
+    block = _get(data, at)
+    if not isinstance(block, dict) or not block:
+        raise ConfigError(
+            at,
+            f"is {block!r}; § 56 states it as a mapping of `smoke`, the tier a "
+            "release runs whole, and `item_tests`, whether each carried item's "
+            "named tests run, and a non-empty one.",
+        )
+    unknown = sorted(set(block) - set(AT_RELEASE_KEYS))
+    if unknown:
+        raise ConfigError(
+            at,
+            f"carries {unknown}, which § 56 does not state; its keys are "
+            f"{', '.join(AT_RELEASE_KEYS)}.",
+        )
+    if "item_tests" in block and not isinstance(block["item_tests"], bool):
+        raise ConfigError(
+            f"{at}.item_tests",
+            f"is {block['item_tests']!r}; § 56 states it as true or false.",
+        )
+    if "smoke" not in block:
+        return
+    smoke = block["smoke"]
+    suites = [entry for entry in tiers if isinstance(entry, dict) and entry.get("tier") == smoke]
+    if not isinstance(smoke, str) or not suites:
+        stated = sorted({str(entry.get("tier")) for entry in tiers if isinstance(entry, dict)})
+        raise ConfigError(
+            f"{at}.smoke",
+            f"is {smoke!r}, which no § 31 suite is classified under; the project "
+            f"states {', '.join(stated)} (§ 56). A smoke tier with no suite runs "
+            "nothing at the head and reads as a release verified.",
+        )
+    if smoke == PERSON_JUDGED_TIER:
+        raise ConfigError(
+            f"{at}.smoke",
+            f"is `{PERSON_JUDGED_TIER}`, which a person answers and nothing "
+            "launches (§ 31), so no release can run it at its head (§ 56).",
+        )
+    for entry in suites:
+        if not entry.get("command"):
+            raise ConfigError(
+                f"{at}.smoke",
+                f"names `{smoke}`, and a suite of it states no `command` "
+                f"({entry.get('workflow') or 'no verdict at all'!r}) (§ 56). The "
+                "release launches the tier at its head through a suite's own "
+                "command, and a host run carries no § 16 count, so such a suite "
+                "would read as not run at every release.",
+            )
 
 
 # § 2's second sense of a path filter: the key the excluding form is written
@@ -26732,6 +26805,20 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a holder written blank, which reads as a criterion that is held",
          "test_tiers.tiers[0].selection_held_by",
          _a_test_tiers_block(selection_held_by="   ")),
+        # § 56's `at_release`, each arm a release run nothing could perform.
+        ("a release's runs written as no mapping",
+         "test_tiers.at_release", _an_at_release("integration")),
+        ("a release's runs naming a key § 56 does not state",
+         "test_tiers.at_release", _an_at_release({"smoke": "integration", "every": True})),
+        ("a release's item tests written as a word",
+         "test_tiers.at_release.item_tests", _an_at_release({"item_tests": "yes"})),
+        ("a smoke tier no suite is classified under",
+         "test_tiers.at_release.smoke", _an_at_release({"smoke": "end_to_end"})),
+        ("a smoke tier whose suite is a host workflow",
+         "test_tiers.at_release.smoke", _an_at_release({"smoke": "integration"},
+                                                       workflow=_SAME)),
+        ("a release's runs beside the stated absence",
+         "test_tiers.at_release", _at_release_beside_the_absence),
         # § 55's `named`, each arm a statement nothing could perform.
         ("a way of running named tests that is no mapping",
          "test_tiers.tiers[0].named",
@@ -27125,6 +27212,29 @@ def _a_workflow_the_base_states(data: Block) -> str:
         "a suite naming one could not be written and the arm holding a named "
         "workflow to an entry that exists would be asserted by nothing (§ 31).",
     )
+
+
+def _an_at_release(
+    block: Value, **suite: Value | _Dropped | _Same | Iterable[Value | _Same],
+) -> Mutation:
+    """§ 31's facet carried with one suite, and § 56's `at_release` written as `block`."""
+    carried = _a_test_tiers_block(**suite)
+
+    def mutate(data: Block) -> Block:
+        data = carried(data)
+        _block_under(data, "test_tiers")["at_release"] = block
+        return data
+
+    return mutate
+
+
+def _at_release_beside_the_absence(data: Block) -> Block:
+    """§ 56's key written under `test_tiers.carrier: none`."""
+    node = _block_under(data, "test_tiers")
+    node.clear()
+    node.update({"carrier": "none", "absent_reason": "a planted absence",
+                 "at_release": {"item_tests": True}})
+    return data
 
 
 def _a_test_tiers_block(

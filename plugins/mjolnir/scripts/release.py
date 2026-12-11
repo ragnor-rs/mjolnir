@@ -370,6 +370,12 @@ def plan(configuration: _Releasing, version: str) -> Plan | None:
     blocked = [entry for entry in files if not entry["holds"]]
     for entry in blocked:
         report.append(f"{entry['path']}: {entry['because']}")
+    # ⛔ § 56: where the project states runs owed at the head being released, a
+    # version whose runs do not hold there is refused before anything is
+    # written, naming each suite, item and test.
+    at_head = _runs_at_head(configuration, version)
+    report.extend(f"Not run or not passing at the head being released (§ 56): {why}"
+                  for why in at_head)
     return {
         "version": version,
         "code_root": root,
@@ -379,9 +385,23 @@ def plan(configuration: _Releasing, version: str) -> Plan | None:
         # ⛔ The whole plan holds or it does not, and the field says which before
         # a caller reads a single entry: an apply that wrote the files it could
         # is the half-bumped tree this module exists against.
-        "holds": not blocked,
+        "holds": not blocked and not at_head,
         "report": report,
     }
+
+
+def _runs_at_head(configuration: _Releasing, version: str) -> list[str]:
+    """Why § 56 refuses this version at the code root's head; empty where it holds or is unstated."""
+    import release_runs  # noqa: E402 -- imported here, as the runs carrier reads the reader
+
+    resolved = configuration if isinstance(configuration, config.Config) else None
+    if resolved is None:
+        return []
+    try:
+        refused = release_runs.gate(resolved, resolved.code_root, version)
+    except (release_runs.Unreadable, release_runs.ReleaseRunError) as error:
+        return [str(error)]
+    return [] if refused is None else refused
 
 
 def apply(configuration: _Releasing, version: str) -> Plan | None:
