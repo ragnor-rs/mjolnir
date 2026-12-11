@@ -110,6 +110,15 @@ RESOURCE_ANCHOR = "a-resource-whose-tree-is-gone"
 # The subsection the stop after a merge performs, held to the surface the same way.
 STOP_ANCHOR = "the-resource-a-merged-changes-tree-holds"
 
+# The subsection the pass over what `tree_dir` holds performs, held to the surface like `ANCHOR`.
+LEFTOVER_ANCHOR = "a-directory-under-tree_dir-that-is-no-longer-a-tree"
+
+# What a removed or listed leftover is said with, in every report form.
+LEFTOVER_REASON = "under tree_dir, not a registered tree, and holding no file"
+
+# How many of a kept leftover's files its line names before it counts the rest.
+LEFTOVER_SHOWN = 5
+
 # How a stop command is told which resource it is for, beside the tree in `MJOLNIR_TREE` (§ 10).
 RESOURCE_VARIABLE = "MJOLNIR_RESOURCE"
 
@@ -210,6 +219,37 @@ class Orphan:
 
 
 @dataclass
+class Leftover:
+    """An entry directly under `tree_dir` that no registered worktree is at or under (§ 10).
+
+    ⛔ **`holds` is what keeps it, and a non-empty one is never removed.** A directory holding no
+    file is the shell a build tool recreates after its tree is gone; one holding a file may be the
+    only copy of something, and nothing here can tell those apart.
+    """
+
+    path: str
+    removed: bool = False
+    listed: bool = False
+    holds: list[str] = field(default_factory=list)
+    why: str = ""
+
+    def line(self) -> str:
+        if self.removed:
+            return f"removed {self.path} — {LEFTOVER_REASON}"
+        if self.listed:
+            return f"would remove {self.path} — {LEFTOVER_REASON}"
+        if self.why:
+            return f"kept {self.path} — not a registered tree, and {self.why}"
+        shown = ", ".join(self.holds[:LEFTOVER_SHOWN])
+        more = len(self.holds) - LEFTOVER_SHOWN
+        shown += f", and {more} more" if more > 0 else ""
+        return (
+            f"kept {self.path} — not a registered tree, and it holds a file, so it is a "
+            f"person's to remove ({shown})"
+        )
+
+
+@dataclass
 class Report:
     """What one sweep did, including what it did not reach.
 
@@ -221,6 +261,9 @@ class Report:
     unreached: list[str] = field(default_factory=list)
     unestablished: list[str] = field(default_factory=list)
     orphans: list[Orphan] = field(default_factory=list)
+    # What `tree_dir` holds that is not a registered tree (§ 10). ⛔ Every one is said, removed or
+    # kept: a removal is an act on the machine, and a kept one is a person's to act on.
+    leftovers: list[Leftover] = field(default_factory=list)
     # What a merge a person made on the host released beside the trees: a resource stopped ahead
     # of a removal, and what became of the shared checkout (§ The loop → A merge a person makes on
     # the host). ⛔ Said wherever it is not the ordinary no-op, since each is an act on the machine.
@@ -259,6 +302,7 @@ class Report:
                 f"ran out): {', '.join(self.unreached)}"
             )
         out += [orphan.line() for orphan in self.orphans]
+        out += [leftover.line() for leftover in self.leftovers]
         out += self.after
         for item in self.unestablished:
             out.append(f"unestablished: {item}")
@@ -294,6 +338,7 @@ class Report:
         # ⛔ Every one, stopped or not: a stop the sweep ran on its own is an act a person is owed
         # a sentence about, and one it did not run is a resource still up with nobody watching it.
         said += [orphan.line() for orphan in self.orphans]
+        said += [leftover.line() for leftover in self.leftovers]
         said += self.after
         said += [f"not established: {i}" for i in self.unestablished]
         if not said:
@@ -761,6 +806,17 @@ def sweep(
     # ⛔ Not on a list-only run, which writes nothing to the repository at all.
     if not listing and any(tree.prunable for tree in trees):
         claim.git(root, "worktree", "prune", check=False)
+    # ⛔ The whole sweep's and never one merge's: the carrier after a merge narrows to one tree,
+    # and what `tree_dir` holds besides it is the opening event's to say.
+    if only is None and tree_dir is not None:
+        try:
+            _leftovers(report, root, tree_dir, listing=listing)
+        except Exception as error:  # noqa: BLE001 -- the verdicts above are already acts
+            # ⛔ Contained for the reason one tree's failure is, and said as unread, never empty.
+            report.unestablished.append(
+                f"what the tree directory holds besides its trees ({type(error).__name__}): "
+                f"{' '.join(str(error).split())}"
+            )
     for base in bases:
         if forward is None:
             break
@@ -934,6 +990,119 @@ def _gone_trees(
             )
             orphan.stopped = True
         report.orphans.append(orphan)
+
+
+def holding(where: Path) -> tuple[list[str], str | None]:
+    """`(every file at or under `where`, why it could not be read)` -- a symlink is not a file.
+
+    ⛔ **The symlink test comes first**, for `only_links`'s reason: a link to a directory would
+    otherwise be walked into material outside the tree. ⛔ **Unreadable is not empty**: a
+    directory that could not be listed is returned as a reason, which keeps the entry.
+    """
+    if where.is_symlink():
+        return [], None
+    if not where.is_dir():
+        return [where.name], None
+    found: list[str] = []
+    try:
+        children = sorted(where.iterdir())
+    except OSError as error:
+        return [], f"what `{where}` holds could not be read ({type(error).__name__})"
+    for child in children:
+        files, why = holding(child)
+        if why is not None:
+            return [], why
+        found += [f"{child.name}/{name}" if child.is_dir() and not child.is_symlink() else name
+                  for name in files]
+    return found, None
+
+
+def _registered_at(root: str | Path, tree_dir: str | Path) -> tuple[set[str], str | None]:
+    """`(each registered tree's real path, why the list could not be read)`."""
+    try:
+        return {os.path.realpath(tree.path) for tree in registered(root, tree_dir)}, None
+    except claim.ClaimError as error:
+        return set(), " ".join(str(error).split())
+
+
+def _under(entry: str, trees: set[str]) -> bool:
+    """Whether a registered tree is this entry or anywhere below it."""
+    return any(tree == entry or tree.startswith(entry + os.sep) for tree in trees)
+
+
+Registrations = Callable[["str | Path", "str | Path"], "tuple[set[str], Optional[str]]"]
+
+
+def _leftovers(
+    report: Report,
+    root: str | Path,
+    tree_dir: str | Path,
+    *,
+    listing: bool = False,
+    registrations: Registrations | None = None,
+) -> None:
+    """Remove each entry under `tree_dir` that is no tree and holds no file; name every other one.
+
+    The rule is § 10's *A directory under `tree_dir` that is no longer a tree* and is not restated
+    here. ⛔ Asked after the trees, so a tree this sweep just removed is gone and whatever
+    recreated its shell since is what this pass reads.
+    """
+    where = claim.tree_root(tree_dir, claim.main_checkout(root))
+    if where is None:
+        return
+    base = Path(where)
+    if not os.path.lexists(base):
+        # No tree was ever cut here: there is nothing to hold and nothing unread.
+        return
+    try:
+        entries = sorted(base.iterdir())
+    except OSError as error:
+        # ⛔ Unread, never empty: a directory that could not be listed may hold anything.
+        report.unestablished.append(
+            f"what `{base}` holds besides its trees: it could not be read "
+            f"({type(error).__name__})"
+        )
+        return
+    reading = registrations if registrations is not None else _registered_at
+    trees, why = reading(root, tree_dir)
+    if why is not None:
+        report.unestablished.append(f"which entries under `{base}` are trees: {why}")
+        return
+    for entry in entries:
+        real = os.path.realpath(entry)
+        if _under(real, trees):
+            continue
+        files, unread = holding(entry)
+        if unread is not None:
+            report.leftovers.append(Leftover(str(entry), why=unread))
+            continue
+        if files:
+            report.leftovers.append(Leftover(str(entry), holds=files))
+            continue
+        if listing:
+            report.leftovers.append(Leftover(str(entry), listed=True))
+            continue
+        # ⛔ **Read the registrations again at the removal**, so a start cutting a tree into this
+        # very entry since the first read is seen: git registers a tree before it writes into it.
+        again, why = reading(root, tree_dir)
+        if why is not None or _under(real, again):
+            report.leftovers.append(Leftover(
+                str(entry),
+                why=(f"whether it became a tree could not be read again: {why}" if why else
+                     "it became a registered tree while this sweep ran"),
+            ))
+            continue
+        try:
+            if entry.is_symlink():
+                entry.unlink()
+            else:
+                shutil.rmtree(entry)
+        except OSError as error:
+            report.leftovers.append(Leftover(
+                str(entry), why=f"its removal failed ({type(error).__name__}: {error})"
+            ))
+            continue
+        report.leftovers.append(Leftover(str(entry), removed=True))
 
 
 def _decide(
@@ -1944,7 +2113,7 @@ def check_the_surface_still_states_this(text: str) -> list[str]:
     return [
         f"this carrier cites `{cited}`, which is not a heading of the surface. Either the "
         "subsection was reworded or the rule it performs is gone."
-        for cited in (ANCHOR, RESOURCE_ANCHOR, STOP_ANCHOR, PERSON_ANCHOR)
+        for cited in (ANCHOR, RESOURCE_ANCHOR, STOP_ANCHOR, PERSON_ANCHOR, LEFTOVER_ANCHOR)
         if cited not in anchors
     ]
 
@@ -4335,6 +4504,151 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 str(refused),
             )
 
+    print("\nwhat the tree directory holds that is not a tree:")
+
+    # The measured shape: a build daemon recreating empty cache directories at a lo_removed tree's
+    # path, beside an entry holding a file, an entry of symlinks only, a symlink to a live tree,
+    # and the live tree itself. ⛔ Each must-remove plant has a must-keep one beside it.
+    with tempfile.TemporaryDirectory() as tmp:
+        work, _branch, tree = _landed_world(tmp)
+        lo_trees = Path(_trees(tmp))
+        lo_shell = lo_trees / "2-released"
+        (lo_shell / ".gradle").mkdir(parents=True)
+        (lo_shell / "build-logic" / ".gradle").mkdir(parents=True)
+        lo_holder = lo_trees / "3-holds"
+        (lo_holder / "deep").mkdir(parents=True)
+        (lo_holder / "deep" / "notes.txt").write_text("the only copy\n")
+        lo_links = lo_trees / "4-links"
+        lo_links.mkdir()
+        (lo_links / "to-elsewhere").symlink_to(tmp)
+        (lo_trees / "5-alias").symlink_to(tree)
+        lo_stray = lo_trees / "stray.txt"
+        lo_stray.write_text("a file beside the lo_trees\n")
+        lo_unlanded: Read = lambda _b: _landed_status(tree, landed=False)  # noqa: E731
+
+        lo_listed = sweep(work, [], "never", tree_dir=str(lo_trees), read=lo_unlanded,
+                       occupants=lambda _p: [], listing=True)
+        suite.ok(
+            "a list-only sweep shows each empty entry as one it would remove, and removes none",
+            {Path(lo.path).name for lo in lo_listed.leftovers if lo.listed}
+            == {"2-released", "4-links"}
+            and lo_shell.exists() and lo_links.exists(),
+            lo_listed.report(),
+        )
+        suite.ok(
+            "and the list reaches the person on the opening event",
+            "would remove" in lo_listed.message() and "2-released" in lo_listed.message(),
+            lo_listed.message(),
+        )
+
+        lo_report = sweep(work, [], "never", tree_dir=str(lo_trees), read=lo_unlanded,
+                       occupants=lambda _p: [])
+        lo_removed = {Path(lo.path).name for lo in lo_report.leftovers if lo.removed}
+        suite.ok(
+            "⛔ an entry that is no tree and holds no file however deep is lo_removed, and named",
+            not lo_shell.exists() and "2-released" in lo_removed
+            and any("2-released" in line for line in lo_report.lines()),
+            lo_report.report(),
+        )
+        suite.ok(
+            "and so is one holding only symlinks, the link lo_removed and not what it points at",
+            not lo_links.exists() and "4-links" in lo_removed and Path(tmp).exists(),
+            lo_report.report(),
+        )
+        suite.ok(
+            "⛔ an entry holding a file is kept, and named with what it holds",
+            (lo_holder / "deep" / "notes.txt").exists()
+            and any(Path(lo.path).name == "3-holds" and not lo.removed
+                    and lo.holds == ["deep/notes.txt"] for lo in lo_report.leftovers),
+            lo_report.report(),
+        )
+        suite.ok(
+            "and a file standing directly in the directory is kept the same way",
+            lo_stray.exists() and any(Path(lo.path).name == "stray.txt" and lo.holds == ["stray.txt"]
+                                   for lo in lo_report.leftovers),
+            lo_report.report(),
+        )
+        suite.ok(
+            "and a kept one reaches the person, as a path they may want to rescue",
+            "3-holds" in lo_report.message() and "notes.txt" in lo_report.message(),
+            lo_report.message(),
+        )
+        suite.ok(
+            "⛔ a registered tree is untouched by this pass, and a symlink resolving to it too",
+            Path(tree).exists() and (lo_trees / "5-alias").is_symlink()
+            and not any(Path(lo.path).name in ("1-landed", "5-alias")
+                        for lo in lo_report.leftovers),
+            lo_report.report(),
+        )
+
+        # The daemon again, after the landed tree is lo_released by the ordinary arm.
+        lo_released = sweep(work, [], "never", tree_dir=str(lo_trees), occupants=lambda _p: [])
+        (Path(tree) / ".gradle").mkdir(parents=True)
+        lo_swept = sweep(work, [], "never", tree_dir=str(lo_trees), occupants=lambda _p: [])
+        suite.ok(
+            "a tree's lo_shell recreated after the tree was lo_removed is lo_removed by the next sweep",
+            bool(lo_released.removed) and not Path(tree).exists()
+            and any(Path(lo.path).name == "1-landed" and lo.removed for lo in lo_swept.leftovers),
+            lo_swept.report(),
+        )
+        lo_merged = sweep(work, [], "never", tree_dir=str(lo_trees), occupants=lambda _p: [],
+                       only="feature/none")
+        suite.ok(
+            "and the carrier after a merge, which answers for one tree, does not run this pass",
+            not lo_merged.leftovers and lo_stray.exists(),
+            lo_merged.report(),
+        )
+
+    # A directory that becomes a tree between the first reading and the removal is kept.
+    with tempfile.TemporaryDirectory() as tmp:
+        work, _branch, tree = _landed_world(tmp)
+        lo_trees = Path(_trees(tmp))
+        lo_racing = lo_trees / "6-racing"
+        lo_racing.mkdir()
+        lo_readings: list[int] = []
+
+        def lo_late(root: str | Path, tree_dir: str | Path) -> tuple[set[str], str | None]:
+            lo_readings.append(1)
+            found, why = _registered_at(root, tree_dir)
+            if len(lo_readings) > 1:
+                found = found | {os.path.realpath(lo_racing)}
+            return found, why
+
+        lo_raced = Report()
+        _leftovers(lo_raced, work, str(lo_trees), registrations=lo_late)
+        suite.ok(
+            "⛔ an entry registered as a tree since the first reading is kept, not removed",
+            lo_racing.exists() and any("became a registered tree" in lo.line()
+                                    for lo in lo_raced.leftovers),
+            "; ".join(lo.line() for lo in lo_raced.leftovers),
+        )
+
+    # Unread is not empty, and lo_absent is not lo_unread.
+    with tempfile.TemporaryDirectory() as tmp:
+        _origin, work = _world(tmp)
+        lo_trees = Path(tmp) / "locked"
+        (lo_trees / "inside").mkdir(parents=True)
+        lo_trees.chmod(0)
+        try:
+            lo_unread = Report()
+            _leftovers(lo_unread, work, str(lo_trees))
+        finally:
+            lo_trees.chmod(0o755)
+        suite.ok(
+            "⛔ a tree directory that cannot be read is reported lo_unread, never as empty",
+            not lo_unread.leftovers and any("could not be read" in item
+                                         for item in lo_unread.unestablished)
+            and (lo_trees / "inside").exists(),
+            "; ".join(lo_unread.unestablished),
+        )
+        lo_absent = Report()
+        _leftovers(lo_absent, work, str(Path(tmp) / "never-made"))
+        suite.ok(
+            "and one that does not exist holds nothing, and says nothing",
+            not lo_absent.leftovers and not lo_absent.unestablished,
+            "; ".join(lo_absent.unestablished),
+        )
+
     print("\nthe carrier and the surface:")
 
     surface = SURFACE.read_text(encoding="utf-8")
@@ -4347,6 +4661,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         "⛔ and it reddens when the heading it cites is gone",
         bool(check_the_surface_still_states_this(
             surface.replace("### Pruning a tree whose branch has landed", "### Something else")
+        )),
+    )
+    suite.ok(
+        "⛔ and when the heading of the pass over what the tree directory holds is gone",
+        bool(check_the_surface_still_states_this(
+            surface.replace("### A directory under `tree_dir` that is no longer a tree",
+                            "### Something else")
         )),
     )
     suite.ok(
