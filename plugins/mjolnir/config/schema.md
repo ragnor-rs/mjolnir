@@ -553,6 +553,58 @@ exists for the act, which is why [§ 35](#35-the-live-data-step-a-deploy-perform
 go on a live write keeps none: nothing read at a head stands to a write on a live store as
 *implemented* stands to a merge.
 
+#### A merge a person makes on the host
+
+**Under `merge.mode: person_on_host` the merge is the person's act on the code host's own interface,
+and no session performs it.** The setting is declared in
+[§ 46](#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps). The ask above is not
+put, because there is nothing for a session to do with a yes. What the route still owes the person
+is everything before the merge, and the cleanup after it. A project that merges by hand on the host
+gets neither of those from `ask`: under `ask` its trees and its shared checkout wait for somebody
+to notice that the change landed.
+
+- **The finishing role carries the change up to the merge and stops there.** Green runs, the
+  reviewing leg's record and every `done:` check standing before `merged`
+  ([§ 13](#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)) are read as
+  under `ask`. Then the reply names the change by its address on the host, under the rule below,
+  as **waiting on the person's merge**. That is a wait, not a question: the merge question is
+  not asked and nothing is recorded.
+- ⛔ **The guard refuses every merge a session attempts**, by every route
+  [§ 7](#what-a-hook-refuses-and-the-record-it-reads) holds: the client's merge subcommand, a
+  write to the merge endpoint, and a local merge into a held branch. The refusal names this
+  setting. No record allows such a merge, including a person's `approved` and a merge policy's,
+  and neither does `unrecorded_merge: prompt`. A setting that lets the person merge must not
+  leave a route by which the session merges instead.
+- **What the merge releases happens once the host reports the change merged.** That is read from
+  the host's record of a merged change for the branch, and never inferred from the branch's
+  content. Two carriers read it: the finishing role entered again on the change, and the sweep on
+  the event that opens a session ([§ 10](#pruning-a-tree-whose-branch-has-landed)). Either one, in
+  this order:
+  1. the item moves. The finishing role moves it at its step 9, as after any merge. The sweep moves
+     nothing itself: the item moves by the merge's own closing reference, as after any merge made
+     outside a session, and an item that needs an advance gets it from the finishing role entered
+     again;
+  2. where [`stop_on_merge`](#the-resource-a-merged-changes-tree-holds) is on, what the merged
+     branch's tree holds is stopped, under that subsection's rules;
+  3. the tree is removed, under § 10's pruning rules unchanged — the landed reading, the oracle,
+     the occupancy reading and the caller's own tree;
+  4. the shared checkout's copy of the base branch is fast-forwarded to the merged state of the
+     base branch on the remote.
+- ⛔ **The fast-forward never moves a shared checkout that holds work.** It is made only where the
+  shared checkout has the base branch checked out and its status is empty, tracked and untracked
+  alike, and only as a fast-forward. A shared checkout standing on another branch, one with local
+  changes, and one whose base cannot be fast-forwarded are each left untouched, and the report
+  says which and why. A fetch or a read that fails moves nothing and is reported unestablished,
+  under [§ 11](#a-report-names-what-it-could-not-establish).
+- **A change that is closed unmerged, or not yet merged, releases nothing**: no stop and no
+  fast-forward, on either carrier, and a host record that could not be read is reported
+  unestablished rather than read as merged. The finishing role removes no tree for it and reports
+  it as still waiting, or as closed. The sweep's removal is § 10's alone, unchanged by this
+  setting, so a branch whose work has not reached the base keeps its tree.
+- **`ask`, `auto_when_proven` and an unstated key read none of this.** Under those values the
+  route is the one this section states above, so the guard, the sweep and the finishing role behave
+  exactly as they do without this subsection.
+
 #### The ask names the change by its address on the host
 
 **The merge ask carries the change's full address on the host — the URL of its page, whole — in
@@ -3702,7 +3754,8 @@ statement is held by being read, not by a reader rejecting a configuration.
 **A hook refuses an act on the strength of a record, never on a reading of the work.** The
 division is [§ The loop](#the-loop)'s — procedure produces a record and enforcement reads it — and
 this is the enforcement half: what a guard reads, what a refusal has to name, and what a project
-with nothing to guard gets. The reviewing role writes the answers, the finishing role merges, and a
+with nothing to guard gets. The reviewing role writes the answers, the finishing role merges where a
+person does not merge on the host, and a
 guard is addressed by its event, [§ Invocation](#invocation) leaving no leg to hand it anything.
 
 A recorded answer is one comment on the change, keyed by the repository and the change's own
@@ -3740,7 +3793,9 @@ an act, so an ask nothing answered is recorded with that verdict, and it holds t
 refuses everything else** — no record, another verdict, and a record stating none. That ask is put
 immediately before the act, so the answer that authorizes the merge and the answer the guard reads
 are one record. The last record stands even where it cannot be used: an incomplete record is never a
-reason to fall back to an earlier approval.
+reason to fall back to an earlier approval. ⛔ Under `merge.mode: person_on_host` no record allows a
+merge: the guard refuses every one before any record is read, by
+[§ The loop → A merge a person makes on the host](#a-merge-a-person-makes-on-the-host).
 
 ⛔ **A merge approval covers the commit it was given for and no later one.** The guard refuses a
 merge whose head is not the recorded commit, naming both and how to ask again; a record naming no
@@ -5543,6 +5598,16 @@ branch_model:
   else. This carrier's absence only delays a removal until the next session opens, and turning it
   on adds a host read after every merge the session makes.
 - **It is read only under `kind: worktree`**, there being no tree to prune under `in_place`.
+
+**Where a person merges on the host, the sweep releases what that merge landed.** Under
+`merge.mode: person_on_host` no session makes the merge, so neither the merge carrier nor the third
+one ever fires. The sweep on the event that opens a session is the carrier that remains, beside the
+finishing role entered again. For a tree whose branch has landed, the sweep stops what the tree
+holds where `stop_on_merge` is on, before the removal. After the trees, it fast-forwards the shared
+checkout's copy of each base those branches landed on. What each of those acts may touch, and what
+leaves the shared checkout untouched, is
+[§ The loop → A merge a person makes on the host](#a-merge-a-person-makes-on-the-host)'s. A
+list-only sweep does neither.
 
 **A sweep can be asked what it would remove, and asking removes nothing.** The sweep run by hand
 gives the verdicts on request, so a project that already holds trees can see them before the first
@@ -12183,7 +12248,7 @@ orchestration:
   milestone: none | workflow              # default: none
   width: 1                                # default
 merge:
-  mode: ask | auto_when_proven            # default: ask
+  mode: ask | auto_when_proven | person_on_host   # default: ask
   tiers:                                  # required_when: merge.mode = auto_when_proven
     - name: "<the name a record carries>"
       paths: ["<a glob every path the change touches matches>"]
@@ -12219,7 +12284,7 @@ project stating a marked value is not configured for anything by stating it.
 | `orchestration.attempts` | **read**: `1`, the implementing leg runs once, in the claim tree, exactly as [§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) states without it | a whole number of two or more: a pipeline runs that many implementations of the item side by side, each in a tree cut from the same base, graded by the criteria ledger's checks, by [§ 50 → Several attempts](#several-attempts-and-what-grades-them) |
 | `orchestration.milestone` | **read**: `none`, items are started one at a time, from the ordering ([§ 12](#12-ordering)) | `workflow`: a grouping's items are run as a set, as a chain of workflows from the optional second plugin, split at every ask, by [§ 51](#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set) |
 | `orchestration.width` | **read**: `1`, a run over a grouping runs one item pipeline at a time | a whole number of two or more: the item pipelines one link of [§ 51](#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set)'s chain runs side by side, and never more |
-| `merge.mode` | **read**: `ask`, every merge is put to the person, by [§ The loop → The merge ask is the default](#the-merge-ask-is-the-default) | `auto_when_proven` admits a change inside one of `merge.tiers` without the ask, where everything [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads admits it, under the record that section writes |
+| `merge.mode` | **read**: `ask`, every merge is put to the person, by [§ The loop → The merge ask is the default](#the-merge-ask-is-the-default) | `auto_when_proven` admits a change inside one of `merge.tiers` without the ask, where everything [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads admits it, under the record that section writes. `person_on_host` leaves the merge to the person on the code host's own interface: the finishing role stops at it, the guard refuses every merge a session attempts, and the host's report of the merge releases the tree and fast-forwards the shared checkout, by [§ The loop → A merge a person makes on the host](#a-merge-a-person-makes-on-the-host) |
 
 **The keys here a role reads carry no mark: `contract.scope`, `contract.grouping`,
 `goal.source`, `goal.metric`, `goal.budget`, `orchestration.research`, `orchestration.item`,
@@ -12227,7 +12292,9 @@ project stating a marked value is not configured for anything by stating it.
 `merge.tiers`.** What reads
 the two `merge` keys is the finishing role, through
 [§ 49](#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)'s carrier, and the guard on
-a merge, which holds the record that carrier writes. What reads the three `goal` keys is the
+a merge, which holds the record that carrier writes. Under `person_on_host` the guard reads
+`merge.mode` to refuse every merge, and the sweep on the event that opens a session reads it to
+release what the host's merge landed. What reads the three `goal` keys is the
 goal arm of the `Stop` hook
 ([§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask)'s third reading that makes a
 return), and § The loop's returns are counted against the budget wherever they are made.

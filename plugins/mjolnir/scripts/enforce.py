@@ -381,6 +381,10 @@ POLICY_CITATION = "schema § 49 → A merge a project's policy admits, and the r
 POLICY_BY = "policy merge.mode auto_when_proven"
 MERGE_MODE_KEY = "merge.mode"
 MERGE_MODE_POLICY = "auto_when_proven"
+# The setting under which a person merges on the host's own interface, and no
+# session merges by any route this guard holds.
+MERGE_MODE_PERSON = "person_on_host"
+PERSON_CITATION = "schema § The loop → A merge a person makes on the host"
 POLICY_BUNDLE = re.compile(r"\bbundle (?P<digest>[0-9a-f]{64})\b")
 
 # A change named the way the record is keyed. ⛔ The repository is part of the
@@ -1649,6 +1653,10 @@ def merge_guard(config: Reading, command: str, *, host: HostRun | None = None, c
         return local_merge_guard(config, command, cwd, host=host, git=git, mode=mode,
                                  asked=asked)
     slug, number, named = target
+    if person_merges(config):
+        return _person_refusal(
+            f"{slug or 'this repository'}#{number}" if number
+            else f"the change named {named!r}" if named else "the change on this branch")
     if ADMIN_FLAG in _words(command) and str(config.get(ADMIN_OVERRIDE) or "") != OVERRIDE_ALLOWED:
         return _deny(
             f"This command merges with `{ADMIN_FLAG}`, which overrides the protections the host "
@@ -1697,6 +1705,8 @@ def local_merge_guard(config: Reading, command: str, cwd: str, *, host: HostRun 
     if merging is None or not merging["changes"]:
         return {}
     into = merging["into"]
+    if person_merges(config):
+        return _person_refusal(f"`{merging['changes'][0][0]}` into `{into}`")
     if len(merging["changes"]) > 1:
         return _deny(
             f"This command merges {len(merging['changes'])} refs into `{into}` at once, and "
@@ -1735,6 +1745,33 @@ def local_merge_guard(config: Reading, command: str, cwd: str, *, host: HostRun 
         merging["dir"], ["rev-parse", "--verify", "-q", f"{ref}^{{commit}}"])
     return held_to_record(config, slug, numbers[0], host=host, mode=mode, asked=asked,
                           landing=local if code == 0 and local else "no commit")
+
+
+def person_merges(config: Reading) -> bool:
+    """Whether the project states that a person merges on the host, and no session does.
+
+    ⛔ A setting that cannot be read is not this one: the guard then holds the merge to
+    its record as it always has, which refuses rather than allows.
+    """
+    try:
+        return str(config.get(MERGE_MODE_KEY) or "") == MERGE_MODE_PERSON
+    except Exception:  # noqa: BLE001 -- an unread setting is the default's
+        return False
+
+
+def _person_refusal(what: str) -> Block:
+    """The refusal for any merge a session attempts under `person_on_host`.
+
+    ⛔ Read before any record: no answer recorded on the change allows it, a
+    person's `approved` and a policy's included, and `prompt` does not put it.
+    """
+    return _deny(
+        f"This command merges {what}, and this project states `{MERGE_MODE_KEY}: "
+        f"{MERGE_MODE_PERSON}`: the project merges on the code host, and a person makes that "
+        f"merge on the host's own interface ({PERSON_CITATION}). ⛔ No session merges here by "
+        "any route, whatever is recorded on the change. Name the change's address as waiting "
+        "on the person's merge, and leave the merge to them."
+    )
 
 
 def held_to_record(config: Reading, slug: str, number: str, *, host: HostRun | None = None,
@@ -5413,6 +5450,47 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("and refused where the project states that it is",
               denied(guard_answer(_call("gh pr merge 7 --admin"), config=refusing, now=1000.0,
                                   store=fresh("admin"), host=_a_host(comments=recorded))))
+
+        out.append("")
+        out.append("Where a person merges on the host, no session merges by any route:")
+        on_host = _a_config([])
+        on_host.data["merge"] = {"mode": MERGE_MODE_PERSON}
+        on_host_prompting = _a_config([])
+        on_host_prompting.data["merge"] = {"mode": MERGE_MODE_PERSON}
+        as_block(on_host_prompting.data["host"])["landing"] = {
+            "unrecorded_merge": UNRECORDED_PROMPT}
+        for label, command, on_host_config in (
+            ("the client's merge subcommand", "gh pr merge 7 --squash", on_host),
+            ("the client naming no change", "gh pr merge --squash", on_host),
+            ("a write to the merge endpoint",
+             f"curl -X PUT {endpoint}", on_host),
+            ("the host's client writing to it", f"gh api -X PUT {endpoint}", on_host),
+            ("a merge the project would otherwise put at the prompt", "gh pr merge 7",
+             on_host_prompting),
+        ):
+            answered = guard_answer(_call(command), config=on_host_config, now=1000.0,
+                                    store=fresh("on-host"), host=_a_host(comments=recorded))
+            check(f"{label}: refused over a recorded approval, naming the setting",
+                  denied(answered) and MERGE_MODE_PERSON in reason(answered)
+                  and "--question" not in reason(answered), repr(answered)[:200])
+        answered = guard_answer(_call("git merge a-work-branch"), config=on_host, now=1000.0,
+                                store=fresh("on-host"), host=_a_host(comments=recorded),
+                                git=_a_git(commits={"a-work-branch": A_HEAD}))
+        check("a local merge into the integration branch: refused over a recorded approval",
+              denied(answered) and MERGE_MODE_PERSON in reason(answered), repr(answered)[:200])
+        check("the integration branch brought level with its remote stays free",
+              guard_answer(_call("git merge --ff-only a-remote/a-base"), config=on_host,
+                           now=1000.0, store=fresh("on-host"), host=_a_host(code=1),
+                           git=_a_git()) == {})
+        check("and a read of the change stays free",
+              guard_answer(_call(f"gh api {endpoint}"), config=on_host, now=1000.0,
+                           store=fresh("on-host"), host=_a_host(code=1)) == {})
+        for stated in ("ask", MERGE_MODE_POLICY):
+            asking = _a_config([])
+            asking.data["merge"] = {"mode": stated}
+            check(f"under `{stated}` the same approved merge is allowed, as before",
+                  guard_answer(_call("gh pr merge 7 --squash"), config=asking, now=1000.0,
+                               store=fresh("on-host"), host=_a_host(comments=recorded)) == {})
 
         out.append("")
         out.append("A local merge into a held branch is held to the change it lands:")
