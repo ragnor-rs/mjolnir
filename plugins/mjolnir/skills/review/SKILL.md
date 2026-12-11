@@ -699,10 +699,22 @@ Where it reports none kept, nothing here runs and the reply says so. Where it re
 
    A finding that counted is step 5's to fix, and every reading is then taken again: a fix moves
    the head, and every reading taken before it is refused.
-3. **Read the bundle**: `qa.py read --item <the item> --root <work-root>`. ⛔ Only an exit of 0 is a
+3. **Run exactly the tests the item names**, as part of this step's launch, where the item ties
+   its criteria ([`§ 55`](../../config/schema.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them)):
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ties.py" check --item <the item> --root <work-root>
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ties.py" run --item <the item> --root <work-root> \
+     [--against-target <the target this change is verified on>]
+   ```
+
+   A tie that does not hold is step 5's to fix, and no run is taken over it. A suite reported not
+   run names why — a refusal, a need unestablished, or a command § 19 says spends — and is never
+   folded into a green. A fix pushed after this moves the head, and the run is taken again.
+4. **Read the bundle**: `qa.py read --item <the item> --root <work-root>`. ⛔ Only an exit of 0 is a
    bundle that holds. A criterion open, a reading refused as stale and a pass not confirmed are each
    reported as they came back, and none is folded into a green.
-4. **Render it into the change's body**, whatever the read returned. Write the body as the host
+5. **Render it into the change's body**, whatever the read returned. Write the body as the host
    holds it to a file outside the tree, then
    `qa.py render --item <the item> --into <that file> --root <work-root>`, and write the file back
    to the change. The section is never edited by hand, and the finishing role's merge ask is not
