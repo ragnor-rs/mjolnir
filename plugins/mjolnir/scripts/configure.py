@@ -4760,13 +4760,15 @@ def proposed_type_check(root: str, calls: list[str]) -> tuple[Block, str]:
         for part in config.COMMAND_SEPARATORS.sub("\n", command).splitlines():
             words = config.command_words(part)
             if len(words) == 2 and words[0] == "cd":
-                moved = words[1]
+                moved = os.path.expanduser(words[1])
                 at = moved if os.path.isabs(moved) else os.path.normpath(os.path.join(at, moved))
                 continue
             for word in words:
                 if not word.endswith(".py") or config.toolkit_own(word):
                     continue
-                if os.path.isabs(word) or os.path.isabs(at):
+                # A `~` word is a home path, as the reader reads it (§ 54), never a
+                # directory named `~` under the code root.
+                if os.path.isabs(os.path.expanduser(word)) or os.path.isabs(at):
                     continue
                 placed = os.path.normpath(os.path.join(at, word))
                 if placed.startswith("..") or placed in paths:
@@ -7204,6 +7206,9 @@ def self_test() -> int:
           f"done {proposed_typed['proposal'].get('done')!r}")
     moved_facet, _moved_because = proposed_type_check(typed_project, [
         "cd tools && python3 gate.py", "python3 /opt/elsewhere/x.py", "python3 ../outside.py",
+        # A `~` word is a home path, outside the code root, and so is a `cd` into one.
+        "python3 " + os.path.join("~", "elsewhere", "x.py"),
+        "cd " + os.path.join("~", "elsewhere") + " && python3 y.py",
     ])
     moved_paths = config.as_list(config.as_block(
         config.as_list(moved_facet.get("checkers"))[0]).get("paths"))
