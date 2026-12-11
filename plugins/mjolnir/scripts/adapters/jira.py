@@ -30,7 +30,8 @@ What it implements, and what it deliberately does not:
     `read_item` first so the one guard covers all of them. ⚠️ A bare number is
     taken too, read as this project's item and qualified with that key before any
     call: it is what a role carries where the invocation or the branch named only
-    the digits. `item_number` still answers the key.
+    the digits. `item_number` answers the key for it too, which is what a claim
+    names its branch from.
   * **A state is reached by a transition, and the transition is found by the
     status it leads to.** ⛔ Not by its own name: measured, a transition's `name`
     and its `to.name` are separate fields, and § 4.2's vocabulary is the status
@@ -1185,13 +1186,23 @@ def item_number(item: Value) -> str:
     implementation beside this one. The project half travels with it: `tree_dir`
     composes a leaf out of it, and a key carrying its own separator is the
     leading half of that leaf rather than something to parse back out (§ 10).
+
+    ⛔ **A bare number comes back as this project's key**, qualified with
+    `tracker.project_key` as every operation qualifies one. A claim derives its
+    branch, its tree and its by-item lookup from this answer, so `693` and
+    `<KEY>-693` name one ref; answered apart, two sessions could each claim the
+    same item under a name the other's lookup does not match.
     """
     if isinstance(item, str):
         value = item.strip()
+    elif isinstance(item, int) and not isinstance(item, bool):
+        value = str(item)
     elif isinstance(item, dict):
         value = str(item.get("key") or "").strip()
     else:
         value = ""
+    if BARE_NUMBER.match(value):
+        value = f"{_project_key()}-{value}"
     if not ITEM_KEY.match(value):
         raise ConfigError(
             "tracker.operations.item_number",

@@ -1250,14 +1250,24 @@ def self_test() -> int:
         reported == "tracker.operations.item_number",
         f"reported {reported!r}",
     )
-    reported = refused(lambda: item_number(7))
+    # ⛔ A bare number is this project's key, so a claim handed `7` and one handed
+    # the key name one branch.
     check(
-        "and a bare number is refused too, this tracker having no such identifier",
+        "a bare number answers this project's key, as text and as a number",
+        item_number("7") == key(7) and item_number(7) == key(7),
+        f"read {ran(lambda: item_number('7'))!r} and {ran(lambda: item_number(7))!r}",
+    )
+    reported = refused(lambda: item_number("07"))
+    check(
+        "and a number with a leading zero is refused, naming the operation",
         reported == "tracker.operations.item_number",
         f"reported {reported!r}",
     )
     silent = host()
-    with_host(silent, lambda: (item_number(key(7)), item_number({"key": key(8)})))
+    with_host(
+        silent,
+        lambda: (item_number(key(7)), item_number({"key": key(8)}), item_number("7")),
+    )
     check("and none of that reaches the host", silent.calls == [], f"called {silent.calls}")
 
     # ⛔ The guard this tracker needs, and the direction that matters: a key from
