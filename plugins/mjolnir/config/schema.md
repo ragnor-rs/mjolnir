@@ -5702,8 +5702,16 @@ these:
 | not a tree, and holding any file | named with what it holds, and never removed: it may be the only copy of something, and nothing here can tell a cache from a credential |
 | not a tree, and unreadable | named with the reason it could not be read, and kept |
 
-- **The registrations are read again at the removal.** A start registers its tree before it writes
-  into it, so an entry that became a tree since the first reading is seen and kept.
+- **The removal deletes symlinks and empty directories, and nothing else.** It works from the
+  bottom up and stops at the first file, keeping what remains and naming it, so a file written in
+  since the entry was read is never removed with it. A tree being cut exists before git lists it,
+  which is the window this closes. The registrations are also read again at the removal, so an
+  entry registered as a tree since the first reading is kept.
+- **A registration whose directory git reports gone is not a tree.** A directory recreated at its
+  path is a shell like any other, and the list-only sweep, which clears no registration, lists it
+  as the removing sweep would remove it.
+- **An entry is held against a tree by what it is, not by how its path is spelt**, so a tree
+  recorded in another case on a filesystem that ignores case is still the tree.
 - **A `tree_dir` that cannot be read is reported as unread, never as empty.** One that does not
   exist holds nothing: no tree was ever cut there.
 - **A list-only sweep lists these entries too**, as *would remove*, and removes none.

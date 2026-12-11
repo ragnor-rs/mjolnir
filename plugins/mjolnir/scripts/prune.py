@@ -338,12 +338,15 @@ class Report:
         # ⛔ Every one, stopped or not: a stop the sweep ran on its own is an act a person is owed
         # a sentence about, and one it did not run is a resource still up with nobody watching it.
         said += [orphan.line() for orphan in self.orphans]
-        said += [leftover.line() for leftover in self.leftovers]
         said += self.after
         said += [f"not established: {i}" for i in self.unestablished]
-        if not said:
-            return ""
-        return "Landed trees: " + "; ".join(said) + f". ({ANCHOR})"
+        # ⛔ Its own paragraph under its own subsection: a reader told an entry was removed is
+        # pointed at the rule that removed it, not at the landed-tree one.
+        left = [leftover.line() for leftover in self.leftovers]
+        paragraphs = ["Landed trees: " + "; ".join(said) + f". ({ANCHOR})"] if said else []
+        if left:
+            paragraphs.append("Tree directory: " + "; ".join(left) + f". ({LEFTOVER_ANCHOR})")
+        return " ".join(paragraphs)
 
     def told(self) -> str:
         """Every tree this sweep examined, removed or kept, for the event after a merge.
@@ -1018,16 +1021,65 @@ def holding(where: Path) -> tuple[list[str], str | None]:
 
 
 def _registered_at(root: str | Path, tree_dir: str | Path) -> tuple[set[str], str | None]:
-    """`(each registered tree's real path, why the list could not be read)`."""
+    """`(each registered tree's real path, why the list could not be read)`.
+
+    ⛔ **A prunable registration is not a tree**: git marks one whose `.git` is gone, and a
+    directory recreated at its path is a shell like any other. Counted as a tree, a list-only run
+    -- which clears no registration -- passed over an entry the removing run then removed.
+    """
     try:
-        return {os.path.realpath(tree.path) for tree in registered(root, tree_dir)}, None
+        return {
+            os.path.realpath(tree.path) for tree in registered(root, tree_dir) if not tree.prunable
+        }, None
     except claim.ClaimError as error:
         return set(), " ".join(str(error).split())
 
 
+def _identity(path: Path) -> tuple[int, int] | None:
+    try:
+        held = path.stat()
+    except OSError:
+        return None
+    return held.st_dev, held.st_ino
+
+
 def _under(entry: str, trees: set[str]) -> bool:
-    """Whether a registered tree is this entry or anywhere below it."""
-    return any(tree == entry or tree.startswith(entry + os.sep) for tree in trees)
+    """Whether a registered tree is this entry or anywhere below it.
+
+    ⛔ **Compared by the file's identity and not by its spelling** where both exist: on a
+    case-insensitive filesystem a tree git recorded in another case is the same directory, and a
+    string comparison read it as a leftover holding a file and told the person to remove it.
+    """
+    if any(tree == entry or tree.startswith(entry + os.sep) for tree in trees):
+        return True
+    mine = _identity(Path(entry))
+    if mine is None:
+        return False
+    for tree in trees:
+        for place in (Path(tree), *Path(tree).parents):
+            if _identity(place) == mine:
+                return True
+    return False
+
+
+def _emptied(where: Path) -> str | None:
+    """Remove `where` holding only directories and symlinks, or say what stopped it.
+
+    ⛔ **Bottom-up, with a removal that refuses anything else**: only a symlink is unlinked and
+    only an empty directory is removed, so a file written in since the entry was read stops the
+    removal instead of going with it. A recursive delete removes whatever is there when it runs.
+    """
+    if where.is_symlink():
+        where.unlink()
+        return None
+    if not where.is_dir():
+        return f"`{where.name}` appeared in it while it was being removed"
+    for child in sorted(where.iterdir()):
+        stopped = _emptied(child)
+        if stopped is not None:
+            return stopped
+    where.rmdir()
+    return None
 
 
 Registrations = Callable[["str | Path", "str | Path"], "tuple[set[str], Optional[str]]"]
@@ -1082,8 +1134,9 @@ def _leftovers(
         if listing:
             report.leftovers.append(Leftover(str(entry), listed=True))
             continue
-        # ⛔ **Read the registrations again at the removal**, so a start cutting a tree into this
-        # very entry since the first read is seen: git registers a tree before it writes into it.
+        # ⛔ **Read the registrations again at the removal**, so a tree registered at this entry
+        # since the first read is kept. It narrows the window and does not close it: a tree being
+        # cut exists before git lists it, which is what the refusing removal below is for.
         again, why = reading(root, tree_dir)
         if why is not None or _under(real, again):
             report.leftovers.append(Leftover(
@@ -1093,13 +1146,15 @@ def _leftovers(
             ))
             continue
         try:
-            if entry.is_symlink():
-                entry.unlink()
-            else:
-                shutil.rmtree(entry)
+            stopped = _emptied(entry)
         except OSError as error:
             report.leftovers.append(Leftover(
-                str(entry), why=f"its removal failed ({type(error).__name__}: {error})"
+                str(entry), why=f"its removal stopped ({type(error).__name__}: {error})"
+            ))
+            continue
+        if stopped is not None:
+            report.leftovers.append(Leftover(
+                str(entry), why=f"its removal stopped, what remains being kept: {stopped}"
             ))
             continue
         report.leftovers.append(Leftover(str(entry), removed=True))
@@ -4648,6 +4703,65 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             not lo_absent.leftovers and not lo_absent.unestablished,
             "; ".join(lo_absent.unestablished),
         )
+
+    # A file written in after the entry was read stops the removal instead of going with it.
+    with tempfile.TemporaryDirectory() as tmp:
+        _origin, work = _world(tmp)
+        lo_trees = Path(_trees(tmp))
+        (lo_trees / "7-written" / "deep").mkdir(parents=True)
+        lo_writes: list[int] = []
+
+        def lo_writer(root: str | Path, tree_dir: str | Path) -> tuple[set[str], str | None]:
+            lo_writes.append(1)
+            if len(lo_writes) == 2:
+                (lo_trees / "7-written" / "deep" / ".git").write_text("gitdir: elsewhere\n")
+            return _registered_at(root, tree_dir)
+
+        lo_written = Report()
+        _leftovers(lo_written, work, str(lo_trees), registrations=lo_writer)
+        suite.ok(
+            "⛔ a file written into an entry after it was read is not removed with it",
+            (lo_trees / "7-written" / "deep" / ".git").exists()
+            and any("removal stopped" in lo.line() for lo in lo_written.leftovers),
+            "; ".join(lo.line() for lo in lo_written.leftovers),
+        )
+
+    # A registration whose directory went outside git, then came back as a shell.
+    with tempfile.TemporaryDirectory() as tmp:
+        _origin, work = _world(tmp)
+        lo_trees = Path(_trees(tmp))
+        lo_gone = lo_trees / "8-gone"
+        claim.git(work, "worktree", "add", "--quiet", "-b", "feature/8-gone", str(lo_gone))
+        shutil.rmtree(lo_gone)
+        (lo_gone / "cache").mkdir(parents=True)
+        lo_listed = sweep(work, [], "never", tree_dir=str(lo_trees), occupants=lambda _p: [],
+                          listing=True)
+        lo_report = sweep(work, [], "never", tree_dir=str(lo_trees), occupants=lambda _p: [])
+        suite.ok(
+            "⛔ a shell at a registration git reports gone is listed by the list, then removed",
+            any(Path(lo.path).name == "8-gone" and lo.listed for lo in lo_listed.leftovers)
+            and any(Path(lo.path).name == "8-gone" and lo.removed for lo in lo_report.leftovers),
+            lo_listed.report() + " | " + lo_report.report(),
+        )
+
+    # Identity and not spelling, where the filesystem ignores case.
+    with tempfile.TemporaryDirectory() as tmp:
+        lo_trees = Path(_trees(tmp))
+        (lo_trees / "a").mkdir()
+        lo_spelt = str(Path(tmp) / "TREES" / "a")
+        lo_ignores = os.path.exists(lo_spelt)
+        suite.ok(
+            "a tree recorded in another case is still the tree, where the filesystem ignores case",
+            not lo_ignores or _under(os.path.realpath(lo_trees / "a"), {lo_spelt}),
+            f"case ignored: {lo_ignores}",
+        )
+
+    lo_said = Report(leftovers=[Leftover("/x/2-released", removed=True)]).message()
+    suite.ok(
+        "the opening event cites the rule a leftover acts under, apart from the landed trees",
+        LEFTOVER_ANCHOR in lo_said and "Landed trees" not in lo_said,
+        lo_said,
+    )
 
     print("\nthe carrier and the surface:")
 
