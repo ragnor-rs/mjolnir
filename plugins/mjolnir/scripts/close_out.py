@@ -547,7 +547,13 @@ def grouping_places(tracker: ports.Port, record: Record, value: str | None) -> P
             "invocation: under either value of § 4.8's `current` this role reads no tracker's "
             "mark for it. Name it with `--in <value>`."
         )
-    return {0: (str(value).strip(), _held_in(tracker, record, str(value).strip()))}
+    # ⚠️ The tracker's spelling and not the one asked with: the baseline keeps a reading per
+    # grouping under this value, so two spellings of one grouping would be two readings.
+    canonical, numbers, _state = _read_grouping(tracker, record, str(value).strip())
+    return {0: (canonical, numbers)}
+
+
+UNREAD_ELSEWHERE = "the other groupings went unread"
 
 
 def held_elsewhere(tracker: ports.Port, record: Record, value: str) -> tuple[list[int], str]:
@@ -566,8 +572,7 @@ def held_elsewhere(tracker: ports.Port, record: Record, value: str) -> tuple[lis
     """
     _order, known, read = tracker_order(tracker, record)
     if known is None:
-        return [], f"the other groupings went unread, so an item outside this one is read as " \
-            f"unplaced -- {read}"
+        return [], f"{UNREAD_ELSEWHERE}, so an item outside this one is read as unplaced -- {read}"
     found: set[int] = set()
     unheld: list[str] = []
     for other in known:
@@ -787,6 +792,9 @@ def places_of(tracker: ports.Port, record: Record, value: str | None = None
             return grouping_layout(tracker, record), None
         places = grouping_places(tracker, record, value)
         elsewhere, read = held_elsewhere(tracker, record, places[0][0])
+        # ⛔ An item this grouping holds is this pass's even where another grouping holds it too,
+        # which a grouping carried in a field holding several values allows.
+        elsewhere = [one for one in elsewhere if one not in set(places[0][1])]
         return {
             "places": places, "ranked": [], "closed": [],
             "unordered": "the record is a grouping, and the surface states no order between two "
@@ -848,6 +856,10 @@ def read_baseline(path: str) -> reader.Block | None:
     return held if isinstance(held, dict) else None
 
 
+# The baseline's key for its readings kept one per grouping.
+SECTIONS = "groupings"
+
+
 def section_of(record: Record, layout: Layout) -> str | None:
     """The grouping value a pass's baseline is kept under, or `None` where it is the whole file.
 
@@ -863,10 +875,17 @@ def section_of(record: Record, layout: Layout) -> str | None:
 
 
 def baseline_section(whole: reader.Block | None, section: str | None) -> reader.Block | None:
-    """The readings a pass compares against: the whole file, or its grouping's own section."""
-    if section is None or whole is None:
-        return whole
-    found = reader.as_block(whole.get("groupings")).get(section)
+    """The readings a pass compares against: the whole file, or its grouping's own section.
+
+    ⚠️ A file kept in sections is read for no pass that reads the whole: its readings are each one
+    grouping's, so read whole it holds none of the readings a pass compares against, and every
+    item would read as filed since.
+    """
+    if whole is None:
+        return None
+    if section is None:
+        return None if SECTIONS in whole else whole
+    found = reader.as_block(whole.get(SECTIONS)).get(section)
     return found if isinstance(found, dict) else None
 
 
@@ -880,9 +899,24 @@ def write_section(path: str, whole: reader.Block | None, section: str | None,
     if section is None:
         write_baseline(path, state)
         return
-    kept = dict(reader.as_block((whole or {}).get("groupings")))
+    kept = dict(reader.as_block((whole or {}).get(SECTIONS)))
     kept[section] = reader.as_value(dict(state))
-    write_baseline(path, {"groupings": kept})
+    write_baseline(path, {SECTIONS: kept})
+
+
+def elsewhere_in(whole: reader.Block | None, section: str | None, key: str) -> set[int]:
+    """The items every other grouping's section names under `key`.
+
+    ⚠️ An item moves between groupings, and what a pass learnt about it -- that it was already
+    filed, that its relations were tested -- is about the item and not the grouping it was in.
+    """
+    if whole is None or section is None:
+        return set()
+    found: set[int] = set()
+    for name, reading in reader.as_block(whole.get(SECTIONS)).items():
+        if name != section:
+            found |= set(numbers_in(reader.as_block(reading).get(key)))
+    return found
 
 
 def write_baseline(path: str, state: Mapping[str, object]) -> None:
@@ -1078,7 +1112,8 @@ def report_order(record: Record, layout: Layout, placement: dict[int, list[int]]
 
 
 def report_drift(record: Record, baseline: reader.Block | None, state: State, live: list[int],
-                 edges: list[Edge], elsewhere: Iterable[int] = ()) -> None:
+                 edges: list[Edge], elsewhere: Iterable[int] = (),
+                 known_elsewhere: Iterable[int] = ()) -> None:
     """What was filed, what landed, and which relations moved -- the one reading no query answers.
 
     ⛔ **Measured against a baseline a pass wrote, and never against a modification time**: no
@@ -1100,11 +1135,18 @@ def report_drift(record: Record, baseline: reader.Block | None, state: State, li
     # ⚠️ An item now held in another grouping is still live: it left this one, which is a
     # placement that moved and not a landing.
     moved_out = set(elsewhere)
-    print(f"  filed              : {sorted(set(live) - was_live) or 'none'}")
+    moved_in = (set(live) - was_live) & set(known_elsewhere)
+    print(f"  filed              : {sorted(set(live) - was_live - moved_in) or 'none'}")
+    if moved_in:
+        print(f"  from another grouping: {sorted(moved_in)}")
     print(f"  no longer live     : {sorted(was_live - set(live) - moved_out) or 'none'}")
     if was_live & moved_out:
         print(f"  now in another grouping: {sorted(was_live & moved_out)}")
-    print(f"  relations added    : {shown(now_edges - was_edges)}")
+    # ⚠️ An edge whose items both left this grouping went with them, which nobody removed.
+    gone = {one for one in gone if not set(one) & moved_out}
+    # ⚠️ And an edge an item brought with it from another grouping was not added by anybody.
+    print(f"  relations added    : "
+          f"{shown(one for one in now_edges - was_edges if not set(one) & moved_in)}")
     # An edge also disappears when its dependent leaves the live set; that is the item landing
     # rather than a relation anybody removed, and only the first list is a graph edit to account
     # for.
@@ -1330,8 +1372,16 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
         "record_sha": digest_of(record.get("document", "")) if record["carrier"] == A_DOCUMENT
         else None,
     }
-    known = set(numbers_in(baseline.get("live"))) if baseline else None
-    settled = set(numbers_in(baseline.get("tested"))) if baseline else set()
+    if section is None and whole_baseline is not None and baseline is None:
+        print(f"⚠️ the baseline at {record['baseline']} keeps one reading per grouping, and this "
+              "pass reads every grouping at once, so it is read for none; a stamp writes it whole")
+    # ⚠️ What another grouping's section knows about an item that has since moved here is read
+    # too, and only once this grouping has a reading of its own: before that there is nothing to
+    # measure a filing against, and a stamp of another grouping does not change that.
+    known = (set(numbers_in(baseline.get("live"))) | elsewhere_in(whole_baseline, section, "live")
+             ) if baseline else None
+    settled = (set(numbers_in(baseline.get("tested")))
+               | elsewhere_in(whole_baseline, section, "tested")) if baseline else set()
     settled |= tested
     carried = reader.as_block((baseline or {}).get("carried"))
     left_over = set(numbers_in(carried.get("unplaced"))) | set(numbers_in(carried.get("isolated")))
@@ -1346,11 +1396,13 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
     print(f"live items           : {len(live)}"
           + (f" of {len(held['live'])}" if elsewhere else ""))
     if layout["elsewhere_read"] is not None:
-        print(f"  in other groupings : {len(elsewhere)}  — each is its own grouping's to place "
+        counted = "unread" if layout["elsewhere_read"].startswith(UNREAD_ELSEWHERE) else len(
+            elsewhere)
+        print(f"  in other groupings : {counted}  — each is its own grouping's to place "
               f"and test, never this pass's ({layout['elsewhere_read']})")
     if section is not None and whole_baseline is not None and baseline is None:
         print(f"  ⚠️ the baseline holds no reading for {section!r} — "
-              + ("a stamp writes this grouping's own" if "groupings" in whole_baseline else
+              + ("a stamp writes this grouping's own" if SECTIONS in whole_baseline else
                  "it was written whole, mixing every grouping's items, and is read for none; "
                  "a stamp keeps one reading per grouping"))
     if held["at_limit"]:
@@ -1366,7 +1418,8 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
         tracker, record, layout, live, held["landed"])
     violations, readings = report_order(record, layout, placement, live, edges)
     report_drift(record, baseline, state, live,
-                 [edge for edge in edges if edge[0] in scope or edge[1] in scope], elsewhere)
+                 [edge for edge in edges if edge[0] in scope or edge[1] in scope], elsewhere,
+                 elsewhere_in(whole_baseline, section, "live"))
 
     # Printed in the record's own order, because that order is the whole answer to *which item is
     # next* and the starting role reads this as its queue. An item with no place has no order to be

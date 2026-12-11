@@ -11412,8 +11412,11 @@ every item outside the grouping named stays in the pass as unplaced, and the rep
 
 The baseline keeps one reading per grouping, under its value as the tracker spells it, and a stamp
 writes its own reading alone. A later pass over any other grouping reads exactly what it would have
-read without the stamp. A baseline written whole, before it held one reading per grouping, mixes
-every grouping's items and is read for none.
+read without the stamp. Once a grouping has its own reading, what another grouping's reading
+knows about an item is read too: an item replanned into it reads as from another grouping, never
+as filed since, and a relation test answered there stays answered. A baseline written whole,
+before it held one reading per grouping, mixes every grouping's items and is read for none. So is
+a baseline kept one reading per grouping, by a pass that reads every grouping at once.
 
 ⛔ **Under this carrier a landed item in its grouping is not a finding.** A grouping keeps its closed
 items as the record of what shipped in it, so asking for one to be taken out would erase that

@@ -761,19 +761,31 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
                           ["--in", NOW])
         check(
             "a pass over one grouping does not read an item another grouping holds as unplaced",
-            f"UNPLACED           : [{THIRD}]" in said and "in other groupings : 1" in said,
+            "in other groupings : 1" in said and f"{SECOND}]" not in said.split("UNPLACED")[-1]
+            .split("\n")[0],
             f"exit {code}: {said}",
         )
+        _code, alone = _ran(configuration, _Planned(everyone, {NOW: [FIRST, SECOND], LATER: []},
+                                                    dated=[NOW, LATER]), ["--in", NOW])
         check(
             "an item no grouping holds is still reported unplaced in that pass",
-            f"UNPLACED           : [{THIRD}]" in said,
-            said,
+            f"UNPLACED           : [{THIRD}]" in alone and "in other groupings : 0" in alone,
+            alone,
+        )
+        shared = {NOW: [FIRST, SECOND], LATER: [SECOND]}
+        _code, og_both = _ran(configuration, _Planned(everyone, shared, dated=[NOW, LATER]),
+                              ["--in", NOW])
+        check(
+            "an item this grouping holds is its pass's, even where another grouping holds it too",
+            "live items           : 3\n" in og_both and "in other groupings : 0" in og_both,
+            og_both,
         )
         code, said = _ran(configuration, _Tracker(everyone, held=[FIRST]), ["--in", NOW])
         check(
             "with the other groupings unread, every item outside this one stays unplaced, and why "
             "is said",
-            f"UNPLACED           : [{SECOND}, {THIRD}]" in said and "went unread" in said,
+            f"UNPLACED           : [{SECOND}, {THIRD}]" in said and "went unread" in said
+            and "in other groupings : unread" in said,
             said,
         )
 
@@ -813,6 +825,44 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
             "a pass over a grouping whose own items are placed, related and tested exits 0",
             code == 0 and "UNPLACED" not in said and "nothing to change" in said,
             f"exit {code}: {said}",
+        )
+
+        # The tracker's spelling keys the reading, so one grouping asked two ways is one reading.
+        _ran(configuration, _Planned(items, {"V9": [FIRST]}, dated=["V9"], fold_case=True),
+             ["--in", "v9", "--stamp"])
+        _code, said = _ran(configuration, _Planned(items, {"V9": [FIRST]}, dated=["V9"],
+                                                   fold_case=True), ["--in", "V9"])
+        check(
+            "a grouping stamped in one spelling is read in another as the same grouping",
+            "holds no reading" not in said and "no baseline yet" not in said,
+            said,
+        )
+
+    # An item replanned into another grouping keeps what a pass learnt about it.
+    with tempfile.TemporaryDirectory() as store:
+        configuration = _configuration(close_out.A_GROUPING, store)
+        an_item = _items_of(configuration)
+        pair = [an_item(FIRST), an_item(SECOND)]
+        apart = {NOW: [FIRST], LATER: [SECOND]}
+        _ran(configuration, _Planned(pair, apart, dated=[NOW, LATER]), ["--in", NOW, "--stamp"])
+        _ran(configuration, _Planned(pair, apart, dated=[NOW, LATER]),
+             ["--in", LATER, "--tested", str(SECOND), "--stamp"])
+        _code, said = _ran(configuration, _Planned(pair, {NOW: [FIRST, SECOND], LATER: []},
+                                                   dated=[NOW, LATER]), ["--in", NOW])
+        check(
+            "an item moved into this grouping is neither filed since nor untested again",
+            f"from another grouping: [{SECOND}]" in said
+            and "of them filed since the last pass: none" in said,
+            said,
+        )
+        # And a baseline kept in sections is read for no pass that reads every grouping at once.
+        ordered = _configuration(close_out.A_GROUPING, store, order="stated",
+                                 sequence=list[config.Value]([NOW, LATER]))
+        _code, said = _ran(ordered, _Planned(pair, apart, dated=[NOW, LATER]), [])
+        check(
+            "a baseline kept one reading per grouping is said and read for none under an order",
+            "keeps one reading per grouping" in said and "no baseline yet" in said,
+            said,
         )
 
     with tempfile.TemporaryDirectory() as store:
