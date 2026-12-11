@@ -763,6 +763,9 @@ class Goal(TypedDict, total=False):
     # Set beside `report` where the budget is spent: a stop for the person, which
     # a pipeline running the item's legs (§ 50) reads apart from a goal unread.
     stop: bool
+    # Set beside `report` where the goal is open and agents this session
+    # dispatched are still running: no return was spent on this stop.
+    waiting: bool
     # The ledger the goal was read from, on a spent stop, a hand-back and a goal
     # met; and, beside `stop`, what was open in it. The hook says a spent stop
     # once per open set, keyed on these; the pipeline ignores both.
@@ -810,6 +813,25 @@ def _open_summary(readings: Sequence[Mapping[str, object]], metric: str) -> str:
     if metric:
         parts.append(metric)
     return "; ".join(parts)
+
+
+def _dispatched_running(transcript: str | None) -> tuple[list[str], str]:
+    """The agents the session's transcript dispatched that are still running, or why unread.
+
+    ⛔ The same reading `entering.py running` takes, without its shell filter: an
+    agent holding no shell — a test writer holding only `Write` — is still work
+    the session is waiting on. No transcript named is no reading and no report:
+    a caller with no session (§ 50's pipeline) has nothing to wait on here.
+    """
+    if not transcript:
+        return [], ""
+    try:
+        import entering  # noqa: PLC0415 -- the path is set by goal_reading
+        lines = Path(transcript).read_text(encoding="utf-8", errors="replace").splitlines()
+        live = [d for d in entering.dispatches(lines) if d.running]
+    except Exception as error:  # noqa: BLE001 -- an unread transcript is reported, never idle
+        return [], f"{type(error).__name__}: {' '.join(str(error).split())[:160]}"
+    return [f'"{d.description}" ({d.subagent_type})' for d in live], ""
 
 
 def _git_branch(cwd: str) -> str | None:
@@ -863,14 +885,16 @@ def _criterion_lines(reading: Mapping[str, object], kept: Mapping[str, object]) 
     return lines
 
 
-def goal_reading(cwd: str) -> Goal:
+def goal_reading(cwd: str, transcript: str | None = None) -> Goal:
     """Read the goal of the item the tree at `cwd` is on. ⛔ Never raises.
 
     Nothing where no goal is held here: no branch naming an item, or an item no
     criteria ledger is kept for under a goal read from its criteria; a goal met
     is the ledger's path alone, which asks and reports nothing. A goal that
     could not be read is reported and never handed back, because a session
-    trapped by a reader it cannot fix is the failure #507's rule forbids.
+    trapped by a reader it cannot fix is the failure #507's rule forbids. An open
+    goal read while `transcript` names agents still running is reported and
+    spends no return.
     """
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -965,6 +989,22 @@ def goal_reading(cwd: str) -> Goal:
                           f"a stop for the person, who decides at the merge ({GOAL_CITATION}). "
                           f"Each criterion and its evidence: `ledger.py read --item {item}`. "
                           "Said again only when what is open changes."}
+    waiting, unread = _dispatched_running(transcript)
+    if waiting:
+        # ⛔ No return is spent on a stop the session could not have avoided by
+        # working: what it waits on is its own dispatched agents, and each one's
+        # completion notification resumes it (§ The loop).
+        return {"waiting": True,
+                "report": f"item {item}'s goal is open at {at}, and {len(waiting)} agent(s) this "
+                          f"session dispatched are still running ({'; '.join(waiting)}), so no "
+                          f"return is spent and nothing is handed back ({GOAL_CITATION}). Each "
+                          "one's completion notification resumes the session; the goal is read "
+                          "again at the next stop. To act on them inside one turn instead, wait "
+                          "in that turn for their outputs rather than ending the reply. An agent "
+                          "that will never notify — one an earlier process of a resumed session "
+                          "took with it — is stopped with TaskStop, after which a stop over the "
+                          f"open goal is counted again. Still open: {summary}; each criterion and "
+                          f"its evidence: `ledger.py read --item {item}`."}
     try:
         count = ledger.iterate(path, item)
     except Exception as error:  # noqa: BLE001 -- a return that cannot be counted is not made
@@ -972,6 +1012,8 @@ def goal_reading(cwd: str) -> Goal:
                           f"be counted in its ledger ({type(error).__name__}), so nothing is "
                           f"handed back ({GOAL_CITATION}). Each criterion and its evidence: "
                           f"`ledger.py read --item {item}`."}
+    unread_line = (f"\nWhether agents this session dispatched are still running could not be "
+                   f"read ({unread}), so this return was counted as any other." if unread else "")
     return {
         "block": True,
         # Named so a spent stop said before a budget was raised is said again
@@ -985,7 +1027,9 @@ def goal_reading(cwd: str) -> Goal:
                   "evidence:\n" + "\n".join(lines) + "\nWork these to passing, recording "
                   "each through `ledger.py record` over its confirmed test (§ 44); a criterion "
                   "with no test form is stood "
-                  "`uncovered` with its reason, never passed by word."),
+                  "`uncovered` with its reason, never passed by word. A stop taken while agents "
+                  "this session dispatched are still running spends no return."
+                  + unread_line),
     }
 
 
@@ -1001,7 +1045,8 @@ def answer(payload: Mapping[str, object]) -> Answer:
         return {}
     # ⛔ The goal is read before the reply and whatever the reply says: a reply
     # printing a completion phrase over an open ledger is still handed back.
-    goal = goal_reading(where or ".")
+    named = payload.get("transcript_path")
+    goal = goal_reading(where or ".", named if isinstance(named, str) else None)
     reply = _text(payload.get("last_assistant_message"))
     found = findings(reply) if reply.strip() else []
     # Read for every reading naming its ledger, the hand-back included: what is
@@ -1636,6 +1681,58 @@ def _goal_suite() -> int:
     check("an item whose key is not a number is found by its kept ledger, and blocks",
           keyed.get("decision") == "block" and "Item key-7's goal" in keyed.get("reason", ""),
           keyed)
+
+    print("\nAsserting a stop over agents the session dispatched spends no return:")
+    import entering  # noqa: PLC0415 -- the path is set at the top of this suite
+
+    root = _goal_project(planted / "waiting", condition.replace("budget: 3", "budget: 5"))
+    resolved = reader.load(root)
+    path = ledger.path_for(resolved, root, "7")
+    ledger.init(path, "7", ["the export carries the field"])
+    transcript = planted / "waiting.jsonl"
+    # A test writer holds no shell: the reading is not `entering.py running`'s
+    # shell-filtered one, so this is what tells the two apart.
+    dispatched = [entering._use("tu-1", "Agent", {"description": "write the c1 test",
+                                                  "subagent_type": "mjolnir:test-writer"}),
+                  entering._launch("tu-1", "ag-1")]
+    transcript.write_text("\n".join(dispatched) + "\n", encoding="utf-8")
+
+    def stop_over(turn: str, named: str) -> Answer:
+        return answer({"last_assistant_message": CLEAN, "prompt_id": turn, "cwd": root,
+                       "transcript_path": named})
+
+    held = stop_over("w1", str(transcript))
+    message = held.get("systemMessage", "")
+    check("an open goal over a dispatched agent still running does not block, and names it",
+          "decision" not in held and "still running" in message
+          and "write the c1 test" in message and "no return is spent" in message, held)
+    check("and spends no return", iterations(path) in (None, 0), iterations(path))
+    check("and names TaskStop for an agent that will never notify", "TaskStop" in message,
+          message)
+    held = stop_over("w2", str(transcript))
+    check("however many times the session stops while it runs",
+          "decision" not in held and iterations(path) in (None, 0), iterations(path))
+    check("the pipeline's reading, naming no transcript, is unchanged by it",
+          goal_reading(root).get("block") is True and iterations(path) == 1, iterations(path))
+
+    transcript.write_text("\n".join([*dispatched, entering._use("tu-2", "TaskStop",
+                                                                {"task_id": "ag-1"})]) + "\n",
+                          encoding="utf-8")
+    back = stop_over("w3", str(transcript))
+    check("once it is stopped with TaskStop, the open goal is handed back and counted",
+          back.get("decision") == "block" and iterations(path) == 2, back)
+
+    transcript.write_text("\n".join([*dispatched, entering._notified("tu-1", "ag-1",
+                                                                     "completed")]) + "\n",
+                          encoding="utf-8")
+    back = stop_over("w3b", str(transcript))
+    check("once its completion notification is in, the open goal is handed back and counted",
+          back.get("decision") == "block" and iterations(path) == 3, back)
+
+    unread = stop_over("w4", str(planted / "no-such-transcript.jsonl"))
+    check("a transcript that could not be read is a counted return that says so",
+          unread.get("decision") == "block" and iterations(path) == 4
+          and "could not be read" in brief(unread), unread)
 
     print("\nAsserting a metric goal:")
     short_goal = ('goal:\n  source: metric\n  metric: "echo 4 of 5 pass; exit 1"\n'
