@@ -13369,6 +13369,8 @@ type_check:
     - language: "<the language the code is written in>"
       command: "<the checker, whose exit status is the verdict, and which changes nothing>"
       paths: ["<a path the command covers, relative to the code root>"]
+  baseline:                # optional, under carrier checker; never empty
+    - "<a file the checkers fail on today, relative to the code root>"
   absent_reason: "…"       # required when carrier is none
   revisit_when: "…"
 ```
@@ -13397,6 +13399,7 @@ the project wants one. Listing every script mjolnir runs in a project, each with
 | `checkers` | one entry per language: the `language`, the `command` that checks it, and the `paths` it covers. A language appears once |
 | `command` | one command, stated whole, run at the code root. Its exit status is the verdict, and it changes nothing, by § 17's rule for a local verdict |
 | `paths` | what the command covers, one path or glob per entry, relative to the code root. ⛔ Never empty: a checker covering nothing is a pass that proved nothing |
+| `baseline` | the files the checkers fail on today, each relative to the code root and named once. Read only under `checker`. ⛔ Never empty: once its last file passes, the key is removed. [The baseline](#the-baseline-and-the-ratchet-that-holds-it) states what it changes |
 
 ⛔ **The facet must be stated wherever the configuration calls Python**, and a configuration that
 calls Python and states neither a checker nor the opt-out is refused with the key named. Every
@@ -13471,6 +13474,56 @@ The reviewing role reads a mirrored entry's run among the host runs it reads, an
 finding of its own pass. An entry no host run mirrors belongs to the `done:` list, so the finishing
 role runs it, and the reviewing role does not run it a second time.
 
+Where a baseline is stated, [the ratchet](#the-baseline-and-the-ratchet-that-holds-it) answers the
+check in place of these three rules.
+
+### The baseline, and the ratchet that holds it
+
+A project whose scripts fail its checker today would otherwise have two choices: opt out, or fix
+every script before the first change lands. `baseline` is a third. It names the files that fail
+today, and the check is turned on with them still failing. This repository moved onto its own gate
+the same way: a shrink-only list seeded with exactly the modules that failed (#490), burned down per
+group (#491–#496), and removed once empty (#497).
+
+**Under a baseline, a checker's exit is not its verdict.** The run stays red while any file is
+baselined. So every entry is run at the tree the change is in, a host run mirroring one included,
+and its error lines are read file by file, in the inventory's `path:line` reading below. A host run
+mirroring an entry answers nothing while the baseline stands, and a red one is not a finding of the
+reviewing role's pass.
+
+⛔ **The check is unanswered, and the change does not read as done, where any of these holds:**
+
+| the change | read as |
+|---|---|
+| fails a file the baseline does not name, a new script included | a file named by an error line that is not on the baseline |
+| leaves a file on the baseline after it passes | a baselined file no error line names. A file outside every entry's paths reads this way too, since nothing checks it |
+| adds a file to the baseline | an entry the baseline at the base does not carry |
+| could not be read | a checker that could not start, a red run naming no file, no base named, or a base that could not be read |
+
+**The base is the configuration at the ref the change merges into.** Where that configuration holds
+the code to no checker (the opt-out, no facet, or no configuration at all), the change is the one
+turning the checker on, and its baseline is the seed rather than an addition. Once the checker is
+on, the list only shrinks. A base that could not be read is never read as one stating no baseline.
+
+**The seed comes from the checker's own run.** `type_check.py seed --root <tree>` runs every entry
+and proposes, as the baseline, every file its red runs name. Where a run's reading could not be
+taken, it proposes nothing: a seed missing a file its checker could not attribute would fail the
+first change after it.
+
+**The burn-down is offered, and never filed unasked.** `type_check.py burn-down` groups the
+stated baseline by directory and proposes one item per group, each with the files it covers and its
+acceptance check. The setup role offers it once the baseline is written, and the adoption role
+offers it for a project that already carries one. Each files through the filing role only on the
+person's go.
+
+⛔ **The end state is the key removed.** A change taking the last file off the baseline removes
+`baseline` itself, and the ratchet goes with it. An empty list is refused rather than kept, so it
+does not remain as a mechanism one line away from reuse. The project is then held to the check
+alone.
+
+What was measured: the carrier's and the reader's own suites, against a planted checker and planted
+bases in a scratch repository. No adopter has seeded a baseline yet.
+
 ### What setup proposes
 
 Where the tree holds Python that the configuration calls, setup
@@ -13484,6 +13537,8 @@ proposes `carrier: checker` with one entry for Python, and the `done:` entry tha
   the default, mypy `--strict` over the paths.
 - **The paths** are the `.py` scripts the configuration's commands name.
 - **The opt-out is proposed only where the person asks for it**, with the reason they give.
+- **A baseline is proposed where the checker is red once written**, from `type_check.py seed`, and
+  is written only on the person's yes. The burn-down offer follows it.
 
 A language with no default is asked about, never guessed.
 
@@ -13497,6 +13552,10 @@ where every entry ran there and passed. ⛔ Where an entry is a host run's, it n
 red checker, or one that could not run, leaves the check unanswered whatever the host says. The
 carrier never judges a type error: the checker is the judge, and the carrier holds its exit to the
 check's answer.
+
+Under a baseline, `run --root <tree> --base <ref>` answers the check by the ratchet instead, with
+the base the ref the change merges into. `seed --root` proposes a baseline and `burn-down` groups
+one, both stated above.
 
 What was measured: the carrier's and the reader's own suites, and this repository's own gate, which
 the `Strict typing` run answers.
@@ -13558,7 +13617,8 @@ those.
 
 Exit status: 0 every script passes; 1 a script fails or is uncovered; 4 nothing fails and some
 verdict is unread; 2 the configuration could not be read. Setup reads it once the configuration is
-written, and the adoption role reads it per target. Neither fixes nor baselines anything.
+written, and the adoption role reads it per target. Neither fixes anything from it, and the listing
+baselines nothing: a baseline is proposed by [the seed](#the-baseline-and-the-ratchet-that-holds-it).
 
 Every path in an entry is relative to the code root, so a skill or hook script under a skills root
 above the code root reads with a leading `../`. No checker entry's paths cover it unless one names
