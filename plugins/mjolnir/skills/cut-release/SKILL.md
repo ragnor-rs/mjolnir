@@ -96,14 +96,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_runs.py" run --skills-root <the s
 - **It exits 3** ⇒ the project states no runs at release, and the reply says so.
 - **It exits 1** ⇒ a stop before anything is written. The reply names every refusal as it came
   back: each smoke suite by its command, each item with each of its tests.
-- **It exits 0** ⇒ every run passed at this head, and the plan below reads the record. A commit
-  made after it moves the head and the runs are taken again.
+- **It exits 0** ⇒ every run passed at this head, and the plan below reads the record. The plan
+  and the apply are handed the same `--item` list, since a record taken for another batch is
+  refused. A commit made after it moves the head and the runs are taken again; the version bump
+  this role writes is the one commit the record stands across.
 
 ## 4. The plan, which writes nothing
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release.py" plan \
-  --skills-root <the skills root> --version <the version>
+  --skills-root <the skills root> --version <the version> [--item <each item the batch carries>]
 ```
 
 Nothing is written by this step — it reads the tree and says, per file, what the edit would do and
@@ -127,7 +129,7 @@ what every later reader believes.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release.py" apply \
-  --skills-root <the skills root> --version <the version>
+  --skills-root <the skills root> --version <the version> [--item <each item the batch carries>]
 ```
 
 ⛔ **One call, and every file or none.** The carrier re-establishes the plan, composes each file's

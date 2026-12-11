@@ -16,16 +16,16 @@ Usage:
     release_runs.py [--skills-root S] run --version V [--item N]... [--root R]
                                 [--against-target T] [--timeout S]
                                                  take every run at R's head and keep them
-    release_runs.py [--skills-root S] read --version V [--root R]
+    release_runs.py [--skills-root S] read --version V [--item N]... [--root R]
                                                  whether the kept runs hold at R's head
     release_runs.py [--skills-root S] path --version V [--root R]
     release_runs.py --self-test
 
 Exit status: 0 the runs hold (for `run`: every run passed; for `read`: a kept
-record holds at this head), 1 refused, a run failed or could not run, or no
-record holds at this head, 2 the configuration, the tree or a record could not
-be read, 3 the project states no `test_tiers.at_release`, so a release runs
-nothing at its head, as before § 56.
+record holds at this head for the batch handed over), 1 refused, a run failed
+or could not run, or no record holds, 2 the configuration, the tree or a record
+could not be read, 3 (`run` and `read`) the project states no
+`test_tiers.at_release`, so a release runs nothing at its head, as before § 56.
 """
 
 from __future__ import annotations
@@ -75,14 +75,19 @@ def stated(resolved: reader.Config) -> reader.Block | None:
 
 
 def path_for(resolved: reader.Config, root: str, version: str) -> str:
-    """The version's record: the ledger's store and repository name, under `releases/`."""
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", version):
-        raise ReleaseRunError(f"the version {version!r} is not a name a file can be kept under "
-                              f"({CITATION}).")
+    """The version's record: the ledger's store and repository name, under `releases/`.
+
+    The file is named for the version through a digest, so a grouping's own value
+    -- spaces, slashes and all -- is a version a record can be kept under.
+    """
+    if not version.strip():
+        raise ReleaseRunError(f"the version is blank ({CITATION}).")
+    readable = re.sub(r"[^A-Za-z0-9._+-]", "_", version)[:40]
+    name = f"{readable}-{hashlib.sha256(version.encode('utf-8')).hexdigest()[:12]}"
     held = ledger.path_for(resolved, root, "0")
     repository_dir = os.path.dirname(held)
     store = os.path.dirname(os.path.dirname(repository_dir))
-    return os.path.join(store, SUBDIR, os.path.basename(repository_dir), f"{version}.json")
+    return os.path.join(store, SUBDIR, os.path.basename(repository_dir), f"{name}.json")
 
 
 def _tail(output: str) -> str:
@@ -231,8 +236,29 @@ def run(resolved: reader.Config, root: str, version: str, items: list[str],
     return record
 
 
-def read(resolved: reader.Config, root: str, version: str) -> reader.Block:
-    """Whether the version's kept runs hold at the tree's state now."""
+def _only_the_bump(resolved: reader.Config, root: str, since: str) -> bool:
+    """Whether the tree's head is `since` with nothing but `release.files` written after it."""
+    if subprocess.run(["git", "-C", root, "merge-base", "--is-ancestor", since, "HEAD"],
+                      capture_output=True, check=False).returncode != 0:
+        return False
+    diff = subprocess.run(["git", "-C", root, "diff", "--name-only", since, "HEAD"],
+                          capture_output=True, text=True, check=False)
+    if diff.returncode != 0:
+        return False
+    release = resolved.release() or {}
+    allowed = {reader.as_text(entry.get("path")) for entry in reader.as_blocks(release.get("files"))}
+    touched = {line for line in diff.stdout.splitlines() if line}
+    return bool(allowed) and touched <= allowed
+
+
+def read(resolved: reader.Config, root: str, version: str,
+         items: list[str] | None = None) -> reader.Block:
+    """Whether the version's kept runs hold at the tree's state now, for the batch `items`.
+
+    ⛔ Where `item_tests` is true the batch is held to the record: runs taken for
+    fewer items, or for another batch, are not the release's runs. A batch not
+    handed over at all is refused for the same reason.
+    """
     path = path_for(resolved, root, version)
     try:
         with open(path, encoding="utf-8") as handle:
@@ -244,11 +270,26 @@ def read(resolved: reader.Config, root: str, version: str) -> reader.Block:
     except (OSError, ValueError) as error:
         raise Unreadable(f"the record at {path} could not be read: {error}") from error
     record = reader.as_block(reader.as_value(loaded))
+    if record.get("version") != version:
+        raise Unreadable(f"the record at {path} is {record.get('version')!r}'s, read as "
+                         f"{version!r}'s ({CITATION}).")
     now = ledger.binding(root, ledger.config_digest(resolved))
     moved = ledger.stale_by(record, now)
+    if moved == ["head"] and _only_the_bump(resolved, root, reader.as_text(record.get("head"))):
+        moved = []
     refused = refusals(record)
     if refused != reader.as_texts(record.get("refused")) or record.get("holds") is not (not refused):
         raise Unreadable(f"the record at {path} says something its own runs do not ({CITATION}).")
+    block = stated(resolved) or {}
+    if block.get("item_tests") is True:
+        taken = sorted(reader.as_text(one.get("item"))
+                       for one in reader.as_blocks(record.get("items")))
+        if items is None:
+            refused = ["the batch this release carries was not handed over, so whether the runs "
+                       "cover it cannot be read"] + refused
+        elif sorted(set(items)) != sorted(set(taken)):
+            refused = [f"the runs were taken for items {taken or 'none'} and the release carries "
+                       f"{sorted(set(items)) or 'none'}"] + refused
     if moved:
         refused = [f"the runs were taken at an earlier {', '.join(moved)} "
                    f"({reader.as_text(record.get('head'))[:12]}), so none is of the head being "
@@ -257,11 +298,12 @@ def read(resolved: reader.Config, root: str, version: str) -> reader.Block:
             "refused": [*refused]}
 
 
-def gate(resolved: reader.Config, root: str, version: str) -> list[str] | None:
+def gate(resolved: reader.Config, root: str, version: str,
+         items: list[str] | None = None) -> list[str] | None:
     """Why a release of `version` is refused at the tree now; None where § 56 states nothing."""
     if stated(resolved) is None:
         return None
-    return reader.as_texts(read(resolved, root, version).get("refused"))
+    return reader.as_texts(read(resolved, root, version, items).get("refused"))
 
 
 # --- the command line -------------------------------------------------------
@@ -289,8 +331,9 @@ def main(argv: list[str]) -> int:
         command = sub.add_parser(name)
         command.add_argument("--version", required=True)
         command.add_argument("--root", default=None, help="the tree whose head is released")
-        if name == "run":
+        if name in ("run", "read"):
             command.add_argument("--item", action="append", default=None)
+        if name == "run":
             command.add_argument("--against-target", default=None)
             command.add_argument("--timeout", type=float, default=None)
     args = parser.parse_args(argv)
@@ -321,7 +364,9 @@ def main(argv: list[str]) -> int:
                          _arg(args, "against_target"),
                          timeout if isinstance(timeout, float) else None)
         else:
-            answer = read(resolved, root, version)
+            given: object = getattr(args, "item", None)
+            answer = read(resolved, root, version,
+                          _args(args, "item") if isinstance(given, list) else None)
         print(json.dumps(answer, indent=2, ensure_ascii=False))
         return 0 if answer.get("holds") is True else 1
     except reader.ConfigError as error:
@@ -399,14 +444,20 @@ def self_test() -> int:
         check_that("an item keeping no ledger names no tests and refuses nothing",
                    record.get("holds") is True, repr(record.get("refused")))
         check_that("and the record holds at this head",
-                   gate(resolved, root, "1.0.0") == [], repr(gate(resolved, root, "1.0.0")))
+                   gate(resolved, root, "1.0.0", ["21", "23"]) == [],
+                   repr(gate(resolved, root, "1.0.0", ["21", "23"])))
+        check_that("a batch the runs were not taken for is refused, naming both",
+                   any("taken for items" in one
+                       for one in gate(resolved, root, "1.0.0", ["21", "22", "23"]) or []))
+        check_that("and a batch not handed over at all is refused",
+                   any("not handed over" in one for one in gate(resolved, root, "1.0.0") or []))
         import release  # noqa: E402 -- the cut's own plan, which reads this gate
 
-        planned = release.plan(resolved, "1.0.0")
+        planned = release.plan(resolved, "1.0.0", ["21", "23"])
         check_that("the release's plan holds over runs that hold at this head",
                    planned is not None and planned["holds"] is True,
                    repr(planned and planned["report"]))
-        planned = release.plan(resolved, "4.0.0")
+        planned = release.plan(resolved, "4.0.0", [])
         check_that("and refuses a version whose runs were never taken, before anything is written",
                    planned is not None and planned["holds"] is False
                    and any("§ 56" in one for one in planned["report"]),
@@ -419,7 +470,22 @@ def self_test() -> int:
                    and any("item 22" in one and "test_broken" in one for one in refused),
                    repr(refused))
         check_that("and the gate reads the refusal",
-                   bool(gate(resolved, root, "1.0.1")))
+                   bool(gate(resolved, root, "1.0.1", ["21", "22"])))
+
+        # A grouping's own value is a version a record is kept under, spaces and all.
+        record = run(resolved, root, "October 2026", ["21"], None, None)
+        check_that("a grouping value with a space is a version runs are kept and read under",
+                   record.get("holds") is True
+                   and gate(resolved, root, "October 2026", ["21"]) == [],
+                   repr(gate(resolved, root, "October 2026", ["21"])))
+
+        # The version bump is the one move the record stands across.
+        bumped = release.apply(resolved, "1.0.0", ["21", "23"])
+        ties._git(root, "commit", "-qam", "release 1.0.0")  # noqa: SLF001
+        check_that("runs taken before the version bump stand at the bumped head",
+                   bumped is not None and bumped["holds"] is True
+                   and gate(resolved, root, "1.0.0", ["21", "23"]) == [],
+                   repr(gate(resolved, root, "1.0.0", ["21", "23"])))
 
         ties.tie(ties.path_for(resolved, root, "21"), resolved, root, "21",
                  ledger.load(ledger.path_for(resolved, root, "21"), "21"), "c1",
@@ -431,11 +497,11 @@ def self_test() -> int:
                    repr(record.get("refused")))
 
         check_that("a version with no runs kept is refused by the gate",
-                   bool(gate(resolved, root, "9.9.9")))
+                   bool(gate(resolved, root, "9.9.9", [])))
         ties._write(root, "app/core.py", "VALUE = 7\n")  # noqa: SLF001
         ties._git(root, "commit", "-qam", "the head moves")  # noqa: SLF001
-        stale = gate(resolved, root, "1.0.0") or []
-        check_that("runs taken at another head refuse the release, never reading as passing",
+        stale = gate(resolved, root, "1.0.0", ["21", "23"]) or []
+        check_that("runs taken at another head, past more than the bump, refuse the release",
                    any("earlier head" in one for one in stale), repr(stale))
         ties._write(root, "app/core.py", "VALUE = 8\n")  # noqa: SLF001
         ok, detail = refused_with(lambda: run(resolved, root, "1.0.3", [], None, None),

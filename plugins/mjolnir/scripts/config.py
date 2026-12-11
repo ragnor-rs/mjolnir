@@ -6587,6 +6587,14 @@ def _validate_at_release(data: Block, tiers: list[Value]) -> None:
             "launches (§ 31), so no release can run it at its head (§ 56).",
         )
     for entry in suites:
+        if entry.get("started") == "asked":
+            raise ConfigError(
+                f"{at}.smoke",
+                f"names `{smoke}`, and a suite of it is opt-in (`started: asked`) "
+                "(§ 56). The carrier never starts an opt-in suite, a command it "
+                "runs being one § 19's guard never sees, so every release would "
+                "be refused on it.",
+            )
         if not entry.get("command"):
             raise ConfigError(
                 f"{at}.smoke",
@@ -26817,6 +26825,9 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a smoke tier whose suite is a host workflow",
          "test_tiers.at_release.smoke", _an_at_release({"smoke": "integration"},
                                                        workflow=_SAME)),
+        ("a smoke tier whose suite is opt-in",
+         "test_tiers.at_release.smoke",
+         _an_opt_in_smoke_tier),
         ("a release's runs beside the stated absence",
          "test_tiers.at_release", _at_release_beside_the_absence),
         # § 55's `named`, each arm a statement nothing could perform.
@@ -27226,6 +27237,18 @@ def _an_at_release(
         return data
 
     return mutate
+
+
+def _an_opt_in_smoke_tier(data: Block) -> Block:
+    """An opt-in suite whose every earlier arm holds, named as the smoke tier.
+
+    ⛔ The suite's command is a `checks_local` entry and the deny list is not
+    empty, so the arms § 31 already holds an opt-in suite to are satisfied and
+    the refusal can come only from § 56's.
+    """
+    data = _an_opt_in_suite_with_nothing_denied_but_denying(data)
+    _block_under(data, "test_tiers")["at_release"] = {"smoke": "integration"}
+    return data
 
 
 def _at_release_beside_the_absence(data: Block) -> Block:

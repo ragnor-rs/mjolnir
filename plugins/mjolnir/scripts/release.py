@@ -339,7 +339,7 @@ def _applied(entry: config.Block, text: str, version: str) -> str:
     return pattern.sub(literal, text)
 
 
-def plan(configuration: _Releasing, version: str) -> Plan | None:
+def plan(configuration: _Releasing, version: str, items: list[str] | None = None) -> Plan | None:
     """Every edit this release would make, with nothing written, or `None`.
 
     `None` is the project's stated absence (§ 34) and never an empty plan: no
@@ -373,7 +373,7 @@ def plan(configuration: _Releasing, version: str) -> Plan | None:
     # ⛔ § 56: where the project states runs owed at the head being released, a
     # version whose runs do not hold there is refused before anything is
     # written, naming each suite, item and test.
-    at_head = _runs_at_head(configuration, version)
+    at_head = _runs_at_head(configuration, version, items)
     report.extend(f"Not run or not passing at the head being released (§ 56): {why}"
                   for why in at_head)
     return {
@@ -390,7 +390,8 @@ def plan(configuration: _Releasing, version: str) -> Plan | None:
     }
 
 
-def _runs_at_head(configuration: _Releasing, version: str) -> list[str]:
+def _runs_at_head(configuration: _Releasing, version: str,
+                  items: list[str] | None) -> list[str]:
     """Why § 56 refuses this version at the code root's head; empty where it holds or is unstated."""
     import release_runs  # noqa: E402 -- imported here, as the runs carrier reads the reader
 
@@ -398,13 +399,14 @@ def _runs_at_head(configuration: _Releasing, version: str) -> list[str]:
     if resolved is None:
         return []
     try:
-        refused = release_runs.gate(resolved, resolved.code_root, version)
+        refused = release_runs.gate(resolved, resolved.code_root, version, items)
     except (release_runs.Unreadable, release_runs.ReleaseRunError) as error:
         return [str(error)]
     return [] if refused is None else refused
 
 
-def apply(configuration: _Releasing, version: str) -> Plan | None:
+def apply(configuration: _Releasing, version: str,
+          items: list[str] | None = None) -> Plan | None:
     """The plan, performed together. `None` where no file carries a version.
 
     ⛔ **Nothing is written unless every edit holds**, and the ordering is the
@@ -418,7 +420,7 @@ def apply(configuration: _Releasing, version: str) -> Plan | None:
     closed is the case this module can close -- a plan that was never going to
     work being carried out part of the way.
     """
-    answer = plan(configuration, version)
+    answer = plan(configuration, version, items)
     if answer is None:
         return None
     answer["written"] = []
@@ -1298,6 +1300,7 @@ class _Arguments:
     skills_root: str | None
     version: str | None
     next: str | None
+    items: list[str] | None
     self_test: bool
 
 
@@ -1307,6 +1310,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--version", dest="version")
     parser.add_argument("--next", dest="next")
+    parser.add_argument("--item", dest="items", action="append", default=None,
+                        help="each item the release carries, where § 56 runs item tests")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv, namespace=_Arguments())
 
@@ -1356,7 +1361,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.version:
         parser.error(f"`{args.what}` needs the version to cut: --version X.Y.Z")
 
-    answer = (plan if args.what == "plan" else apply)(configuration, args.version)
+    answer = (plan if args.what == "plan" else apply)(configuration, args.version, args.items)
     if answer is None:
         print(json.dumps(_report(configuration), indent=2, ensure_ascii=False))
         return NO_FILES
