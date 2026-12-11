@@ -191,6 +191,17 @@ nothing was applied, and the plan is shown again and confirmed again. Otherwise 
 failed is reported with those words and the rest stand. An empty `changes` is a project already
 prepared, and nothing is asked.
 
+Then what the written configuration holds its code to, read script by script —
+[`§ 54 → The inventory`](../../config/schema.md#the-inventory-of-what-a-project-runs):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/inventory.py" --skills-root <skills-root>
+```
+
+The reply carries its `report` lines and every script that does not read `passes`, with its
+verdict and the key that named it. ⛔ A failing or uncovered script is reported, never fixed here and
+never answered by proposing the opt-out: what the project does about it is the person's decision.
+
 ## 6. The reply
 
 The reply opens with the position statement, and what this section lists goes below the outcome
@@ -221,6 +232,8 @@ the content enumerates. Beyond the shared rules, it states:
   them, every red facet check with its cause and remedy, and everything under `left` with why this
   step could not do it. ⛔ No item in the reply tells the person to do something this step could
   have done;
+- **what the inventory read**: its first `report` line, and every script not reading `passes` with
+  its verdict and the key that named it;
 - **what the project can now do, and what it still cannot.** A configuration this role wrote is
   one the reader accepts; which roles of the loop it maps is `carriers`' own answer, and a role a
   project did not map is a legitimate configuration, not a partial install

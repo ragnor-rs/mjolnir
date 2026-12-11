@@ -13386,8 +13386,8 @@ default.
 **The scope is the code mjolnir runs, and never the product's own code.** Which checker the
 application is held to stays the project's business, and a `checks_local` entry
 ([§ 17](#17-the-local-verdict-and-the-conditions-under-which-it-counts)) already carries it where
-the project wants one. Listing every script mjolnir runs in a project is the inventory's work, not
-this facet's.
+the project wants one. Listing every script mjolnir runs in a project, each with its verdict, is
+[the inventory's](#the-inventory-of-what-a-project-runs) work.
 
 ### The keys, and when the facet must be stated
 
@@ -13420,15 +13420,28 @@ code it is turns on where the script is, not on how the path is spelled. A relat
 the project's own. A Python entry point that is not an interpreter,
 `pytest` for one, is not counted: what it runs is whatever its package names.
 
-⚠️ **The condition reads the configuration and nothing else.** Python that only a hook or a skill's
-script runs, with nothing in the configuration calling it, is not read here. Finding it is the
-inventory's work, #591, which the person ruled out of this facet on 2026-12-11. Such a project
-states the facet the same way, unasked.
+**The condition also reads the project's own hooks and skills**, under the skills root, where the
+harness keeps both. A project counts as calling Python where it has either of these:
+
+- a hook command in `.claude/settings.json` that calls Python by the test above, with
+  `$CLAUDE_PROJECT_DIR` read as the skills root, and whose script, where it names one, is inside the
+  project;
+- a script under `.claude/skills/` whose language reads as Python.
+
+⛔ `.claude/settings.local.json` is not read here. It is one person's file and is not committed, so
+counting it would let one committed configuration load for one person and be refused for the next.
+A hook script outside the project is not the project's code either.
+
+The person ruled on 2026-12-11 that the inventory's tree reading feeds the condition. The reader and
+[the inventory](#the-inventory-of-what-a-project-runs) share the same helpers, and the inventory
+lists the personal file's hooks as well, each naming the file it came from. ⚠️ Only a load that
+reads the tree applies this half: a configuration handed in as text describes no tree, and the
+shipped examples are shapes.
 
 The condition stays in prose rather than a `# required_when` marker, because it turns on what the
-configuration's commands are, not on one key's value. **Leaving the key unwritten is never the
-opt-out.** Without that rule, a project that decided to run no check and one that never thought
-about it would read the same.
+configuration's commands and the project's tree run, not on one key's value. **Leaving the key
+unwritten is never the opt-out.** Without that rule, a project that decided to run no check and one
+that never thought about it would read the same.
 
 A project calling no Python may still state the facet, and a project in another language states it
 the same way. Python is the only language a condition reaches today. The key is per language, so
@@ -13487,6 +13500,74 @@ check's answer.
 
 What was measured: the carrier's and the reader's own suites, and this repository's own gate, which
 the `Strict typing` run answers.
+
+### The inventory of what a project runs
+
+The facet states the checker. Which scripts it is meant to cover is a reading of its own, because
+the code mjolnir runs is spread across the configuration and the tree. One command lists it:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/inventory.py" --skills-root <skills-root> [--root <code-root>] [--no-check]
+```
+
+It reads three places, and each entry names where it came from:
+
+| source | what is read | what an entry names |
+|---|---|---|
+| the configuration | every string, split into commands the way § 54's condition splits them, and the script file each one opens | the key, such as `host.checks[3].mirrors` or `ordering.command` |
+| the project's own skills | every script file under the skills root's `.claude/skills/`, by extension, or an executable by its `#!` line | the skills directory |
+| the project's own hooks | every `command` under `hooks` in the skills root's `.claude/settings.json` and `.claude/settings.local.json`, resolved at the skills root, with `$CLAUDE_PROJECT_DIR` read as that root | the settings file and the hook's place in it |
+
+A script's language is read off its extension, else its `#!` line, else the interpreter that runs
+it. One script named by several keys is one entry naming every key.
+
+Each entry carries one verdict:
+
+| verdict | what it means |
+|---|---|
+| `passes` | covered by its language's entry, whose command exited zero, or was red with every error line naming another script |
+| `fails` | covered, and the checker's error lines name it. The entry carries how many |
+| `uncovered` | no entry for its language, outside the paths its entry covers, or the project opted out or states no facet. The detail says which |
+| `unattributed` | covered, and the checker was red with no error line naming any file |
+| `not run` | covered, and the checker could not start |
+| `not checked` | covered, and `--no-check` ran nothing |
+| `missing` / `unresolved` | the command names a file that is not in the tree, or a path through a variable other than the project directory |
+| `not a script` | a command opening a program on the path or a builtin, or an interpreter handed an inline program. Listed only where the string sits under a command key or a hook, since elsewhere it is prose |
+| `toolkit` / `outside the code root` | the toolkit's own script, held to the toolkit's gate, or a file outside the code root. Listed and not counted |
+
+⛔ **Only `passes` is a pass.** A command that runs no script is never a script that passed, a
+script in a language with no entry is never covered, and a red run whose output names no file leaves
+every covered script unread rather than failing or passing. Each entry's command runs once, at the
+code root. A line names a file where it opens with `path:line` (mypy and pyright) or
+`path: line N` (this repository's gate), and a `note:` or `warning:` line is not an error. A named
+path matches a script where it equals the script's path or ends it, since a checker that changes
+directory first prints paths relative to where it went. An extensionless script can be named, but
+a bare word with no `/` and no extension is never read as the run naming some other file. A checker
+printing another form leaves its red run unattributed.
+
+An interpreter's options are read in order up to the script: an inline program (`-c`, `-e`) or a
+`-m` module counts only before the script, an option that takes a value skips that value, and every
+word after the script is the script's own argument. A project runner's own options before the
+program it runs (`uv run --with mypy python …`) are read past the same way, for § 54's condition
+too.
+
+The command runs a host-mirrored checker again, unlike the `done:` check. The host's verdict is one
+exit for the whole entry, and the listing's subject is the script. What a script calls in turn, and
+the application code it imports, are not followed: the checker's own configuration answers for
+those.
+
+Exit status: 0 every script passes; 1 a script fails or is uncovered; 4 nothing fails and some
+verdict is unread; 2 the configuration could not be read. Setup reads it once the configuration is
+written, and the adoption role reads it per target. Neither fixes nor baselines anything.
+
+Every path in an entry is relative to the code root, so a skill or hook script under a skills root
+above the code root reads with a leading `../`. No checker entry's paths cover it unless one names
+`..` itself: the checker runs at the code root, so `.` or a glob there never reads it.
+
+What was measured: the carrier's and the reader's own suites, and this repository's configuration
+with mypy installed. All 62 scripts passed, and one planted type error read as `fails` on the one
+script carrying it. Two adopters' trees were listed with `--no-check`, and no checker ran there: 4
+and 8 shell scripts, all `uncovered` since neither states a shell entry.
 
 ## What the toolkit installs into a project, and what takes it out
 

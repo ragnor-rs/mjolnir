@@ -60,6 +60,18 @@ Exit status is three-valued:
 Read the report before concluding anything, and do not re-derive its figures by hand. Every number
 comes from the trees, the reader, the port or the host.
 
+Then, for each target that has a configuration, how much of what mjolnir would run there is
+untyped — [`§ 54 → The inventory`](../../config/schema.md#the-inventory-of-what-a-project-runs):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/inventory.py" --skills-root <target path>
+```
+
+Its first `report` line is the figure, and it runs the target's own checker at the target's tree.
+That writes nothing, but a checker that is not installed reads `not run`, and that is reported as
+unread rather than as a target with no untyped code. A target with no configuration has nothing
+for the listing to read, and the reply says the figure is unread for it.
+
 ## 2. Where each classification lives, and why that is two different places
 
 A carrier this toolkit ships declares its own class in its own file — a skill in its `SKILL.md`, a

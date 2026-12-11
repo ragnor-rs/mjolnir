@@ -4774,9 +4774,13 @@ recorded opt-out, and only the code mjolnir runs is in scope, never the applicat
   proposes. The condition reads the configuration's commands rather than one key's value, so it
   stays in prose rather than a `# required_when` marker. Scripts under the plugin root, and the gate
   scripts the installer copies into a project, are the toolkit's own and are held to its own gate,
-  so they do not count. The condition reads the configuration alone. Python that only a hook or a
-  skill runs is left to the inventory (#591): the person ruled on 2026-12-11 that it is not this
-  item's to find.
+  so they do not count. The condition also reads the project's own hooks and skills, through the
+  same tree reading the inventory below uses (#591). The person ruled on 2026-12-11 that the
+  inventory feeds the condition, so a project whose only Python is a hook or a skill script is
+  refused the same way. Only a load that reads the tree applies that half, and it reads only the
+  committed `.claude/settings.json` and scripts inside the project: one person's
+  `settings.local.json` would make the same configuration load for one person and be refused for
+  the next.
 - **The facet and its `done:` check are refused apart**, at
   [`schema.md § 54 → The done check`](../plugins/mjolnir/config/schema.md#the-done-check-that-reads-it).
   A checker nothing reads would look like a check the project runs, and a check with nothing to
@@ -4791,3 +4795,11 @@ recorded opt-out, and only the code mjolnir runs is in scope, never the applicat
   [`schema.md § 54 → The type-check carrier`](../plugins/mjolnir/config/schema.md#the-type-check-carrier-and-what-it-holds).
   A red checker and a checker that could not start are both unanswered. A checker that is not
   installed must not read as one that found nothing.
+- **One reading lists every script mjolnir runs, each with its verdict**, at
+  [`schema.md § 54 → The inventory`](../plugins/mjolnir/config/schema.md#the-inventory-of-what-a-project-runs)
+  (#591). It covers the configuration's commands, the project's own skill scripts and its harness
+  hooks, so the question "how much of this is untyped" has one answer and a migration onto the
+  check has a starting set. The verdict is per script, which the `done:` check's one exit per
+  entry cannot give, so the listing runs a host-mirrored checker again and attributes its error
+  lines to scripts. A red run whose output names no file reads as unattributed: guessing which
+  script failed would turn a reading nobody took into a pass.

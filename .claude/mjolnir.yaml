@@ -119,6 +119,12 @@ host:
     - workflow: "Type check carrier"
       mirrors: "python3 plugins/mjolnir/scripts/type_check.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # § 54's inventory. What this run holds is every verdict planted against a tree and a checker
+    # the suite stands in for. Whether a real checker's error lines are read was measured by hand,
+    # on this repository with mypy installed, and is not held here.
+    - workflow: "Inventory carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/inventory.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     # § 44's carrier. ⚠️ No role here opens a ledger yet. What this run holds is every shape § 44
     # refuses, every stale reading, that a state is read only off a test whose red was observed and
     # which a test critic confirmed, and the shipped test writer's tool list, against a repository
