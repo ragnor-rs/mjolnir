@@ -763,9 +763,9 @@ class Goal(TypedDict, total=False):
     # Set beside `report` where the budget is spent: a stop for the person, which
     # a pipeline running the item's legs (§ 50) reads apart from a goal unread.
     stop: bool
-    # Set beside `stop`: the ledger the goal was read from, and what was open in
-    # it. The hook says a spent stop once per open set, keyed on these; the
-    # pipeline reads `stop` on every pass and ignores them.
+    # The ledger the goal was read from, on a spent stop, a hand-back and a goal
+    # met; and, beside `stop`, what was open in it. The hook says a spent stop
+    # once per open set, keyed on these; the pipeline ignores both.
     ledger: str
     open_set: str
 
@@ -943,7 +943,9 @@ def goal_reading(cwd: str) -> Goal:
             return {"report": f"item {item}'s metric `{metric}` was not read, so nothing is "
                               f"handed back: {said}."}
         if status != 0:
-            short_metric = f"the metric short (exit {status})"
+            # The verdict and never the status: a metric exiting with its own
+            # count of failures is still short, and is not news on every stop.
+            short_metric = "the metric short"
             lines.append(f"- the metric `{metric}` exited {status}, short of its target:")
             lines += [f"    {line}" for line in _tail(said)]
     if not lines:
@@ -954,9 +956,9 @@ def goal_reading(cwd: str) -> Goal:
     held = read.get("iterations")
     spent = held if isinstance(held, int) else 0
     at = _text(_block(read.get("at")).get("head"))[:12]
+    summary = _open_summary(open_readings, short_metric)
     if isinstance(budget, int) and spent >= budget:
         # ⚠️ `goal.on_spent` is marked unread in § 46, so the stop is the only answer.
-        summary = _open_summary(open_readings, short_metric)
         return {"stop": True, "ledger": path, "open_set": summary,
                 "report": f"item {item}'s goal is open at {at}: {summary}. Its budget is spent "
                           f"({spent} of {budget} returns), so nothing is handed back: this is "
@@ -966,11 +968,15 @@ def goal_reading(cwd: str) -> Goal:
     try:
         count = ledger.iterate(path, item)
     except Exception as error:  # noqa: BLE001 -- a return that cannot be counted is not made
-        return {"report": f"item {item}'s goal is open at {at}, and the return could not be "
-                          f"counted in its ledger ({type(error).__name__}), so nothing is handed "
-                          f"back ({GOAL_CITATION}). Still open:\n" + "\n".join(lines)}
+        return {"report": f"item {item}'s goal is open at {at}: {summary}. The return could not "
+                          f"be counted in its ledger ({type(error).__name__}), so nothing is "
+                          f"handed back ({GOAL_CITATION}). Each criterion and its evidence: "
+                          f"`ledger.py read --item {item}`."}
     return {
         "block": True,
+        # Named so a spent stop said before a budget was raised is said again
+        # when the raised budget is spent.
+        "ledger": path,
         "reason": (f"Item {item}'s goal is open at {at}: return {count} of {budget} "
                    f"({GOAL_CITATION})."),
         "brief": (f"Item {item}'s goal is not met at {at}, read from its criteria ledger and "
@@ -998,12 +1004,13 @@ def answer(payload: Mapping[str, object]) -> Answer:
     goal = goal_reading(where or ".")
     reply = _text(payload.get("last_assistant_message"))
     found = findings(reply) if reply.strip() else []
+    # Read for every reading naming its ledger, the hand-back included: what is
+    # not a spent stop forgets the open set last said, so the next one is told.
+    said_before = bool(goal.get("ledger")) and not spent_stop_is_new(goal)
     if goal.get("block"):
         return goal_answer(goal, found, payload)
     graded = grammar_answer(found, payload)
-    report = goal.get("report")
-    if goal.get("ledger") and not spent_stop_is_new(goal):
-        report = ""
+    report = "" if said_before else goal.get("report")
     if report:
         line = f"Goal: {report}"
         prior = graded.get("systemMessage")
@@ -1604,10 +1611,13 @@ def _goal_suite() -> int:
     satisfied(root)
     ledger.record(path, "7", "c1", root, digest)
     check("the goal met says nothing", ask(root, "g5f") == {}, ask(root, "g5g"))
-    (Path(root) / "a.txt").write_text("one\ntwo\nthree\n", encoding="utf-8")
+    # Reopened on the very set said last (`c1 failing`), so only the forgetting
+    # a met reading does can make it said again.
+    (Path(root) / "done.txt").unlink()
+    ledger.record(path, "7", "c1", root, digest)
     reopened = ask(root, "g5h").get("systemMessage", "")
-    check("a goal met and then open again under a spent budget is said again, even over an "
-          "open set said before", "c1 stale" in reopened and "budget is spent" in reopened,
+    check("a goal met and then open again under a spent budget is said again, even over the "
+          "open set said last", "c1 failing" in reopened and "budget is spent" in reopened,
           reopened)
     check("_id_runs spans three or more and leaves pairs and strays as they are",
           _id_runs(["c2", "c3", "c4", "c5", "c9", "c10", "x"]) == "c2–c5, c9, c10, x",
@@ -1660,6 +1670,49 @@ def _goal_suite() -> int:
     gone = ask(root, "m4")
     check("a metric the shell cannot run is reported, and hands nothing back",
           "decision" not in gone and "was not read" in gone.get("systemMessage", ""), gone)
+
+    print("\nAsserting a spent stop is said once per open set:")
+    one = condition.replace("budget: 3", "budget: 1")
+    root, path, digest = project("raised", one)
+    ledger.init(path, "7", ["the export carries the field"])
+    ask(root, "r1")
+    first = ask(root, "r2").get("systemMessage", "")
+    silent = ask(root, "r3")
+    stated_at = Path(root) / reader.CONFIG_PATH
+    stated_at.write_text(stated_at.read_text(encoding="utf-8").replace("budget: 1", "budget: 2"),
+                         encoding="utf-8")
+    again = ask(root, "r4")
+    raised = ask(root, "r5").get("systemMessage", "")
+    check("a raised budget hands back, and its own spending is said again over the same set",
+          "budget is spent" in first and silent == {} and again.get("decision") == "block"
+          and "c1 stated" in raised and "budget is spent" in raised, [first, silent, raised])
+
+    counted = ('goal:\n  source: metric\n  metric: "sh m.sh"\n  budget: 1\n  on_spent: stop\n')
+    root, path, digest = project("counted", counted)
+    (Path(root) / "m.sh").write_text("read c < code; echo short; exit $c\n", encoding="utf-8")
+    (Path(root) / "code").write_text("1\n", encoding="utf-8")
+    ledger.init(path, "7", ["the export carries the field"])
+    ask(root, "s1")
+    first = ask(root, "s2").get("systemMessage", "")
+    (Path(root) / "code").write_text("2\n", encoding="utf-8")
+    check("a metric still short under another exit status is not said again",
+          "the metric short" in first and ask(root, "s3") == {}, [first, ask(root, "s4")])
+
+    root, path, digest = project("uncounted", condition)
+    ledger.init(path, "7", ["the export carries the field"])
+    counting = ledger.iterate
+
+    def refused(*_: object, **__: object) -> int:
+        raise OSError("the store refused the write")
+
+    ledger.iterate = refused
+    try:
+        uncounted = ask(root, "u1").get("systemMessage", "")
+    finally:
+        ledger.iterate = counting
+    check("a return that could not be counted names what is open by id, never by its text",
+          "could not be counted" in uncounted and "c1 stated" in uncounted
+          and "the export carries the field" not in uncounted, uncounted)
 
     print("\nAsserting the carrier gives the metric its time:")
     loaded: object = json.loads(CARRIER.read_text(encoding="utf-8"))
