@@ -570,6 +570,11 @@ type_check:
     - language: python
       command: "mypy --strict .claude/hooks ops/checks"
       paths: [".claude/hooks", "ops/checks"]
+  # The two scripts that failed the checker when the project turned it on, seeded from that
+  # run. A change may take one off and may add none; once both pass, the key goes.
+  baseline:
+    - "ops/checks/stale_branches.py"
+    - "ops/checks/label_audit.py"
 
 # § 40's absent case, in its other shape: `deploy: []` above, so there is no target for a
 # criterion to be measurable **on**. ⛔ Not a project whose work goes unjudged — somebody reads

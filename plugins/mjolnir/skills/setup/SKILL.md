@@ -202,6 +202,31 @@ The reply carries its `report` lines and every script that does not read `passes
 verdict and the key that named it. ⛔ A failing or uncovered script is reported, never fixed here and
 never answered by proposing the opt-out: what the project does about it is the person's decision.
 
+**Where a script fails and the configuration states no baseline**, one is proposed from the
+checker's own run —
+[`§ 54 → The baseline`](../../config/schema.md#the-baseline-and-the-ratchet-that-holds-it):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" seed --skills-root <skills-root> \
+  --root <code-root>
+```
+
+Exit 0 with a `proposed` list is shown whole and put as one question, write it or not. On the
+person's yes it is written as `type_check.baseline` through step 4's write, key by key. Exit 1 is a
+reading that could not be taken, and exit 3 a configuration stating no checker. Either way its
+`reason` is said and no baseline is proposed.
+
+**Where a baseline is stated**, whether written now or already there, the burn-down is offered:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" burn-down --skills-root <skills-root>
+```
+
+Its `items` are shown, one per group with its files, and put as one question: file them or not. ⛔
+Nothing is filed without the person's yes. On it, each item is filed through the filing role,
+[`skills/file-work-item/`](../file-work-item/), with the title and acceptance check `burn-down`
+proposed.
+
 ## 6. The reply
 
 The reply opens with the position statement, and what this section lists goes below the outcome
@@ -234,6 +259,8 @@ the content enumerates. Beyond the shared rules, it states:
   have done;
 - **what the inventory read**: its first `report` line, and every script not reading `passes` with
   its verdict and the key that named it;
+- **the baseline**: the list `seed` proposed and whether it was written, or why none was proposed,
+  and the burn-down items offered and whether the person said to file them;
 - **what the project can now do, and what it still cannot.** A configuration this role wrote is
   one the reader accepts; which roles of the loop it maps is `carriers`' own answer, and a role a
   project did not map is a legitimate configuration, not a partial install

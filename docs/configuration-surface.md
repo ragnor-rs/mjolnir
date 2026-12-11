@@ -4803,6 +4803,20 @@ recorded opt-out, and only the code mjolnir runs is in scope, never the applicat
   entry cannot give, so the listing runs a host-mirrored checker again and attributes its error
   lines to scripts. A red run whose output names no file reads as unattributed: guessing which
   script failed would turn a reading nobody took into a pass.
+- **A project with failing scripts turns the check on with a baseline**, at
+  [`schema.md § 54 → The baseline`](../plugins/mjolnir/config/schema.md#the-baseline-and-the-ratchet-that-holds-it)
+  (#592). Otherwise its only choices were to opt out or to fix everything before the first change.
+  This repository moved onto its own gate the same way (#490–#497). The ratchet reads the
+  checker's error lines file by file, because the baselined files keep the run red. For the same
+  reason a baseline beside a host-mirrored checker is refused: the gate would read that run red on
+  every change. It is held against the base's baseline, because "adds an entry" is a comparison
+  and the configuration in the tree alone cannot answer it. A change whose base states no baseline
+  is the seed, so adopting needs no second mechanism. The seed may name only files the change
+  leaves as they were at the base, so a regression cannot be seeded. An empty list is refused
+  rather than kept, which makes removing the key the end state.
+  The burn-down is grouped by directory rather than by configuration key: a script several keys
+  name would otherwise belong to several groups, and a directory is what one person fixes in one
+  change.
 
 ## An item's criteria tied to the tests that exercise them
 

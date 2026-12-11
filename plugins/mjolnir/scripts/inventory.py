@@ -364,7 +364,7 @@ class CheckerRun:
         return any(os.sep in path or os.path.splitext(path)[1] for path in self.named)
 
 
-def _covers(paths: list[str], script: str) -> bool:
+def covers(paths: list[str], script: str) -> bool:
     """Whether an entry's paths cover `script`, both relative to the code root.
 
     ⛔ A script above the code root (`../`) is covered only by a path that
@@ -383,7 +383,7 @@ def _covers(paths: list[str], script: str) -> bool:
     return False
 
 
-def _run_checker(command: str, root: str) -> CheckerRun:
+def run_checker(command: str, root: str) -> CheckerRun:
     try:
         done = subprocess.run(command, shell=True, cwd=root, capture_output=True, text=True,
                               check=False)
@@ -435,7 +435,7 @@ def judge(resolved: reader.Config, entries: list[Entry], root: str, *, run: bool
             )
             continue
         paths = reader.as_texts(checker.get("paths"))
-        if not _covers(paths, entry.script):
+        if not covers(paths, entry.script):
             entry.verdict = UNCOVERED
             entry.detail = f"outside the paths the {language} entry covers ({', '.join(paths)})"
             continue
@@ -446,7 +446,7 @@ def judge(resolved: reader.Config, entries: list[Entry], root: str, *, run: bool
         command = reader.as_text(checker.get("command"))
         ran = runs.get(command)
         if ran is None:
-            ran = _run_checker(command, root)
+            ran = run_checker(command, root)
             runs[command] = ran
             lines.append(
                 f"`{command}` exited {ran.exit}" if ran.started

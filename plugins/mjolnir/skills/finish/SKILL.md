@@ -430,9 +430,13 @@ and step 6's verdict, and the reply says so.
   rest at the tree:
 
   ```bash
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" run --root <work-root>
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" run --root <work-root> \
+    --base <the ref the change merges into>
   ```
 
+  Where the project states a baseline, the answer is
+  [the ratchet's](../../config/schema.md#the-baseline-and-the-ratchet-that-holds-it), and its
+  `baseline` block names each file added, kept after it passes, or failing unbaselined.
   Exit 0 answers the check. Exit 4 means nothing run here is red and each workflow under `host`
   still answers an entry: the check is answered once step 6 has read every one of them green, and
   not before. Exit 1 means a checker is red or could not run, and ⛔ **the check is unanswered
