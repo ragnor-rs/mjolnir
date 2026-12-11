@@ -9852,7 +9852,8 @@ TOOLKIT_DIRECTORY = ".mjolnir"
 # scripts -- addressed through the plugin root, or copied by the installer into
 # its own directory -- are held to the toolkit's own gate and do not count: an
 # adopter whose only Python is the toolkit's would otherwise be asked to
-# type-check code it does not own.
+# type-check code it does not own. A script named by its real location -- an
+# absolute or a `~` path that resolves inside the plugin -- is the toolkit's too.
 PYTHON_INTERPRETER = re.compile(r"^(?:.*/)?python(?:3(?:\.\d+)?)?$")
 PYTHON_SCRIPT = re.compile(r"\.py$")
 PLUGIN_ROOT_WORDS = ("$CLAUDE_PLUGIN_ROOT", "${CLAUDE_PLUGIN_ROOT}")
@@ -9882,10 +9883,23 @@ def command_words(part: str) -> list[str]:
 
 
 def toolkit_own(word: str) -> bool:
-    return any(
+    """Whether a word names one of the toolkit's own scripts (§ 54).
+
+    Either spelled through a root the toolkit is addressed by, or naming, as an
+    absolute or a `~` path, a file whose real location is inside the plugin this
+    reader ships in. ⚠️ A relative path is the project's own: it is read against
+    the project, never against this plugin.
+    """
+    if any(
         word.startswith(root) or f"/{root}" in word or root.startswith("$") and root in word
         for root in TOOLKIT_WORDS
-    )
+    ):
+        return True
+    expanded = os.path.expanduser(word)
+    if not os.path.isabs(expanded):
+        return False
+    plugin = os.path.realpath(PLUGIN_ROOT)
+    return os.path.commonpath([plugin, os.path.realpath(expanded)]) == plugin
 
 
 def _calls_python(command: str, *, as_command: bool = True) -> bool:
@@ -30154,6 +30168,45 @@ def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
             _refused(data) is None,
             f"refused on {_refused(data)!r}: {_refusal_said(data)!r}",
         )
+    # ⛔ Whose code it is does not turn on the spelling: the same script named by
+    # its real location is the toolkit's, through a `~`, an absolute path or a
+    # link; and a path merely beside the plugin, or outside it, is not.
+    own_script = os.path.join(PLUGIN_ROOT, "scripts", "close_out.py")
+    home_before = os.environ.get("HOME")
+    with tempfile.TemporaryDirectory() as scratch:
+        linked = os.path.join(scratch, "linked-plugin")
+        os.symlink(PLUGIN_ROOT, linked)
+        outside = os.path.join(scratch, "tools", "check.py")
+        os.environ["HOME"] = os.path.dirname(PLUGIN_ROOT)
+        try:
+            for label, command, loads in (
+                ("the toolkit's own script by its absolute path",
+                 f"python3 {own_script} --queue", True),
+                ("the toolkit's own script by a ~ path into the plugin",
+                 f"python3 ~/{os.path.basename(PLUGIN_ROOT)}/scripts/close_out.py --queue",
+                 True),
+                ("the toolkit's own script through a link to the plugin",
+                 f"python3 {linked}/scripts/close_out.py --queue", True),
+                ("the toolkit's own script run directly by its absolute path",
+                 f"{own_script} --queue", True),
+                ("a script by absolute path outside the plugin", f"python3 {outside}", False),
+                ("a script in a directory that only shares the plugin's name as a prefix",
+                 f"python3 {PLUGIN_ROOT}-fork/scripts/close_out.py", False),
+                ("a ~ path outside the plugin",
+                 "python3 " + os.path.join("~", "elsewhere", "check.py"), False),
+            ):
+                data = _calling(_without_type_check(_a_valid_example()), command)
+                check(
+                    f"{label} with no type check stated "
+                    + ("loads" if loads else "is refused on the key"),
+                    (_refused(data) is None) if loads else _refused(data) == TYPE_CHECK_KEY,
+                    f"refused on {_refused(data)!r}: {_refusal_said(data)!r}",
+                )
+        finally:
+            if home_before is None:
+                del os.environ["HOME"]
+            else:
+                os.environ["HOME"] = home_before
     # ⛔ A string that is not a command is not a call: a label, and a path or a
     # glob outside a key whose value is a command.
     check(
