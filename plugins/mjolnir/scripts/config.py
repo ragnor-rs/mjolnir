@@ -83,6 +83,7 @@ import json
 import math
 import os
 import re
+import shlex
 import sys
 import tempfile
 from datetime import date
@@ -9691,36 +9692,90 @@ TYPE_CHECK_CHECKERS = f"{TYPE_CHECK_KEY}.checkers"
 TYPE_CHECK_CHECKER = "checker"
 TYPE_CHECK_DONE = "type_check"
 
-# What opens a command that calls Python (§ 53): an interpreter by name, or a
-# `.py` script, after any variable assignments. ⛔ The toolkit's own scripts,
-# addressed through the plugin root, are held to the toolkit's own gate and do
-# not count -- an adopter whose only Python is the toolkit's would otherwise be
-# asked to type-check code it does not own.
+# The directory the installer copies the toolkit's own gate scripts into, in an
+# adopting project (§ What the toolkit installs). Stated here, where the reader
+# needs it, and read by the installer rather than written there a second time.
+TOOLKIT_DIRECTORY = ".mjolnir"
+
+# What opens a command that calls Python (§ 53): an interpreter by name handed
+# something to run, or a `.py` script, after any variable assignments, any
+# prefix that only changes how a command runs (`env`, `sudo`), any project runner
+# (`uv run`, `poetry run`), and inside a shell's `-c`. ⛔ The toolkit's own
+# scripts -- addressed through the plugin root, or copied by the installer into
+# its own directory -- are held to the toolkit's own gate and do not count: an
+# adopter whose only Python is the toolkit's would otherwise be asked to
+# type-check code it does not own.
 PYTHON_INTERPRETER = re.compile(r"^(?:.*/)?python(?:3(?:\.\d+)?)?$")
 PYTHON_SCRIPT = re.compile(r"\.py$")
 PLUGIN_ROOT_WORDS = ("$CLAUDE_PLUGIN_ROOT", "${CLAUDE_PLUGIN_ROOT}")
+TOOLKIT_WORDS = (*PLUGIN_ROOT_WORDS, f"{TOOLKIT_DIRECTORY}/")
 COMMAND_SEPARATORS = re.compile(r"&&|\|\||;|\|")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+GLOB_CHARACTERS = re.compile(r"[*?\[]")
+COMMAND_PREFIXES = ("env", "sudo", "nice", "nohup", "time", "exec", "command")
+PROJECT_RUNNERS = ("uv", "poetry", "pipenv", "pdm", "hatch", "rye")
+SHELLS = ("sh", "bash", "zsh", "dash")
+# The keys whose value is a command, so a lone `.py` path there is a script run
+# rather than a path named. ⚠️ Elsewhere a lone path is a path: a register, a
+# document or a glob.
+COMMAND_KEYS = frozenset({
+    "command", "mirrors", "invalidate", "invoke", "run", "apply", "batch", "launch",
+    "rehearse", "reports", "resource_up", "resource_stop", "resources_running",
+    "teardown", "nothing_pending_run",
+})
 
 
-def _calls_python(command: str) -> bool:
-    """Whether one string, read as a command, opens a Python program (§ 53)."""
+def command_words(part: str) -> list[str]:
+    """One command's words, quotes taken off; a line `shlex` cannot read is split plainly."""
+    try:
+        return shlex.split(part)
+    except ValueError:
+        return [word.strip("\"'") for word in part.split()]
+
+
+def toolkit_own(word: str) -> bool:
+    return any(
+        word.startswith(root) or f"/{root}" in word or root.startswith("$") and root in word
+        for root in TOOLKIT_WORDS
+    )
+
+
+def _calls_python(command: str, *, as_command: bool = True) -> bool:
+    """Whether one string, read as a command, opens a Python program (§ 53).
+
+    `as_command` says whether the string sits where a command does: a lone
+    `.py` path counts only there.
+    """
     for part in COMMAND_SEPARATORS.sub("\n", command).splitlines():
-        words = [word.strip("\"'") for word in part.split()]
-        while words and ASSIGNMENT.match(words[0]):
+        words = command_words(part)
+        while words and (ASSIGNMENT.match(words[0]) or words[0] in COMMAND_PREFIXES):
             words.pop(0)
+        if len(words) > 1 and words[0] in PROJECT_RUNNERS and words[1] == "run":
+            words = words[2:]
         if not words:
             continue
         first = words[0]
-        if any(root in first for root in PLUGIN_ROOT_WORDS):
+        if os.path.basename(first) in SHELLS and "-c" in words[1:]:
+            inner = words[words.index("-c") + 1:]
+            if inner and _calls_python(inner[0]):
+                return True
+            continue
+        if toolkit_own(first):
             continue
         if PYTHON_INTERPRETER.match(first):
+            # Handed nothing it is a word, not a command: a label reads this way.
+            if len(words) == 1:
+                continue
             # The script it is handed, where it names one, decides whose code it is.
             script = next((word for word in words[1:] if PYTHON_SCRIPT.search(word)), None)
-            if script is not None and any(root in script for root in PLUGIN_ROOT_WORDS):
+            if script is not None and toolkit_own(script):
                 continue
             return True
-        if PYTHON_SCRIPT.search(first):
+        if (
+            PYTHON_SCRIPT.search(first)
+            and not GLOB_CHARACTERS.search(first)
+            and (as_command or len(words) > 1)
+        ):
             return True
     return False
 
@@ -9734,19 +9789,23 @@ def python_commands(data: Value) -> list[str]:
     """
     found: list[str] = []
 
-    def walk(node: Value, top: bool) -> None:
+    def walk(node: Value, top: bool, key: str) -> None:
         if isinstance(node, dict):
-            for key, child in node.items():
-                if top and key == TYPE_CHECK_KEY:
+            for name, child in node.items():
+                if top and name == TYPE_CHECK_KEY:
                     continue
-                walk(child, False)
+                walk(child, False, name)
         elif isinstance(node, list):
             for child in node:
-                walk(child, False)
-        elif isinstance(node, str) and _calls_python(node) and node not in found:
+                walk(child, False, key)
+        elif (
+            isinstance(node, str)
+            and _calls_python(node, as_command=key in COMMAND_KEYS)
+            and node not in found
+        ):
             found.append(node)
 
-    walk(data, True)
+    walk(data, True, "")
     return found
 
 
@@ -29815,6 +29874,9 @@ def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
         ("an interpreter after a variable assignment", "ENV=ci python scripts/check.py"),
         ("a script run directly", "scripts/check.py --all"),
         ("a versioned interpreter later in a chain", "make build && python3.12 -m pytest"),
+        ("a project runner", "uv run python scripts/check.py"),
+        ("a prefix that only changes how it runs", "env python3 scripts/check.py"),
+        ("a shell's -c", "bash -c \"python3 scripts/check.py\""),
     ):
         data = _calling(_without_type_check(_a_valid_example()), command)
         said = _refusal_said(data)
@@ -29829,6 +29891,8 @@ def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
         ("the toolkit's own script through the plugin root",
          "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/close_out.py --queue"),
         ("a word that merely contains the interpreter's name", "pythonic-lint src"),
+        ("a gate script the installer copied into the toolkit's directory",
+         f"python3 {TOOLKIT_DIRECTORY}/check_body_sections.py"),
     ):
         data = _calling(_without_type_check(_a_valid_example()), command)
         check(
@@ -29836,6 +29900,19 @@ def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
             _refused(data) is None,
             f"refused on {_refused(data)!r}: {_refusal_said(data)!r}",
         )
+    # ⛔ A string that is not a command is not a call: a label, and a path or a
+    # glob outside a key whose value is a command.
+    check(
+        "a label, a .py glob and a lone .py path outside a command key are not calls",
+        python_commands({"labels": ["python"], "spec_corpus": {"files": ["src/**/*.py"]},
+                         "e2e_register": {"register": "tests/e2e/test_x.py"}}) == [],
+        "counted a string that runs nothing",
+    )
+    check(
+        "and a lone .py script under a command key is one",
+        python_commands({"ordering": {"command": "scripts/queue.py"}}) == ["scripts/queue.py"],
+        "missed a script a command key runs",
+    )
     # ⛔ And the facet's own checker is not a call that makes it required, or the
     # opt-out could never be reached by a project whose only Python it was.
     check(

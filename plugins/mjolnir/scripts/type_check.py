@@ -16,9 +16,11 @@ Usage:
     type_check.py run --root DIR    run every entry no host run answers, at DIR
     type_check.py --self-test       plant each verdict and assert the answer
 
-Exit status: 0 every entry this run reads is green, or `decide` found a checker;
-1 an entry is red or could not run, so the check is unanswered; 2 the
-configuration could not be read; 3 the project states no checker.
+Exit status: 0 every entry was run here and is green, so the check is answered,
+or `decide` found a checker; 1 an entry is red or could not run, so the check is
+unanswered; 2 the configuration could not be read; 3 the project states no
+checker; 4 nothing run here is red, and the check waits on the host runs named
+under `host`, which this module never reads.
 """
 
 from __future__ import annotations
@@ -128,11 +130,13 @@ def run(resolved: reader.Config, root: str) -> reader.Block:
         return {"answered": False, "ran": [], "reason": decided["reason"], "runs": False}
     ran: list[reader.Value] = []
     unanswered: list[str] = []
+    hosted: list[reader.Value] = []
     for entry in reader.as_list(decided["entries"]):
         block = reader.as_block(entry)
         language = reader.as_text(block.get("language"))
         command = reader.as_text(block.get("command"))
         if block.get("answered_by") == HOST:
+            hosted.append(block.get("workflow"))
             ran.append({
                 "language": language, "command": command, "verdict": None,
                 "answered_by": HOST, "workflow": block.get("workflow"),
@@ -158,18 +162,30 @@ def run(resolved: reader.Config, root: str) -> reader.Block:
             "answered_by": LOCAL, "exit": exit_code, "root": os.path.abspath(root),
             "output": output,
         })
-    return {
-        "runs": True,
-        "answered": not unanswered,
-        "ran": ran,
-        "reason": (
-            "Every local checker exited zero, so the check is answered for this tree; an "
-            "entry a host run answers is read there."
-            if not unanswered
-            else "⛔ The check is unanswered, so the change does not read as done: "
+    # ⛔ An entry a host run answers is never answered here: this module reads no
+    # run, so a check with one is answered only once that run is read green, and
+    # reporting it answered on the local entries alone would be a verdict nothing
+    # produced.
+    if unanswered:
+        reason = (
+            "⛔ The check is unanswered, so the change does not read as done: "
             + ", ".join(unanswered)
             + f". A red checker and one that could not run are each unanswered ({CITATION})."
-        ),
+        )
+    elif hosted:
+        reason = (
+            "No checker run here is red, and the check is not answered yet: each workflow "
+            "under `host` answers an entry and is read under § 2's preconditions, and the "
+            f"check is answered once every one of them is read green ({CITATION})."
+        )
+    else:
+        reason = "Every checker exited zero at this tree, so the check is answered."
+    return {
+        "runs": True,
+        "answered": not unanswered and not hosted,
+        "host": hosted,
+        "ran": ran,
+        "reason": reason,
     }
 
 
@@ -218,7 +234,12 @@ def main(argv: list[str]) -> int:
     print(json.dumps(answer, indent=2, ensure_ascii=False))
     if not answer["runs"]:
         return 3
-    return 0 if answer["answered"] else 1
+    if answer["answered"]:
+        return 0
+    return 4 if reader.as_list(answer.get("host")) and not any(
+        reader.as_block(one).get("verdict") in (RED, NOT_RUN)
+        for one in reader.as_list(answer.get("ran"))
+    ) else 1
 
 
 # --- the suite --------------------------------------------------------------
@@ -330,6 +351,9 @@ def self_test() -> int:
             check_that("and is never run a second time here",
                        [reader.as_block(one).get("verdict") for one in reader.as_list(ran["ran"])]
                        == [None], f"{ran}")
+            check_that("⛔ and the check is not answered until that run is read",
+                       ran["answered"] is False
+                       and reader.as_list(ran["host"]) == ["A planted gate"], f"{ran}")
 
         try:
             run(held, os.path.join(tree, "not-there"))

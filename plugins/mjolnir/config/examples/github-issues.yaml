@@ -557,8 +557,9 @@ fit_check:
   corpus: read
 
 type_check:
-  # § 53 stated: the project's own hooks and the scripts its commands run are Python, held to a
-  # strict checker. No host run mirrors the command, so the finishing role runs it in the tree.
+  # § 53 stated by choice: no command here calls Python, so nothing requires it, but the
+  # project's own hooks are Python and it holds them to a strict checker. No host run mirrors
+  # the command, so the finishing role runs it in the tree.
   carrier: checker
   checkers:
     - language: python

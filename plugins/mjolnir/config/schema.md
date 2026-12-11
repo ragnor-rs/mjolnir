@@ -13252,13 +13252,31 @@ this facet's.
 | `paths` | what the command covers, one path or glob per entry, relative to the code root. ⛔ Never empty: a checker covering nothing is a pass that proved nothing |
 
 ⛔ **The facet must be stated wherever the configuration calls Python**, and a configuration that
-calls Python and states neither a checker nor the opt-out is refused with the key named. A command
-calls Python where one of its commands, split at `&&`, `||`, `;` and `|`, opens with a Python
-interpreter (`python`, `python3`, `python3.N`) or with a `.py` script, after any variable
-assignments. A script under `$CLAUDE_PLUGIN_ROOT` or `${CLAUDE_PLUGIN_ROOT}` is the toolkit's own,
-already held to its own gate, and does not count. Every string in the configuration is read this
-way. The condition stays in prose rather than a `# required_when` marker, because it turns on what
-the configuration's commands are, not on one key's value. **Leaving the key unwritten is never the
+calls Python and states neither a checker nor the opt-out is refused with the key named. Every
+string in the configuration is split at `&&`, `||`, `;` and `|`, and each command counts where it
+opens with one of these:
+
+- a Python interpreter (`python`, `python3`, `python3.N`) handed something to run;
+- a `.py` script, under a key whose value is a command, or followed by arguments anywhere else.
+
+Variable assignments, the prefixes `env`, `sudo`, `nice`, `nohup`, `time`, `exec` and `command`, and
+a project runner's `run` (`uv`, `poetry`, `pipenv`, `pdm`, `hatch`, `rye`) are read past first. A
+shell's `-c` argument is read as a command of its own. A lone interpreter name is a word and not a
+command: a label reads that way. A lone path, or any glob, outside a command key is a path named,
+not a script run.
+
+The toolkit's own scripts do not count, because they are already held to the toolkit's own gate.
+That covers a script under `$CLAUDE_PLUGIN_ROOT` or `${CLAUDE_PLUGIN_ROOT}`, and one the installer
+copied into the adopting project's `.mjolnir/`. A Python entry point that is not an interpreter,
+`pytest` for one, is not counted: what it runs is whatever its package names.
+
+⚠️ **The condition reads the configuration and nothing else.** Python that only a hook or a skill's
+script runs, with nothing in the configuration calling it, is not read here. Finding it is the
+inventory's work, #591, which the person ruled out of this facet on 2026-12-11. Such a project
+states the facet the same way, unasked.
+
+The condition stays in prose rather than a `# required_when` marker, because it turns on what the
+configuration's commands are, not on one key's value. **Leaving the key unwritten is never the
 opt-out.** Without that rule, a project that decided to run no check and one that never thought
 about it would read the same.
 
@@ -13286,8 +13304,9 @@ The finishing role answers the check out of each entry's verdict, in the tree th
   way the change does not read as done. A type error is never reported as a passing change, and a
   checker that is not installed is never reported as a checker that found nothing.
 
-The reviewing role reads the same verdict where it runs the change's checks, and a red one is a
-finding of its own pass.
+The reviewing role reads a mirrored entry's run among the host runs it reads, and a red one is a
+finding of its own pass. An entry no host run mirrors belongs to the `done:` list, so the finishing
+role runs it, and the reviewing role does not run it a second time.
 
 ### What setup proposes
 
@@ -13309,9 +13328,12 @@ A language with no default is asked about, never guessed.
 
 `plugins/mjolnir/scripts/type_check.py` is the one carrier. `decide` says whether the project holds
 its code to a check, and lists each entry with the host run that answers it, or `local`. `run
---root` runs every local entry at that tree and prints each verdict, and exits non-zero where any is
-red or could not run. The carrier never judges a type error: the checker is the judge, and the
-carrier holds its exit to the check's answer.
+--root` runs every local entry at that tree and prints each verdict. It answers the check only
+where every entry ran there and passed. ⛔ Where an entry is a host run's, it names that run under
+`host` and leaves the check unanswered until the run is read, because the carrier reads no run. A
+red checker, or one that could not run, leaves the check unanswered whatever the host says. The
+carrier never judges a type error: the checker is the judge, and the carrier holds its exit to the
+check's answer.
 
 What was measured: the carrier's and the reader's own suites, and this repository's own gate, which
 the `Strict typing` run answers.

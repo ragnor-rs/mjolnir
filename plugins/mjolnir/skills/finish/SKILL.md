@@ -433,8 +433,9 @@ and step 6's verdict, and the reply says so.
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" run --root <work-root>
   ```
 
-  An entry it names as answered by a host run is read from step 6's verdict for that workflow and
-  is not run here. Exit 1 means a checker is red or could not run, and ⛔ **the check is unanswered
+  Exit 0 answers the check. Exit 4 means nothing run here is red and each workflow under `host`
+  still answers an entry: the check is answered once step 6 has read every one of them green, and
+  not before. Exit 1 means a checker is red or could not run, and ⛔ **the check is unanswered
   either way**: the change does not read as done, and the reply carries the checker's own output.
 - **On a project whose host runs nothing, `gate_green` is answered from that same facet** and not
   from an empty check list

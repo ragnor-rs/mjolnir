@@ -4726,14 +4726,25 @@ def proposed_type_check(root: str, calls: list[str]) -> tuple[Block, str]:
     """
     paths: list[str] = []
     for command in calls:
-        for word in command.split():
-            word = word.strip("\"'")
-            if (
-                word.endswith(".py")
-                and not any(root_word in word for root_word in config.PLUGIN_ROOT_WORDS)
-                and word not in paths
-            ):
-                paths.append(word)
+        # ⚠️ A script is named relative to where its command stands, so a `cd`
+        # earlier in the same command moves it; and a path outside the code root
+        # is nothing a checker entry can cover (§ 53's paths are relative to it).
+        at = ""
+        for part in config.COMMAND_SEPARATORS.sub("\n", command).splitlines():
+            words = config.command_words(part)
+            if len(words) == 2 and words[0] == "cd":
+                moved = words[1]
+                at = moved if os.path.isabs(moved) else os.path.normpath(os.path.join(at, moved))
+                continue
+            for word in words:
+                if not word.endswith(".py") or config.toolkit_own(word):
+                    continue
+                if os.path.isabs(word) or os.path.isabs(at):
+                    continue
+                placed = os.path.normpath(os.path.join(at, word))
+                if placed.startswith("..") or placed in paths:
+                    continue
+                paths.append(placed)
     covered = paths or ["."]
     checker, source = _checker_in(root)
     command = " ".join([checker or DEFAULT_CHECKER, *covered])
@@ -7164,6 +7175,13 @@ def self_test() -> int:
           and any(one["key"].startswith(config.TYPE_CHECK_KEY) and one["source"] == FROM_READ
                   for one in proposed_typed["values"]),
           f"done {proposed_typed['proposal'].get('done')!r}")
+    moved_facet, _moved_because = proposed_type_check(typed_project, [
+        "cd tools && python3 gate.py", "python3 /opt/elsewhere/x.py", "python3 ../outside.py",
+    ])
+    moved_paths = config.as_list(config.as_block(
+        config.as_list(moved_facet.get("checkers"))[0]).get("paths"))
+    check("a script is placed relative to the code root, and one outside it is not proposed",
+          moved_paths == ["tools/gate.py"], f"proposed {moved_paths!r}")
     mypy_project = _a_tree({"scripts/check.py": "print('a check')\n",
                             "pyproject.toml": "[tool.mypy]\nstrict = true\n"})
     _git(mypy_project, "init", "-q")
