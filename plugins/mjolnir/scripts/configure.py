@@ -1983,6 +1983,12 @@ ANSWERED_BY: dict[str, Answer] = {
     "type_check.checkers.paths": ask(
         "Which paths does that command cover, relative to the code root (§ 54)?",
     ),
+    "type_check.baseline": ask(
+        "Should the files the checker fails on today be baselined, so the check can be "
+        "turned on before they are fixed? A baselined file may keep failing and nothing "
+        "else may start to; the list only shrinks, and the key goes once it is empty. "
+        "`type_check.py seed` proposes the list from the checker's own run (§ 54).",
+    ),
 
     # --- § 46. The settings a verified loop reads --------------------------
     "contract.scope": ask(

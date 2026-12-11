@@ -72,6 +72,18 @@ That writes nothing, but a checker that is not installed reads `not run`, and th
 unread rather than as a target with no untyped code. A target with no configuration has nothing
 for the listing to read, and the reply says the figure is unread for it.
 
+A target whose configuration states a baseline
+([`§ 54 → The baseline`](../../config/schema.md#the-baseline-and-the-ratchet-that-holds-it)) is
+offered its burn-down:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" burn-down --skills-root <target path>
+```
+
+Its `items`, one per directory of baselined files, are shown and put as one question per target:
+file them or not. ⛔ Nothing is filed without the person's yes. On it, each item is filed in that
+target's tracker through the filing role, [`skills/file-work-item/`](../file-work-item/).
+
 ## 2. Where each classification lives, and why that is two different places
 
 A carrier this toolkit ships declares its own class in its own file — a skill in its `SKILL.md`, a

@@ -9981,6 +9981,7 @@ TYPE_CHECK_CARRIER = f"{TYPE_CHECK_KEY}.carrier"
 TYPE_CHECK_CHECKERS = f"{TYPE_CHECK_KEY}.checkers"
 TYPE_CHECK_CHECKER = "checker"
 TYPE_CHECK_DONE = "type_check"
+TYPE_CHECK_BASELINE = f"{TYPE_CHECK_KEY}.baseline"
 
 # The directory the installer copies the toolkit's own gate scripts into, in an
 # adopting project (§ What the toolkit installs). Stated here, where the reader
@@ -10377,6 +10378,7 @@ def _validate_type_check(data: Block) -> None:
             f"is stated beside `{TYPE_CHECK_CARRIER}: {carrier}`; checkers are read only "
             f"under `{TYPE_CHECK_CHECKER}` (§ 54).",
         )
+    _validate_type_check_baseline(data, carrier)
     # ⚠️ An unwritten `done` is the surface marker's to refuse, never this rule's:
     # a shape rule answers what a value is, not whether it is written.
     if _get(data, "done") is None:
@@ -10400,6 +10402,60 @@ def _validate_type_check(data: Block) -> None:
             + ("states the opt-out" if carrier == "none" else "is not stated")
             + ", so the check would be answered by nothing (§ 54).",
         )
+
+
+def _validate_type_check_baseline(data: Block, carrier: Value) -> None:
+    """§ 54's baseline: the files the checkers fail on today, read only under a checker.
+
+    ⛔ An empty list is refused rather than read as no baseline: once its last
+    file passes the key is removed, and the ratchet goes with it, so an empty
+    list is never kept as a mechanism one line away from reuse.
+    """
+    if not _has(data, TYPE_CHECK_BASELINE):
+        return
+    baseline = _get(data, TYPE_CHECK_BASELINE)
+    if carrier != TYPE_CHECK_CHECKER:
+        raise ConfigError(
+            TYPE_CHECK_BASELINE,
+            f"is stated beside `{TYPE_CHECK_CARRIER}: {carrier}`; a baseline names what "
+            f"the checkers fail on today and is read only under `{TYPE_CHECK_CHECKER}` "
+            "(§ 54).",
+        )
+    if not isinstance(baseline, list) or not baseline:
+        raise ConfigError(
+            TYPE_CHECK_BASELINE,
+            f"is {baseline!r}; it lists the files the checkers fail on today. Once the "
+            "last one passes the key is removed, and the ratchet with it, so an empty "
+            "baseline is not kept (§ 54).",
+        )
+    seen: set[str] = set()
+    for index, entry in enumerate(baseline):
+        where = f"{TYPE_CHECK_BASELINE}[{index}]"
+        path = os.path.normpath(
+            _a_document(entry, where, "a file the checkers fail on today", "§ 54")
+        )
+        if path in seen:
+            raise ConfigError(where, f"names {entry!r} twice; a file is baselined once (§ 54).")
+        seen.add(path)
+    # ⛔ A host run mirroring a checker exits red while any file is baselined, and
+    # § 13's `gate_green` reads that exit, so the gate would read red on every
+    # change. The checker is the ratchet's to run while the baseline stands.
+    try:
+        hosted = {as_text(record.get("normalised")): as_text(record.get("workflow"))
+                  for record in mirrored_runs(data)}
+    except ConfigError:
+        return  # the host facet's own rule refuses that shape, naming its key
+    for index, checker in enumerate(as_blocks(_get(data, TYPE_CHECK_CHECKERS))):
+        workflow = hosted.get(" ".join(as_text(checker.get("command")).split()))
+        if workflow:
+            raise ConfigError(
+                TYPE_CHECK_BASELINE,
+                f"is stated while the host run {workflow!r} mirrors "
+                f"`{TYPE_CHECK_CHECKERS}[{index}].command`. That run exits red for as long as "
+                "any file is baselined, so the gate would read red on every change. While "
+                "the baseline stands, the checker is run by the ratchet and is not a host "
+                "check (§ 54).",
+            )
 
 
 # § 46's two keys whose values no marker constrains: how many critics run, and
@@ -25770,6 +25826,27 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at(TYPE_CHECK_KEY, {"carrier": "none", "absent_reason": "a reason",
                              "checkers": [{"language": "python", "command": "mypy x",
                                            "paths": ["x"]}]})),
+        ("a baseline stated beside the type-check opt-out", TYPE_CHECK_BASELINE,
+         at(TYPE_CHECK_KEY, {"carrier": "none", "absent_reason": "a reason",
+                             "baseline": ["scripts/a.py"]})),
+        ("an empty baseline, which is removed rather than kept", TYPE_CHECK_BASELINE,
+         at(TYPE_CHECK_BASELINE, [])),
+        ("a baseline that is not a list", TYPE_CHECK_BASELINE,
+         at(TYPE_CHECK_BASELINE, "scripts/a.py")),
+        ("a baseline naming one file twice", f"{TYPE_CHECK_BASELINE}[1]",
+         at(TYPE_CHECK_BASELINE, ["scripts/a.py", "./scripts/a.py"])),
+        ("a baseline entry that is absolute", f"{TYPE_CHECK_BASELINE}[0]",
+         at(TYPE_CHECK_BASELINE, ["/scripts/a.py"])),
+        ("a baseline entry that is blank", f"{TYPE_CHECK_BASELINE}[0]",
+         at(TYPE_CHECK_BASELINE, [" "])),
+        ("a baseline beside a checker a host run mirrors, whose exit stays red",
+         TYPE_CHECK_BASELINE,
+         lambda data: _with(data, "host.checks", [
+             *as_list(_get(data, "host.checks")),
+             {"workflow": "A planted type gate",
+              "mirrors": as_text(as_blocks(_get(data, TYPE_CHECK_CHECKERS))[0].get("command")),
+              "triggers": ["pull_request -> *"]},
+         ])),
         ("a checker no done check reads", "done",
          lambda data: _with(data, "done", [
              entry for entry in as_list(data.get("done"))
@@ -30674,6 +30751,13 @@ def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
         not any(TYPE_CHECK_KEY in line for line in stated),
         f"reported {[line for line in stated if TYPE_CHECK_KEY in line]!r}",
     )
+    baselined = _a_valid_example()
+    _set_path(baselined, TYPE_CHECK_BASELINE, ["scripts/a.py", "hooks/b.py"])
+    check("a baseline beside a checker loads, and is not undeclared",
+          _refused(baselined) is None
+          and not any(TYPE_CHECK_KEY in line
+                      for line in _resolve(baselined, EXAMPLES, facts, False).unavailable()),
+          f"refused on {_refused(baselined)!r}: {_refusal_said(baselined)!r}")
 
     # The tree half: Python only the project's own hooks or skills run, with no
     # configuration key calling it, is counted on a load that reads the tree.
