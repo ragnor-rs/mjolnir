@@ -155,6 +155,12 @@ host:
     - workflow: "Ties carrier"
       mirrors: "python3 plugins/mjolnir/scripts/ties.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # § 56's carrier. What this run holds is that a release's smoke tier and carried items' named
+    # tests run at its head, and that a run not passing, not run, or from another head refuses the
+    # cut before anything is written.
+    - workflow: "Release runs carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/release_runs.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     # § 49's carrier. What this run holds is that a change outside every tier, over a bundle that
     # does not hold, or with no recorded critic falls back to the ask, and that the guard allows
     # the policy's record only under the setting and at its head.

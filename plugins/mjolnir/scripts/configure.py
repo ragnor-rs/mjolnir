@@ -1449,6 +1449,13 @@ ANSWERED_BY: dict[str, Answer] = {
     "test_tiers.tiers.refused_on": ask(
         "Which targets is this tier never run against?",
     ),
+    "test_tiers.at_release.smoke": ask(
+        "Which tier does a release run whole at the head it releases (§ 56)? Every suite of it "
+        "states a command. Leave `at_release` out where a release runs nothing at its head.",
+    ),
+    "test_tiers.at_release.item_tests": ask(
+        "Does a release also run each carried item's named tests at its head (§ 56)?",
+    ),
     "test_tiers.tiers.named.cases": ask(
         "Which files hold this suite's cases, so an item can name one of its tests (§ 55)? "
         "A glob from the repository's top; leave `named` out where no item names its tests.",

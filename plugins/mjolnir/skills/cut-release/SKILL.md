@@ -81,11 +81,31 @@ rule: **the tracker's answer and the project's own command, neither alone**.
   answer. The release may still be cut; the reply may not say it carried nothing.
 - **An open change under the version being cut is a stop for the person**, naming it.
 
+### The runs at the head being released
+
+Where the project states `test_tiers.at_release`, the release runs its smoke tier and each carried
+item's named tests at the head it releases, before the plan, by
+[`§ 56`](../../config/schema.md#56-the-runs-a-release-takes-at-the-head-it-releases). The items are
+the batch this step read:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_runs.py" run --skills-root <the skills root> \
+  --version <the version> --item <each item the batch carries>
+```
+
+- **It exits 3** ⇒ the project states no runs at release, and the reply says so.
+- **It exits 1** ⇒ a stop before anything is written. The reply names every refusal as it came
+  back: each smoke suite by its command, each item with each of its tests.
+- **It exits 0** ⇒ every run passed at this head, and the plan below reads the record. The plan
+  and the apply are handed the same `--item` list, since a record taken for another batch is
+  refused. A commit made after it moves the head and the runs are taken again; the version bump
+  this role writes is the one commit the record stands across.
+
 ## 4. The plan, which writes nothing
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release.py" plan \
-  --skills-root <the skills root> --version <the version>
+  --skills-root <the skills root> --version <the version> [--item <each item the batch carries>]
 ```
 
 Nothing is written by this step — it reads the tree and says, per file, what the edit would do and
@@ -98,6 +118,7 @@ whether it can be made at all.
 | a file is missing and is not marked | **stop**, with the file named |
 | a pattern matches nothing, or matches two versions | **stop**, with the pattern named |
 | the changelog already carries this version | **stop** — a release somebody started, which this role has no standing to finish |
+| the runs at the head do not hold (§ 56) | **stop**, with every refusal named |
 
 ⛔ **A stop here comes before any write**
 ([`§ 34`](../../config/schema.md#the-files-a-version-is-written-in-and-the-two-kinds-of-edit)): a
@@ -108,7 +129,7 @@ what every later reader believes.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release.py" apply \
-  --skills-root <the skills root> --version <the version>
+  --skills-root <the skills root> --version <the version> [--item <each item the batch carries>]
 ```
 
 ⛔ **One call, and every file or none.** The carrier re-establishes the plan, composes each file's

@@ -4842,3 +4842,29 @@ feature could ship with every unit test green and no scenario exercising it (#58
   the person deciding the merge reads it there.
 - **Measured** on the carrier's own suite only, in a repository and with suites it builds. No
   project keeps a ledger yet, and none states a register beside one.
+
+## The runs a release takes at the head it releases
+
+**Every run a change was verified by was taken at that change's head, and nothing ran at a
+release's.** A release combines several merges, so the code it releases is code no run measured
+whole, and #586 reads a record taken at another head as stale (#611). The rule is
+[`schema.md § 56`](../plugins/mjolnir/config/schema.md#56-the-runs-a-release-takes-at-the-head-it-releases).
+
+- **Ruling 50 is revisited rather than replaced**, at
+  [`schema.md § 56 → The runs`](../plugins/mjolnir/config/schema.md#the-runs-and-the-launch-they-go-through). The launch stays an
+  arm and gains a second caller, the release, through the same reading of needs and the same
+  suite commands. A deploy-owned launcher stays declined: the deploying role reads the release's
+  record before marking a grouping released and launches nothing at a target.
+- **The smoke tier is a tier the project names, and every suite of it states a command**, at
+  [`schema.md § 56 → What a project states`](../plugins/mjolnir/config/schema.md#what-a-project-states). A suite whose verdict is a
+  host workflow carries no § 16 count, so a release reading it would read it as not run every
+  time. The release launches it, which is what makes the head its own.
+- **A run that did not pass refuses the release before anything is written**, at
+  [`schema.md § 56 → What refuses the release`](../plugins/mjolnir/config/schema.md#what-refuses-the-release). That includes a run
+  that could not run, one that executed nothing, and runs from another head. The cutting role's
+  plan holds the gate, so the files and the tag never move over a refused run.
+- **The record is the carrier's, per version**, at
+  [`schema.md § 56 → The carrier`](../plugins/mjolnir/config/schema.md#what-the-release-runs-carrier-holds). Each run carries its
+  head and its executed count, which is what a later reader of a release's evidence reads.
+- **Measured** on the carrier's own suite only, against a repository and suites it builds. No
+  project states `at_release` yet.
