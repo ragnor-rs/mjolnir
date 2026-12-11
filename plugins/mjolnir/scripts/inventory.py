@@ -56,35 +56,6 @@ MISSING, UNRESOLVED, OUTSIDE = "missing", "unresolved", "outside the code root"
 NOT_SCRIPT, TOOLKIT = "not a script", "toolkit"
 UNREAD = (UNATTRIBUTED, NOT_RUN, NOT_CHECKED, MISSING, UNRESOLVED)
 
-# Where a project keeps its own skills and its harness hooks, relative to the
-# code root. The harness's convention, read rather than configured.
-SKILLS_DIRECTORY = os.path.join(".claude", "skills")
-HOOK_SETTINGS = (
-    os.path.join(".claude", "settings.json"),
-    os.path.join(".claude", "settings.local.json"),
-)
-PROJECT_DIR_WORDS = ("${CLAUDE_PROJECT_DIR}", "$CLAUDE_PROJECT_DIR")
-
-# A script's language, read off its extension and else its `#!` line.
-EXTENSIONS = {
-    ".py": "python", ".pyw": "python",
-    ".sh": "shell", ".bash": "shell", ".zsh": "shell",
-    ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript",
-    ".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
-    ".rb": "ruby", ".pl": "perl", ".php": "php", ".lua": "lua",
-}
-# The programs that run a script handed to them, mapped to the language of a
-# script that carries no extension.
-INTERPRETERS = (
-    (reader.PYTHON_INTERPRETER, "python"),
-    (re.compile(r"^(?:.*/)?(?:sh|bash|zsh|dash)$"), "shell"),
-    (re.compile(r"^(?:.*/)?(?:node|bun)$"), "javascript"),
-    (re.compile(r"^(?:.*/)?(?:deno|tsx|ts-node)$"), "typescript"),
-    (re.compile(r"^(?:.*/)?ruby$"), "ruby"),
-    (re.compile(r"^(?:.*/)?perl$"), "perl"),
-    (re.compile(r"^(?:.*/)?php$"), "php"),
-    (re.compile(r"^(?:.*/)?lua$"), "lua"),
-)
 # The words an interpreter takes before the script it runs, which are not the script.
 INTERPRETER_SUBCOMMANDS = ("run",)
 # An option that names an inline program rather than a file.
@@ -133,39 +104,6 @@ class Entry:
 # --- what a command runs ----------------------------------------------------
 
 
-def _language_of(path: str, fallback: str | None) -> str | None:
-    """A script's language from its extension, else its `#!` line, else the interpreter's."""
-    extension = os.path.splitext(path)[1].lower()
-    if extension in EXTENSIONS:
-        return EXTENSIONS[extension]
-    try:
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            first = handle.readline()
-    except OSError:
-        return fallback
-    if first.startswith("#!"):
-        words = first[2:].split()
-        program = words[1] if words and os.path.basename(words[0]) == "env" and len(words) > 1 \
-            else (words[0] if words else "")
-        for pattern, language in INTERPRETERS:
-            if pattern.match(program):
-                return language
-    return fallback
-
-
-def _interpreter(word: str) -> str | None:
-    for pattern, language in INTERPRETERS:
-        if pattern.match(word):
-            return language
-    return None
-
-
-def _expanded(word: str, root: str) -> str:
-    for name in PROJECT_DIR_WORDS:
-        word = word.replace(name, root)
-    return word
-
-
 @dataclass
 class Resolved:
     """What one command opens: a script, or a program that is none."""
@@ -185,8 +123,12 @@ def _module_file(module: str, root: str) -> str | None:
     return None
 
 
-def resolve(part: str, root: str) -> list[Resolved]:
-    """What one command, split at its separators, runs at `root`."""
+def resolve(part: str, root: str, project: str | None = None) -> list[Resolved]:
+    """What one command, split at its separators, runs at `root`.
+
+    `project` is the directory the harness's `$CLAUDE_PROJECT_DIR` names, the
+    skills root; `root` where omitted.
+    """
     out: list[Resolved] = []
     for one in reader.COMMAND_SEPARATORS.sub("\n", part).splitlines():
         words = reader.opening_words(one)
@@ -196,9 +138,9 @@ def resolve(part: str, root: str) -> list[Resolved]:
         if os.path.basename(first) in reader.SHELLS and "-c" in words[1:]:
             inner = words[words.index("-c") + 1:]
             if inner:
-                out.extend(resolve(inner[0], root))
+                out.extend(resolve(inner[0], root, project))
             continue
-        language = _interpreter(first)
+        language = reader.interpreter_language(first)
         script: str | None
         if language is not None:
             rest = words[1:]
@@ -226,33 +168,33 @@ def resolve(part: str, root: str) -> list[Resolved]:
                     out.append(Resolved(None, language, NOT_SCRIPT,
                                         f"`{first}` is handed no script"))
                     continue
-        elif "/" in first or os.path.splitext(first)[1].lower() in EXTENSIONS:
+        elif "/" in first or os.path.splitext(first)[1].lower() in reader.SCRIPT_EXTENSIONS:
             script = first
         else:
             out.append(Resolved(None, None, NOT_SCRIPT,
                                 f"`{first}` is a program or a builtin, not a script file"))
             continue
         if reader.toolkit_own(script) or reader.toolkit_own(first):
-            out.append(Resolved(script, _language_of(script, language), TOOLKIT,
+            out.append(Resolved(script, reader.script_language(script, language), TOOLKIT,
                                 "the toolkit's own, held to the toolkit's own gate"))
             continue
-        script = _expanded(script, root)
+        script = reader.with_project_dir(script, project or root)
         if VARIABLE.search(script):
-            out.append(Resolved(script, _language_of(script, language), UNRESOLVED,
+            out.append(Resolved(script, reader.script_language(script, language), UNRESOLVED,
                                 "the path names a variable this listing cannot resolve"))
             continue
         absolute = os.path.normpath(script if os.path.isabs(script) else os.path.join(root, script))
         relative = os.path.relpath(absolute, root)
         if relative.startswith(os.pardir):
-            out.append(Resolved(absolute, _language_of(absolute, language), OUTSIDE,
+            out.append(Resolved(absolute, reader.script_language(absolute, language), OUTSIDE,
                                 "the script is outside the code root, so it is not the "
                                 "project's to check"))
             continue
         if not os.path.isfile(absolute):
-            out.append(Resolved(relative, _language_of(relative, language), MISSING,
+            out.append(Resolved(relative, reader.script_language(relative, language), MISSING,
                                 "no such file in the tree"))
             continue
-        out.append(Resolved(relative, _language_of(absolute, language), None, ""))
+        out.append(Resolved(relative, reader.script_language(absolute, language), None, ""))
     return out
 
 
@@ -277,59 +219,47 @@ def configuration_commands(data: reader.Value) -> list[tuple[str, str, bool]]:
     return found
 
 
-def hook_commands(root: str) -> tuple[list[tuple[str, str]], list[str]]:
-    """Every hook command the project's harness settings register, and what could not be read."""
-    found: list[tuple[str, str]] = []
-    unread: list[str] = []
-    for name in HOOK_SETTINGS:
-        path = os.path.join(root, name)
-        if not os.path.isfile(path):
-            continue
-        try:
-            with open(path, encoding="utf-8") as handle:
-                loaded: object = json.load(handle)
-            settings = reader.as_block(reader.as_value(loaded))
-        except (OSError, ValueError) as error:
-            unread.append(f"{name}: {error}")
-            continue
-        for event, matchers in reader.as_block(settings.get("hooks")).items():
-            for index, matcher in enumerate(reader.as_blocks(matchers)):
-                for inner, hook in enumerate(reader.as_blocks(matcher.get("hooks"))):
-                    command = reader.as_text(hook.get("command"))
-                    if command:
-                        found.append((f"{name} → hooks.{event}[{index}].hooks[{inner}].command",
-                                      command))
-    return found, unread
-
-
-def skill_scripts(root: str) -> list[str]:
-    """Every script file under the project's own skills, relative to the code root."""
-    top = os.path.join(root, SKILLS_DIRECTORY)
-    found: list[str] = []
-    for directory, subdirectories, files in os.walk(top):
-        subdirectories[:] = sorted(one for one in subdirectories
-                                   if one not in ("__pycache__", "node_modules"))
-        for name in sorted(files):
-            path = os.path.join(directory, name)
-            if (
-                os.path.splitext(name)[1].lower() in EXTENSIONS
-                or (os.access(path, os.X_OK) and _language_of(path, None) is not None)
-            ):
-                found.append(os.path.relpath(path, root))
-    return found
-
-
 # --- the listing ------------------------------------------------------------
 
 
+# Characters a glob or a pattern carries and a script path does not.
+PATTERN_CHARACTERS = re.compile(r"[*?\[\]^$()|{}]")
+
+
+def runs_outside_command_key(command: str, script: str) -> bool:
+    """Whether a string outside a command key runs `script`, by § 54's own reading.
+
+    A lone path, a glob or a pattern names a path rather than running one, and
+    a word an interpreter is handed in prose is no script: only a file with a
+    script's extension, followed by arguments or handed to an interpreter,
+    counts.
+    """
+    if PATTERN_CHARACTERS.search(script) or PATTERN_CHARACTERS.search((command.split() or [""])[0]):
+        return False
+    if os.path.splitext(script)[1].lower() not in reader.SCRIPT_EXTENSIONS:
+        return False
+    return len(reader.command_words(command)) > 1
+
+
 def listing(resolved: reader.Config, root: str) -> tuple[list[Entry], list[str]]:
-    """Every script the project runs, each once, and what could not be read."""
+    """Every script the project runs, each once, and what could not be read.
+
+    The configuration's commands are resolved at the code root, where a role
+    runs them. The hooks and the skills are read under the skills root, the
+    project directory the harness runs in, and their paths are then stated
+    relative to the code root like every other entry's.
+    """
+    project = os.path.abspath(resolved.skills_root)
     by_script: dict[str, Entry] = {}
     by_command: dict[str, Entry] = {}
     entries: list[Entry] = []
+    skill_key = f"{reader.SKILLS_DIRECTORY} (the project's own skill)"
 
-    def add(source: str, key: str, command: str, as_command: bool) -> None:
-        for one in resolve(command, root):
+    def at_root(path: str, base: str) -> str:
+        return os.path.relpath(os.path.normpath(os.path.join(base, path)), root)
+
+    def add(source: str, key: str, command: str, as_command: bool, base: str) -> None:
+        for one in resolve(command, base, project):
             if one.verdict == NOT_SCRIPT:
                 # ⛔ A non-script is listed only where a command sits: anywhere else
                 # the string is prose, a label or a path, and listing it would read
@@ -346,10 +276,10 @@ def listing(resolved: reader.Config, root: str) -> tuple[list[Entry], list[str]]
                     entry.named_by.append(key)
                 continue
             script = one.script or ""
-            # Outside a command key, only a file with a script's extension is a
-            # script named; a word an interpreter is handed in prose is not one.
-            if not as_command and os.path.splitext(script)[1].lower() not in EXTENSIONS:
+            if not as_command and not runs_outside_command_key(command, script):
                 continue
+            if one.verdict in (None, MISSING) and base != root:
+                script = at_root(script, base)
             entry = by_script.get(script)
             if entry is None:
                 entry = Entry(source, script, language=one.language,
@@ -360,16 +290,18 @@ def listing(resolved: reader.Config, root: str) -> tuple[list[Entry], list[str]]
                 entry.named_by.append(key)
 
     for key, command, as_command in configuration_commands(resolved.data):
-        add(CONFIGURATION, key, command, as_command)
-    hooks, unread = hook_commands(root)
+        add(CONFIGURATION, key, command, as_command, root)
+    hooks, unread = reader.hook_commands(project)
     for key, command in hooks:
-        add(HOOK, key, command, True)
-    for script in skill_scripts(root):
+        add(HOOK, key, command, True, project)
+    for found in reader.skill_scripts(project):
+        script = at_root(found, project)
         if script in by_script:
-            by_script[script].named_by.append(f"{SKILLS_DIRECTORY} (the project's own skill)")
+            by_script[script].named_by.append(skill_key)
             continue
-        entry = Entry(SKILL, script, language=_language_of(os.path.join(root, script), None),
-                      named_by=[f"{SKILLS_DIRECTORY} (the project's own skill)"])
+        entry = Entry(SKILL, script,
+                      language=reader.script_language(os.path.join(project, found), None),
+                      named_by=[skill_key])
         by_script[script] = entry
         entries.append(entry)
     return entries, unread
@@ -616,8 +548,8 @@ def _write(root: str, relative: str, text: str, executable: bool = False) -> Non
         os.chmod(path, 0o755)
 
 
-def _planted(type_check: str, ordering: str) -> reader.Config:
-    """The first example, with the ordering command and § 54's block as given."""
+def _planted(tree: str, type_check: str, ordering: str) -> reader.Config:
+    """The first example, with the ordering command and § 54's block as given, at `tree`."""
     example = os.path.join(HERE, "..", "config", "examples", "github-issues.yaml")
     with open(example, encoding="utf-8") as handle:
         text = handle.read()
@@ -630,7 +562,7 @@ def _planted(type_check: str, ordering: str) -> reader.Config:
     text = (text[:placeholder.start()] + "  command: " + json.dumps(ordering)
             + text[placeholder.end():])
     text += "\n" + type_check
-    return reader.load_text(text, os.path.dirname(example), check_paths=False)
+    return reader.load_text(text, tree, check_paths=False)
 
 
 def _checker(command: str, paths: str = '["scripts"]') -> str:
@@ -680,7 +612,7 @@ def self_test() -> int:
         _write(tree, ".claude/settings.json", json.dumps(settings))
         ordering = "python3 scripts/bad.py --queue && scripts/gone.py"
         checker = f"{sys.executable} checker.py scripts"
-        held = _planted(_checker(checker), ordering)
+        held = _planted(tree, _checker(checker), ordering)
         answer = inventory(held, tree)
         scripts = by_script(answer)
         commands = by_command(answer)
@@ -729,23 +661,23 @@ def self_test() -> int:
         check_that("a `note:` line is not counted as an error",
                    bad.get("errors") == 1 and good.get("verdict") == PASSES, [bad, good])
         _write(tree, "gate.py", GATE_FORM_CHECKER)
-        gate = by_script(inventory(_planted(_checker(f"{sys.executable} gate.py"), ordering),
+        gate = by_script(inventory(_planted(tree, _checker(f"{sys.executable} gate.py"), ordering),
                                    tree)).get("scripts/bad.py", {})
         check_that("the `path: line N` form is read as naming the script",
                    gate.get("verdict") == FAILS and gate.get("errors") == 1, gate)
 
         print("\nThe verdicts that are not a pass:")
-        silent = inventory(_planted(_checker(f"{sys.executable} silent.py"), ordering), tree)
+        silent = inventory(_planted(tree, _checker(f"{sys.executable} silent.py"), ordering), tree)
         bad = by_script(silent).get("scripts/bad.py", {})
         check_that("⛔ a red run that names no file leaves the script unattributed, never passing",
                    bad.get("verdict") == UNATTRIBUTED, bad)
-        missing = inventory(_planted(_checker("a-checker-nobody-installed scripts"),
+        missing = inventory(_planted(tree, _checker("a-checker-nobody-installed scripts"),
                                      ordering), tree)
         bad = by_script(missing).get("scripts/bad.py", {})
         check_that("⛔ a checker that could not start leaves the script not run",
                    bad.get("verdict") == NOT_RUN, bad)
         opted = inventory(_planted(
-            "type_check:\n  carrier: none\n  absent_reason: \"a planted reason\"\n",
+            tree, "type_check:\n  carrier: none\n  absent_reason: \"a planted reason\"\n",
             ordering), tree)
         bad = by_script(opted).get("scripts/bad.py", {})
         check_that("⛔ under the opt-out every script is uncovered, never passing",
@@ -756,6 +688,18 @@ def self_test() -> int:
         check_that("`--no-check` runs nothing and reads as not checked",
                    bad.get("verdict") == NOT_CHECKED, bad)
 
+        inner = os.path.join(tree, "scripts")
+        nested, _nested_unread = listing(held, inner)
+        nested_scripts = {one.script: one for one in nested if one.script is not None}
+        check_that(
+            "where the code root is below the skills root, the hooks and skills are still read "
+            "under the skills root, each stated relative to the code root",
+            "good.py" in nested_scripts
+            and os.path.join(os.pardir, ".claude", "skills", "own", "scripts", "run.sh")
+            in nested_scripts,
+            sorted(str(one) for one in nested_scripts),
+        )
+
         print("\nCommand shapes:")
         shapes = [
             ("uv run python -m scripts.good", "scripts/good.py"),
@@ -765,6 +709,17 @@ def self_test() -> int:
         for command, wanted in shapes:
             found = [one.script for one in resolve(command, tree)]
             check_that(f"`{command}` resolves to {wanted}", found == [wanted], found)
+        for text, path, runs_it in (
+            ("**.ts", "**.ts", False),
+            ("test_*.py", "test_*.py", False),
+            ("^(./)?(scripts/)?deploy.sh", "^(./)?(scripts/)?deploy.sh", False),
+            ("scripts/queue.py", "scripts/queue.py", False),
+            ("scripts/queue.py --all", "scripts/queue.py", True),
+        ):
+            check_that(
+                f"outside a command key, `{text}` {'runs' if runs_it else 'names'} a path",
+                runs_outside_command_key(text, path) is runs_it, text,
+            )
         inline = resolve("python3 -c 'print(1)'", tree)
         check_that("an inline program is not a script",
                    [one.verdict for one in inline] == [NOT_SCRIPT], inline)

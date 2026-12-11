@@ -4774,9 +4774,10 @@ recorded opt-out, and only the code mjolnir runs is in scope, never the applicat
   proposes. The condition reads the configuration's commands rather than one key's value, so it
   stays in prose rather than a `# required_when` marker. Scripts under the plugin root, and the gate
   scripts the installer copies into a project, are the toolkit's own and are held to its own gate,
-  so they do not count. The condition reads the configuration alone. Python that only a hook or a
-  skill runs is left to the inventory below: the person ruled on 2026-12-11 that the condition does
-  not find it.
+  so they do not count. The condition also reads the project's own hooks and skills, through the
+  same tree reading the inventory below uses (#591). The person ruled on 2026-12-11 that the
+  inventory feeds the condition, so a project whose only Python is a hook or a skill script is
+  refused the same way. Only a load that reads the tree applies that half.
 - **The facet and its `done:` check are refused apart**, at
   [`schema.md § 54 → The done check`](../plugins/mjolnir/config/schema.md#the-done-check-that-reads-it).
   A checker nothing reads would look like a check the project runs, and a check with nothing to

@@ -13369,8 +13369,8 @@ default.
 **The scope is the code mjolnir runs, and never the product's own code.** Which checker the
 application is held to stays the project's business, and a `checks_local` entry
 ([§ 17](#17-the-local-verdict-and-the-conditions-under-which-it-counts)) already carries it where
-the project wants one. Listing every script mjolnir runs in a project is
-[the inventory's](#the-inventory-of-what-a-project-runs) work, not this facet's.
+the project wants one. Listing every script mjolnir runs in a project, each with its verdict, is
+[the inventory's](#the-inventory-of-what-a-project-runs) work.
 
 ### The keys, and when the facet must be stated
 
@@ -13400,16 +13400,22 @@ That covers a script under `$CLAUDE_PLUGIN_ROOT` or `${CLAUDE_PLUGIN_ROOT}`, and
 copied into the adopting project's `.mjolnir/`. A Python entry point that is not an interpreter,
 `pytest` for one, is not counted: what it runs is whatever its package names.
 
-⚠️ **The condition reads the configuration and nothing else.** Python that only a hook or a skill's
-script runs, with nothing in the configuration calling it, is not read here. Finding it is
-[the inventory's](#the-inventory-of-what-a-project-runs) work, which the person ruled out of this
-facet on 2026-12-11. Such a project
-states the facet the same way, unasked.
+**The condition also reads the project's own hooks and skills**, under the skills root, where the
+harness keeps both. A project counts as calling Python where it has either of these:
+
+- a hook command in `.claude/settings.json` or `.claude/settings.local.json` that calls Python by
+  the test above, with `$CLAUDE_PROJECT_DIR` read as the skills root;
+- a script under `.claude/skills/` whose language reads as Python.
+
+The person ruled on 2026-12-11 that the inventory's tree reading feeds the condition. The reader and
+[the inventory](#the-inventory-of-what-a-project-runs) share it, so they never read the tree apart.
+⚠️ Only a load that reads the tree applies this half: a configuration handed in as text describes
+no tree, and the shipped examples are shapes.
 
 The condition stays in prose rather than a `# required_when` marker, because it turns on what the
-configuration's commands are, not on one key's value. **Leaving the key unwritten is never the
-opt-out.** Without that rule, a project that decided to run no check and one that never thought
-about it would read the same.
+configuration's commands and the project's tree run, not on one key's value. **Leaving the key
+unwritten is never the opt-out.** Without that rule, a project that decided to run no check and one
+that never thought about it would read the same.
 
 A project calling no Python may still state the facet, and a project in another language states it
 the same way. Python is the only language a condition reaches today. The key is per language, so
@@ -13483,8 +13489,8 @@ It reads three places, and each entry names where it came from:
 | source | what is read | what an entry names |
 |---|---|---|
 | the configuration | every string, split into commands the way § 54's condition splits them, and the script file each one opens | the key, such as `host.checks[3].mirrors` or `ordering.command` |
-| the project's own skills | every script file under `.claude/skills/`, by extension, or an executable by its `#!` line | the skills directory |
-| the project's own hooks | every `command` under `hooks` in `.claude/settings.json` and `.claude/settings.local.json`, with `$CLAUDE_PROJECT_DIR` read as the code root | the settings file and the hook's place in it |
+| the project's own skills | every script file under the skills root's `.claude/skills/`, by extension, or an executable by its `#!` line | the skills directory |
+| the project's own hooks | every `command` under `hooks` in the skills root's `.claude/settings.json` and `.claude/settings.local.json`, resolved at the skills root, with `$CLAUDE_PROJECT_DIR` read as that root | the settings file and the hook's place in it |
 
 A script's language is read off its extension, else its `#!` line, else the interpreter that runs
 it. One script named by several keys is one entry naming every key.
@@ -13519,8 +13525,13 @@ Exit status: 0 every script passes; 1 a script fails or is uncovered; 4 nothing 
 verdict is unread; 2 the configuration could not be read. Setup reads it once the configuration is
 written, and the adoption role reads it per target. Neither fixes nor baselines anything.
 
-What was measured: the carrier's own suite, and this repository's configuration with mypy installed
-— 61 scripts, all passing, and one planted type error read as `fails` on the one script carrying it.
+Every path in an entry is relative to the code root, so a skill or hook script under a skills root
+above the code root reads with a leading `../`, and no checker entry's paths cover it.
+
+What was measured: the carrier's and the reader's own suites, and this repository's configuration
+with mypy installed. All 62 scripts passed, and one planted type error read as `fails` on the one
+script carrying it. Two adopters' trees were listed with `--no-check`, and no checker ran there: 4
+and 8 shell scripts, all `uncovered` since neither states a shell entry.
 
 ## What the toolkit installs into a project, and what takes it out
 

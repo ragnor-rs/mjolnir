@@ -9870,6 +9870,12 @@ COMMAND_KEYS = frozenset({
     "command", "mirrors", "invalidate", "invoke", "run", "apply", "batch", "launch",
     "rehearse", "reports", "resource_up", "resource_stop", "resources_running",
     "teardown", "nothing_pending_run",
+    # Every other key the surface states as a command a role runs: § 16's
+    # declaration, a backup's read-back, an applied-paths record, a target's
+    # staging and allowed-origins reads, a held resource's probes, the
+    # operational test, a tier's preflight and a figure's read.
+    "declares", "verify", "record", "staging", "allowed", "probe", "background_probe",
+    "operational_when", "dependency", "reads",
 })
 
 
@@ -9894,6 +9900,140 @@ def opening_words(part: str) -> list[str]:
     if len(words) > 1 and words[0] in PROJECT_RUNNERS and words[1] == "run":
         words = words[2:]
     return words
+
+
+# Where a project keeps its own skills and its harness hooks, relative to the
+# skills root, which is the project directory the harness runs in. The
+# harness's convention, read rather than configured. Read by § 54's condition
+# and by its inventory (`inventory.py`), so the two never read the tree apart.
+SKILLS_DIRECTORY = os.path.join(".claude", "skills")
+HOOK_SETTINGS = (
+    os.path.join(".claude", "settings.json"),
+    os.path.join(".claude", "settings.local.json"),
+)
+PROJECT_DIR_WORDS = ("${CLAUDE_PROJECT_DIR}", "$CLAUDE_PROJECT_DIR")
+# A script's language, read off its extension and else its `#!` line.
+SCRIPT_EXTENSIONS = {
+    ".py": "python", ".pyw": "python",
+    ".sh": "shell", ".bash": "shell", ".zsh": "shell",
+    ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript",
+    ".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+    ".rb": "ruby", ".pl": "perl", ".php": "php", ".lua": "lua",
+}
+# The programs that run a script handed to them, with the language of a script
+# that carries no extension.
+SCRIPT_INTERPRETERS = (
+    (PYTHON_INTERPRETER, "python"),
+    (re.compile(r"^(?:.*/)?(?:sh|bash|zsh|dash)$"), "shell"),
+    (re.compile(r"^(?:.*/)?(?:node|bun)$"), "javascript"),
+    (re.compile(r"^(?:.*/)?(?:deno|tsx|ts-node)$"), "typescript"),
+    (re.compile(r"^(?:.*/)?ruby$"), "ruby"),
+    (re.compile(r"^(?:.*/)?perl$"), "perl"),
+    (re.compile(r"^(?:.*/)?php$"), "php"),
+    (re.compile(r"^(?:.*/)?lua$"), "lua"),
+)
+
+
+def interpreter_language(word: str) -> str | None:
+    """The language of the scripts a program runs, where the word names an interpreter."""
+    for pattern, language in SCRIPT_INTERPRETERS:
+        if pattern.match(word):
+            return language
+    return None
+
+
+def script_language(path: str, fallback: str | None) -> str | None:
+    """A script's language from its extension, else its `#!` line, else `fallback`."""
+    extension = os.path.splitext(path)[1].lower()
+    if extension in SCRIPT_EXTENSIONS:
+        return SCRIPT_EXTENSIONS[extension]
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            first = handle.readline()
+    except OSError:
+        return fallback
+    if first.startswith("#!"):
+        words = first[2:].split()
+        if words and os.path.basename(words[0]) == "env" and len(words) > 1:
+            words = words[1:]
+        found = interpreter_language(words[0]) if words else None
+        if found is not None:
+            return found
+    return fallback
+
+
+def hook_commands(project: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """Every hook command the project's harness settings register, and what could not be read.
+
+    Each command comes with where it is written: the settings file and the
+    hook's place in it.
+    """
+    found: list[tuple[str, str]] = []
+    unread: list[str] = []
+    for name in HOOK_SETTINGS:
+        path = os.path.join(project, name)
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as handle:
+                loaded: object = json.load(handle)
+            settings = as_block(as_value(loaded))
+        except (OSError, ValueError) as error:
+            unread.append(f"{name}: {error}")
+            continue
+        for event, matchers in as_block(settings.get("hooks")).items():
+            for index, matcher in enumerate(as_blocks(matchers)):
+                for inner, hook in enumerate(as_blocks(matcher.get("hooks"))):
+                    command = as_text(hook.get("command"))
+                    if command:
+                        found.append(
+                            (f"{name} → hooks.{event}[{index}].hooks[{inner}].command", command)
+                        )
+    return found, unread
+
+
+def skill_scripts(project: str) -> list[str]:
+    """Every script file under the project's own skills, relative to `project`."""
+    top = os.path.join(project, SKILLS_DIRECTORY)
+    found: list[str] = []
+    for directory, subdirectories, files in os.walk(top):
+        subdirectories[:] = sorted(
+            one for one in subdirectories if one not in ("__pycache__", "node_modules")
+        )
+        for name in sorted(files):
+            path = os.path.join(directory, name)
+            if (
+                os.path.splitext(name)[1].lower() in SCRIPT_EXTENSIONS
+                or (os.access(path, os.X_OK) and script_language(path, None) is not None)
+            ):
+                found.append(os.path.relpath(path, project))
+    return found
+
+
+def with_project_dir(command: str, project: str) -> str:
+    """`command` with the harness's project-directory variable read as `project`."""
+    for word in PROJECT_DIR_WORDS:
+        command = command.replace(word, project)
+    return command
+
+
+def tree_python(project: str) -> list[str]:
+    """The Python a project's own hooks and skills run, which no configuration key names (§ 54).
+
+    A hook counts where its command calls Python by the configuration's own
+    test; a skill script counts where its language reads as Python. ⚠️ A
+    settings file that cannot be parsed counts nothing here: the inventory
+    reports it as unread.
+    """
+    found: list[str] = []
+    hooks, _unread = hook_commands(project)
+    for key, command in hooks:
+        if _calls_python(with_project_dir(command, project)):
+            found.append(f"{key} ({command!r})")
+    for script in skill_scripts(project):
+        if script_language(os.path.join(project, script), None) == "python":
+            found.append(script)
+    return found
 
 
 def toolkit_own(word: str) -> bool:
@@ -16342,6 +16482,22 @@ def _resolve(
     for each in views.values():
         each.groupings = groupings
         each.private_blocks = blocks
+    # § 54's condition, its tree half: Python the project's own hooks and skills
+    # run is counted as a command calling Python, read under the skills root
+    # where the harness keeps both. ⛔ Only on a load that reads the tree: the
+    # examples are shapes, and a configuration in hand describes no tree.
+    if check_paths and _get(data, TYPE_CHECK_KEY) is None:
+        in_tree = tree_python(skills_root)
+        if in_tree:
+            raise ConfigError(
+                TYPE_CHECK_KEY,
+                "is not stated, and the project's own hooks or skills run Python "
+                f"({in_tree[0]}). State the checker that code is held to, "
+                f"`{TYPE_CHECK_CARRIER}: {TYPE_CHECK_CHECKER}` with an entry under "
+                f"`{TYPE_CHECK_CHECKERS}`, or the opt-out, `{TYPE_CHECK_CARRIER}: none` "
+                "with an `absent_reason`. Leaving the key unwritten is not the "
+                "opt-out (§ 54).",
+            )
     for key, each in views.items():
         if check_paths and not os.path.isdir(each.code_root):
             raise ConfigError(
@@ -30178,6 +30334,11 @@ def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
         python_commands({"ordering": {"command": "scripts/queue.py"}}) == ["scripts/queue.py"],
         "missed a script a command key runs",
     )
+    check(
+        "a key the surface states as a command is a command key, § 16's declaration included",
+        python_commands({"executed": {"declares": "scripts/count.py"}}) == ["scripts/count.py"],
+        "missed a script `executed.declares` runs",
+    )
     # ⛔ And the facet's own checker is not a call that makes it required, or the
     # opt-out could never be reached by a project whose only Python it was.
     check(
@@ -30211,6 +30372,76 @@ def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
         not any(TYPE_CHECK_KEY in line for line in stated),
         f"reported {[line for line in stated if TYPE_CHECK_KEY in line]!r}",
     )
+
+    # The tree half: Python only the project's own hooks or skills run, with no
+    # configuration key calling it, is counted on a load that reads the tree.
+    def refused_in(project: str, data: Block) -> str:
+        try:
+            _resolve(data, project, facts, True)
+        except ConfigError as error:
+            return f"{error.key}: {error}"
+        return ""
+
+    def planted(project: str, relative: str, text: str) -> None:
+        path = os.path.join(project, relative)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def hooked(command: str) -> str:
+        hook: Block = {"type": "command", "command": command}
+        hooks: list[Value] = [hook]
+        matcher: Block = {"matcher": "Bash", "hooks": hooks}
+        matchers: list[Value] = [matcher]
+        event: Block = {"PreToolUse": matchers}
+        settings: Block = {"hooks": event}
+        return json.dumps(settings)
+
+    for label, relative, text in (
+        ("a hook calling Python", HOOK_SETTINGS[0],
+         hooked('python3 "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py')),
+        ("a hook running a .py script directly", HOOK_SETTINGS[1],
+         hooked('"$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py')),
+        ("a skill's Python script", os.path.join(SKILLS_DIRECTORY, "own", "run.py"),
+         "print('planted')\n"),
+    ):
+        with tempfile.TemporaryDirectory() as project:
+            planted(project, relative, text)
+            said_in = refused_in(project, _calling(_without_type_check(_a_valid_example()),
+                                                   "make check"))
+            check(
+                f"⛔ {label}, with nothing in the configuration calling Python and no type "
+                "check stated, is refused on the key",
+                said_in.startswith(f"{TYPE_CHECK_KEY}:") and "not the opt-out" in said_in,
+                said_in or "it loaded",
+            )
+            opted_in = _calling(_without_type_check(_a_valid_example()), "make check")
+            opted_in[TYPE_CHECK_KEY] = {"carrier": "none", "absent_reason": "a planted reason"}
+            said_in = refused_in(project, opted_in)
+            check(f"and the opt-out lets {label} load",
+                  not said_in.startswith(f"{TYPE_CHECK_KEY}:"), said_in)
+    for label, relative, text in (
+        ("a hook running the toolkit's own script", HOOK_SETTINGS[0],
+         hooked('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py" pre')),
+        ("a skill's shell script", os.path.join(SKILLS_DIRECTORY, "own", "run.sh"),
+         "#!/bin/sh\necho planted\n"),
+    ):
+        with tempfile.TemporaryDirectory() as project:
+            planted(project, relative, text)
+            said_in = refused_in(project, _calling(_without_type_check(_a_valid_example()),
+                                                   "make check"))
+            check(f"{label} does not make the key required",
+                  not said_in.startswith(f"{TYPE_CHECK_KEY}:"), said_in)
+    with tempfile.TemporaryDirectory() as project:
+        planted(project, os.path.join(SKILLS_DIRECTORY, "own", "run.py"), "print('planted')\n")
+        try:
+            _resolve(_calling(_without_type_check(_a_valid_example()), "make check"),
+                     project, facts, False)
+            read_tree = ""
+        except ConfigError as error:
+            read_tree = f"{error.key}: {error}"
+        check("a load that reads no tree does not count what the tree runs",
+              not read_tree.startswith(f"{TYPE_CHECK_KEY}:"), read_tree)
 
 
 def _untracked_in_tree_suite(check: Callable[[str, bool, str], None]) -> None:
