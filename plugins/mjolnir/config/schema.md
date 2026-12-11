@@ -5904,6 +5904,7 @@ says so where a reading shows it, as the restoring role marks a step.
 done:                                        # required
   - { check: gate_green,         answered_by: procedure, stop: "…" }
   - { check: local,              answered_by: procedure, stop: "…" }
+  - { check: type_check,         answered_by: procedure, stop: "…" }
   - { check: human_verification, answered_by: human,     stop: "…" }
   - { check: checklist_ticked,   answered_by: human,     stop: "…" }
   - { check: merged,             answered_by: procedure, stop: "…" }
@@ -5937,7 +5938,7 @@ because § 5's `check` is a different library and one name cannot state both:
 
 ```yaml
 done:
-    check:       gate_green | local | human_verification | checklist_ticked | merged
+    check:       gate_green | local | type_check | human_verification | checklist_ticked | merged
     answered_by: procedure | human
 ```
 
@@ -5960,6 +5961,7 @@ done:
   |---|---|---|
   | `gate_green`, `merged` | `procedure` | a machine reading handed to a person is the check somebody turns off |
   | `local` | `procedure` | a command is the procedure's to run (§ 17) |
+  | `type_check` | `procedure` | a checker's verdict is the procedure's to read ([§ 54](#54-the-static-type-check-the-code-mjolnir-runs-is-held-to)) |
   | `human_verification` | `human` | a person's verification answered by reasoning about it |
   | `checklist_ticked` | **either**, and the project says which | — |
 
@@ -13340,6 +13342,131 @@ steps present as stated, a write with its restoration, and a step not run with i
 
 What was measured: the carrier's own suite only. No project states a target yet, and this
 repository has no deploy target to state.
+
+## 54. The static type check the code mjolnir runs is held to
+
+```yaml
+type_check:
+  carrier: checker | none  # absent_reason
+  checkers:                # when carrier is checker; one entry per language
+    - language: "<the language the code is written in>"
+      command: "<the checker, whose exit status is the verdict, and which changes nothing>"
+      paths: ["<a path the command covers, relative to the code root>"]
+  absent_reason: "…"       # required when carrier is none
+  revisit_when: "…"
+```
+
+A role runs a project's own code at many points: the commands a configuration names (its checks,
+its deploy targets, `resource_up` and `resource_stop`, its ordering), its own skills and its hooks.
+A type error in any of them fails inside the role's own leg, where the role reads the failure as the
+step's answer. This facet states the static check that code is held to before a change carrying it
+reads as done.
+
+Mjolnir works with any stack, so it forbids no language. A dynamically typed language with no
+checker is the case it discourages. So the absence of a static check is a stated decision, never a
+default.
+
+**The scope is the code mjolnir runs, and never the product's own code.** Which checker the
+application is held to stays the project's business, and a `checks_local` entry
+([§ 17](#17-the-local-verdict-and-the-conditions-under-which-it-counts)) already carries it where
+the project wants one. Listing every script mjolnir runs in a project is the inventory's work, not
+this facet's.
+
+### The keys, and when the facet must be stated
+
+| key | what it states |
+|---|---|
+| `carrier` | `checker` holds the code to the entries under `checkers`. `none` is the opt-out, and carries `absent_reason` and, where one exists, `revisit_when` |
+| `checkers` | one entry per language: the `language`, the `command` that checks it, and the `paths` it covers. A language appears once |
+| `command` | one command, stated whole, run at the code root. Its exit status is the verdict, and it changes nothing, by § 17's rule for a local verdict |
+| `paths` | what the command covers, one path or glob per entry, relative to the code root. ⛔ Never empty: a checker covering nothing is a pass that proved nothing |
+
+⛔ **The facet must be stated wherever the configuration calls Python**, and a configuration that
+calls Python and states neither a checker nor the opt-out is refused with the key named. Every
+string in the configuration is split at `&&`, `||`, `;` and `|`, and each command counts where it
+opens with one of these:
+
+- a Python interpreter (`python`, `python3`, `python3.N`) handed something to run;
+- a `.py` script, under a key whose value is a command, or followed by arguments anywhere else.
+
+Variable assignments, the prefixes `env`, `sudo`, `nice`, `nohup`, `time`, `exec` and `command`, and
+a project runner's `run` (`uv`, `poetry`, `pipenv`, `pdm`, `hatch`, `rye`) are read past first. A
+shell's `-c` argument is read as a command of its own. A lone interpreter name is a word and not a
+command: a label reads that way. A lone path, or any glob, outside a command key is a path named,
+not a script run.
+
+The toolkit's own scripts do not count, because they are already held to the toolkit's own gate.
+That covers a script under `$CLAUDE_PLUGIN_ROOT` or `${CLAUDE_PLUGIN_ROOT}`, and one the installer
+copied into the adopting project's `.mjolnir/`. A Python entry point that is not an interpreter,
+`pytest` for one, is not counted: what it runs is whatever its package names.
+
+⚠️ **The condition reads the configuration and nothing else.** Python that only a hook or a skill's
+script runs, with nothing in the configuration calling it, is not read here. Finding it is the
+inventory's work, #591, which the person ruled out of this facet on 2026-12-11. Such a project
+states the facet the same way, unasked.
+
+The condition stays in prose rather than a `# required_when` marker, because it turns on what the
+configuration's commands are, not on one key's value. **Leaving the key unwritten is never the
+opt-out.** Without that rule, a project that decided to run no check and one that never thought
+about it would read the same.
+
+A project calling no Python may still state the facet, and a project in another language states it
+the same way. Python is the only language a condition reaches today. The key is per language, so
+the next language needs no change to this shape.
+
+### The `done:` check that reads it
+
+The facet is read through [§ 13](#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s
+`type_check` check, which the procedure answers, and the two are refused apart:
+
+- ⛔ `carrier: checker` with no `type_check` entry in `done:` is refused. A checker nothing reads
+  would read as a check the project runs.
+- ⛔ A `type_check` entry beside `carrier: none`, or beside no facet at all, is refused. A check
+  with nothing to run would be answered by nothing.
+
+The finishing role answers the check out of each entry's verdict, in the tree the change is in:
+
+- **A command a `host.checks` entry mirrors** ([§ 2](#2-code-host)) is answered by that run, read
+  under § 2's preconditions like every other host verdict, and is never run a second time locally,
+  by [§ 18](#18-the-guard-on-a-command-the-host-has-already-run)'s rule.
+- **Any other command is run**, at the tree's code root. An exit of zero answers it.
+- ⛔ **A red checker leaves the check unanswered, and so does one that could not run.** Either
+  way the change does not read as done. A type error is never reported as a passing change, and a
+  checker that is not installed is never reported as a checker that found nothing.
+
+The reviewing role reads a mirrored entry's run among the host runs it reads, and a red one is a
+finding of its own pass. An entry no host run mirrors belongs to the `done:` list, so the finishing
+role runs it, and the reviewing role does not run it a second time.
+
+### What setup proposes
+
+Where the tree holds Python that the configuration calls, setup
+([§ What a project is asked](#what-a-project-is-asked-and-the-one-file-the-answers-are-written-into))
+proposes `carrier: checker` with one entry for Python, and the `done:` entry that reads it:
+
+- **The command** comes from what the tree already carries: a mypy configuration (`mypy.ini`,
+  `.mypy.ini`, a `[mypy]` section of `setup.cfg`, `tool.mypy` in `pyproject.toml`) proposes
+  `mypy`, and a pyright one (`pyrightconfig.json`, `tool.pyright` in `pyproject.toml`) proposes
+  `pyright`, each reading its own configuration. Where the tree carries neither, the proposal is
+  the default, mypy `--strict` over the paths.
+- **The paths** are the `.py` scripts the configuration's commands name.
+- **The opt-out is proposed only where the person asks for it**, with the reason they give.
+
+A language with no default is asked about, never guessed.
+
+### The type-check carrier, and what it holds
+
+`plugins/mjolnir/scripts/type_check.py` is the one carrier. `decide` says whether the project holds
+its code to a check, and lists each entry with the host run that answers it, or `local`. `run
+--root` runs every local entry at that tree and prints each verdict. It answers the check only
+where every entry ran there and passed. ⛔ Where an entry is a host run's, it names that run under
+`host` and leaves the check unanswered until the run is read, because the carrier reads no run. A
+red checker, or one that could not run, leaves the check unanswered whatever the host says. The
+carrier never judges a type error: the checker is the judge, and the carrier holds its exit to the
+check's answer.
+
+What was measured: the carrier's and the reader's own suites, and this repository's own gate, which
+the `Strict typing` run answers.
 
 ## What the toolkit installs into a project, and what takes it out
 

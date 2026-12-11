@@ -1953,6 +1953,23 @@ ANSWERED_BY: dict[str, Answer] = {
         "Asked with `try_it.steps.name`, whose answer gives what each step should answer.",
     ),
 
+    # --- § 54. The static type check ---------------------------------------
+    "type_check.carrier": ask(
+        "Is the code mjolnir runs here (your commands' scripts, skills and hooks) held "
+        "to a static type checker? ⛔ Wherever your configuration calls Python, leaving "
+        "this unstated is refused. Saying no is an opt-out you give a reason for (§ 54).",
+    ),
+    "type_check.checkers.language": ask(
+        "Which language does this checker cover? One entry per language (§ 54).",
+    ),
+    "type_check.checkers.command": ask(
+        "Which command checks it? It runs at the code root, its exit status is the "
+        "verdict, and it changes nothing (§ 54).",
+    ),
+    "type_check.checkers.paths": ask(
+        "Which paths does that command cover, relative to the code root (§ 54)?",
+    ),
+
     # --- § 46. The settings a verified loop reads --------------------------
     "contract.scope": ask(
         "Should criteria be written before the work begins — for each item, or for "
@@ -4101,7 +4118,20 @@ NOT_CARRIED: dict[str, str] = {
         "the slug is read from this project's own remote (§ 2)",
     "host.checks":
         "the workflows are the ones this project's own tree defines (§ 2)",
+    config.TYPE_CHECK_KEY:
+        "a checker covers this project's own paths, read from its own tree (§ 54)",
 }
+
+# § 54's proposal: the configuration files that say which checker a tree already
+# carries, and what each proposes. ⛔ The checker reads its own configuration, so
+# the command proposed carries no flag of its own; only where the tree carries
+# neither is the default proposed, and the default is the strict one.
+MYPY_FILES = ("mypy.ini", ".mypy.ini")
+PYRIGHT_FILES = ("pyrightconfig.json",)
+SECTIONED = (("setup.cfg", "[mypy", "mypy"), ("pyproject.toml", "[tool.mypy", "mypy"),
+             ("pyproject.toml", "[tool.pyright", "pyright"))
+DEFAULT_CHECKER = "mypy --strict"
+TYPE_CHECK_STOP = "The static type check is red or did not run for this commit."
 
 # What a sibling states that names something outside any repository -- a board,
 # a machine, a document. ⛔ Offered with the question and never proposed: a
@@ -4696,6 +4726,86 @@ def _group(answers: Block, path: str) -> str:
     return absolute(path)
 
 
+def _checker_in(root: str) -> tuple[str | None, str]:
+    """Which checker the tree's own configuration names, and the file that says so (§ 54)."""
+    for name in MYPY_FILES:
+        if os.path.isfile(os.path.join(root, name)):
+            return "mypy", name
+    for name in PYRIGHT_FILES:
+        if os.path.isfile(os.path.join(root, name)):
+            return "pyright", name
+    for name, header, checker in SECTIONED:
+        path = os.path.join(root, name)
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            if any(line.strip().startswith(header) for line in handle):
+                return checker, name
+    return None, ""
+
+
+def proposed_type_check(root: str, calls: list[str]) -> tuple[Block, str]:
+    """§ 54's entry for Python, from what the tree carries and what the commands name.
+
+    The paths are the `.py` scripts the configuration's commands name, and the
+    code root where a command names none (`python3 -m …`). Returns the facet
+    and where its command came from.
+    """
+    paths: list[str] = []
+    for command in calls:
+        # ⚠️ A script is named relative to where its command stands, so a `cd`
+        # earlier in the same command moves it; and a path outside the code root
+        # is nothing a checker entry can cover (§ 54's paths are relative to it).
+        at = ""
+        for part in config.COMMAND_SEPARATORS.sub("\n", command).splitlines():
+            words = config.command_words(part)
+            if len(words) == 2 and words[0] == "cd":
+                moved = words[1]
+                at = moved if os.path.isabs(moved) else os.path.normpath(os.path.join(at, moved))
+                continue
+            for word in words:
+                if not word.endswith(".py") or config.toolkit_own(word):
+                    continue
+                if os.path.isabs(word) or os.path.isabs(at):
+                    continue
+                placed = os.path.normpath(os.path.join(at, word))
+                if placed.startswith("..") or placed in paths:
+                    continue
+                paths.append(placed)
+    covered = paths or ["."]
+    checker, source = _checker_in(root)
+    command = " ".join([checker or DEFAULT_CHECKER, *covered])
+    because = (
+        f"`{source}` in this tree configures {checker}, which reads it"
+        if checker
+        else f"the tree configures no checker, so § 54's default, {DEFAULT_CHECKER}"
+    )
+    facet: Block = {
+        "carrier": config.TYPE_CHECK_CHECKER,
+        "checkers": [{"language": "python", "command": command, "paths": list(covered)}],
+    }
+    return facet, because
+
+
+def _with_type_check_done(done: Value) -> list[Value]:
+    """`done` with § 54's check in it, before `merged` where the list has one."""
+    entries = list(config.as_list(done))
+    if any(
+        isinstance(entry, dict) and entry.get("check") == config.TYPE_CHECK_DONE
+        for entry in entries
+    ):
+        return entries
+    check: Value = {
+        "check": config.TYPE_CHECK_DONE, "answered_by": "procedure", "stop": TYPE_CHECK_STOP,
+    }
+    at = next(
+        (index for index, entry in enumerate(entries)
+         if isinstance(entry, dict) and entry.get("check") == "merged"),
+        len(entries),
+    )
+    return [*entries[:at], check, *entries[at:]]
+
+
 def propose(
     skills_root: str, answers: Block | None = None, *,
     search_root: str | None = None, sibling: str | None = None,
@@ -4832,6 +4942,39 @@ def propose(
             for known in [one for one in sources if one.startswith(f"{path}.")]:
                 del sources[known]
             sources[path] = (FROM_ANSWER, "the answers state it")
+
+    # § 54. Where the proposal calls Python and nothing states the checker, the
+    # entry for Python is proposed with the `done:` check that reads it. ⛔ The
+    # opt-out is never proposed: it is the person's, given with their reason as
+    # an answer. And where nothing calls Python, a `done:` check a sibling
+    # carried is taken out, since no checker came with it to answer it.
+    if _at(proposal, config.TYPE_CHECK_KEY) is None:
+        calls = config.python_commands(proposal)
+        if calls:
+            facet, because = proposed_type_check(skills_root, calls)
+            proposal[config.TYPE_CHECK_KEY] = facet
+            sources[config.TYPE_CHECK_KEY] = (
+                FROM_READ, f"the configuration calls Python ({calls[0]!r}); {because}",
+            )
+            proposal["done"] = _with_type_check_done(proposal.get("done"))
+            sources.setdefault("done", (FROM_READ, "§ 54's check reads the checker"))
+            report.append(
+                f"`{config.TYPE_CHECK_KEY}` is proposed for Python, because the configuration "
+                f"calls it ({calls[0]!r}): {because}. The `done:` list carries the check that "
+                "reads it. To opt out instead, answer `type_check.carrier: none` with your "
+                "reason (§ 54)."
+            )
+        elif isinstance(proposal.get("done"), list):
+            done_kept: list[Value] = [
+                entry for entry in config.as_list(proposal.get("done"))
+                if not (isinstance(entry, dict) and entry.get("check") == config.TYPE_CHECK_DONE)
+            ]
+            if len(done_kept) != len(config.as_list(proposal.get("done"))):
+                proposal["done"] = done_kept
+                report.append(
+                    "A `type_check` check in `done:` is not proposed: nothing here calls "
+                    "Python, so no checker is proposed to answer it (§ 54)."
+                )
 
     every = {
         one["key"]: one
@@ -6943,6 +7086,9 @@ def self_test() -> int:
         "host.checks": {"host": {"checks": []}},
         "deploy": {"deploy": []},
         "spec_corpus": {"spec_corpus": {"carrier": ABSENT, "absent_reason": "a stated reason"}},
+        # § 54: a sibling's checker is never carried, so the fixture's tree, which
+        # calls no Python, answers the decision with the opt-out.
+        "type_check": {"type_check": {"carrier": ABSENT, "absent_reason": "a stated reason"}},
     }
     given_answers: Block = {}
     answers_given = 0
@@ -7031,6 +7177,57 @@ def self_test() -> int:
                       for each in proposed_narrowed["to_ask"]),
           f"{proposed_bare['decisions']} then {proposed_narrowed['decisions']}: "
           f"{[each['key'] for each in proposed_narrowed['to_ask']][:8]!r}")
+    # § 54. A tree whose configuration calls Python is proposed the checker and
+    # the done check reading it; a tree calling none is proposed neither.
+    check("a tree whose configuration calls no Python is proposed no type check",
+          config.TYPE_CHECK_KEY not in proposed_bare["proposal"],
+          f"proposed {proposed_bare['proposal'].get(config.TYPE_CHECK_KEY)!r}")
+    calling: Block = {
+        "checks_local": [{"command": "python3 scripts/check.py", "proves": "a planted verdict"}],
+    }
+    typed_project = _a_tree({"scripts/check.py": "print('a check')\n"})
+    _git(typed_project, "init", "-q")
+    _git(typed_project, "remote", "add", "origin", "https://a-host.example/an-owner/a-name.git")
+    proposed_typed = propose(typed_project, calling, search_root=empty_dir)
+    typed_facet = config.as_block(proposed_typed["proposal"].get(config.TYPE_CHECK_KEY))
+    typed_entries = [config.as_block(one) for one in config.as_list(typed_facet.get("checkers"))]
+    check("a tree whose configuration calls Python is proposed a strict checker over its scripts",
+          typed_facet.get("carrier") == config.TYPE_CHECK_CHECKER
+          and [(one.get("language"), one.get("command"), one.get("paths")) for one in typed_entries]
+          == [("python", f"{DEFAULT_CHECKER} scripts/check.py", ["scripts/check.py"])],
+          f"proposed {typed_facet!r}")
+    check("and the done check that reads it, with where the entry came from",
+          any(isinstance(one, dict) and one.get("check") == config.TYPE_CHECK_DONE
+              for one in config.as_list(proposed_typed["proposal"].get("done")))
+          and any(one["key"].startswith(config.TYPE_CHECK_KEY) and one["source"] == FROM_READ
+                  for one in proposed_typed["values"]),
+          f"done {proposed_typed['proposal'].get('done')!r}")
+    moved_facet, _moved_because = proposed_type_check(typed_project, [
+        "cd tools && python3 gate.py", "python3 /opt/elsewhere/x.py", "python3 ../outside.py",
+    ])
+    moved_paths = config.as_list(config.as_block(
+        config.as_list(moved_facet.get("checkers"))[0]).get("paths"))
+    check("a script is placed relative to the code root, and one outside it is not proposed",
+          moved_paths == ["tools/gate.py"], f"proposed {moved_paths!r}")
+    mypy_project = _a_tree({"scripts/check.py": "print('a check')\n",
+                            "pyproject.toml": "[tool.mypy]\nstrict = true\n"})
+    _git(mypy_project, "init", "-q")
+    proposed_mypy = propose(mypy_project, calling, search_root=empty_dir)
+    mypy_entries = config.as_list(config.as_block(
+        proposed_mypy["proposal"].get(config.TYPE_CHECK_KEY)).get("checkers"))
+    check("a tree configuring mypy is proposed mypy reading its own configuration",
+          [config.as_block(one).get("command") for one in mypy_entries]
+          == ["mypy scripts/check.py"],
+          f"proposed {mypy_entries!r}")
+    opted_out = propose(typed_project, {
+        **calling,
+        config.TYPE_CHECK_KEY: {"carrier": ABSENT, "absent_reason": "a stated reason"},
+    }, search_root=empty_dir)
+    check("an opt-out the person answers is kept, and no done check is added over it",
+          config.as_block(opted_out["proposal"].get(config.TYPE_CHECK_KEY)).get("carrier") == ABSENT
+          and not any(isinstance(one, dict) and one.get("check") == config.TYPE_CHECK_DONE
+                      for one in config.as_list(opted_out["proposal"].get("done"))),
+          f"proposed {opted_out['proposal'].get(config.TYPE_CHECK_KEY)!r}")
     proposed_missing = propose(my_project, search_root=search_dir, sibling="a-sibling-that-is-not-there")
     check("a named sibling that is not there is reported, never swapped for the best match",
           proposed_missing["sibling"] is None

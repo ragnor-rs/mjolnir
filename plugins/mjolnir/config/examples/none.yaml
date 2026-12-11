@@ -388,6 +388,12 @@ try_it:
   # and the hand-over says no target is configured.
   target: none
 
+# § 54's opt-out, stated rather than left unset: unset is refused wherever a command calls Python.
+type_check:
+  carrier: none
+  absent_reason: "Every command this project runs is a shell script; there is no Python to check."
+  revisit_when: "A command, hook or skill here is written in Python."
+
 # § 40's absent case, and on this project both of its shapes hold at once: no deploy target and no
 # status ladder at all. ⛔ The absence is still written rather than left out — a project that never
 # looked and a project that decided read identically otherwise.
