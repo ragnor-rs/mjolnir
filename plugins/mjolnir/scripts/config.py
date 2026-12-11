@@ -30192,7 +30192,8 @@ def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
                 ("a script by absolute path outside the plugin", f"python3 {outside}", False),
                 ("a script in a directory that only shares the plugin's name as a prefix",
                  f"python3 {PLUGIN_ROOT}-fork/scripts/close_out.py", False),
-                ("a ~ path outside the plugin", "python3 ~/elsewhere/check.py", False),
+                ("a ~ path outside the plugin",
+                 "python3 " + os.path.join("~", "elsewhere", "check.py"), False),
             ):
                 data = _calling(_without_type_check(_a_valid_example()), command)
                 check(
