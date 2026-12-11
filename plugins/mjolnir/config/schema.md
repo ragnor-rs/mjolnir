@@ -13403,14 +13403,20 @@ copied into the adopting project's `.mjolnir/`. A Python entry point that is not
 **The condition also reads the project's own hooks and skills**, under the skills root, where the
 harness keeps both. A project counts as calling Python where it has either of these:
 
-- a hook command in `.claude/settings.json` or `.claude/settings.local.json` that calls Python by
-  the test above, with `$CLAUDE_PROJECT_DIR` read as the skills root;
+- a hook command in `.claude/settings.json` that calls Python by the test above, with
+  `$CLAUDE_PROJECT_DIR` read as the skills root, and whose script, where it names one, is inside the
+  project;
 - a script under `.claude/skills/` whose language reads as Python.
 
+⛔ `.claude/settings.local.json` is not read here. It is one person's file and is not committed, so
+counting it would let one committed configuration load for one person and be refused for the next.
+A hook script outside the project is not the project's code either.
+
 The person ruled on 2026-12-11 that the inventory's tree reading feeds the condition. The reader and
-[the inventory](#the-inventory-of-what-a-project-runs) share it, so they never read the tree apart.
-⚠️ Only a load that reads the tree applies this half: a configuration handed in as text describes
-no tree, and the shipped examples are shapes.
+[the inventory](#the-inventory-of-what-a-project-runs) share the same helpers, and the inventory
+lists the personal file's hooks as well, each naming the file it came from. ⚠️ Only a load that
+reads the tree applies this half: a configuration handed in as text describes no tree, and the
+shipped examples are shapes.
 
 The condition stays in prose rather than a `# required_when` marker, because it turns on what the
 configuration's commands and the project's tree run, not on one key's value. **Leaving the key
@@ -13513,8 +13519,17 @@ Each entry carries one verdict:
 script in a language with no entry is never covered, and a red run whose output names no file leaves
 every covered script unread rather than failing or passing. Each entry's command runs once, at the
 code root. A line names a file where it opens with `path:line` (mypy and pyright) or
-`path: line N` (this repository's gate), and a `note:` or `warning:` line is not an error. A checker
+`path: line N` (this repository's gate), and a `note:` or `warning:` line is not an error. A named
+path matches a script where it equals the script's path or ends it, since a checker that changes
+directory first prints paths relative to where it went. An extensionless script can be named, but
+a bare word with no `/` and no extension is never read as the run naming some other file. A checker
 printing another form leaves its red run unattributed.
+
+An interpreter's options are read in order up to the script: an inline program (`-c`, `-e`) or a
+`-m` module counts only before the script, an option that takes a value skips that value, and every
+word after the script is the script's own argument. A project runner's own options before the
+program it runs (`uv run --with mypy python …`) are read past the same way, for § 54's condition
+too.
 
 The command runs a host-mirrored checker again, unlike the `done:` check. The host's verdict is one
 exit for the whole entry, and the listing's subject is the script. What a script calls in turn, and
@@ -13526,7 +13541,8 @@ verdict is unread; 2 the configuration could not be read. Setup reads it once th
 written, and the adoption role reads it per target. Neither fixes nor baselines anything.
 
 Every path in an entry is relative to the code root, so a skill or hook script under a skills root
-above the code root reads with a leading `../`, and no checker entry's paths cover it.
+above the code root reads with a leading `../`. No checker entry's paths cover it unless one names
+`..` itself: the checker runs at the code root, so `.` or a glob there never reads it.
 
 What was measured: the carrier's and the reader's own suites, and this repository's configuration
 with mypy installed. All 62 scripts passed, and one planted type error read as `fails` on the one

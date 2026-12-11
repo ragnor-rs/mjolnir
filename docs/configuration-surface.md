@@ -4777,7 +4777,10 @@ recorded opt-out, and only the code mjolnir runs is in scope, never the applicat
   so they do not count. The condition also reads the project's own hooks and skills, through the
   same tree reading the inventory below uses (#591). The person ruled on 2026-12-11 that the
   inventory feeds the condition, so a project whose only Python is a hook or a skill script is
-  refused the same way. Only a load that reads the tree applies that half.
+  refused the same way. Only a load that reads the tree applies that half, and it reads only the
+  committed `.claude/settings.json` and scripts inside the project: one person's
+  `settings.local.json` would make the same configuration load for one person and be refused for
+  the next.
 - **The facet and its `done:` check are refused apart**, at
   [`schema.md § 54 → The done check`](../plugins/mjolnir/config/schema.md#the-done-check-that-reads-it).
   A checker nothing reads would look like a check the project runs, and a check with nothing to

@@ -58,14 +58,31 @@ UNREAD = (UNATTRIBUTED, NOT_RUN, NOT_CHECKED, MISSING, UNRESOLVED)
 
 # The words an interpreter takes before the script it runs, which are not the script.
 INTERPRETER_SUBCOMMANDS = ("run",)
-# An option that names an inline program rather than a file.
-INLINE_OPTIONS = ("-c", "-e", "--eval")
+# Per language: the options that hand the interpreter an inline program rather
+# than a file, and the options that take the next word as their value. ⛔ Read
+# only before the script: after it, every word is the script's own argument.
+INLINE_OPTIONS = {
+    "python": ("-c",), "javascript": ("-e", "--eval", "-p", "--print"),
+    "typescript": ("-e", "--eval", "-p", "--print"), "ruby": ("-e",),
+    "perl": ("-e", "-E"), "php": ("-r",), "shell": ("-c",), "lua": ("-e",),
+}
+VALUE_OPTIONS = {
+    "python": ("-W", "-X", "--check-hash-based-pycs"),
+    "javascript": ("-r", "--require", "--import", "--loader", "--experimental-loader",
+                   "--env-file", "--conditions", "-C"),
+    "typescript": ("-r", "--require", "--import", "--loader", "--tsconfig"),
+    "ruby": ("-I", "-r", "-C"), "perl": ("-I",), "php": ("-c", "-d"), "lua": ("-l",),
+    "shell": ("-o", "+o"),
+}
 VARIABLE = re.compile(r"\$\{?[A-Za-z_]")
 # A checker's line naming a file it found an error in: a line opening with
 # `path:line` (mypy, pyright, pyre and most linters) or `path: line N` (this
-# repository's own gate), and not a `note:` or `warning:` line. ⚠️ A checker
-# printing another form leaves its red run unattributed, never a pass.
-NAMED_FILE = re.compile(r"^\s*(?P<path>[^\s:'\"()]+\.[A-Za-z0-9]+):\s*(?:line\s+)?\d+")
+# repository's own gate), and not a `note:` or `warning:` line. A path with no
+# extension is read too, so an extensionless script can be named; it counts as
+# naming a file only where it matches a listed script or carries a `/` or an
+# extension. ⚠️ A checker printing another form leaves its red run
+# unattributed, never a pass.
+NAMED_FILE = re.compile(r"^\s*(?P<path>[^\s:'\"()]*[./][^\s:'\"()]*|[^\s:'\"()]+):\s*(?:line\s+)?\d+")
 NOT_AN_ERROR = re.compile(r"\b(?:note|warning):", re.IGNORECASE)
 NOT_STARTED = (126, 127)
 
@@ -123,6 +140,30 @@ def _module_file(module: str, root: str) -> str | None:
     return None
 
 
+def _script_after(first: str, rest: list[str], language: str, root: str) -> tuple[str | None, str]:
+    """The script an interpreter is handed, read option by option up to it.
+
+    Returns the script, or None with why: an inline program, a module that is
+    not a file in the tree, or no script at all.
+    """
+    index = 0
+    while index < len(rest):
+        word = rest[index]
+        if word in INLINE_OPTIONS.get(language, ()):
+            return None, f"`{first}` runs an inline program, not a file"
+        if word == "-m" and language == "python":
+            module = rest[index + 1] if index + 1 < len(rest) else ""
+            found = _module_file(module, root) if module else None
+            if found is None:
+                return None, f"`-m {module}` names a module that is not a file in the tree"
+            return found, ""
+        if word.startswith("-") or word in INTERPRETER_SUBCOMMANDS:
+            index += 2 if word in VALUE_OPTIONS.get(language, ()) else 1
+            continue
+        return word, ""
+    return None, f"`{first}` is handed no script"
+
+
 def resolve(part: str, root: str, project: str | None = None) -> list[Resolved]:
     """What one command, split at its separators, runs at `root`.
 
@@ -143,31 +184,11 @@ def resolve(part: str, root: str, project: str | None = None) -> list[Resolved]:
         language = reader.interpreter_language(first)
         script: str | None
         if language is not None:
-            rest = words[1:]
-            if any(option in rest for option in INLINE_OPTIONS):
-                out.append(Resolved(None, language, NOT_SCRIPT,
-                                    f"`{first}` runs an inline program, not a file"))
+            found_script, detail = _script_after(first, words[1:], language, root)
+            if found_script is None:
+                out.append(Resolved(None, language, NOT_SCRIPT, detail))
                 continue
-            if "-m" in rest and language == "python":
-                index = rest.index("-m")
-                module = rest[index + 1] if index + 1 < len(rest) else ""
-                found = _module_file(module, root) if module else None
-                if found is None:
-                    out.append(Resolved(None, language, NOT_SCRIPT,
-                                        f"`-m {module}` names a module that is not a file "
-                                        "in the tree"))
-                    continue
-                script = found
-            else:
-                script = next(
-                    (word for word in rest
-                     if not word.startswith("-") and word not in INTERPRETER_SUBCOMMANDS),
-                    None,
-                )
-                if script is None:
-                    out.append(Resolved(None, language, NOT_SCRIPT,
-                                        f"`{first}` is handed no script"))
-                    continue
+            script = found_script
         elif "/" in first or os.path.splitext(first)[1].lower() in reader.SCRIPT_EXTENSIONS:
             script = first
         else:
@@ -316,13 +337,45 @@ class CheckerRun:
 
     started: bool
     exit: int | None
-    errors: dict[str, int]
+    named: list[str]
     output: str
+
+    def errors_for(self, script: str) -> int:
+        """How many error lines name `script`: by its path, or by a path ending it.
+
+        ⚠️ A checker prints paths relative to the directory it runs in, which
+        is not the code root where its command changes directory first, so a
+        named path that is a trailing part of the script's own path names it.
+        Two scripts sharing that trailing part are both counted, which errs
+        towards a failure and never towards a pass.
+        """
+        return sum(
+            1 for path in self.named
+            if path == script or script.endswith(os.sep + path)
+        )
+
+    def names_a_file(self) -> bool:
+        """Whether any error line names something shaped like a file.
+
+        ⛔ A bare word before `:N` (`Took: 12`) is matched only against a listed
+        script, never read as the run having named other files: that reading
+        is what lets an unnamed script pass a red run.
+        """
+        return any(os.sep in path or os.path.splitext(path)[1] for path in self.named)
 
 
 def _covers(paths: list[str], script: str) -> bool:
+    """Whether an entry's paths cover `script`, both relative to the code root.
+
+    ⛔ A script above the code root (`../`) is covered only by a path that
+    names `..` itself: the checker runs at the code root, so `.` or a glob
+    there never reads it.
+    """
+    above = script.startswith(os.pardir + os.sep)
     for path in paths:
         clean = os.path.normpath(path).rstrip("/")
+        if above and not clean.startswith(os.pardir):
+            continue
         if clean in (".", ""):
             return True
         if script == clean or script.startswith(clean + "/") or fnmatch.fnmatch(script, path):
@@ -335,12 +388,12 @@ def _run_checker(command: str, root: str) -> CheckerRun:
         done = subprocess.run(command, shell=True, cwd=root, capture_output=True, text=True,
                               check=False)
     except OSError as error:
-        return CheckerRun(False, None, {}, str(error))
+        return CheckerRun(False, None, [], str(error))
     output = done.stdout + done.stderr
     if done.returncode in NOT_STARTED:
-        return CheckerRun(False, done.returncode, {}, output)
+        return CheckerRun(False, done.returncode, [], output)
     real_root = os.path.realpath(root)
-    errors: dict[str, int] = {}
+    named: list[str] = []
     for line in output.splitlines():
         match = NAMED_FILE.match(line)
         if match is None or NOT_AN_ERROR.search(line):
@@ -348,9 +401,8 @@ def _run_checker(command: str, root: str) -> CheckerRun:
         path = match.group("path")
         if os.path.isabs(path):
             path = os.path.relpath(os.path.realpath(path), real_root)
-        path = os.path.normpath(path)
-        errors[path] = errors.get(path, 0) + 1
-    return CheckerRun(True, done.returncode, errors, output)
+        named.append(os.path.normpath(path))
+    return CheckerRun(True, done.returncode, named, output)
 
 
 def judge(resolved: reader.Config, entries: list[Entry], root: str, *, run: bool) -> list[str]:
@@ -406,11 +458,11 @@ def judge(resolved: reader.Config, entries: list[Entry], root: str, *, run: bool
         elif ran.exit == 0:
             entry.verdict = PASSES
             entry.detail = f"the {language} checker exited zero"
-        elif ran.errors.get(entry.script):
+        elif ran.errors_for(entry.script):
             entry.verdict = FAILS
-            entry.errors = ran.errors[entry.script]
+            entry.errors = ran.errors_for(entry.script)
             entry.detail = f"the {language} checker's output names it on {entry.errors} error line(s)"
-        elif ran.errors:
+        elif ran.names_a_file():
             entry.verdict = PASSES
             entry.detail = (
                 f"the {language} checker was red, and its error lines name other scripts "
@@ -537,6 +589,13 @@ GATE_FORM_CHECKER = (
 )
 # A checker that reddens and names no file in the `path:line` form.
 SILENT_CHECKER = "import sys\nprint('something failed')\nsys.exit(1)\n"
+
+
+def judge_listing(resolved: reader.Config, root: str) -> list[Entry]:
+    """The listing at `root` with every verdict given, for the suite."""
+    entries, _unread = listing(resolved, root)
+    judge(resolved, entries, root, run=True)
+    return entries
 
 
 def _write(root: str, relative: str, text: str, executable: bool = False) -> None:
@@ -666,6 +725,34 @@ def self_test() -> int:
         check_that("the `path: line N` form is read as naming the script",
                    gate.get("verdict") == FAILS and gate.get("errors") == 1, gate)
 
+        _write(tree, "scripts/tool", "#!/usr/bin/env python3\nprint(1)\n", True)
+        _write(tree, "both.py", "import sys\nprint('scripts/bad.py:1: error: planted')\n"
+               "print('scripts/tool:2: error: planted')\nsys.exit(1)\n")
+        both = by_script(inventory(_planted(
+            tree, _checker(f"{sys.executable} both.py"),
+            "python3 scripts/bad.py --q && python3 scripts/tool --q"), tree))
+        check_that("⛔ an extensionless script the red run names is listed failing, never passing",
+                   both.get("scripts/tool", {}).get("verdict") == FAILS, both.get("scripts/tool"))
+        _write(tree, "cd.py", "import sys\nprint('bad.py:1: error: planted')\nsys.exit(1)\n")
+        moved = by_script(inventory(_planted(
+            tree, _checker(f"cd scripts && {sys.executable} ../cd.py"), ordering), tree))
+        check_that("⛔ a checker that changes directory still names the script it failed",
+                   moved.get("scripts/bad.py", {}).get("verdict") == FAILS,
+                   moved.get("scripts/bad.py"))
+        _write(tree, "word.py", "import sys\nprint('Took: 12 seconds, error')\nsys.exit(1)\n")
+        worded = by_script(inventory(_planted(
+            tree, _checker(f"{sys.executable} word.py"), ordering), tree))
+        check_that("a bare word before `:N` is not read as the run naming another file",
+                   worded.get("scripts/bad.py", {}).get("verdict") == UNATTRIBUTED,
+                   worded.get("scripts/bad.py"))
+        dotted = _planted(tree, _checker("true", paths='["."]'), ordering)
+        above = {one.script: one for one in judge_listing(dotted, os.path.join(tree, "scripts"))}
+        helper_above = above.get(os.path.join(os.pardir, ".claude", "skills", "own", "scripts",
+                                              "helper.py"))
+        check_that("⛔ a script above the code root is not covered by a `.` path, so never passes",
+                   helper_above is not None and helper_above.verdict == UNCOVERED,
+                   helper_above)
+
         print("\nThe verdicts that are not a pass:")
         silent = inventory(_planted(tree, _checker(f"{sys.executable} silent.py"), ordering), tree)
         bad = by_script(silent).get("scripts/bad.py", {})
@@ -705,6 +792,11 @@ def self_test() -> int:
             ("uv run python -m scripts.good", "scripts/good.py"),
             ("bash -c 'python3 scripts/good.py'", "scripts/good.py"),
             ("FOO=1 env python3 -u scripts/good.py", "scripts/good.py"),
+            ("python3 scripts/good.py -c a-config.yaml", "scripts/good.py"),
+            ("python3 scripts/good.py -m a-mode", "scripts/good.py"),
+            ("python3 -W error scripts/good.py", "scripts/good.py"),
+            ("uv run --with mypy python scripts/good.py", "scripts/good.py"),
+            ("bash -e .claude/skills/own/scripts/run.sh", ".claude/skills/own/scripts/run.sh"),
         ]
         for command, wanted in shapes:
             found = [one.script for one in resolve(command, tree)]

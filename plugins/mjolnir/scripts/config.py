@@ -9887,6 +9887,14 @@ def command_words(part: str) -> list[str]:
         return [word.strip("\"'") for word in part.split()]
 
 
+# A project runner's `run` options that take a value as the next word.
+RUNNER_VALUE_OPTIONS = frozenset({
+    "--with", "--with-editable", "--with-requirements", "--python", "-p", "--project",
+    "--directory", "--env-file", "--extra", "--group", "--package", "--index", "--from",
+    "-C", "--cwd", "-e", "--env", "--environment",
+})
+
+
 def opening_words(part: str) -> list[str]:
     """One command's words from the program it opens, read past what only changes how it runs.
 
@@ -9899,6 +9907,12 @@ def opening_words(part: str) -> list[str]:
         words.pop(0)
     if len(words) > 1 and words[0] in PROJECT_RUNNERS and words[1] == "run":
         words = words[2:]
+        # The runner's own options, and the value each of the listed ones takes,
+        # come before the program it runs: `uv run --with mypy python x.py`.
+        while words and words[0].startswith("-"):
+            option = words.pop(0)
+            if option in RUNNER_VALUE_OPTIONS and words:
+                words.pop(0)
     return words
 
 
@@ -9962,15 +9976,19 @@ def script_language(path: str, fallback: str | None) -> str | None:
     return fallback
 
 
-def hook_commands(project: str) -> tuple[list[tuple[str, str]], list[str]]:
+def hook_commands(
+    project: str, *, shared_only: bool = False
+) -> tuple[list[tuple[str, str]], list[str]]:
     """Every hook command the project's harness settings register, and what could not be read.
 
     Each command comes with where it is written: the settings file and the
-    hook's place in it.
+    hook's place in it. `shared_only` reads the committed file alone, leaving
+    out the one a person keeps for themselves.
     """
     found: list[tuple[str, str]] = []
     unread: list[str] = []
-    for name in HOOK_SETTINGS:
+    names: list[str] = [HOOK_SETTINGS[0]] if shared_only else list(HOOK_SETTINGS)
+    for name in names:
         path = os.path.join(project, name)
         if not os.path.isfile(path):
             continue
@@ -10021,15 +10039,31 @@ def tree_python(project: str) -> list[str]:
     """The Python a project's own hooks and skills run, which no configuration key names (§ 54).
 
     A hook counts where its command calls Python by the configuration's own
-    test; a skill script counts where its language reads as Python. ⚠️ A
-    settings file that cannot be parsed counts nothing here: the inventory
-    reports it as unread.
+    test and the script it names, where it names one, is inside `project`; a
+    skill script counts where its language reads as Python. ⛔ Only the shared
+    settings file is read: `settings.local.json` is one person's and untracked,
+    so counting it would make one committed configuration load for one person
+    and be refused for the next. ⚠️ A settings file that cannot be parsed counts
+    nothing here: the inventory reports it as unread.
     """
     found: list[str] = []
-    hooks, _unread = hook_commands(project)
+    hooks, _unread = hook_commands(project, shared_only=True)
+    root = os.path.realpath(project)
     for key, command in hooks:
-        if _calls_python(with_project_dir(command, project)):
-            found.append(f"{key} ({command!r})")
+        expanded = with_project_dir(command, project)
+        if not _calls_python(expanded):
+            continue
+        scripts = [
+            word for part in COMMAND_SEPARATORS.sub("\n", expanded).splitlines()
+            for word in command_words(part) if PYTHON_SCRIPT.search(word)
+        ]
+        if scripts and all(
+            os.path.isabs(word)
+            and os.path.relpath(os.path.realpath(word), root).startswith(os.pardir)
+            for word in scripts
+        ):
+            continue
+        found.append(f"{key} ({command!r})")
     for script in skill_scripts(project):
         if script_language(os.path.join(project, script), None) == "python":
             found.append(script)
@@ -30296,6 +30330,8 @@ def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
         ("a script run directly", "scripts/check.py --all"),
         ("a versioned interpreter later in a chain", "make build && python3.12 -m pytest"),
         ("a project runner", "uv run python scripts/check.py"),
+        ("a project runner with an option taking a value",
+         "uv run --with mypy python scripts/check.py"),
         ("a prefix that only changes how it runs", "env python3 scripts/check.py"),
         ("a shell's -c", "bash -c \"python3 scripts/check.py\""),
     ):
@@ -30400,7 +30436,7 @@ def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
     for label, relative, text in (
         ("a hook calling Python", HOOK_SETTINGS[0],
          hooked('python3 "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py')),
-        ("a hook running a .py script directly", HOOK_SETTINGS[1],
+        ("a hook running a .py script directly", HOOK_SETTINGS[0],
          hooked('"$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py')),
         ("a skill's Python script", os.path.join(SKILLS_DIRECTORY, "own", "run.py"),
          "print('planted')\n"),
@@ -30425,6 +30461,10 @@ def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
          hooked('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py" pre')),
         ("a skill's shell script", os.path.join(SKILLS_DIRECTORY, "own", "run.sh"),
          "#!/bin/sh\necho planted\n"),
+        ("a hook in the one person's settings.local.json", HOOK_SETTINGS[1],
+         hooked('python3 "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.py')),
+        ("a hook whose script is outside the project", HOOK_SETTINGS[0],
+         hooked("python3 /usr/local/bin/a-planted-notifier.py")),
     ):
         with tempfile.TemporaryDirectory() as project:
             planted(project, relative, text)
