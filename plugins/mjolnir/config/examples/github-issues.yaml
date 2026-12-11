@@ -554,6 +554,11 @@ fit_check:
   sources: ["docs/decisions/**/*.md"]
   corpus: read
 
+try_it:
+  # § 53's absent case: no not-live target is named, so `human_verification` is put as before
+  # and the hand-over says no target is configured.
+  target: none
+
 # § 40's absent case, in its other shape: `deploy: []` above, so there is no target for a
 # criterion to be measurable **on**. ⛔ Not a project whose work goes unjudged — somebody reads
 # the change — and nothing here says whether anybody looks at a running copy by hand.

@@ -437,6 +437,34 @@ and step 6's verdict, and the reply says so.
   A `done:` check a person answers is not the merge ask either. Where one is put to the person,
   the question carries the change's address the same way, by
   [`§ The loop → The ask names the change by its address on the host`](../../config/schema.md#the-ask-names-the-change-by-its-address-on-the-host).
+- ⛔ **`human_verification` is put only after this role has exercised the running change itself**,
+  where the project names a target for it.
+  [`§ 53`](../../config/schema.md#53-the-running-change-a-persons-verification-is-handed-with)
+  states the rule, the order and what the ask carries. What is this role's is the commands, in
+  that order, before the check is put:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" decide
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" start --tree <tree> --head <the change's head>
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" form
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" check --file <the run record> --tree <tree>
+  ```
+
+  - **`decide` exits 3** ⇒ no target is configured. The check is put as before, and the question
+    says that no target is configured.
+  - **`start` exits 1** ⇒ a stop. Either the tree or the target was refused, or the target did not
+    come up. No step ran, so the check is not put, and the reply carries the refusal or the exit
+    and tail it printed.
+  - **Otherwise**, run every step against the running target. That is each step `decide` lists,
+    unchanged, then this change's own steps, which this role writes: its writes, its refusals and
+    its edge cases, not only its reads. Return what each write changed, and record the run in the
+    form `form` prints. A step that cannot be run is recorded as not run, with why.
+  - **`check` refusing** ⇒ the record is fixed and checked again, never worked around.
+  - **`check` holding** ⇒ post its `comment` on the change, then put its `question` as the check.
+    Where it reports steps not run, the question already names them, and it is put that way.
+
+  ⛔ A target the project marks live is never started for this: the reader refuses one at the
+  load, and `start` refuses one again.
 - **The answer that comes back is written down by this role, on the change, naming who answered and
   what they saw.** An answer arriving in conversation and living only in this reply is one the next
   pass cannot read ([`§ 11`](../../config/schema.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)),
@@ -701,6 +729,10 @@ command with the claim whole, and the reply carries its reason. So does a tree w
 still up, or whose check went unanswered
 ([`§ 10`](../../config/schema.md#the-resource-a-tree-started-and-the-removal-it-holds)): the reply
 names the resource or the reason, and the command is run again once that is cleared.
+
+A stack step 7 stood up is stopped by that same teardown, and the resource check keeps the tree
+while it is still up. [`§ 53`](../../config/schema.md#53-the-running-change-a-persons-verification-is-handed-with)
+requires both beside a target, so this role runs no stop of its own.
 
 Confirm the landing from the host before removing anything, per step 8 — the tree and the branch
 are the only copies of the work until the merge is read back. This step releases the tree and the

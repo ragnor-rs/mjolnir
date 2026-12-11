@@ -4720,3 +4720,37 @@ filed as build work. The rule is
   [`schema.md § 52 → The fit carrier`](../plugins/mjolnir/config/schema.md#the-fit-carrier-and-what-it-holds). Whether a
   request fits is a reading only the role can take. What a script can hold is that every citation
   exists or is well formed, that a verdict read something, and that nothing was performed.
+
+## The running change a person's verification is handed with
+
+**A `human_verification` check was put to a person with nothing running and no steps to follow.**
+§ 13 defined the check only as one a person answers, and nothing made the procedure exercise the
+running change first, so the person's test was the first time anyone ran it. This was measured on
+2026-12-11 (#601). A project carried a target that was not live, and its tiers never stood that
+target up. When the person asked for the running system, the session started it, but it ran only
+the reads before handing over steps that also covered writes and refusals. The rule is
+[`schema.md § 53`](../plugins/mjolnir/config/schema.md#53-the-running-change-a-persons-verification-is-handed-with).
+
+- **The target is one of § 33's, named rather than described again**, at
+  [`schema.md § 53 → What the project states`](../plugins/mjolnir/config/schema.md#what-the-project-states-1).
+  The deploy list already says how a target is reached and whether it is live, so this facet names
+  one by its `name` and adds only what the hand-over needs: the services and their addresses, and
+  steps every run includes. A live target and a dispatch are refused, because the first is somebody
+  else's act and the second stands nothing up in the change's tree.
+- **The procedure's run comes first and is written onto the change**, at
+  [`schema.md § 53 → What the finishing role does with it`](../plugins/mjolnir/config/schema.md#what-the-finishing-role-does-with-it).
+  The person repeats the same steps beside what the run observed. A step the run could not take is
+  named as not run, because a check put as though every step had run is the hand-over this facet
+  replaces.
+- **The release already stops a stack and refuses while one is up**, at
+  [`schema.md § 10 → The resource a tree started`](../plugins/mjolnir/config/schema.md#the-resource-a-tree-started-and-the-removal-it-holds).
+  A stop command of this facet's own would restate § 10's `teardown`, which the release already
+  runs, under a different convention for where it runs. So the facet names no stop, and requires
+  `teardown` and `resource_up` beside a target instead.
+- **The steps are the change's, and the carrier holds only that the record is complete**, at
+  [`schema.md § 53 → The try-it carrier`](../plugins/mjolnir/config/schema.md#the-try-it-carrier-and-what-it-holds).
+  Which steps exercise a change is a reading of the change. What a script can hold is that:
+  - a write records its restoration;
+  - a step not run carries its reason;
+  - a record of reads alone says why;
+  - the run is of the head the person is asked about.

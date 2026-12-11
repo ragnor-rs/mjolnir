@@ -103,6 +103,11 @@ host:
     - workflow: "Fit check carrier"
       mirrors: "python3 plugins/mjolnir/scripts/fit.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # ⚠️ `try_it` below names no target, so what this run holds is every shape § 53 refuses,
+    # planted against a scratch repository and a stack the suite fakes with a marker file.
+    - workflow: "Try-it carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/try_it.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     # ⚠️ `approach_ask` below is at its default, so no leg here asks. What this run holds is every
     # shape § 43 refuses, against a tracker the suite fakes.
     - workflow: "Approach ask carrier"
@@ -1252,6 +1257,11 @@ fit_check:
   runs: at_filing
   sources: ["docs/divergences-and-rulings.md", "plugins/mjolnir/config/schema.md"]
   corpus: skip
+
+try_it:
+  # § 53's absent case, and a measurement rather than a default: `deploy: []` above, so there is
+  # no target to stand a change up on, and `done:` carries no `human_verification` for one to serve.
+  target: none
 
 verify:
   # § 40's absent case, and it holds here for the first of that section's two shapes: `deploy: []`
