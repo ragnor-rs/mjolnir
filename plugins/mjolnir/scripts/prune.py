@@ -147,6 +147,8 @@ HostRun = Callable[["list[str]", str], "tuple[int, str]"]
 MainCheckout = Callable[[str], str]
 # Asked of a tree whose branch has landed, ahead of its removal: the sentences it has to say.
 Landed = Callable[[str, str], "list[str]"]
+# Whether the host records a merged change for a branch: `(True, "")`, or `(False|None, why)`.
+Confirmed = Callable[[str], "tuple[Optional[bool], str]"]
 Stopper = Callable[
     [str, str, Optional[str], str, str, Optional[Path], Seconds], "list[str]"
 ]
@@ -632,6 +634,7 @@ def sweep(
     listing: bool = False,
     on_landed: Landed | None = None,
     forward: Callable[[str], "Forward"] | None = None,
+    confirm: Confirmed | None = None,
 ) -> Report:
     """Remove every tree whose branch has landed, and report what was kept and why.
 
@@ -680,6 +683,17 @@ def sweep(
 
     def landed(branch: str, path: str) -> None:
         # ⛔ Before the removal, which deletes the local branch and the base recorded beside it.
+        # ⛔ And only on the host's record of a merged change: the landed reading's content arm
+        # asks no host, and a change closed unmerged releases nothing.
+        if confirm is not None:
+            merged, why = confirm(branch)
+            if merged is None:
+                report.unestablished.append(
+                    f"whether `{branch}` was merged on the host, so nothing was released for it: "
+                    f"{why}"
+                )
+            if not merged:
+                return
         if on_landed is not None:
             report.after.extend(on_landed(branch, path))
         if forward is None:
@@ -1236,6 +1250,7 @@ class Sweeper(Protocol):
         listing: bool = ...,
         on_landed: Landed | None = ...,
         forward: Callable[[str], Forward] | None = ...,
+        confirm: Confirmed | None = ...,
     ) -> Report: ...
 
 
@@ -1313,8 +1328,9 @@ def answer(payload: Block, *, run: Sweeper | None = None) -> dict[str, str]:
         return {}
     running: Sweeper = run if run is not None else sweep
     stated = _stated(loaded.get("branch_model.tree_dir"))
-    on_landed, forward = host_merge_carriers(loaded, loaded.code_root, loaded.skills_root)
     try:
+        on_landed, forward, confirm = host_merge_carriers(loaded, loaded.code_root,
+                                                          loaded.skills_root)
         report = running(
             loaded.code_root,
             _texts(loaded.get("branch_model.regenerable")),
@@ -1338,6 +1354,7 @@ def answer(payload: Block, *, run: Sweeper | None = None) -> dict[str, str]:
             listing=loaded.get("branch_model.prune_on_open") == OPEN_LISTS,
             on_landed=on_landed,
             forward=forward,
+            confirm=confirm,
         )
     except Exception as error:  # noqa: BLE001 -- nothing here may interrupt a session
         return {"systemMessage": (
@@ -1356,17 +1373,19 @@ def person_merges(view: RootView) -> bool:
         return False
 
 
-def host_merge_carriers(
-    view: RootView, root: str, skills_root: str | None
-) -> tuple[Landed | None, Callable[[str], Forward] | None]:
-    """`(the stop ahead of a removal, the fast-forward after the sweep)`, or neither.
+Carriers = tuple[Optional[Landed], Optional[Callable[[str], "Forward"]], Optional[Confirmed]]
 
-    ⛔ Both `None` unless the project states `merge.mode: person_on_host`, so a project stating
+
+def host_merge_carriers(view: RootView, root: str, skills_root: str | None) -> Carriers:
+    """`(the stop ahead of a removal, the fast-forward after the sweep, the host's confirmation)`.
+
+    ⛔ All `None` unless the project states `merge.mode: person_on_host`, so a project stating
     `ask`, `auto_when_proven` or nothing sweeps exactly as it did. The stop is there only where
-    `stop_on_merge` is on, the reader having held it beside both commands it needs.
+    `stop_on_merge` is on, the reader having held it beside both commands it needs. The
+    confirmation gates both of the others on the host's record of a merged change.
     """
     if not person_merges(view):
-        return None, None
+        return None, None, None
     stop: Landed | None = None
     if view.get("branch_model.stop_on_merge") is True:
         tree_dir = _stated(view.get("branch_model.tree_dir"))
@@ -1385,7 +1404,10 @@ def host_merge_carriers(
     def forward(base: str) -> Forward:
         return forward_shared(root, base, timeout=CONFIRM_TIMEOUT_SECONDS)
 
-    return stop, forward
+    def confirm(branch: str) -> tuple[bool | None, str]:
+        return merged_on_host(root, branch)
+
+    return stop, forward, confirm
 
 
 def host_merged(
@@ -1447,7 +1469,9 @@ def host_merged(
         return 1, (f"the host reports `{branch}` merged and names no base branch, so the shared "
                    "checkout was left untouched.")
     moved = forward_shared(view.code_root, base)
-    return 0, moved.said
+    # ⛔ A checkout left untouched because it holds work is an outcome; one left untouched because
+    # a reading failed is not, and exits as the failure it is.
+    return (1 if moved.failed else 0), moved.said
 
 
 def hook(
@@ -1488,6 +1512,42 @@ def confirmed_merge(
     """
     branch, _base, why = merged_change(slug, number, cwd, run=run)
     return branch, why
+
+
+def merged_on_host(
+    root: str | Path, branch: str, remote: str = "origin", *, run: HostRun | None = None
+) -> tuple[bool | None, str]:
+    """`(True, "")` where the host records a merged change for `branch`, else `(False|None, why)`.
+
+    ⛔ The sweep's gate on what a person's merge releases (§ The loop → A merge a person makes on
+    the host): the landed reading it removes trees on has a content arm that consults no host, and
+    a change closed unmerged releases nothing. `None` is a record that could not be read, which
+    releases nothing either and is reported rather than read as merged or unmerged.
+    """
+    url = claim.remote_url(root, remote)
+    slug = claim.host_slug(url) if url else None
+    if not slug:
+        return None, "the remote is not the code host, so no merged change could be asked about"
+    args = ["pr", "list", "--repo", slug, "--head", branch, "--state", "merged",
+            "--json", "number"]
+    try:
+        if run is not None:
+            code, out = run(args, str(root))
+        else:
+            proc = subprocess.run(["gh", *args], cwd=str(root), capture_output=True, text=True,
+                                  timeout=CONFIRM_TIMEOUT_SECONDS)
+            code, out = proc.returncode, proc.stdout
+    except Exception as error:  # noqa: BLE001 -- an unread record releases nothing
+        return None, f"the host's record of `{branch}` could not be read ({type(error).__name__})"
+    if code != 0:
+        return None, f"the host's record of `{branch}` could not be read"
+    try:
+        listed: object = json.loads(out or "[]")
+    except json.JSONDecodeError:
+        return None, f"the host's record of `{branch}` did not parse"
+    if isinstance(listed, list) and listed:
+        return True, ""
+    return False, f"the host records no merged change for `{branch}`"
 
 
 def merged_change(
@@ -1631,12 +1691,14 @@ class Forward:
 
     `moved` is a fast-forward made and read back. `level` is a checkout already at the merged
     state, which says nothing on the event that opens a session. Every other outcome left the
-    checkout untouched, and `said` names which and why.
+    checkout untouched, and `said` names which and why. `failed` marks the untouched outcomes that
+    are a reading nothing could take rather than a checkout holding work (§ 11's unestablished).
     """
 
     said: str
     moved: bool = False
     level: bool = False
+    failed: bool = False
 
 
 def forward_shared(
@@ -1653,7 +1715,7 @@ def forward_shared(
         main = claim.main_checkout(root)
     except claim.ClaimError as error:
         return Forward(f"the shared checkout could not be found, so nothing was fast-forwarded: "
-                       f"{' '.join(str(error).split())}")
+                       f"{' '.join(str(error).split())}", failed=True)
     where = f"the shared checkout at {main}"
     on = claim.git(main, "symbolic-ref", "--short", "-q", "HEAD", check=False)
     branch = on.stdout.strip()
@@ -1664,7 +1726,7 @@ def forward_shared(
     status = claim.git(main, "status", "--porcelain", "--untracked-files=all", check=False)
     if status.returncode != 0:
         return Forward(f"what {where} holds could not be read, so it was left untouched: "
-                       f"{status.stderr.strip() or 'no output'}")
+                       f"{status.stderr.strip() or 'no output'}", failed=True)
     if status.stdout.strip():
         return Forward(f"{where} has local changes on `{base}`, so it was left untouched")
     if not claim.remote_url(main, remote):
@@ -1675,12 +1737,12 @@ def forward_shared(
                         f"+{claim.REFS_PREFIX}{base}:{tracking}", check=False, timeout=timeout)
     if fetched.returncode != 0:
         return Forward(f"the merged `{base}` could not be fetched from `{remote}`, so {where} was "
-                       f"left untouched: {fetched.stderr.strip() or 'no output'}")
+                       f"left untouched: {fetched.stderr.strip() or 'no output'}", failed=True)
     before = claim.git(main, "rev-parse", "HEAD", check=False).stdout.strip()
     target = claim.git(main, "rev-parse", tracking, check=False).stdout.strip()
     if not before or not target:
         return Forward(f"which commits {where} and `{remote}/{base}` stand at could not be read, "
-                       "so it was left untouched")
+                       "so it was left untouched", failed=True)
     if before == target:
         return Forward(f"{where} is already at the merged `{base}` ({target[:12]})", level=True)
     ancestor = claim.git(main, "merge-base", "--is-ancestor", before, target, check=False)
@@ -1692,7 +1754,7 @@ def forward_shared(
     if merged.returncode != 0 or after != target:
         return Forward(f"the fast-forward of {where} did not complete, and it stands at "
                        f"{(after or 'an unread commit')[:12]}: "
-                       f"{merged.stderr.strip() or 'no output'}")
+                       f"{merged.stderr.strip() or 'no output'}", failed=True)
     return Forward(f"fast-forwarded `{base}` in {where} from {before[:12]} to {target[:12]}",
                    moved=True)
 
@@ -2173,8 +2235,41 @@ def _person_on_host(suite: Suite, shipped: Path) -> None:  # noqa: PLR0915 -- re
         suite.ok(
             "⛔ a base carrying commits the remote does not is not moved",
             not diverged.moved and "cannot be fast-forwarded" in diverged.said
-            and _head(one) == before,
+            and _head(one) == before and not diverged.failed,
             diverged.said,
+        )
+        claim.git(one, "reset", "--quiet", "--hard", "origin/main")
+        claim.git(one, "remote", "set-url", "origin", str(place / "gone.git"))
+        unfetched = forward_shared(one, "main")
+        suite.ok(
+            "⛔ a fetch that fails moves nothing and is marked as the failure it is",
+            not unfetched.moved and unfetched.failed and "could not be fetched" in unfetched.said,
+            unfetched.said,
+        )
+
+        hosted = place / "hosted"
+        claim.git(str(place), "init", "--quiet", str(hosted))
+        # ⚠️ This repository's own slug, the one a test may name; the host is the stand-in below.
+        claim.git(str(hosted), "remote", "add", "origin",
+                  "https://github.com/ragnor-rs/mjolnir")
+
+        def listing(code: int, out: str) -> HostRun:
+            def run(_args: list[str], _cwd: str) -> tuple[int, str]:
+                return code, out
+            return run
+
+        suite.ok(
+            "the host's record of a merged change for the branch is read as merged",
+            merged_on_host(str(hosted), "feature/9-x", run=listing(0, '[{"number": 9}]'))[0]
+            is True,
+        )
+        suite.ok(
+            "⛔ no merged change for it is not merged",
+            merged_on_host(str(hosted), "feature/9-x", run=listing(0, "[]"))[0] is False,
+        )
+        suite.ok(
+            "⛔ and a record that could not be read is neither",
+            merged_on_host(str(hosted), "feature/9-x", run=listing(1, ""))[0] is None,
         )
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -2212,8 +2307,28 @@ def _person_on_host(suite: Suite, shipped: Path) -> None:  # noqa: PLR0915 -- re
             _head(work) == behind and not unasked.after,
             unasked.report(),
         )
+        answers: tuple[tuple[str, tuple[bool | None, str]], ...] = (
+            ("records no merged change", (False, "none merged")),
+            ("could not be read", (None, "the host did not answer")),
+        )
+        for label, answered in answers:
+            def confirmed(_branch: str, answered: tuple[bool | None, str] = answered
+                          ) -> tuple[bool | None, str]:
+                return answered
+
+            refused = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [],
+                            read=read, remove=_never_removes(), on_landed=on_landed,
+                            forward=forward, confirm=confirmed)
+            suite.ok(
+                f"⛔ a tree landed by content whose host {label} stops nothing and moves nothing",
+                not asked and _head(work) == behind and not refused.after
+                and (answered[0] is False or any("was merged on the host" in line
+                                                  for line in refused.unestablished)),
+                refused.report(),
+            )
         report = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [],
-                       read=read, on_landed=on_landed, forward=forward)
+                       read=read, on_landed=on_landed, forward=forward,
+                       confirm=lambda _b: (True, ""))
         suite.ok(
             "a landed tree is stopped ahead of its removal and then removed",
             asked == [f"{branch} True"] and not Path(tree).exists(),
@@ -2258,7 +2373,8 @@ def _person_on_host(suite: Suite, shipped: Path) -> None:  # noqa: PLR0915 -- re
         answer({"cwd": one}, run=handed)
         suite.ok(
             "⛔ a project stating another `merge.mode` hands the opening sweep neither carrier",
-            handed.kwargs.get("on_landed") is None and handed.kwargs.get("forward") is None,
+            handed.kwargs.get("on_landed") is None and handed.kwargs.get("forward") is None
+            and handed.kwargs.get("confirm") is None,
             str(handed.kwargs),
         )
         code, said = host_merged("forward", "o/r#9", one, run=merged_host)
@@ -2272,9 +2388,10 @@ def _person_on_host(suite: Suite, shipped: Path) -> None:  # noqa: PLR0915 -- re
         handed = _Handed()
         answer({"cwd": one}, run=handed)
         suite.ok(
-            f"under `{MERGE_MODE_PERSON}` the opening sweep is handed the fast-forward, and no "
-            "stop while `stop_on_merge` is off",
-            handed.kwargs.get("on_landed") is None and callable(handed.kwargs.get("forward")),
+            f"under `{MERGE_MODE_PERSON}` the opening sweep is handed the fast-forward gated on "
+            "the host's record, and no stop while `stop_on_merge` is off",
+            handed.kwargs.get("on_landed") is None and callable(handed.kwargs.get("forward"))
+            and callable(handed.kwargs.get("confirm")),
             str(handed.kwargs),
         )
         person = stated.replace("  mode: auto_when_proven\n", f"  mode: {MERGE_MODE_PERSON}\n", 1)
@@ -2323,6 +2440,13 @@ def _person_on_host(suite: Suite, shipped: Path) -> None:  # noqa: PLR0915 -- re
         code, said = host_merged("forward", "not-a-change", one, run=merged_host)
         suite.ok("⛔ a change not written as `<owner>/<repo>#<number>` is refused", code == 2,
                  said)
+        claim.git(one, "remote", "set-url", "origin", str(place / "gone.git"))
+        code, said = host_merged("forward", "o/r#9", one, run=merged_host)
+        suite.ok(
+            "⛔ a fetch that fails exits as a failure, not as a checkout left untouched by choice",
+            code == 1 and "could not be fetched" in said,
+            f"{code} {said}",
+        )
 
 
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
@@ -4367,7 +4491,8 @@ def main(argv: list[str]) -> int:
             print("`branch_model.kind` is `in_place` here, so no tree is ever cut or pruned.")
             return 0
         stated = _stated(loaded.get("branch_model.tree_dir"))
-        on_landed, forward = host_merge_carriers(loaded, loaded.code_root, loaded.skills_root)
+        on_landed, forward, confirm = host_merge_carriers(loaded, loaded.code_root,
+                                                          loaded.skills_root)
         try:
             report = sweep(
                 loaded.code_root,
@@ -4381,6 +4506,7 @@ def main(argv: list[str]) -> int:
                 listing=args.listing,
                 on_landed=on_landed,
                 forward=forward,
+                confirm=confirm,
             )
         except claim.ClaimError as error:
             print(f"⛔ the trees of this project could not be listed, so none was examined: {error}")

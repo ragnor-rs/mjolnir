@@ -575,15 +575,19 @@ to notice that the change landed.
   setting. No record allows such a merge, including a person's `approved` and a merge policy's,
   and neither does `unrecorded_merge: prompt`. A setting that lets the person merge must not
   leave a route by which the session merges instead.
-- **What the merge releases happens once the host reports the change merged**, read from the
-  host's record of the change and never inferred from a branch. Two carriers read it: the finishing
-  role entered again on the change, and the sweep on the event that opens a session
-  ([§ 10](#pruning-a-tree-whose-branch-has-landed)). Either one, in this order:
-  1. the item moves as § 3 moves it after any merge;
+- **What the merge releases happens once the host reports the change merged.** That is read from
+  the host's record of a merged change for the branch, and never inferred from the branch's
+  content. Two carriers read it: the finishing role entered again on the change, and the sweep on
+  the event that opens a session ([§ 10](#pruning-a-tree-whose-branch-has-landed)). Either one, in
+  this order:
+  1. the item moves. The finishing role moves it at its step 9, as after any merge. The sweep moves
+     nothing itself: the item moves by the merge's own closing reference, as after any merge made
+     outside a session, and an item that needs an advance gets it from the finishing role entered
+     again;
   2. where [`stop_on_merge`](#the-resource-a-merged-changes-tree-holds) is on, what the merged
      branch's tree holds is stopped, under that subsection's rules;
-  3. the tree is removed, under § 10's pruning rules unchanged — the oracle, the occupancy reading
-     and the caller's own tree;
+  3. the tree is removed, under § 10's pruning rules unchanged — the landed reading, the oracle,
+     the occupancy reading and the caller's own tree;
   4. the shared checkout's copy of the base branch is fast-forwarded to the merged state of the
      base branch on the remote.
 - ⛔ **The fast-forward never moves a shared checkout that holds work.** It is made only where the
@@ -592,9 +596,11 @@ to notice that the change landed.
   changes, and one whose base cannot be fast-forwarded are each left untouched, and the report
   says which and why. A fetch or a read that fails moves nothing and is reported unestablished,
   under [§ 11](#a-report-names-what-it-could-not-establish).
-- **A change that is closed unmerged, or not yet merged, releases nothing**: no stop, no removal
-  and no fast-forward. The finishing role reports it as still waiting, or as closed. The sweep
-  keeps its tree under § 10's rule for a branch that has not landed.
+- **A change that is closed unmerged, or not yet merged, releases nothing**: no stop and no
+  fast-forward, on either carrier, and a host record that could not be read is reported
+  unestablished rather than read as merged. The finishing role removes no tree for it and reports
+  it as still waiting, or as closed. The sweep's removal is § 10's alone, unchanged by this
+  setting, so a branch whose work has not reached the base keeps its tree.
 - **`ask`, `auto_when_proven` and an unstated key read none of this.** Under those values the
   route is the one this section states above, so the guard, the sweep and the finishing role behave
   exactly as they do without this subsection.
@@ -3748,7 +3754,8 @@ statement is held by being read, not by a reader rejecting a configuration.
 **A hook refuses an act on the strength of a record, never on a reading of the work.** The
 division is [§ The loop](#the-loop)'s — procedure produces a record and enforcement reads it — and
 this is the enforcement half: what a guard reads, what a refusal has to name, and what a project
-with nothing to guard gets. The reviewing role writes the answers, the finishing role merges, and a
+with nothing to guard gets. The reviewing role writes the answers, the finishing role merges where a
+person does not merge on the host, and a
 guard is addressed by its event, [§ Invocation](#invocation) leaving no leg to hand it anything.
 
 A recorded answer is one comment on the change, keyed by the repository and the change's own
@@ -3786,7 +3793,9 @@ an act, so an ask nothing answered is recorded with that verdict, and it holds t
 refuses everything else** — no record, another verdict, and a record stating none. That ask is put
 immediately before the act, so the answer that authorizes the merge and the answer the guard reads
 are one record. The last record stands even where it cannot be used: an incomplete record is never a
-reason to fall back to an earlier approval.
+reason to fall back to an earlier approval. ⛔ Under `merge.mode: person_on_host` no record allows a
+merge: the guard refuses every one before any record is read, by
+[§ The loop → A merge a person makes on the host](#a-merge-a-person-makes-on-the-host).
 
 ⛔ **A merge approval covers the commit it was given for and no later one.** The guard refuses a
 merge whose head is not the recorded commit, naming both and how to ask again; a record naming no
