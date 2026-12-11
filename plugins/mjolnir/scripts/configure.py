@@ -1925,22 +1925,49 @@ ANSWERED_BY: dict[str, Answer] = {
         "Should that judgement also read the specification corpus, where you keep one? "
         "Unstated, it does not (§ 52).",
     ),
+    "try_it.target": ask(
+        "Before you are asked to verify a change by hand, should the procedure stand it up on "
+        "one of your deploy targets that is not live, run the steps itself, and hand you the "
+        "same steps with what it saw? Name the target, or say none. Unstated, nothing is stood "
+        "up and the ask says no target is configured (§ 53).",
+    ),
+    "try_it.services.name": ask(
+        "Which services does that target stand up, and at what address does each answer, so "
+        "the ask can say where the change is running (§ 53)?",
+    ),
+    "try_it.services.address": skip(
+        "Asked with `try_it.services.name`: the address is the second half of the same answer.",
+    ),
+    "try_it.steps.name": ask(
+        "Are there steps every run should include whatever the change, such as a health "
+        "check? Each has a name, a kind (read, write, refusal or edge), the command and what "
+        "it should answer. Unstated, only the change's own steps run (§ 53).",
+    ),
+    "try_it.steps.kind": skip(
+        "Asked with `try_it.steps.name`, whose answer gives each step's kind.",
+    ),
+    "try_it.steps.command": skip(
+        "Asked with `try_it.steps.name`, whose answer gives each step's command.",
+    ),
+    "try_it.steps.expected": skip(
+        "Asked with `try_it.steps.name`, whose answer gives what each step should answer.",
+    ),
 
-    # --- § 53. The static type check ---------------------------------------
+    # --- § 54. The static type check ---------------------------------------
     "type_check.carrier": ask(
         "Is the code mjolnir runs here (your commands' scripts, skills and hooks) held "
         "to a static type checker? ⛔ Wherever your configuration calls Python, leaving "
-        "this unstated is refused. Saying no is an opt-out you give a reason for (§ 53).",
+        "this unstated is refused. Saying no is an opt-out you give a reason for (§ 54).",
     ),
     "type_check.checkers.language": ask(
-        "Which language does this checker cover? One entry per language (§ 53).",
+        "Which language does this checker cover? One entry per language (§ 54).",
     ),
     "type_check.checkers.command": ask(
         "Which command checks it? It runs at the code root, its exit status is the "
-        "verdict, and it changes nothing (§ 53).",
+        "verdict, and it changes nothing (§ 54).",
     ),
     "type_check.checkers.paths": ask(
-        "Which paths does that command cover, relative to the code root (§ 53)?",
+        "Which paths does that command cover, relative to the code root (§ 54)?",
     ),
 
     # --- § 46. The settings a verified loop reads --------------------------
@@ -4092,10 +4119,10 @@ NOT_CARRIED: dict[str, str] = {
     "host.checks":
         "the workflows are the ones this project's own tree defines (§ 2)",
     config.TYPE_CHECK_KEY:
-        "a checker covers this project's own paths, read from its own tree (§ 53)",
+        "a checker covers this project's own paths, read from its own tree (§ 54)",
 }
 
-# § 53's proposal: the configuration files that say which checker a tree already
+# § 54's proposal: the configuration files that say which checker a tree already
 # carries, and what each proposes. ⛔ The checker reads its own configuration, so
 # the command proposed carries no flag of its own; only where the tree carries
 # neither is the default proposed, and the default is the strict one.
@@ -4700,7 +4727,7 @@ def _group(answers: Block, path: str) -> str:
 
 
 def _checker_in(root: str) -> tuple[str | None, str]:
-    """Which checker the tree's own configuration names, and the file that says so (§ 53)."""
+    """Which checker the tree's own configuration names, and the file that says so (§ 54)."""
     for name in MYPY_FILES:
         if os.path.isfile(os.path.join(root, name)):
             return "mypy", name
@@ -4718,7 +4745,7 @@ def _checker_in(root: str) -> tuple[str | None, str]:
 
 
 def proposed_type_check(root: str, calls: list[str]) -> tuple[Block, str]:
-    """§ 53's entry for Python, from what the tree carries and what the commands name.
+    """§ 54's entry for Python, from what the tree carries and what the commands name.
 
     The paths are the `.py` scripts the configuration's commands name, and the
     code root where a command names none (`python3 -m …`). Returns the facet
@@ -4728,7 +4755,7 @@ def proposed_type_check(root: str, calls: list[str]) -> tuple[Block, str]:
     for command in calls:
         # ⚠️ A script is named relative to where its command stands, so a `cd`
         # earlier in the same command moves it; and a path outside the code root
-        # is nothing a checker entry can cover (§ 53's paths are relative to it).
+        # is nothing a checker entry can cover (§ 54's paths are relative to it).
         at = ""
         for part in config.COMMAND_SEPARATORS.sub("\n", command).splitlines():
             words = config.command_words(part)
@@ -4751,7 +4778,7 @@ def proposed_type_check(root: str, calls: list[str]) -> tuple[Block, str]:
     because = (
         f"`{source}` in this tree configures {checker}, which reads it"
         if checker
-        else f"the tree configures no checker, so § 53's default, {DEFAULT_CHECKER}"
+        else f"the tree configures no checker, so § 54's default, {DEFAULT_CHECKER}"
     )
     facet: Block = {
         "carrier": config.TYPE_CHECK_CHECKER,
@@ -4761,7 +4788,7 @@ def proposed_type_check(root: str, calls: list[str]) -> tuple[Block, str]:
 
 
 def _with_type_check_done(done: Value) -> list[Value]:
-    """`done` with § 53's check in it, before `merged` where the list has one."""
+    """`done` with § 54's check in it, before `merged` where the list has one."""
     entries = list(config.as_list(done))
     if any(
         isinstance(entry, dict) and entry.get("check") == config.TYPE_CHECK_DONE
@@ -4916,7 +4943,7 @@ def propose(
                 del sources[known]
             sources[path] = (FROM_ANSWER, "the answers state it")
 
-    # § 53. Where the proposal calls Python and nothing states the checker, the
+    # § 54. Where the proposal calls Python and nothing states the checker, the
     # entry for Python is proposed with the `done:` check that reads it. ⛔ The
     # opt-out is never proposed: it is the person's, given with their reason as
     # an answer. And where nothing calls Python, a `done:` check a sibling
@@ -4930,12 +4957,12 @@ def propose(
                 FROM_READ, f"the configuration calls Python ({calls[0]!r}); {because}",
             )
             proposal["done"] = _with_type_check_done(proposal.get("done"))
-            sources.setdefault("done", (FROM_READ, "§ 53's check reads the checker"))
+            sources.setdefault("done", (FROM_READ, "§ 54's check reads the checker"))
             report.append(
                 f"`{config.TYPE_CHECK_KEY}` is proposed for Python, because the configuration "
                 f"calls it ({calls[0]!r}): {because}. The `done:` list carries the check that "
                 "reads it. To opt out instead, answer `type_check.carrier: none` with your "
-                "reason (§ 53)."
+                "reason (§ 54)."
             )
         elif isinstance(proposal.get("done"), list):
             done_kept: list[Value] = [
@@ -4946,7 +4973,7 @@ def propose(
                 proposal["done"] = done_kept
                 report.append(
                     "A `type_check` check in `done:` is not proposed: nothing here calls "
-                    "Python, so no checker is proposed to answer it (§ 53)."
+                    "Python, so no checker is proposed to answer it (§ 54)."
                 )
 
     every = {
@@ -7059,7 +7086,7 @@ def self_test() -> int:
         "host.checks": {"host": {"checks": []}},
         "deploy": {"deploy": []},
         "spec_corpus": {"spec_corpus": {"carrier": ABSENT, "absent_reason": "a stated reason"}},
-        # § 53: a sibling's checker is never carried, so the fixture's tree, which
+        # § 54: a sibling's checker is never carried, so the fixture's tree, which
         # calls no Python, answers the decision with the opt-out.
         "type_check": {"type_check": {"carrier": ABSENT, "absent_reason": "a stated reason"}},
     }
@@ -7150,7 +7177,7 @@ def self_test() -> int:
                       for each in proposed_narrowed["to_ask"]),
           f"{proposed_bare['decisions']} then {proposed_narrowed['decisions']}: "
           f"{[each['key'] for each in proposed_narrowed['to_ask']][:8]!r}")
-    # § 53. A tree whose configuration calls Python is proposed the checker and
+    # § 54. A tree whose configuration calls Python is proposed the checker and
     # the done check reading it; a tree calling none is proposed neither.
     check("a tree whose configuration calls no Python is proposed no type check",
           config.TYPE_CHECK_KEY not in proposed_bare["proposal"],

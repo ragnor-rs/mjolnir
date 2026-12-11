@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Answer the `type_check` done check out of each checker's verdict.
 
-The rule is `plugins/mjolnir/config/schema.md § 53`, which states it and the
+The rule is `plugins/mjolnir/config/schema.md § 54`, which states it and the
 argument behind it. Neither is restated here.
 
 ⛔ **This module never judges a type error.** The checker the project states is
@@ -39,7 +39,7 @@ if HERE not in sys.path:
 
 import config as reader  # noqa: E402 -- the one reader, never a second parser
 
-CITATION = "§ 53"
+CITATION = "§ 54"
 HOST, LOCAL = "host", "local"
 GREEN, RED, NOT_RUN = "green", "red", "could not run"
 
@@ -256,12 +256,12 @@ sys.exit(1 if bad else 0)
 
 
 def _resolved(block: str | None, mirrored: str | None = None) -> reader.Config:
-    """The first example, with § 53's block and its done check as given."""
+    """The first example, with § 54's block and its done check as given."""
     example = os.path.join(HERE, "..", "config", "examples", "github-issues.yaml")
     with open(example, encoding="utf-8") as handle:
         text = handle.read()
     text = re.sub(rf"(?m)^{reader.TYPE_CHECK_KEY}:\n(?:(?:  .*)?\n)*?(?=\S)", "", text)
-    # The done check goes with the checker: § 53 refuses either without the other.
+    # The done check goes with the checker: § 54 refuses either without the other.
     if block is None or f"carrier: {reader.TYPE_CHECK_CHECKER}" not in block:
         text = re.sub(r"(?m)^  - \{ check: type_check,.*\n", "", text)
     if block is not None:

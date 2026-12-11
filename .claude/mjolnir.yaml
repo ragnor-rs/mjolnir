@@ -103,12 +103,17 @@ host:
     - workflow: "Fit check carrier"
       mirrors: "python3 plugins/mjolnir/scripts/fit.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # ⚠️ `try_it` below names no target, so what this run holds is every shape § 53 refuses,
+    # planted against a scratch repository and a stack the suite fakes with a marker file.
+    - workflow: "Try-it carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/try_it.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     # ⚠️ `approach_ask` below is at its default, so no leg here asks. What this run holds is every
     # shape § 43 refuses, against a tracker the suite fakes.
     - workflow: "Approach ask carrier"
       mirrors: "python3 plugins/mjolnir/scripts/approach.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
-    # § 53's carrier. ⚠️ This repository's own checker is answered by `Strict typing`, so no
+    # § 54's carrier. ⚠️ This repository's own checker is answered by `Strict typing`, so no
     # entry here is run locally. What this run holds is every verdict planted against a checker the
     # suite stands in for, and never a real checker's judgement.
     - workflow: "Type check carrier"
@@ -554,7 +559,7 @@ readiness:
 done:
   - { check: gate_green, answered_by: procedure,
       stop: "The host's own runs are not green for this commit." }
-  # § 53. Answered by the `Strict typing` run, which mirrors the checker's command below.
+  # § 54. Answered by the `Strict typing` run, which mirrors the checker's command below.
   - { check: type_check, answered_by: procedure,
       stop: "The static type check is red or did not run for this commit." }
   - { check: merged, answered_by: procedure,
@@ -1262,8 +1267,13 @@ fit_check:
   sources: ["docs/divergences-and-rulings.md", "plugins/mjolnir/config/schema.md"]
   corpus: skip
 
+try_it:
+  # § 53's absent case, and a measurement rather than a default: `deploy: []` above, so there is
+  # no target to stand a change up on, and `done:` carries no `human_verification` for one to serve.
+  target: none
+
 type_check:
-  # § 53. Every command this configuration names is a Python script of this repository, held to
+  # § 54. Every command this configuration names is a Python script of this repository, held to
   # tools/check_typing.py: mypy --strict plus every flag that forbids `Any`, over every tracked
   # module. The command is the one the `Strict typing` run mirrors, so that run answers it.
   carrier: checker

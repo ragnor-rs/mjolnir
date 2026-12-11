@@ -1,0 +1,52 @@
+name: Try-it carrier
+
+# The carrier that stands a change up on a not-live target before a person's verification is put,
+# and holds the run record the finishing role writes. What a gate can hold about it is every arm
+# that needs no project of anybody's: that a tree not at the change's head or carrying edits is
+# refused before anything starts, that a live target is refused at the start, that a stop is read
+# back through `resource_up`, and that a record is refused where a write has no restoration, a step
+# not run has no reason, the project's own step is missing or every step is a read with no why.
+#
+# ⚠️ The repository and the stack are the suite's own, built per run, the stack being a marker file
+# its start writes and its stop removes. What stays unheld is stated rather than assumed away:
+# which steps exercise a change is the finishing role's reading of it (§ 53), so nothing here
+# judges whether a record's steps are enough.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the suite reads only the configuration examples in the checkout.
+permissions: {}
+
+jobs:
+  try-it-carrier:
+    name: Try-it carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader this check runs on needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each refused target, tree and run record, and assert what the finishing role does
+        run: python3 plugins/mjolnir/scripts/try_it.py --self-test

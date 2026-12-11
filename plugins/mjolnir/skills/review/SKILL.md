@@ -473,7 +473,7 @@ comparison against whatever an entry mirrors rather than against one string, whi
 [`§ 2`](../../config/schema.md#2-code-host)'s fact.
 
 **The static type check is read the same way**, where the project states one
-([`§ 53`](../../config/schema.md#53-the-static-type-check-the-code-mjolnir-runs-is-held-to)):
+([`§ 54`](../../config/schema.md#54-the-static-type-check-the-code-mjolnir-runs-is-held-to)):
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" decide` names which entries a host run
 answers. Those are among the runs this step reads, and a red one is a finding of this pass. An
 entry no host run answers belongs to the `done:` list, and so to the finishing role, by the

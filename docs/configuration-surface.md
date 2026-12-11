@@ -4721,6 +4721,40 @@ filed as build work. The rule is
   request fits is a reading only the role can take. What a script can hold is that every citation
   exists or is well formed, that a verdict read something, and that nothing was performed.
 
+## The running change a person's verification is handed with
+
+**A `human_verification` check was put to a person with nothing running and no steps to follow.**
+§ 13 defined the check only as one a person answers, and nothing made the procedure exercise the
+running change first, so the person's test was the first time anyone ran it. This was measured on
+2026-12-11 (#601). A project carried a target that was not live, and its tiers never stood that
+target up. When the person asked for the running system, the session started it, but it ran only
+the reads before handing over steps that also covered writes and refusals. The rule is
+[`schema.md § 53`](../plugins/mjolnir/config/schema.md#53-the-running-change-a-persons-verification-is-handed-with).
+
+- **The target is one of § 33's, named rather than described again**, at
+  [`schema.md § 53 → What the project states`](../plugins/mjolnir/config/schema.md#what-the-project-states-1).
+  The deploy list already says how a target is reached and whether it is live, so this facet names
+  one by its `name` and adds only what the hand-over needs: the services and their addresses, and
+  steps every run includes. A live target and a dispatch are refused, because the first is somebody
+  else's act and the second stands nothing up in the change's tree.
+- **The procedure's run comes first and is written onto the change**, at
+  [`schema.md § 53 → What the finishing role does with it`](../plugins/mjolnir/config/schema.md#what-the-finishing-role-does-with-it).
+  The person repeats the same steps beside what the run observed. A step the run could not take is
+  named as not run, because a check put as though every step had run is the hand-over this facet
+  replaces.
+- **The release already stops a stack and refuses while one is up**, at
+  [`schema.md § 10 → The resource a tree started`](../plugins/mjolnir/config/schema.md#the-resource-a-tree-started-and-the-removal-it-holds).
+  A stop command of this facet's own would restate § 10's `teardown`, which the release already
+  runs, under a different convention for where it runs. So the facet names no stop, and requires
+  `teardown` and `resource_up` beside a target instead.
+- **The steps are the change's, and the carrier holds only that the record is complete**, at
+  [`schema.md § 53 → The try-it carrier`](../plugins/mjolnir/config/schema.md#the-try-it-carrier-and-what-it-holds).
+  Which steps exercise a change is a reading of the change. What a script can hold is that:
+  - a write records its restoration;
+  - a step not run carries its reason;
+  - a record of reads alone says why;
+  - the run is of the head the person is asked about.
+
 ## A static type check on the code mjolnir runs, stated rather than defaulted
 
 **Mjolnir's own scripts were held to a strict typing gate, and the code it runs inside a project was
@@ -4729,10 +4763,10 @@ skills and hooks run inside a role's own leg. A type error in any of them fails 
 reads the failure as the step's answer. On 2026-12-10 the person ruled three things (#589): Python
 goes first and the checker is a key per language, the check is on by default and skipping it is a
 recorded opt-out, and only the code mjolnir runs is in scope, never the application's. The rule is
-[`schema.md § 53`](../plugins/mjolnir/config/schema.md#53-the-static-type-check-the-code-mjolnir-runs-is-held-to).
+[`schema.md § 54`](../plugins/mjolnir/config/schema.md#54-the-static-type-check-the-code-mjolnir-runs-is-held-to).
 
 - **Unwritten is refused wherever the configuration calls Python**, at
-  [`schema.md § 53 → The keys`](../plugins/mjolnir/config/schema.md#the-keys-and-when-the-facet-must-be-stated).
+  [`schema.md § 54 → The keys`](../plugins/mjolnir/config/schema.md#the-keys-and-when-the-facet-must-be-stated).
   The alternative was a report that let every role keep running. On 2026-12-11 the person chose
   the refusal (#590): a warning beside a running role reads as a configuration that has no check
   to run, which is the silent default the ruling forbids. The cost is that every adopter whose
@@ -4744,16 +4778,16 @@ recorded opt-out, and only the code mjolnir runs is in scope, never the applicat
   skill runs is left to the inventory (#591): the person ruled on 2026-12-11 that it is not this
   item's to find.
 - **The facet and its `done:` check are refused apart**, at
-  [`schema.md § 53 → The done check`](../plugins/mjolnir/config/schema.md#the-done-check-that-reads-it).
+  [`schema.md § 54 → The done check`](../plugins/mjolnir/config/schema.md#the-done-check-that-reads-it).
   A checker nothing reads would look like a check the project runs, and a check with nothing to
   run would be answered by nothing. A command a host run already mirrors is answered by that run,
   so the local check never repeats a verdict the host already gave.
 - **Setup proposes the checker the tree already configures**, at
-  [`schema.md § 53 → What setup proposes`](../plugins/mjolnir/config/schema.md#what-setup-proposes).
+  [`schema.md § 54 → What setup proposes`](../plugins/mjolnir/config/schema.md#what-setup-proposes).
   It proposes the default, mypy `--strict`, only where the tree configures no checker. A sibling's
   entry is never carried, because its paths are the sibling's. The opt-out is never proposed,
   because it is the person's decision and comes with their reason.
 - **The carrier holds the exit and never judges the code**, at
-  [`schema.md § 53 → The type-check carrier`](../plugins/mjolnir/config/schema.md#the-type-check-carrier-and-what-it-holds).
+  [`schema.md § 54 → The type-check carrier`](../plugins/mjolnir/config/schema.md#the-type-check-carrier-and-what-it-holds).
   A red checker and a checker that could not start are both unanswered. A checker that is not
   installed must not read as one that found nothing.

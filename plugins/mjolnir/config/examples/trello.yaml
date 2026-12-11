@@ -736,7 +736,12 @@ fit_check:
   sources: []
   corpus: skip
 
-# § 53's opt-out, stated rather than left unset: unset is refused wherever a command calls Python.
+try_it:
+  # § 53's absent case: no not-live target is named, so `human_verification` is put as before
+  # and the hand-over says no target is configured.
+  target: none
+
+# § 54's opt-out, stated rather than left unset: unset is refused wherever a command calls Python.
 type_check:
   carrier: none
   absent_reason: "No command, hook or skill here is written in Python."

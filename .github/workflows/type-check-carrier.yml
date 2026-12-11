@@ -1,6 +1,6 @@
 name: Type check carrier
 
-# The carrier that answers § 53's `type_check` done check out of each checker's verdict. What a
+# The carrier that answers § 54's `type_check` done check out of each checker's verdict. What a
 # gate can hold about it is every arm that needs no real checker: the opt-out runs nothing, an
 # entry a host run mirrors is answered there and never run again, a clean tree answers the check,
 # and a planted type error or a checker that could not start leaves it unanswered.

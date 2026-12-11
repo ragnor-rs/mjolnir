@@ -199,7 +199,7 @@ def rendered(artifact: "Artifact", body: str) -> str:
 WORKFLOW, HOOK, SCRIPT = "workflow", "hook", "script"
 
 # Where a generated script goes in an adopting repository, stated once, in the
-# reader, which also needs it: § 53 does not count a script under it as the
+# reader, which also needs it: § 54 does not count a script under it as the
 # project's own Python. ⛔ Unlike a workflow's directory this is **not** a host fact: no
 # host and no git reads it, so there is nothing to hold it to and nothing to
 # read it from. What makes it safe to state here is the pair of properties
