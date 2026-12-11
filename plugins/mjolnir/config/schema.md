@@ -6214,6 +6214,11 @@ is the subset worth asking to run. ⛔ **A touched file no row reaches is listed
 scenario, and never read as nothing to run**: it is a file nobody recorded the coverage of. With
 `covers` absent, the listing reports what a change reaches as *unavailable* rather than empty.
 
+**Which criterion of an item a scenario exercises is not this section's.** A row names a scenario
+and the trees it covers, never an item. Tying a criterion to the scenario that exercises it, and
+running exactly those scenarios for the change, are
+[§ 55](#55-an-items-criteria-tied-to-the-tests-that-exercise-them)'s.
+
 **What `cases` matches, and what a case is.** The glob is read against the path **relative to
 `suite`**, with the wildcards a shell uses and `*` crossing a directory separator — so the default
 reaches every file the suite holds and a narrower one reaches a case nested under it. A case is a
@@ -8595,6 +8600,9 @@ test_tiers:
       establish:            # one of this entry's own needs -> how it is read before a launch
         dependency: "<a preflight command whose exit status answers>"
                             # deploy: "<a target whose verify.identity command prints the commit it serves>"
+      named:                # optional; how the tests an item names are run, § 55's
+        cases: "<the glob a file this suite's cases live in matches>"
+        command: "<runs exactly the node ids appended to it, printing § 16's report>"
   absent_reason: "…"        # required where the carrier is none
   revisit_when: "…"         # where a trigger for the absence exists
 ```
@@ -12579,7 +12587,9 @@ committed into the tree it describes would move the head it is bound to.
 ### The section the change's body carries, and the merge ask it holds
 
 The bundle is outside every tree, so the person deciding the merge reads it in the change's body.
-Every body carries an `Evidence` section. Like the open-items section, its heading is procedure's
+Every body carries an `Evidence` section. Where the item ties its criteria to tests, the section shows those
+too, and the merge ask holds them, by
+[§ 55](#55-an-items-criteria-tied-to-the-tests-that-exercise-them). Like the open-items section, its heading is procedure's
 and no key states it. ⛔ **The section is rendered from the ledger and the bundle, and never written
 by hand**: one row per criterion of the ledger, in its order, with the ledger's wording, the
 reading at the tree's state now, the command, the executed count and the artifact, or the reason a
@@ -13568,6 +13578,122 @@ What was measured: the carrier's and the reader's own suites, and this repositor
 with mypy installed. All 62 scripts passed, and one planted type error read as `fails` on the one
 script carrying it. Two adopters' trees were listed with `--no-check`, and no checker ran there: 4
 and 8 shell scripts, all `uncovered` since neither states a shell entry.
+
+## 55. An item's criteria tied to the tests that exercise them
+
+§ 15 judges coverage per change and per file, and § 48 reads a criterion locally. Neither says
+which end-to-end scenario exercises which criterion of an item, so a change can merge with every
+unit test green and no scenario exercising what the item asked for. This section ties each
+criterion to the tests that exercise it and runs exactly those for the change. ⛔ **The rule is
+§ 15's, carried to the criterion: an uncovered criterion is allowed; an uncovered criterion nobody
+wrote down is not.**
+
+The criteria are the item's ledger's
+([§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)), by id. An item
+keeping no ledger has no criteria here, and a project whose `contract.scope` is `none` behaves as
+it did before this section.
+
+### What a suite states to run the tests an item names
+
+```yaml
+test_tiers:
+  tiers:
+    - tier: end_to_end
+      named:                     # optional; § 31's entry, absent where no item may name its tests
+        cases: "<the glob, from the repository's top, a file this suite's cases live in matches>"
+        command: "<runs exactly the node ids appended to it, and prints § 16's report>"
+```
+
+A suite stating `named` is one whose tests an item may name. ⛔ Both keys are required, neither
+may be blank, and no other key is read. `named` is refused on the person-judged tier, which
+nothing launches. The glob's `*` crosses a directory separator, as § 15's `cases` does. The command
+is handed each node id as one shell-quoted word after it, sorted, and prints § 16's `executed`
+line, so a runner printing something else states a command ending in whatever turns its output
+into that form.
+
+### What a criterion names, and what refuses it
+
+A criterion is tied to **node ids** in § 15's form: `path` for a whole case and `path::name` for one
+scenario of it, the path read from the repository's top. It may carry a written **reason** too,
+which says why no scenario covers it. A tie replaces whatever the criterion was tied to before.
+
+A named test is held by the suites only where all of these hold:
+
+- the path is one the repository tracks, and exactly one suite's `named.cases` matches it;
+- a `path::name` names a scenario the case's source states, read as § 15 reads one: from the
+  source, never from the runner's collection. A case whose scenarios are out of that reading's
+  sight can be named whole and nothing else;
+- in an `end_to_end` suite, where § 15's register is carried, a row of the register names the
+  scenario or its case whole.
+
+⛔ **A test the suites do not hold is refused**, when it is tied and at every reading after. A tie
+is not trusted from when it was made: a case deleted or a row dropped since leaves a tie naming a
+test nothing runs. A criterion reworded in the ledger since it was tied is refused too, so it is
+tied again. A tie naming no test and no reason, and a reason written blank, are refused.
+
+⛔ **On a change § 15 judges, a criterion naming neither a scenario nor a reason is refused.** A
+change is judged where § 15's register is carried and the change touches a tree its `judged`
+lists. A scenario here is a test an `end_to_end` suite holds, so a criterion naming only tests from
+other tiers needs the reason beside them. Where no register is carried, or the change touches no
+judged tree, a criterion may name nothing.
+
+### The run of exactly the named tests
+
+Before the merge, the reviewing leg runs exactly the tests the item names, through each suite's
+`named.command`, once per suite, at the tree's state. Launching a change's test tiers is that leg's
+([§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask)), and this run is an arm
+of that launch:
+
+- ⛔ No run is taken over ties that do not hold.
+- Each suite's needs are established first, by
+  [§ 31 → How a need is established](#how-a-need-is-established-before-a-suite-is-launched). A
+  suite refused on the target asked about, or short of a need, is not run and is reported with
+  the reason.
+- A command [§ 19](#19-a-command-that-spends-and-the-supervision-it-is-refused-without) says
+  spends is not run by the carrier, for the reason § 31's preflights are not: a command the carrier
+  runs is one the spend guard never sees. ⚠️ So a suite whose named command spends has no run
+  here, and every test it holds reads `not run`.
+- Each run is kept with § 44's binding (head, tree and configuration) read before and after it,
+  the command, its exit status, the tail of its output and the count it printed. A run over a tree
+  that changed while it ran is not kept.
+- ⛔ **A run passes only where it exited zero, executed one case or more, and every skip says what
+  it wanted** — § 48's rule for a reading, and § 16's count is the only evidence a run ran. A run
+  that executed nothing reads failing, never passing.
+
+A test reads the latest run that held it: `passing` or `failing` where that run is at the tree's
+state now, ⛔ **`stale` where it was taken at another head, tree or configuration, never
+passing**, and `not run` where no run held it.
+
+### What the person deciding the merge is shown
+
+§ 48's `Evidence` section shows, per criterion, each test it is tied to with that test's latest
+run (its state, executed count and head), or the reason it stands uncovered. A line above the table
+says whether every tie holds, and names each refusal where one does not. ⛔ The column and the line
+are rendered only where the item ties something or a refusal stands, so a project that states
+nothing renders the section exactly as before.
+
+⛔ **The merge ask is withdrawn while a tie does not hold, or while a test's latest run is stale**,
+for § 48's reason that the evidence then predates the change's head. A test not run, or failing,
+withdraws nothing: it is shown in the section, and the person reads it there.
+
+### The record, and what the ties carrier holds
+
+The record is kept beside the item's ledger, in § 11's store under `ties/` and the same repository
+name, and is never committed, for § 44's reason.
+
+`plugins/mjolnir/scripts/ties.py` is the one carrier:
+
+| Operation | What it does |
+|---|---|
+| `tie` | names what exercises one criterion, refusing a test the suites do not hold |
+| `check` | holds every tie to the tree now, and the requirement over a judged change |
+| `plan` | prints the command each suite runs |
+| `run` | runs those commands and keeps each run |
+| `read` | reports every criterion's tests and latest runs |
+
+Whether a test exercises the behaviour its criterion names is the tying role's judgement and the
+reviewer's after it. The carrier holds that the test exists where a suite runs it, the requirement,
+the exact command, the count and the binding.
 
 ## What the toolkit installs into a project, and what takes it out
 
