@@ -722,13 +722,26 @@ def read(bundle: reader.Block, item_ledger: reader.Block, now: reader.Block) -> 
 
 
 def current(resolved: reader.Config, root: str, item: str) -> reader.Block | None:
-    """`read`'s answer at the tree's state now; None where the item keeps no ledger."""
+    """`read`'s answer at the tree's state now; None where the item keeps no ledger.
+
+    The tests tied to each criterion (§ 55) ride beside it under `ties`, read
+    at the same state, so the section shows them and the ask holds them.
+    """
+    import ties  # noqa: E402 -- imported here, since the ties carrier imports this one
+
     ledger_path = ledger.path_for(resolved, root, item)
     if not os.path.exists(ledger_path):
         return None
     item_ledger = ledger.load(ledger_path, item)
     now = ledger.binding(root, ledger.config_digest(resolved))
-    return read(load(path_for(resolved, root, item), item), item_ledger, now)
+    answer = read(load(path_for(resolved, root, item), item), item_ledger, now)
+    try:
+        tied = ties.current(resolved, root, item)
+    except ties.Unreadable as error:
+        raise Unreadable(str(error)) from error
+    if tied is not None and tied.get("tied") is True:
+        answer["ties"] = tied
+    return answer
 
 
 # --- the section a change's body carries, and the ask it holds --------------
@@ -766,10 +779,22 @@ def section(answer: reader.Block | None) -> str:
     else:
         passed = "no QA critic's pass is recorded"
     holds = "The bundle holds." if answer.get("holds") is True else "The bundle does not hold."
+    # ⛔ The tests column is rendered only where the item ties something (§ 55), so an item
+    # tying nothing renders the section exactly as it did before that section existed.
+    tied = reader.as_block(answer.get("ties"))
+    tests = {reader.as_text(entry.get("id")): entry for entry in reader.as_blocks(tied.get("criteria"))}
     lines = [f"Rendered from the criteria ledger and the evidence bundle ({CITATION}) at `{at}`; "
-             f"{passed}. {holds}", "",
-             "| Criterion | Reading | Command | Executed | Artifact |",
-             "|---|---|---|---|---|"]
+             f"{passed}. {holds}", ""]
+    if tied:
+        refused_ties = reader.as_texts(tied.get("refused"))
+        lines[-1:] = [f"The tests tied to the criteria (§ 55): "
+                      + ("every tie holds." if not refused_ties else
+                         "; ".join(refused_ties) + "."), ""]
+        lines += ["| Criterion | Reading | Command | Executed | Artifact | Tests |",
+                  "|---|---|---|---|---|---|"]
+    else:
+        lines += ["| Criterion | Reading | Command | Executed | Artifact |",
+                  "|---|---|---|---|---|"]
     for entry in reader.as_blocks(answer.get("criteria")):
         state = reader.as_text(entry.get("reading"))
         shown = state
@@ -789,6 +814,11 @@ def section(answer: reader.Block | None) -> str:
                  _cell(shown), _code(command) if command else NONE,
                  str(count) if isinstance(count, int) else NONE,
                  f"{_code(os.path.basename(kept))} {_code(digest)}" if kept else NONE]
+        if tied:
+            import ties  # noqa: E402 -- imported here, since the ties carrier imports this one
+
+            shown_tests = ties.cell(tests.get(reader.as_text(entry.get("id")), {}))
+            cells.append(_cell(shown_tests) if shown_tests else NONE)
         lines.append(f"| {' | '.join(cells)} |")
     return "\n".join(lines)
 
@@ -866,7 +896,9 @@ def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str
     but the head about to merge with nothing beyond it (`clean`). Withdrawn too
     where the body's section is not what the ledger and the bundle render now,
     since a section written by hand, or rendered at an earlier state, shows the
-    person something other than the evidence. An open, failing or uncovered
+    person something other than the evidence. Where the item ties its criteria
+    to tests (§ 55), withdrawn too over a tie that does not hold and over a
+    named test whose latest run is stale. An open, failing or uncovered
     criterion withdraws nothing: it is shown in the section, and the person
     reads it there.
     """
@@ -891,6 +923,12 @@ def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str
         elif critic_reading.get("confirmed") is not True:
             withdrawn.append("no QA critic's pass is recorded over the bundle, so no reader "
                              "judged the readings")
+        tied = reader.as_block(answer.get("ties"))
+        for tie_refusal in reader.as_texts(tied.get("refused")):
+            withdrawn.append(f"a tie does not hold (§ 55): {tie_refusal}")
+        for stale in reader.as_texts(tied.get("stale")):
+            withdrawn.append(f"{stale}, so the named tests were not run at the head about to "
+                             f"merge (§ 55)")
     rendered = section(answer)
     lines = body.splitlines()
     found = [lines[start + 1:end] for start, end in _spans(lines)]

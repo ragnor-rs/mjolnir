@@ -1449,6 +1449,13 @@ ANSWERED_BY: dict[str, Answer] = {
     "test_tiers.tiers.refused_on": ask(
         "Which targets is this tier never run against?",
     ),
+    "test_tiers.tiers.named.cases": ask(
+        "Which files hold this suite's cases, so an item can name one of its tests (§ 55)? "
+        "A glob from the repository's top; leave `named` out where no item names its tests.",
+    ),
+    "test_tiers.tiers.named.command": ask(
+        "Which command runs exactly the test ids handed to it, printing § 16's report?",
+    ),
     "test_tiers.tiers.establish.*": ask(
         "For this need, how is it established before the suite starts? For "
         "`deploy`, the target whose `verify.identity` command prints the commit "

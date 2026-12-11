@@ -354,6 +354,22 @@ Where it reports one kept, this role runs, per criterion with a test form:
 ⛔ **Nothing fixes when this happens in the pass**: before the work or after it, a criterion at a
 time or all at once. The order changes only where step 3 takes the red.
 
+**Where the item keeps a ledger, each criterion is tied to the tests that exercise it.**
+[`§ 55`](../../config/schema.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them) states
+what a criterion may name, what refuses it, and when a criterion has to name a scenario or a
+reason. This role ties them, since it knows which tests exercise the work:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ties.py" tie --item <the item> --criterion <id> \
+  --test <a test's id, once per test> [--reason <why no scenario covers it>] --root <work-root>
+```
+
+A refused tie names why the suites do not hold the test, and the test or the tie is fixed. A
+criterion nothing exercises is tied to a reason and no test. Then
+`ties.py check --item <the item> --root <work-root>` holds every tie to the tree, and on a change
+§ 15 judges a criterion naming neither a scenario nor a reason is a bullet unanswered. Running the
+named tests is not this leg's: the reviewing leg launches them.
+
 Nothing this pass writes carries a record of the pass that wrote it
 ([`§ An artifact states what is true now`](../../config/schema.md#an-artifact-states-what-is-true-now)).
 A stale line is replaced, not annotated beside its replacement, and what this pass did goes in the

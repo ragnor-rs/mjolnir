@@ -2686,6 +2686,9 @@ class Config:
                         for need in as_list(entry.get("needs"))
                         if isinstance(need, str)
                     },
+                    # § 55's way of running exactly the tests an item names,
+                    # `null` where the suite states none.
+                    "named": entry.get("named"),
                 }
             )
         report: list[Value] = []
@@ -5850,7 +5853,13 @@ TIER_ENTRY_KEYS = {
     "workflow",
     "command",
     "establish",
+    "named",
 }
+
+# The keys of a suite's `named` (§ 55): the files its cases live in, and the
+# command that runs exactly the node ids it is handed. Both are required where
+# the key is written, since either alone runs nothing an item could name.
+TIER_NAMED_KEYS = ("cases", "command")
 
 # The one need § 31 establishes by reading rather than by a preflight: the
 # commit a target serves, read through § 41's `identity`, compared with the
@@ -5969,6 +5978,56 @@ def _validate_establish(
                 f"is {way!r}, a target this same suite is refused on (§ 31). A "
                 "suite never run against a target cannot have its deploy "
                 "established there: one of the two keys is wrong.",
+            )
+
+
+def _validate_named(entry: Block, where: str, tier: str) -> None:
+    """§ 55's `named`: how a suite runs exactly the tests an item names.
+
+    ⛔ Every arm refuses a statement nothing could perform. A glob alone holds
+    a test nothing can run, a command alone runs tests no file list can be
+    held against, and either written blank answers the question it was written
+    for with nothing.
+    """
+    if "named" not in entry:
+        return
+    at = f"{where}.named"
+    named = entry["named"]
+    if tier == PERSON_JUDGED_TIER:
+        raise ConfigError(
+            at,
+            f"is written on an `{PERSON_JUDGED_TIER}` suite (§ 55). That tier is "
+            "answered by a person and launched by nothing, so a test an item "
+            "names in it has no run to be read by.",
+        )
+    if not isinstance(named, dict):
+        raise ConfigError(
+            at,
+            f"is {named!r}; § 55 states it as a mapping of `cases`, the glob the "
+            "suite's case files match, and `command`, which runs the node ids "
+            "handed to it and prints § 16's report.",
+        )
+    unknown = sorted(set(named) - set(TIER_NAMED_KEYS))
+    if unknown:
+        raise ConfigError(
+            at,
+            f"carries {unknown}, which § 55 does not state; its keys are "
+            f"{', '.join(TIER_NAMED_KEYS)}. A key nothing reads states a rule "
+            "nothing performs.",
+        )
+    for key in TIER_NAMED_KEYS:
+        value = named.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise ConfigError(
+                f"{at}.{key}",
+                f"is {value!r}, which states nothing (§ 55): "
+                + (
+                    "it is the glob, read from the repository's top, that a "
+                    "file this suite's cases live in matches."
+                    if key == "cases"
+                    else "it is the command that runs exactly the node ids "
+                    "appended to it and prints § 16's report."
+                ),
             )
 
 
@@ -6194,6 +6253,7 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
                         "only a person can answer, answered by reasoning about "
                         "it.",
                     )
+            _validate_named(entry, where, tier)
             # ⛔ And the answerer it defers to is held to existing. Without this
             # the derivation's second column is a sentence rather than a rail: a
             # project classifying a suite as person-judged while its `done:` list
@@ -6300,6 +6360,7 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
                     )
 
         _validate_establish(data, entry, where, tier, needs)
+        _validate_named(entry, where, tier)
 
         workflow = _tier_text(
             entry,
@@ -26671,6 +26732,25 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a holder written blank, which reads as a criterion that is held",
          "test_tiers.tiers[0].selection_held_by",
          _a_test_tiers_block(selection_held_by="   ")),
+        # § 55's `named`, each arm a statement nothing could perform.
+        ("a way of running named tests that is no mapping",
+         "test_tiers.tiers[0].named",
+         _a_test_tiers_block(named="pytest")),
+        ("a way of running named tests with no command",
+         "test_tiers.tiers[0].named.command",
+         _a_test_tiers_block(named={"cases": "tests/*.py"})),
+        ("a way of running named tests whose glob is blank",
+         "test_tiers.tiers[0].named.cases",
+         _a_test_tiers_block(named={"cases": "  ", "command": "pytest"})),
+        ("a way of running named tests carrying a key § 55 does not state",
+         "test_tiers.tiers[0].named",
+         _a_test_tiers_block(named={"cases": "tests/*.py", "command": "pytest",
+                                    "timeout": "60"})),
+        ("a way of running named tests on the person-judged tier",
+         "test_tiers.tiers[0].named",
+         _a_test_tiers_block(tier="acceptance", needs=["deploy"], stood_up_by=_DROP,
+                             started=_DROP, named={"cases": "tests/*.py",
+                                                   "command": "pytest"})),
         ("refused targets written as one target rather than a list",
          "test_tiers.tiers[0].refused_on",
          _a_test_tiers_block(refused_on="a-target")),
