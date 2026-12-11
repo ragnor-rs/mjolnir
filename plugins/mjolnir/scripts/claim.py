@@ -141,6 +141,9 @@ SAID_CHARACTERS = 300
 # item -- so those projects state `--item` and the parse declines.
 NUMERIC_ITEM = re.compile(r"^(\d+)(?:-|$)")
 
+# An identifier a tracker qualifies with its project key, `<KEY>-<number>`, and the number in it.
+KEYED_ITEM = re.compile(r"^[A-Za-z][A-Za-z0-9_]*-([1-9]\d*)$")
+
 
 class ClaimError(RuntimeError):
     """A refusal, or a failure to read the store the claim lives in."""
@@ -286,10 +289,18 @@ def ref_is_for_item(branch: str, item: str) -> bool:
     names the item is the leaf. ⚠️ This is a **candidate** test and never an answer -- a ref it
     matches may have landed, and reading the match itself as *taken* is the defect it exists to
     feed, not to commit.
+
+    ⛔ **An identifier carrying a project key also matches a leaf led by its number alone**: a
+    claim taken before the tracker's identifier named the branch carries the number only, and a
+    later start resolves the item to its key. Matched apart, the earlier claim reads as free and
+    two sessions hold one item. A tracker's key is one project's (§ 3), so the number alone names
+    no other item there.
     """
     tail = branch.rsplit("/", 1)[-1]
     item = str(item)
-    return tail == item or tail.startswith(item + "-")
+    keyed = KEYED_ITEM.match(item)
+    forms = [item, str(keyed.group(1))] if keyed else [item]
+    return any(tail == form or tail.startswith(form + "-") for form in forms)
 
 
 # --------------------------------------------------------------------------------------------
@@ -1741,6 +1752,38 @@ def _load_tracker_port(configuration: config.Config) -> port.Port:
     import port  # noqa: PLC0415 -- only `take` with an item needs the tracker
 
     return port.Port(configuration, port.port_spec())
+
+
+def tracker_identifier(item: str, *, skills_root: str | Path = ".") -> str:
+    """The item as the tracker's own `item_number` answers it, which every name here derives from.
+
+    ⛔ **Read before the branch, the tree and the by-item lookup are derived**, so two forms of
+    one item cannot publish two names: on a tracker whose identifier is a key, `693` and
+    `<KEY>-693` would otherwise slug to two refs, and `refs_for_item` matches neither from the
+    other -- two sessions holding one item, each believing the claim is free. The answer is the
+    operation's, which makes no host call, so `status` asks it as cheaply as `take` does.
+
+    A refusal is a stop naming what the tracker said, never the argument used as given. Where
+    nothing can answer -- no configuration, or a tracker with no `item_number` -- the item is
+    the argument, which is § 3's fallback for that operation.
+    """
+    import config  # noqa: PLC0415 -- only a command with an item needs the configuration
+
+    configuration, _why = config.read_or_why(str(skills_root))
+    if configuration is None:
+        return item
+    tracker = _load_tracker_port(configuration)
+    if not tracker.implements("item_number"):
+        return item
+    try:
+        outcome = tracker.invoke("item_number", item)
+    except config.ConfigError as refused:
+        raise ClaimError(
+            f"refused: the tracker does not read {item!r} as an item, so no branch can be "
+            f"named for it: {refused}"
+        ) from refused
+    answered = str(outcome.result).strip() if outcome.performed and outcome.result else ""
+    return answered or item
 
 
 def _role_to_assign(configuration: config.Config, stated: str | None) -> tuple[str | None, str]:
@@ -3444,6 +3487,97 @@ def _status_project(root: Path, example: str, reversal: str | None = None) -> st
     stated.parent.mkdir(parents=True, exist_ok=True)
     stated.write_text(text)
     return str(root)
+
+
+def _hold_identifier(suite: Suite) -> None:
+    """One item, one name: every command derives from what the tracker's `item_number` answers."""
+    import config  # noqa: PLC0415 -- see `_load_tracker_port`
+
+    this_module = sys.modules[__name__]
+    # A tracker whose identifier is a key, as § 3 states one may be: the number alone is
+    # qualified, the key is kept, and anything else is refused. ⛔ Composed, never a literal key.
+    project = "PRJ"
+
+    def numbers(item: object) -> str:
+        text = str(item).strip()
+        if text.isdecimal() and not text.startswith("0"):
+            return f"{project}-{text}"
+        if re.fullmatch(rf"{project}-[1-9]\d*", text):
+            return text
+        raise config.ConfigError("tracker.operations.item_number", f"was handed {item!r}")
+
+    def reads(number: str) -> dict[str, object]:
+        # The example's first status, so the tracker reading holds nothing and the ref decides.
+        return {"number": number, "status": "Todo", "assignees": []}
+
+    keyed: dict[str, object] = {"item_number": numbers, "read_item": reads}
+    unnumbered: dict[str, object] = {"read_item": reads}
+
+    def ran(tracker: dict[str, object], argv: list[str]) -> tuple[int, str, str]:
+        kept = _load_tracker_port
+        setattr(this_module, "_load_tracker_port", _fake_tracker(tracker))
+        out, err = io.StringIO(), io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = main(argv)
+        finally:
+            setattr(this_module, "_load_tracker_port", kept)
+        return code, out.getvalue(), err.getvalue()
+
+    with tempfile.TemporaryDirectory() as world:
+        class _Stack:
+            name = world
+
+        _origin, one, two = _bare_world(_Stack())
+        _status_project(Path(one), "github-projects.yaml")
+        _status_project(Path(two), "github-projects.yaml")
+
+        def named(tracker: dict[str, object], item: str) -> tuple[int, str, str]:
+            return ran(tracker, ["name", "--branch-prefix", "feature", "--item", item,
+                                 "--title", "x", "--skills-root", one])
+
+        bare, keyed_name = named(keyed, "7"), named(keyed, f"{project}-7")
+        suite.ok("⛔ a number and its key name one branch, the tracker's own identifier",
+                 bare[0] == 0 and bare[1] == keyed_name[1] == f"feature/{project}-7-x\n",
+                 repr((bare, keyed_name)))
+        refused = named(keyed, "07")
+        suite.ok("⛔ an item the tracker does not read is refused, naming what it said",
+                 refused[0] == 1 and "does not read '07' as an item" in refused[2]
+                 and not refused[1], repr(refused))
+        plain = named(unnumbered, "7")
+        suite.ok("and a tracker with no `item_number` leaves the item as given",
+                 plain[0] == 0 and plain[1] == "feature/7-x\n", repr(plain))
+
+        take = ["take", "--branch-prefix", "feature", "--title", "x"]
+        first = ran(keyed, [*take, "--item", "7", "--repo-root", one,
+                            "--tree-dir", str(Path(world) / "trees-one"), "--skills-root", one])
+        second = ran(keyed, [*take, "--item", f"{project}-7", "--repo-root", two,
+                             "--tree-dir", str(Path(world) / "trees-two"), "--skills-root", two])
+        suite.ok("⛔ a claim taken by number refuses a second taken by key, the race this closes",
+                 first[0] == 0 and f"claimed `feature/{project}-7-x`" in first[1]
+                 and second[0] == 1, repr((first, second)))
+        asked = ran(keyed, ["status", "--repo-root", two, "--item", "7",
+                            "--tree-dir", str(Path(world) / "trees-two"), "--skills-root", two])
+        suite.ok("and `status` asked by number reads that claim as taken",
+                 asked[0] == 0 and f"feature/{project}-7-x" in asked[1]
+                 and "free" not in asked[1].split("\n", 1)[0], repr(asked))
+
+        # ⛔ A claim published by number before the tracker's identifier named branches: a
+        # tracker with no `item_number` takes it under the bare name, and a start that resolves
+        # the item to its key still finds it.
+        earlier = ran(unnumbered, [*take, "--item", "9", "--repo-root", one,
+                                   "--tree-dir", str(Path(world) / "trees-one"),
+                                   "--skills-root", one])
+        later = ran(keyed, [*take, "--item", "9", "--repo-root", two,
+                            "--tree-dir", str(Path(world) / "trees-two"), "--skills-root", two])
+        suite.ok("⛔ a claim named by the bare number refuses a later start resolved to the key",
+                 earlier[0] == 0 and "claimed `feature/9-x`" in earlier[1] and later[0] == 1
+                 and "feature/9-x" in later[2], repr((earlier, later)))
+        suite.ok("and a key matches only a leaf led by its own number",
+                 ref_is_for_item("feature/9-x", f"{project}-9")
+                 and not ref_is_for_item("feature/19-x", f"{project}-9")
+                 and not ref_is_for_item("feature/9-x", f"{project}-19")
+                 and not ref_is_for_item(f"feature/{project}-9-x", "9"), "")
 
 
 def _hold_status(suite: Suite) -> None:
@@ -5735,6 +5869,7 @@ def self_test() -> int:
 
     _hold_assignee(suite)
     _hold_status(suite)
+    _hold_identifier(suite)
     _hold_tracker_reading(suite)
     _hold_attempts(suite)
 
@@ -5852,6 +5987,12 @@ def main(argv: list[str]) -> int:
     namer.add_argument("--branch-prefix", required=True, help="a function of the item's type (§ 4.1)")
     namer.add_argument("--item", required=True, help="the item's own identifier")
     namer.add_argument("--title", required=True, help="the title the slug derives from (§ 8)")
+    namer.add_argument(
+        "--skills-root",
+        default=".",
+        help="the root the configuration is resolved relative to, whose tracker answers the "
+        "item's identifier",
+    )
 
     # ⛔ The derivation on its own, for the reason `name` above is one: § 30's
     # `destination: null` means *the integration branch*, and this surface carries no key naming
@@ -5903,6 +6044,13 @@ def main(argv: list[str]) -> int:
             default=None,
             help="override; derived from the remote's default branch when omitted",
         )
+        if name == "status":
+            node.add_argument(
+                "--skills-root",
+                default=".",
+                help="the root the configuration is resolved relative to, whose tracker answers "
+                "the item's identifier",
+            )
         if name in ("take", "status"):
             node.add_argument(
                 "--item",
@@ -5983,6 +6131,10 @@ def main(argv: list[str]) -> int:
         return 2
 
     try:
+        # ⛔ One identifier for the item before anything is derived from it, so `name`, `take` and
+        # `status` all ask about the ref one form of the item names.
+        if args.command in ("name", "take", "status") and args.item:
+            args.item = tracker_identifier(args.item, skills_root=args.skills_root)
         if args.command == "name":
             # All three are required by `name`'s parser, so none is ever absent here.
             print(branch_for(args.branch_prefix or "", args.item or "", args.title or ""))
