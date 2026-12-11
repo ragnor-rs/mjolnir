@@ -13396,8 +13396,11 @@ command: a label reads that way. A lone path, or any glob, outside a command key
 not a script run.
 
 The toolkit's own scripts do not count, because they are already held to the toolkit's own gate.
-That covers a script under `$CLAUDE_PLUGIN_ROOT` or `${CLAUDE_PLUGIN_ROOT}`, and one the installer
-copied into the adopting project's `.mjolnir/`. A Python entry point that is not an interpreter,
+That covers a script under `$CLAUDE_PLUGIN_ROOT` or `${CLAUDE_PLUGIN_ROOT}`, one the installer
+copied into the adopting project's `.mjolnir/`, and one named by an absolute or a `~` path whose
+real location, `~` expanded and links followed, is inside the plugin the reader ships in. Whose
+code it is turns on where the script is, not on how the path is spelled. A relative path is read as
+the project's own. A Python entry point that is not an interpreter,
 `pytest` for one, is not counted: what it runs is whatever its package names.
 
 ⚠️ **The condition reads the configuration and nothing else.** Python that only a hook or a skill's
