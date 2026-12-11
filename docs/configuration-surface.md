@@ -4717,3 +4717,37 @@ filed as build work. The rule is
   [`schema.md § 52 → The fit carrier`](../plugins/mjolnir/config/schema.md#the-fit-carrier-and-what-it-holds). Whether a
   request fits is a reading only the role can take. What a script can hold is that every citation
   exists or is well formed, that a verdict read something, and that nothing was performed.
+
+## A static type check on the code mjolnir runs, stated rather than defaulted
+
+**Mjolnir's own scripts were held to a strict typing gate, and the code it runs inside a project was
+held to nothing.** A project's check commands, deploy commands, `resource_up` and `resource_stop`,
+skills and hooks run inside a role's own leg. A type error in any of them fails there, and the role
+reads the failure as the step's answer. On 2026-12-10 the person ruled three things (#589): Python
+goes first and the checker is a key per language, the check is on by default and skipping it is a
+recorded opt-out, and only the code mjolnir runs is in scope, never the application's. The rule is
+[`schema.md § 53`](../plugins/mjolnir/config/schema.md#53-the-static-type-check-the-code-mjolnir-runs-is-held-to).
+
+- **Unwritten is refused wherever the configuration calls Python**, at
+  [`schema.md § 53 → The keys`](../plugins/mjolnir/config/schema.md#the-keys-and-when-the-facet-must-be-stated).
+  The alternative was a report that let every role keep running. On 2026-12-11 the person chose
+  the refusal (#590): a warning beside a running role reads as a configuration that has no check
+  to run, which is the silent default the ruling forbids. The cost is that every adopter whose
+  configuration calls Python stops until it states the key or the opt-out, one edit that setup
+  proposes. The condition reads the configuration's commands rather than one key's value, so it
+  stays in prose rather than a `# required_when` marker. Scripts under the plugin root are the
+  toolkit's own and are held to its own gate, so they do not count.
+- **The facet and its `done:` check are refused apart**, at
+  [`schema.md § 53 → The done check`](../plugins/mjolnir/config/schema.md#the-done-check-that-reads-it).
+  A checker nothing reads would look like a check the project runs, and a check with nothing to
+  run would be answered by nothing. A command a host run already mirrors is answered by that run,
+  so the local check never repeats a verdict the host already gave.
+- **Setup proposes the checker the tree already configures**, at
+  [`schema.md § 53 → What setup proposes`](../plugins/mjolnir/config/schema.md#what-setup-proposes).
+  It proposes the default, mypy `--strict`, only where the tree configures no checker. A sibling's
+  entry is never carried, because its paths are the sibling's. The opt-out is never proposed,
+  because it is the person's decision and comes with their reason.
+- **The carrier holds the exit and never judges the code**, at
+  [`schema.md § 53 → The type-check carrier`](../plugins/mjolnir/config/schema.md#the-type-check-carrier-and-what-it-holds).
+  A red checker and a checker that could not start are both unanswered. A checker that is not
+  installed must not read as one that found nothing.

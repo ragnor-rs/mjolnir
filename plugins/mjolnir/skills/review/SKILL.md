@@ -472,6 +472,12 @@ must be run locally**, because nothing else will ever answer it — already mirr
 comparison against whatever an entry mirrors rather than against one string, which is
 [`§ 2`](../../config/schema.md#2-code-host)'s fact.
 
+**The static type check is one of those commands**, where the project states one
+([`§ 53`](../../config/schema.md#53-the-static-type-check-the-code-mjolnir-runs-is-held-to)):
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" decide` names which entries a host run
+answers, and `run --root <the tree>` runs the rest. ⛔ A red checker, or one that could not run, is a
+finding of this pass and never a passing change.
+
 Which of the two a given command is, is read, not judged, and the same consumer answers both halves
 — the mapping, and whether the mirroring run reaches this change:
 

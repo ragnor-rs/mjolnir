@@ -847,6 +847,12 @@ fit_check:
   sources: []
   corpus: skip
 
+# § 53's opt-out, stated rather than left unset: unset is refused wherever a command calls Python.
+type_check:
+  carrier: none
+  absent_reason: "The commands here run the build tool of a statically typed language; none is Python."
+  revisit_when: "A command, hook or skill here is written in Python."
+
 # § 40's absent case. Two environments and no accepted role: a release branch is verified on the
 # first and shipped from the second, and both moves write the finished state — so there is no
 # state a verdict could be recorded into, and ⛔ nothing here reads one as a precondition either.

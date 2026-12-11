@@ -1,0 +1,49 @@
+name: Type check carrier
+
+# The carrier that answers § 53's `type_check` done check out of each checker's verdict. What a
+# gate can hold about it is every arm that needs no real checker: the opt-out runs nothing, an
+# entry a host run mirrors is answered there and never run again, a clean tree answers the check,
+# and a planted type error or a checker that could not start leaves it unanswered.
+#
+# ⚠️ The checker is a plant that reddens on a marker, because this run installs no real one. What
+# stays unheld is stated rather than assumed away: whether a real checker's exit means what it
+# says is that checker's, so nothing here reads mypy or pyright themselves.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the suite reads only the configuration examples in the checkout.
+permissions: {}
+
+jobs:
+  type-check-carrier:
+    name: Type check carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader this check runs on needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each verdict and assert the check's answer
+        run: python3 plugins/mjolnir/scripts/type_check.py --self-test

@@ -627,6 +627,12 @@ fit_check:
   sources: []
   corpus: skip
 
+# § 53's opt-out, stated rather than left unset: unset is refused wherever a command calls Python.
+type_check:
+  carrier: none
+  absent_reason: "No command, hook or skill here is written in Python."
+  revisit_when: "One is."
+
 # § 40's absent case, and the shape worth showing: this project **deploys** and still judges
 # nothing through the procedure, because its ladder maps no `accepted` role at all — an item goes
 # from code landed to finished and there is no state between them for a verdict to be written

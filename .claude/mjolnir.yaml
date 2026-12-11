@@ -108,6 +108,12 @@ host:
     - workflow: "Approach ask carrier"
       mirrors: "python3 plugins/mjolnir/scripts/approach.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # § 53's carrier. ⚠️ This repository's own checker is answered by `Strict typing`, so no
+    # entry here is run locally. What this run holds is every verdict planted against a checker the
+    # suite stands in for, and never a real checker's judgement.
+    - workflow: "Type check carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/type_check.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     # § 44's carrier. ⚠️ No role here opens a ledger yet. What this run holds is every shape § 44
     # refuses, every stale reading, that a state is read only off a test whose red was observed and
     # which a test critic confirmed, and the shipped test writer's tool list, against a repository
@@ -548,6 +554,9 @@ readiness:
 done:
   - { check: gate_green, answered_by: procedure,
       stop: "The host's own runs are not green for this commit." }
+  # § 53. Answered by the `Strict typing` run, which mirrors the checker's command below.
+  - { check: type_check, answered_by: procedure,
+      stop: "The static type check is red or did not run for this commit." }
   - { check: merged, answered_by: procedure,
       stop: "The change has not landed on the integration branch." }
 
@@ -1252,6 +1261,16 @@ fit_check:
   runs: at_filing
   sources: ["docs/divergences-and-rulings.md", "plugins/mjolnir/config/schema.md"]
   corpus: skip
+
+type_check:
+  # § 53. Every command this configuration names is a Python script of this repository, held to
+  # tools/check_typing.py: mypy --strict plus every flag that forbids `Any`, over every tracked
+  # module. The command is the one the `Strict typing` run mirrors, so that run answers it.
+  carrier: checker
+  checkers:
+    - language: python
+      command: "python3 tools/check_typing.py --self-test"
+      paths: ["plugins/mjolnir/scripts", "plugins/mjolnir/skills", "tools"]
 
 verify:
   # § 40's absent case, and it holds here for the first of that section's two shapes: `deploy: []`

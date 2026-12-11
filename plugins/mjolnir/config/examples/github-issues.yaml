@@ -142,6 +142,8 @@ readiness:
 # rather than an omission (§ 13). `merged` last is what makes the gate block the merge.
 done:
   - { check: gate_green, answered_by: procedure, stop: "The host's runs are not green for this commit." }
+  # Reads `type_check` below; the check carries no command of its own (§ 53).
+  - { check: type_check, answered_by: procedure, stop: "The static type check is red or did not run." }
   - { check: merged, answered_by: procedure, stop: "The change has not landed." }
 
 # The stated absence (§ 17): the host above mirrors the one command this project has, so every
@@ -553,6 +555,15 @@ fit_check:
   runs: at_filing
   sources: ["docs/decisions/**/*.md"]
   corpus: read
+
+type_check:
+  # § 53 stated: the project's own hooks and the scripts its commands run are Python, held to a
+  # strict checker. No host run mirrors the command, so the finishing role runs it in the tree.
+  carrier: checker
+  checkers:
+    - language: python
+      command: "mypy --strict .claude/hooks ops/checks"
+      paths: [".claude/hooks", "ops/checks"]
 
 # § 40's absent case, in its other shape: `deploy: []` above, so there is no target for a
 # criterion to be measurable **on**. ⛔ Not a project whose work goes unjudged — somebody reads

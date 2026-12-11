@@ -4728,6 +4728,18 @@ class Config:
                 "whether anybody cuts one by hand: "
                 f"{' '.join(str(reason).split())}"
             )
+        # § 53, and reported for the reason § 15's is: a role that would have
+        # read the type check learns that the project decided to run none,
+        # rather than meeting a key that is not there. ⛔ Reported as no static
+        # check on the code mjolnir runs and never as code that type-checks.
+        if self.get(TYPE_CHECK_CARRIER) == "none":
+            reason = self.get(f"{TYPE_CHECK_KEY}.absent_reason")
+            out.append(
+                f"No static type check is carried (`{TYPE_CHECK_CARRIER}: none`), so "
+                "the code mjolnir runs here is held to no checker and the done list "
+                "carries no `type_check` check. ⛔ Not a statement that the code "
+                f"type-checks (§ 53): {' '.join(str(reason).split())}"
+            )
         if self.get("executed.carrier") == "none":
             reason = self.get("executed.absent_reason")
             out.append(
@@ -5631,7 +5643,7 @@ CONTEXTUAL = {
 }
 
 
-# § 13 binds four of its five checks to an answerer and leaves `checklist_ticked`
+# § 13 binds five of its six checks to an answerer and leaves `checklist_ticked`
 # to the project. Spelled out here for the same reason the sentinels above are,
 # and held to the surface by the same loop: which member of a set a rule turns on
 # is the part an alternation cannot state. A check the surface adds without a
@@ -5639,6 +5651,7 @@ CONTEXTUAL = {
 BOUND_ANSWERERS = {
     "gate_green": "procedure",
     "local": "procedure",
+    "type_check": "procedure",
     "human_verification": "human",
     "merged": "procedure",
 }
@@ -9667,6 +9680,177 @@ def _validate_fit_check(data: Block) -> None:
             "would judge a request against the design while reading none of it (§ 52). "
             f"List the design documents in `{FIT_CHECK_SOURCES}`, or state "
             f"`{FIT_CHECK_CORPUS}: read`.",
+        )
+
+
+# § 53's facet: the checker the code mjolnir runs is held to, per language, and
+# the opt-out. The `done:` check that reads it is named once, here.
+TYPE_CHECK_KEY = "type_check"
+TYPE_CHECK_CARRIER = f"{TYPE_CHECK_KEY}.carrier"
+TYPE_CHECK_CHECKERS = f"{TYPE_CHECK_KEY}.checkers"
+TYPE_CHECK_CHECKER = "checker"
+TYPE_CHECK_DONE = "type_check"
+
+# What opens a command that calls Python (§ 53): an interpreter by name, or a
+# `.py` script, after any variable assignments. ⛔ The toolkit's own scripts,
+# addressed through the plugin root, are held to the toolkit's own gate and do
+# not count -- an adopter whose only Python is the toolkit's would otherwise be
+# asked to type-check code it does not own.
+PYTHON_INTERPRETER = re.compile(r"^(?:.*/)?python(?:3(?:\.\d+)?)?$")
+PYTHON_SCRIPT = re.compile(r"\.py$")
+PLUGIN_ROOT_WORDS = ("$CLAUDE_PLUGIN_ROOT", "${CLAUDE_PLUGIN_ROOT}")
+COMMAND_SEPARATORS = re.compile(r"&&|\|\||;|\|")
+ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+
+
+def _calls_python(command: str) -> bool:
+    """Whether one string, read as a command, opens a Python program (§ 53)."""
+    for part in COMMAND_SEPARATORS.sub("\n", command).splitlines():
+        words = [word.strip("\"'") for word in part.split()]
+        while words and ASSIGNMENT.match(words[0]):
+            words.pop(0)
+        if not words:
+            continue
+        first = words[0]
+        if any(root in first for root in PLUGIN_ROOT_WORDS):
+            continue
+        if PYTHON_INTERPRETER.match(first):
+            # The script it is handed, where it names one, decides whose code it is.
+            script = next((word for word in words[1:] if PYTHON_SCRIPT.search(word)), None)
+            if script is not None and any(root in script for root in PLUGIN_ROOT_WORDS):
+                continue
+            return True
+        if PYTHON_SCRIPT.search(first):
+            return True
+    return False
+
+
+def python_commands(data: Value) -> list[str]:
+    """Every string in a configuration that calls Python, in the order met (§ 53).
+
+    ⛔ The facet itself is skipped: its own checker commands call Python by
+    design, and counting them would make the opt-out unreachable for a project
+    whose only Python is the checker it once stated.
+    """
+    found: list[str] = []
+
+    def walk(node: Value, top: bool) -> None:
+        if isinstance(node, dict):
+            for key, child in node.items():
+                if top and key == TYPE_CHECK_KEY:
+                    continue
+                walk(child, False)
+        elif isinstance(node, list):
+            for child in node:
+                walk(child, False)
+        elif isinstance(node, str) and _calls_python(node) and node not in found:
+            found.append(node)
+
+    walk(data, True)
+    return found
+
+
+def _validate_type_check(data: Block) -> None:
+    """§ 53's facet: stated where the configuration calls Python, and read by `done:`.
+
+    `carrier` is an alternation and its `absent_reason` a marker, answered before
+    this runs. What is here is what no marker reaches: the condition that makes
+    the facet required, each checker's shape, and the two refusals that keep the
+    facet and its `done:` check together.
+    """
+    facet = _get(data, TYPE_CHECK_KEY)
+    if facet is None:
+        calls = python_commands(data)
+        if calls:
+            raise ConfigError(
+                TYPE_CHECK_KEY,
+                "is not stated, and the configuration calls Python "
+                f"({calls[0]!r}). State the checker that code is held to, "
+                f"`{TYPE_CHECK_CARRIER}: {TYPE_CHECK_CHECKER}` with an entry under "
+                f"`{TYPE_CHECK_CHECKERS}`, or the opt-out, `{TYPE_CHECK_CARRIER}: none` "
+                "with an `absent_reason`. Leaving the key unwritten is not the "
+                "opt-out (§ 53).",
+            )
+    elif not isinstance(facet, dict):
+        raise ConfigError(TYPE_CHECK_KEY, f"is {facet!r}; it is a block (§ 53).")
+    carrier = _get(data, TYPE_CHECK_CARRIER)
+    if facet is not None and carrier is None:
+        raise ConfigError(
+            TYPE_CHECK_CARRIER,
+            f"required where `{TYPE_CHECK_KEY}` is stated: `{TYPE_CHECK_CHECKER}` or "
+            "`none` (§ 53).",
+        )
+    checkers = _get(data, TYPE_CHECK_CHECKERS)
+    if carrier == TYPE_CHECK_CHECKER:
+        if not isinstance(checkers, list) or not checkers:
+            raise ConfigError(
+                TYPE_CHECK_CHECKERS,
+                f"is {checkers!r}; under `{TYPE_CHECK_CARRIER}: {TYPE_CHECK_CHECKER}` it "
+                "lists one entry per language, and a checker with no entry checks "
+                "nothing (§ 53).",
+            )
+        seen: set[str] = set()
+        for index, entry in enumerate(checkers):
+            where = f"{TYPE_CHECK_CHECKERS}[{index}]"
+            if not isinstance(entry, dict):
+                raise ConfigError(
+                    where, "must be a block with `language`, `command` and `paths` (§ 53)."
+                )
+            language = entry.get("language")
+            if not isinstance(language, str) or not language.strip():
+                raise ConfigError(
+                    f"{where}.language", "required: the language the entry checks (§ 53)."
+                )
+            if language in seen:
+                raise ConfigError(
+                    f"{where}.language",
+                    f"names {language!r} twice; a language appears once (§ 53).",
+                )
+            seen.add(language)
+            command = entry.get("command")
+            if not isinstance(command, str) or not command.strip():
+                raise ConfigError(
+                    f"{where}.command",
+                    "required: one command, stated whole, whose exit status is the "
+                    "verdict (§ 53). A list of commands is several entries' worth.",
+                )
+            paths = entry.get("paths")
+            if not isinstance(paths, list) or not paths:
+                raise ConfigError(
+                    f"{where}.paths",
+                    f"is {paths!r}; it lists what the command covers, and a checker "
+                    "covering nothing is a pass that proved nothing (§ 53).",
+                )
+            for at, path in enumerate(paths):
+                _a_document(path, f"{where}.paths[{at}]", "a path the checker covers", "§ 53")
+    elif checkers is not None:
+        raise ConfigError(
+            TYPE_CHECK_CHECKERS,
+            f"is stated beside `{TYPE_CHECK_CARRIER}: {carrier}`; checkers are read only "
+            f"under `{TYPE_CHECK_CHECKER}` (§ 53).",
+        )
+    # ⚠️ An unwritten `done` is the surface marker's to refuse, never this rule's:
+    # a shape rule answers what a value is, not whether it is written.
+    if _get(data, "done") is None:
+        return
+    reads = any(
+        isinstance(entry, dict) and entry.get("check") == TYPE_CHECK_DONE
+        for entry in as_list(_get(data, "done"))
+    )
+    if carrier == TYPE_CHECK_CHECKER and not reads:
+        raise ConfigError(
+            "done",
+            f"carries no `{TYPE_CHECK_DONE}` check while `{TYPE_CHECK_CARRIER}` is "
+            f"`{TYPE_CHECK_CHECKER}`, so the checker would read as a check the project "
+            f"runs while nothing reads it. Add `check: {TYPE_CHECK_DONE}` with "
+            "`answered_by: procedure` and a `stop` to `done` (§ 53).",
+        )
+    if reads and carrier != TYPE_CHECK_CHECKER:
+        raise ConfigError(
+            "done",
+            f"carries a `{TYPE_CHECK_DONE}` check while `{TYPE_CHECK_KEY}` "
+            + ("states the opt-out" if carrier == "none" else "is not stated")
+            + ", so the check would be answered by nothing (§ 53).",
         )
 
 
@@ -15453,6 +15637,12 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                 f"about this tree and is permitted beside the absence.",
             )
 
+    # § 53, and ⛔ **last**: whether the facet must be stated turns on every
+    # command the configuration carries, so each of those is held to its own
+    # shape first, and a project with a malformed entry hears about that entry
+    # rather than about a key it will have to state anyway.
+    _validate_type_check(data)
+
 
 def surface_for(skills_root: str = ".") -> str:
     """The surface a project's configuration is held to (§ 1).
@@ -16384,6 +16574,7 @@ MARKED_ABSENT_CAPABLE = [
     "release",
     SPEC_CORPUS_KEY,
     "test_tiers",
+    TYPE_CHECK_KEY,
     "verify",
     CLASSIFICATION_KEY,
     "work_item.code_root",
@@ -21532,6 +21723,7 @@ def self_test() -> int:
     _unread_suite(check)
     _untracked_in_tree_suite(check)
     _open_questions_suite(check)
+    _type_check_suite(check)
 
     print("\n§ 33's choices, resolved for one run:")
 
@@ -24948,6 +25140,47 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at(FIT_CHECK_KEY, {"runs": "never", "sources": [{"glob": "docs/*.md"}]})),
         ("a fit-step run value outside the alternation", FIT_CHECK_RUNS,
          at(FIT_CHECK_RUNS, "always")),
+        # § 53. Each arm no marker reaches. ⚠️ The base example states a checker
+        # and the `done:` check reading it, so each plant breaks one half.
+        ("a type-check carrier outside the alternation", TYPE_CHECK_CARRIER,
+         at(TYPE_CHECK_CARRIER, "linter")),
+        ("a type-check block naming no carrier", TYPE_CHECK_CARRIER,
+         at(TYPE_CHECK_KEY, {"checkers": [{"language": "python", "command": "mypy x",
+                                           "paths": ["x"]}]})),
+        ("a checker carrier with no entry", TYPE_CHECK_CHECKERS,
+         at(TYPE_CHECK_CHECKERS, [])),
+        ("a checker entry with no command", f"{TYPE_CHECK_CHECKERS}[0].command",
+         at(TYPE_CHECK_CHECKERS, [{"language": "python", "paths": ["x"]}])),
+        ("a checker entry with no language", f"{TYPE_CHECK_CHECKERS}[0].language",
+         at(TYPE_CHECK_CHECKERS, [{"command": "mypy x", "paths": ["x"]}])),
+        ("a checker entry covering no path", f"{TYPE_CHECK_CHECKERS}[0].paths",
+         at(TYPE_CHECK_CHECKERS, [{"language": "python", "command": "mypy x",
+                                   "paths": []}])),
+        ("a language with two checkers", f"{TYPE_CHECK_CHECKERS}[1].language",
+         at(TYPE_CHECK_CHECKERS, [
+             {"language": "python", "command": "mypy x", "paths": ["x"]},
+             {"language": "python", "command": "pyright x", "paths": ["x"]},
+         ])),
+        ("checkers stated beside the type-check opt-out", TYPE_CHECK_CHECKERS,
+         at(TYPE_CHECK_KEY, {"carrier": "none", "absent_reason": "a reason",
+                             "checkers": [{"language": "python", "command": "mypy x",
+                                           "paths": ["x"]}]})),
+        ("a checker no done check reads", "done",
+         lambda data: _with(data, "done", [
+             entry for entry in as_list(data.get("done"))
+             if not (isinstance(entry, dict) and entry.get("check") == TYPE_CHECK_DONE)
+         ])),
+        ("a done type check beside the type-check opt-out", "done",
+         at(TYPE_CHECK_KEY, {"carrier": "none", "absent_reason": "a reason"})),
+        ("a done type check beside no type-check facet", "done",
+         lambda data: _without_facet(data, TYPE_CHECK_KEY)),
+        ("a done type check handed to a person", "done[1].answered_by",
+         lambda data: _with(data, "done", [
+             {**entry, "answered_by": "human"}
+             if isinstance(entry, dict) and entry.get("check") == TYPE_CHECK_DONE
+             else entry
+             for entry in as_list(data.get("done"))
+         ])),
         ("a glob list stated beside a corpus carrier that reads none",
          f"{SPEC_CORPUS_KEY}.files",
          at(SPEC_CORPUS_KEY, {"carrier": "none", "absent_reason": "no corpus here",
@@ -29545,6 +29778,97 @@ def _open_questions_suite(check: Callable[[str, bool, str], None]) -> None:
     check("the block is declared, so the reader reports none of it as undeclared",
           not any(OPEN_QUESTIONS_KEY in line for line in stated),
           f"reported {[line for line in stated if OPEN_QUESTIONS_KEY in line]!r}")
+
+
+def _without_facet(data: Block, key: str) -> Block:
+    """An example with one top-level key taken out."""
+    data.pop(key, None)
+    return data
+
+
+def _without_type_check(data: Block) -> Block:
+    """An example with § 53's facet and its `done:` check both taken out."""
+    data.pop(TYPE_CHECK_KEY, None)
+    data["done"] = [
+        entry for entry in as_list(data.get("done"))
+        if not (isinstance(entry, dict) and entry.get("check") == TYPE_CHECK_DONE)
+    ]
+    return data
+
+
+def _calling(data: Block, command: str) -> Block:
+    """An example whose one local check runs `command`."""
+    data["checks_local"] = [{"command": command, "proves": "a planted verdict"}]
+    return data
+
+
+def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
+    """§ 53: stated wherever the configuration calls Python, and read by `done:`."""
+    print("\n§ 53, the static type check the code mjolnir runs is held to:")
+    with open(SURFACE, encoding="utf-8") as handle:
+        facts = surface_facts(handle.read())
+
+    # ⛔ The rule's subject: Python called and nothing stated. Read as having no
+    # check to run, this would load -- which is the silent default § 53 forbids.
+    for label, command in (
+        ("an interpreter", "python3 scripts/check.py"),
+        ("an interpreter after a variable assignment", "ENV=ci python scripts/check.py"),
+        ("a script run directly", "scripts/check.py --all"),
+        ("a versioned interpreter later in a chain", "make build && python3.12 -m pytest"),
+    ):
+        data = _calling(_without_type_check(_a_valid_example()), command)
+        said = _refusal_said(data)
+        check(
+            f"Python called through {label} with no type check stated is refused on the key",
+            _refused(data) == TYPE_CHECK_KEY and "not the opt-out" in said,
+            f"refused on {_refused(data)!r}: {said!r}",
+        )
+    # The complements: what calls no Python, or calls only the toolkit's own.
+    for label, command in (
+        ("a shell command", "make check"),
+        ("the toolkit's own script through the plugin root",
+         "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/close_out.py --queue"),
+        ("a word that merely contains the interpreter's name", "pythonic-lint src"),
+    ):
+        data = _calling(_without_type_check(_a_valid_example()), command)
+        check(
+            f"{label} with no type check stated loads",
+            _refused(data) is None,
+            f"refused on {_refused(data)!r}: {_refusal_said(data)!r}",
+        )
+    # ⛔ And the facet's own checker is not a call that makes it required, or the
+    # opt-out could never be reached by a project whose only Python it was.
+    check(
+        "the checker's own command is not counted as calling Python",
+        python_commands({TYPE_CHECK_KEY: {"checkers": [{"command": "python3 -m mypy x"}]}})
+        == [],
+        "counted the facet's own command",
+    )
+
+    # The opt-out: loads with a reason, is reported, and carries no done check.
+    opted = _calling(_without_type_check(_a_valid_example()), "python3 scripts/check.py")
+    opted[TYPE_CHECK_KEY] = {
+        "carrier": "none", "absent_reason": "a planted reason", "revisit_when": "never",
+    }
+    check("the opt-out with a reason loads beside Python",
+          _refused(opted) is None, f"refused on {_refused(opted)!r}")
+    reported = _resolve(opted, EXAMPLES, facts, False).unavailable()
+    check(
+        "and the reader names the opt-out, with its reason, under unavailable",
+        any(TYPE_CHECK_CARRIER in line and "a planted reason" in line for line in reported),
+        f"reported {[line for line in reported if TYPE_CHECK_KEY in line]!r}",
+    )
+    bare = _calling(_without_type_check(_a_valid_example()), "python3 scripts/check.py")
+    bare[TYPE_CHECK_KEY] = {"carrier": "none"}
+    check("the opt-out with no reason is refused",
+          _refused(bare) is not None and _refused(bare) != TYPE_CHECK_KEY,
+          f"refused on {_refused(bare)!r}")
+    stated = _resolve(_a_valid_example(), EXAMPLES, facts, False).unavailable()
+    check(
+        "a stated checker is not reported as unavailable, and is not undeclared",
+        not any(TYPE_CHECK_KEY in line for line in stated),
+        f"reported {[line for line in stated if TYPE_CHECK_KEY in line]!r}",
+    )
 
 
 def _untracked_in_tree_suite(check: Callable[[str, bool, str], None]) -> None:
