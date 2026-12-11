@@ -62,6 +62,7 @@ MODE_KEY = "merge.mode"
 TIERS_KEY = "merge.tiers"
 ASK = "ask"
 AUTO = "auto_when_proven"
+PERSON_ON_HOST = "person_on_host"
 CRITIC_TYPE = "mjolnir:critic"
 SUBDIR = "critics"
 HOST_TIMEOUT = 60
@@ -694,10 +695,19 @@ def main(argv: list[str], host: HostRun = run_host) -> int:
     except reader.ConfigError as error:
         print(str(error), file=sys.stderr)
         return 2
-    if mode_of(resolved) != AUTO:
-        _print({"mode": mode_of(resolved), "admits": False,
-                "detail": f"`{MODE_KEY}` is `{mode_of(resolved)}`, so the merge is asked "
-                          f"(§ The loop → The merge ask is the default, {CITATION})."})
+    stated = mode_of(resolved)
+    if stated != AUTO:
+        # ⛔ Under `person_on_host` nothing is asked either: the merge is the person's act on
+        # the host, and the finishing role stops at it (§ The loop → A merge a person makes on
+        # the host).
+        detail = (
+            f"`{MODE_KEY}` is `{stated}`, so the person merges on the code host and no session "
+            "merges (§ The loop → A merge a person makes on the host)."
+            if stated == PERSON_ON_HOST else
+            f"`{MODE_KEY}` is `{stated}`, so the merge is asked "
+            f"(§ The loop → The merge ask is the default, {CITATION})."
+        )
+        _print({"mode": stated, "admits": False, "detail": detail})
         return 3
     root = os.path.abspath(_arg(args, "root") or ".")
     try:

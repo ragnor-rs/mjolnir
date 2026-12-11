@@ -2013,10 +2013,13 @@ ANSWERED_BY: dict[str, Answer] = {
         "have drained the hourly limit before. Unstated, one (§ 51).",
     ),
     "merge.mode": ask(
-        "Should a change whose criteria the gate and the critics have read passing be "
-        "merged without asking you, where it falls inside a tier you state? Unstated, "
-        "every merge is asked, and anything a tier does not hold is asked either way "
-        "(§ 49).",
+        "Who merges a change? Unstated (`ask`), the session merges once you say go. "
+        "`auto_when_proven` merges without asking a change whose criteria the gate and "
+        "the critics have read passing, where it falls inside a tier you state, and asks "
+        "for anything a tier does not hold (§ 49). `person_on_host` leaves every merge to "
+        "you on the code host: the session stops at the merge, and once the host reports "
+        "it merged the tree is released and the shared checkout fast-forwarded (§ The "
+        "loop → A merge a person makes on the host).",
     ),
     "merge.tiers.name": ask(
         "What is each tier of changes that may merge without the ask called? The name "

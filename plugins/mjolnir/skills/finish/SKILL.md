@@ -515,6 +515,23 @@ These are established before the merge, because each is cheap now and expensive 
    the change, and this step is run again. Exit 2 is a body, ledger or bundle that could not be
    read, which is a stop and never a pass.
 
+**Where the project states `merge.mode: person_on_host`, the merge is the person's on the host, and
+this step stops here.** [`§ The loop → A merge a person makes on the host`](../../config/schema.md#a-merge-a-person-makes-on-the-host)
+states the rule. What this role does under it:
+
+- **Before the merge, the six establishments above are made exactly as they are under `ask`.** Then
+  the reply names the change by its address on the host, read as
+  [*The ask names the change by its address on the host*](../../config/schema.md#the-ask-names-the-change-by-its-address-on-the-host)
+  states, under **Waiting on** as the person's merge. It also quotes the reviewing leg's record
+  and the `Evidence` summary, as an ask would. ⛔ No merge call is made, the policy is not run, the
+  merge question is not asked, and nothing is recorded. The guard refuses every merge here, and its
+  refusal is the setting working. A wait is waited out, so the pass ends with the change open.
+- **Entered again on the change, the change's state is read first**, with the read-back below. A
+  change still open is reported as still waiting, and one closed unmerged as closed. ⛔ Neither
+  releases anything, so steps 9 and 10 do not run. A change the host reports merged takes step 9,
+  then step 10 with its two `host-merged` steps. The rest of this step, the policy and the ask
+  included, is not this setting's.
+
 **Then the project's merge policy, where it states one, and before the ask.**
 [`§ 49`](../../config/schema.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)
 states what it reads and the record it writes:
@@ -719,6 +736,22 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" release \
   --repo-root <code-root> --branch <branch> --tree <tree> --tree-dir <tree-dir>
 ```
 
+**Under `merge.mode: person_on_host` one command comes before the release and one after it**, by
+[`§ The loop → A merge a person makes on the host`](../../config/schema.md#a-merge-a-person-makes-on-the-host).
+Each reads the host's record of the change again, and exits 4 without acting on a change the host
+does not report merged:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prune.py" host-merged stop --change <owner>/<repo>#<number> --skills-root <skills-root>
+# leave the tree, then the release above
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prune.py" host-merged forward --change <owner>/<repo>#<number> --skills-root <skills-root>
+```
+
+`stop` is [`stop_on_merge`](../../config/schema.md#the-resource-a-merged-changes-tree-holds)'s stop,
+and says so where that key is off. `forward` fast-forwards the shared checkout's copy of the base
+branch, or says why it left the checkout untouched. Both lines go in the reply as they came back.
+Exit 3 means the project states another value, and neither command is run under one.
+
 `--tree-dir` is `branch_model.tree_dir` as the configuration states it, and it is not optional
 here because the tree is named. It is what the carrier's work-tree reading is keyed on
 ([`§ 10`](../../config/schema.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)):
@@ -787,6 +820,9 @@ content enumerates. The reply carries:
   answered said as unanswered, and an empty list said as empty rather than passed over;
 - which of step 8's pre-merge establishments held, and what each found — the dependents, the base,
   the tree, whether the tracker answered, and what the merge closes against what was meant;
+- under `merge.mode: person_on_host`, the change's address as waiting on the person's merge in
+  place of the ask, or, on a pass entered again, the state the host reported and the `host-merged`
+  lines as they came back;
 - **how the merge ask was answered**, where that answer was recorded, and what the reviewing role's
   record said was read and not read — the depth quoted rather than summarised, a reading nothing
   could take named with what stopped it, and the fact that this pass wrote that record itself where
