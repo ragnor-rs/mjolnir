@@ -4260,7 +4260,10 @@ No role reads `contract`, `critics`, `goal.on_spent`, `orchestration.item` or
 `orchestration.milestone`. `orchestration.research` is read by the
 implementing role, by [`schema.md § 47`](../plugins/mjolnir/config/schema.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to),
 and `merge.mode` is read by the finishing role through
-[`schema.md § 49`](../plugins/mjolnir/config/schema.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes). `contract.grouping` is held only to being written where the scope is a
+[`schema.md § 49`](../plugins/mjolnir/config/schema.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
+Under `person_on_host` it is also read by the merge guard, which refuses every merge, and by the
+sweep, which releases what a merge on the host landed, by
+[`schema.md § The loop → A merge a person makes on the host`](../plugins/mjolnir/config/schema.md#a-merge-a-person-makes-on-the-host). `contract.grouping` is held only to being written where the scope is a
 grouping. Whether it names a grouping the project carries is unchecked, because the scope it serves
 resolves to `none`.
 
