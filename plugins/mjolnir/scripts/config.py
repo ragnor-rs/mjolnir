@@ -9881,6 +9881,21 @@ def command_words(part: str) -> list[str]:
         return [word.strip("\"'") for word in part.split()]
 
 
+def opening_words(part: str) -> list[str]:
+    """One command's words from the program it opens, read past what only changes how it runs.
+
+    Variable assignments, the prefixes in `COMMAND_PREFIXES` and a project
+    runner's `run` are dropped (§ 54). Shared by § 54's condition and by the
+    inventory of what a project runs, so the two never read a command apart.
+    """
+    words = command_words(part)
+    while words and (ASSIGNMENT.match(words[0]) or words[0] in COMMAND_PREFIXES):
+        words.pop(0)
+    if len(words) > 1 and words[0] in PROJECT_RUNNERS and words[1] == "run":
+        words = words[2:]
+    return words
+
+
 def toolkit_own(word: str) -> bool:
     return any(
         word.startswith(root) or f"/{root}" in word or root.startswith("$") and root in word
@@ -9895,11 +9910,7 @@ def _calls_python(command: str, *, as_command: bool = True) -> bool:
     `.py` path counts only there.
     """
     for part in COMMAND_SEPARATORS.sub("\n", command).splitlines():
-        words = command_words(part)
-        while words and (ASSIGNMENT.match(words[0]) or words[0] in COMMAND_PREFIXES):
-            words.pop(0)
-        if len(words) > 1 and words[0] in PROJECT_RUNNERS and words[1] == "run":
-            words = words[2:]
+        words = opening_words(part)
         if not words:
             continue
         first = words[0]
