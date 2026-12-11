@@ -1925,6 +1925,36 @@ ANSWERED_BY: dict[str, Answer] = {
         "Should that judgement also read the specification corpus, where you keep one? "
         "Unstated, it does not (§ 52).",
     ),
+    "try_it.target": ask(
+        "Before you are asked to verify a change by hand, should the procedure stand it up on "
+        "one of your deploy targets that is not live, run the steps itself, and hand you the "
+        "same steps with what it saw? Name the target, or say none. Unstated, nothing is stood "
+        "up and the ask says no target is configured (§ 53).",
+    ),
+    "try_it.services.name": ask(
+        "Which services does that target stand up, and at what address does each answer, so "
+        "the ask can say where the change is running (§ 53)?",
+    ),
+    "try_it.services.address": skip(
+        "Asked with `try_it.services.name`: the address is the second half of the same answer.",
+    ),
+    "try_it.stop": ask(
+        "What command stops that target, run in the tree it was started from (§ 53)?",
+    ),
+    "try_it.steps.name": ask(
+        "Are there steps every run should include whatever the change, such as a health "
+        "check? Each has a name, a kind (read, write, refusal or edge), the command and what "
+        "it should answer. Unstated, only the change's own steps run (§ 53).",
+    ),
+    "try_it.steps.kind": skip(
+        "Asked with `try_it.steps.name`, whose answer gives each step's kind.",
+    ),
+    "try_it.steps.command": skip(
+        "Asked with `try_it.steps.name`, whose answer gives each step's command.",
+    ),
+    "try_it.steps.expected": skip(
+        "Asked with `try_it.steps.name`, whose answer gives what each step should answer.",
+    ),
 
     # --- § 46. The settings a verified loop reads --------------------------
     "contract.scope": ask(

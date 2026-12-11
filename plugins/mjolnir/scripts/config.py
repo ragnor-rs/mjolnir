@@ -5505,6 +5505,16 @@ FIT_CHECK_KEY = "fit_check"
 FIT_CHECK_RUNS = f"{FIT_CHECK_KEY}.runs"
 FIT_CHECK_SOURCES = f"{FIT_CHECK_KEY}.sources"
 FIT_CHECK_CORPUS = f"{FIT_CHECK_KEY}.corpus"
+# § 53's try-it facet: the not-live target a person's verification is handed
+# with, the services on it, the command that stops it, and the standing steps.
+TRY_IT_KEY = "try_it"
+TRY_IT_TARGET = f"{TRY_IT_KEY}.target"
+TRY_IT_SERVICES = f"{TRY_IT_KEY}.services"
+TRY_IT_STOP = f"{TRY_IT_KEY}.stop"
+TRY_IT_STEPS = f"{TRY_IT_KEY}.steps"
+TRY_IT_NONE = "none"
+TRY_IT_SERVICE_KEYS = ("name", "address")
+TRY_IT_STEP_KEYS = ("name", "kind", "command", "expected")
 # § 5's open questions, and the one readiness check whose label is the mark the
 # filing role sets under `file_marked`.
 OPEN_QUESTIONS_KEY = "open_questions"
@@ -9668,6 +9678,128 @@ def _validate_fit_check(data: Block) -> None:
             f"List the design documents in `{FIT_CHECK_SOURCES}`, or state "
             f"`{FIT_CHECK_CORPUS}: read`.",
         )
+
+
+def _validate_try_it(data: Block, facts: Facts) -> None:
+    """§ 53: a target a session may stand up alone, serving a check, visible to the release.
+
+    ⛔ Every refusal here is one § 53 states. The target is one of § 33's by name,
+    stating `not_live: true` and `invoke: command`, because a live target is never
+    started for this and a dispatch stands nothing up in the change's tree. It
+    serves `human_verification`, so a target beside no such check is refused. And
+    `branch_model.resource_up` is stated, because that is what keeps a tree whose
+    stack is still up; without it the release could orphan the stack.
+    """
+    target = _get(data, TRY_IT_TARGET)
+    if target is None or target == TRY_IT_NONE:
+        for key in (TRY_IT_SERVICES, TRY_IT_STOP, TRY_IT_STEPS):
+            if _get(data, key) not in (None, []):
+                raise ConfigError(
+                    key,
+                    f"is stated while `{TRY_IT_TARGET}` is `none`, so nothing reads it "
+                    "(§ 53). Name a target, or take the key out.",
+                )
+        return
+    if not isinstance(target, str) or not target.strip():
+        raise ConfigError(
+            TRY_IT_TARGET,
+            f"is {target!r}; it is `none` or the name of one of `deploy`'s targets (§ 53).",
+        )
+    deployed = _absent_as(_get(data, "deploy"), [])
+    entries = [one for one in deployed if isinstance(one, dict)] if isinstance(deployed, list) else []
+    entry = next((one for one in entries if one.get("name") == target), None)
+    if entry is None:
+        raise ConfigError(
+            TRY_IT_TARGET,
+            f"names {target!r}, which no `deploy` entry carries. It names "
+            f"{', '.join(repr(one.get('name')) for one in entries) or 'none'} (§ 53).",
+        )
+    if entry.get("not_live") is not True:
+        raise ConfigError(
+            TRY_IT_TARGET,
+            f"names {target!r}, which does not state `not_live: true`. A live target is "
+            "reached by an act somebody cannot take back, so it is never started to "
+            "exercise a change (§ 53).",
+        )
+    if entry.get("invoke") != "command":
+        raise ConfigError(
+            TRY_IT_TARGET,
+            f"names {target!r}, reached by `{entry.get('invoke')}`. Only a `command` "
+            "target stands the change up from the tree it is in (§ 53).",
+        )
+    done = _absent_as(_get(data, "done"), [])
+    if not isinstance(done, list) or not any(
+        isinstance(check, dict) and check.get("check") == "human_verification"
+        for check in done
+    ):
+        raise ConfigError(
+            TRY_IT_TARGET,
+            "is stated beside no `human_verification` entry in `done`, so it would stand "
+            "a stack up for a question nobody is asked (§ 53).",
+        )
+    resource_up = _get(data, "branch_model.resource_up")
+    if not isinstance(resource_up, str) or not resource_up.strip():
+        raise ConfigError(
+            TRY_IT_TARGET,
+            "is stated while `branch_model.resource_up` is not, so nothing keeps a tree "
+            "whose stack is still up and the release could orphan it (§ 53, § 10).",
+        )
+    stop = _get(data, TRY_IT_STOP)
+    if not isinstance(stop, str) or not stop.strip():
+        raise ConfigError(
+            TRY_IT_STOP,
+            f"is {stop!r}; under a target it is the whole command that stops it, run in "
+            "the tree it was started from (§ 53).",
+        )
+    services = _get(data, TRY_IT_SERVICES)
+    if not isinstance(services, list) or not services:
+        raise ConfigError(
+            TRY_IT_SERVICES,
+            f"is {services!r}; under a target it lists each service the target stands up, "
+            "with the address it answers on, so the ask says where the stack runs (§ 53).",
+        )
+    _try_it_entries(services, TRY_IT_SERVICES, TRY_IT_SERVICE_KEYS, None)
+    steps = _absent_as(_get(data, TRY_IT_STEPS), [])
+    if not isinstance(steps, list):
+        raise ConfigError(
+            TRY_IT_STEPS,
+            f"is {steps!r}; it is a list of the steps every run includes, `[]` where "
+            "there are none (§ 53).",
+        )
+    kinds = vocabulary(facts, f"{TRY_IT_STEPS}.kind", "a try-it step's kind")
+    _try_it_entries(steps, TRY_IT_STEPS, TRY_IT_STEP_KEYS, kinds)
+
+
+def _try_it_entries(
+    entries: list[Value], where: str, keys: tuple[str, ...], kinds: list[str] | None
+) -> None:
+    """Each entry of one of § 53's lists: every key stated, no other, names unique."""
+    seen: set[str] = set()
+    for index, entry in enumerate(entries):
+        at = f"{where}[{index}]"
+        if not isinstance(entry, dict):
+            raise ConfigError(at, f"must be a mapping of {', '.join(keys)} (§ 53).")
+        for key in entry:
+            if key not in keys:
+                raise ConfigError(
+                    f"{at}.{key}",
+                    f"is not a key of this entry; it carries {', '.join(keys)} (§ 53).",
+                )
+        for key in keys:
+            value = entry.get(key)
+            if not isinstance(value, str) or not value.strip():
+                raise ConfigError(f"{at}.{key}", f"is {value!r}; it is required text (§ 53).")
+        if kinds is not None and entry["kind"] not in kinds:
+            raise ConfigError(
+                f"{at}.kind",
+                f"is {entry['kind']!r}; the surface states {' | '.join(kinds)}.",
+            )
+        name = as_text(entry["name"])
+        if name in seen:
+            raise ConfigError(
+                f"{at}.name", f"repeats {name!r}; a name answers for one entry (§ 53)."
+            )
+        seen.add(name)
 
 
 # § 46's two keys whose values no marker constrains: how many critics run, and
@@ -14279,6 +14411,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     _validate_spec_corpus(data)
     _validate_built_check(data, facts)
     _validate_fit_check(data)
+    _validate_try_it(data, facts)
     _validate_loop_settings(data, facts)
     _validate_merge_tiers(data)
     _validate_open_questions(data)
@@ -20491,6 +20624,11 @@ def self_test() -> int:
         refused_at = _refused(planting(_a_valid_example()))
         check(f"{label} is refused, with the key named", refused_at == key,
               f"reported {refused_at!r}")
+    # And § 53 from the green side, so each try-it plant above refuses the one
+    # thing it breaks rather than a target that never loaded.
+    green_refused = _refused(_with_try_it()(_a_valid_example()))
+    check("a not-live command target serving human_verification loads",
+          green_refused is None, f"refused {green_refused!r}")
     # And § 8's item triple from the green side: exempting a declared section
     # loads, and so does a triple exempting nothing.
     for label, planting in (
@@ -24948,6 +25086,34 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at(FIT_CHECK_KEY, {"runs": "never", "sources": [{"glob": "docs/*.md"}]})),
         ("a fit-step run value outside the alternation", FIT_CHECK_RUNS,
          at(FIT_CHECK_RUNS, "always")),
+        # § 53. Each plant starts from a target that loads (asserted from the
+        # green side in the suite) and breaks one thing about it.
+        ("a try-it target that is live", TRY_IT_TARGET,
+         _with_try_it(target_over={"not_live": False})),
+        ("a try-it target reached by a dispatch", TRY_IT_TARGET,
+         _with_try_it(target_over={"invoke": "dispatch", "command": None,
+                                   "workflow": "Deploy", "ref": "main"})),
+        ("a try-it target no deploy entry carries", TRY_IT_TARGET,
+         _with_try_it(try_it_over={"target": "elsewhere"})),
+        ("a try-it target serving no human_verification check", TRY_IT_TARGET,
+         _with_try_it(human=False)),
+        ("a try-it target the release cannot see is up", TRY_IT_TARGET,
+         _with_try_it(resource_up=False)),
+        ("a try-it target with no stop command", TRY_IT_STOP,
+         _with_try_it(try_it_over={"stop": None})),
+        ("a try-it target with no service named", TRY_IT_SERVICES,
+         _with_try_it(try_it_over={"services": []})),
+        ("a try-it service with no address", f"{TRY_IT_SERVICES}[0].address",
+         _with_try_it(try_it_over={"services": [{"name": "api"}]})),
+        ("a try-it step of a kind outside the alternation", f"{TRY_IT_STEPS}[0].kind",
+         _with_try_it(try_it_over={"steps": [{"name": "a", "kind": "look", "command": "c",
+                                              "expected": "e"}]})),
+        ("a try-it step named twice", f"{TRY_IT_STEPS}[1].name",
+         _with_try_it(try_it_over={"steps": [
+             {"name": "a", "kind": "read", "command": "c", "expected": "e"},
+             {"name": "a", "kind": "write", "command": "d", "expected": "f"}]})),
+        ("a try-it key stated beside no target", TRY_IT_STOP,
+         at(TRY_IT_KEY, {"target": "none", "stop": "make down"})),
         ("a glob list stated beside a corpus carrier that reads none",
          f"{SPEC_CORPUS_KEY}.files",
          at(SPEC_CORPUS_KEY, {"carrier": "none", "absent_reason": "no corpus here",
@@ -27659,6 +27825,68 @@ def _commitment_of(ready_writer: str | None, **values: Value) -> Block:
         facts = surface_facts(handle.read())
     data = _committed(ready_writer, **values)(_a_valid_example())
     return _resolve(data, EXAMPLES, facts, False).commitment()
+
+
+TRY_IT_PLANTED_TARGET = "planted-local-stack"
+
+
+def _with_try_it(
+    *,
+    target_over: Block | None = None,
+    try_it_over: Block | None = None,
+    human: bool = True,
+    resource_up: bool = True,
+) -> Mutation:
+    """A § 53 target that loads, written into an example, with one thing changed.
+
+    ⛔ Built rather than read off an example, so every plant below breaks one key
+    of a configuration the green-side arm proves loads, and never reddens on a
+    second fault the fixture happened to carry.
+    """
+
+    def mutate(data: Block) -> Block:
+        entry: Block = {
+            "name": TRY_IT_PLANTED_TARGET, "not_live": True, "invoke": "command",
+            "command": "make up", "advances": "none", "grouping": "none",
+            "requires_role": "none", "publishes": False,
+        }
+        for key, value in (target_over or {}).items():
+            if value is None:
+                entry.pop(key, None)
+            else:
+                entry[key] = value
+        deployed = data.get("deploy")
+        data["deploy"] = [*(deployed if isinstance(deployed, list) else []), entry]
+        done: list[Value] = [
+            one for one in as_list(data.get("done"))
+            if not (isinstance(one, dict) and one.get("check") == "human_verification")
+        ]
+        if human:
+            asked: Block = {"check": "human_verification", "answered_by": "human",
+                            "stop": "Repeat the steps on the running change."}
+            done.insert(0, asked)
+        data["done"] = done
+        model = data.setdefault("branch_model", {})
+        if isinstance(model, dict):
+            if resource_up:
+                model["resource_up"] = "make ps"
+            else:
+                model.pop("resource_up", None)
+        block: Block = {
+            "target": TRY_IT_PLANTED_TARGET, "stop": "make down",
+            "services": [{"name": "api", "address": "http://localhost:8000"}],
+            "steps": [{"name": "health", "kind": "read", "command": "curl localhost:8000/health",
+                       "expected": "200"}],
+        }
+        for key, value in (try_it_over or {}).items():
+            if value is None:
+                block.pop(key, None)
+            else:
+                block[key] = value
+        data[TRY_IT_KEY] = block
+        return data
+
+    return mutate
 
 
 def _a_valid_example() -> Block:

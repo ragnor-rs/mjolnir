@@ -5907,6 +5907,10 @@ done:
   enforcement reads it, so the record is written whether or not a hook refuses the merge on it. A
   verdict that exists only in a role's reply is a verdict the next role cannot read, by
   [§ 11](#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it).
+- **What `human_verification` is handed with is
+  [§ 53](#53-the-running-change-a-persons-verification-is-handed-with)'s**: where the project names
+  a target for it, the procedure exercises the running change before the person is asked, and the
+  person's test follows the procedure's own.
 - **A `local` check is run, not handed over**, and its verdict is reported with the command that
   produced it and the tree that produced it ([§ 10](#which-tree-a-verdict-belongs-to)). The command
   and the conditions under which its pass counts are
@@ -13143,6 +13147,125 @@ a reading only the role can take, and the carrier holds that reading to its shap
 
 What was measured: the carrier's own suite only. This repository states `at_filing`, and no filing
 has yet run under it.
+
+## 53. The running change a person's verification is handed with
+
+```yaml
+try_it:
+  target: none             # default
+  services: []             # default
+  stop: null               # default
+  steps: []                # default
+```
+
+The vocabulary an entry of the two lists draws on, stated under the key it belongs to, as
+[§ 33](#33-the-deploy-targets-and-what-reaching-one-invokes) states its own:
+
+```yaml
+try_it:
+    services:
+      name:     "<the service, as a person would call it>"
+      address:  "<where it answers once the target is up>"
+    steps:
+      name:     "<the step, in a few words>"
+      kind:     read | write | refusal | edge
+      command:  "<the whole command a person runs to repeat it>"
+      expected: "<what a working change answers>"
+```
+
+[§ 13](#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check) defines
+`human_verification` as a check only a person answers, recorded with who answered. Nothing made the
+procedure exercise the running change before that check was put. So the question a person got was
+*have you verified the change?*, with nothing running and no steps to follow, and the person's test
+was the first time anyone ran the change. This was measured on 2026-12-11 (#601). The project
+carried a target that was not live, and its tiers never stood that target up. When the person asked
+for the running system, the session started it, but it ran only the reads before handing over steps
+that also covered writes and refusals.
+
+⛔ **The person's test comes after the procedure's own, never in place of it.** Where this facet
+names a target, the finishing role does all of the following before it puts `human_verification`:
+
+- stands the change up on that target;
+- runs every step it is about to hand over against the running copy;
+- returns what the run changed to its prior state;
+- writes the run onto the change.
+
+The ask then carries the same steps for the person to repeat, beside what the procedure's own run
+observed.
+
+### What the project states
+
+| key | what it states |
+|---|---|
+| `target` | `none`, the default, or the `name` of one of § 33's targets. Under `none` the check is put as before, and the hand-over says that no target is configured |
+| `services` | each service the target stands up, by `name` and the `address` it answers on, so the ask says where the stack is running |
+| `stop` | the whole command that stops the target, run in the tree it was started from |
+| `steps` | steps every run includes, whatever the change, such as a health read. The change's own steps are the finishing role's to write, and they are added to these |
+
+⛔ **The target is one a session may stand up alone.** It is refused unless its entry states
+`not_live: true` and `invoke: command`. A live target is reached by an act somebody cannot take
+back, by § 33, so it is never started for this. A dispatch or a handover by hand stands up nothing
+in the tree the change is in.
+
+⛔ **A target serves a check, so one stated beside no `human_verification` entry in `done:` is
+refused.** It would stand a stack up for a question nobody is asked.
+
+⛔ **A stack this facet starts must be visible to the release.** A target stated without
+[§ 10's `resource_up`](#the-resource-a-tree-started-and-the-removal-it-holds) is refused, because
+that command is what keeps a tree whose stack is still up. Without it, the tree could be removed
+while the stack it started kept running. Under a target, `services` and `stop` are required. Under
+`none`, each of the other three keys is refused by name, since nothing would read it.
+
+### What the finishing role does with it
+
+In this order, before the check is put, at the change's head:
+
+1. **The target is started from the item's tree**, which is clean and at the change's head, so what
+   runs is built from what the person is asked about. A tree that is dirty, or whose head is not the
+   change's, is refused before anything starts.
+2. **Every step is run against the running copy.** That means the project's own `steps`, and every
+   step the finishing role writes for this change: its writes, its refusals and its edge cases, not
+   only its reads. A run whose steps are all reads states why the change has nothing else to try,
+   and is refused without that.
+3. **Data a step changed is returned to its prior state**, and the run records, step by step, how.
+   A write recorded with no restoration is refused.
+4. **The run is written onto the change**, with the head it ran at and each step's observed result.
+
+⛔ **A step that could not be run is named as not run, with why.** The check is then put as one
+whose steps were not all exercised, and says which. It is never put as though every step had been.
+
+**The ask carries:**
+
+- the change's address, by
+  [§ The loop](#the-ask-names-the-change-by-its-address-on-the-host);
+- where the stack is running;
+- the steps to repeat;
+- what the procedure's own run observed.
+
+The person's answer is recorded as § 13 states.
+
+⛔ **The stack is stopped before the tree is released.** The finishing role runs `stop` and reads
+`resource_up` back. The release's own refusal, by § 10, holds a tree whose stack is still up, so a
+stop that did not take keeps the tree rather than orphaning the stack.
+
+### The try-it carrier, and what it holds
+
+`plugins/mjolnir/scripts/try_it.py` is the one carrier.
+
+| subcommand | what it does |
+|---|---|
+| `decide` | says whether a target is configured, and what it is |
+| `start` | stands the target up from a tree, refusing a live target and a tree not at the change's head |
+| `stop` | runs `stop` and reads `resource_up` back |
+| `form` | prints the run record's format |
+| `check --file` | holds a run record to this section, then prints the comment the change carries and the question the person is asked |
+
+The carrier runs no step itself: which steps exercise a change is the role's reading of it. What the
+carrier holds is that the record is complete. That means a head that is the tree's, the project's
+steps present, a write with its restoration, and a step not run with its reason.
+
+What was measured: the carrier's own suite only. No project states a target yet, and this
+repository has no deploy target to state.
 
 ## What the toolkit installs into a project, and what takes it out
 
