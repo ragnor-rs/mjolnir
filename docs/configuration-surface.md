@@ -386,6 +386,13 @@ each to be independent:
      and pointed at different halves of one rule — what *landed* means, what makes a tree
      disposable, and how long a kept verdict is good for — which is why the subsection reads as four
      rules rather than one.
+   - **A removed tree can come back as a shell, and only a sweep over the directory sees it.** A
+     build daemon that had served four released trees recreated empty cache directories at all
+     four paths in the second it built for the main checkout. Git no longer listed them, so
+     neither carrier above reached them, and the cause is a build tool's that no ordering of the
+     release prevents — hence
+     [`schema.md § 10 → A directory under tree_dir that is no longer a tree`](../plugins/mjolnir/config/schema.md#a-directory-under-tree_dir-that-is-no-longer-a-tree),
+     which removes an entry only where it holds no file.
    - **`regenerable` is the one key that half needs, and it is a key for the reason `claimed_by`
      is.** What a rebuild writes again is a build directory in one project, a dependency cache in
      another, a service stack's own volumes in a third — and a carrier shipping any of those names
