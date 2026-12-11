@@ -54,7 +54,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
-from typing import IO, Callable, Mapping, TypedDict
+from typing import IO, Callable, Mapping, Sequence, TypedDict
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -678,12 +678,7 @@ def already_blocked(turn: str, *, record: bool) -> tuple[bool, str]:
     had its hand-back. Silence there would make a hook that never blocks
     indistinguishable from one doing its job.
     """
-    root = os.environ.get("CLAUDE_PLUGIN_DATA")
-    if not root:
-        # ⚠️ Per user, not per host: a shared temporary directory is created by
-        # whoever runs first, and every later user's marker write is refused.
-        root = os.path.join(tempfile.gettempdir(), f"reply-defers-nothing-{os.getuid()}")
-    seen = Path(root) / "reply-defers-nothing-turns"
+    seen = _state_dir() / "reply-defers-nothing-turns"
     try:
         seen.mkdir(parents=True, exist_ok=True)
         marker = seen / re.sub(r"[^A-Za-z0-9_-]", "-", turn)[:120]
@@ -703,6 +698,16 @@ def already_blocked(turn: str, *, record: bool) -> tuple[bool, str]:
     except OSError:
         pass
     return False, ""
+
+
+def _state_dir() -> Path:
+    """Where this hook keeps what it has already done, across its own runs."""
+    root = os.environ.get("CLAUDE_PLUGIN_DATA")
+    if not root:
+        # ⚠️ Per user, not per host: a shared temporary directory is created by
+        # whoever runs first, and every later user's marker write is refused.
+        root = os.path.join(tempfile.gettempdir(), f"reply-defers-nothing-{os.getuid()}")
+    return Path(root)
 
 
 def _modified(path: Path) -> float:
@@ -758,6 +763,53 @@ class Goal(TypedDict, total=False):
     # Set beside `report` where the budget is spent: a stop for the person, which
     # a pipeline running the item's legs (§ 50) reads apart from a goal unread.
     stop: bool
+    # Set beside `stop`: the ledger the goal was read from, and what was open in
+    # it. The hook says a spent stop once per open set, keyed on these; the
+    # pipeline reads `stop` on every pass and ignores them.
+    ledger: str
+    open_set: str
+
+
+def _id_runs(ids: list[str]) -> str:
+    """`c3, c4, c5, c9` as `c3–c5, c9`: a run of three or more ledger ids is one span."""
+    out: list[str] = []
+    run: list[tuple[str, int]] = []
+
+    def close() -> None:
+        if len(run) >= 3:
+            out.append(f"{run[0][0]}{run[0][1]}–{run[-1][0]}{run[-1][1]}")
+        else:
+            out.extend(f"{prefix}{n}" for prefix, n in run)
+        run.clear()
+
+    for ident in ids:
+        found = re.fullmatch(r"(\D*)(\d+)", ident)
+        if not found:
+            close()
+            out.append(ident)
+            continue
+        here = (found.group(1), int(found.group(2)))
+        if run and not (run[-1][0] == here[0] and run[-1][1] + 1 == here[1]):
+            close()
+        run.append(here)
+    close()
+    return ", ".join(out)
+
+
+def _open_summary(readings: Sequence[Mapping[str, object]], metric: str) -> str:
+    """What is open, by identifier and reading alone: `c2, c10 stale; c3–c9 stated`.
+
+    ⛔ No criterion's text and no evidence: the spent stop asks nothing of the
+    session, so what it carries is what the person needs to know the goal stands
+    open, and `ledger.py read` holds the rest.
+    """
+    by_state: dict[str, list[str]] = {}
+    for reading in readings:
+        by_state.setdefault(_text(reading.get("reading")), []).append(_text(reading.get("id")))
+    parts = [f"{_id_runs(ids)} {state}" for state, ids in by_state.items()]
+    if metric:
+        parts.append(metric)
+    return "; ".join(parts)
 
 
 def _git_branch(cwd: str) -> str | None:
@@ -815,7 +867,8 @@ def goal_reading(cwd: str) -> Goal:
     """Read the goal of the item the tree at `cwd` is on. ⛔ Never raises.
 
     Nothing where no goal is held here: no branch naming an item, or an item no
-    criteria ledger is kept for under a goal read from its criteria. A goal that
+    criteria ledger is kept for under a goal read from its criteria; a goal met
+    is the ledger's path alone, which asks and reports nothing. A goal that
     could not be read is reported and never handed back, because a session
     trapped by a reader it cannot fix is the failure #507's rule forbids.
     """
@@ -878,6 +931,7 @@ def goal_reading(cwd: str) -> Goal:
     lines: list[str] = []
     for reading in open_readings:
         lines += _criterion_lines(reading, entries.get(_text(reading.get("id")), {}))
+    short_metric = ""
     if source == "metric":
         try:
             top = ledger.top(cwd)
@@ -889,21 +943,26 @@ def goal_reading(cwd: str) -> Goal:
             return {"report": f"item {item}'s metric `{metric}` was not read, so nothing is "
                               f"handed back: {said}."}
         if status != 0:
+            short_metric = f"the metric short (exit {status})"
             lines.append(f"- the metric `{metric}` exited {status}, short of its target:")
             lines += [f"    {line}" for line in _tail(said)]
     if not lines:
-        return {}
+        # Met: nothing to say, and the ledger named so a spent stop said earlier
+        # is said again if the goal reopens.
+        return {"ledger": path}
 
     held = read.get("iterations")
     spent = held if isinstance(held, int) else 0
     at = _text(_block(read.get("at")).get("head"))[:12]
     if isinstance(budget, int) and spent >= budget:
         # ⚠️ `goal.on_spent` is marked unread in § 46, so the stop is the only answer.
-        return {"stop": True,
-                "report": f"item {item}'s goal is still open at {at} and its budget is spent "
+        summary = _open_summary(open_readings, short_metric)
+        return {"stop": True, "ledger": path, "open_set": summary,
+                "report": f"item {item}'s goal is open at {at}: {summary}. Its budget is spent "
                           f"({spent} of {budget} returns), so nothing is handed back: this is "
-                          f"a stop for the person ({GOAL_CITATION}). Still open:\n"
-                          + "\n".join(lines)}
+                          f"a stop for the person, who decides at the merge ({GOAL_CITATION}). "
+                          f"Each criterion and its evidence: `ledger.py read --item {item}`. "
+                          "Said again only when what is open changes."}
     try:
         count = ledger.iterate(path, item)
     except Exception as error:  # noqa: BLE001 -- a return that cannot be counted is not made
@@ -943,11 +1002,55 @@ def answer(payload: Mapping[str, object]) -> Answer:
         return goal_answer(goal, found, payload)
     graded = grammar_answer(found, payload)
     report = goal.get("report")
+    if goal.get("ledger") and not spent_stop_is_new(goal):
+        report = ""
     if report:
         line = f"Goal: {report}"
         prior = graded.get("systemMessage")
         graded["systemMessage"] = f"{prior}\n{line}" if prior else line
     return graded
+
+
+def _spent_marker(ledger_path: str) -> Path:
+    """Where the open set last said for the ledger at `ledger_path` is kept."""
+    import hashlib  # noqa: PLC0415 -- only a spent stop keys a marker
+
+    return (_state_dir() / "reply-defers-nothing-spent"
+            / hashlib.sha256(ledger_path.encode("utf-8")).hexdigest()[:32])
+
+
+def spent_stop_is_new(goal: Goal) -> bool:
+    """Whether this spent stop says something the person has not been told.
+
+    A spent goal hands nothing back, so its report asks nothing of anyone: said
+    on every later stop it is the same lines riding on unrelated replies. It is
+    said where the budget is first read spent and again where what is open
+    changes, keyed on the item's ledger, and otherwise not at all.
+
+    ⛔ Where the state cannot be kept, or the reading names no ledger, the
+    answer is *new*: a stop the person was never told about is the worse of the
+    two misses, and a repeat is only noise.
+    """
+    ledger_path, open_set = goal.get("ledger", ""), goal.get("open_set", "")
+    if not ledger_path:
+        return True
+    marker = _spent_marker(ledger_path)
+    if not goal.get("stop"):
+        # A goal no longer spent and open: forget what was said, so a stop that
+        # comes back is told again.
+        try:
+            marker.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return True
+    try:
+        if marker.is_file() and marker.read_text(encoding="utf-8") == open_set:
+            return False
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(open_set, encoding="utf-8")
+    except OSError:
+        return True
+    return True
 
 
 def goal_answer(goal: Goal, found: list[str], payload: Mapping[str, object]) -> Answer:
@@ -1486,6 +1589,29 @@ def _goal_suite() -> int:
           "decision" not in spent and "budget is spent" in message
           and "3 of 3 returns" in message and "stop for the person" in message, spent)
     check("and spends nothing more", iterations(path) == 3, iterations(path))
+    check("the spent stop names what is open by identifier and reading, never its text or "
+          "evidence, and points at the ledger for both",
+          "c1 stale" in message and "the export carries the field" not in message
+          and "`" + "sh c1.sh" not in message and "ledger.py read --item 7" in message, message)
+    check("a second stop over the same open set says nothing", ask(root, "g5a") == {},
+          ask(root, "g5b"))
+    (Path(root) / "done.txt").unlink()
+    ledger.record(path, "7", "c1", root, digest)
+    moved = ask(root, "g5c").get("systemMessage", "")
+    check("a criterion whose reading moves while spent is said again",
+          "c1 failing" in moved and "budget is spent" in moved, moved)
+    check("and then not again", ask(root, "g5d") == {}, ask(root, "g5e"))
+    satisfied(root)
+    ledger.record(path, "7", "c1", root, digest)
+    check("the goal met says nothing", ask(root, "g5f") == {}, ask(root, "g5g"))
+    (Path(root) / "a.txt").write_text("one\ntwo\nthree\n", encoding="utf-8")
+    reopened = ask(root, "g5h").get("systemMessage", "")
+    check("a goal met and then open again under a spent budget is said again, even over an "
+          "open set said before", "c1 stale" in reopened and "budget is spent" in reopened,
+          reopened)
+    check("_id_runs spans three or more and leaves pairs and strays as they are",
+          _id_runs(["c2", "c3", "c4", "c5", "c9", "c10", "x"]) == "c2–c5, c9, c10, x",
+          _id_runs(["c2", "c3", "c4", "c5", "c9", "c10", "x"]))
 
     Path(path).write_text("{ not a ledger", encoding="utf-8")
     broken = ask(root, "g6")

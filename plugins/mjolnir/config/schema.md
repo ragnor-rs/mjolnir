@@ -387,7 +387,12 @@ the item's stated acceptance condition, with § 46's metric beside it where the 
 one, so an item stating no condition and no metric has no goal and no return is made for it —
 and the reading that would spend one more than the budget is a **stop for the person**,
 naming the head, the criteria still failing and the returns already spent. That default is §2's
-own cap carried across rather than a measured figure. **The count is kept in the item's
+own cap carried across rather than a measured figure. The hook says that stop **once**: where the
+budget is first read spent, and again only where what is open changes — a criterion's reading
+moving, the metric's verdict moving, or the goal met and then open again — since a stop that hands
+nothing back asks nothing, and repeated on every later reply it is noise on answers about other
+things. It names each open criterion by identifier and reading alone; the text and the recorded
+evidence are `ledger.py read`'s. **The count is kept in the item's
 criteria ledger** ([§ 44](#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s iteration
 count), a record of the item's own kept outside every tree and every session — not [§
 22](#22-what-enters-the-window-bounded-where-the-call-is-made)'s read ledger, which is per session —
