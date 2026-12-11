@@ -198,14 +198,15 @@ def rendered(artifact: "Artifact", body: str) -> str:
 
 WORKFLOW, HOOK, SCRIPT = "workflow", "hook", "script"
 
-# Where a generated script goes in an adopting repository, stated here once and
-# nowhere else. ⛔ Unlike a workflow's directory this is **not** a host fact: no
+# Where a generated script goes in an adopting repository, stated once, in the
+# reader, which also needs it: § 54 does not count a script under it as the
+# project's own Python. ⛔ Unlike a workflow's directory this is **not** a host fact: no
 # host and no git reads it, so there is nothing to hold it to and nothing to
 # read it from. What makes it safe to state here is the pair of properties
 # above it -- every file under it carries the marker, and the removal takes
 # them back out, so the directory is the toolkit's for as long as a project
 # asks for one artifact and gone from the tree when it stops.
-TOOLKIT_DIRECTORY = ".mjolnir"
+TOOLKIT_DIRECTORY = config.TOOLKIT_DIRECTORY
 
 # The mode each kind's file has to carry. ⛔ A hook is **executable or git does
 # not call it at all** -- newer git says so in as many words and treats the file
