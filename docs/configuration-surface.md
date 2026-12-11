@@ -4807,11 +4807,13 @@ recorded opt-out, and only the code mjolnir runs is in scope, never the applicat
   [`schema.md § 54 → The baseline`](../plugins/mjolnir/config/schema.md#the-baseline-and-the-ratchet-that-holds-it)
   (#592). Otherwise its only choices were to opt out or to fix everything before the first change.
   This repository moved onto its own gate the same way (#490–#497). The ratchet reads the
-  checker's error lines file by file, because the baselined files keep the run red, so a host run
-  mirroring the checker answers nothing while a baseline stands. It is held against the base's
-  baseline, because "adds an entry" is a comparison and the configuration in the tree alone cannot
-  answer it. The change that turns the checker on is the seed, so adopting needs no second
-  mechanism. An empty list is refused rather than kept, which makes removing the key the end state.
+  checker's error lines file by file, because the baselined files keep the run red. For the same
+  reason a baseline beside a host-mirrored checker is refused: the gate would read that run red on
+  every change. It is held against the base's baseline, because "adds an entry" is a comparison
+  and the configuration in the tree alone cannot answer it. A change whose base states no baseline
+  is the seed, so adopting needs no second mechanism. The seed may name only files the change
+  leaves as they were at the base, so a regression cannot be seeded. An empty list is refused
+  rather than kept, which makes removing the key the end state.
   The burn-down is grouped by directory rather than by configuration key: a script several keys
   name would otherwise belong to several groups, and a directory is what one person fixes in one
   change.

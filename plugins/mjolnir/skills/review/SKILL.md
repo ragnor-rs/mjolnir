@@ -477,9 +477,8 @@ comparison against whatever an entry mirrors rather than against one string, whi
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" decide` names which entries a host run
 answers. Those are among the runs this step reads, and a red one is a finding of this pass. An
 entry no host run answers belongs to the `done:` list, and so to the finishing role, by the
-carve-out below. ⛔ Under a baseline `decide` names no entry a host run answers, since that run's
-one exit is red while any file is baselined: a red one is then not a finding, and the
-[ratchet](../../config/schema.md#the-baseline-and-the-ratchet-that-holds-it) is the finishing
+carve-out below. Under a baseline no host run mirrors an entry, since the reader refuses one, and
+the [ratchet](../../config/schema.md#the-baseline-and-the-ratchet-that-holds-it) is the finishing
 role's.
 
 Which of the two a given command is, is read, not judged, and the same consumer answers both halves

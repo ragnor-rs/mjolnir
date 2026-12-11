@@ -10295,6 +10295,25 @@ def _validate_type_check_baseline(data: Block, carrier: Value) -> None:
         if path in seen:
             raise ConfigError(where, f"names {entry!r} twice; a file is baselined once (§ 54).")
         seen.add(path)
+    # ⛔ A host run mirroring a checker exits red while any file is baselined, and
+    # § 13's `gate_green` reads that exit, so the gate would read red on every
+    # change. The checker is the ratchet's to run while the baseline stands.
+    try:
+        hosted = {as_text(record.get("normalised")): as_text(record.get("workflow"))
+                  for record in mirrored_runs(data)}
+    except ConfigError:
+        return  # the host facet's own rule refuses that shape, naming its key
+    for index, checker in enumerate(as_blocks(_get(data, TYPE_CHECK_CHECKERS))):
+        workflow = hosted.get(" ".join(as_text(checker.get("command")).split()))
+        if workflow:
+            raise ConfigError(
+                TYPE_CHECK_BASELINE,
+                f"is stated while the host run {workflow!r} mirrors "
+                f"`{TYPE_CHECK_CHECKERS}[{index}].command`. That run exits red for as long as "
+                "any file is baselined, so the gate would read red on every change. While "
+                "the baseline stands, the checker is run by the ratchet and is not a host "
+                "check (§ 54).",
+            )
 
 
 # § 46's two keys whose values no marker constrains: how many critics run, and
@@ -25678,6 +25697,14 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at(TYPE_CHECK_BASELINE, ["/scripts/a.py"])),
         ("a baseline entry that is blank", f"{TYPE_CHECK_BASELINE}[0]",
          at(TYPE_CHECK_BASELINE, [" "])),
+        ("a baseline beside a checker a host run mirrors, whose exit stays red",
+         TYPE_CHECK_BASELINE,
+         lambda data: _with(data, "host.checks", [
+             *as_list(_get(data, "host.checks")),
+             {"workflow": "A planted type gate",
+              "mirrors": as_text(as_blocks(_get(data, TYPE_CHECK_CHECKERS))[0].get("command")),
+              "triggers": ["pull_request -> *"]},
+         ])),
         ("a checker no done check reads", "done",
          lambda data: _with(data, "done", [
              entry for entry in as_list(data.get("done"))

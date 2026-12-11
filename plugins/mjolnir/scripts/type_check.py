@@ -111,14 +111,13 @@ def decide(resolved: reader.Config) -> reader.Block:
         command = reader.as_text(block.get("command"))
         workflow = hosted.get(" ".join(command.split()))
         paths: list[reader.Value] = list(reader.as_texts(block.get("paths")))
-        # ⛔ Under a baseline a host run's one exit is red for as long as any
-        # file is baselined, so it answers nothing: the entry is read here,
-        # file by file, and the run it mirrors is only named.
+        # ⚠️ Under a baseline no host run mirrors an entry: the reader refuses
+        # one, since its exit stays red while any file is baselined.
         entries.append({
             "language": reader.as_text(block.get("language")),
             "command": command,
             "paths": paths,
-            "answered_by": HOST if workflow and not baseline else LOCAL,
+            "answered_by": HOST if workflow else LOCAL,
             "workflow": workflow,
         })
     listed: list[reader.Value] = list(baseline)
@@ -129,9 +128,8 @@ def decide(resolved: reader.Config) -> reader.Block:
         "baseline": listed,
         "reason": (
             f"A baseline of {len(baseline)} file(s) is stated, so every entry is run by `run "
-            "--root --base` at the tree the change is in and read file by file, and a host "
-            f"run mirroring an entry answers nothing: its one exit is red while any file is "
-            f"baselined ({CITATION})."
+            "--root --base` at the tree the change is in and read file by file "
+            f"({CITATION})."
             if baseline else
             "Each entry answered by a host run is read from that run's verdict, under § 2's "
             "preconditions, and never run again here. Each `local` entry is run by `run "
@@ -152,28 +150,48 @@ def _normalised(values: list[reader.Value]) -> list[str]:
     return [os.path.normpath(value) for value in values if isinstance(value, str)]
 
 
-def _names(named: str, baselined: str) -> bool:
-    """Whether an error line's path names a baselined file.
-
-    The same reading as the inventory's: the path itself, or a trailing part of
-    it, since a checker that changes directory first prints paths relative to
-    where it went.
-    """
-    return named == baselined or baselined.endswith(os.sep + named)
-
-
 def _file_shaped(named: str) -> bool:
     """A path an error line names, as opposed to a bare word before `:N`."""
     return os.sep in named or bool(os.path.splitext(named)[1])
 
 
-def _base_baseline(resolved: reader.Config, base: str) -> tuple[bool, list[str]]:
-    """Whether the configuration at `base` holds the code to a checker, and its baseline.
+class _Tree:
+    """The files under a root, listed once, to place a path an error line names."""
 
-    A base with no configuration, or one stating no checker, holds the code to
-    nothing: the change in front of it is the one that turns the checker on,
-    and its baseline is the seed. Raises `TypeCheckError` where the base could
-    not be read, which is never read as a base stating no baseline.
+    def __init__(self, root: str) -> None:
+        self.root = root
+        self._files: list[str] | None = None
+
+    def files(self) -> list[str]:
+        if self._files is None:
+            found: list[str] = []
+            for directory, subdirectories, names in os.walk(self.root):
+                subdirectories[:] = [one for one in subdirectories if one != ".git"]
+                found.extend(
+                    os.path.relpath(os.path.join(directory, name), self.root) for name in names
+                )
+            self._files = found
+        return self._files
+
+    def place(self, named: str) -> list[str]:
+        """Every file `named` can be: itself where it is one, else each file it ends.
+
+        A checker that changes directory first prints paths relative to where
+        it went, so a trailing part of a path names that path. ⛔ Where it ends
+        several, the caller places it nowhere: matching it to the baselined one
+        would read a failure as a pass.
+        """
+        if os.path.isfile(os.path.join(self.root, named)):
+            return [named]
+        return [one for one in self.files() if one.endswith(os.sep + named)]
+
+
+def _base_baseline(resolved: reader.Config, base: str) -> list[str]:
+    """The baseline the configuration at `base` states, empty where it states none.
+
+    A base with no configuration, no checker or no baseline states none, and
+    the change in front of it is the seed. Raises `TypeCheckError` where the
+    base could not be read, which is never read as a base stating no baseline.
     """
     where = os.path.abspath(resolved.skills_root)
     verified = subprocess.run(
@@ -190,7 +208,7 @@ def _base_baseline(resolved: reader.Config, base: str) -> tuple[bool, list[str]]
         cwd=where, capture_output=True, text=True, check=False,
     )
     if shown.returncode != 0:
-        return False, []
+        return []
     text = subprocess.run(
         ["git", "show", f"{base}:./{reader.CONFIG_PATH}"],
         cwd=where, capture_output=True, text=True, check=False,
@@ -208,30 +226,46 @@ def _base_baseline(resolved: reader.Config, base: str) -> tuple[bool, list[str]]
         ) from None
     facet = reader.as_block(reader.as_block(data).get(reader.TYPE_CHECK_KEY))
     if facet.get("carrier") != reader.TYPE_CHECK_CHECKER:
-        return False, []
-    return True, _normalised(reader.as_list(facet.get("baseline")))
+        return []
+    return _normalised(reader.as_list(facet.get("baseline")))
 
 
-def _run_entries(resolved: reader.Config, root: str) -> tuple[list[reader.Value], list[str], list[str]]:
+def _run_entries(
+    resolved: reader.Config, root: str,
+) -> tuple[list[reader.Value], list[str], list[str], list[str]]:
     """Run every checker entry at `root`, and read which files each one names.
 
-    Returns each entry's reading, every file-shaped path the red runs named, and
-    a line per entry whose reading could not be taken.
+    Returns each entry's reading, every file the red runs named (placed in the
+    tree where a trailing part names one file), every name that ends several
+    files, and a line per entry whose reading could not be taken.
     """
     ran: list[reader.Value] = []
     named: list[str] = []
+    ambiguous: list[str] = []
     unread: list[str] = []
+    tree = _Tree(root)
     for block in reader.as_blocks(resolved.get(reader.TYPE_CHECK_CHECKERS)):
         language = reader.as_text(block.get("language"))
         command = reader.as_text(block.get("command"))
         run_ = inventory.run_checker(command, root)
-        files = sorted({one for one in run_.named if _file_shaped(one)})
+        placed: set[str] = set()
+        for one in set(run_.named) if run_.started and run_.exit != 0 else set():
+            places = tree.place(one)
+            if len(places) == 1:
+                placed.add(os.path.normpath(places[0]))
+            elif len(places) > 1:
+                if one not in ambiguous:
+                    ambiguous.append(one)
+            elif _file_shaped(one):
+                # A path naming no file in the tree is still the file it names.
+                placed.add(one)
+        files = sorted(placed)
         if not run_.started:
             verdict = NOT_RUN
             unread.append(f"{language} ({NOT_RUN})")
         elif run_.exit == 0:
             verdict, files = GREEN, []
-        elif not files:
+        elif not files and not ambiguous:
             # ⛔ A red run naming no file is never read as a run failing only
             # baselined files: which files it failed is unread.
             verdict = UNATTRIBUTED
@@ -245,16 +279,34 @@ def _run_entries(resolved: reader.Config, root: str) -> tuple[list[reader.Value]
             "answered_by": LOCAL, "exit": run_.exit, "root": os.path.abspath(root),
             "named": names, "output": _tail(run_.output),
         })
-    return ran, named, unread
+    return ran, named, ambiguous, unread
+
+
+def _seedable(root: str, base: str, entry: str) -> bool:
+    """Whether `entry` is at the base and the change leaves it as it was there.
+
+    ⛔ A seed names only what already failed: a file the change adds or edits
+    could be failing because of the change, and seeding it would let a
+    regression in under the baseline.
+    """
+    there = subprocess.run(["git", "cat-file", "-e", f"{base}:./{entry}"],
+                           cwd=root, capture_output=True, check=False)
+    if there.returncode != 0:
+        return False
+    same = subprocess.run(["git", "diff", "--quiet", base, "--", entry],
+                          cwd=root, capture_output=True, check=False)
+    return same.returncode == 0
 
 
 def ratchet(resolved: reader.Config, root: str, base: str | None) -> reader.Block:
     """The check under a baseline: no file added, none kept that passes, none failing unnamed."""
     baseline = baseline_of(resolved)
-    ran, named, unread = _run_entries(resolved, root)
+    ran, named, ambiguous, unread = _run_entries(resolved, root)
     findings: list[str] = []
 
-    unbaselined = [one for one in named if not any(_names(one, entry) for entry in baseline)]
+    unbaselined = [one for one in named if one not in baseline]
+    unbaselined += [f"{one} (ends several files, so it is read as none of them)"
+                    for one in ambiguous]
     if unbaselined:
         findings.append(
             "a file fails that the baseline does not name, and only the files failing "
@@ -266,7 +318,7 @@ def ratchet(resolved: reader.Config, root: str, base: str | None) -> reader.Bloc
         paths = [path for block in reader.as_blocks(resolved.get(reader.TYPE_CHECK_CHECKERS))
                  for path in reader.as_texts(block.get("paths"))]
         for entry in baseline:
-            if any(_names(one, entry) for one in named):
+            if entry in named:
                 continue
             cleared.append(
                 entry if inventory.covers(paths, entry)
@@ -286,24 +338,30 @@ def ratchet(resolved: reader.Config, root: str, base: str | None) -> reader.Bloc
         base_reading = "not named"
     else:
         try:
-            held, before = _base_baseline(resolved, base)
+            before = _base_baseline(resolved, base)
         except TypeCheckError as error:
             unread.append(f"the base ({error})")
             base_reading = "unread"
         else:
-            if held:
+            if before:
                 added = [entry for entry in baseline if entry not in before]
                 base_reading = f"{len(before)} file(s) baselined at {base}"
                 if added:
                     findings.append(
-                        f"the change adds to the baseline, which only shrinks once seeded: "
+                        "the change adds to the baseline, which only shrinks once seeded: "
                         + ", ".join(added)
                     )
             else:
+                added = [entry for entry in baseline if not _seedable(root, base, entry)]
                 base_reading = (
-                    f"{base} holds the code to no checker, so this change turns it on and "
-                    "its baseline is the seed"
+                    f"{base} states no baseline, so this change's baseline is the seed, and "
+                    "it may name only files that are at the base and that it leaves unchanged"
                 )
+                if added:
+                    findings.append(
+                        "the seed names a file the change adds or edits, which could be "
+                        "failing because of the change: " + ", ".join(added)
+                    )
 
     if findings or unread:
         reason = (
@@ -342,11 +400,16 @@ def seed(resolved: reader.Config, root: str) -> reader.Block:
     if not os.path.isdir(root):
         raise TypeCheckError(f"{root!r} is not a directory; the checkers run at the tree ({CITATION}).")
     if resolved.get(reader.TYPE_CHECK_CARRIER) != reader.TYPE_CHECK_CHECKER:
-        raise TypeCheckError(
-            f"`{reader.TYPE_CHECK_CARRIER}` is not `{reader.TYPE_CHECK_CHECKER}`, so there is "
-            f"no checker whose failures could seed a baseline ({CITATION})."
-        )
-    ran, named, unread = _run_entries(resolved, root)
+        return {
+            "runs": False, "proposed": [], "ran": [], "unread": [],
+            "reason": (
+                f"`{reader.TYPE_CHECK_CARRIER}` is not `{reader.TYPE_CHECK_CHECKER}`, so there "
+                f"is no checker whose failures could seed a baseline ({CITATION})."
+            ),
+        }
+    ran, named, ambiguous, unread = _run_entries(resolved, root)
+    unread = [*unread, *(f"{one} (ends several files, so which one fails is unread)"
+                         for one in ambiguous)]
     proposed: list[reader.Value] = list(sorted(named))
     unread_out: list[reader.Value] = list(unread)
     if unread:
@@ -362,6 +425,7 @@ def seed(resolved: reader.Config, root: str) -> reader.Block:
     else:
         reason = "Nothing fails today, so no baseline is wanted and none is proposed."
     return {
+        "runs": True,
         "proposed": proposed if not unread else [],
         "ran": ran,
         "unread": unread_out,
@@ -536,6 +600,8 @@ def main(argv: list[str]) -> int:
         if command == "seed":
             seeded = seed(resolved, root)
             print(json.dumps(seeded, indent=2, ensure_ascii=False))
+            if seeded.get("runs") is False:
+                return 3
             return 1 if reader.as_list(seeded.get("unread")) else 0
         answer = run(resolved, root, _arg(args, "base"))
     except TypeCheckError as error:
@@ -731,12 +797,74 @@ def _baseline_suite(check_that: Callable[[str, bool, str], None]) -> None:
             f"      mirrors: \"{hosted_command}\"\n"
             "      triggers: [\"pull_request -> *\"]\n"
         )
-        mirrored = reader.load_text(_text(_checker(hosted_command, failing), mirrored=entry),
-                                    tree, check_paths=False)
-        entries = [reader.as_block(one) for one in reader.as_list(decide(mirrored)["entries"])]
-        check_that("⛔ is run here, its host run only named: that run's one exit stays red",
-                   [(one["answered_by"], one["workflow"]) for one in entries]
-                   == [(LOCAL, "A planted gate")], f"{entries}")
+        try:
+            reader.load_text(_text(_checker(hosted_command, failing), mirrored=entry),
+                             tree, check_paths=False)
+        except reader.ConfigError as error:
+            check_that("⛔ is refused on the baseline: that run's one exit stays red, and the "
+                       "gate would read it red on every change",
+                       error.key == reader.TYPE_CHECK_BASELINE, str(error))
+        else:
+            check_that("⛔ is refused on the baseline", False, "it loaded")
+
+        print("\nWhere an error line's path names a file:")
+        _committed(tree, held)
+        for relative, text in (("tools/bad.py", "x = 1\n"), ("deploy", "x = 1\n"),
+                               ("twice.py", "import sys\nprint('bad.py:1: error: a')\n"
+                                            "print('bad.py:1: error: b')\nsys.exit(1)\n"),
+                               ("bare.py", "import sys\nprint('deploy:3: error: a')\n"
+                                           "sys.exit(1)\n")):
+            path = os.path.join(tree, relative)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(text)
+        _git(tree, "add", "-A")
+        _git(tree, "commit", "-q", "-m", "planted names")
+
+        def run_with(command_: str, baseline: list[str], paths: str) -> reader.Block:
+            text = _text(_checker(command_, baseline)).replace(
+                'paths: ["scripts"]', f"paths: {paths}")
+            _committed(tree, text)
+            return run(reader.load_text(text, tree, check_paths=False), tree, "HEAD")
+
+        masked = run_with(f"cd scripts && {sys.executable} ../twice.py", ["scripts/bad.py"],
+                          '["scripts", "tools"]')
+        check_that("⛔ a name ending two files is placed on neither, so a failing file sharing "
+                   "a baselined one's name is never read as baselined",
+                   masked["answered"] is False
+                   and "ends several files" in json.dumps(masked["baseline"]), said(masked))
+        bare = run_with(f"{sys.executable} bare.py", ["deploy"], '["."]')
+        check_that("an extensionless script at the root, named bare, is read as itself",
+                   bare["answered"] is True, said(bare))
+        os.remove(os.path.join(tree, "tools", "bad.py"))
+        os.remove(os.path.join(tree, "deploy"))
+        _committed(tree, held)
+
+        print("\nThe seed, against a base that already holds a checker:")
+        _committed(tree, _text(_checker(command)))
+        late = run(at_head(_checker(command, failing)), tree, "HEAD")
+        check_that("a base stating a checker and no baseline makes this change's baseline the "
+                   "seed", late["answered"] is True, said(late))
+        with open(os.path.join(tree, "scripts", "also.py"), "a", encoding="utf-8") as handle:
+            handle.write("# edited by the change\n")
+        edited = run(at_head(_checker(command, failing)), tree, "HEAD")
+        check_that("⛔ a seed naming a file the change edits is read as an addition",
+                   edited["answered"] is False
+                   and reader.as_block(edited["baseline"]).get("added") == ["scripts/also.py"],
+                   said(edited))
+        _git(tree, "checkout", "--", "scripts/also.py")
+        with open(os.path.join(tree, "scripts", "brand_new.py"), "w", encoding="utf-8") as handle:
+            handle.write("A_TYPE_ERROR = 1\n")
+        newly = run(at_head(_checker(command, [*failing, "scripts/brand_new.py"])), tree, "HEAD")
+        check_that("⛔ and so is a seed naming a file the change adds",
+                   newly["answered"] is False
+                   and reader.as_block(newly["baseline"]).get("added") == ["scripts/brand_new.py"],
+                   said(newly))
+        os.remove(os.path.join(tree, "scripts", "brand_new.py"))
+        opted_out = seed(at_head("type_check:\n  carrier: none\n  absent_reason: \"x\"\n"), tree)
+        check_that("a seed asked of a project stating no checker runs nothing",
+                   opted_out["runs"] is False and reader.as_list(opted_out["proposed"]) == [],
+                   f"{opted_out}")
 
         print("\nThe burn-down:")
         offered = burn_down(at_head(_checker(command, failing)))

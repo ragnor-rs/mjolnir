@@ -13486,10 +13486,17 @@ the same way: a shrink-only list seeded with exactly the modules that failed (#4
 group (#491–#496), and removed once empty (#497).
 
 **Under a baseline, a checker's exit is not its verdict.** The run stays red while any file is
-baselined. So every entry is run at the tree the change is in, a host run mirroring one included,
-and its error lines are read file by file, in the inventory's `path:line` reading below. A host run
-mirroring an entry answers nothing while the baseline stands, and a red one is not a finding of the
-reviewing role's pass.
+baselined. So every entry is run at the tree the change is in, and its error lines are read file by
+file, in the inventory's `path:line` reading below. ⛔ A baseline beside a checker a `host.checks`
+entry mirrors is refused, with the key named: that run's one exit would stay red, and § 13's
+`gate_green` would read it red on every change. While the baseline stands, the checker is the
+ratchet's to run and not a host check.
+
+A path an error line names is placed in the tree before it is compared. It is the file it names
+where that file exists, else the one file whose path it ends, since a checker that changes directory
+first prints paths relative to where it went. ⛔ A path ending several files is placed on none of
+them and read as an unbaselined failure. Matching it to the baselined one would read a failure as a
+pass. A bare name with no `/` and no extension counts only where it is a file.
 
 ⛔ **The check is unanswered, and the change does not read as done, where any of these holds:**
 
@@ -13497,18 +13504,22 @@ reviewing role's pass.
 |---|---|
 | fails a file the baseline does not name, a new script included | a file named by an error line that is not on the baseline |
 | leaves a file on the baseline after it passes | a baselined file no error line names. A file outside every entry's paths reads this way too, since nothing checks it |
-| adds a file to the baseline | an entry the baseline at the base does not carry |
+| adds a file to the baseline | an entry the baseline at the base does not carry, or, for a seed, an entry the change adds or edits |
 | could not be read | a checker that could not start, a red run naming no file, no base named, or a base that could not be read |
 
-**The base is the configuration at the ref the change merges into.** Where that configuration holds
-the code to no checker (the opt-out, no facet, or no configuration at all), the change is the one
-turning the checker on, and its baseline is the seed rather than an addition. Once the checker is
-on, the list only shrinks. A base that could not be read is never read as one stating no baseline.
+**The base is the configuration at the ref the change merges into.** Where it states no baseline
+(no configuration, the opt-out, or a checker with no `baseline`), the change's baseline is the seed
+rather than an addition. ⛔ A seed may name only files that are at the base and that the change
+leaves unchanged. A file the change adds or edits could be failing because of the change, and
+seeding it would let a regression in under the baseline. What an unchanged file imports is not
+followed, the same limit the inventory states. Once a baseline is stated, the list only shrinks. A
+base that could not be read is never read as one stating no baseline.
 
 **The seed comes from the checker's own run.** `type_check.py seed --root <tree>` runs every entry
 and proposes, as the baseline, every file its red runs name. Where a run's reading could not be
-taken, it proposes nothing: a seed missing a file its checker could not attribute would fail the
-first change after it.
+taken, or a named path ends several files, it proposes nothing and exits 1: a seed missing a file
+its checker could not attribute would fail the first change after it. A project stating no checker
+gets no seed, and exit 3.
 
 **The burn-down is offered, and never filed unasked.** `type_check.py burn-down` groups the
 stated baseline by directory and proposes one item per group, each with the files it covers and its

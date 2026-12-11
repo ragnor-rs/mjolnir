@@ -207,17 +207,19 @@ checker's own run —
 [`§ 54 → The baseline`](../../config/schema.md#the-baseline-and-the-ratchet-that-holds-it):
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" seed --root <code-root>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" seed --skills-root <skills-root> \
+  --root <code-root>
 ```
 
 Exit 0 with a `proposed` list is shown whole and put as one question, write it or not. On the
 person's yes it is written as `type_check.baseline` through step 4's write, key by key. Exit 1 is a
-reading that could not be taken, and its `reason` is said and no baseline is proposed.
+reading that could not be taken, and exit 3 a configuration stating no checker. Either way its
+`reason` is said and no baseline is proposed.
 
 **Where a baseline is stated**, whether written now or already there, the burn-down is offered:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" burn-down
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" burn-down --skills-root <skills-root>
 ```
 
 Its `items` are shown, one per group with its files, and put as one question: file them or not. ⛔
