@@ -373,12 +373,20 @@ def tie(path: str, resolved: reader.Config, root: str, item: str, item_ledger: r
 
 
 def judged(resolved: reader.Config, root: str, base: str | None) -> list[str] | None:
-    """The paths this change touches in a tree § 15 judges; None where no register is carried."""
+    """The paths this change touches in a tree § 15 judges; None where nothing is required.
+
+    ⛔ Nothing is required where no register is carried, or where no suite states
+    `named`: such a project has stated nothing § 55 reads, and no criterion of
+    it could name a scenario if one were asked for. `base` is a branch, and the
+    diff is taken from its merge base with the tree, as § 15's own reading takes
+    it, so a base branch that moved since does not count as this change.
+    """
     facet = register.from_config(resolved)
-    if not isinstance(facet, dict) or facet.get("carrier") != "file":
+    if not isinstance(facet, dict) or facet.get("carrier") != "file" or not suites(resolved):
         return None
     try:
-        subject = register.read_subject(root, facet, base)
+        commit = None if base is None else register.merge_base(root, base)
+        subject = register.read_subject(root, facet, commit)
     except register.Unreadable as error:
         raise Unreadable(f"what this change touches could not be read: {error}") from error
     return subject.touched_judged()
@@ -495,6 +503,10 @@ def run(path: str, resolved: reader.Config, root: str, item: str, item_ledger: r
                 held_back = f"refused against {against_target!r} (§ 31)"
             elif not this[0]["established"]:
                 held_back = "a need is unestablished (§ 31): " + "; ".join(this[0]["report"])
+        if held_back is None and this and this[0]["started"] == "asked":
+            held_back = ("the suite is opt-in (`started: asked`, § 31), and § 19's guard asks "
+                         "before it starts; a command the carrier runs is one the guard never "
+                         "sees, so it is not run")
         held_back = held_back or _spends(resolved, command)
         if held_back is not None:
             outcome["ran"] = False
@@ -592,7 +604,11 @@ def current(resolved: reader.Config, root: str, item: str,
         return None
     item_ledger = ledger.load(ledger_path, item)
     record = load(path_for(resolved, root, item), item)
-    refusals = check(record, item_ledger, resolved, root, judged(resolved, root, base))
+    try:
+        refusals = check(record, item_ledger, resolved, root, judged(resolved, root, base))
+    except Unreadable as error:
+        # ⛔ Shown as a refusal, which withdraws the ask, and never read as nothing required.
+        refusals = [str(error)]
     now = ledger.binding(root, ledger.config_digest(resolved))
     return read(record, item_ledger, now, refusals)
 
@@ -791,7 +807,7 @@ def _drop_block(text: str, key: str) -> str:
 
 
 def _a_project(where: str, code_root: str, store: str, register_carried: bool,
-               e2e_needs: str) -> str:
+               e2e_needs: str, name: str = "project") -> str:
     """A skills root whose configuration states a unit and an end-to-end suite, each `named`."""
     example = os.path.join(HERE, "..", "config", "examples", "none.yaml")
     with open(example, encoding="utf-8") as handle:
@@ -824,7 +840,7 @@ def _a_project(where: str, code_root: str, store: str, register_carried: bool,
                             "      stood_up_by: run\n      selects: the register's rows\n"
                             "      establish:\n        dependency: \"true\"\n")
         text = text.replace("tier: end_to_end", "tier: integration")
-    project = os.path.join(where, "project")
+    project = os.path.join(where, name)
     os.makedirs(os.path.join(project, ".claude"), exist_ok=True)
     with open(os.path.join(project, ".claude", "mjolnir.yaml"), "w", encoding="utf-8") as handle:
         handle.write(text)
@@ -1018,6 +1034,87 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as scratch:
         root = _a_repository(scratch)
         store = os.path.join(scratch, "store")
+        resolved = reader.load(_a_project(scratch, root, store, register_carried=False,
+                                          e2e_needs=""))
+        item = "8"
+        item_ledger = ledger.init(ledger.path_for(resolved, root, item), item, ["it works"])
+        path = path_for(resolved, root, item)
+        tied = tie(path, resolved, root, item, item_ledger, "c1",
+                   ["e2e/test_flow.py::test_sign_out"], None)
+        check_that("with no register carried, an end-to-end scenario its source states is held",
+                   holder(resolved, root, "e2e/test_flow.py::test_sign_out",
+                          _tracked(root)).get("tier") == END_TO_END
+                   and reader.as_texts(tied.get("tests")) == ["e2e/test_flow.py::test_sign_out"])
+        os.remove(path)
+
+        # A register carried beside suites none of which states `named`: nothing is required.
+        bare = _a_project(scratch, root, store, register_carried=True, e2e_needs="",
+                          name="bare")
+        bare_config = os.path.join(bare, ".claude", "mjolnir.yaml")
+        with open(bare_config, encoding="utf-8") as handle:
+            text = handle.read()
+        for suite_name in ("unit", "e2e"):
+            text = text.replace(f"      named:\n        cases: \"{'tests' if suite_name == 'unit' else 'e2e'}/*.py\"\n"
+                                f"        command: \"sh named.sh {suite_name}\"\n", "")
+        with open(bare_config, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        bare_resolved = reader.load(bare)
+        _write(root, "app/core.py", "VALUE = 5\n")
+        _git(root, "commit", "-qam", "touch the judged tree")
+        os.environ["GITHUB_BASE_REF"] = "main"
+        rendered = qa.section(qa.current(bare_resolved, root, item))
+        check_that("a register carried beside no suite stating `named` requires nothing, and "
+                   "renders the section as it did before",
+                   not suites(bare_resolved) and "| Tests |" not in rendered
+                   and "§ 55" not in rendered, rendered)
+
+        # The base read from its merge base, so a base branch that moved is not this change.
+        _git(root, "checkout", "-q", "main")
+        _write(root, "app/other.py", "OTHER = 1\n")
+        _git(root, "add", "-A")
+        _git(root, "commit", "-qm", "main moves")
+        _git(root, "checkout", "-q", "feature")
+        reloaded = reader.load(_a_project(scratch, root, store, register_carried=True,
+                                          e2e_needs="", name="moved"))
+        touched = judged(reloaded, root, "main") or []
+        check_that("a path the base branch changed since is not read as this change's",
+                   "app/other.py" not in touched and "app/core.py" in touched, repr(touched))
+
+        # What the change touches, unread, is a refusal shown, never a section that cannot render.
+        _git(root, "checkout", "-q", "-b", "detached-base", "main")
+        os.environ["GITHUB_BASE_REF"] = "detached-base"
+        reloaded_ledger = ledger.init(ledger.path_for(reloaded, root, "9"), "9", ["x"])
+        rendered = qa.section(qa.current(reloaded, root, "9"))
+        check_that("a change whose base cannot be read shows that as a refusal",
+                   reloaded_ledger is not None and "could not be read" in rendered, rendered)
+        os.environ.pop("GITHUB_BASE_REF", None)
+        _git(root, "checkout", "-q", "feature")
+
+        # An opt-in suite is never started by the carrier.
+        asked = _a_project(scratch, root, store, register_carried=False, e2e_needs="",
+                           name="asked")
+        asked_config = os.path.join(asked, ".claude", "mjolnir.yaml")
+        with open(asked_config, encoding="utf-8") as handle:
+            text = handle.read()
+        text = text.replace("  deny: []", "  deny:\n    - command: \"paid-thing\"\n"
+                            "      reason: \"costs money\"", 1)
+        text = text.replace("started: automatic", "started: asked", 1)
+        with open(asked_config, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        asked_resolved = reader.load(asked)
+        asked_ledger = ledger.init(ledger.path_for(asked_resolved, root, "10"), "10", ["x"])
+        asked_path = path_for(asked_resolved, root, "10")
+        tie(asked_path, asked_resolved, root, "10", asked_ledger, "c1",
+            ["tests/test_core.py::test_value"], None)
+        answer = run(asked_path, asked_resolved, root, "10", asked_ledger, None, None, None)
+        first = reader.as_blocks(answer.get("suites"))[0]
+        check_that("an opt-in suite is not started by the carrier, whatever the deny list says",
+                   first.get("ran") is False and "opt-in" in reader.as_text(first.get("why")),
+                   repr(first))
+
+    with tempfile.TemporaryDirectory() as scratch:
+        root = _a_repository(scratch)
+        store = os.path.join(scratch, "store")
         project = _a_project(scratch, root, store, register_carried=False,
                              e2e_needs="dependency")
         resolved = reader.load(project)
@@ -1026,9 +1123,6 @@ def self_test() -> int:
         path = path_for(resolved, root, item)
         tie(path, resolved, root, item, item_ledger, "c1",
             ["e2e/test_flow.py::test_sign_out"], None)
-        check_that("with no register carried, a scenario its source states is held",
-                   check(load(path, item), item_ledger, resolved, root,
-                         judged(resolved, root, "main")) == [])
         answer = run(path, resolved, root, item, item_ledger, None, None, None)
         first = reader.as_blocks(answer.get("suites"))[0]
         check_that("a suite whose dependency is established is run, through its own command",

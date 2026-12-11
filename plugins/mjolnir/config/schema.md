@@ -12599,7 +12599,8 @@ says that in one line. The list of criteria is the ledger's, so the section is n
 of them.
 
 ⛔ **The finishing role's merge ask is not put where the bundle predates the change's head.** That
-covers four cases:
+covers four cases, and § 55 adds two where the item ties its criteria to tests (a tie that does not
+hold, and a named test's latest run taken at another state):
 
 - a criterion's latest reading taken at an earlier head, tree or configuration;
 - a QA critic's pass that is not confirmed at the tree's state now over the readings it judged:
@@ -13632,10 +13633,12 @@ test nothing runs. A criterion reworded in the ledger since it was tied is refus
 tied again. A tie naming no test and no reason, and a reason written blank, are refused.
 
 ⛔ **On a change § 15 judges, a criterion naming neither a scenario nor a reason is refused.** A
-change is judged where § 15's register is carried and the change touches a tree its `judged`
-lists. A scenario here is a test an `end_to_end` suite holds, so a criterion naming only tests from
-other tiers needs the reason beside them. Where no register is carried, or the change touches no
-judged tree, a criterion may name nothing.
+change is judged where § 15's register is carried, some suite states `named`, and the change touches
+a tree its `judged` lists, read from its merge base with the branch it is against. A project whose
+suites state no `named` has stated nothing this section reads, so nothing is required of it. A
+scenario here is a test an `end_to_end` suite holds, so a criterion naming only tests from other
+tiers needs the reason beside them. Where no register is carried, or the change touches no judged
+tree, a criterion may name nothing.
 
 ### The run of exactly the named tests
 
@@ -13649,10 +13652,11 @@ of that launch:
   [§ 31 → How a need is established](#how-a-need-is-established-before-a-suite-is-launched). A
   suite refused on the target asked about, or short of a need, is not run and is reported with
   the reason.
-- A command [§ 19](#19-a-command-that-spends-and-the-supervision-it-is-refused-without) says
-  spends is not run by the carrier, for the reason § 31's preflights are not: a command the carrier
-  runs is one the spend guard never sees. ⚠️ So a suite whose named command spends has no run
-  here, and every test it holds reads `not run`.
+- A suite stating `started: asked`, and a command
+  [§ 19](#19-a-command-that-spends-and-the-supervision-it-is-refused-without) says spends, are not
+  run by the carrier, for the reason § 31's preflights are not: a command the carrier runs is one
+  the spend guard never sees, so nothing would ask. ⚠️ So such a suite has no run here, and every
+  test it holds reads `not run`.
 - Each run is kept with § 44's binding (head, tree and configuration) read before and after it,
   the command, its exit status, the tail of its output and the count it printed. A run over a tree
   that changed while it ran is not kept.
@@ -13668,9 +13672,10 @@ passing**, and `not run` where no run held it.
 
 § 48's `Evidence` section shows, per criterion, each test it is tied to with that test's latest
 run (its state, executed count and head), or the reason it stands uncovered. A line above the table
-says whether every tie holds, and names each refusal where one does not. ⛔ The column and the line
-are rendered only where the item ties something or a refusal stands, so a project that states
-nothing renders the section exactly as before.
+says whether every tie holds, and names each refusal where one does not. What the change touches
+that could not be read is such a refusal, never nothing required. ⛔ The column and the line are
+rendered only where the item ties something or a refusal stands, so a project that states nothing
+renders the section exactly as before.
 
 ⛔ **The merge ask is withdrawn while a tie does not hold, or while a test's latest run is stale**,
 for § 48's reason that the evidence then predates the change's head. A test not run, or failing,

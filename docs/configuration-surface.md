@@ -4824,13 +4824,16 @@ feature could ship with every unit test green and no scenario exercising it (#58
   is the claim a tie makes. An end-to-end scenario is also held to a register row, so a tie
   cannot name a scenario the register has stopped describing.
 - **The requirement is the register's own rule carried to the criterion**, at
-  [`schema.md § 55 → What a criterion names`](../plugins/mjolnir/config/schema.md#what-a-criterion-names-and-what-refuses-it): on
-  a change § 15 judges, a criterion names a scenario or a written reason. A criterion naming only unit tests needs the
+  [`schema.md § 55 → What a criterion names`](../plugins/mjolnir/config/schema.md#what-a-criterion-names-and-what-refuses-it):
+  on a change § 15 judges, a criterion names a scenario or a written reason. It applies only where
+  a suite states `named`, so a project carrying a register and stating nothing new is asked for
+  nothing. A criterion naming only unit tests needs the
   reason too, since the gap the item closes is the missing scenario.
 - **The run belongs to the reviewing leg's launch**, not to a role of its own, at
   [`schema.md § 55 → The run`](../plugins/mjolnir/config/schema.md#the-run-of-exactly-the-named-tests). That keeps ruling 50
   ([divergences and rulings](divergences-and-rulings.md)) as it stands. A command § 19 says spends
-  is not run by the carrier, for the reason § 31's preflights are not: the spend guard reads the
+  is not run by the carrier, and neither is an opt-in suite, for the reason § 31's preflights are
+  not: the spend guard reads the
   harness's calls, and a command a carrier runs is not one of them. So a spending suite reads `not
   run` here, which the evidence section shows.
 - **The person sees the ties in the evidence section, and a broken tie withdraws the ask**, at

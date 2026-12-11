@@ -896,7 +896,9 @@ def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str
     but the head about to merge with nothing beyond it (`clean`). Withdrawn too
     where the body's section is not what the ledger and the bundle render now,
     since a section written by hand, or rendered at an earlier state, shows the
-    person something other than the evidence. An open, failing or uncovered
+    person something other than the evidence. Where the item ties its criteria
+    to tests (§ 55), withdrawn too over a tie that does not hold and over a
+    named test whose latest run is stale. An open, failing or uncovered
     criterion withdraws nothing: it is shown in the section, and the person
     reads it there.
     """
