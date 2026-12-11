@@ -386,7 +386,10 @@ the session's transcript as
 type and not only one holding a shell, and where it names an agent it hands nothing back, reports
 the goal open with the agents named, and leaves the session to be resumed by each one's completion
 notification — since a turn whose only possible act is waiting on its own agents cannot move the
-goal, and counting it would bound waiting rather than attempts. A transcript that could not be read
+goal, and counting it would bound waiting rather than attempts. An agent that will never notify,
+one an earlier process of a resumed session took with it, holds every stop in that report until it
+is stopped with the harness's own stop for it, which the report names; each such stop still reaches
+the person as a report. A transcript that could not be read
 is counted like any other stop, and the hand-back says it could not be read. **The bound
 counts returns, the
 project's `goal.budget` per goal and § 46's default where it states none**

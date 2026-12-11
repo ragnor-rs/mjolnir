@@ -939,8 +939,10 @@ def goal_reading(cwd: str, transcript: str | None = None) -> Goal:
                           f"return is spent and nothing is handed back ({GOAL_CITATION}). Each "
                           "one's completion notification resumes the session; the goal is read "
                           "again at the next stop. To act on them inside one turn instead, wait "
-                          "in that turn for their outputs rather than ending the reply. Still "
-                          "open:\n" + "\n".join(lines)}
+                          "in that turn for their outputs rather than ending the reply. An agent "
+                          "that will never notify — one an earlier process of a resumed session "
+                          "took with it — is stopped with TaskStop, after which a stop over the "
+                          "open goal is counted again. Still open:\n" + "\n".join(lines)}
     try:
         count = ledger.iterate(path, item)
     except Exception as error:  # noqa: BLE001 -- a return that cannot be counted is not made
@@ -1546,7 +1548,7 @@ def _goal_suite() -> int:
     print("\nAsserting a stop over agents the session dispatched spends no return:")
     import entering  # noqa: PLC0415 -- the path is set at the top of this suite
 
-    root = _goal_project(planted / "waiting", condition)
+    root = _goal_project(planted / "waiting", condition.replace("budget: 3", "budget: 5"))
     resolved = reader.load(root)
     path = ledger.path_for(resolved, root, "7")
     ledger.init(path, "7", ["the export carries the field"])
@@ -1568,22 +1570,31 @@ def _goal_suite() -> int:
           "decision" not in held and "still running" in message
           and "write the c1 test" in message and "no return is spent" in message, held)
     check("and spends no return", iterations(path) in (None, 0), iterations(path))
+    check("and names TaskStop for an agent that will never notify", "TaskStop" in message,
+          message)
     held = stop_over("w2", str(transcript))
     check("however many times the session stops while it runs",
           "decision" not in held and iterations(path) in (None, 0), iterations(path))
     check("the pipeline's reading, naming no transcript, is unchanged by it",
           goal_reading(root).get("block") is True and iterations(path) == 1, iterations(path))
 
+    transcript.write_text("\n".join([*dispatched, entering._use("tu-2", "TaskStop",
+                                                                {"task_id": "ag-1"})]) + "\n",
+                          encoding="utf-8")
+    back = stop_over("w3", str(transcript))
+    check("once it is stopped with TaskStop, the open goal is handed back and counted",
+          back.get("decision") == "block" and iterations(path) == 2, back)
+
     transcript.write_text("\n".join([*dispatched, entering._notified("tu-1", "ag-1",
                                                                      "completed")]) + "\n",
                           encoding="utf-8")
-    back = stop_over("w3", str(transcript))
+    back = stop_over("w3b", str(transcript))
     check("once its completion notification is in, the open goal is handed back and counted",
-          back.get("decision") == "block" and iterations(path) == 2, back)
+          back.get("decision") == "block" and iterations(path) == 3, back)
 
     unread = stop_over("w4", str(planted / "no-such-transcript.jsonl"))
     check("a transcript that could not be read is a counted return that says so",
-          unread.get("decision") == "block" and iterations(path) == 3
+          unread.get("decision") == "block" and iterations(path) == 4
           and "could not be read" in brief(unread), unread)
 
     print("\nAsserting a metric goal:")
