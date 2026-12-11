@@ -11398,6 +11398,26 @@ invocation, and a pass given none stops.** § 4.8 states that the `discoverable`
 role's alone, so that holds under either value of `current`: an order read off whichever grouping a
 tracker answered with is wrong while every figure in the report is correct about the wrong set.
 
+⛔ **A pass over one grouping, where `order` is `none`, judges that grouping's own items.** It
+lists the open groupings through `open_groupings` and reads what each holds:
+
+| a live item | in that pass |
+|---|---|
+| in the grouping named | placed, and its relations tested |
+| in another open grouping | neither placed nor unplaced, and its relations not tested. The pass counts these items and leaves each to its own grouping's pass. ⚠️ Its blockers are still read, since an item here that blocks it has that relation on its read alone |
+| in no open grouping | `UNPLACED`, a live item held only in a closed grouping included, closed groupings not being listed |
+
+Where the listing went unread, nothing tells an item planned elsewhere from one planned nowhere, so
+every item outside the grouping named stays in the pass as unplaced, and the report says why.
+
+The baseline keeps one reading per grouping, under its value as the tracker spells it, and a stamp
+writes its own reading alone. A later pass over any other grouping reads exactly what it would have
+read without the stamp. Once a grouping has its own reading, what another grouping's reading
+knows about an item is read too: an item replanned into it reads as from another grouping, never
+as filed since, and a relation test answered there stays answered. A baseline written whole,
+before it held one reading per grouping, mixes every grouping's items and is read for none. So is
+a baseline kept one reading per grouping, by a pass that reads every grouping at once.
+
 ⛔ **Under this carrier a landed item in its grouping is not a finding.** A grouping keeps its closed
 items as the record of what shipped in it, so asking for one to be taken out would erase that
 record. Retiring a landed item is the `document` carrier's edit, where a row places work still to
@@ -11411,7 +11431,7 @@ refuses the key, and `sequence`, under any other carrier.
 
 | `order` | where the order between groupings comes from |
 |---|---|
-| `none` | nowhere. A pass reads the one grouping named on its invocation, and the ordering checks are reported unavailable. This is the reading where the key is absent |
+| `none` | nowhere. A pass reads the one grouping named on its invocation over that grouping's own items, as the subsection above states, and the ordering checks are reported unavailable. This is the reading where the key is absent |
 | `tracker` | the tracker's own order, as [§ 3](#the-operations-and-what-an-absent-capability-does)'s `open_groupings` returns it (a version list's position, a milestone's due date). ⚠️ An open grouping with no place in that order leaves the order **unavailable**: the pass reports it as an edit to make, names the grouping and states no order. ⛔ A listing that went unread (the capability absent, a failed read, a shape the tracker keeps no order for, a listing cut by its bound) stops the pass, since the open groupings are what it reads |
 | `stated` | `sequence`, the grouping values in the order they are taken, earliest first. ⛔ **The tracker's own order wins wherever it places every open grouping**, and any disagreement with `sequence` is reported as a conflict. A disagreement means the two order two open groupings differently, or `sequence` leaves out an open grouping the tracker places |
 
