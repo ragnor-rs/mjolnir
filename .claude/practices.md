@@ -6,3 +6,11 @@ a role composing in an agent dispatched at its configured level (§ 57); the age
 conversation
 
 Looked up at: https://code.claude.com/docs/en/sub-agents
+
+## A known false positive is suppressed by its exact identity, never by a pattern or a prefix
+
+issue 660: the env report's harness-set names, held as exact names in boundary.py, each joining on a
+measurement that is recorded with it
+
+Looked up at:
+https://docs.github.com/en/code-security/how-tos/secure-your-secrets/customize-leak-detection/exclude-folders-and-files
