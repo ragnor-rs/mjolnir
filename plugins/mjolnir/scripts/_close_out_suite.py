@@ -46,6 +46,16 @@ FIRST, SECOND, THIRD, LANDED = 11, 12, 13, 9
 
 A_CHANGE, A_COMMIT = 40, "abcdef1234"
 
+# The project prefix a keyed tracker's fixtures are written under. ⛔ Keys are composed from it and
+# never written whole, which is the Jira suite's own rule: a key written as a value reads as one that
+# resolves on somebody's tracker.
+A_PROJECT, ANOTHER_PROJECT = "ABC", "ABD"
+
+
+def _key(number: int, project: str = A_PROJECT) -> str:
+    """One item's key on a keyed tracker, composed."""
+    return f"{project}-{number}"
+
 
 def _an_example_stating(carrier: str) -> str:
     for name in sorted(os.listdir(config.EXAMPLES)):
@@ -1229,16 +1239,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
 
         # --- a tracker that names its items by key (#639) ------------------------
         #
-        # ⛔ Keys in the shape a keyed tracker answers with, and no number anywhere. `ABC-10` is
-        # blocked by `ABC-9`, so a pass that dropped a blocker answered under `key` would list it
-        # as startable; and `ABC-9` sorts before `ABC-10`, which a sort of the text would reverse.
+        # ⛔ Keys in the shape a keyed tracker answers with, and no number anywhere. ABC-10 is
+        # blocked by ABC-9, so a pass that dropped a blocker answered under `key` would list it
+        # as startable; and ABC-9 sorts before ABC-10, which a sort of the text would reverse.
         top = str(configuration.get("work_item.priority.label_prefix")) + str(
             _first(configuration.get("work_item.priority.values") or ["top"]))
         keyed = _Keyed(
-            [_keyed_item(an_item, "ABC-10"), _keyed_item(an_item, "ABC-9"),
-             _keyed_item(an_item, "ABC-11", tier=top), _keyed_item(an_item, "ABC-12"),
-             _keyed_item(an_item, "ABC-1", landed=True)],
-            blockers={"ABC-12": ["ABC-9"], "ABC-10": ["ABC-1"]})
+            [_keyed_item(an_item, _key(10)), _keyed_item(an_item, _key(9)),
+             _keyed_item(an_item, _key(11), tier=top), _keyed_item(an_item, _key(12)),
+             _keyed_item(an_item, _key(1), landed=True)],
+            blockers={_key(12): [_key(9)], _key(10): [_key(1)]})
         code, said = _ran(configuration, keyed, ["--startable"])
         lines = said.splitlines()
 
@@ -1247,48 +1257,48 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
 
         check(
             "--startable over a keyed tracker runs to completion and lists live items by key",
-            code == 0 and listed("ABC-9") >= 0 and listed("ABC-10") >= 0
-            and listed("ABC-11") >= 0 and "#ABC" not in said,
+            code == 0 and listed(_key(9)) >= 0 and listed(_key(10)) >= 0
+            and listed(_key(11)) >= 0 and f"#{A_PROJECT}" not in said,
             f"exit {code}: {said}",
         )
         check(
             "a blocker answered under its key blocks, and a landed one does not",
-            listed("ABC-12") == -1 and listed("ABC-1") == -1 and listed("ABC-10") >= 0
+            listed(_key(12)) == -1 and listed(_key(1)) == -1 and listed(_key(10)) >= 0
             and "startable now        : 3 of 4 live" in said,
             said,
         )
         check(
             "keys are grouped by tier, and within one sort by sequence number rather than as text",
-            listed("ABC-11") < listed("ABC-9") < listed("ABC-10")
-            and top in lines[listed("ABC-11")],
+            listed(_key(11)) < listed(_key(9)) < listed(_key(10))
+            and top in lines[listed(_key(11))],
             said,
         )
         # ⛔ Every blocker read was asked by the key itself, never by a number derived from it.
         asked = [one[1] for one in keyed.asked if one[0] == "read_blockers"]
         check(
             "each item's blockers are asked for by its key",
-            sorted(map(str, asked)) == ["ABC-10", "ABC-11", "ABC-12", "ABC-9"],
+            sorted(map(str, asked)) == [_key(10), _key(11), _key(12), _key(9)],
             f"asked {asked!r}",
         )
         # The other run that reads no record: its layers are drawn over the same keys.
         code, said = _ran(configuration, keyed, ["--bootstrap"])
         check(
             "--bootstrap over a keyed tracker draws its layers by key, the blocked one later",
-            code == 1 and "ABC-12  ← ABC-9" in said and "layer 2" in said,
+            code == 1 and f"{_key(12)}  ← {_key(9)}" in said and "layer 2" in said,
             f"exit {code}: {said}",
         )
 
     # --- an identifier, in the shape it was given (#639) -------------------------
     check(
         "an identifier keeps a key as text and reads a number spelt as digits as that number",
-        close_out.identifier("ABC-782") == "ABC-782" and close_out.identifier("12") == 12
+        close_out.identifier(_key(782)) == _key(782) and close_out.identifier("12") == 12
         and close_out.identifier(12) == 12
-        and close_out.in_order(["ABC-10", "ABC-9", "ABD-1"]) == ["ABC-9", "ABC-10", "ABD-1"],
-        f"{close_out.in_order(['ABC-10', 'ABC-9', 'ABD-1'])!r}",
+        and close_out.in_order([_key(10), _key(9), _key(1, ANOTHER_PROJECT)]) == [_key(9), _key(10), _key(1, ANOTHER_PROJECT)],
+        f"{close_out.in_order([_key(10), _key(9), _key(1, ANOTHER_PROJECT)])!r}",
     )
     check(
         "an item's identifier is read as the port names it -- number, then key, then id",
-        close_out.identifier_of({"key": "ABC-3", "id": "10003"}) == "ABC-3"
+        close_out.identifier_of({"key": _key(3), "id": "10003"}) == _key(3)
         and close_out.identifier_of({"number": 7}) == 7
         and close_out.identifier_of({"title": "nothing names it"}) is None,
     )

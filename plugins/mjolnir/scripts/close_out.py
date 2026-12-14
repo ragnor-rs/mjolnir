@@ -95,12 +95,12 @@ class Stop(Exception):
 
 
 # An item's identifier, in the shape the port answered with: a number on a tracker that numbers its
-# items, a key (`ABC-123`) or an opaque id on one that does not. ⛔ Never coerced to a number -- a
+# items, a key such as ABC-123, or an opaque id on one that does not. ⛔ Never coerced to a number -- a
 # key read through `int()` is a pass that dies on the first item (#639).
 Item = Union[int, str]
 
 # A key as trackers that key their items spell one: a project prefix, a dash, a sequence number.
-# Read for the order between two keys alone, so `ABC-9` sorts before `ABC-10`.
+# Read for the order between two keys alone, so ABC-9 sorts before ABC-10.
 A_KEY = re.compile(r"([A-Za-z][A-Za-z0-9_]*)-(\d+)")
 
 # The shapes this pass reads and writes. A place is a row's label against its issues cell and the
@@ -201,7 +201,7 @@ class Arguments:
 def identifier(value: object) -> Item:
     """An item's identifier out of an answer or a baseline, in the shape it was given.
 
-    ⛔ **A key stays a key** (#639): a tracker that names its items `ABC-123` is answered in that
+    ⛔ **A key stays a key** (#639): a tracker that names its items ABC-123 is answered in that
     shape, and the pass compares, stores and prints it so. ⚠️ A string of decimal digits is read as
     the number it spells, because a baseline's object keys are strings whatever they held: a
     number written as a key and read back as text would otherwise be a second item.
@@ -1580,7 +1580,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv, namespace=Arguments())
     if args.self_test:
         return self_test()
-    # ⚠️ A key or a number, each in the shape the tracker names it -- `ABC-12` as itself, and `#12`
+    # ⚠️ A key or a number, each in the shape the tracker names it -- ABC-12 as itself, and `#12`
     # or `12` as the number -- so a project on a keyed tracker can say which items it tested.
     tested = {identifier(one.group(0))
               for one in re.finditer(rf"{A_KEY.pattern}|\d+", args.tested)}
