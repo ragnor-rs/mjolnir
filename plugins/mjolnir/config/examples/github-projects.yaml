@@ -627,6 +627,10 @@ fit_check:
   sources: []
   corpus: skip
 
+practices:
+  sources: []
+  lookup: never
+
 qa_batch:
   # § 58's default, written rather than left out: no batch is formed and nobody is asked to QA
   # landed work as a set.

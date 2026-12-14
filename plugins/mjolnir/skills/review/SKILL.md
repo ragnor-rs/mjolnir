@@ -119,6 +119,21 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" read --file <the conversatio
 that step is for. This role still owes the judgement: the step guarantees only that it and the
 person approving the change are reading the same bytes. What it surfaces goes in the reply.
 
+**A design correction the person gave anywhere in that conversation, and that the project's record
+does not already carry, is recorded in this pass with the fix step 5 writes for it**, by
+[`§ 59 → A correction a person gives`](../../config/schema.md#a-correction-a-person-gives-and-where-it-goes), which
+states what counts as one. The rule is appended to the project's record in the tree and committed
+with the fix under step 5, so the person reads its wording in the same diff:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" record --rule "<the rule, as one sentence>" \
+  --case "<the case it came from>" --given-on "<the change>" --root <work-root>
+```
+
+The record is read first, since the implementing role may have written the same correction on a
+return. It exits 3 where the project keeps no record, and the reply then names the rule in its
+notes.
+
 **The reply states what was read** — how many reviews, threads and comments, and which prior
 decisions were respected — so that the conversation was demonstrably read.
 
@@ -183,7 +198,8 @@ not drop the triviality filter: the test is whether a careful reader of this cod
 delegated reviewing carrier starts fresh and inherits nothing from this role's context, so the two
 axes, reproduction-is-the-score, the containment and the head-from-the-host are handed over in the
 delegation, or the delegate applies the confidence cut this step exists to remove. The critic's
-brief carries all of them, together with the use (`diff`), the item's condition, and the format that
+brief carries all of them, together with the use (`diff`), the item's condition, the practice note
+and the files `practices.py read` listed where § 59's step ran, and the format that
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" form` prints. The critic answers in that format,
 and the answer is saved to a file outside the tree.
 
@@ -204,7 +220,7 @@ dropped silently. This role may still reproduce such a finding itself, and then 
 finding, carried by this role's probe. A finding read stale is reproduced again at the head before
 anything is said about it.
 
-**Three classes the diff is read for beyond the code's own correctness:**
+**Four classes the diff is read for beyond the code's own correctness:**
 
 - **A document the change contradicts and does not update.** Where the project maintains documents
   that state its behaviour, a change whose behaviour no longer matches one of them is a finding
@@ -222,11 +238,22 @@ anything is said about it.
   boundary fix re-runs the checks that assert boundaries, named or not.
 - **A restated fact.** A count, a list or a derivation written in a second place is a copy of
   something that lives in the first, and the remedy is to delete it, never to synchronise it.
+- **A practice the design departs from**, where the project runs
+  [`§ 59`](../../config/schema.md#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against)'s step. The note the implementing leg kept and the files the project states its
+  practices in are read back, and the design is read against both:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" read --item <the item> --root <work-root>
+  ```
+
+  What each kind of departure is, what grounds no finding and what a note that was never kept
+  means are that section's. An exit of 3 with no note kept is said in the reply, and the project's
+  documents are then read here from `practices.py decide`.
 
 Where the diff adds or changes a test, it is read against the surface's discipline —
 [`§ The loop`](../../config/schema.md#what-earns-a-test-and-what-makes-its-red-believable), cited
-and never carried here. It is not a fourth class: a test that earns nothing, or one whose red nobody
-confirmed, is a finding about this change like any of the code's own.
+and never carried here. It is not a class of its own: a test that earns nothing, or one whose red
+nobody confirmed, is a finding about this change like any of the code's own.
 
 ⛔ **A delegated reviewer reads and returns findings, and is given no way to write at all.** The
 writing a review needs — a planted violation, a probe, the fix itself — is this role's own, in the
@@ -893,6 +920,8 @@ role writes to: the change's body, a review comment, and this reply.
 - what was read in step 3, as counts, and which prior decisions were respected;
 - the critic's findings as `tally` read them: how many counted, and each unreproduced or stale one
   with why;
+- where § 59's step ran: whether the practice note was read back or none was kept, the documents
+  the design was read against, every departure found, and every rule recorded from a correction;
 - every finding, whether it was reproduced, whether it is firing, what was done about it, and the
   commit that did it;
 - every thread answered, and any answered by disagreement rather than by a change;

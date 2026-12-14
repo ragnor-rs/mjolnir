@@ -556,6 +556,14 @@ fit_check:
   sources: ["docs/decisions/**/*.md"]
   corpus: read
 
+practices:
+  # § 59 stated whole: the conventions and the decision records are what a design is read
+  # against, a correction given on a change is appended to the first, and what neither covers
+  # is looked up as a general question.
+  sources: ["docs/conventions.md", "docs/decisions/**/*.md"]
+  record: docs/conventions.md
+  lookup: web
+
 qa_batch:
   # § 58's default, written rather than left out: no batch is formed and nobody is asked to QA
   # landed work as a set.

@@ -2015,6 +2015,23 @@ ANSWERED_BY: dict[str, Answer] = {
         "else may start to; the list only shrinks, and the key goes once it is empty. "
         "`type_check.py seed` proposes the list from the checker's own run (§ 54).",
     ),
+    "practices.sources": ask(
+        "Which documents say how this project's software is written — conventions, an "
+        "architecture record, a style decision log — written as globs from the code "
+        "root? The implementing role reads them before its first edit and the review "
+        "reads the design against them. Unstated, it reads none (§ 59).",
+    ),
+    "practices.record": ask(
+        "Which file in the repository should your design corrections, and the practices "
+        "a lookup established, be written into, so the next item reads them? Unstated, "
+        "the project keeps no record and a correction is only reported (§ 59).",
+    ),
+    "practices.lookup": ask(
+        "Where your documents state no practice for what an item touches, should the "
+        "role look the established practice up on the web, as a general question that "
+        "names nothing of the item or the project? Unstated, it does; `never` turns "
+        "it off (§ 59).",
+    ),
 
     # --- § 57. The level a role runs at ------------------------------------
     "levels.composing.model": ask(
@@ -2085,7 +2102,8 @@ ANSWERED_BY: dict[str, Answer] = {
         "Should an item's research — the duplicate search, the specification, the "
         "built check, the code reading — be handed to read-only workers, for large "
         "items or for every item? Unstated, it runs in the role's own window. A web "
-        "reader runs only when you ask for one on an invocation (§ 47).",
+        "reader for an item's research runs only when you ask for one on an invocation "
+        "(§ 47); the practice lookup is `practices.lookup`'s (§ 59).",
     ),
     "orchestration.item": ask(
         "Should the session holding an item run its legs end to end as one "

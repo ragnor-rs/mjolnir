@@ -5521,6 +5521,12 @@ FIT_CHECK_KEY = "fit_check"
 FIT_CHECK_RUNS = f"{FIT_CHECK_KEY}.runs"
 FIT_CHECK_SOURCES = f"{FIT_CHECK_KEY}.sources"
 FIT_CHECK_CORPUS = f"{FIT_CHECK_KEY}.corpus"
+# § 59's practices: the documents a project states them in, the record a
+# person's corrections are appended to, and whether an unstated one is looked up.
+PRACTICES_KEY = "practices"
+PRACTICES_SOURCES = f"{PRACTICES_KEY}.sources"
+PRACTICES_RECORD = f"{PRACTICES_KEY}.record"
+PRACTICES_LOOKUP = f"{PRACTICES_KEY}.lookup"
 # § 53's try-it facet: the not-live target a person's verification is handed
 # with, the services on it, the command that stops it, and the standing steps.
 TRY_IT_KEY = "try_it"
@@ -10517,6 +10523,54 @@ def _validate_type_check_baseline(data: Block, carrier: Value) -> None:
             )
 
 
+def _validate_practices(data: Block) -> None:
+    """§ 59's sources and record: globs, and one file inside the tree.
+
+    `lookup` is an alternation, marked and answered before this runs. What is
+    here is what no marker reaches: each source is a repository-relative glob,
+    and the record is one repository-relative path.
+
+    ⛔ Nothing here asks whether a glob matches or the record exists. A glob is
+    resolved against a tree when the step runs, and a record is created by the
+    first correction written into it.
+    """
+    sources = _get(data, PRACTICES_SOURCES)
+    if sources is not None:
+        if not isinstance(sources, list):
+            raise ConfigError(
+                PRACTICES_SOURCES,
+                f"is {sources!r}; it is a list of globs relative to the code root (§ 59), "
+                "and `[]` where the project names no document.",
+            )
+        for index, glob in enumerate(sources):
+            _a_document(
+                glob,
+                f"{PRACTICES_SOURCES}[{index}]",
+                "a glob a document stating this project's practices matches",
+                "§ 59",
+            )
+            if isinstance(glob, str) and os.path.normpath(glob).split(os.sep)[0] == "..":
+                raise ConfigError(
+                    f"{PRACTICES_SOURCES}[{index}]",
+                    f"is {glob!r}, which leaves the tree. A practice the design is read "
+                    "against is stated in the repository (§ 59), so a source is a glob inside it.",
+                )
+    record = _get(data, PRACTICES_RECORD)
+    if record is not None:
+        _a_document(
+            record,
+            PRACTICES_RECORD,
+            "the one file a person's design corrections are appended to",
+            "§ 59",
+        )
+        if isinstance(record, str) and os.path.normpath(record).split(os.sep)[0] == "..":
+            raise ConfigError(
+                PRACTICES_RECORD,
+                f"is {record!r}, which leaves the tree. The record is committed with the fix a "
+                "correction came from (§ 59), so it is a path inside the repository.",
+            )
+
+
 # § 57's facet: the level a role or a shipped agent runs at. The two words a
 # model may be stated as beside a name are spelled once, here, and read by the
 # carrier (`levels.py`) rather than written there a second time.
@@ -15275,6 +15329,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     _validate_spec_corpus(data)
     _validate_built_check(data, facts)
     _validate_fit_check(data)
+    _validate_practices(data)
     _validate_try_it(data, facts)
     _validate_qa_batch(data)
     _validate_loop_settings(data, facts)
@@ -26007,6 +26062,21 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at(FIT_CHECK_KEY, {"runs": "never", "sources": [{"glob": "docs/*.md"}]})),
         ("a fit-step run value outside the alternation", FIT_CHECK_RUNS,
          at(FIT_CHECK_RUNS, "always")),
+        # § 59. Sources that are not globs match no reader, a record outside the
+        # tree is a file no change carries, and a lookup outside its two values
+        # is a query nobody ruled on.
+        ("practice sources that are not a list", PRACTICES_SOURCES,
+         at(PRACTICES_KEY, {"sources": "docs/*.md"})),
+        ("a practice source that is not a path", f"{PRACTICES_SOURCES}[0]",
+         at(PRACTICES_KEY, {"sources": [{"glob": "docs/*.md"}]})),
+        ("a practice source that leaves the tree", f"{PRACTICES_SOURCES}[0]",
+         at(PRACTICES_KEY, {"sources": ["../*.md"]})),
+        ("a practices record that leaves the tree", PRACTICES_RECORD,
+         at(PRACTICES_KEY, {"record": "../practices.md"})),
+        ("a practices record that is no path", PRACTICES_RECORD,
+         at(PRACTICES_KEY, {"record": ["docs/practices.md"]})),
+        ("a practice lookup outside the alternation", PRACTICES_LOOKUP,
+         at(PRACTICES_LOOKUP, "always")),
         # § 53. Each plant starts from a target that loads (asserted from the
         # green side in the suite) and breaks one thing about it.
         ("a try-it target that is live", TRY_IT_TARGET,

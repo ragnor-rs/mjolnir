@@ -1,0 +1,52 @@
+name: Practices carrier
+
+# The carrier that holds the practices an item's design is read against. What a gate can hold
+# about it is every arm that needs no project of anybody's: whether the step runs, that each
+# source resolves to a file, that a note answers each topic once, that a stated practice points
+# at a document the project names, that a lookup names its source and its question carries no
+# shape a pattern can recognise as the item's or the project's, that a note is kept and given
+# back whole, and that a correction is appended to the record once and in its stated form.
+#
+# ⚠️ The tree and the store are the suite's own, built per run. What stays unheld is stated
+# rather than assumed away: whether a document covers a topic, what a question should ask and
+# whether a design follows a practice are readings the roles take by § 59, so nothing here
+# judges one and nothing here sends a query.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the suite reads only the configuration examples in the checkout.
+permissions: {}
+
+jobs:
+  practices-carrier:
+    name: Practices carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader this check runs on needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each refused note, source and rule, and assert what the carrier holds
+        run: python3 plugins/mjolnir/scripts/practices.py --self-test

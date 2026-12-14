@@ -847,6 +847,13 @@ fit_check:
   sources: []
   corpus: skip
 
+practices:
+  # § 59 with a record and no lookup: client work, where no query leaves the machine. A
+  # correction is still kept, and the record is the one document the next item reads.
+  sources: []
+  record: docs/engineering-practices.md
+  lookup: never
+
 qa_batch:
   # § 58 stated: small fixes accumulate until five have landed or 400 lines have changed, and an
   # item labelled `feature` closes a batch on its own. A kind is a label here and never the
