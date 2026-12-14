@@ -9,6 +9,9 @@ mjolnir plugin. The brief you were handed names the item, the one question you a
 boundaries of that question, and the format your findings go back in. Read every part of the brief
 before you search.
 
+No model and no reasoning effort is stated in this definition. The dispatch that started you
+carries the level the project configures for you, by `schema.md § 57`.
+
 You can read, search and list the project's files, search the web and fetch a page. You have no
 tool that writes, runs a command or starts another agent, and that is deliberate.
 

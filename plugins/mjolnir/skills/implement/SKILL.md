@@ -140,7 +140,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" decide --point implement [--
      `research.py write --item <the item> --kind plan --file <the plan> --root <work-root>`.
   3. Dispatch each worker with its brief: a `web` brief to `mjolnir:web-reader`, every other one to
      `mjolnir:researcher`. The spec reader runs the specification command below and the built-check
-     reader drafts the finding in `built.py form`'s shape. Neither decides anything.
+     reader drafts the finding in `built.py form`'s shape. Neither decides anything. ⛔ Every
+     dispatch this role makes of an agent the toolkit ships, here and below, carries the
+     arguments `levels.py dispatch --agent <its name> --model "<this session's model>"`
+     prints, and each `unapplied` and `report` line goes in the reply ([§ 57](../../config/schema.md#what-a-role-does-with-its-level)).
   4. Put what came back through the ingestion step, then assemble the research, naming every
      worker's findings and what each could not establish, and keep it with `--kind research`. A
      refusal that the tree moved means something wrote while the workers ran. Read the tree's
