@@ -4121,8 +4121,9 @@ Then:
 3. **It reads the facets it needs from the reader's output** and copies none of them into its own
    file. Each facet has a section of this surface, and the skill cites that section.
 4. **It reads the session against its own level, where the project states one for it**, by
-   [§ 57](#what-a-role-does-with-its-level), before it composes anything. A role whose level is
-   `inherit` for both halves reads nothing there.
+   [§ 57](#what-a-role-does-with-its-level), before it composes anything, and composes in an agent
+   dispatched at that level where the session falls short. A role whose level is `inherit` for
+   both halves reads nothing there.
 
 **Port fallbacks are taken, never improvised.** What a tracker or host can do is the port's answer
 ([§ 3](#the-operations-and-what-an-absent-capability-does)). Where an operation is absent, the role
@@ -14254,8 +14255,8 @@ model's family is the family word its name contains.
 | the session's model | what `strongest` reads |
 |---|---|
 | of the family the order opens with | held |
-| of a family lower in the order | below, and the role asks, as stated under the next heading but one |
-| of a family the order does not hold | **unranked**: held, never asked to move, and a dispatch names no model. A family newer than the order is used as it is, with no edit to the toolkit |
+| of a family lower in the order | below, and the role composes in an agent dispatched on the order's head, as stated under the next heading but one |
+| of a family the order does not hold | **unranked**: held, never dispatched away from, and a dispatch names no model. A family newer than the order is used as it is, with no edit to the toolkit |
 
 A project that wants one model states its alias or its full name, in its own configuration.
 
@@ -14269,7 +14270,7 @@ that wants that level states it. The readings behind both defaults, and their da
 
 | where the role or agent runs | what applies its level | what does not |
 |---|---|---|
-| a role in the session's own window | **nothing.** The role reads what the session is on and, where it falls short of the top of an order, asks the person to raise it, as stated under the next heading | a skill's own front matter: it is one value for every project that installs the plugin, its `model` is not applied where one role enters the next, and the surfaces that take a skill by upload refuse a skill carrying either key |
+| a role in the session's own window | **nothing, in the window itself.** The role reads what the session is on and, where it falls short, runs its composing work in an agent it dispatches at the level, as stated under the next heading. ⛔ The session's own level is never asked of the person | a skill's own front matter: it is one value for every project that installs the plugin, its `model` is not applied where one role enters the next, and the surfaces that take a skill by upload refuse a skill carrying either key |
 | an agent the toolkit ships, or a role run as a dispatched leg ([§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)) | the `model` and `effort` arguments of the dispatch | an agent definition's own front matter, for the first reason above. A dispatch takes a family alias for its model, so a full name is reported as not applied |
 | a surface that runs skills with no model or effort setting | nothing, and the level is reported **unread** where it cannot be read | |
 
@@ -14289,15 +14290,38 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role <the role's key> 
 
 | Exit | What it read | What the role does |
 |---|---|---|
-| 0 | the session is at or above the level, or of an unranked family; or it falls short of the level only below the top of both orders, which its `report` names | goes on, and a `report` line naming a shortfall goes in its reply |
-| 3 | the session falls short of the top of an order: the model is stated as `strongest` or as a model of the order's first family and the session is not on it, or the effort is stated as the highest the order holds and the session is below it | puts the `question` it printed, naming every half the session falls short of, through the harness's question tool: set the session and be read again, or go on at the level it is on. ⛔ The role changes neither itself |
-| 4 | a half of the level could not be read, an effort word the carrier's order does not hold included | goes on, and its reply says which half went unread |
+| 0 | the session is at or above the level, or of an unranked family; or it falls short of a half no dispatch can carry, which its `report` names | composes in the window, and a `report` line naming a shortfall goes in its reply |
+| 3 | the session falls short of a half a dispatch can carry: a model of a lower family than the one stated, or of another version than a full name stated, or an effort below the one stated | runs its composing work in an agent dispatched with the arguments under `dispatch`, as the table below divides the role, and keeps the rest in the window |
+| 4 | a half of the level could not be read, an effort word the carrier's order does not hold included | composes in the window, and its reply says which half went unread |
 | any other exit | the carrier failed | a stop, reported as it printed it |
 
-**Only the top of either order is worth a question.** A lower rung costs the person a round trip
-whose answer is nearly always to go on, so a shortfall below the top is reported and never asked.
-Which rung is the top is read from the carrier's own orders, so a new head of either moves what
-asks with no edit here.
+⛔ **No exit asks the person anything, and no role asks the person to change the session's model or
+effort.** The person's direction on 2026-12-15: a level is raised by launching an agent at it,
+never by moving the window the person is working in. A role does not change the session either.
+
+**What runs in the agent and what stays in the window.** An agent can be given a level and can
+write text; it cannot put a question to the person, and a write it made outside the tree would be
+one the session did not read before it landed. So the split is the same for every role: the agent
+reads and drafts, the session asks and writes.
+
+| role, by key | the composing agent, dispatched at the level | the session keeps |
+|---|---|---|
+| `file` | the split of the request into units, the duplicate judgement on the candidates the session's searches returned, the relationships, and every title and body, returned as drafts | asking for the request, every confirmation and every question of the role, the searches and every write to the tracker, and the report |
+| `implement` | the work in the item's tree: the edits and the local runs that drive them, with the tree named as the one it works from ([§ 10](#what-entering-a-tree-does-to-the-agents-a-session-dispatched)) | every question, the ledger's and the critics' dispatches, and every write to the tracker or the host |
+| `review` | reading the change and its conversation, the findings, and the fixes in the change's tree | every thread answered on the host, every push, every question, and the record of who verified what |
+| any other role | the text the role writes — a report, a body, an entry, a changelog — drafted from what the session read | every carrier that writes outside the tree, every commit and push, and every question |
+
+⛔ **The agent is a fresh dispatch and never a fork.** A fork keeps the conversation and always
+runs at its parent's level, so it cannot carry one. A fresh agent sees none of the conversation, so
+the brief carries what the conversation settled: the request as the person gave it, every reading
+the session took that the drafts depend on, the decisions already made, and the rules of the role
+the drafts are held to. What comes back is drafts. The session reads them before acting on any of
+them and puts each question they raise to the person itself.
+
+**Where the harness does not make the dispatch** — no agent tool in the session, a model alias it
+refuses, an effort a setting of its own overrides — the role composes in the window at the
+session's level. Nothing is asked. Its reply carries the `ran_at_session` line in place of
+`ran_at`, and a line naming what refused the dispatch.
 
 **A role that dispatches an agent the toolkit ships, or a leg, asks for the dispatch's arguments
 and passes them as they came back:**
@@ -14319,12 +14343,14 @@ at another. Where the carrier prints no argument the dispatch carries none, whic
 own level. Each line under `unapplied` names a half the dispatch
 cannot carry or the harness is set to override, and goes in the role's reply.
 
-⛔ **A role says what it ran at, read from the session and never from the configuration.** The
-composing role's reply carries the `ran_at` line `check` printed: the model and the effort the
-bodies were composed at, and where each was read from. Where that differs from the level stated,
-because the person chose to go on or the harness overrode it, the reply says so. ⛔ A half that
-could not be read is reported **unread**, never as the configured one
-([§ 11](#a-report-names-what-it-could-not-establish)).
+⛔ **A role says what it ran at, read from the dispatch or the session and never from the
+configuration.** The composing role's reply carries the `ran_at` line `check` printed: the model
+and the effort the composing work ran at, each read from the dispatch's arguments where an agent
+was dispatched and from the session otherwise, with where each was read from. Where nothing was
+dispatched, or the harness refused the dispatch, it carries `ran_at_session` instead. Where that
+differs from the level stated, because no dispatch could carry a half or the harness overrode it,
+the reply says so. ⛔ A half that could not be read is reported **unread**, never as the configured
+one ([§ 11](#a-report-names-what-it-could-not-establish)).
 
 ### What the levels carrier holds
 
@@ -14333,7 +14359,7 @@ could not be read is reported **unread**, never as the configured one
 | Operation | What it does | Exits |
 |---|---|---|
 | `for` | prints the level one role or agent is configured at, and where each half came from | 0 |
-| `check` | reads the session against one role's level | 0, 3 and 4, as the table above |
+| `check` | reads the session against one role's level, and prints the dispatch the role composes in where it falls short | 0, 3 and 4, as the table above |
 | `dispatch` | prints the arguments a dispatch of one agent or leg carries | 0 |
 
 Every operation exits 2 where the configuration could not be read or the command line was refused.
