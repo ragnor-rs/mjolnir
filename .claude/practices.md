@@ -21,3 +21,10 @@ the default level an item or a specification is composed at (§ 57); short means
 still falls short
 
 Looked up at: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+
+## An implementation plan is kept current: a step the work shows wrong is changed in the plan first
+
+the plan a role keeps before its first edit, which the approach ask and the review read the change
+against
+
+Looked up at: https://developers.openai.com/cookbook/articles/codex_exec_plans

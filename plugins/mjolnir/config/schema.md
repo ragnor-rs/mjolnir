@@ -12225,7 +12225,7 @@ names, and each of those roles' own files says where the step falls.
 |---|---|---|---|
 | `file` | the filing role | the request, and every **closed** item its duplicate search found above the lowest tier | after the duplicate check and before anything is written |
 | `start` | the starting role | the chosen item | after the readiness gate and before the claim, so a stop leaves no ref behind |
-| `implement` | the implementing role | the item in hand | after its condition is read and before any edit |
+| `implement` | the implementing role | the item in hand | after its condition is read, and first in [§ 47](#the-design-stage-and-its-order)'s design stage: before the research, so research is never spent on work that is built |
 
 ⛔ **`points` names where the step runs, and a point it does not name runs nothing.** The list the
 fence shows is the vocabulary, as `session.parts`'s is, and the default is the empty list. The list
@@ -12297,7 +12297,9 @@ outcome, and the finding is the citation that makes it believable.
 
 `plugins/mjolnir/scripts/built.py` is the one carrier. `decide --point` says whether the step runs
 at a point and what a finding does there. `check --file` reads a finding, refuses the shapes above,
-derives the item's verdict, and prints what the role does next and what it offers. The carrier never
+derives the item's verdict, and prints what the role does next and what it offers. At `implement`
+it refuses a finding for an item whose § 47 research is already kept, since the step comes before
+the research. The carrier never
 reads the code: which code answers a bullet is a reading only the role can take, and the carrier
 holds the reading to its shape.
 
@@ -12318,8 +12320,8 @@ the test [§ The loop](#what-carries-the-item-forward-and-where-it-stops-to-ask)
 
 This is a facet and no further leg of [§ The loop](#the-loop), for § 42's reason. No `carriers` key
 answers for it and no role enters it. It is a step inside the implementing role, whose own file says
-where it falls: after the condition is read and after § 42's step at `implement`, and before any
-edit.
+where it falls: last in [§ 47](#the-design-stage-and-its-order)'s design stage, after the
+implementation plan is kept, and before any edit.
 
 ⛔ **`never` is the default, and under it nothing is asked.** The loop is then exactly the loop the
 rest of this surface states, and no reply mentions an ask.
@@ -12335,7 +12337,7 @@ carries what the person needs to judge it, and nothing they do not:
 | `item` | the item, by identifier |
 | `reading` | the item as the role read it: its outcome, in the role's words |
 | `condition` and `bullets` | the acceptance condition, bullet by bullet as the item states it, or the item's outcome as one bullet where it states none ([§ 4.4](#44-template)) |
-| `plan` | the intended change, step by step: what is written, and where |
+| `plan` | the implementation plan [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) keeps for the item, step by step: what is written, and where. ⛔ The kept plan whole, line for line and in its order: a plan composed for the ask, or a part of the kept one, is refused |
 
 ⛔ **An ask that carries its own answer is refused.** The ask is the question. The answer is the
 person's, and it is written separately once they give it.
@@ -12354,7 +12356,10 @@ exists yet for a record to live on, and a record kept in a reply is one the next
 | a record edited after it was written, or comments that could not be read | ⛔ makes no edit, and reports the record as **unread**: neither is the answer as it was given |
 
 The latest record governs, so a person who declined and was asked again after the plan changed can
-approve the second plan. A comment that does not open with the carrier's marker is never read as a
+approve the second plan. ⛔ A record is bound to the kept plan it answered, by a digest of its steps:
+an approval read against a plan changed since does not let the leg write, and the changed plan is
+asked about again, while a return over the same plan asks nothing. A comment that does not open with
+the carrier's marker is never read as a
 record, whatever it says.
 
 ⛔ **A record answered by the route itself is refused, and nothing is written.** The go is the
@@ -12371,7 +12376,9 @@ been put.
 ### What the carrier holds, and what it never decides
 
 `plugins/mjolnir/scripts/approach.py` is the one carrier. `decide` says whether the project asks.
-`check --file` holds an ask to the shape above. `record` writes an answer onto the item and refuses
+`check --file --item` holds an ask to the shape above and its plan to the one § 47 keeps for the
+item. `record` binds the answer to that plan, and `read` reads it against the plan kept now.
+`record` writes an answer onto the item and refuses
 one the route gave itself. `read` reads the latest record back and exits zero only on an approval.
 The carrier never decides the approach and never answers the ask: what the plan is belongs to the
 role, and whether it is approved belongs to the person.
@@ -12775,8 +12782,13 @@ compressed findings instead, at a cost in tokens that only a large item repays
 ([the measurement](../../../docs/configuration-surface.md#an-items-research-handed-to-workers-that-cannot-write)).
 
 This is no facet and no further leg of [§ The loop](#the-loop): no `carriers` entry answers for it.
-The implementing role reads it, in its own step 3. The toolkit ships two subagent definitions,
-`plugins/mjolnir/agents/researcher.md`, dispatched as `mjolnir:researcher`, and
+The implementing role reads it, in its own step 3, on **every item**: whether workers do it or the
+role does it in its own window, the same three documents are kept, and the work starts from them.
+The starting role does none of it. Its reads before the claim are admission — whether the item can
+be taken, contradicts the specification, or is already built — and research done before a claim is
+done twice by two sessions racing for one item, and lost by the one whose claim is refused. The
+toolkit ships two subagent definitions, `plugins/mjolnir/agents/researcher.md`, dispatched as
+`mjolnir:researcher`, and
 `plugins/mjolnir/agents/web-reader.md`, dispatched as `mjolnir:web-reader`, and one carrier,
 `plugins/mjolnir/scripts/research.py`.
 
@@ -12786,7 +12798,7 @@ Whether workers run is a project's setting, `orchestration.research`:
 
 | value | what happens |
 |---|---|
-| `none`, the default | the research runs in the implementing role's own window, exactly as the rest of this surface states it |
+| `none`, the default | the research runs in the implementing role's own window, and its three documents are kept as they are where workers run |
 | `auto` | workers run where the item's estimate ([§ 4.3](#43-estimate)) stands in the upper half of the project's ladder, with one code reader per rung above the half and no more than three. An item with no estimate that is a number, and a project carrying no ladder, run no worker |
 | `always` | workers run for every item: the code readers `auto` would run, and one where the item carries no estimate |
 
@@ -12795,13 +12807,16 @@ fence and carries no `# unread` mark there, so every value of it is read: a stat
 `always` is acted on, never resolved to the default.
 
 Beside the code readers, one tracker reader runs whenever workers run. A specification reader runs
-only where the project configures a corpus, and a built-check reader only where § 42's `points`
-names `implement`. ⛔ **A web reader runs only where the person running the role asks for one on
+only where the project configures a corpus. The practices reader runs § 59's lookup unless the
+project states `practices.lookup: never`: it is § 47's web reader dispatched under § 59's brief,
+which carries the general questions and names no item. No worker drafts § 42's finding, which comes
+before the research. ⛔ **A web reader runs only where the person running the role asks for one on
 the invocation.** A search query leaves the machine, so what it carries is published, and that is
 the person's act rather than a project's standing setting
 ([§ 14](#14-what-a-role-holds-and-what-may-cross-the-boundary)). The one query a setting does
 carry is [§ 59](#what-a-lookup-sends-and-what-it-may-not)'s practice lookup, which asks a general
-question and names nothing of the item. The cap on code readers, and the
+question and names nothing of the item, and which is why the practices reader runs without being
+asked for. The cap on code readers, and the
 rule of one reader per other slice, are there because a lead left to size its own fan-out has spent
 fifty workers on a simple question.
 
@@ -12868,30 +12883,60 @@ the teardown that removes a tree does not remove it.
 
 | document | written | refused where |
 |---|---|---|
-| the plan | ⛔ before any worker is dispatched, so a window lost mid-research shows what was asked of whom | it does not hold to the format, runs a slice twice, or runs more code readers than the cap |
-| the research | after every worker has answered: what each found, and what each could not establish | no plan is kept, a worker the plan names has no findings in it, or the tree's head or content moved since the plan was kept |
-| the implementation plan | from the research: the change, step by step, what is written and where | no research is kept |
+| the plan | ⛔ before any worker is dispatched, so a window lost mid-research shows what was asked of whom. In the role's own window it is `mode: none` with no worker, and binds the documents to the tree the research reads | it does not hold to the format, runs a slice twice, runs more code readers than the cap, names no worker where workers run, or names one where none does |
+| the research | after every worker has answered: what each found, and what each could not establish. In the role's own window, what the role read and what it could not establish | no plan is kept, a worker the plan names has no findings in it, or the tree's head or content moved since the plan was kept |
+| the implementation plan | from the research and § 59's note: the change, one step to a line, what is written and where, and a line `Practices:` citing the note | no research is kept; or § 59's step runs and no note is kept for the item, or the plan cites none |
 
 Keeping a new plan starts a new pass and removes the research and implementation plan of the
 last one, since they answered another plan. Where the project asks for the person's go
 ([§ 43](#43-the-persons-go-on-the-approach-before-the-first-edit)), the implementation plan is
 the `plan` that ask carries.
 
+### The design stage, and its order
+
+The implementing role's step 3, after the item's condition is read and before its first edit, is one
+design stage, in this order:
+
+| step | what it is | where it runs |
+|---|---|---|
+| 1 | [§ 42](#42-whether-the-work-is-already-built-and-where-a-role-asks)'s built check | where `built_check.points` names `implement` |
+| 2 | the research: the code, the tracker, the specification copy, and [§ 59](#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against)'s practices with its lookup, the note kept | every item |
+| 3 | the implementation plan, kept | every item |
+| 4 | [§ 43](#43-the-persons-go-on-the-approach-before-the-first-edit)'s go, on the kept plan | where `approach_ask.asked` is `before_first_edit` |
+
+Each step is held where a carrier can hold it. A built check at `implement` is refused once the
+research is kept; the implementation plan is refused before the practice note and where it cites
+none; and the approach ask is refused where its plan is not the kept one. A question the surface
+puts to the person about the item's content before the first edit comes before the plan, so the
+plan is built on its answer. The approach go is the one ask after it, since its subject is the
+plan.
+
+The order adds no question: each step asks only what its own section already asks.
+
 ### The implementing leg starts from the documents
 
 The workers' transcripts never enter the implementing role's window: what reaches it is the
 research and the implementation plan. The work starts from those two documents as `research.py
-read` names them, and a pass resumed in a new window or after a compaction starts from the same
-two. Running the implementing leg itself in a separate process is not this section's.
+read` names them, workers or none, and a pass resumed in a new window, after a compaction or on a
+return starts from the same two rather than running the design stage again. The tree moving forward
+from the commit the plan was kept at is the work itself, and `read` reports it without refusing the
+documents; a head that does not descend from that commit — the branch cut again — reads them
+`stale`, and the stage runs again. A step the work shows is wrong is changed in the kept
+implementation plan, and under attempts ([§ 50](#several-attempts-and-what-grades-them)) the plan
+is the claim tree's and is not kept again from an attempt's tree. The reviewing role reads the
+change against the implementation plan and § 59's note. Running the implementing leg itself in a
+separate process is not this section's.
 
 ### What the research carrier holds, and what it never decides
 
 `research.py` holds the setting's reading, the guard, the tool lists, the brief's shape, and the
-documents' order and binding. `decide` says whether workers run and which, and exits 3 where none
-does. `guard` is the hook. `agent` holds the shipped definitions. `form` prints the brief, findings
-and document formats. `write` keeps one document. `read` reports which are kept, and exits zero only
-where all three are and the tree's head and content are still the ones the plan was kept at:
-documents read over a tree that moved since are reported stale, and the research is run again.
+documents' order and binding, workers or none. `decide` says whether workers run and which, and
+exits 3 where none does, the documents then written in the role's own window. `guard` is the
+hook. `agent` holds the shipped definitions. `form` prints the brief, findings and document
+formats. `write` keeps one document, and holds an implementation plan to § 59's note where that
+step runs. `read` reports which are kept and what moved since the plan, and exits zero only where
+all three are and the tree's head descends from the commit the plan was kept at: documents over a
+head that does not are reported stale, and the research is run again.
 What a worker found, and whether the implementation plan answers the item, are the implementing
 role's reading. The carrier holds neither.
 
@@ -13367,7 +13412,7 @@ each read where it is read today:
 | `review_depth`, `plan_run_by` | the reviewing role, or the finishing pass where none is mapped | the merge ask, which discloses them | always |
 | the criteria ledger | the implementing leg, under § 44 | the `Stop` hook's goal arm, the reviewing role | where the item keeps one |
 | the evidence bundle | the reviewing role's 8b, under § 48 | the merge ask | where the item keeps a ledger |
-| the research documents | the implementing leg, under § 47 | the implementing leg on a return | where § 47's setting runs workers |
+| the research documents | the implementing leg, under § 47 | the implementing leg on a return, § 43's ask, the reviewing role | always |
 
 `orchestrate.py records` reads each one for an item and its change, and exits zero only where every
 record due is present. A record the host or a reader could not answer is reported unread, never
@@ -15097,7 +15142,10 @@ Where no search is available at all, the topic is written as not looked up, with
 
 ### The practice note, and what it has to carry
 
-Before its first edit the implementing role writes one note for the item:
+The note is written as part of the item's research
+([§ 47](#the-design-stage-and-its-order)), before the implementation plan, which cites it: a plan
+written first is a design the practices never shaped. Where workers run, the lookup is their
+practices slice. The implementing role writes one note for the item:
 
 | field | what it carries |
 |---|---|
