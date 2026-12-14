@@ -1,6 +1,6 @@
 ---
 name: adoption
-description: Answer whether this toolkit can replace a project's loop today, and name what is missing where it cannot — for the projects whose checkouts the invocation names, read from their live trees rather than from recollection. Use when asked if a project is ready to adopt the toolkit, which projects can be migrated, what a given project is still waiting on, or before starting a migration item.
+description: Says whether this toolkit can replace a project's loop today, and what is missing where it cannot. Use when asked if a project is ready to adopt the toolkit, which projects can be migrated, what a given project is still waiting on, or before starting a migration item.
 argument-hint: "[<each target's checkout, and its tracker kind after a colon>]"
 ---
 

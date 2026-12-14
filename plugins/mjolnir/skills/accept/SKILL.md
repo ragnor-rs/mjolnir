@@ -1,6 +1,6 @@
 ---
 name: accept
-description: Judge a deployed work item against its own acceptance criteria and record the readings the verdict is given on — the target and the commit it serves read from configuration rather than from a branch, every criterion carrying a reading, the environment, the instrument and a date, the machine half read off the reviewing leg's own launch rather than launched a second time, the before-and-after comparison built where it can be opened and opened, the residue of what no criterion covers named rather than filed, and the verdict itself left to the person who ordered the work. Use when asked to accept an item, verify a deploy, check whether what shipped matches what was asked for, judge a deployed change against its criteria, or say what is holding a release.
+description: Judges a deployed work item against its own acceptance criteria and records the readings. Use when asked to accept an item, verify a deploy, check whether what shipped matches what was asked for, judge a deployed change against its criteria, or say what is holding a release.
 argument-hint: "[<the item>] [<the target's name>]"
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: billing-report
-description: Bill a period's hours as line items, one per project per day or one per shipped deliverable — the projects a period spans read from configuration, each one's hours read back through its own destination port, a deliverable's share read from the hours breakdown's lines rather than from history, every figure carrying the entry it came from, and the rate and the client's terms resolved from outside the repository. Use when asked to build an invoice, bill a client, assemble a period's line items, or say what a month's hours come to.
+description: Bills a period's hours as line items, one per project per day or one per shipped deliverable. Use when asked to build an invoice, bill a client, assemble a period's line items, or say what a month's hours come to.
 argument-hint: "--client <name> --from YYYY-MM-DD --to YYYY-MM-DD [--per-deliverable] [--to-file <path>]"
 ---
 
