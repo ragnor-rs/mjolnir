@@ -5,7 +5,8 @@ Some of the surface's rules are held by being known rather than by a check --
 `schema.md § 8 -> The reply to the person running a role` states that of the
 register, `§ 8 -> Where the item stands, said before anything else` of the lines
 a reply opens with, `§ 8 -> What a reply says below the opening, and where the
-rest goes` of the parts that follow them, and `§ 10 -> What a session standing in a tree can run` of
+rest goes` of the parts that follow them, `§ 11 -> A citation of this surface is read through its
+reader` of how a citation is followed, and `§ 10 -> What a session standing in a tree can run` of
 the shell a pinned session runs commands in. A rule enforced by being known has
 to actually be known, so this is what makes it so: a hook that reads each
 subsection's own table out of the surface and hands it to the session as
@@ -203,6 +204,21 @@ RULES: list[dict[str, str]] = [
             "file its carrier writes, and one line of `Notes` says where (schema § 24 → What a "
             "person needs to choose the work, and where the rest is kept). Read both there "
             "before the first reply: neither is repeated here."
+        ),
+    },
+    {
+        "anchor": "a-citation-of-this-surface-is-read-through-its-reader",
+        "citation": "schema § 11 → A citation of this surface is read through its reader",
+        "scope": ALWAYS,
+        "lead": (
+            "How every citation of the surface a role's file or a document carries is read in "
+            "this session ({citation}). It is procedure: no project configures it, and the "
+            "surface it reads is the one file a role is told never to open whole."
+        ),
+        "live": (
+            "The table is the rule and nothing else. `surface.py` sits beside the `config.py` "
+            "whose absolute path every role's file names, and it takes the skills root as "
+            "`--root`."
         ),
     },
     {

@@ -36,6 +36,12 @@ phrases in the when part, the procedure left to the body
 
 Looked up at: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
 
+## An anchor matching no heading is refused by name, never resolved to the nearest one
+
+issue 666: surface.py printing the unit a citation of schema.md names; matching is exact
+
+Looked up at: https://glama.ai/mcp/servers/safiyu/kontexta/tools/files.read_section
+
 ## An order between undated GitHub milestones is stated outside the tracker
 
 issue 640: GitHub orders milestones only by due date or completeness; this repository's 0.2.0, 0.3.0
