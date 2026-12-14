@@ -5530,6 +5530,19 @@ TRY_IT_STEPS = f"{TRY_IT_KEY}.steps"
 TRY_IT_NONE = "none"
 TRY_IT_SERVICE_KEYS = ("name", "address")
 TRY_IT_STEP_KEYS = ("name", "kind", "command", "expected")
+# § 58's batch QA facet: whether a person is asked to QA landed work as a batch,
+# where landings are counted from, and what closes one.
+QA_BATCH_KEY = "qa_batch"
+QA_BATCH_ASKED = f"{QA_BATCH_KEY}.asked"
+QA_BATCH_SINCE = f"{QA_BATCH_KEY}.since"
+QA_BATCH_ALONE = f"{QA_BATCH_KEY}.closes_alone"
+QA_BATCH_ALONE_LABELS = f"{QA_BATCH_ALONE}.labels"
+QA_BATCH_ALONE_LINES = f"{QA_BATCH_ALONE}.changed_lines"
+QA_BATCH_BOUND = f"{QA_BATCH_KEY}.bound"
+QA_BATCH_BOUND_ITEMS = f"{QA_BATCH_BOUND}.items"
+QA_BATCH_BOUND_LINES = f"{QA_BATCH_BOUND}.changed_lines"
+QA_BATCH_NEVER = "never"
+QA_BATCH_ON_CLOSE = "on_close"
 # § 5's open questions, and the one readiness check whose label is the mark the
 # filing role sets under `file_marked`.
 OPEN_QUESTIONS_KEY = "open_questions"
@@ -9941,6 +9954,52 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
         )
     kinds = vocabulary(facts, f"{TRY_IT_STEPS}.kind", "a try-it step's kind")
     _try_it_entries(steps, TRY_IT_STEPS, TRY_IT_STEP_KEYS, kinds)
+
+
+def _validate_qa_batch(data: Block) -> None:
+    """§ 58: what closes a batch is a count, a size or a kind, and an asking project states one.
+
+    The alternation, its default and `since`'s condition are marked and answered
+    before this runs. What is here is what no marker states: that each bound is
+    a whole number of one or more, that the labels are a list of names, and that
+    a project asking for batch QA states at least one thing that closes a batch,
+    since one stating none would accumulate landed work for ever and ask nobody.
+    """
+    for key, what in (
+        (QA_BATCH_ALONE_LINES, "the changed lines at which one item's change closes a batch "
+         "on its own"),
+        (QA_BATCH_BOUND_ITEMS, "how many landed items close a batch"),
+        (QA_BATCH_BOUND_LINES, "the total changed lines at which the landed items close a batch"),
+    ):
+        value = _get(data, key)
+        if _has(data, key) and (isinstance(value, bool) or not isinstance(value, int) or value < 1):
+            raise ConfigError(
+                key, f"is {value!r}; it is {what}, a whole number of one or more (§ 58)."
+            )
+    labels = _get(data, QA_BATCH_ALONE_LABELS)
+    if _has(data, QA_BATCH_ALONE_LABELS) and (
+        not isinstance(labels, list)
+        or any(not isinstance(label, str) or not label.strip() for label in labels)
+    ):
+        raise ConfigError(
+            QA_BATCH_ALONE_LABELS,
+            f"is {labels!r}; it is a list of the labels whose items close a batch on their "
+            "own, `[]` where no kind does (§ 58).",
+        )
+    if _get(data, QA_BATCH_ASKED) != QA_BATCH_ON_CLOSE:
+        return
+    closes = (
+        bool(labels),
+        *(_has(data, key) for key in (QA_BATCH_ALONE_LINES, QA_BATCH_BOUND_ITEMS,
+                                      QA_BATCH_BOUND_LINES)),
+    )
+    if not any(closes):
+        raise ConfigError(
+            QA_BATCH_ASKED,
+            f"is `{QA_BATCH_ON_CLOSE}` while nothing closes a batch: neither `{QA_BATCH_ALONE}` "
+            f"nor `{QA_BATCH_BOUND}` states a label, a size or a count, so landed work would "
+            "accumulate and nobody would ever be asked (§ 58).",
+        )
 
 
 def _try_it_entries(
@@ -15217,6 +15276,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     _validate_built_check(data, facts)
     _validate_fit_check(data)
     _validate_try_it(data, facts)
+    _validate_qa_batch(data)
     _validate_loop_settings(data, facts)
     _validate_merge_tiers(data)
     _validate_open_questions(data)
@@ -17039,6 +17099,8 @@ MARKED_REQUIRED_WHEN = [
     ("contract.grouping", "contract.scope", "grouping"),
     ("goal.metric", "goal.source", "metric"),
     ("merge.tiers", "merge.mode", "auto_when_proven"),
+    # § 58's one: landings are counted from a start only where a batch is asked about.
+    ("qa_batch.since", "qa_batch.asked", "on_close"),
     # § 37's two, each meaningless where the project bills nobody. ⚠️ `rates` is
     # also `# private`, which is the pairing `day_log.evidence.chat.path` below
     # already demonstrates: the condition fires, and what satisfies it is § 28's
@@ -26042,6 +26104,21 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
              else entry
              for entry in as_list(data.get("done"))
          ])),
+        # § 58. Each plant states one thing the batch QA facet refuses.
+        ("a batch QA asked for while nothing closes a batch", QA_BATCH_ASKED,
+         at(QA_BATCH_KEY, {"asked": "on_close", "since": "v1"})),
+        ("a batch QA asked for with no start to count landings from", QA_BATCH_SINCE,
+         at(QA_BATCH_KEY, {"asked": "on_close", "bound": {"items": 3}})),
+        ("a batch QA asking value outside the alternation", QA_BATCH_ASKED,
+         at(QA_BATCH_ASKED, "always")),
+        ("a batch bound of no items", QA_BATCH_BOUND_ITEMS,
+         at(QA_BATCH_KEY, {"asked": "never", "bound": {"items": 0}})),
+        ("a batch bound that is a boolean", QA_BATCH_BOUND_LINES,
+         at(QA_BATCH_KEY, {"asked": "never", "bound": {"changed_lines": True}})),
+        ("a size closing a batch alone that is no number", QA_BATCH_ALONE_LINES,
+         at(QA_BATCH_KEY, {"asked": "never", "closes_alone": {"changed_lines": "large"}})),
+        ("labels closing a batch alone that are not a list of names", QA_BATCH_ALONE_LABELS,
+         at(QA_BATCH_KEY, {"asked": "never", "closes_alone": {"labels": "feature"}})),
         ("a glob list stated beside a corpus carrier that reads none",
          f"{SPEC_CORPUS_KEY}.files",
          at(SPEC_CORPUS_KEY, {"carrier": "none", "absent_reason": "no corpus here",
