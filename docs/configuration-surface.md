@@ -4943,7 +4943,13 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   ceiling", where it "runs slower and costs more than at `xhigh`, often for only a small gain".
   Claude Code's own table says `max` "is prone to overthinking". The person ruled on 2026-12-14
   for `xhigh`, and a project that wants `max` states it.
-- **Not measured:** a dispatch carrying the arguments the carrier prints, on any agent; the
-  question put by a filing pass over a session below its level; and anything on claude.ai or
-  Cowork. The carrier's suite holds each case against planted configurations and transcripts, at
+- **A dispatch's model argument is applied to a plugin's agent.** Measured on 2026-12-14: the
+  shipped critic, dispatched with the model alias of another family than the session's and asked
+  what its own context names, named a model of that family. The dispatch took an effort argument
+  with it, and the agent's context states no effort, so whether that half was applied could not
+  be read from inside the agent. The head alias of the order is on the dispatch tool's own list
+  of models in that build.
+- **Not measured:** a dispatch's effort as the agent ran it; the question put by a filing pass
+  over a session below its level; and anything on claude.ai or Cowork. The carrier's suite holds
+  each case against planted configurations and transcripts, at
   [`schema.md § 57 → The carrier`](../plugins/mjolnir/config/schema.md#what-the-levels-carrier-holds).

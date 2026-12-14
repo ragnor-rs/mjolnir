@@ -199,7 +199,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" contract-read --value <the 
   deliver, one statement each: `milestone.py contract-write --value <the value> --criterion
   <a statement>`, with `--criterion` given once per statement. Dispatch `mjolnir:critic` in its `contract` use, handed the request and the criteria
   ([§ 45](../../config/schema.md#the-four-uses)), with the arguments `levels.py dispatch --agent
-  critic` prints ([§ 57](../../config/schema.md#what-a-role-does-with-its-level)), and run its
+  critic --model "<this session's model>"` prints ([§ 57](../../config/schema.md#what-a-role-does-with-its-level)), and run its
   probes as § 45 states; a reproduced
   finding is fixed in the criteria and written again. Then put them to the person as **one question,
   approve or decline**, and record the answer as it came back: `milestone.py contract-agree --value

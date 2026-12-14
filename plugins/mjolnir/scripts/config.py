@@ -10470,6 +10470,36 @@ LEVEL_HALVES = ("model", "effort")
 LEVEL_INHERIT = "inherit"
 LEVEL_STRONGEST = "strongest"
 AGENTS_DIRECTORY = os.path.join(PLUGIN_ROOT, "agents")
+SHIPPED_SKILLS = os.path.join(PLUGIN_ROOT, "skills")
+# How a skill declares the role it carries, and the word a skill that is no leg of the loop
+# declares instead (§ Whether a project can adopt this procedure at all).
+CARRIER_DECLARATION = re.compile(r"^# carrier: (?P<key>[a-z_]+)\s*$", re.M)
+NO_ROLE = "beside"
+
+
+def shipped_roles() -> list[str]:
+    """The key of every role the toolkit ships a skill for, read off each skill's declaration."""
+    keys: set[str] = set()
+    try:
+        names = os.listdir(SHIPPED_SKILLS)
+    except OSError:
+        return []
+    for name in names:
+        try:
+            with open(os.path.join(SHIPPED_SKILLS, name, "SKILL.md"), encoding="utf-8") as handle:
+                found = CARRIER_DECLARATION.search(handle.read())
+        except OSError:
+            continue
+        key: str = found.group("key") if found else NO_ROLE
+        if key != NO_ROLE:
+            keys.add(key)
+    return sorted(keys)
+
+
+def role_keys(data: Value) -> list[str]:
+    """Every role a level may be stated for: the shipped ones, and the ones `carriers` maps."""
+    mapped = _get(data, "carriers")
+    return sorted({*shipped_roles(), *(mapped if isinstance(mapped, dict) else {})})
 
 
 def shipped_agents() -> list[str]:
@@ -10495,6 +10525,17 @@ def _validate_levels(data: Block, facts: Facts) -> None:
             f"is {model!r}; it is `{LEVEL_STRONGEST}`, `{LEVEL_INHERIT}`, a model alias or "
             "a model's full name (§ 57).",
         )
+    # ⛔ A half written with no value is refused rather than read as anything: read as the
+    # default it states a value nobody wrote, and read as `inherit` it lowers a composing role
+    # by an absence, which § 57 forbids.
+    composing = _get(data, f"{LEVELS_KEY}.composing")
+    for half in LEVEL_HALVES:
+        if isinstance(composing, dict) and half in composing and composing[half] is None:
+            raise ConfigError(
+                f"{LEVELS_KEY}.composing.{half}",
+                f"is written with no value. State one, `{LEVEL_INHERIT}` included, or take "
+                "the key out to keep the default (§ 57).",
+            )
     entries = _get(data, LEVELS_STATED)
     if entries is None:
         return
@@ -10506,6 +10547,7 @@ def _validate_levels(data: Block, facts: Facts) -> None:
         )
     efforts = vocabulary(facts, f"{LEVELS_STATED}.effort", "a stated effort")
     agents = shipped_agents()
+    roles = role_keys(data)
     seen: set[tuple[str, str]] = set()
     for index, entry in enumerate(entries):
         where = f"{LEVELS_STATED}[{index}]"
@@ -10526,6 +10568,13 @@ def _validate_levels(data: Block, facts: Facts) -> None:
                 f"{where}.agent",
                 f"names {name!r}, and the toolkit ships {', '.join(agents) or 'no agent'}. "
                 "A level stated for an agent nothing dispatches applies to nothing (§ 57).",
+            )
+        if subject == "role" and name not in roles:
+            raise ConfigError(
+                f"{where}.role",
+                f"names {name!r}, and a role's key is one of {', '.join(roles)}: the key a "
+                "shipped skill declares, or one `carriers` maps. A level stated for a role "
+                "nothing enters applies to nothing (§ 57).",
             )
         halves = [half for half in LEVEL_HALVES if entry.get(half) is not None]
         if not halves:
@@ -25506,6 +25555,13 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at(LEVELS_KEY, {"stated": [{"role": "file", "effort": "highest"}]})),
         ("a stated model that is empty", f"{LEVELS_STATED}[0].model",
          at(LEVELS_KEY, {"stated": [{"role": "file", "model": " "}]})),
+        ("a composing effort written with no value", LEVELS_COMPOSING_EFFORT,
+         at(LEVELS_KEY, {"composing": {"effort": None}})),
+        ("a composing model written with no value", LEVELS_COMPOSING_MODEL,
+         at(LEVELS_KEY, {"composing": {"model": None}})),
+        ("a stated level for a role by its skill's name and not its key",
+         f"{LEVELS_STATED}[0].role",
+         at(LEVELS_KEY, {"stated": [{"role": "file-work-item", "effort": "low"}]})),
         ("a role stated at two levels", f"{LEVELS_STATED}[1]",
          at(LEVELS_KEY, {"stated": [{"role": "file", "effort": "high"},
                                     {"role": "file", "effort": "low"}]})),

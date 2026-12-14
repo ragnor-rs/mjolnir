@@ -157,8 +157,9 @@ change's own plan, the threads, the gate, and step 9's record. Step 5 is not swi
 **4b. The diff.** ⛔ **Unless 4a came back `skip`, the diff is read here, whatever else also reads
 it.** The critic is dispatched in its diff use, as the subagent `mjolnir:critic`, and a project's own
 reviewing carrier runs beside it where the project has one. ⛔ Every dispatch of the critic this
-role makes, here and in any later step, carries the arguments `levels.py dispatch --agent critic` prints,
-and each `unapplied` line goes in the reply
+role makes, here and in any later step, carries the arguments
+`levels.py dispatch --agent critic --model "<this session's model>"` prints, and each `unapplied`
+and `report` line goes in the reply
 ([§ 57](../../config/schema.md#what-a-role-does-with-its-level)). Their findings are taken seriously, but
 a delegated pass that found nothing is not a verdict:
 

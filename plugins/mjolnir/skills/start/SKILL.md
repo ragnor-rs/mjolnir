@@ -501,8 +501,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" decide
   that pass, so the ask discloses every record due and names any that is absent.
 - **The level each leg runs at** is
   [`§ 57`](../../config/schema.md#what-a-role-does-with-its-level)'s. Under `subagents`, each
-  leg's dispatch carries the arguments `levels.py dispatch --role <the leg's role>` prints, and
-  each `unapplied` line goes in the reply. Under `workflow` no leg carries a level, and the reply
+  leg's dispatch carries the arguments
+  `levels.py dispatch --role <the leg's role> --model "<this session's model>"` prints, and each
+  `unapplied` and `report` line goes in the reply. Under `workflow` no leg carries a level, and the reply
   says so where `levels.py for --role <the leg's role>` reads other than `inherit`.
 - ⛔ **Where `plan` or `script` carries a `spend` line, several attempts run**, by
   [`§ 50 → Several attempts`](../../config/schema.md#several-attempts-and-what-grades-them). The

@@ -13956,8 +13956,10 @@ levels:
 | every other role, and every agent the toolkit ships | `inherit` for both, the session's own level. A project stating nothing changes only how items and specifications are composed |
 
 An entry of `stated` names one role by its key or one agent by its name, and states a `model`, an
-`effort` or both. What it leaves out stays at the default the table gives that role or agent. So a
-project raises or lowers anything, and ⛔ **lowering a composing role is a value a reader of the
+`effort` or both. A role's key is the one its skill declares under *What this carrier is*, or one
+[§ 7](#7-carrier)'s `carriers` maps, and is not the skill's own name: the filing role's is `file`.
+What an entry leaves out stays at the default the table gives that role or agent. So a project
+raises or lowers anything, and ⛔ **lowering a composing role is a value a reader of the
 configuration can see**, in `levels.composing` or in an entry, never an absence.
 
 ```yaml
@@ -13970,8 +13972,9 @@ levels:
 ```
 
 ⛔ **The reader refuses at load** an entry naming neither a `role` nor an `agent`, or both; an
-`agent` the toolkit does not ship; an entry stating neither a `model` nor an `effort`; an empty
-`model`; and one role or one agent stated twice.
+`agent` the toolkit does not ship, or a `role` that is no role's key; an entry stating neither a
+`model` nor an `effort`; an empty `model`; a half of `levels.composing` written with no value; and
+one role or one agent stated twice.
 
 ### `strongest`, and why this surface names no model
 
@@ -14019,8 +14022,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role <the role's key> 
 | Exit | What it read | What the role does |
 |---|---|---|
 | 0 | the session is at or above the level, or of an unranked family | goes on |
-| 3 | the session is below the level, in its model, its effort or both | puts the `question` it printed through the harness's question tool: raise the session and be read again, or go on at the level it is on. ⛔ The role changes neither itself |
-| 4 | a half of the level could not be read | goes on, and its reply says which half went unread |
+| 3 | the session is below the level, in its model, its effort or both, or is on another model than the one the project names in full | puts the `question` it printed through the harness's question tool: set the session and be read again, or go on at the level it is on. ⛔ The role changes neither itself |
+| 4 | a half of the level could not be read, an effort word the carrier's order does not hold included | goes on, and its reply says which half went unread |
 | any other exit | the carrier failed | a stop, reported as it printed it |
 
 **A role that dispatches an agent the toolkit ships, or a leg, asks for the dispatch's arguments
@@ -14028,8 +14031,12 @@ and passes them as they came back:**
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" dispatch --agent <its name> \
-  [--model "<the model the harness told this session it runs on>"]
+  --model "<the model the harness told this session it runs on>"
 ```
+
+The model is handed over on every call: it is what tells a session on an unranked family from
+one on a family the order holds, and a call made without it says in its `report` that the model
+went unread.
 
 `--role` in place of `--agent` answers for a leg the session dispatches itself, which is
 `orchestration.item: subagents`. ⚠️ A leg a workflow runs carries no level: the option a workflow

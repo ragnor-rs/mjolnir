@@ -71,9 +71,11 @@ FAMILY_WORDS = (
     ("opus", "opus"), ("best", "opus"),
     ("sonnet", "sonnet"), ("haiku", "haiku"),
 )
-# What a dispatch takes for its model: a family alias, never a full name (measured, with § 57's
-# other readings of the harness).
+# What a dispatch takes for its model: a family alias, never a full name. Read from the harness's
+# documentation and from the dispatch tool's own list of models, with § 57's other readings.
 DISPATCH_ALIASES = FAMILY_ORDER
+# What the harness appends to a model's name to ask for a larger window. It names no other model.
+WINDOW_SUFFIX = "[1m]"
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
@@ -142,19 +144,41 @@ def family_of(model: Optional[str]) -> Optional[str]:
     """The family a model's name or alias places it in, or None where the order holds none."""
     if not model:
         return None
-    lowered = model.lower()
+    lowered = _plain(model)
     for word, family in FAMILY_WORDS:
         if word in lowered:
             return family
     return None
 
 
+def _plain(model: str) -> str:
+    """A model's name compared as written: lower case, the window suffix taken off."""
+    lowered = model.strip().lower()
+    return lowered[: -len(WINDOW_SUFFIX)] if lowered.endswith(WINDOW_SUFFIX) else lowered
+
+
+def known(config: reader.Config, subject: str, name: str) -> bool:
+    """Whether a level can be stated for this name at all: a role's key, or a shipped agent."""
+    if subject == "agent":
+        return name in reader.shipped_agents()
+    return name in reader.role_keys(config.data)
+
+
 def configured(config: reader.Config, subject: str, name: str) -> Level:
-    """§ 57's first table and a project's entries, resolved for one role or agent."""
+    """§ 57's first table and a project's entries, resolved for one role or agent.
+
+    ⛔ A name that is no role's key and no shipped agent is refused, never answered `inherit`:
+    a level read for nothing reads exactly like a level nobody raised.
+    """
+    if not known(config, subject, name):
+        names = reader.shipped_agents() if subject == "agent" else reader.role_keys(config.data)
+        raise reader.ConfigError(
+            f"--{subject}", f"{name!r} is not one of {', '.join(names)} ({CITATION}).")
     composing = subject == "role" and name in COMPOSING_ROLES
     if composing:
-        model = reader.as_text(config.get(reader.LEVELS_COMPOSING_MODEL)) or STRONGEST
-        effort = reader.as_text(config.get(reader.LEVELS_COMPOSING_EFFORT)) or INHERIT
+        # Both carry a marked default, and the reader refuses either written with no value.
+        model = reader.as_text(config.get(reader.LEVELS_COMPOSING_MODEL))
+        effort = reader.as_text(config.get(reader.LEVELS_COMPOSING_EFFORT))
         origin = "`levels.composing`"
     else:
         model, effort = INHERIT, INHERIT
@@ -176,15 +200,15 @@ def from_transcript(path: str) -> tuple[Optional[str], Optional[str]]:
     """The model and the effort the last turn of a transcript ran at, each None where unread.
 
     A turn's record carries the model under `message.model` and the effort beside the message.
-    ⚠️ Measured and not a format the harness documents, so a transcript that carries neither is
-    read as unread, never as an error.
+    ⛔ Both halves come from one record, the last that names a model, so the pair is a level a
+    turn ran at. A record the harness wrote itself names a placeholder in angle brackets and no
+    model, and is passed over. ⚠️ Measured and not a format the harness documents, so a
+    transcript that carries neither is read as unread, never as an error.
     """
     try:
         lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return None, None
-    model: Optional[str] = None
-    effort: Optional[str] = None
     for line in reversed(lines):
         try:
             loaded: object = json.loads(line)
@@ -194,14 +218,11 @@ def from_transcript(path: str) -> tuple[Optional[str], Optional[str]]:
         if record.get("type") != "assistant":
             continue
         said = reader.as_block(record.get("message")).get("model")
-        if model is None and isinstance(said, str):
-            model = said
+        if not isinstance(said, str) or not said.strip() or said.strip().startswith("<"):
+            continue
         beside = record.get("effort")
-        if effort is None and isinstance(beside, str):
-            effort = beside
-        if model is not None and effort is not None:
-            break
-    return model, effort
+        return said.strip(), beside if isinstance(beside, str) and beside.strip() else None
+    return None, None
 
 
 def ran_at(model: Optional[str], effort: Optional[str], transcript: Optional[str],
@@ -228,7 +249,11 @@ def ran_at(model: Optional[str], effort: Optional[str], transcript: Optional[str
 
 
 def model_state(stated: str, on: Optional[str]) -> str:
-    """§ 57's `strongest` table, and a named model read the same way."""
+    """§ 57's `strongest` table, and a named model read against the session's.
+
+    A family word is held by any model of that family. A full name is held only by that name:
+    another model of its family is `differs`, which no order here ranks and `check` asks about.
+    """
     if stated == INHERIT:
         return INHERITED
     if on is None:
@@ -239,25 +264,27 @@ def model_state(stated: str, on: Optional[str]) -> str:
             return UNRANKED
         return HELD if family == FAMILY_ORDER[0] else IS_BELOW
     wanted = family_of(stated)
-    if stated.lower() == on.lower() or (wanted is not None and stated.lower() == wanted
-                                        and family == wanted):
+    if _plain(stated) == _plain(on):
         return HELD
     if wanted is None or family is None:
         return DIFFERS
     if wanted == family:
-        # One family and another name: two versions, which no order here ranks.
-        return DIFFERS if stated.lower() not in (word for word, _ in FAMILY_WORDS) else HELD
+        return HELD if _plain(stated) in (word for word, _ in FAMILY_WORDS) else DIFFERS
     return IS_BELOW if FAMILY_ORDER.index(family) > FAMILY_ORDER.index(wanted) else ABOVE
 
 
 def effort_state(stated: str, on: Optional[str]) -> str:
+    """The session's effort against the level's. ⛔ A word the order does not hold is unread.
+
+    Unlike a model family, an effort word outside the order says nothing about which side of the
+    level it falls on, so it is never read as held.
+    """
     if stated == INHERIT:
         return INHERITED
-    if on is None:
+    word = (on or "").strip().lower()
+    if word not in EFFORTS:
         return NOT_READ
-    if on not in EFFORTS:
-        return UNRANKED
-    held, wanted = EFFORTS.index(on), EFFORTS.index(stated)
+    held, wanted = EFFORTS.index(word), EFFORTS.index(stated)
     return HELD if held == wanted else IS_BELOW if held < wanted else ABOVE
 
 
@@ -279,8 +306,10 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
                                     ("effort", effort, level["effort"], ran["effort"])):
         origin = level["model_from"] if half == "model" else level["effort_from"]
         if state == NOT_READ:
-            report.append(f"The session's {half} went unread, so whether it holds `{stated}` "
-                          f"({origin}) is unestablished. ⛔ It is not reported as `{stated}`.")
+            seen = f" (it read `{on}`, a word the carrier's order does not hold)" if on else ""
+            report.append(f"The session's {half} went unread{seen}, so whether it holds "
+                          f"`{stated}` ({origin}) is unestablished. ⛔ It is not reported as "
+                          f"`{stated}`.")
         elif state in (IS_BELOW, ABOVE, DIFFERS):
             relation = "which differs from" if state == DIFFERS else state
             report.append(f"The session's {half} is `{on}`, {relation} the `{stated}` "
@@ -292,7 +321,8 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
         report.append(f"`{EFFORT_OVERRIDE}` is set in this shell, and the harness lets it "
                       "override every other effort setting.")
     question: Optional[Question] = None
-    below = [half for half, state in (("model", model), ("effort", effort)) if state == IS_BELOW]
+    below = [half for half, state in (("model", model), ("effort", effort))
+             if state == IS_BELOW or (half == "model" and state == DIFFERS)]
     if below:
         wanted = []
         if "model" in below:
@@ -303,12 +333,12 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
         question = {
             "question": (
                 f"The {level['name']} role is configured to run at {' and '.join(wanted)}. "
-                "Nothing can raise a running session from a configuration. Raise it with the "
+                "Nothing can move a running session from a configuration. Set it with the "
                 "harness's own model and effort commands and have it read again, or go on at "
                 "the level the session is on?"
             ),
             "options": [
-                "Raised: read the session again",
+                "Set: read the session again",
                 "Go on at the level the session is on",
             ],
         }
@@ -330,6 +360,10 @@ def dispatch(level: Level, session_model: Optional[str],
                           "order does not hold, so the dispatch names no model and runs on it.")
         else:
             arguments["model"] = FAMILY_ORDER[0]
+            if not session_model:
+                report.append("The session's model was not handed over, so whether it is of a "
+                              "family the carrier's order holds went unread, and the dispatch "
+                              f"names `{FAMILY_ORDER[0]}` unchecked.")
     elif stated != INHERIT:
         if stated.lower() in DISPATCH_ALIASES:
             arguments["model"] = stated.lower()
@@ -466,6 +500,9 @@ def _holds_check(checker: Checker) -> bool:
     low_model = checker(default, _ran(LOWER, "xhigh"), {})
     low_effort = checker(default, _ran(TOP, "medium"), {})
     unknown = checker(default, _ran(UNKNOWN, "xhigh"), {})
+    other_version = checker(_level("a-fable-model-9", INHERIT), _ran("a-fable-model-8", "high"), {})
+    if other_version["exit"] != BELOW or other_version["question"] is None:
+        return False
     return (
         held["exit"] == HOLDS and held["question"] is None
         and over["exit"] == HOLDS
@@ -483,6 +520,9 @@ def _holds_unread(checker: Checker, reads: RanAt) -> bool:
     nothing = reads(None, None, None, {})
     got = checker(_level(STRONGEST, "xhigh"), nothing, {})
     half = checker(_level(STRONGEST, "xhigh"), reads(TOP, None, None, {}), {})
+    odd_word = checker(_level(STRONGEST, "xhigh"), reads(TOP, "a-word-of-no-level", None, {}), {})
+    if odd_word["exit"] != UNREAD or odd_word["effort"] != NOT_READ:
+        return False
     return (
         nothing["model"] is None and nothing["effort"] is None
         and got["exit"] == UNREAD and got["question"] is None
@@ -512,6 +552,9 @@ def _holds_dispatch(dispatcher: Dispatcher) -> bool:
     nothing = dispatcher(_level(INHERIT, INHERIT, "agent", "critic"), TOP, {})
     strongest = dispatcher(_level(STRONGEST, "xhigh", "agent", "critic"), LOWER, {})
     unranked = dispatcher(_level(STRONGEST, "xhigh", "agent", "critic"), UNKNOWN, {})
+    unhanded = dispatcher(_level(STRONGEST, "xhigh", "agent", "critic"), None, {})
+    if not any("unread" in line for line in unhanded["report"]):
+        return False
     return (
         nothing["arguments"] == {} and nothing["unapplied"] == []
         and strongest["arguments"] == {"model": FAMILY_ORDER[0], "effort": "xhigh"}
@@ -606,7 +649,37 @@ def self_test() -> int:
 
     def pins_the_head(level: Level, session_model: Optional[str],
                       environment: Mapping[str, str]) -> Dispatch:
-        return dispatch(level, None, environment)
+        return dispatch(level, session_model if session_model != UNKNOWN else TOP, environment)
+
+    def silent_when_unhanded(level: Level, session_model: Optional[str],
+                             environment: Mapping[str, str]) -> Dispatch:
+        got = dispatch(level, session_model, environment)
+        got["report"] = [line for line in got["report"] if "unread" not in line]
+        return got
+
+    suite.ok("a dispatch not handed the session's model that says nothing about it is caught",
+             not _holds_dispatch(silent_when_unhanded),
+             "the dispatch check held a head named over a model nobody read")
+
+    def odd_effort_held(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
+        got = check(level, ran, environment)
+        if ran["effort"] == "a-word-of-no-level":
+            got["exit"], got["effort"] = HOLDS, HELD
+        return got
+
+    suite.ok("an effort word the order does not hold read as held is caught",
+             not _holds_unread(odd_effort_held, ran_at),
+             "the unread check held an effort nothing ranks")
+
+    def other_version_held(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
+        got = check(level, ran, environment)
+        if got["model"] == DIFFERS:
+            got["exit"], got["question"] = HOLDS, None
+        return got
+
+    suite.ok("another model of the family a project named in full, not asked about, is caught",
+             not _holds_check(other_version_held),
+             "the check held a session on another version than the one stated")
 
     suite.ok("a dispatch pinning the order's head over a family it does not hold is caught",
              not _holds_dispatch(pins_the_head),
@@ -631,7 +704,9 @@ def self_test() -> int:
              and model_state("opus", LOWER) == HELD
              and model_state("sonnet", TOP) == ABOVE
              and model_state("a-fable-model-8", TOP) == DIFFERS
-             and model_state(TOP, TOP) == HELD)
+             and model_state(TOP, TOP) == HELD
+             and model_state(TOP + WINDOW_SUFFIX, TOP) == HELD
+             and model_state("opus" + WINDOW_SUFFIX, LOWER) == HELD)
     suite.ok("a twin of a family and the harness alias for one are read as that family",
              family_of("a-mythos-model-9") == "fable" and family_of("best") == "opus"
              and family_of(UNKNOWN) is None and family_of(None) is None)
@@ -646,10 +721,17 @@ def self_test() -> int:
             {"type": "user", "message": {"content": "x"}},
             {"type": "assistant", "effort": "low", "message": {"model": LOWER}},
             {"type": "assistant", "effort": "high", "message": {"model": TOP}},
+            {"type": "assistant", "message": {"model": "<a-placeholder>"}},
         ]
         written = [json.dumps(turn) for turn in turns]
-        Path(transcript).write_text("\n".join([*written[:2], "{ not json", written[2]]) + "\n",
-                                    encoding="utf-8")
+        Path(transcript).write_text(
+            "\n".join([*written[:2], "{ not json", *written[2:]]) + "\n", encoding="utf-8")
+        one_turn = os.path.join(tmp, "one-turn.jsonl")
+        no_effort: reader.Block = {"type": "assistant", "message": {"model": TOP}}
+        Path(one_turn).write_text("\n".join([written[1], json.dumps(no_effort)]) + "\n",
+                                  encoding="utf-8")
+        suite.ok("both halves come from one turn, never the model of one and the effort of another",
+                 from_transcript(one_turn) == (TOP, None))
         seen = ran_at(None, None, transcript, {})
         suite.ok("a transcript answers both halves from its last turn where nothing else does",
                  (seen["model"], seen["effort"]) == (TOP, "high")
@@ -676,19 +758,28 @@ def self_test() -> int:
     carried = front_matter_levels(os.path.join(HERE, ".."))
     suite.ok("no skill and no agent definition of the core plugin states a level in front matter",
              carried == [], f"found {carried!r}")
-    suite.ok("every composing role and every shipped agent answers with a level",
-             all(configured(_example(), "role", role)["model"] for role in COMPOSING_ROLES)
+    stating_nothing = _example()
+    suite.ok("a level is answered for every shipped role's key and agent, and for no other name",
+             all(known(stating_nothing, "role", role) for role in COMPOSING_ROLES)
+             and len(reader.shipped_roles()) > len(COMPOSING_ROLES)
+             and all(known(stating_nothing, "role", role) for role in reader.shipped_roles())
              and bool(reader.shipped_agents())
-             and all(configured(_example(), "agent", agent)["model"] == INHERIT
-                     for agent in reader.shipped_agents()))
+             and all(known(stating_nothing, "agent", agent) for agent in reader.shipped_agents())
+             and not known(stating_nothing, "role", "a-role-nobody-has")
+             and not known(stating_nothing, "role", reader.NO_ROLE)
+             and not known(stating_nothing, "agent", "an-agent-nobody-ships"),
+             f"roles {reader.shipped_roles()!r}, agents {reader.shipped_agents()!r}")
     suite.ok("every effort the surface allows is one the carrier ranks, and the reverse",
              sorted([*EFFORTS, INHERIT]) == sorted(_surface_efforts()),
              f"the surface allows {_surface_efforts()!r}")
-    with contextlib.redirect_stdout(io.StringIO()):
-        low = main_cli(["check", "--role", "file", "--model", LOWER, "--effort", "medium",
-                        "--skills-root", os.path.join(HERE, "..", "..", "..")])
+    silenced = io.StringIO()
+    with contextlib.redirect_stdout(silenced), contextlib.redirect_stderr(silenced):
+        low = main_cli(["check", "--role", "file", "--model", LOWER, "--effort", "medium"],
+                       loader=lambda _root: _example())
+        nobody = main_cli(["for", "--role", "a-role-nobody-has"], loader=lambda _root: _example())
     suite.ok("the command line exits 3 over a session below the composing default", low == BELOW,
              f"exited {low}")
+    suite.ok("and refuses a role that is no role's key", nobody == USAGE, f"exited {nobody}")
     print()
     if suite.failed:
         print(f"{suite.failed} check(s) failed.")
@@ -714,7 +805,10 @@ class _Arguments(argparse.Namespace):
     skills_root: str = "."
 
 
-def main_cli(argv: list[str]) -> int:
+Loader = Callable[[str], reader.Config]
+
+
+def main_cli(argv: list[str], loader: Loader = reader.load) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--self-test", action="store_true",
                         help="plant a violation per case, then hold the rule")
@@ -748,11 +842,8 @@ def main_cli(argv: list[str]) -> int:
               else "name the role with --role", file=sys.stderr)
         return USAGE
     subject, name = named[0]
-    if subject == "agent" and name not in reader.shipped_agents():
-        print(f"the toolkit ships no agent named {name!r} ({CITATION})", file=sys.stderr)
-        return USAGE
     try:
-        level = configured(reader.load(args.skills_root), subject, name)
+        level = configured(loader(args.skills_root), subject, name)
     except reader.ConfigError as error:
         print(str(error), file=sys.stderr)
         return USAGE
