@@ -1865,6 +1865,89 @@ ANSWERED_BY: dict[str, Answer] = {
         "wrote down cannot be told from a misaligned diagram somebody silenced "
         "(§ 38).",
     ),
+    "documents.budget": ask(
+        "Should a file's size be held, so a change that grows a skill, a document or "
+        "a section past what you state is refused? ⚠️ This block may be left out: "
+        "then the run prints each document's size and refuses none (§ 38).",
+    ),
+    "documents.budget.chars_per_token": ask(
+        "How many characters does one estimated token stand for? Four is the usual "
+        "estimate for English prose; every token count the budget reads uses it "
+        "(§ 38).",
+    ),
+    "documents.budget.classes": ask(
+        "Which kinds of file are held to a size -- skill bodies, agent files, "
+        "documents? Name each as a class (§ 38).",
+    ),
+    "documents.budget.classes.name": ask(
+        "What is this class called? ⛔ Unique: the ratchet matches a class to its "
+        "base by its name (§ 38).",
+    ),
+    "documents.budget.classes.files": ask(
+        "Which tracked files does it hold, as globs relative to the code root? ⛔ A "
+        "file two classes match is refused (§ 38).",
+    ),
+    "documents.budget.classes.lines": ask(
+        "What is a whole file's target in lines, frontmatter excluded? Omit it where "
+        "only the sections are held (§ 38).",
+    ),
+    "documents.budget.classes.tokens": ask(
+        "And in estimated tokens? Omit it where only the sections are held (§ 38).",
+    ),
+    "documents.budget.classes.unit_lines": ask(
+        "What is any one `##` or `###` section's target in lines, counting its own "
+        "text down to the next heading at that depth or above? Omit it where no "
+        "section is held (§ 38).",
+    ),
+    "documents.budget.classes.unit_tokens": ask(
+        "And in estimated tokens? Omit it where no section is held (§ 38).",
+    ),
+    "documents.budget.baseline": ask(
+        "Which files and sections are over their target today? Each is listed with a "
+        "ceiling at its size, and may only shrink; `[]` where none is. ⛔ A first "
+        "budget may name only files the same change leaves unchanged (§ 38).",
+    ),
+    "documents.budget.baseline.file": ask(
+        "Which file is over its target, relative to the code root (§ 38)?",
+    ),
+    "documents.budget.baseline.unit": ask(
+        "Is it one section of that file rather than the whole of it? Name the "
+        "section by its heading's anchor, without the `#`; omit it for the file "
+        "(§ 38).",
+    ),
+    "documents.budget.baseline.lines": ask(
+        "Its ceiling in lines -- its size today (§ 38).",
+    ),
+    "documents.budget.baseline.tokens": ask(
+        "And in estimated tokens -- its size today (§ 38).",
+    ),
+    "documents.budget.always_loaded": ask(
+        "Should the text every session is handed before any work be held to a "
+        "total -- skill and agent descriptions, what a SessionStart hook prints? "
+        "Omit the block where it is not (§ 38).",
+    ),
+    "documents.budget.always_loaded.frontmatter": ask(
+        "Which files' leading frontmatter is every session handed, as globs (§ 38)?",
+    ),
+    "documents.budget.always_loaded.commands": ask(
+        "Which commands print what every session is handed -- a hook run on a "
+        "session's start? `[]` where none does (§ 38).",
+    ),
+    "documents.budget.always_loaded.commands.command": ask(
+        "The command, run from the code root (§ 38).",
+    ),
+    "documents.budget.always_loaded.commands.input": ask(
+        "What does it read on standard input -- the payload the harness hands a "
+        "hook? Omit it where it reads nothing (§ 38).",
+    ),
+    "documents.budget.always_loaded.tokens": ask(
+        "Its ceiling in estimated tokens -- the total today. It may only shrink "
+        "(§ 38).",
+    ),
+    "documents.budget.always_loaded.target": ask(
+        "And the total you are aiming for? It is printed beside the total and never "
+        "refused (§ 38).",
+    ),
 
     # --- § 39. The specification corpus, and which copy of it governs -------
     "spec_corpus.carrier": ask(

@@ -3890,6 +3890,13 @@ class Config:
                 dict(as_block(self.get("documents.box_diagrams")))
                 if self.get("documents.box_diagrams") is not None else None
             ),
+            # ⛔ Absent comes back as `None`, `box_diagrams`'s reason: the
+            # carrier prints the footprint and refuses nothing, and a fabricated
+            # empty budget could not be told from one a project wrote.
+            "budget": (
+                dict(as_block(self.get("documents.budget")))
+                if self.get("documents.budget") is not None else None
+            ),
         }
 
     @property
@@ -9316,7 +9323,7 @@ def _validate_documents(data: Block, facts: Facts) -> None:
             key
             for key in (
                 "files", "entry_points", "graph", "forbidden", "quoted", "box_diagrams",
-                "exempt_targets",
+                "exempt_targets", "budget",
             )
             if _states(_get(data, "documents"), key)
         ]
@@ -9595,6 +9602,7 @@ def _validate_documents(data: Block, facts: Facts) -> None:
                     )
 
     _validate_box_diagrams(data, facts, rows)
+    _validate_budget(data, facts)
 
 
 def _validate_box_diagrams(data: Block, facts: Facts, rows: dict[str, int]) -> None:
@@ -9694,6 +9702,179 @@ def _validate_box_diagrams(data: Block, facts: Facts, rows: dict[str, int]) -> N
                 "cannot be evaluated is refused here rather than read as matching "
                 "nothing.",
             ) from None
+
+
+# § 38's budget subsection, cited by every refusal the budget's shape gets.
+BUDGET_SECTION = "§ 38 → A document's size, held against a budget the configuration states"
+
+
+def _a_size(value: Value, where: str, what: str) -> int:
+    """A size the budget states: a whole number above zero, never a string or a boolean.
+
+    ⛔ A boolean is refused although Python counts it a number: `true` written
+    as a ceiling would hold every file to one line, which nobody wrote.
+    """
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ConfigError(
+            where,
+            f"is {value!r}, where {what} is a whole number above zero ({BUDGET_SECTION}).",
+        )
+    return value
+
+
+def _only_declared(block: Block, declared: set[str], where: str) -> None:
+    """Refuse a key the surface does not declare on this part of the budget."""
+    for stated_key in block:
+        if stated_key not in declared:
+            raise ConfigError(
+                f"{where}.{stated_key}",
+                f"is a key the surface does not declare here ({BUDGET_SECTION}), so it is a "
+                f"size nothing reads. The keys it declares are: {', '.join(sorted(declared))}.",
+            )
+
+
+def _validate_budget(data: Block, facts: Facts) -> None:
+    """§ 38's `budget`, a key under `documents` that may go unstated.
+
+    ⛔ **Absent is admitted and every stated form is held**, `box_diagrams`'s
+    rule: absent, the run prints the footprint and refuses nothing; stated and
+    unreadable, it would be a budget somebody wrote and nothing holds. The keys
+    are read off the surface's fences, so a key added there is accepted here
+    with no edit.
+    """
+    block = _get(data, "documents.budget")
+    if block is None:
+        return
+    where = "documents.budget"
+    if not isinstance(block, dict):
+        raise ConfigError(where, f"must be a mapping, or be left out where no size is held "
+                                 f"({BUDGET_SECTION}).")
+    prefix = f"{where}."
+    declared = {path[len(prefix):] for path in facts["declared"] if path.startswith(prefix)}
+    _only_declared(block, {key for key in declared if "." not in key}, where)
+    for needed in ("chars_per_token", "classes", "baseline"):
+        if needed not in block:
+            raise ConfigError(
+                f"{where}.{needed}",
+                f"required once the budget is stated ({BUDGET_SECTION}). A budget with no "
+                "estimate, no class or no baseline holds a size nobody can read off it; "
+                "`baseline: []` is the form for no file over its target.",
+            )
+    _a_size(block["chars_per_token"], f"{where}.chars_per_token",
+            "the characters one estimated token stands for")
+
+    def members(key: str) -> set[str]:
+        return {path[len(key) + 1:] for path in declared if path.startswith(f"{key}.")}
+
+    classes = block["classes"]
+    if not isinstance(classes, list) or not classes:
+        raise ConfigError(
+            f"{where}.classes",
+            f"must be a list naming at least one class ({BUDGET_SECTION}). A budget "
+            "holding no class holds no file, which is the budget left out.",
+        )
+    class_keys = members("classes")
+    names: set[str] = set()
+    for index, entry in enumerate(classes):
+        at = f"{where}.classes[{index}]"
+        if not isinstance(entry, dict):
+            raise ConfigError(at, f"must be a mapping ({BUDGET_SECTION}).")
+        _only_declared(entry, class_keys, at)
+        name = entry.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ConfigError(f"{at}.name", f"must be non-empty text ({BUDGET_SECTION}).")
+        if name in names:
+            raise ConfigError(
+                f"{at}.name",
+                f"is {name!r}, which an earlier class already carries ({BUDGET_SECTION}): "
+                "the ratchet matches a class to its base by name.",
+            )
+        names.add(name)
+        files = entry.get("files")
+        if not isinstance(files, list) or not files:
+            raise ConfigError(f"{at}.files", f"must be a list of globs, at least one "
+                                             f"({BUDGET_SECTION}).")
+        for number, glob in enumerate(files):
+            _a_document(glob, f"{at}.files[{number}]", "a glob of tracked files the class holds")
+        targets = [key for key in ("lines", "tokens", "unit_lines", "unit_tokens") if key in entry]
+        if not targets:
+            raise ConfigError(
+                at,
+                f"states no target ({BUDGET_SECTION}): a class holds a file, a unit or both "
+                "to a size, and one stating none holds nothing while reading as held.",
+            )
+        for key in targets:
+            _a_size(entry[key], f"{at}.{key}", "a target")
+
+    baseline = block["baseline"]
+    if not isinstance(baseline, list):
+        raise ConfigError(f"{where}.baseline", f"must be a list, `[]` where no file or unit "
+                                               f"is over its target ({BUDGET_SECTION}).")
+    entry_keys = members("baseline")
+    seen: set[tuple[str, str | None]] = set()
+    for index, entry in enumerate(baseline):
+        at = f"{where}.baseline[{index}]"
+        if not isinstance(entry, dict):
+            raise ConfigError(at, f"must be a mapping ({BUDGET_SECTION}).")
+        _only_declared(entry, entry_keys, at)
+        file = _a_document(entry.get("file"), f"{at}.file", "the file the entry holds")
+        unit = entry.get("unit")
+        if unit is not None and (not isinstance(unit, str) or not unit.strip()
+                                 or unit.startswith("#")):
+            raise ConfigError(
+                f"{at}.unit",
+                f"is {unit!r}, where the unit is the anchor of a heading, written without "
+                f"its `#` ({BUDGET_SECTION}); omitted where the entry is the whole file.",
+            )
+        for key in ("lines", "tokens"):
+            if key not in entry:
+                raise ConfigError(f"{at}.{key}", f"required ({BUDGET_SECTION}): an entry "
+                                                 "states both ceilings.")
+            _a_size(entry[key], f"{at}.{key}", "a ceiling")
+        named = (file, unit if isinstance(unit, str) else None)
+        if named in seen:
+            raise ConfigError(at, f"names {file}{'#' + unit if unit else ''} a second time "
+                                  f"({BUDGET_SECTION}): two ceilings for one size.")
+        seen.add(named)
+
+    loaded = block.get("always_loaded")
+    if loaded is None:
+        return
+    at = f"{where}.always_loaded"
+    if not isinstance(loaded, dict):
+        raise ConfigError(at, f"must be a mapping, or be left out ({BUDGET_SECTION}).")
+    _only_declared(loaded, {key[len("always_loaded."):] for key in declared
+                            if key.startswith("always_loaded.")
+                            and "." not in key[len("always_loaded."):]}, at)
+    for needed in ("frontmatter", "commands", "tokens"):
+        if needed not in loaded:
+            raise ConfigError(f"{at}.{needed}", f"required once the block is stated "
+                                                f"({BUDGET_SECTION}); `[]` where none is.")
+    frontmatter = loaded["frontmatter"]
+    if not isinstance(frontmatter, list):
+        raise ConfigError(f"{at}.frontmatter", f"must be a list of globs ({BUDGET_SECTION}).")
+    for number, glob in enumerate(frontmatter):
+        _a_document(glob, f"{at}.frontmatter[{number}]", "a glob of tracked files")
+    commands = loaded["commands"]
+    if not isinstance(commands, list):
+        raise ConfigError(f"{at}.commands", f"must be a list ({BUDGET_SECTION}).")
+    if not frontmatter and not commands:
+        raise ConfigError(at, f"names no frontmatter and no command ({BUDGET_SECTION}), so "
+                              "the total is zero whatever every session is handed.")
+    command_keys = members("always_loaded.commands")
+    for number, entry in enumerate(commands):
+        here = f"{at}.commands[{number}]"
+        if not isinstance(entry, dict):
+            raise ConfigError(here, f"must be a mapping ({BUDGET_SECTION}).")
+        _only_declared(entry, command_keys, here)
+        command = entry.get("command")
+        if not isinstance(command, str) or not command.strip():
+            raise ConfigError(f"{here}.command", f"must be non-empty text ({BUDGET_SECTION}).")
+        if "input" in entry and not isinstance(entry["input"], str):
+            raise ConfigError(f"{here}.input", f"must be text ({BUDGET_SECTION}).")
+    _a_size(loaded["tokens"], f"{at}.tokens", "the ceiling")
+    if "target" in loaded:
+        _a_size(loaded["target"], f"{at}.target", "the target")
 
 
 # The keys of a forbidding entry that narrow which documents it holds, and the
@@ -21928,6 +22109,18 @@ def self_test() -> int:
         refused_at = _refused(diagram_tree)
         check(f"{label} loads", refused_at is None, f"refused {refused_at!r}")
 
+    # ⛔ § 38's `budget`, the green side of its arms: stated whole it loads, and
+    # so does a facet stating none -- which then refuses no size (§ 38).
+    for label, budget in (
+        ("a budget with a class, an entry and an always-loaded total", _a_budget()),
+        ("a budget with no always-loaded total", _a_budget(always_loaded=_ABSENT)),
+        ("no budget at all", _ABSENT),
+    ):
+        budget_tree = _a_valid_example()
+        budget_tree["documents"] = _a_documents_of(budget=budget)
+        refused_at = _refused(budget_tree)
+        check(f"{label} loads", refused_at is None, f"refused {refused_at!r}")
+
     # ⛔ § 37 against § 28's list, both directions. ⚠️ The list is how a project
     # states a key without writing it, and this facet read that rule in one
     # direction only -- so the arm below is the green side and the one under it
@@ -26093,6 +26286,62 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          "documents.box_diagrams.exempt[0].block",
          at("documents", _a_documents_of(
              box_diagrams=_a_box_diagrams(exempt=[_a_diagram_exemption(block="(ab")])))),
+        # § 38's `budget`, a key under `documents` a project may leave unstated.
+        # ⛔ Every arm below is a budget somebody **did** state: a size written
+        # and read by nothing is the failure, while the block left out is
+        # admitted above.
+        ("a budget stated beside a carrier that reads none", "documents.budget",
+         at("documents", {"carrier": "none", "absent_reason": "nothing is governed",
+                          "budget": _a_budget()})),
+        ("a budget that is not a block", "documents.budget",
+         at("documents", _a_documents_of(budget=[]))),
+        ("a key the surface declares on no budget", "documents.budget.ceiling",
+         at("documents", _a_documents_of(budget=_a_budget(ceiling=9)))),
+        ("a budget with no estimate", "documents.budget.chars_per_token",
+         at("documents", _a_documents_of(budget=_a_budget(chars_per_token=_ABSENT)))),
+        # ⚠️ A boolean is its own arm: Python counts `true` a number, and a
+        # reader that took it would estimate a token as one character.
+        ("an estimate written as a boolean", "documents.budget.chars_per_token",
+         at("documents", _a_documents_of(budget=_a_budget(chars_per_token=True)))),
+        ("a budget naming no class", "documents.budget.classes",
+         at("documents", _a_documents_of(budget=_a_budget(classes=[])))),
+        ("a class stating no target", "documents.budget.classes[0]",
+         at("documents", _a_documents_of(budget=_a_budget(classes=[_a_budget_class(
+             unit_lines=_ABSENT, unit_tokens=_ABSENT)])))),
+        ("a class's target written as text", "documents.budget.classes[0].unit_lines",
+         at("documents", _a_documents_of(budget=_a_budget(classes=[_a_budget_class(
+             unit_lines="200")])))),
+        ("two classes of one name", "documents.budget.classes[1].name",
+         at("documents", _a_documents_of(budget=_a_budget(classes=[
+             _a_budget_class(), _a_budget_class(files=["docs/*.md"])])))),
+        ("a key the surface declares on no class", "documents.budget.classes[0].ratio",
+         at("documents", _a_documents_of(budget=_a_budget(classes=[_a_budget_class(
+             ratio=2)])))),
+        ("a baseline that is not a list", "documents.budget.baseline",
+         at("documents", _a_documents_of(budget=_a_budget(baseline={})))),
+        ("an entry with one ceiling", "documents.budget.baseline[0].tokens",
+         at("documents", _a_documents_of(budget=_a_budget(baseline=[
+             {"file": "a-document.md", "lines": 9}])))),
+        ("an entry naming its unit with the `#`", "documents.budget.baseline[0].unit",
+         at("documents", _a_documents_of(budget=_a_budget(baseline=[
+             {"file": "a-document.md", "unit": "#a-section", "lines": 9, "tokens": 9}])))),
+        ("an entry naming an absolute file", "documents.budget.baseline[0].file",
+         at("documents", _a_documents_of(budget=_a_budget(baseline=[
+             {"file": "/a-document.md", "lines": 9, "tokens": 9}])))),
+        ("two entries for one size", "documents.budget.baseline[1]",
+         at("documents", _a_documents_of(budget=_a_budget(baseline=[
+             {"file": "a-document.md", "lines": 9, "tokens": 9},
+             {"file": "a-document.md", "lines": 8, "tokens": 8}])))),
+        ("an always-loaded total with no ceiling", "documents.budget.always_loaded.tokens",
+         at("documents", _a_documents_of(budget=_a_budget(always_loaded={
+             "frontmatter": ["a-document.md"], "commands": []})))),
+        ("an always-loaded total over nothing", "documents.budget.always_loaded",
+         at("documents", _a_documents_of(budget=_a_budget(always_loaded={
+             "frontmatter": [], "commands": [], "tokens": 9})))),
+        ("an always-loaded command with no command",
+         "documents.budget.always_loaded.commands[0].command",
+         at("documents", _a_documents_of(budget=_a_budget(always_loaded={
+             "frontmatter": [], "commands": [{"input": "{}"}], "tokens": 9})))),
         # § 39, and every arm no marker reaches. ⛔ They fail in one direction:
         # a corpus read at the wrong ref, or at no ref, is a confident wrong
         # answer in the step whose whole value is confidence, and nothing
@@ -30656,6 +30905,27 @@ def _a_box_diagrams(**overrides: Value | _Absent) -> Block:
     block: dict[str, Value | _Absent] = {"held": True, "exempt": []}
     block.update(overrides)
     return _stated(block)
+
+
+def _a_budget(**overrides: Value | _Absent) -> Block:
+    """§ 38's smallest stated budget: one class, one entry, an always-loaded total."""
+    block: dict[str, Value | _Absent] = {
+        "chars_per_token": 4,
+        "classes": [_a_budget_class()],
+        "baseline": [{"file": "a-document.md", "unit": "a-section", "lines": 9, "tokens": 90}],
+        "always_loaded": {"frontmatter": ["a-document.md"], "commands": [], "tokens": 50},
+    }
+    block.update(overrides)
+    return _stated(block)
+
+
+def _a_budget_class(**overrides: Value | _Absent) -> Block:
+    """§ 38's smallest valid budget class."""
+    entry: dict[str, Value | _Absent] = {
+        "name": "a-class", "files": ["*.md"], "unit_lines": 5, "unit_tokens": 50,
+    }
+    entry.update(overrides)
+    return _stated(entry)
 
 
 def _a_diagram_exemption(**overrides: Value | _Absent) -> Block:

@@ -171,11 +171,18 @@ points into**: a role settling one sentence against the schema pays for every li
   *and* has subsections, grouped by section with the documents that cite it. Check 6 holds the
   decidable end of this and nothing holds the rest.
 
-⛔ **Neither carries a threshold** — the local half of
+⛔ **Neither carries a threshold in this script** — the local half of
 [`schema § 11`](../plugins/mjolnir/config/schema.md#11-session-context), whose statement that the
 window degrades before it fills carries no number either. A budget is a judgement, and a judgement
-hardcoded in a check is the copy the section below rules out. It is also unenforceable at run
-time: the harness exposes context utilization to no hook but `SessionStart` on a resume.
+hardcoded in a check is the copy the section below rules out.
+
+A budget on the **window** stays refused, because it is also unenforceable at run time: the harness
+exposes context utilization to no hook but `SessionStart` on a resume. A budget on **files** is not
+that budget. Every size is readable from the tree, and the number lives once, in a project's
+configuration rather than in the check, so the documents facet holds it where a project states one
+([`schema § 38`](../plugins/mjolnir/config/schema.md#a-documents-size-held-against-a-budget-the-configuration-states)).
+The printing alone did not stop the growth it was meant to show: the surface went from about 7.7k
+tokens to about 275k between #91 and #667, with the footprint printed on every run.
 
 ### What the granularity check deliberately does not hold
 
