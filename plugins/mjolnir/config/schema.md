@@ -683,10 +683,10 @@ itself.** The role runs the wait the refusal names
 resource's own bound on a wait allows and no longer, and makes the held call when the place is
 free. A wait that outlasts one call is run so that its end re-enters the session, and the pass it
 re-enters is the same pass. A reply written while it waits carries the resource and the holder in
-the position statement's waiting line ([§ 8](#where-the-item-stands-said-before-anything-else))
-and hands the person nothing to run. A wait that ran out is § 7's refusal, a stop naming who holds
-the places; so is a resource stating no wait, where the project has said refuse. Neither is a call
-made again until one gets through.
+the brackets of the position statement's `Current step` line
+([§ 8](#where-the-item-stands-said-before-anything-else)) and hands the person nothing to run. A
+wait that ran out is § 7's refusal, a stop naming who holds the places; so is a resource stating no
+wait, where the project has said refuse. Neither is a call made again until one gets through.
 
 **A go already given covers the act it was asked for across the wait**, so nothing is asked a
 second time when the resource frees. It is asked again only where it no longer covers the act: the
@@ -4131,9 +4131,10 @@ takes the fallback the port states and says in its reply which one it took.
 that found nothing is not a clearance: the reply says the step ran, never that the text was clean.
 
 **The reply** is held to [§ 8](#the-reply-to-the-person-running-a-role). It opens with the position
-statement, then the outcome, then anything the person must decide, with the detail the role owes
-below them or on the change
-([§ 8](#where-the-item-stands-said-before-anything-else)). It names anything the role could not
+statement, then the item's goal, then the outcome, then anything the person must decide
+([§ 8](#where-the-item-stands-said-before-anything-else)), and what else the role owes takes the
+form and the place
+[§ 8](#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states. It names anything the role could not
 establish ([§ 11](#a-report-names-what-it-could-not-establish)), and it asks, with the options,
 anything that needs the person running the role ([Nothing is deferred](#nothing-is-deferred)).
 A go only the person can give is asked for in the pass and a wait is waited out, by
@@ -4240,10 +4241,10 @@ the invocation rule under § 7: procedure, stated inside the axis it would other
 
 | Property | Required | Not |
 |---|---|---|
-| Opening | The position statement the next subsection fixes, then the finding or the outcome in the first sentence after it | Preamble, or restating the request |
+| Opening | The position statement the next subsection fixes, then the item's goal in a sentence or two, then the finding or the outcome in the first sentence after it | Preamble, or restating the request |
 | Structure | Headed sections, lists, tables where the content enumerates | Continuous prose carrying enumerable facts |
 | Register | Reference and technical, as a textbook states a result | Narrative, dramatic, or persuasive |
-| Length | The position, the outcome and anything the person must decide, read without scrolling; the detail the role owes below them or on the change | Padding, a decision placed under the detail, or compression into fragments and arrow chains |
+| Length | The position, the goal, the outcome and anything the person must decide, read without scrolling; what else the role owes below them, on the change or on the item | Padding, a decision placed under the detail, or compression into fragments and arrow chains |
 | Emphasis | Where a fact is load-bearing | As a default texture |
 | Uncertainty | Stated plainly, once | Hedging throughout |
 | Completeness | The work the turn was asked for, done — or the one question that blocks it, asked | Work the reply names and the turn does not do, a menu of scopes, or a note for later |
@@ -4261,8 +4262,10 @@ Readable and short are different things, and readable wins. **Selection** drops 
 change the reader's next action; **compression** keeps every fact while destroying the reading —
 sentences crushed into fragments and arrow chains. Compression scores better on length than
 selection does, which is why the Length row names it and bounds where a thing is said rather than
-how many words say it. What goes above the detail, and where the detail goes, is
-[the subsection below](#where-the-item-stands-said-before-anything-else).
+how many words say it. What goes above the rest is
+[the subsection below](#where-the-item-stands-said-before-anything-else), and what form the rest
+takes and where it goes is
+[the one after it](#what-a-reply-says-below-the-opening-and-where-the-rest-goes).
 
 **The language is the one the person addressed the role in** — not `language.repo`, and not
 `language.work_item`. It is the only part of this artifact's triple that varies, and it varies by
@@ -4298,42 +4301,96 @@ where the item is on the route. Measured on an adopter: one pass ran four legs o
 every reply carried the tables its role owes, and none of them said which leg the item was in — the
 person asked where they were in the cycle.
 
+**The lines are written for a reader who was not in the session.** Measured on a second adopter:
+the lines named the item and its leg and carried neither a status nor an address, and the person
+asked for the title, each status and each full address, with the route said as steps.
+
 | Line | Carries |
 |---|---|
-| `Item` | The item's identifier and its title, quoted as the tracker holds it. A role working no item writes `none` |
-| `Leg` | The leg the pass is in now, by the name [the route's table](#what-carries-the-item-forward-and-where-it-stops-to-ask) gives it. A role that table does not carry writes its own name |
-| `Done` | The legs behind this one on this item, in the route's order, each in a word or two, or `none` |
-| `Waiting on` | What the route cannot move without, and whose it is: the person and the question put to them, a run on the host, an exclusive resource and the tree holding it. `nothing` where the pass is moving |
-| `Next` | The leg entered next and what enters it, or that the route ends here |
+| `Work` | The item's title, quoted as the tracker holds it. A role working no item writes what it is doing, in a few words |
+| `Item` | The item's identifier, a dash, and the status the tracker holds it in, in the tracker's own word. A role working no item writes `none` |
+| `Item URL` | The item's full address on the tracker. Omitted where the role works no item |
+| `PR` | The change's identifier, a dash, and the status the host holds it in, in the host's own word. The line's name is `PR` whatever the host calls a change. Omitted where no change exists |
+| `PR URL` | The change's full address on the host. Omitted where no change exists |
+| `Previous steps` | The steps behind this one on this item, in order and separated by commas, each said in words a reader who does not know this procedure recognises, or `none` |
+| `Current step` | What the pass is in now, said the same way. Where it is waiting, what it is waiting on and whose that is follow in brackets: the person and the question put to them, a run on the host, an exclusive resource and the tree holding it |
 
 The lines are this table's and are stated nowhere else. A role's own file cites this subsection and
 carries no copy of them, and the table is read out of this file at run time and handed to every
 session beside the register above, so a line edited here is the line every later reply opens with.
 
-**A position is a reading, never a recollection.** `Done` names a leg only where its record exists —
-a claim published, a change open, a review recorded at the head — and `Waiting on` names a holder
-only as the refusal or the host named it. A line the role could not read says `unread`
-([§ 11](#a-report-names-what-it-could-not-establish)).
+**A step is said as what was done, never as the route's own word for it.** *Claimed the item and
+cut its branch* is a step a reader outside the procedure recognises; the name
+[the route's table](#what-carries-the-item-forward-and-where-it-stops-to-ask) gives the leg may
+follow it and never stands alone.
 
-**Then the outcome, then anything the person must decide, and only then the detail.** Those three —
-the position, the outcome sentence and every question or decision that is the person's — are read
-without scrolling, so nothing the person has to act on sits under a table. What each role's own file
-lists as owed in its reply is the **detail**, and it goes in one of two places:
+**A position is a reading, never a recollection.** Each status is read from the tracker and the
+host in the pass that writes it. `Previous steps` names a step only where its record exists — a
+claim published, a change open, a review recorded at the head — and the brackets of `Current step`
+name a holder only as the refusal or the host named it. A line the role could not read says
+`unread` ([§ 11](#a-report-names-what-it-could-not-establish)).
 
-- **On the change, where one is open** — its body or a comment on it, by the rules that already
-  govern each — and the reply then gives the change's address and what is there, not a second copy.
-- **Below the decisions, under one heading**, where no change is open to carry it.
-
-**In the detail, an enumeration whose every row came back the unremarkable way is one line naming
-the rows.** A row that failed, a row nothing could answer and a row that needs the person are each
-stated whole. That is selection, by the register above: every verdict is still reported, and the
-ones that change nothing the reader does next cost a line between them rather than a row each.
-⛔ **Nothing a role owes is dropped to make the reply short** — an unanswered predicate, a fallback
-taken and a reading that went unread are each rows that are stated whole, by § 11.
+**Then the goal, then the outcome, then anything the person must decide, and only then the rest.**
+The goal is a sentence or two saying what the item is for, taken from the item's own stated outcome
+and worded for a reader outside the build. It is the item's goal and not an account of the pass,
+and a role working no item writes none. Those four — the position, the goal, the outcome sentence
+and every question or decision that is the person's — are read without scrolling, so nothing the
+person has to act on sits under a table. What each role's own file lists as owed in its reply comes
+after them, in the form and the place
+[the next subsection](#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states.
 
 **What a pass is waiting on, and what it does about it, are
 [§ The loop's](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)**: this subsection states
 where a wait is said, and that one states that the pass asks or waits rather than ends.
+
+### What a reply says below the opening, and where the rest goes
+
+**Below the opening a reply is made of the parts in this table, each in the form its row states
+and in the table's order.** A role writes the parts its pass has and no others: a pass that
+changed nothing writes no list of changes, and a pass that reviewed nothing writes no findings.
+Measured on an adopter: one reply said what changed under labelled bullets, nested each fix under
+its finding and closed on seven notes, and the person asked for each of the forms below in turn.
+
+| Part | Form |
+|---|---|
+| What changed | A flat list, one change to a line, with no label in front of a line. Then one line opening `Consequence:` that says what the change does that the reader has to know |
+| The acceptance condition | A table with one row for each bullet of the item's condition: the bullet, what was read before the work, what is read now, and the verdict |
+| The review | One line for each finding: the finding, then how it was fixed. A finding that was not fixed says why on the same line |
+| `Notes` | The closing section, under that title. It carries only what the person has to act on or would be misled without |
+| The record | Everything else the role owes. It is not written in the reply: it goes on the change, or in a comment on the item where no change is open, and one line of `Notes` at most says where |
+
+The parts are this table's and are stated nowhere else. A role's own file cites this subsection, and
+the table is handed to every session as the one above is.
+
+**A reference to something only the project numbers or names is followed by what it is.** A
+pipeline step, a stage, a tier or a section of a document is a number or a name the reader outside
+the build cannot resolve, so *step 6* is written *step 6, schedule extraction*.
+
+**What separates `Notes` from the record is one test: whether the person would act differently, or
+believe something false, without the line.** What passes it stays in `Notes`, stated whole — a row
+that failed, a predicate nothing could answer, a fallback taken, a reading that went unread
+([§ 11](#a-report-names-what-it-could-not-establish)) and anything that needs the person. What does
+not is the record: an ingestion flag the role judged to be prose, a carrier's status line that the
+host's own state already answers, what the shell holds, and an enumeration whose every row came back
+the unremarkable way, which is one line naming the rows.
+
+**A role's own file saying that a thing goes in the reply says that the role owes it.** Whether it
+is written in `Notes` or in the record is this test's answer and never that file's, so no role's
+file states a place of its own.
+
+**The record has three places, taken in this order.**
+
+- **On the change, where one is open** — its body or a comment on it, by the rules that already
+  govern each.
+- **In a comment on the item, where no change is open** — written through the tracker port's
+  `comment` ([§ 3](#the-operations-and-what-an-absent-capability-does)), one comment for the pass.
+- **Last in the reply, under the heading `Record`**, where the role works no item or the port
+  carries no `comment`. That operation's fallback is the item's description, which a record is
+  never written into.
+
+⛔ **Nothing a role owes is dropped to make the reply short.** The record moves what the person
+need not read and removes none of it, and a pass with nothing for the record writes no comment and
+no line about one.
 
 ### Prose line width
 
