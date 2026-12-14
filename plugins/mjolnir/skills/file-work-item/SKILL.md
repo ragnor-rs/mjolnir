@@ -49,11 +49,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role file \
 ⛔ **Nothing asks the person to change the session's level.** On exit 5 the dispatch would name a
 family above the session's, and the one question
 [`§ 57`](../../config/schema.md#what-a-role-does-with-its-level) puts first is `question`, put
-through the harness's question tool as printed; `check` then runs again with `--go` and the
-answered option's `go`, and that `--go` goes on every later `check` and `dispatch` this pass makes
-for this role. On exit 3 the drafting runs in agents dispatched fresh (never a fork) with the
-`model` and `effort` arguments under `dispatch` as they came back. It runs in two stages, because
-the person's confirmation and this session's searches stand between them:
+through the harness's question tool as printed; `check` then runs again with `--answer` and the
+answered option's `answer`, and that `--answer` goes on every later `check` and `dispatch` this
+pass makes for this role. On exit 3 the drafting runs in agents dispatched fresh (never a fork)
+with the `model` and `effort` arguments under `dispatch` as they came back. It runs in two stages,
+because the person's confirmation and this session's searches stand between them:
 
 | stage | the agent drafts, from a brief carrying | this session then |
 |---|---|---|

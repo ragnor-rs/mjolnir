@@ -14346,7 +14346,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role <the role's key> 
 | 0 | the session is at or above the level, or of an unranked family; or it falls short only of a half no dispatch can carry — a model stated by its full name, or a half a setting of the harness overrides — which its `report` names | composes in the window, and a `report` line naming a shortfall goes in its reply |
 | 3 | the session falls short of a half a dispatch can carry: a model of a lower family than the family or alias stated, or an effort below the one stated. A half that could not be read does not stop it. The dispatch names no family above the session's, or one a go given in this session covers | runs its composing work in an agent dispatched with the arguments under `dispatch`, as the table below divides the role, and keeps the rest in the window |
 | 4 | a half of the level could not be read, an effort word the carrier's order does not hold included, and nothing is dispatched | composes in the window, and its reply says which half went unread |
-| 5 | the dispatch would name a model family above the session's, and no go given in this session covers it. Nothing is dispatched, and `question` carries the ask | puts `question` through the harness's question tool as printed, then runs `check` again with `--go` and the `go` of the option answered, and acts on that exit |
+| 5 | the dispatch would name a model family above the session's, and no go given in this session covers it. Nothing is dispatched, and `question` carries the ask | puts `question` through the harness's question tool as printed, then runs `check` again with `--answer` and the `answer` of the option answered, and acts on that exit |
 | any other exit | the carrier failed | a stop, reported as it printed it |
 
 ⛔ **A dispatch raises and never lowers.** Its arguments are the ones `dispatch` prints for the
@@ -14385,15 +14385,15 @@ which no `deny` entry can name.
   model's full name: the price class is read from the order, and the figure is the model maker's
   pricing page, which the carrier links.
 - ⛔ **Silence or a decline dispatches no higher family.** The role goes on as under the last
-  option, whose `go` the question prints as `on_no_answer`.
+  option, whose `answer` the question prints as `on_no_answer`.
 - **A go holds for the rest of the session**, for the role or the agent it was given for, at the
   family it named or a lower one. It is the conversation's, as
   [*A go already given covers the act*](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)
-  states, and no store holds it. The role hands the answered option's `go` to every later `check`
-  or `dispatch` for the same role or agent with `--go`, and the carrier asks nothing for a dispatch
-  inside it: the filing role's second stage, each confirmed item's draft, and a draft dispatched
-  again after an answer. It is asked again only where a dispatch would name a family above the one
-  the go was asked about. A decline is held the same way, so it is not asked again. A window
+  states, and no store holds it. The role hands the answered option's `answer` to every later
+  `check` or `dispatch` for the same role or agent with `--answer`, and the carrier asks nothing
+  for a dispatch inside it: the filing role's second stage, each confirmed item's draft, and a
+  draft dispatched again after an answer. It is asked again only where a dispatch would name a
+  family above the one the go was asked about. A decline is held the same way, so it is not asked again. A window
   compacted past the go asks again, which is the safe direction.
 
 **What runs in the agent and what stays in the window.** An agent can be given a level and can
@@ -14431,7 +14431,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" dispatch --agent <its name> \
 
 The model is handed over on every call: it is what tells a session on an unranked family from
 one on a family the order holds, and a call made without it says in its `report` that the model
-went unread. So is `--go`, wherever a go was given in this session for the same agent or leg.
+went unread. So is `--answer`, wherever a go was given in this session for the same agent or leg.
 `dispatch` exits 5 where the dispatch would name a family above the session's with no go covering
 it, printing no argument and the `question`, which the role puts and answers exactly as for
 `check`'s exit 5.
@@ -14464,9 +14464,9 @@ one ([§ 11](#a-report-names-what-it-could-not-establish)).
 | `dispatch` | prints the arguments a dispatch of one agent or leg carries, or the question put first | 0 and 5 |
 
 Every operation exits 2 where the configuration could not be read or the command line was refused,
-a `--go` token no option printed included. The family order, how a session's level is read, which
-settings of the harness override a dispatch, the question's wording and the pricing page it links
-are the carrier's, stated at the functions that hold them.
+an `--answer` token no option printed included. The family order, how a session's level is read,
+which settings of the harness override a dispatch, the question's wording and the pricing page it
+links are the carrier's, stated at the functions that hold them.
 ## 58. The batch a person is asked to QA, and the verdict recorded per item
 
 ```yaml

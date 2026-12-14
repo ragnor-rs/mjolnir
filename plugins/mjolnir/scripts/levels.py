@@ -13,15 +13,15 @@ of the one question § 57 puts before a dispatch on a family above the session's
 Usage:
     levels.py for (--role KEY | --agent NAME) [--skills-root DIR]
     levels.py check --role KEY [--model MODEL] [--effort LEVEL] [--transcript PATH]
-                    [--go TOKEN] [--skills-root DIR]
-    levels.py dispatch (--role KEY | --agent NAME) [--model MODEL] [--go TOKEN]
+                    [--answer TOKEN] [--skills-root DIR]
+    levels.py dispatch (--role KEY | --agent NAME) [--model MODEL] [--answer TOKEN]
                        [--skills-root DIR]
     levels.py --self-test
 
 `--model` is the model the harness told the session it runs on. `--effort` is read from the
 shell where it is not given, and both are read from `--transcript` where neither source answers.
-`--go` is the `go` token of the option the person answered, handed back on every later call for
-the same role or agent in the same session.
+`--answer` is the `answer` token of the option the person answered, handed back on every later
+call for the same role or agent in the same session.
 
 Exit status: 0 the level is printed, the session holds it or goes on, or the dispatch's
 arguments are printed; 3 `check`: the role composes in an agent dispatched with the arguments it
@@ -136,11 +136,11 @@ class Ran(TypedDict):
 
 
 class Option(TypedDict):
-    """One answer to the question, and the `go` token a later call hands back for it."""
+    """One answer to the question, and the `answer` token a later call hands back for it."""
 
     label: str
     description: str
-    go: str
+    answer: str
 
 
 class Question(TypedDict):
@@ -181,7 +181,7 @@ class Go(NamedTuple):
 
 
 def parse_go(token: str) -> Go:
-    """A `go` token as an option printed it: `<allowed>` or `<allowed>:<asked>`.
+    """A `answer` token as an option printed it: `<allowed>` or `<allowed>:<asked>`.
 
     `allowed` is a family of the order, `session` or `none`; `asked` is the family the question
     was put about, and is `allowed` where it is left out. ⛔ Anything else is refused, never read
@@ -190,7 +190,7 @@ def parse_go(token: str) -> Go:
     allowed, _, asked = token.strip().lower().partition(":")
     asked = asked or allowed
     if allowed not in (*FAMILY_ORDER, GO_SESSION, GO_NONE) or asked not in FAMILY_ORDER:
-        raise ValueError(f"--go {token!r} is not a token an option printed: `<allowed>` or "
+        raise ValueError(f"--answer {token!r} is not a token an option printed: `<allowed>` or "
                          f"`<allowed>:<asked>`, where `allowed` is one of "
                          f"{', '.join((*FAMILY_ORDER, GO_SESSION, GO_NONE))} and `asked` a "
                          f"family ({CITATION}).")
@@ -254,33 +254,33 @@ def _question(level: Level, model: str, session_model: Optional[str],
         first += (" On some plans and seat tiers, the order's head family can bill to usage "
                   "credits instead of the plan's included limits.")
     options: list[Option] = [
-        {"label": "Dispatch at the configured level", "description": first, "go": model}]
+        {"label": "Dispatch at the configured level", "description": first, "answer": model}]
     cheaper = FAMILY_ORDER[_rank(on) - 1] if on is not None else None
     if cheaper is not None and _rank(cheaper) > _rank(model):
         options.append({
             "label": f"Dispatch on `{cheaper}` instead",
             "description": (f"Runs on the `{cheaper}` family at {effort_said}: still above this "
                             "session's family, and a lower price class than the configured one."),
-            "go": f"{cheaper}:{model}"})
+            "answer": f"{cheaper}:{model}"})
     elif "effort" in arguments:
         options.append({
             "label": "Dispatch on the session's own family",
             "description": (f"Runs on this session's model at {effort_said}, with no model "
                             "argument and so no higher price class."),
-            "go": f"{GO_SESSION}:{model}"})
+            "answer": f"{GO_SESSION}:{model}"})
     last: Option
     if role:
         last = {"label": "Compose in this session at its own level",
                 "description": ("Nothing is dispatched. The reply carries `ran_at_session` and "
                                 "says the person chose it."),
-                "go": f"{GO_NONE}:{model}"}
+                "answer": f"{GO_NONE}:{model}"}
     else:
         last = {"label": "Dispatch at the session's own level",
                 "description": ("The dispatch carries no model and no effort argument, so it runs "
                                 "at this session's model and effort."),
-                "go": f"{GO_NONE}:{model}"}
+                "answer": f"{GO_NONE}:{model}"}
     options.append(last)
-    return {"text": text, "options": options, "on_no_answer": last["go"], "pricing": PRICING}
+    return {"text": text, "options": options, "on_no_answer": last["answer"], "pricing": PRICING}
 
 
 def gate(planned: Dispatch, session_model: Optional[str], go: Optional[Go],
@@ -306,7 +306,7 @@ def gate(planned: Dispatch, session_model: Optional[str], go: Optional[Go],
         planned["report"].append(
             f"The dispatch would name the `{model}` family, above the session's, and no go given "
             "in this session covers it: nothing is dispatched until the person answers "
-            "`question`, and the answer's `go` is handed back with `--go` (§ 57).")
+            "`question`, and the option's `answer` is handed back with `--answer` (§ 57).")
         return planned, False
     if go.allowed == GO_NONE:
         planned["arguments"] = {}
@@ -914,10 +914,10 @@ def _holds_question(dispatcher: GoDispatcher) -> bool:
         if any(mark in lowered for mark in SWITCHING):
             return False
         if not (f"`{family}`" in first["description"] and f"`{effort}`" in first["description"]
-                and first["go"] == family and question["pricing"] == PRICING
+                and first["answer"] == family and question["pricing"] == PRICING
                 and PRICING in question["text"] and "?" in question["text"]
                 and session not in said and len(question["options"]) >= 2
-                and question["on_no_answer"] == question["options"][-1]["go"]
+                and question["on_no_answer"] == question["options"][-1]["answer"]
                 and question["on_no_answer"].startswith(f"{GO_NONE}:")
                 and not any(mark in lowered.replace(PRICING.lower(), "")
                             for mark in PRICE_MARKS)):
@@ -926,9 +926,9 @@ def _holds_question(dispatcher: GoDispatcher) -> bool:
         if credits != (family == FAMILY_ORDER[0]):
             return False
         for option in question["options"]:
-            parse_go(option["go"])
+            parse_go(option["answer"])
     # The cheaper family the carrier names sits between the session's and the configured one.
-    cheaper = [option["go"] for option in role["options"]]
+    cheaper = [option["answer"] for option in role["options"]]
     return cheaper[1] == f"opus:{FAMILY_ORDER[0]}" and len(role["options"]) == 3
 
 
@@ -993,7 +993,7 @@ def _holds_dispatch(dispatcher: Dispatcher) -> bool:
     head = strongest["question"]
     return (
         nothing["arguments"] == {} and nothing["unapplied"] == []
-        and head is not None and head["options"][0]["go"] == FAMILY_ORDER[0]
+        and head is not None and head["options"][0]["answer"] == FAMILY_ORDER[0]
         and "effort `xhigh`" in head["options"][0]["description"]
         and unranked["arguments"] == {"effort": "xhigh"}
     )
@@ -1233,7 +1233,7 @@ def self_test() -> int:
             got["question"]["options"].append({
                 "label": "Switch this session to the configured model",
                 "description": "Run /model, then the role reads the session again.",
-                "go": FAMILY_ORDER[0]})
+                "answer": FAMILY_ORDER[0]})
         return got
 
     suite.ok("(c) a question whose options ask to switch the session is caught",
@@ -1404,17 +1404,19 @@ def self_test() -> int:
 
     low, low_printed = run(["check", "--role", "file", "--model", LOWER, "--effort", "medium"])
     gone, gone_printed = run(["check", "--role", "file", "--model", LOWER, "--effort", "medium",
-                              "--go", FAMILY_ORDER[0]])
+                              "--answer", FAMILY_ORDER[0]])
     held, held_printed = run(["check", "--role", "file", "--model", TOP, "--effort", "xhigh"])
     effort_only, effort_printed = run(["check", "--role", "file", "--model", TOP,
                                        "--effort", "medium"])
     agent_asks, _ = run(["dispatch", "--agent", "critic", "--model", LOWER])
     nobody, _ = run(["for", "--role", "a-role-nobody-has"])
-    mistyped, _ = run(["check", "--role", "file", "--model", LOWER, "--go", "yes"])
+    mistyped, _ = run(["check", "--role", "file", "--model", LOWER, "--answer", "yes"])
     expected = dispatch(configured(_example(), "role", "file"), LOWER, {},
                         HEAD_GO)["arguments"]
-    low_block = reader.as_block(reader.as_value(json.loads(low_printed)))
-    gone_block = reader.as_block(reader.as_value(json.loads(gone_printed)))
+    low_read: object = json.loads(low_printed)
+    gone_read: object = json.loads(gone_printed)
+    low_block = reader.as_block(reader.as_value(low_read))
+    gone_block = reader.as_block(reader.as_value(gone_read))
     gone_dispatch = reader.as_block(gone_block.get("dispatch"))
     suite.ok("the command line exits 5 over a session below the composing family, printing the "
              "question and no dispatch", low == ASKS and low_block.get("dispatch") is None
@@ -1464,7 +1466,7 @@ class _Arguments(argparse.Namespace):
     model: Optional[str] = None
     effort: Optional[str] = None
     transcript: Optional[str] = None
-    go: Optional[str] = None
+    answer: Optional[str] = None
     skills_root: str = "."
 
 
@@ -1489,8 +1491,8 @@ def main_cli(argv: list[str], loader: Loader = reader.load,
             one.add_argument("--model", default=None,
                              help="the model the harness told the session it runs on")
         if name != "for":
-            one.add_argument("--go", default=None,
-                             help="the `go` token of the option the person answered, in this "
+            one.add_argument("--answer", default=None,
+                             help="the `answer` token of the option the person answered, in this "
                                   "session, for this role or agent")
         if name == "check":
             one.add_argument("--effort", default=None,
@@ -1512,7 +1514,7 @@ def main_cli(argv: list[str], loader: Loader = reader.load,
         return USAGE
     subject, name = named[0]
     try:
-        go = parse_go(args.go) if args.go is not None else None
+        go = parse_go(args.answer) if args.answer is not None else None
     except ValueError as error:
         print(str(error), file=sys.stderr)
         return USAGE
