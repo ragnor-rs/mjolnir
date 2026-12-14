@@ -1321,18 +1321,20 @@ covers the budget **plus** what one tree is allowed to cost.
 
 `plugins/mjolnir/scripts/load_the_rules.py`, on a `SessionStart` hook and on a `PostToolUse` hook
 matched on the tool that enters a tree. It reads a table out of the
-surface under each of three subsections' anchors and hands them to the session as context: the
+surface under each of four subsections' anchors and hands them to the session as context: the
 property table of
 [schema § 8](../plugins/mjolnir/config/schema.md#the-reply-to-the-person-running-a-role), the lines
 every reply opens with,
 [schema § 8](../plugins/mjolnir/config/schema.md#where-the-item-stands-said-before-anything-else),
+the parts a reply is made of below them,
+[schema § 8](../plugins/mjolnir/config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes),
 and what a shell command may be once the session is standing in its own tree,
 [schema § 10](../plugins/mjolnir/config/schema.md#what-a-session-standing-in-a-tree-can-run). No
 copy of any table lives in the script, and neither do their column names: a row edited on the
 surface is a row the next session is handed, and the heading row is read out of the document like
 every other row.
 
-The same run holds that every role's own file cites the opening lines and
+The same run holds that every role's own file cites the opening lines, the parts below them and
 [what a pass does where it needs a go or meets a held resource](../plugins/mjolnir/config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out),
 so a rule stated once on the surface is one no role's file has stopped pointing at.
 
@@ -3715,6 +3717,43 @@ What it holds:
   output. Directories and symlinks are both in the snapshot, since a narrower one passes a module
   creating the store it could not find, or planting a link. The exemption passes vacuously in the
   fixture measured.
+- **What a person needs to choose the work, against real repositories.** A bare repository and a
+  clone carrying four claims: one landed by a squash, one with an open change and nobody in it, one
+  in a sibling work tree another session occupies, and one published with no work, no tree and no
+  change. The session stands on the default branch, where the position reading names no item, and
+  is told all four with each one's holder. A claim whose status could not be asked stays in the
+  list as unread, a listing of open changes that failed is named beside what the other listings
+  found, and a branch naming no item is not listed. A claim's reading is taken in a process of its
+  own and held against the claim carrier's direct answer; one that does not come back in time is
+  stopped and unread, the claims left once their shared budget is spent are unread, a session
+  standing in its own item's work tree holds that item where its claim could not be read, a
+  session in a work tree nested under the main one holds its own item only, a merged item a
+  session still stands in is that session's, a claim named by a tracker's key is
+  listed, and a work tree on no branch is said. The next item is the ordering's first candidate
+  nothing in flight names: a held candidate and a merged one are each passed over and named, and
+  an ordering that could not be read is unread. `brief` itself is run over the same clone through
+  a stand-in configuration, from the main copy and from an item's work tree, with and without a
+  recorded plan, and once with the changes, a title, the iteration and the ordering each unread,
+  where every reason is held to reach `unread` and none to reach a line. The remote's refs and
+  the clone's status are compared across the claim readings
+  and those runs, so reading what is in flight and naming an item are shown to publish nothing
+  and to change no file. The iteration is asserted through a stand-in port in each of its arms:
+  no grouping planned, a value the tracker marks current with its date, several marked at once, a
+  call that did not go through, a listing of open values named as open and not as current, a
+  listing the tracker cut, and a tracker that lists none.
+- **That the opening is written for a reader outside the procedure.** Every line the carrier writes
+  for the two fixtures above is searched for the procedure's own words, with what sits between
+  backticks or quotes left out as the tracker's and git's data. So is every line it writes where a
+  claim, the open changes, the iteration, the plan and the ordering each went unread for a reason
+  that itself uses those words, which is what holds a reason worded elsewhere out of the lines. A
+  planted line using two of the words is caught, and a title quoting one is not. The opening for
+  a repository with nothing in flight is held to eight lines.
+- **The record, which is the one file written.** A record missing a reading's section is refused
+  with each missing one named, and so is the carrier's own form handed straight back, a section
+  with no verdict being no reading. A whole record is written under the repository's git
+  directory, a second session on the same branch writes its own and replaces nobody's, a
+  record is not removed because newer ones were written and is removed once it is older than the
+  kept days, and the clone's status is the same before and after.
 - **That two runs of the same invocation agree**, asserted on the serialised answer of each
   **reading** rather than on a field of it, which forbids a clock reading or a run's own identifier
   from reaching a report. The hook arm is not among them: it is in the writes-nothing sweep and in
@@ -3737,6 +3776,15 @@ What it holds:
   the cost of the surface not carrying the list, which
   [`docs/configuration-surface.md`](configuration-surface.md#the-tenth-role-every-copy-named-and-none-of-them-wrote)
   states.
+- **The opening's calls to the host and the tracker.** The listing of open changes, an item's
+  title and the port's own grouping operations are each handed to the suite as a stand-in, so the
+  host's client, its answer's shape and a live tracker's grouping are unheld here. So is the
+  `brief` subcommand's own path through the command line, which loads a real configuration and
+  reaches the host. What the claim reading fetches is the claim carrier's and is asserted in
+  neither suite as a write. So is whether
+  another session occupies a work tree, which is the claim carrier's reading and is held, as far as
+  it is, by that carrier's suite. And whether a role says the opening's lines as they came back is
+  a property of a reply, which no run reads.
 - **The store the harness keeps its records in.** The derivation is the harness's own convention
   rather than a published contract, and the suite asserts it against the rule it implements rather
   than against the harness: a convention that changes is reported by the sweep as a store it could

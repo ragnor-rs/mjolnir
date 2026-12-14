@@ -4735,23 +4735,23 @@ person starts it, § 51's grouping QA is machine readings that ask nobody, and a
 grouping has no point at which a set of landed work is complete (#584). Asking about every item
 costs too much for a typo fix, and asking about none tells the person nothing to try and records
 nothing they found. The rule is
-[`schema.md § 57`](../plugins/mjolnir/config/schema.md#57-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item).
+[`schema.md § 58`](../plugins/mjolnir/config/schema.md#58-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item).
 
 - **A batch is sized by what landed, and the project states the sizes**, at
-  [`schema.md § 57 → What the project states about a batch`](../plugins/mjolnir/config/schema.md#what-the-project-states-about-a-batch).
+  [`schema.md § 58 → What the project states about a batch`](../plugins/mjolnir/config/schema.md#what-the-project-states-about-a-batch).
   A label or a changed-line count makes one item a batch on its own, and a count or a total size
   closes a batch of smaller ones. A project asking for batch QA and stating none of them is
   refused, because nothing would ever close.
 - **The batch is derived and nothing keeps it**, at
-  [`schema.md § 57 → What a batch is`](../plugins/mjolnir/config/schema.md#what-a-batch-is). The
+  [`schema.md § 58 → What a batch is`](../plugins/mjolnir/config/schema.md#what-a-batch-is). The
   store § 11 resolves sits under a temporary directory on the machine this was built on and is
   emptied overnight, and a batch takes days to fill. So the open batch is the landed items that
   carry no verdict, read from the repository and the tracker each time.
 - **The evidence is read from the merged change's body, not from the bundle**, at
-  [`schema.md § 57 → The ask, made once`](../plugins/mjolnir/config/schema.md#the-ask-made-once).
+  [`schema.md § 58 → The ask, made once`](../plugins/mjolnir/config/schema.md#the-ask-made-once).
   § 48 binds a reading to the tree it was taken at, and after the merge that tree is gone.
 - **A verdict covers its batch whole, and an item not looked at is recorded as that**, at
-  [`schema.md § 57 → The verdict`](../plugins/mjolnir/config/schema.md#the-verdict-a-person-gives-on-each-item).
+  [`schema.md § 58 → The verdict`](../plugins/mjolnir/config/schema.md#the-verdict-a-person-gives-on-each-item).
   The read stops at the newest batch carrying a verdict, so a batch answered in part by choice
   would leave its older items read as answered. The third verdict is what lets a whole batch be
   recorded without one being guessed. A batch answered in part by a write that failed is a
@@ -4760,12 +4760,12 @@ nothing they found. The rule is
   while a failed item's follow-up is owed, which is why an owed failure cannot fall behind a later
   batch and out of the read.
 - **A failed item steps back on a trigger of its own**, at
-  [`schema.md § 57 → What a failed item becomes`](../plugins/mjolnir/config/schema.md#what-a-failed-item-becomes)
+  [`schema.md § 58 → What a failed item becomes`](../plugins/mjolnir/config/schema.md#what-a-failed-item-becomes)
   and [`schema.md § 32`](../plugins/mjolnir/config/schema.md#32-a-status-that-moves-backwards).
   `acceptance_rejected` is a criterion failing on a deployed target, and a project that ruled it
   ruled a different event. A project ruling no edge for `qa_rejected` has the failure filed.
 - **The carrier holds the shape and never the judgement**, at
-  [`schema.md § 57 → The batch QA carrier`](../plugins/mjolnir/config/schema.md#the-batch-qa-carrier-and-what-it-never-decides).
+  [`schema.md § 58 → The batch QA carrier`](../plugins/mjolnir/config/schema.md#the-batch-qa-carrier-and-what-it-never-decides).
   Whether an item works is the person's. What a script can hold is that a verdict names a person,
   carries their words, covers the batch whole, and that a failure led to a step back or an item.
 
@@ -4930,3 +4930,67 @@ whole, and #586 reads a record taken at another head as stale (#611). The rule i
   head and its executed count, which is what a later reader of a release's evidence reads.
 - **Measured** on the carrier's own suite only, against a repository and suites it builds. No
   project states `at_release` yet.
+
+## The level a role runs at, and what the harness lets a plugin set
+
+**No role stated the model or the reasoning effort it ran at, so an item's body or a specification
+was composed at whatever the session happened to be on** (#622). Claude Code's default effort on
+its top model is `medium`, two levels under what the model maker names for the hardest work, and
+nothing downstream can tell what a body was composed at. The rule is
+[`schema.md § 57`](../plugins/mjolnir/config/schema.md#57-the-model-and-the-reasoning-effort-a-role-runs-at).
+
+**What the harness offers, per carrier**, which is what
+[`schema.md § 57 → What applies a level`](../plugins/mjolnir/config/schema.md#what-applies-a-level-place-by-place)
+rests on. Read on 2026-12-14 from Claude Code's documentation
+(`code.claude.com/docs/en`: `skills`, `sub-agents`, `model-config`, `hooks`, `workflows`), and
+measured the same day on Claude Code 2.1.326 where the row says so.
+
+| Carrier | Model | Effort | What it cannot do |
+|---|---|---|---|
+| a skill's own front matter | documented: applied for the turn when the person types the skill's name, and "when Claude runs the skill, the session keeps its model" | documented: applied for the rest of the turn | it is one value for every project that installs the plugin. A skill taken by upload accepts six keys and fails "with a hard error" on any other, these two included |
+| an agent definition's front matter | documented: an alias, a full name or `inherit` | documented | one value for every project. The documentation lists three keys a plugin's agent ignores and these two are not among them, and it does not say outright that they are honoured |
+| the arguments of a dispatch | documented: an alias only, never a full name, and it takes precedence over the definition | documented, for an agent that is not a fork | a fork keeps the whole conversation and always runs at its parent's level. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` makes the harness ignore the model, and `CLAUDE_CODE_EFFORT_LEVEL` overrides every effort setting |
+| a workflow script's agent call | documented: a model the script names counts as the dispatch's | not documented | the option's name is not documented |
+| claude.ai and Cowork | not documented as doing anything | not documented as doing anything | |
+
+- **Nothing sets the level of a role running in the session's own window from a project's
+  configuration.** Front matter is the plugin's and not the project's, and its model half is not
+  applied where one role enters the next, which is how every leg after the first is entered. So
+  the person ruled on 2026-12-14 that the composing role reads the session and asks, at
+  [`schema.md § 57 → What a role does`](../plugins/mjolnir/config/schema.md#what-a-role-does-with-its-level). The
+  alternative was composing in a dispatched agent, which can be given a level and loses the
+  conversation the body is composed from; a fork keeps the conversation and cannot be given a
+  level.
+- **Reading the level back.** Measured: the shell a role's command runs in holds `CLAUDE_EFFORT`,
+  which read `medium` in a session at the default, and holds no variable for the model. The
+  documentation states the variable for hooks; that it follows a change of effort made during a
+  session was not measured. Measured: each assistant record of a session's transcript carries
+  `message.model` and an `effort` beside the message. That is not a documented format, so the
+  carrier reads a transcript carrying neither as unread. The model is otherwise the one the
+  harness tells the session it runs on, which the role hands over.
+- **`strongest` is a family order and not an alias**, at
+  [`schema.md § 57 → strongest`](../plugins/mjolnir/config/schema.md#strongest-and-why-this-surface-names-no-model).
+  The harness's one alias that tracks releases
+  is `best`, documented as "the same model as `opus`". The model maker's selection matrix names
+  another family for "the highest available capability". The person ruled on 2026-12-14 for an
+  order of families, strongest first, held in the carrier: `fable`, `opus`, `sonnet`, `haiku`. A
+  model of a family the order does not hold is unranked and never moved away from, which is what
+  lets a newer family be used with no edit. Making a newer family the one a dispatch names is one
+  edit of that order, and that is the part of the default that can go stale.
+- **The default effort is `xhigh` and not `max`**, at
+  [`schema.md § 57 → The keys`](../plugins/mjolnir/config/schema.md#the-keys-a-level-is-stated-with). The effort guidance for the top model reads:
+  "Most of the gain in capability is already present at `high`", "step up to `xhigh` for your
+  hardest long-running coding and agentic work", and "reserve `max` for measuring the model's
+  ceiling", where it "runs slower and costs more than at `xhigh`, often for only a small gain".
+  Claude Code's own table says `max` "is prone to overthinking". The person ruled on 2026-12-14
+  for `xhigh`, and a project that wants `max` states it.
+- **A dispatch's model argument is applied to a plugin's agent.** Measured on 2026-12-14: the
+  shipped critic, dispatched with the model alias of another family than the session's and asked
+  what its own context names, named a model of that family. The dispatch took an effort argument
+  with it, and the agent's context states no effort, so whether that half was applied could not
+  be read from inside the agent. The head alias of the order is on the dispatch tool's own list
+  of models in that build.
+- **Not measured:** a dispatch's effort as the agent ran it; the question put by a filing pass
+  over a session below its level; and anything on claude.ai or Cowork. The carrier's suite holds
+  each case against planted configurations and transcripts, at
+  [`schema.md § 57 → The carrier`](../plugins/mjolnir/config/schema.md#what-the-levels-carrier-holds).

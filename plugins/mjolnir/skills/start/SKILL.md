@@ -61,7 +61,7 @@ A batch of landed work waiting on the person's QA is named here too, before an i
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" decide
 ```
 
-[`§ 57`](../../config/schema.md#the-ask-made-once) states what each answer means. Exit 3 and exit 4
+[`§ 58`](../../config/schema.md#the-ask-made-once) states what each answer means. Exit 3 and exit 4
 put nothing in the reply. Exit 5 names the batch as waiting on the person, and exit 0 names it as
 closed with its ask owed, which the finishing role puts after a merge.
 An item listed under `owed` is named with what it owes. ⛔ **None of them stops this pass**, and the
@@ -408,9 +408,11 @@ session's own claim rather than a creation; the hazard is the *upstream*, not th
 
 ## 6. The reply
 
-The reply opens with the position statement, and what this section lists goes below the outcome
-and the decisions the person makes, or on the change, by
-[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+The reply opens with the position statement, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). What this section
+lists takes the form and the place
+[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+for it.
 A go this role needs is asked for in the pass and a wait is waited out, by
 [`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
@@ -511,6 +513,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" decide
   this session's: where the run ends at it, enter the finishing role's second pass here. Read
   `orchestrate.py records --item <the item> --change <owner/repo#number> --root <the tree>` into
   that pass, so the ask discloses every record due and names any that is absent.
+- **The level each leg runs at** is
+  [`§ 57`](../../config/schema.md#what-a-role-does-with-its-level)'s. Under `subagents`, each
+  leg's dispatch carries the arguments
+  `levels.py dispatch --role <the leg's role> --model "<this session's model>"` prints, and each
+  `unapplied` and `report` line goes in the reply. Under `workflow` no leg carries a level, and the reply
+  says so where `levels.py for --role <the leg's role>` reads other than `inherit`.
 - ⛔ **Where `plan` or `script` carries a `spend` line, several attempts run**, by
   [`§ 50 → Several attempts`](../../config/schema.md#several-attempts-and-what-grades-them). The
   line goes in the reply before the run starts. Under `subagents`, the first pass is the `tests`
@@ -612,8 +620,8 @@ every criterion with its evidence, uncovered with its reason, or open.
 with the same flag, each item's merged change handed over as `--evidence <item>=<its body>` and
 what `milestone.py qa-read` printed as `--grouping-qa`, its `ask` put whole in the reply, and then
 `qa_batch.py asked --batch <the batch>`
-([§ 57](../../config/schema.md#the-ask-made-once)). The answer is recorded as
-[§ 57 → The verdict](../../config/schema.md#the-verdict-a-person-gives-on-each-item) states.
+([§ 58](../../config/schema.md#the-ask-made-once)). The answer is recorded as
+[§ 58 → The verdict](../../config/schema.md#the-verdict-a-person-gives-on-each-item) states.
 
 ⛔ **Then the pass ends with the deploy, the release and the acceptance named as the person's.**
 None of them is entered here, by § 51 → What stays the person's: each is its own role and asks its

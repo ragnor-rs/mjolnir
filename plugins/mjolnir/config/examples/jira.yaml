@@ -848,7 +848,7 @@ fit_check:
   corpus: skip
 
 qa_batch:
-  # § 57 stated: small fixes accumulate until five have landed or 400 lines have changed, and an
+  # § 58 stated: small fixes accumulate until five have landed or 400 lines have changed, and an
   # item labelled `feature` closes a batch on its own. A kind is a label here and never the
   # tracker's own issue type. Landings are counted from the tag the adoption was cut at.
   asked: on_close
@@ -910,3 +910,13 @@ orchestration:
   width: 1
 merge:
   mode: ask
+
+# § 57 at its defaults, written out so a reader sees each was considered: items and specifications
+# are composed on the strongest model family at `xhigh`, which the filing role asks the person to
+# raise a lower session to, and every other role and every shipped agent runs at the session's own
+# level.
+levels:
+  composing:
+    model: strongest
+    effort: xhigh
+  stated: []

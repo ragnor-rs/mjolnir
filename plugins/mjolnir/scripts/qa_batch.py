@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Say when landed work closes a batch, build its QA checklist, and record the person's verdict.
 
-The rule is `plugins/mjolnir/config/schema.md § 57`, which states it and the
+The rule is `plugins/mjolnir/config/schema.md § 58`, which states it and the
 argument behind it. Neither is restated here.
 
 ⛔ **This module never gives a verdict and never judges an item.** What it holds
@@ -22,7 +22,7 @@ Usage:
                                     mark the batch as asked, on its newest item
     qa_batch.py form                the verdict file's format and fields
     qa_batch.py record --file F [--root R]
-                                    hold a verdict file to § 57 and write it onto each item
+                                    hold a verdict file to § 58 and write it onto each item
     qa_batch.py follow --item N (--step-back | --filed M) [--root R]
                                     step a failed item back, or name the item filed for it
     qa_batch.py --self-test         plant each refused shape and assert the refusal
@@ -56,7 +56,7 @@ import config as reader  # noqa: E402 -- the one reader, never a second parser
 import item_sections  # noqa: E402 -- which heading carries the acceptance condition (§ 4.4)
 import title_form  # noqa: E402 -- the references a title opens with (§ 2)
 
-CITATION = "§ 57"
+CITATION = "§ 58"
 KEY = reader.QA_BATCH_KEY
 ON_CLOSE = reader.QA_BATCH_ON_CLOSE
 TRIGGER = "qa_rejected"
@@ -93,7 +93,7 @@ VERDICT_FORM: reader.Block = {
 
 
 class BatchError(Exception):
-    """A batch, a verdict or a follow-up § 57 refuses, named so the role can fix it."""
+    """A batch, a verdict or a follow-up § 58 refuses, named so the role can fix it."""
 
 
 class NotAsked(BatchError):
@@ -724,7 +724,7 @@ def form() -> reader.Block:
 
 def record(resolved: reader.Config, tracker: Tracker, root: str,
            given: reader.Value) -> reader.Block:
-    """Hold a verdict file to § 57, then write each item's verdict onto that item.
+    """Hold a verdict file to § 58, then write each item's verdict onto that item.
 
     ⛔ Everything is held before anything is written, so a refused file leaves no item carrying
     half a batch's verdicts.
@@ -1068,7 +1068,7 @@ class _FakeTracker:
 
 
 def _resolved(root: str, block: reader.Block | None, ruled: bool = False) -> reader.Config:
-    """The GitHub Issues example over a scratch root, with § 57's block replaced by `block`."""
+    """The GitHub Issues example over a scratch root, with § 58's block replaced by `block`."""
     import yaml  # noqa: PLC0415 -- the suite's own fixture writer
 
     example = os.path.join(HERE, "..", "config", "examples", "github-issues.yaml")

@@ -1967,30 +1967,30 @@ ANSWERED_BY: dict[str, Answer] = {
         "Asked with `try_it.steps.name`, whose answer gives what each step should answer.",
     ),
 
-    # --- § 57. The batch a person is asked to QA ---------------------------
+    # --- § 58. The batch a person is asked to QA ---------------------------
     "qa_batch.asked": ask(
         "Once enough work has landed, should you be asked to QA it as a batch, with a "
         "checklist built from the items and your verdict recorded on each? Unstated, nobody "
-        "is asked and landed work is looked at per item or not at all (§ 57).",
+        "is asked and landed work is looked at per item or not at all (§ 58).",
     ),
     "qa_batch.since": ask(
         "From which commit or tag should landed work be counted? Nothing at or before it is "
-        "ever in a batch, so you are not asked about history (§ 57).",
+        "ever in a batch, so you are not asked about history (§ 58).",
     ),
     "qa_batch.closes_alone.labels": ask(
         "Which kinds of item are a batch on their own, such as a feature? Name the labels. "
-        "Unstated, no kind closes a batch by itself (§ 57).",
+        "Unstated, no kind closes a batch by itself (§ 58).",
     ),
     "qa_batch.closes_alone.changed_lines": ask(
         "How large does one item's change have to be, in lines added plus lines deleted, to "
-        "be a batch on its own? Unstated, no size does (§ 57).",
+        "be a batch on its own? Unstated, no size does (§ 58).",
     ),
     "qa_batch.bound.items": ask(
-        "How many smaller landed items make a batch? Unstated, no count closes one (§ 57).",
+        "How many smaller landed items make a batch? Unstated, no count closes one (§ 58).",
     ),
     "qa_batch.bound.changed_lines": ask(
         "What total size of landed changes, in lines added plus lines deleted, makes a "
-        "batch? Unstated, no total closes one (§ 57).",
+        "batch? Unstated, no total closes one (§ 58).",
     ),
 
     # --- § 54. The static type check ---------------------------------------
@@ -2014,6 +2014,33 @@ ANSWERED_BY: dict[str, Answer] = {
         "turned on before they are fixed? A baselined file may keep failing and nothing "
         "else may start to; the list only shrinks, and the key goes once it is empty. "
         "`type_check.py seed` proposes the list from the checker's own run (§ 54).",
+    ),
+
+    # --- § 57. The level a role runs at ------------------------------------
+    "levels.composing.model": ask(
+        "Which model should items and specifications be composed on? Unstated, "
+        "`strongest`: the role asks you to raise a session that is on a lower model "
+        "family before it writes a body. ⚠️ That default costs more per run than the "
+        "session's own setting may. `inherit` leaves the session as it is (§ 57).",
+    ),
+    "levels.composing.effort": ask(
+        "At which reasoning effort should items and specifications be composed? "
+        "Unstated, `xhigh`, asked for the same way and at the same cost. `inherit` "
+        "leaves the session as it is (§ 57).",
+    ),
+    "levels.stated.role": ask(
+        "Should any other role, or any agent the toolkit ships, run at a model or an "
+        "effort of its own, higher or lower than the session's? Each entry names one "
+        "role or one agent and the level. Unstated, each runs at the session's (§ 57).",
+    ),
+    "levels.stated.agent": skip(
+        "Asked with `levels.stated.role`: an entry names a role or an agent.",
+    ),
+    "levels.stated.model": skip(
+        "Asked with `levels.stated.role`, whose answer gives each entry's model.",
+    ),
+    "levels.stated.effort": skip(
+        "Asked with `levels.stated.role`, whose answer gives each entry's effort.",
     ),
 
     # --- § 46. The settings a verified loop reads --------------------------

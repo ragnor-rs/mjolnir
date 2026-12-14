@@ -156,7 +156,11 @@ change's own plan, the threads, the gate, and step 9's record. Step 5 is not swi
 
 **4b. The diff.** ⛔ **Unless 4a came back `skip`, the diff is read here, whatever else also reads
 it.** The critic is dispatched in its diff use, as the subagent `mjolnir:critic`, and a project's own
-reviewing carrier runs beside it where the project has one. Their findings are taken seriously, but
+reviewing carrier runs beside it where the project has one. ⛔ Every dispatch of the critic this
+role makes, here and in any later step, carries the arguments
+`levels.py dispatch --agent critic --model "<this session's model>"` prints, and each `unapplied`
+and `report` line goes in the reply
+([§ 57](../../config/schema.md#what-a-role-does-with-its-level)). Their findings are taken seriously, but
 a delegated pass that found nothing is not a verdict:
 
 - **A latent defect scores as a non-defect.** Reviewing a change that *was* a gate, every
@@ -869,9 +873,11 @@ names what would unblock it, by
 
 ## 12. The reply
 
-The reply opens with the position statement, and what this section lists goes below the outcome
-and the decisions the person makes, or on the change, by
-[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+The reply opens with the position statement, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). What this section
+lists takes the form and the place
+[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+for it.
 A go this role needs is asked for in the pass and a wait is waited out, by
 [`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 

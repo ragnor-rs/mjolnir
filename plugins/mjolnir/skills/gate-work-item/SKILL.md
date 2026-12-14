@@ -357,9 +357,11 @@ is the starting role's, and the claim it publishes is what stops two sessions ho
 
 ## 7. The reply
 
-The reply opens with the position statement, and what this section lists goes below the outcome
-and the decisions the person makes, or on the change, by
-[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+The reply opens with the position statement, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). What this section
+lists takes the form and the place
+[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+for it.
 A go this role needs is asked for in the pass and a wait is waited out, by
 [`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 

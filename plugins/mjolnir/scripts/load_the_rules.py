@@ -4,7 +4,8 @@
 Some of the surface's rules are held by being known rather than by a check --
 `schema.md § 8 -> The reply to the person running a role` states that of the
 register, `§ 8 -> Where the item stands, said before anything else` of the lines
-a reply opens with, and `§ 10 -> What a session standing in a tree can run` of
+a reply opens with, `§ 8 -> What a reply says below the opening, and where the
+rest goes` of the parts that follow them, and `§ 10 -> What a session standing in a tree can run` of
 the shell a pinned session runs commands in. A rule enforced by being known has
 to actually be known, so this is what makes it so: a hook that reads each
 subsection's own table out of the surface and hands it to the session as
@@ -139,9 +140,11 @@ ALWAYS = "always"
 TREE = "tree"
 
 # What every role's own file cites rather than restates: the lines a reply opens
-# with, and what a pass does where it needs a go or meets a held resource. ⛔ The
-# first is also a rule handed to the session below, so its anchor is written once.
+# with, the parts that follow them, and what a pass does where it needs a go or
+# meets a held resource. ⛔ The first two are also rules handed to the session
+# below, so each anchor is written once.
 POSITION_ANCHOR = "where-the-item-stands-said-before-anything-else"
+PARTS_ANCHOR = "what-a-reply-says-below-the-opening-and-where-the-rest-goes"
 ASKS_AND_WAITS_ANCHOR = "a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out"
 
 RULES: list[dict[str, str]] = [
@@ -171,14 +174,35 @@ RULES: list[dict[str, str]] = [
             "The position statement every reply a role writes opens with ({citation}): the "
             "lines of the table below, in its order, each written as the line's name, a colon "
             "and its content. It is procedure, and it is this table's to state — no role's own "
-            "file carries the lines."
+            "file carries the lines. ⛔ One reply opens without it: the restoring role's, where "
+            "the session holds no item (schema § 24 → What a person needs to choose the work, "
+            "and where the rest is kept)."
         ),
         "live": (
-            "The table is the lines and nothing else. What follows them in a reply is stated "
-            "under the same subsection, and what a pass does where the waiting line names the "
-            "person or a resource another tree holds is stated under schema § The loop → A go "
-            "is asked for in the pass, and a wait is waited out. Read both there before the "
-            "first reply: neither is repeated here."
+            "The table is the lines and nothing else. Directly after them a reply states the "
+            "item's goal in a sentence or two, then the outcome, then anything the person must "
+            "decide, by the same subsection. What a pass does where the brackets of "
+            "`Current step` name the person or a resource another tree holds is stated under "
+            "schema § The loop → A go is asked for in the pass, and a wait is waited out. Read "
+            "both there before the first reply: neither is repeated here."
+        ),
+    },
+    {
+        "anchor": PARTS_ANCHOR,
+        "citation": "schema § 8 → What a reply says below the opening, and where the rest goes",
+        "scope": ALWAYS,
+        "lead": (
+            "The parts a reply is made of below its opening, and the form of each ({citation}). "
+            "It is procedure, and it is this table's to state — no role's own file carries the "
+            "forms. A role writes the parts its pass has and no others."
+        ),
+        "live": (
+            "The table is the parts and nothing else. What separates the notes from the "
+            "record, and the three places the record is written in, are stated under the same "
+            "subsection. ⛔ The restoring role's record is kept in none of the three: it is a "
+            "file its carrier writes, and one line of `Notes` says where (schema § 24 → What a "
+            "person needs to choose the work, and where the rest is kept). Read both there "
+            "before the first reply: neither is repeated here."
         ),
     },
     {
@@ -230,7 +254,7 @@ CARRIER_EVENTS: dict[str, Optional[str]] = {OPENS_A_SESSION: None, ENTERS_A_TREE
 # reanchoring is not.
 UNCONFIGURED_ANCHOR = "a-hook-in-a-project-that-states-no-configuration"
 
-CITED_BY_EVERY_ROLE = (POSITION_ANCHOR, ASKS_AND_WAITS_ANCHOR)
+CITED_BY_EVERY_ROLE = (POSITION_ANCHOR, PARTS_ANCHOR, ASKS_AND_WAITS_ANCHOR)
 ROLES = Path(__file__).resolve().parent.parent / "skills"
 
 

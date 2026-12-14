@@ -140,7 +140,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" decide --point implement [--
      `research.py write --item <the item> --kind plan --file <the plan> --root <work-root>`.
   3. Dispatch each worker with its brief: a `web` brief to `mjolnir:web-reader`, every other one to
      `mjolnir:researcher`. The spec reader runs the specification command below and the built-check
-     reader drafts the finding in `built.py form`'s shape. Neither decides anything.
+     reader drafts the finding in `built.py form`'s shape. Neither decides anything. ⛔ Every
+     dispatch this role makes of an agent the toolkit ships, here and below, carries the
+     arguments `levels.py dispatch --agent <its name> --model "<this session's model>"`
+     prints, and each `unapplied` and `report` line goes in the reply ([§ 57](../../config/schema.md#what-a-role-does-with-its-level)).
   4. Put what came back through the ingestion step, then assemble the research, naming every
      worker's findings and what each could not establish, and keep it with `--kind research`. A
      refusal that the tree moved means something wrote while the workers ran. Read the tree's
@@ -416,9 +419,11 @@ decides, and a run is evidence about one bullet of it at most.
 
 ## 8. The reply
 
-The reply opens with the position statement, and what this section lists goes below the outcome
-and the decisions the person makes, or on the change, by
-[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+The reply opens with the position statement, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). What this section
+lists takes the form and the place
+[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+for it.
 A go this role needs is asked for in the pass and a wait is waited out, by
 [`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 

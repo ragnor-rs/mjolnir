@@ -9,7 +9,7 @@ name: Batch QA carrier
 # filed item until one is recorded.
 #
 # ⚠️ The repository and the tracker are the suite's own, built per run. What stays unheld is
-# stated rather than assumed away: whether an item works is the person's verdict (§ 57), so
+# stated rather than assumed away: whether an item works is the person's verdict (§ 58), so
 # nothing here judges one.
 #
 # A workflow of its own rather than a second job of a sibling, per § 2 of

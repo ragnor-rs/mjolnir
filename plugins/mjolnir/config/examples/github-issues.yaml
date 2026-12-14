@@ -557,7 +557,7 @@ fit_check:
   corpus: read
 
 qa_batch:
-  # § 57's default, written rather than left out: no batch is formed and nobody is asked to QA
+  # § 58's default, written rather than left out: no batch is formed and nobody is asked to QA
   # landed work as a set.
   asked: never
 
@@ -623,3 +623,14 @@ merge:
       paths: ["docs/**", "*.md"]
       max_changed_lines: 200
       max_deleted_lines: 40
+
+# § 57. Items and specifications are composed at the default, the strongest model family at
+# `xhigh`. One entry shows the other direction and the other subject: the critic is dispatched at
+# `high` whatever the session is on, and keeps the session's model.
+levels:
+  composing:
+    model: strongest
+    effort: xhigh
+  stated:
+    - agent: critic
+      effort: high

@@ -375,7 +375,15 @@ CARVED = re.compile(
     # than guessed: *answered both questions the six carve-outs left open* puts
     # 34 characters between them, and the first bound written here was 30, so the
     # green plant reddened. It stays bounded by clause punctuation either way.
-    r"|\b(?:answered|settled|resolved|closed)\b[^.,;:\n]{0,45}?\bleft open\b",
+    r"|\b(?:answered|settled|resolved|closed)\b[^.,;:\n]{0,45}?\bleft open\b"
+    # ⛔ **The name of the opening line § 8 fixes, and nothing after it.** Every
+    # reply opens with a line named `Next step`, so the bare form above handed
+    # back the first reply written with one, on the span of the name itself.
+    # ⚠️ Matched as a line that opens with the name and its colon, which is
+    # how § 8 has a line written: a heading of next steps, the plural, and the
+    # phrase inside a sentence all stay red, and whatever the line goes on to
+    # say is still read by every other form.
+    r"|^\s*Next step:",
     re.I,
 )
 
@@ -1317,12 +1325,19 @@ REDDENS = [
      "measured case.\n"),
     ("nothing is parked", "parking in a table cell, where a sentence would be read",
      "| part | verdict |\n|---|---|\n| the sweep arm | out of scope |\n"),
+    ("nothing is parked", "the opening line's name inside a sentence, which is no line",
+     "The guard is wired. My next step: the carrier.\n"),
+    ("nothing is parked", "an offer written on the opening line, which its name does not excuse",
+     "Next step: say the word and I will wire the carrier.\n"),
     ("nothing is parked", "work handed to the reader",
      "The branches are deleted. Tell me which of the two to narrow and I will.\n"),
 ]
 
 STAY_GREEN = [
     ("the opening is the finding", "a reply that opens with its finding", CLEAN),
+    ("nothing is parked", "the opening line § 8 names, saying what comes next",
+     "Current step: reviewing the change\nNext step: the merge, which is the person's\n\n"
+     "The review is recorded.\n"),
     ("shortening is by selection", "arrows inside a fenced block",
      "The mapping is stated once.\n\n```\nfile -> region -> span -> value\n```\n"),
     ("shortening is by selection", "arrows inside a code span",

@@ -555,10 +555,12 @@ states the rule. What this role does under it:
 - **Before the merge, the six establishments above are made exactly as they are under `ask`.** Then
   the reply names the change by its address on the host, read as
   [*The ask names the change by its address on the host*](../../config/schema.md#the-ask-names-the-change-by-its-address-on-the-host)
-  states, under **Waiting on** as the person's merge. It also quotes the reviewing leg's record
-  and the `Evidence` summary, as an ask would. ⛔ No merge call is made, the policy is not run, the
-  merge question is not asked, and nothing is recorded. The guard refuses every merge here, and its
-  refusal is the setting working. A wait is waited out, so the pass ends with the change open.
+  states, on the `PR` line, with the person's merge in the brackets of the `Current step` line. It
+  also quotes the
+  reviewing leg's record and the `Evidence` summary, as an ask would. ⛔ No merge call is made, the
+  policy is not run, the merge question is not asked, and nothing is recorded. The guard refuses
+  every merge here, and its refusal is the setting working. A wait is waited out, so the pass ends
+  with the change open.
 - **Entered again on the change, the change's state is read first**, with the read-back below. A
   change still open is reported as still waiting, and one closed unmerged as closed. ⛔ Neither
   releases anything, so steps 9 and 10 do not run. A change the host reports merged takes step 9,
@@ -838,7 +840,7 @@ change merged in the host's web interface, or in another session.
 ### The batch this landing may close
 
 Once the merge is read back, this role reads whether the landing closed a batch of work a person is
-asked to QA. [`§ 57`](../../config/schema.md#57-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item)
+asked to QA. [`§ 58`](../../config/schema.md#58-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item)
 states what a batch is, what closes one, what the ask carries and what a verdict has to be. What is
 this role's is the commands and their order. The carrier fetches nothing, so the code root's copy
 of the integration branch is fetched first, and `<code-root>` is that checkout:
@@ -868,7 +870,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" decide --root <code-root>
   The reply carries the checklist's `ask` whole, and `asked` is run once it has.
 
 **The person's answer is recorded as they gave it**, in the pass it arrives in, by
-[`§ 57 → The verdict`](../../config/schema.md#the-verdict-a-person-gives-on-each-item). Write it in the form
+[`§ 58 → The verdict`](../../config/schema.md#the-verdict-a-person-gives-on-each-item). Write it in the form
 `qa_batch.py form` prints, one entry per item with their own words, and hand it over:
 
 ```bash
@@ -881,7 +883,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" record --root <code-root> --
 - **An item owing `record` is one a failed write did not reach**: the same verdict file is handed
   to `record` again, and nothing is asked of the person a second time.
 - **Every item `record` or `decide` lists under `owed` is followed up in the same pass**, by
-  [`§ 57 → What a failed item becomes`](../../config/schema.md#what-a-failed-item-becomes). Where it
+  [`§ 58 → What a failed item becomes`](../../config/schema.md#what-a-failed-item-becomes). Where it
   owes `step_back`: `qa_batch.py follow --root <code-root> --item <N> --step-back`. Where it owes
   `file`, or the step back was refused: the filing role at [`skills/file-work-item/`](../file-work-item/)
   files the failure from the person's words, and
@@ -889,9 +891,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" record --root <code-root> --
 
 ## 11. The reply
 
-The reply opens with the position statement, and what this section lists goes below the outcome
-and the decisions the person makes, or on the change, by
-[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+The reply opens with the position statement, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). What this section
+lists takes the form and the place
+[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+for it.
 A go this role needs is asked for in the pass and a wait is waited out, by
 [`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
