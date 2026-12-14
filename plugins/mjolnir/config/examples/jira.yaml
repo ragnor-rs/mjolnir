@@ -847,6 +847,19 @@ fit_check:
   sources: []
   corpus: skip
 
+qa_batch:
+  # § 58 stated: small fixes accumulate until five have landed or 400 lines have changed, and an
+  # item labelled `feature` closes a batch on its own. A kind is a label here and never the
+  # tracker's own issue type. Landings are counted from the tag the adoption was cut at.
+  asked: on_close
+  since: "v2.0.0"
+  closes_alone:
+    labels: ["feature"]
+    changed_lines: 300
+  bound:
+    items: 5
+    changed_lines: 400
+
 try_it:
   # § 53's absent case: no not-live target is named, so `human_verification` is put as before
   # and the hand-over says no target is configured.

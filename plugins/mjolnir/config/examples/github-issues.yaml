@@ -556,6 +556,11 @@ fit_check:
   sources: ["docs/decisions/**/*.md"]
   corpus: read
 
+qa_batch:
+  # § 58's default, written rather than left out: no batch is formed and nobody is asked to QA
+  # landed work as a set.
+  asked: never
+
 try_it:
   # § 53's absent case: no not-live target is named, so `human_verification` is put as before
   # and the hand-over says no target is configured.
