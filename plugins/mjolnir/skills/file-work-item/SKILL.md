@@ -36,6 +36,20 @@ The fallbacks are
 run with no tracker at all, and this role still produces a body and a report. Name in the reply any
 `unavailable` entry that bears on filing: a facet absent by decision changes what this role writes.
 
+⛔ **Then read the session against the level this role is configured at, before the request is
+read for anything.** This is a composing role, and
+[`§ 57`](../../config/schema.md#what-a-role-does-with-its-level) states the check, its exits and
+the question, cited and not restated here:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role file \
+  --model "<the model the harness told this session it runs on>"
+```
+
+Exit 3 puts the `question` it printed through the harness's question tool, and the check is run
+again where the person says the session was raised. The last run's `ran_at` line and its `report`
+lines go in the reply, by step 6.
+
 ## 0. The request is the input, and noticing is not a request
 
 ⛔ **This role runs on an explicit request to file and on nothing else.** Deciding that something
@@ -184,7 +198,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" contract-read --value <the 
   no item is filed into the grouping yet. Write them from what the request asks the grouping to
   deliver, one statement each: `milestone.py contract-write --value <the value> --criterion
   <a statement>`, with `--criterion` given once per statement. Dispatch `mjolnir:critic` in its `contract` use, handed the request and the criteria
-  ([§ 45](../../config/schema.md#the-four-uses)), and run its probes as § 45 states; a reproduced
+  ([§ 45](../../config/schema.md#the-four-uses)), with the arguments `levels.py dispatch --agent
+  critic` prints ([§ 57](../../config/schema.md#what-a-role-does-with-its-level)), and run its
+  probes as § 45 states; a reproduced
   finding is fixed in the criteria and written again. Then put them to the person as **one question,
   approve or decline**, and record the answer as it came back: `milestone.py contract-agree --value
   <the value> --answer approved|declined --given "<their words>" --by "<who gave it>"`. ⛔ A run
@@ -659,6 +675,11 @@ A go this role needs is asked for in the pass and a wait is waited out, by
 It carries:
 
 - what was resolved — the root, the configuration file, the repository and the tracker;
+- ⛔ **the model and the effort the bodies were composed at**, as the `ran_at` line of the opening
+  check states them, with where each was read from. Where that differs from the level configured,
+  the `report` line saying so and why: the person chose to go on, or a setting of the harness
+  overrode it. A half the check could not read is reported **unread**, never as the configured one
+  ([`§ 57`](../../config/schema.md#what-a-role-does-with-its-level));
 - every item filed or rewritten, with its identifier and title;
 - **the duplicate-search coverage**: every query with its hit count and the texts its answer says
   it searched and did not, the sweep in 2b and its bound,

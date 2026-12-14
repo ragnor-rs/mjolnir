@@ -1990,6 +1990,33 @@ ANSWERED_BY: dict[str, Answer] = {
         "`type_check.py seed` proposes the list from the checker's own run (§ 54).",
     ),
 
+    # --- § 57. The level a role runs at ------------------------------------
+    "levels.composing.model": ask(
+        "Which model should items and specifications be composed on? Unstated, "
+        "`strongest`: the role asks you to raise a session that is on a lower model "
+        "family before it writes a body. ⚠️ That default costs more per run than the "
+        "session's own setting may. `inherit` leaves the session as it is (§ 57).",
+    ),
+    "levels.composing.effort": ask(
+        "At which reasoning effort should items and specifications be composed? "
+        "Unstated, `xhigh`, asked for the same way and at the same cost. `inherit` "
+        "leaves the session as it is (§ 57).",
+    ),
+    "levels.stated.role": ask(
+        "Should any other role, or any agent the toolkit ships, run at a model or an "
+        "effort of its own, higher or lower than the session's? Each entry names one "
+        "role or one agent and the level. Unstated, each runs at the session's (§ 57).",
+    ),
+    "levels.stated.agent": skip(
+        "Asked with `levels.stated.role`: an entry names a role or an agent.",
+    ),
+    "levels.stated.model": skip(
+        "Asked with `levels.stated.role`, whose answer gives each entry's model.",
+    ),
+    "levels.stated.effort": skip(
+        "Asked with `levels.stated.role`, whose answer gives each entry's effort.",
+    ),
+
     # --- § 46. The settings a verified loop reads --------------------------
     "contract.scope": ask(
         "Should criteria be written before the work begins — for each item, or for "

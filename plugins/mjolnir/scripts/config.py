@@ -10458,6 +10458,105 @@ def _validate_type_check_baseline(data: Block, carrier: Value) -> None:
             )
 
 
+# § 57's facet: the level a role or a shipped agent runs at. The two words a
+# model may be stated as beside a name are spelled once, here, and read by the
+# carrier (`levels.py`) rather than written there a second time.
+LEVELS_KEY = "levels"
+LEVELS_COMPOSING_MODEL = f"{LEVELS_KEY}.composing.model"
+LEVELS_COMPOSING_EFFORT = f"{LEVELS_KEY}.composing.effort"
+LEVELS_STATED = f"{LEVELS_KEY}.stated"
+LEVEL_SUBJECTS = ("role", "agent")
+LEVEL_HALVES = ("model", "effort")
+LEVEL_INHERIT = "inherit"
+LEVEL_STRONGEST = "strongest"
+AGENTS_DIRECTORY = os.path.join(PLUGIN_ROOT, "agents")
+
+
+def shipped_agents() -> list[str]:
+    """The agents the toolkit ships, each by the name its definition's file carries."""
+    try:
+        names = os.listdir(AGENTS_DIRECTORY)
+    except OSError:
+        return []
+    return sorted(name[:-3] for name in names if name.endswith(".md"))
+
+
+def _validate_levels(data: Block, facts: Facts) -> None:
+    """§ 57's entries, each one a level a role or a shipped agent is stated at.
+
+    The composing effort is an alternation and is answered by its marker before
+    this runs. What is here is what no marker reaches: an entry's shape, the one
+    subject it names, and that no subject is stated twice.
+    """
+    model = _get(data, LEVELS_COMPOSING_MODEL)
+    if model is not None and (not isinstance(model, str) or not model.strip()):
+        raise ConfigError(
+            LEVELS_COMPOSING_MODEL,
+            f"is {model!r}; it is `{LEVEL_STRONGEST}`, `{LEVEL_INHERIT}`, a model alias or "
+            "a model's full name (§ 57).",
+        )
+    entries = _get(data, LEVELS_STATED)
+    if entries is None:
+        return
+    if not isinstance(entries, list):
+        raise ConfigError(
+            LEVELS_STATED,
+            f"is {entries!r}; § 57 states it as a list of entries, each naming a `role` "
+            "or an `agent` and the `model`, the `effort` or both it runs at.",
+        )
+    efforts = vocabulary(facts, f"{LEVELS_STATED}.effort", "a stated effort")
+    agents = shipped_agents()
+    seen: set[tuple[str, str]] = set()
+    for index, entry in enumerate(entries):
+        where = f"{LEVELS_STATED}[{index}]"
+        entry = entry if isinstance(entry, dict) else {}
+        named = [part for part in LEVEL_SUBJECTS if entry.get(part) is not None]
+        if len(named) != 1:
+            raise ConfigError(
+                where,
+                f"names {' and '.join(named) or 'neither'} of `role` and `agent`. An entry "
+                "states the level of exactly one of them (§ 57).",
+            )
+        subject = named[0]
+        name = entry[subject]
+        if not isinstance(name, str) or not name.strip():
+            raise ConfigError(f"{where}.{subject}", f"is {name!r}; it is a name (§ 57).")
+        if subject == "agent" and name not in agents:
+            raise ConfigError(
+                f"{where}.agent",
+                f"names {name!r}, and the toolkit ships {', '.join(agents) or 'no agent'}. "
+                "A level stated for an agent nothing dispatches applies to nothing (§ 57).",
+            )
+        halves = [half for half in LEVEL_HALVES if entry.get(half) is not None]
+        if not halves:
+            raise ConfigError(
+                where,
+                "states neither a `model` nor an `effort`, so it states no level (§ 57).",
+            )
+        stated_model = entry.get("model")
+        if stated_model is not None and (
+            not isinstance(stated_model, str) or not stated_model.strip()
+        ):
+            raise ConfigError(
+                f"{where}.model",
+                f"is {stated_model!r}; it is `{LEVEL_STRONGEST}`, `{LEVEL_INHERIT}`, a "
+                "model alias or a model's full name (§ 57).",
+            )
+        effort = entry.get("effort")
+        if effort is not None and effort not in efforts:
+            raise ConfigError(
+                f"{where}.effort",
+                f"is {effort!r}; § 57 allows {' | '.join(efforts)}.",
+            )
+        if (subject, name) in seen:
+            raise ConfigError(
+                where,
+                f"states the {subject} {name!r} a second time. Two levels for one "
+                f"{subject} have no reading of which one it runs at (§ 57).",
+            )
+        seen.add((subject, name))
+
+
 # § 46's two keys whose values no marker constrains: how many critics run, and
 # the budget. Both are counts.
 CRITICS_KEY = "critics"
@@ -15052,6 +15151,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     _validate_create_fields(data)
     _validate_transition_fields(data)
     _validate_carrier_routes(data, facts)
+    _validate_levels(data, facts)
     _validate_relations(data)
     _validate_commitment_writers(data, facts)
     _validate_search(data, facts)
@@ -25386,6 +25486,29 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
                         "rates": {"a-client": 1}})),
         ("a root list that is not a list", "billing.projects",
          at("billing", _a_billing_of(projects="/a-project"))),
+
+        # § 57. Each arm no marker reaches, and the one the marker does.
+        ("a composing effort outside the alternation", LEVELS_COMPOSING_EFFORT,
+         at(LEVELS_KEY, {"composing": {"effort": "highest"}})),
+        ("a composing model that is empty", LEVELS_COMPOSING_MODEL,
+         at(LEVELS_KEY, {"composing": {"model": ""}})),
+        ("a stated level that is not a list", LEVELS_STATED,
+         at(LEVELS_KEY, {"stated": {"role": "file", "effort": "high"}})),
+        ("a stated level naming neither a role nor an agent", f"{LEVELS_STATED}[0]",
+         at(LEVELS_KEY, {"stated": [{"effort": "high"}]})),
+        ("a stated level naming a role and an agent", f"{LEVELS_STATED}[0]",
+         at(LEVELS_KEY, {"stated": [{"role": "file", "agent": "critic", "effort": "high"}]})),
+        ("a stated level for an agent the toolkit does not ship", f"{LEVELS_STATED}[0].agent",
+         at(LEVELS_KEY, {"stated": [{"agent": "an-agent-nobody-ships", "effort": "high"}]})),
+        ("a stated level stating neither half", f"{LEVELS_STATED}[0]",
+         at(LEVELS_KEY, {"stated": [{"role": "file"}]})),
+        ("a stated effort outside the alternation", f"{LEVELS_STATED}[0].effort",
+         at(LEVELS_KEY, {"stated": [{"role": "file", "effort": "highest"}]})),
+        ("a stated model that is empty", f"{LEVELS_STATED}[0].model",
+         at(LEVELS_KEY, {"stated": [{"role": "file", "model": " "}]})),
+        ("a role stated at two levels", f"{LEVELS_STATED}[1]",
+         at(LEVELS_KEY, {"stated": [{"role": "file", "effort": "high"},
+                                    {"role": "file", "effort": "low"}]})),
         # ⚠️ The empty list is its own arm and not a spelling of the one above,
         # which is § 34's reason for the same pair: `carrier: none` is how § 37
         # says nobody is billed, so `[]` is a project that bills somebody from no
