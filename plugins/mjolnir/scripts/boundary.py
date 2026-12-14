@@ -1691,9 +1691,9 @@ def self_test() -> int:
         return (under(report, not_stated, exported)
                 and not under(report, harness_heading, exported)), report
 
-    held, alone = token_is_harness_set(HARNESS_SET)
+    token_held, alone = token_is_harness_set(HARNESS_SET)
     check("a harness-set token alone lands under the harness's heading",
-          held, " ".join(alone.split()))
+          token_held, " ".join(alone.split()))
     check("and the report prints no not-stated list and neither remedy",
           not_stated not in alone and "belongs in the list" not in alone
           and "does not belong in this shell" not in alone)
