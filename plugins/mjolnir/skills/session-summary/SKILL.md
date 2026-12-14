@@ -1,6 +1,6 @@
 ---
 name: session-summary
-description: Summarise one working session as prose for a reader outside the build — what the session delivered and why it matters to that reader, never how it was built — in the language, register and audience the project configures for this artifact, from the session's own record, its commits and the items it moved. Use at the end of a session, or when asked for a session summary, a write-up of what a session achieved for somebody who does not read code, or a plain-language account of the work.
+description: Summarises one working session as plain prose for a reader outside the build. Use at the end of a session, or when asked for a session summary, a write-up of what a session achieved for somebody who does not read code, or a plain-language account of the work.
 argument-hint: "[--transcript <a past session's record>] [--to-file <path outside every code root>]"
 ---
 
