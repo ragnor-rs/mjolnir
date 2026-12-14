@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Carry the leg between a started item and the first finishing pass — the item's own stated acceptance condition worked into the tree, the testing discipline read off the surface rather than restated here, no ordering imposed on when a test is written, and the hand-over made on that condition answered rather than on a diff that looks finished. Use as soon as a work item's tree is cut and entered — the starting role enters this one itself, rather than waiting to be asked — and whenever asked to implement an item, do the work on a branch somebody already cut, or carry a started item to the point where its change can be opened.
+description: Carries a started item's work to its own acceptance condition, answered in the tree. Use as soon as a work item's tree is cut and entered — the starting role enters this one itself, rather than waiting to be asked — and whenever asked to implement an item, do the work on a branch somebody already cut, or carry a started item to the point where its change can be opened.
 argument-hint: "[<item number or item url>]"
 ---
 

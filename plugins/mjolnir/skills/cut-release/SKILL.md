@@ -1,6 +1,6 @@
 ---
 name: cut-release
-description: Turn landed work into a released version — the version asked for rather than derived, every file that carries one bumped from configuration without knowing the stack, a changelog written or refused to CI, the whole edit made together or not at all, and the go asked for where a package spends the version for ever. Use when asked to cut a release, bump the version, tag a version, write the changelog entry, or publish a version of this project.
+description: Turns landed work into a released version. Use when asked to cut a release, bump the version, tag a version, write the changelog entry, or publish a version of this project.
 argument-hint: "[<the version to cut>]"
 ---
 
