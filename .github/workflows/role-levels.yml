@@ -3,9 +3,11 @@ name: Role levels
 # A role runs at the model and the reasoning effort the project's configuration states, and says
 # what it ran at. This run holds the carrier that reads both: that a project stating nothing
 # composes at the composing default and moves nothing else, that a project's lower and higher
-# values are read, that a session short of the top model family or the topmost effort is asked
-# about, that any other shortfall goes on reported, and that one on a family the order does not
-# hold is not asked, that a level a dispatch cannot carry is named as not applied, that a level
+# values are read, that a session short of a level composes in an agent dispatched with the
+# dispatch's own arguments and is never asked to switch, that a session at or above it dispatches
+# nothing, that a shortfall no dispatch can carry goes on reported, that one on a family the order
+# does not hold is never dispatched away from, that a level a dispatch cannot carry is named as not
+# applied, that a level
 # nobody could read is unread and never the configured one, and that no skill or agent definition
 # of the core plugin states a level in its front matter -- each case first shown a planted
 # violation.

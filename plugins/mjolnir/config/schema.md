@@ -14290,9 +14290,14 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role <the role's key> 
 
 | Exit | What it read | What the role does |
 |---|---|---|
-| 0 | the session is at or above the level, or of an unranked family; or it falls short of a half no dispatch can carry, which its `report` names | composes in the window, and a `report` line naming a shortfall goes in its reply |
-| 3 | the session falls short of a half a dispatch can carry: a model of a lower family than the one stated, or of another version than a full name stated, or an effort below the one stated | runs its composing work in an agent dispatched with the arguments under `dispatch`, as the table below divides the role, and keeps the rest in the window |
-| 4 | a half of the level could not be read, an effort word the carrier's order does not hold included | composes in the window, and its reply says which half went unread |
+| 0 | the session is at or above the level, or of an unranked family; or it falls short only of a half no dispatch can carry — a model stated by its full name, or a half a setting of the harness overrides — which its `report` names | composes in the window, and a `report` line naming a shortfall goes in its reply |
+| 3 | the session falls short of a half a dispatch can carry: a model of a lower family than the family or alias stated, or an effort below the one stated. A half that could not be read does not stop it | runs its composing work in an agent dispatched with the arguments under `dispatch`, as the table below divides the role, and keeps the rest in the window |
+| 4 | a half of the level could not be read, an effort word the carrier's order does not hold included, and nothing is dispatched | composes in the window, and its reply says which half went unread |
+
+⛔ **A dispatch raises and never lowers.** Its arguments are the ones `dispatch` prints for the
+role, less any half the session is already above and any half of the session that went unread.
+Such a half carries no argument, so the agent inherits the session's, and the `report` says which:
+a session of an unranked family whose model nobody read is never dispatched away from.
 | any other exit | the carrier failed | a stop, reported as it printed it |
 
 ⛔ **No exit asks the person anything, and no role asks the person to change the session's model or
@@ -14306,7 +14311,7 @@ reads and drafts, the session asks and writes.
 
 | role, by key | the composing agent, dispatched at the level | the session keeps |
 |---|---|---|
-| `file` | the split of the request into units, the duplicate judgement on the candidates the session's searches returned, the relationships, and every title and body, returned as drafts | asking for the request, every confirmation and every question of the role, the searches and every write to the tracker, and the report |
+| `file` | in two stages with the person's confirmation and the session's searches between them: first the split of the request into units, then, once per confirmed unit, the duplicate judgement on the candidates the searches returned, the relationships, and the title and body, each returned as drafts | asking for the request, every confirmation and every question of the role, the searches and every write to the tracker, and the report |
 | `implement` | the work in the item's tree: the edits and the local runs that drive them, with the tree named as the one it works from ([§ 10](#what-entering-a-tree-does-to-the-agents-a-session-dispatched)) | every question, the ledger's and the critics' dispatches, and every write to the tracker or the host |
 | `review` | reading the change and its conversation, the findings, and the fixes in the change's tree | every thread answered on the host, every push, every question, and the record of who verified what |
 | any other role | the text the role writes — a report, a body, an entry, a changelog — drafted from what the session read | every carrier that writes outside the tree, every commit and push, and every question |
@@ -15087,8 +15092,10 @@ hold is that every stated practice points at a file the project names, that a lo
 source, that no topic is answered twice and that a question carries none of the shapes it can
 recognise.
 
-What was measured: the carrier's own suite only. This repository states a record and no source, and
-no item has yet run under the block, so no query has been sent and no rule recorded.
+What was measured: the carrier's own suite, and one item of this repository (#655). That item's
+note answered one topic by a lookup sent to the web reader and one as unstated, and the lookup's
+practice is the one rule `.claude/practices.md` records. This repository states a record and no
+source, so no stated practice has been read.
 
 ## What a project already holds that states the loop, and what adopting it does to that
 

@@ -43,6 +43,16 @@ The shared opening and reply rules are
 [`§ 7`](../../config/schema.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.
 
+Where a `levels.stated` entry raises this role, the session is read against that level before any
+edit, and the work runs in an agent dispatched at it where the session falls short. Nothing is
+asked. [`§ 57`](../../config/schema.md#what-a-role-does-with-its-level)'s `implement` row states
+which half the agent does and which this session keeps:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role implement \
+  --model "<the model the harness told this session it runs on>"
+```
+
 The facets this role reads: the branch model that decides which tree every edit lands in, the
 tracker port's capabilities and fallbacks, the language and register of the reply and anything this
 pass writes, the tiers this project's own build can run at all, and which roles this project maps —

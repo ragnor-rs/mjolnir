@@ -37,7 +37,7 @@ import sys
 import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Optional, TypedDict, cast
+from typing import Optional, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -331,6 +331,19 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
     composed_line = session_line
     if short:
         planned = dispatch(level, ran["model"], environment)
+        # ⛔ A dispatch made to raise one half never lowers the other, and never names a model
+        # over a session whose model nobody read: that session may be of a family the order does
+        # not hold, which § 57 never dispatches away from. Such a half carries no argument, so the
+        # agent inherits it, and the report says which.
+        for half, state in (("model", model), ("effort", effort)):
+            if half in planned["arguments"] and state in (ABOVE, NOT_READ):
+                dropped = planned["arguments"].pop(half)
+                why = ("is above" if state == ABOVE else "went unread, so it may be above")
+                planned["report"] = [line for line in planned["report"]
+                                     if not line.startswith(f"The session's {half} was not")]
+                planned["report"].append(
+                    f"No `{half}` argument: the session's {half} {why} the `{dropped}` the "
+                    "dispatch would name, and a dispatch never lowers a half (§ 57).")
         arguments = planned["arguments"]
         carried = [half for half in short if half in arguments]
         if carried:
@@ -350,6 +363,7 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
                           "short of, so the role goes on at the level the session is on and "
                           "nothing is asked (§ 57).")
         report.extend(planned["unapplied"])
+        report.extend(planned["report"])
     exit_code = DISPATCHES if made else UNREAD if NOT_READ in (model, effort) else HOLDS
     return {"exit": exit_code, "level": level, "ran": ran, "model": model, "effort": effort,
             "ran_at": composed_line, "ran_at_session": session_line, "dispatch": made,
@@ -503,8 +517,7 @@ def _ran(model: Optional[str], effort: Optional[str]) -> Ran:
 
 def _asks_nothing(got: Check) -> bool:
     """No question in what `check` prints, on any path (§ 57)."""
-    printed = json.dumps(got, ensure_ascii=False)
-    return "question" not in got and "?" not in printed
+    return "?" not in json.dumps(got, ensure_ascii=False)
 
 
 def _holds_check(checker: Checker) -> bool:
@@ -544,6 +557,17 @@ def _holds_check(checker: Checker) -> bool:
                 and one["ran_at"] == one["ran_at_session"]
                 and one["ran_at"].startswith("ran_at: model "))
 
+    # A dispatch raising one half never lowers the other, and names no model nobody read.
+    mixed = checker(_level("sonnet", "max"), _ran(TOP, "xhigh"), {})
+    unread_model = checker(default, _ran(None, "medium"), {})
+    if not (mixed["exit"] == DISPATCHES and mixed["dispatch"] is not None
+            and mixed["dispatch"]["arguments"] == {"effort": "max"}
+            and unread_model["exit"] == DISPATCHES and unread_model["dispatch"] is not None
+            and unread_model["dispatch"]["arguments"] == {"effort": "xhigh"}
+            and any("No `model` argument" in line for line in unread_model["report"])
+            and not any("unchecked" in line for line in unread_model["report"])
+            and _asks_nothing(mixed) and _asks_nothing(unread_model)):
+        return False
     return (
         all(dispatches(name) for name in ("low_model", "low_both", "low_effort", "low_max",
                                           "low_named", "unknown_low"))
@@ -672,15 +696,15 @@ def self_test() -> int:
              not _holds_check(asks_the_person),
              "the check held a question about the session's model")
 
-    def asks_beside(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
+    def lowers_a_half(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
         got = check(level, ran, environment)
-        if got["dispatch"] is None:
-            return got
-        return cast(Check, {**got, "question": {"question": "raise the session?", "options": []}})
+        if got["dispatch"] is not None:
+            got["dispatch"]["arguments"] = dispatch(level, ran["model"], environment)["arguments"]
+        return got
 
-    suite.ok("a question carried beside the dispatch is caught",
-             not _holds_check(asks_beside),
-             "the check held a dispatch that also asks")
+    suite.ok("a dispatch that lowers a half or names a model nobody read is caught",
+             not _holds_check(lowers_a_half),
+             "the check held a dispatch below the session on one half")
 
     def dispatches_when_held(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
         got = check(level, ran, environment)
@@ -901,16 +925,17 @@ def self_test() -> int:
     printed = io.StringIO()
     with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
         low = main_cli(["check", "--role", "file", "--model", LOWER, "--effort", "medium"],
-                       loader=lambda _root: _example())
+                       loader=lambda _root: _example(), environment={})
     low_printed = printed.getvalue()
     printed = io.StringIO()
     with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
         held = main_cli(["check", "--role", "file", "--model", TOP, "--effort", "xhigh"],
-                        loader=lambda _root: _example())
+                        loader=lambda _root: _example(), environment={})
         effort_only = main_cli(["check", "--role", "file", "--model", TOP, "--effort", "medium"],
-                               loader=lambda _root: _example())
-        nobody = main_cli(["for", "--role", "a-role-nobody-has"], loader=lambda _root: _example())
-    expected = dispatch(configured(_example(), "role", "file"), LOWER, os.environ)["arguments"]
+                               loader=lambda _root: _example(), environment={})
+        nobody = main_cli(["for", "--role", "a-role-nobody-has"],
+                          loader=lambda _root: _example(), environment={})
+    expected = dispatch(configured(_example(), "role", "file"), LOWER, {})["arguments"]
     low_read: object = json.loads(low_printed)
     low_dispatch = reader.as_block(reader.as_block(reader.as_value(low_read)).get("dispatch"))
     suite.ok("the command line exits 3 over a session below the composing default, printing "
@@ -952,7 +977,9 @@ class _Arguments(argparse.Namespace):
 Loader = Callable[[str], reader.Config]
 
 
-def main_cli(argv: list[str], loader: Loader = reader.load) -> int:
+def main_cli(argv: list[str], loader: Loader = reader.load,
+             environment: Optional[Mapping[str, str]] = None) -> int:
+    shell: Mapping[str, str] = os.environ if environment is None else environment
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--self-test", action="store_true",
                         help="plant a violation per case, then hold the rule")
@@ -995,9 +1022,9 @@ def main_cli(argv: list[str], loader: Loader = reader.load) -> int:
         print(json.dumps(level, indent=2, ensure_ascii=False))
         return HOLDS
     if args.command == "dispatch":
-        print(json.dumps(dispatch(level, args.model, os.environ), indent=2, ensure_ascii=False))
+        print(json.dumps(dispatch(level, args.model, shell), indent=2, ensure_ascii=False))
         return HOLDS
-    got = check(level, ran_at(args.model, args.effort, args.transcript, os.environ), os.environ)
+    got = check(level, ran_at(args.model, args.effort, args.transcript, shell), shell)
     print(json.dumps(got, indent=2, ensure_ascii=False))
     return got["exit"]
 

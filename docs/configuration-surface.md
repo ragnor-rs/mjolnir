@@ -4991,8 +4991,9 @@ rejected the open change in one line. The rule they gave reached no later item. 
   What a question may not carry is held only for the shapes a pattern recognises — an item's
   number, a key of the project's own tracker, an address, the repository's own address on its
   host — and the rest is the role's, since no script can tell a client's name from a framework's.
-- **Measured** on the carrier's own suite only. No item has run under the block, and no lookup has
-  been sent.
+- **Measured** on the carrier's own suite and on one item of this repository (#655): one lookup was
+  sent to the web reader, its finding was kept in the note, and the practice it found is the one
+  rule `.claude/practices.md` records. No project has yet stated a source a role read.
 
 ## The level a role runs at, and what the harness lets a plugin set
 

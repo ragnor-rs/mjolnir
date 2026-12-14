@@ -46,14 +46,20 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role file \
   --model "<the model the harness told this session it runs on>"
 ```
 
-⛔ **Nothing about the session's level is asked of the person.** On exit 3, the split, the duplicate
-judgement, the relationships and every title and body are drafted by one agent, dispatched fresh
-(never a fork) with the `model` and `effort` arguments under `dispatch` as they came back. Its brief
-carries the request as the person gave it, the readings this role took, and the rules of sections
-1–4. This session keeps everything else: the request asked for, every confirmation and question
-put to the person, the searches, and every write. Where the harness does not make the dispatch, the
-drafting runs here. The `ran_at` line goes in the reply by step 6, or `ran_at_session` where
-nothing was dispatched, with every `report` line.
+⛔ **Nothing about the session's level is asked of the person.** On exit 3 the drafting runs in
+agents dispatched fresh (never a fork) with the `model` and `effort` arguments under `dispatch` as
+they came back. It runs in two stages, because the person's confirmation and this session's
+searches stand between them:
+
+| stage | the agent drafts, from a brief carrying | this session then |
+|---|---|---|
+| the split | the request as the person gave it, the `unavailable` entries read above, and section 1's rules | runs section 1's exempt check, and puts the split for confirmation |
+| once per confirmed item | the confirmed unit, every query and candidate the session's section 2 searches returned, and the rules of sections 2–4 | puts each question the draft raises, and writes under section 5 |
+
+An answer that changes a draft is handed to the same stage's agent again, dispatched with the same
+arguments. Where the harness does not make a dispatch, that stage's drafting runs here. The
+`ran_at` line goes in the reply by step 6, or `ran_at_session` where nothing was dispatched, with
+every `report` line.
 
 ## 0. The request is the input, and noticing is not a request
 
