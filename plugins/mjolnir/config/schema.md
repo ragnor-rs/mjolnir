@@ -6714,20 +6714,6 @@ the time and answered, and the code it answered about is still the code in the t
 red is the work itself, pushed: the host then runs the edit, and a local run of it is the duplicate
 the next paragraph refuses.
 
-**Where no run exists for the code in hand, whether one will is read on the change.** A tree
-carrying edits, a commit not pushed, a change not opened and a pushed commit whose run the host has
-not created are each one step short of the run that answers for the command — the state a session
-is in while it iterates, and the one a guard reading only the runs lets every call through in. The
-change is the one the tree is pushed as: against its base, the one
-[§ 10](#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)'s claim recorded or the
-remote's default, as a `pull_request` whose next type is `opened` or `synchronize`, or as a `push`
-to the base where the tree stands on it; its paths are every path the tree differs from that base
-by, committed or not. A mirroring workflow whose triggers and path filters reach that change, read
-by [§ 2's four answers](#reading-a-runs-answer-and-what-a-failure-is), answers for the command once
-the code is pushed, so the call is refused. One they do not reach is a run the host never makes,
-and the call proceeds. The host is not asked: which workflows reach a change is the facet's, and
-the change is the tree's until it is pushed.
-
 **The second of those is two states, not one.** § 2's *executed steps* is a test for a run that is
 **over**; a run the host is still working on has executed nothing yet and is the duplicate this
 guard exists for, the time being spent as the call is made. A run that concluded without reaching a
@@ -6735,6 +6721,23 @@ step is no answer — cancelled in the queue, skipped, or concluding neutral hav
 and that is read on the workflow's own jobs, not inferred from a conclusion word, which keeps this
 rule out of the host's cancellation vocabulary. A run cancelled in the queue is routine where an
 account's runners take one job at a time, and refusing on one refuses the only check there was.
+
+**Where no run exists for the code in hand, whether one will is read on the change.** A tree
+carrying edits, a commit not pushed, a change not opened and a pushed commit whose run the host has
+not created are each one step short of the run that answers for the command — the state a session
+is in while it iterates, and the one a guard reading only the runs lets every call through in. The
+change is what a push of the tree's branch produces: a `push` to that branch, and — where the
+branch is not its own base — a `pull_request` against the base, the one
+[§ 10](#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)'s claim recorded or the
+remote's default. Its paths are every path the tree differs from that base by, committed or not.
+A mirroring workflow whose triggers and path filters reach either event, read by
+[§ 2's four answers](#reading-a-runs-answer-and-what-a-failure-is), answers for the command once the
+code is pushed, so the call is refused. One that reaches neither is a run the host never makes, and
+the call proceeds. Which type the next `pull_request` carries — `opened` for a change's first head,
+`synchronize` after it — is not read, so a type clause naming one of the two and not the other is
+*unestablished* rather than reached. The host is not asked, not even whether the change is
+conflicted: which workflows reach a change is the facet's, the change is the tree's until it is
+pushed, and a merge state the host has not computed yet is the ordinary state just after a push.
 
 A command two entries mirror is answered on whichever of them the host ran: § 2's own ranking —
 `reached` outranking the rest wherever more than one entry could answer — applied here and not
@@ -6759,8 +6762,10 @@ not read as absent: both are a run that exists for this commit, which is the que
 *Nothing has run* and *nothing can run* are the same shape from the host and have opposite
 remedies, which is why the second exists as its own value — § 2 already records that *no checks
 reported* is almost always the conflicted case and reads as *nothing to wait for* to anyone who has
-not been told. A tree that is not pushed yet is read on the change and never asks the host whether
-it is conflicted: its refusal names `settle`, which reports the conflict once the push is made.
+not been told. A command no run exists for yet is read on the change before the host is asked
+whether the change is conflicted, so a conflicted change a mirroring workflow reaches is refused as
+*the host's to run* rather than answered *nothing can run*: the refusal names the conflict, which
+`settle` reports, and resolving it is what produces the run.
 
 ### What may be guarded, and the two ways a refusal stands down
 
@@ -6809,17 +6814,17 @@ variable set to one of the reasons this list admits, written as the kind, a colo
 | Value | What it admits |
 |---|---|
 | `probe: <the defect planted>` | a planted-defect probe — the run is wanted red against a defect no pushed commit carries, so no host run can answer it |
-| `asked: <the person's words>` | the person running the session asked for this local run |
 
 ⛔ **Nothing else stands a refusal down**, and what is left off the list is the measured defect: an
 escape honoured whatever it said was set to *the tree changed since the host's run* on every call,
 and the guard recorded overrides instead of preventing duplicates. A tree that changed, a commit
 not pushed and a run not created yet are the states the guard refuses in, so none of them is a
-reason. A blank value, a kind with nothing after it and a kind not in the list stand nothing down,
-and the refusal names the value with the two that would. The escape keeps a fail-open guard from
-being deleted the first time its evidence is wrong, and a guard somebody deletes holds nothing at
-all afterwards. **It stands down one call and is not a configuration key that turns the guard
-off** — that key is the one § 7 refuses by name, one guard over.
+reason. A run a person wants is not one either: the guard is on a session's calls, so that run is
+the person's to make. A blank value, a kind with nothing after it and a kind not in the list
+stand nothing down, and the refusal names the value with the one that would. The escape keeps the
+guard from being deleted the first time a probe needs the local run, and a guard somebody deletes
+holds nothing at all afterwards. **It stands down one call and is not a configuration key that
+turns the guard off** — that key is the one § 7 refuses by name, one guard over.
 
 **`operational_when` is the one condition a project may answer in place of the host.** Where a
 project already owns a probe answering *can the host run these jobs*, pointing at it keeps one

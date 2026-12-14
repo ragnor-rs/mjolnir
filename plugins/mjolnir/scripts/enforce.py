@@ -102,7 +102,7 @@ if TYPE_CHECKING:
     HostRunIn = Callable[[list[str], str, int], tuple[int, str]]
     Started = Callable[[int, str], str]
     TreeRead = Callable[[str], tuple[str, bool, Union[str, None]]]
-    # (the event, the ref, every path, or why the change could not be read)
+    # (the tree's branch, the base it is pushed against, every path, or why not)
     ChangeRead = Callable[[str], tuple[str, str, list[str], Union[str, None]]]
 
 
@@ -242,25 +242,24 @@ THE_HOSTS_TO_RUN = "the host's to run"
 NO_RUN_YET = "no run yet"
 
 # The event types the next push of a change produces on the host: `opened` for the
-# change's first head and `synchronize` for every head after it. A change not yet
-# on the host is reached where either reaches it (§ 18).
+# change's first head and `synchronize` for every head after it. Which one it is
+# is not read here, so a trigger answering the two differently is unestablished
+# rather than reached (§ 18).
 NEXT_EVENT_TYPES: tuple[str, ...] = ("opened", "synchronize")
-# The event a change is produced by where its branch is not its own base, and the
-# one where it is: a tree standing on the base itself is pushed straight to it.
+# The two events a push of the tree's branch produces: a push to that branch, and
+# — where the branch is not its own base — a change against the base.
 CHANGE_EVENT, PUSH_EVENT = "pull_request", "push"
 # The remote a tree's base is read from, as `behind_of` reads it.
 REMOTE = "origin"
 
-# ⛔ The only reasons § 18 admits in the escape's value, written `<kind>: <why>`.
-# The list is closed, and what is left off it is the measured defect: a session
-# set the escape to "the tree changed since the host's run" again and again, and
-# the guard recorded overrides instead of preventing duplicates. A tree that
-# changed, a commit not yet pushed and a run not yet created are the states the
-# guard refuses in, so none of them is a reason to stand it down.
+# ⛔ The reasons § 18's escape table admits, each with what follows its colon,
+# written `<kind>: <why>`. The list is closed, and what is left off it is the
+# measured defect: a session set the escape to "the tree changed since the host's
+# run" again and again, and the guard recorded overrides instead of preventing
+# duplicates. The surface holds this list: the self-test asserts each entry is
+# a row of § 18's table, and every refusal names them from here.
 ESCAPE_KINDS: dict[str, str] = {
-    "probe": "a planted-defect probe, whose run is wanted against a defect no pushed "
-             "commit carries",
-    "asked": "the person running the session asked for this local run, in their words",
+    "probe": "the defect planted",
 }
 
 # What a project's own probe prints where the host can run these jobs, and ⛔ the
@@ -2604,6 +2603,23 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
             f"through the runs port's `settle`; a red one is answered by an edit, pushed."
             f"{_admitted(config)}{declined}"
         )
+    # ⛔ A record the host has made no run of for this commit is read on the change,
+    # as an edited tree is, and **before the host is asked whether the change is
+    # conflicted**: a commit not pushed, a change not opened and a run not created
+    # yet are each one step short of the run that answers for the command, and a
+    # merge state the host has not computed — the ordinary state just after a push —
+    # is not a reason to run it here. A conflicted change is named in the refusal,
+    # since `settle` reports it once the push is made. Measured by review: asked in
+    # the other order, an uncomputed merge state let every such call through.
+    unrun = [a[0] for a in answered if a[1] == NO_RUN_YET]
+    if unrun:
+        refused = _the_hosts_to_run(
+            config, unrun, command, launchers,
+            f"the host has made no run of {_names(unrun)} for {head[:12]} yet",
+            change, declined,
+        )
+        if refused.get("hookSpecificOutput"):
+            return refused
     # ⛔ The conflict is asked about only once nothing has a run, which is the one
     # state the two answers share a shape in — and asked once for the call rather
     # than once per record.
@@ -2621,18 +2637,6 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
                 f"no run answering for this command exists for this commit, and whether that "
                 f"is because the change is conflicted could not be established: {unread}",
             )
-    # ⛔ A record the host has made no run of for this commit is read on the change,
-    # as an edited tree is: a commit not pushed, a change not opened and a run not
-    # created yet are each one step short of the run that answers for the command.
-    unrun = [a[0] for a in answered if a[1] == NO_RUN_YET]
-    if unrun:
-        refused = _the_hosts_to_run(
-            config, unrun, command, launchers,
-            f"the host has made no run of {_names(unrun)} for {head[:12]} yet",
-            change, declined,
-        )
-        if refused.get("hookSpecificOutput"):
-            return refused
     # ⚠️ Every record is reported and not only the one that decided it, the way
     # the facet's own consumer reports each run it read.
     worst = next(a for a in answered if a[1] == UNESTABLISHED) if any(
@@ -2686,8 +2690,8 @@ def _admitted(config: Reading) -> str:
     escape = config.get("already_run.escape")
     if not escape:
         return ""
-    kinds = " or ".join(f"`{escape}=\"{kind}: <{what}>\"`" for kind, what in (
-        ("probe", "the defect planted"), ("asked", "the person's words")))
+    kinds = " or ".join(f"`{escape}=\"{kind}: <{what}>\"`"
+                        for kind, what in ESCAPE_KINDS.items())
     return (f" A local run is admitted only as {kinds} ({GUARDED_CITATION}).")
 
 
@@ -2708,27 +2712,38 @@ def _the_hosts_to_run(config: Configuration, records: list[Block], command: str,
     """
     import host_checks  # noqa: PLC0415 -- read only where a mirrored call has no run
 
-    event, ref, paths, unread = (change if change is not None else _this_change)(
+    branch, base, paths, unread = (change if change is not None else _this_change)(
         config.code_root)
     if unread:
         return _held_nothing(
             f"{state}, and whether a run mirroring this command reaches the change it is "
             f"pushed as could not be established: {unread}"
         )
-    kinds: tuple[str | None, ...] = NEXT_EVENT_TYPES if event == CHANGE_EVENT else (None,)
+    # ⛔ Both events a push of the branch produces, and a record is reached where
+    # either reaches it: the push to the branch itself, and — where the branch is
+    # not its own base — the change against the base. Measured by review: read as
+    # the change alone, a workflow triggered on a push to any branch was read as
+    # reaching nothing.
+    events: list[tuple[str, str, tuple[str | None, ...]]] = [(PUSH_EVENT, branch, (None,))]
+    if branch != base:
+        events.append((CHANGE_EVENT, base, NEXT_EVENT_TYPES))
+    shown = " or ".join(f"`{event} -> {ref}`" for event, ref, _kinds in events)
     reached: list[Block] = []
     elsewhere: list[dict[str, str]] = []
     for record in records:
-        answer = host_checks.reaches(record, event, ref, kinds, paths)
-        if answer["answer"] == host_checks.REACHED:
+        answers = [host_checks.reaches(record, event, ref, kinds, paths)
+                   for event, ref, kinds in events]
+        if any(a["answer"] == host_checks.REACHED for a in answers):
             reached.append(record)
-        else:
-            elsewhere.append(answer)
+            continue
+        ranked = next(answer for answer in host_checks.ANSWERS
+                      if answer in {a["answer"] for a in answers})
+        elsewhere.append(next(a for a in answers if a["answer"] == ranked))
     if reached:
         record = reached[0]
         return _deny(
             f"{REPORT_PREFIX} — {THE_HOSTS_TO_RUN}: {state}, and {_names(reached)} reaches "
-            f"the change it is pushed as (`{event} -> {ref}`) ({ALREADY_RUN_CITATION}). "
+            f"the change it is pushed as ({shown}) ({ALREADY_RUN_CITATION}). "
             f"⛔ The host answers for `{_ran(record, command, launchers)}`{_where(record)} "
             f"once the code is pushed, so a local run of it is the same command on the same "
             f"code run twice. Commit, push — opening the change where there is none — and "
@@ -2740,20 +2755,19 @@ def _the_hosts_to_run(config: Configuration, records: list[Block], command: str,
                if a["answer"] in (host_checks.NO_ANSWER, host_checks.UNREADABLE)]
     return _held_nothing(
         f"{state}, and no run mirroring this command reaches the change it is pushed as "
-        f"(`{event} -> {ref}`): " + "; ".join(a["because"] for a in elsewhere),
+        f"({shown}): " + "; ".join(a["because"] for a in elsewhere),
         answer=UNESTABLISHED if unknown else NOTHING_HAS_RUN,
     )
 
 
 def _this_change(root: str) -> tuple[str, str, list[str], str | None]:
-    """(the event, the ref, every path, or why not) of the change this tree is pushed as.
+    """(the branch, its base, every path, or why not) of the change this tree is pushed as.
 
     ⛔ **The base is the claim carrier's one derivation of it** (§ 10): the base a
-    claim recorded, or the remote's default. A tree standing on its base is pushed
-    straight to it, so its event is a push to that branch; any other is a change
-    against the base. ⚠️ The paths are every path the tree differs from the base
-    by — committed, staged, edited and untracked — because each is in the change
-    once it is committed and pushed.
+    claim recorded, or the remote's default. Which events a push produces is the
+    guard's to derive from the two. ⚠️ The paths are every path the tree differs
+    from the base by — committed, staged, edited and untracked — because each is
+    in the change once it is committed and pushed.
     """
     carrier = _claim()
     if carrier is None:
@@ -2783,9 +2797,7 @@ def _this_change(root: str) -> tuple[str, str, list[str], str | None]:
             listed.update(path for path in read.stdout.split("\0") if path)
     except Exception as error:  # noqa: BLE001 -- any failure is a named absence
         return "", "", [], f"{type(error).__name__} while reading the change in this tree"
-    if branch == base:
-        return PUSH_EVENT, branch, sorted(listed), None
-    return CHANGE_EVENT, base, sorted(listed), None
+    return branch, base, sorted(listed), None
 
 
 def _forms(record: Block) -> list[str]:
@@ -4310,21 +4322,22 @@ def _a_tree(head: str = "a-commit-in-the-tree", dirty: bool = False,
     return read
 
 
-def _a_change(event: str = CHANGE_EVENT, ref: str = "a-base",
+def _a_change(branch: str = "a-branch", base: str = "a-base",
               paths: Sequence[str] = ("a-file",), unread: str | None = None) -> ChangeRead:
     """The change a tree is pushed as, answered without a repository behind it."""
     def read(_root: str) -> tuple[str, str, list[str], str | None]:
-        return event, ref, list(paths), unread
+        return branch, base, list(paths), unread
 
     return read
 
 
 # A change the plants' workflows reach: they trigger on every change against any base.
 A_CHANGE_IT_REACHES = _a_change()
-# And one they do not: a push straight to a branch, which no `pull_request` trigger
-# fires on. ⚠️ The default for every plant written before § 18 read the change, so
-# each of them still asks what it asked — the answer where no run reaches the change.
-A_CHANGE_NOTHING_WATCHES = _a_change(event=PUSH_EVENT, ref="a-branch-nothing-watches")
+# And one they do not: a tree standing on its base, pushed straight to it, which no
+# `pull_request` trigger fires on. ⚠️ The default for every plant written before
+# § 18 read the change, so each still asks what it asked — the answer where no run
+# reaches the change.
+A_CHANGE_NOTHING_WATCHES = _a_change(branch="a-base", base="a-base")
 
 
 def _a_probe(count: int | None = 0, code: int = 0, prints: str | None = None) -> ShellRun:
@@ -6199,17 +6212,64 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check(f"{label}: proceeds", not denied(answered), repr(answered)[:200])
             check(f"{label}: and the answer is `{expected}`", expected in message_of(answered),
                   message_of(answered)[:200])
-        typed = _a_project([{"workflow": "A workflow", "mirrors": "a-mirrored-command",
-                             "triggers": "pull_request (synchronize) -> *"}])
-        check("a trigger filtering on the next push's event type still reaches the change",
-              denied(already("a-mirrored-command", project=typed, tree=_a_tree(dirty=True),
-                             change=A_CHANGE_IT_REACHES)))
-        on_the_base = _a_project([{"workflow": "A workflow", "mirrors": "a-mirrored-command",
-                                   "triggers": "push -> a-base"}])
+        def triggered(triggers: str) -> Config:
+            return _a_project([{"workflow": "A workflow", "mirrors": "a-mirrored-command",
+                                "triggers": triggers}])
+
+        check("a trigger naming both types the next push may produce reaches the change",
+              denied(already("a-mirrored-command",
+                             project=triggered("pull_request (opened, synchronize) -> *"),
+                             tree=_a_tree(dirty=True), change=A_CHANGE_IT_REACHES)))
+        # ⛔ Measured by review: read as reached where either type reached, a
+        # workflow filtering on `opened` refused a call for an already-open change
+        # the host would not run it for.
+        one_type = already("a-mirrored-command", project=triggered("pull_request (opened) -> *"),
+                           tree=_a_tree(dirty=True), change=A_CHANGE_IT_REACHES)
+        check("a trigger naming one of the two is unestablished, and the call proceeds",
+              not denied(one_type) and UNESTABLISHED in message_of(one_type),
+              repr(one_type)[:200])
         check("a tree standing on its base is read as a push to it",
-              denied(already("a-mirrored-command", project=on_the_base,
+              denied(already("a-mirrored-command", project=triggered("push -> a-base"),
                              tree=_a_tree(dirty=True),
-                             change=_a_change(event=PUSH_EVENT, ref="a-base"))))
+                             change=_a_change(branch="a-base", base="a-base"))))
+        # ⛔ Measured by review: read as the change against the base alone, a
+        # workflow triggered on a push to any branch was read as reaching nothing.
+        check("a branch's own push is read beside the change it opens",
+              denied(already("a-mirrored-command", project=triggered("push -> *"),
+                             tree=_a_tree(dirty=True), change=A_CHANGE_IT_REACHES)))
+        # ⛔ Measured by review: asked whether the change is conflicted before the
+        # reach was read, an uncomputed merge state — the ordinary state just after a
+        # push — let a pushed commit with no run yet through, and a conflicted one
+        # proceeded where an edited tree on the same branch was refused.
+        for label, mergeable in (("uncomputed", "UNKNOWN"), ("conflicted", "CONFLICTING")):
+            unread_state = already("a-mirrored-command", runs=[], mergeable=mergeable,
+                                   tree=_a_tree(head="a-pushed-commit"),
+                                   change=A_CHANGE_IT_REACHES)
+            check(f"a commit with no run yet whose merge state is {label} is still refused",
+                  denied(unread_state), repr(unread_state)[:200])
+        check("and a conflicted change is named in that refusal, with `settle` as what reports it",
+              "conflicted" in reason(already("a-mirrored-command", runs=[],
+                                             mergeable="CONFLICTING",
+                                             change=A_CHANGE_IT_REACHES)))
+
+        # ⛔ The real reading of the change, over real repositories: every case above
+        # hands the guard a stand-in, so without this one the branch, the base and
+        # the paths it derives would pass the suite whether or not they were read.
+        published = fresh("a-change-read")
+        _origin, _seed, worktree = _a_published_base(published)
+        _a_commit(Path(worktree), "a-committed-file.txt")
+        Path(worktree, "base.txt").write_text("an edit\n", encoding="utf-8")
+        Path(worktree, "an-untracked-file.txt").write_text("new\n", encoding="utf-8")
+        branch, base, paths, unread = _this_change(worktree)
+        check("the change's branch and base are read off the tree and the claim carrier",
+              (branch, base, unread) == ("a-branch", "main", None),
+              repr((branch, base, unread)))
+        check("and its paths are every path it differs from the base by, committed or not",
+              paths == ["a-committed-file.txt", "an-untracked-file.txt", "base.txt"],
+              repr(paths))
+        _in(worktree, "checkout", "--quiet", "--detach")
+        check("a tree whose branch cannot be read is unestablished, never a change",
+              _this_change(worktree)[3] is not None, repr(_this_change(worktree)))
         check("and a run that started no step still proceeds, the host having answered nothing",
               not denied(already("a-mirrored-command", change=A_CHANGE_IT_REACHES,
                                  runs=[_a_run(conclusion="startup_failure")])))
@@ -6699,6 +6759,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("set to the tree having changed", "the tree changed since the host's run"),
             ("set to the commit being unpushed", "unpushed: the commit is not on the host"),
             ("set to a kind § 18 does not name", "changed: the tree changed"),
+            ("set to the person having asked, which a person runs themselves",
+             "asked: the person asked for it"),
         ):
             for state, kwargs in either_run:
                 refused = already("a-mirrored-command", project=escaped,

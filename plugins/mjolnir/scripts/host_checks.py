@@ -611,14 +611,26 @@ def reaches(
     The question a guard asks of a change that is not on the host yet (§ 18): the
     push that puts it there produces an event whose type is not known in advance
     -- `opened` for the change's first head, `synchronize` after it -- so each
-    candidate is asked and the record is **reached where any of them reaches**,
-    by the same ranking a trigger list is read with: a run that will exist for
-    the change exists whichever of the types produces it.
+    candidate is asked. ⛔ **Reached only where every candidate reaches it**, and
+    unestablished where they disagree: which of the types the next push produces
+    is not read here, so a trigger firing on one of them alone may run nothing
+    for it. Measured by review: read as reached where any one reached, a
+    workflow filtering on `opened` refused a call for an already-open change the
+    host would not run it for.
     """
     answers = [_answer_for(record, event, ref, kind, paths) for kind in kinds]
     if not answers:
         return {"answer": NO_ANSWER,
                 "because": "no event type was stated for the change, so nothing was asked (§ 2)"}
+    reached = [kind for kind, a in zip(kinds, answers) if a["answer"] == REACHED]
+    if reached and len(reached) != len(answers):
+        return {
+            "answer": NO_ANSWER,
+            "because": f"{record['mirrored_by']} fires on `{event} -> {ref}` for the "
+                       f"{', '.join(str(kind) for kind in reached)} type alone, and which "
+                       "type the next push produces is not read here, so whether it runs "
+                       "for this change is unestablished (§ 2)",
+        }
     ranked = next(answer for answer in ANSWERS if answer in {a["answer"] for a in answers})
     return next(a for a in answers if a["answer"] == ranked)
 
@@ -1389,6 +1401,25 @@ def self_test() -> int:
         named_elsewhere.get("A typed workflow") == NO_ANSWER,
         f"named {named_elsewhere!r}",
     )
+    # ⛔ `reaches`, the already-run guard's question of a change not on the host
+    # yet (§ 18): asked over every type the next push may produce, and reached
+    # only where all of them reach it.
+    records = {config.as_text(r["workflow"]): r for r in three_workflows.mirrors()}
+    both = ("opened", "synchronize")
+    for label, workflow, kinds, expected in (
+        ("a workflow with no type clause is reached over both types",
+         "A workflow", both, REACHED),
+        ("a workflow firing on one type of the two is unestablished, never reached",
+         "A typed workflow", both, NO_ANSWER),
+        ("and reached where that type is the only one asked",
+         "A typed workflow", ("opened",), REACHED),
+        ("a workflow a path filter excludes is out of scope over both types",
+         "Another workflow", both, OUT_OF_SCOPE),
+        ("and asking no type at all is no answer",
+         "A workflow", (), NO_ANSWER),
+    ):
+        answered = reaches(records[workflow], A_PULL_REQUEST, "main", kinds, ["a-tree/a-file"])
+        check(label, answered["answer"] == expected, f"answered {answered!r}")
     # ⛔ § 2's ranking per workflow: a job that filters the change out does not
     # unmake a sibling job's run that reaches it.
     reach_jobs = reaching(_a_configuration(FOUR_JOBS), A_PULL_REQUEST, "main", None,

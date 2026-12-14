@@ -217,8 +217,8 @@ passes. A step that was not run is written as not run.
 and its line quotes that run** — the workflow, the commit and the conclusion `settle` read — never
 a local run of the same command. [`§ 18`](../../config/schema.md#18-the-guard-on-a-command-the-host-has-already-run)
 refuses that local run before the push as well as after it, since the host answers for it once the
-code is pushed. A local line is written only for a command no workflow mirrors, or for a
-planted-defect probe, which § 18 names as the escape's `probe:` reason.
+code is pushed. A local line is written only for a command no workflow mirrors, or for a run that
+section's escape admits.
 
 **The open items section states that there are none, and that statement is read back.** By
 *Nothing is deferred* the count is taken where the items were raised — this body, and every thread
