@@ -9,9 +9,11 @@ parts of § 47 a carrier can hold: whether a project's setting runs workers for
 this item and how many, that a worker's shell runs only the read-only commands
 listed here, that each shipped worker definition names only the tools listed
 here, that the plan is written before the research and the research before the
-implementation plan, and that the research is refused where the tree changed
-while the workers ran. What a worker found, and whether the plan answers the
-item, are the dispatching role's reading.
+implementation plan on every item, workers or none, that the implementation plan
+is refused before the practice note where § 59's step runs, and that the
+research is refused where the tree changed while the workers ran. What a worker
+found, and whether the plan answers the item, are the dispatching role's
+reading.
 
 Usage:
     research.py [--skills-root S] decide --point P [--estimate V] [--web]
@@ -31,8 +33,8 @@ Exit status: 0 the answer was produced (for `decide`: workers run; for
 `agent`: every tool list holds; for `read`: all three documents are kept and
 the research holds), 1 a request was refused, a tool list was refused, or
 `read` found a document missing, 2 the configuration, the tree or a document
-could not be read, 3 `decide`: no worker runs, and the research stays in the
-role's own window.
+could not be read, 3 `decide`: no worker runs, and the research is done in the
+role's own window, its three documents kept all the same.
 """
 
 from __future__ import annotations
@@ -88,8 +90,13 @@ DEFINITIONS: dict[str, tuple[str, ...]] = {
 MODES: tuple[str, ...] = ("none", "auto", "always")
 RUNNING: tuple[str, ...] = ("auto", "always")
 DEFAULT_MODE = "none"
-SLICES: tuple[str, ...] = ("code", "tracker", "spec", "built", "web")
-SINGLE: tuple[str, ...] = ("tracker", "spec", "built", "web")
+# ⛔ No `built` slice: § 42's check comes before the research, so no worker drafts
+# it. `practices` is § 59's lookup, handed to the web reader under that section's
+# brief, which names no item.
+SLICES: tuple[str, ...] = ("code", "tracker", "spec", "practices", "web")
+SINGLE: tuple[str, ...] = ("tracker", "spec", "practices", "web")
+# The line an implementation plan cites the practice note on, where § 59's step runs.
+PRACTICES_LINE = re.compile(r"(?m)^\s*Practices:\s*\S")
 MAX_CODE = 3
 KINDS = ("plan", "research", "implementation")
 SUBDIR = "research"
@@ -430,8 +437,11 @@ def decide(data: reader.Block, undeclared: list[str], point: str, estimate: str 
     else:
         mode, why = str(stated), f"the project states `orchestration.research: {stated}`"
     answer: reader.Block = {"mode": mode, "point": point}
+    window = ("the research is done in the role's own window, and its plan, research and "
+              "implementation plan are kept all the same")
     if mode == "none":
-        answer.update({"runs": False, "reason": f"{why}; no worker runs ({CITATION})."})
+        answer.update({"runs": False, "reason": f"{why}; no worker runs, so {window} "
+                                                f"({CITATION})."})
         return answer
 
     work_item = reader.as_block(data.get("work_item"))
@@ -448,17 +458,17 @@ def decide(data: reader.Block, undeclared: list[str], point: str, estimate: str 
         if scale.get("carrier") in (None, "none") or not ladder:
             answer.update({"runs": False, "reason": (
                 f"{why}, and the project carries no estimate ladder to scale by, so no worker "
-                f"runs ({CITATION}).")})
+                f"runs and {window} ({CITATION}).")})
             return answer
         if code is None:
             answer.update({"runs": False, "reason": (
                 f"{why}, and the item carries no estimate that is a number, so no worker runs "
-                f"({CITATION}).")})
+                f"and {window} ({CITATION}).")})
             return answer
         if code == 0:
             answer.update({"runs": False, "reason": (
                 f"{why}, and the item's estimate stands in the lower half of the ladder, where "
-                f"workers cost more than they save ({CITATION}).")})
+                f"workers cost more than they save, so {window} ({CITATION}).")})
             return answer
     if not code:
         code = 1
@@ -466,10 +476,9 @@ def decide(data: reader.Block, undeclared: list[str], point: str, estimate: str 
     corpus = reader.as_block(data.get("spec_corpus"))
     if corpus and corpus.get("carrier") not in (None, "none"):
         workers.append({"slice": "spec"})
-    built = reader.as_block(data.get("built_check"))
-    points = built.get("points")
-    if isinstance(points, list) and point in points:
-        workers.append({"slice": "built"})
+    practices = reader.as_block(data.get("practices"))
+    if practices.get("lookup", "web") != "never":
+        workers.append({"slice": "practices"})
     if web:
         workers.append({"slice": "web"})
     answer.update({"runs": True, "workers": workers, "estimate": estimate,
@@ -493,7 +502,8 @@ FORM: dict[str, object] = {
     "plan": {
         "format": FORMAT,
         "item": "the item, by identifier",
-        "mode": " | ".join(RUNNING),
+        "mode": " | ".join(MODES) + ": `none` where the research is done in the role's own "
+                "window, and then `workers` is empty",
         "scripts": "the absolute path of the plugin's scripts directory, which every brief "
                    "names because a worker's shell does not set CLAUDE_PLUGIN_ROOT",
         "skills_root": "the absolute path of the skills root, which every brief names so a "
@@ -502,7 +512,9 @@ FORM: dict[str, object] = {
         "tree": "the absolute path of the tree the dispatching role stands in, which every "
                 "brief names as the worker's working directory, since an entry made while a "
                 "worker runs from another directory cuts its shell (schema.md § 10)",
-        "workers": "one brief per worker, the fields above",
+        "workers": "one brief per worker, the fields above; a `practices` brief carries only "
+                   "the general questions and the findings format, and names no item "
+                   "(schema.md § 59)",
     },
     "findings": {
         "worker": "the brief's id",
@@ -512,9 +524,13 @@ FORM: dict[str, object] = {
         "outside": "a list of one-line notes about what lies outside the slice, unfollowed",
     },
     "research": "Markdown: what the workers found, assembled by the role, naming every worker "
-                "id in the plan, with each worker's unestablished items kept",
-    "implementation": "Markdown: the intended change, step by step, what is written and where; "
-                      "the plan § 43's ask carries where the project asks for one",
+                "id in the plan, with each worker's unestablished items kept; in the role's own "
+                "window, what the role read and what it could not establish",
+    "implementation": "Markdown: the intended change, step by step, one step to a line, what is "
+                      "written and where; where § 59's step runs, a line `Practices: <the "
+                      "note>` citing the practice note, and a step that departs from a practice "
+                      "in it saying why; the steps § 43's ask carries where the project asks "
+                      "for one",
 }
 
 PLAN_KEYS = {"format", "item", "mode", "scripts", "skills_root", "tree", "workers"}
@@ -539,8 +555,9 @@ def validate_plan(value: object, item: str, root: str | None = None) -> dict[str
         raise ResearchError(f"the plan is not `format: {FORMAT}` ({CITATION}).")
     if str(plan.get("item")) != item:
         raise ResearchError(f"the plan names item {plan.get('item')!r}, not {item} ({CITATION}).")
-    if plan.get("mode") not in RUNNING:
-        raise ResearchError(f"the plan's mode is not one that runs workers ({CITATION}).")
+    mode = plan.get("mode")
+    if mode not in MODES:
+        raise ResearchError(f"the plan's mode is none of {', '.join(MODES)} ({CITATION}).")
     scripts = plan.get("scripts")
     if not isinstance(scripts, str) or not os.path.isabs(scripts) \
             or not os.path.isfile(os.path.join(scripts, "research.py")):
@@ -560,7 +577,12 @@ def validate_plan(value: object, item: str, root: str | None = None) -> dict[str
                             f"worker works from the tree the dispatching role stands in "
                             f"({CITATION}; schema.md § 10).")
     workers = plan.get("workers")
-    if not isinstance(workers, list) or not workers:
+    if not isinstance(workers, list):
+        raise ResearchError(f"the plan's workers is not a list ({CITATION}).")
+    if mode == DEFAULT_MODE and workers:
+        raise ResearchError(f"the plan is `mode: {DEFAULT_MODE}`, where the research is done in "
+                            f"the role's own window, and still names workers ({CITATION}).")
+    if mode in RUNNING and not workers:
         raise ResearchError(f"the plan names no worker ({CITATION}).")
     seen: set[str] = set()
     slices: list[str] = []
@@ -652,8 +674,14 @@ def _plan_at(directory: str, item: str, root: str | None = None) -> dict[str, ob
     return validate_plan(loaded, item, root)
 
 
-def write(directory: str, root: str, item: str, kind: str, text: str) -> dict[str, object]:
-    """Keep one document, in the order § 47 states, and refuse what the order forbids."""
+def write(directory: str, root: str, item: str, kind: str, text: str,
+          note: str | None = None) -> dict[str, object]:
+    """Keep one document, in the order § 47 states, and refuse what the order forbids.
+
+    `note` is where § 59's practice note for the item is kept, where that step runs, and None
+    where it does not: an implementation plan is written from the practices, so it is refused
+    before the note is kept and where it does not cite it.
+    """
     if kind not in KINDS:
         raise ResearchError(f"`{kind}` is none of {', '.join(KINDS)} ({CITATION}).")
     if not text.strip():
@@ -695,6 +723,15 @@ def write(directory: str, root: str, item: str, kind: str, text: str) -> dict[st
                                                                     FILES["research"])):
         raise ResearchError(f"no research is kept for item {item}: the implementation plan is "
                             f"written from the research ({CITATION}).")
+    if kind == "implementation" and note is not None:
+        if not os.path.isfile(note):
+            raise ResearchError(f"no practice note is kept for item {item}: the practices are "
+                                f"read as part of the research, and the implementation plan is "
+                                f"written from them ({CITATION}; schema.md § 59).")
+        if not PRACTICES_LINE.search(text):
+            raise ResearchError(f"the implementation plan cites no practice note: a line "
+                                f"`Practices: <the note>` says which practices its design was "
+                                f"read against ({CITATION}; schema.md § 59).")
     path = os.path.join(directory, FILES[kind])
     _replace(path, text)
     return {"item": item, "kept": kind, "path": path}
@@ -720,6 +757,24 @@ def read(directory: str, root: str, item: str) -> dict[str, object]:
     answer["stale"] = moved
     answer["holds"] = all(kept.values()) and not moved
     return answer
+
+
+class PracticesRefused(Exception):
+    """§ 59's step could not say where its note is: a source matching no file, by name."""
+
+
+def _note(resolved: reader.Config, root: str, item: str) -> str | None:
+    """Where § 59's note for the item is kept where that step runs, and None where it does not."""
+    import practices
+
+    try:
+        if practices.decide(resolved, root).get("runs") is not True:
+            return None
+        return practices.store_path(resolved, root, item)
+    except practices.PracticeError as error:
+        raise PracticesRefused(str(error)) from error
+    except practices.Unreadable as error:
+        raise Unreadable(str(error)) from error
 
 
 # --- the command line -------------------------------------------------------
@@ -798,7 +853,7 @@ def main(argv: list[str]) -> int:
             return 0
         if chosen == "write":
             _print(write(directory, root, item, _arg(args, "kind") or "",
-                         _read_text(_arg(args, "file") or "")))
+                         _read_text(_arg(args, "file") or ""), _note(resolved, root, item)))
             return 0
         held = read(directory, root, item)
         _print(held)
@@ -806,6 +861,9 @@ def main(argv: list[str]) -> int:
     except reader.ConfigError as error:
         print(str(error), file=sys.stderr)
         return 2
+    except PracticesRefused as error:
+        _print({"refused": str(error)})
+        return 1
     except (Unreadable, ValueError) as error:
         print(str(error), file=sys.stderr)
         return 2
@@ -1058,11 +1116,16 @@ def self_test() -> int:
                and "spec" in json.dumps(decided(
                    "always", None, data={"spec_corpus": {"carrier": "repository"}})
                    .get("workers")))
-    check_that("a built-check reader runs only where the project runs that step here",
-               "built" in json.dumps(decided("always", None, data={
-                   "built_check": {"points": ["implement"]}}).get("workers"))
-               and "built" not in json.dumps(decided("always", None, data={
-                   "built_check": {"points": ["start"]}}).get("workers")))
+    check_that("⛔ no worker drafts the built check, which comes before the research",
+               "built" not in json.dumps(decided("always", None, data={
+                   "built_check": {"points": ["implement"]}}).get("workers")))
+    check_that("the practice lookup is one slice of the research unless the project looks "
+               "nothing up",
+               "practices" in json.dumps(decided("always", None).get("workers"))
+               and "practices" not in json.dumps(decided("always", None, data={
+                   "practices": {"lookup": "never"}}).get("workers")))
+    check_that("a project running no worker is told the documents are kept all the same",
+               "kept all the same" in str(decided("none", "13").get("reason")))
     check_that("an undeclared sibling under orchestration does not hold the stated mode back",
                decided("always", None, undeclared=["orchestration.typo"]).get("runs") is True)
     ok, detail = refused(lambda: decided("sometimes", None), "none of")
@@ -1139,6 +1202,37 @@ def self_test() -> int:
         ok, detail = refused(lambda: write(directory, root, "7", "research", "w1 found"),
                              "worktree")
         check_that("an untracked file written while the workers ran is refused", ok, detail)
+        os.remove(os.path.join(root, "new.txt"))
+
+        # --- the documents in the role's own window, and the practice note ---
+        window: dict[str, object] = {**_plan("7", []), "mode": "none", "tree": root}
+        ok, detail = refused(_writer(directory, root, json.dumps(
+            {**window, "workers": _plan("7")["workers"]})), "still names workers")
+        check_that("a window plan naming workers is refused", ok, detail)
+        ok, detail = refused(_writer(directory, root, json.dumps(
+            {**window, "mode": "sometimes"})), "none of")
+        check_that("a plan whose mode is outside the alternation is refused", ok, detail)
+        write(directory, root, "7", "plan", json.dumps(window))
+        write(directory, root, "7", "research", "read a.txt; nothing unestablished")
+        note = os.path.join(where, "note.json")
+        cites = "Practices: the item's note\n1. edit a.txt"
+        ok, detail = refused(lambda: write(directory, root, "7", "implementation", cites, note),
+                             "no practice note is kept")
+        check_that("⛔ an implementation plan kept before the practice note is refused", ok,
+                   detail)
+        with open(note, "w", encoding="utf-8") as handle:
+            handle.write("{}\n")
+        ok, detail = refused(lambda: write(directory, root, "7", "implementation",
+                                           "1. edit a.txt", note), "cites no practice note")
+        check_that("an implementation plan that cites no practice note is refused", ok, detail)
+        write(directory, root, "7", "implementation", cites, note)
+        check_that("all three documents kept in the role's own window read as holding",
+                   read(directory, root, "7").get("holds") is True)
+        write(directory, root, "7", "plan", json.dumps(window))
+        write(directory, root, "7", "research", "read a.txt")
+        write(directory, root, "7", "implementation", "1. edit a.txt", None)
+        check_that("where § 59's step does not run, no note is asked of the plan",
+                   read(directory, root, "7").get("holds") is True)
 
     print(f"{'FAILED' if failures else 'passed'}: {failures} failure(s)")
     return 1 if failures else 0

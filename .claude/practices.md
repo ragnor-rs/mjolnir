@@ -6,3 +6,10 @@ a role composing in an agent dispatched at its configured level (§ 57); the age
 conversation
 
 Looked up at: https://code.claude.com/docs/en/sub-agents
+
+## An implementation plan is kept current: a step the work shows wrong is changed in the plan first
+
+the plan a role keeps before its first edit, which the approach ask and the review read the change
+against
+
+Looked up at: https://developers.openai.com/cookbook/articles/codex_exec_plans

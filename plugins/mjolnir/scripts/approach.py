@@ -14,7 +14,9 @@ read back from the item, lets the leg write.
 Usage:
     approach.py decide                       whether this project asks (exit 3 where not)
     approach.py form                         the ask's format and fields
-    approach.py check --file F               read an ask, refuse a shape § 43 refuses
+    approach.py check --file F --item N [--root R]
+                                             read an ask, refuse a shape § 43 refuses, and
+                                             hold its plan to the one § 47 keeps for the item
     approach.py record --item N --answer A --given G --by B
                                              write the answer onto the item as a comment
     approach.py read --item N                read the answer back off the item
@@ -58,7 +60,8 @@ FORM = {
     "reading": "the item as this role read it: its outcome, in this role's words",
     "condition": "acceptance | outcome -- what the bullets below were read off (§ 4.4)",
     "bullets": "the condition, one string per bullet, as the item states it",
-    "plan": "the intended change, one string per step: what is written, and where",
+    "plan": "the kept implementation plan (§ 47), one string per step, each a line of it "
+            "as kept: what is written, and where",
 }
 
 # The comment a record is written as. The first line is what `read` keys on, so
@@ -137,8 +140,21 @@ def _strings(value: reader.Value, where: str) -> list[str]:
     return held
 
 
-def check(ask: reader.Value, resolved: reader.Config) -> reader.Block:
-    """Refuse a shape § 43 refuses; otherwise the ask as it is to be put."""
+# A step's list marker, which a line of the kept plan may carry and the ask's step need not.
+STEP_MARKER = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+
+
+def kept_steps(text: str) -> list[str]:
+    """The lines of a kept implementation plan, each without its list marker."""
+    return [STEP_MARKER.sub("", line).strip() for line in text.splitlines() if line.strip()]
+
+
+def check(ask: reader.Value, resolved: reader.Config, kept: str | None) -> reader.Block:
+    """Refuse a shape § 43 refuses; otherwise the ask as it is to be put.
+
+    `kept` is the implementation plan § 47 keeps for the item, or None where none is kept: the
+    plan the person approves is that one, never one composed for the ask.
+    """
     if not decide(resolved)["runs"]:
         raise AskError(
             f"this project does not ask (`{ASKED_PATH}` is not `{BEFORE_FIRST_EDIT}`); an ask "
@@ -176,6 +192,19 @@ def check(ask: reader.Value, resolved: reader.Config) -> reader.Block:
             f"condition is read as one ({CITATION})."
         )
     plan = _strings(ask["plan"], "plan")
+    if kept is None:
+        raise AskError(
+            f"no implementation plan is kept for item {item}: § 47 keeps one on every item, and "
+            f"the ask carries that plan rather than one written for the ask ({CITATION})."
+        )
+    lines = kept_steps(kept)
+    foreign = [step for step in plan if step.strip() not in lines]
+    if foreign:
+        raise AskError(
+            f"the ask's plan carries {foreign!r}, which is no line of the implementation plan "
+            f"kept for item {item}: the person approves the kept plan, so a step changed for the "
+            f"ask is changed in the kept plan first (§ 47; {CITATION})."
+        )
     return {
         "holds": True,
         "item": str(item),
@@ -314,6 +343,21 @@ def form() -> reader.Block:
     }
 
 
+def _kept_plan(resolved: reader.Config, root: str, item: str) -> str | None:
+    """The implementation plan § 47 keeps for the item, or None where none is kept."""
+    import research  # noqa: PLC0415 -- § 47's store, never a second one
+
+    try:
+        directory = research.item_dir(reader.run_record_store(resolved), root, item)
+    except (research.Unreadable, research.ResearchError) as error:
+        raise ValueError(str(error)) from error
+    path = os.path.join(directory, research.FILES["implementation"])
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
 def _arg(args: argparse.Namespace, name: str) -> str | None:
     """One text argument of the command line, None where it was not given."""
     given: object = getattr(args, name, None)
@@ -329,6 +373,8 @@ def main(argv: list[str]) -> int:
     sub.add_parser("form")
     check_parser = sub.add_parser("check")
     check_parser.add_argument("--file", required=True)
+    check_parser.add_argument("--item", required=True)
+    check_parser.add_argument("--root", default=".", help="the tree the work is in")
     record_parser = sub.add_parser("record")
     record_parser.add_argument("--item", required=True)
     record_parser.add_argument("--answer", required=True, choices=ANSWERS)
@@ -371,7 +417,13 @@ def main(argv: list[str]) -> int:
             except (OSError, ValueError) as error:
                 print(f"the ask could not be read: {error}", file=sys.stderr)
                 return 2
-            answer = check(ask, resolved)
+            try:
+                kept = _kept_plan(resolved, os.path.abspath(_arg(args, "root") or "."),
+                                  _arg(args, "item") or "")
+            except (OSError, ValueError) as error:
+                print(f"the kept implementation plan could not be read: {error}", file=sys.stderr)
+                return 2
+            answer = check(ask, resolved, kept)
         else:
             import port as ports  # noqa: PLC0415 -- only the two tracker arms need it
 
@@ -475,27 +527,34 @@ def self_test() -> int:
     check_that("the form names the format `check` reads",
                "JSON" in reader.as_text(form()["format"]))
 
+    kept = "Practices: the item's note\n1. add the field in src/export.py\n" \
+           "2. a case in tests/test_export.py\n"
     print("\nThe ask, green and planted:")
-    held = check(ask(), asks)
+    held = check(ask(), asks, kept)
     check_that("an ask carrying a reading, the bullets and a plan holds",
                bool(held["holds"]) and held["plan"] == ask()["plan"], f"{held}")
     planted = [
-        ("an ask where the project does not ask", lambda: check(ask(), unstated),
+        ("an ask where the project does not ask", lambda: check(ask(), unstated, kept),
          "does not ask"),
-        ("an ask carrying its own answer", lambda: check({**ask(), "answer": APPROVED}, asks),
+        ("an ask carrying its own answer", lambda: check({**ask(), "answer": APPROVED}, asks, kept),
          "carries its own answer"),
-        ("an ask with no plan", lambda: check(ask(plan=[]), asks), "`plan` is empty"),
-        ("an ask with a blank plan step", lambda: check(ask(plan=[" "]), asks),
+        ("an ask with no plan", lambda: check(ask(plan=[]), asks, kept), "`plan` is empty"),
+        ("an ask with a blank plan step", lambda: check(ask(plan=[" "]), asks, kept),
          "not a non-empty string"),
-        ("an ask with no reading", lambda: check(ask(reading=""), asks), "no reading"),
-        ("an ask with no bullets", lambda: check(ask(bullets=[]), asks), "`bullets` is empty"),
+        ("an ask with no reading", lambda: check(ask(reading=""), asks, kept), "no reading"),
+        ("an ask with no bullets", lambda: check(ask(bullets=[]), asks, kept), "`bullets` is empty"),
         ("an outcome read as several bullets",
-         lambda: check(ask(condition="outcome", bullets=["a", "b"]), asks), "read as one"),
-        ("a condition outside the two", lambda: check(ask(condition="vibe"), asks),
+         lambda: check(ask(condition="outcome", bullets=["a", "b"]), asks, kept), "read as one"),
+        ("a condition outside the two", lambda: check(ask(condition="vibe"), asks, kept),
          "neither"),
-        ("an ask naming no item", lambda: check(ask(item=None), asks), "names no item"),
-        ("a field outside the form", lambda: check({**ask(), "risk": "low"}, asks),
+        ("an ask naming no item", lambda: check(ask(item=None), asks, kept), "names no item"),
+        ("a field outside the form", lambda: check({**ask(), "risk": "low"}, asks, kept),
          "the form does not"),
+        ("⛔ an ask where no implementation plan is kept", lambda: check(ask(), asks, None),
+         "no implementation plan is kept"),
+        ("⛔ an ask carrying a plan other than the kept one",
+         lambda: check(ask(plan=["rewrite the exporter"]), asks, kept),
+         "no line of the implementation plan"),
     ]
     for name, call, fragment in planted:
         ok, said = refused(call, fragment)
@@ -566,7 +625,7 @@ def self_test() -> int:
         with open(path, encoding="utf-8") as handle:
             written_ask: object = json.load(handle)
             check_that("an ask written as JSON reads back whole",
-                       check(reader.as_value(written_ask), asks)["item"] == "7")
+                       check(reader.as_value(written_ask), asks, kept)["item"] == "7")
 
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")
