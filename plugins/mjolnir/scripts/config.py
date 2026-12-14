@@ -16780,6 +16780,48 @@ def said_once(session: str, fact: str) -> bool:
     return True
 
 
+def said_anew(session: str, about: str, fact: str) -> bool:
+    """Whether to say `fact` to this session: true unless it was last said `about` (§ 18).
+
+    ⛔ **What was said last, and never everything said so far**, which is what
+    separates this from `said_once`: an answer that changes and then changes
+    back is news both times, so one remembered value per subject is the whole
+    state and a set of them would swallow the return.
+
+    ⚠️ **Keyed on the session and the subject together**, so two sessions, or
+    one session asking about two subjects, do not silence each other's first
+    answer.
+
+    ⛔ **Every way of not knowing answers yes**, for `said_once`'s reason: an
+    event naming no session, a store that cannot be created, read or written.
+    Saying it twice is noise, and silence is the one answer a guard may not
+    produce. ⚠️ Two calls of one session answered at the same instant may both
+    read nothing and both speak, which is that same direction.
+
+    ⚠️ Nothing prunes it: one short file per session per subject, rewritten in
+    place where the answer changes.
+    """
+    if not session.strip():
+        return True
+    import hashlib  # noqa: PLC0415 -- deliberately not at module load, per `_yaml`
+
+    where = session_store("said-last")
+    keyed = hashlib.sha256(f"{session.strip()}\x00{about}".encode("utf-8")).hexdigest()[:24]
+    stated = hashlib.sha256(fact.encode("utf-8")).hexdigest()
+    path = os.path.join(where, f"{keyed}.last")
+    try:
+        os.makedirs(where, exist_ok=True)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as handle:
+                if handle.read() == stated:
+                    return False
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(stated)
+    except OSError:
+        return True
+    return True
+
+
 def inert_report(session: str, stop: str) -> Block:
     """The one answer a session gets where its configuration does not resolve.
 
@@ -18067,6 +18109,33 @@ def self_test() -> int:
             os.environ["CLAUDE_PLUGIN_DATA"] = taken
             check("and a store whose own path is a file is spoken past too",
                   all(said_once("a-session", "a-fact") for _ in range(3)))
+            os.environ["CLAUDE_PLUGIN_DATA"] = os.path.join(directory, "a-plugin-store")
+
+            # § 18's cadence: what was said last about one subject, per session.
+            check("an answer is said the first time and not again while it stands",
+                  said_anew("a-session", "a-subject", "an-answer")
+                  and not said_anew("a-session", "a-subject", "an-answer")
+                  and not said_anew("a-session", "a-subject", "an-answer"))
+            check("a changed answer about the same subject is said",
+                  said_anew("a-session", "a-subject", "another-answer"))
+            check("and the first answer coming back is said again, not remembered as said",
+                  said_anew("a-session", "a-subject", "an-answer"))
+            check("the same answer about another subject is said",
+                  said_anew("a-session", "another-subject", "an-answer"))
+            check("and the same answer in another session is said",
+                  said_anew("another-session", "a-subject", "an-answer"))
+            check("neither of which unsaid the first session's own",
+                  not said_anew("a-session", "a-subject", "an-answer"))
+            check("an event naming no session is never silenced about a subject",
+                  all(said_anew("", "a-subject", "an-answer") for _ in range(3)))
+            os.environ["CLAUDE_PLUGIN_DATA"] = os.path.join(blocked, "a-store")
+            check("a last-said store that cannot be created is spoken past",
+                  all(said_anew("a-session", "a-subject", "an-answer") for _ in range(3)))
+            os.environ["CLAUDE_PLUGIN_DATA"] = taken
+            with open(os.path.join(taken, "said-last"), "w", encoding="utf-8") as handle:
+                handle.write("")
+            check("and so is one whose own path is a file",
+                  all(said_anew("a-session", "a-subject", "an-answer") for _ in range(3)))
             os.environ["CLAUDE_PLUGIN_DATA"] = os.path.join(directory, "a-plugin-store")
 
             # ⛔ The four arms driven in one session, which is the claim no

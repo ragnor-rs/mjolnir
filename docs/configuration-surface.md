@@ -1727,6 +1727,21 @@ later call that never mentions the database. For the same reason an assignment c
 mirrored command itself: one standing before another command in the same call reaches that command
 and never the mirrored one.
 
+### The same proceeding answer, on every call of a working session
+
+The guard never proceeds silently, so a call it holds to nothing is told so. A session working in a
+tree the host has not seen runs the same mirrored check many times, and each call got the same
+sentence, shown to the person rather than to the session. One session implementing an item showed
+the line four times in a row under one group of ten shell calls.
+
+The cadence is the guard's rule and nothing a project states, so it is at
+[`schema.md § 18 → How often an answer that holds the call to nothing is said`](../plugins/mjolnir/config/schema.md#how-often-an-answer-that-holds-the-call-to-nothing-is-said):
+said where it is first given and again where it changes, per session and per tree, with a refusal
+never among the answers that go quiet. What is remembered is the last answer and not every answer,
+because a tree that is edited, pushed and edited again has returned to an answer the person should
+hear again. The remembering sits in the shared reader beside the once-per-session claim of § 19, as
+a second name under the same per-session store.
+
 ## One entry's two events, and the types the pattern could not carry
 
 `triggers` had two forms — an event and a base, or an event and a branch, one of them or a list —
