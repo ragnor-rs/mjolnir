@@ -2042,8 +2042,8 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "levels.composing.effort": ask(
         "At which reasoning effort should items and specifications be composed? "
-        "Unstated, `xhigh`, asked for the same way and at the same cost. `inherit` "
-        "leaves the session as it is (§ 57).",
+        "Unstated, `xhigh`, at the same cost: a session below it is reported and not "
+        "asked, since only `max` asks. `inherit` leaves the session as it is (§ 57).",
     ),
     "levels.stated.role": ask(
         "Should any other role, or any agent the toolkit ships, run at a model or an "

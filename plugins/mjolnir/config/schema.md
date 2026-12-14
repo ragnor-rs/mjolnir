@@ -14269,7 +14269,7 @@ that wants that level states it. The readings behind both defaults, and their da
 
 | where the role or agent runs | what applies its level | what does not |
 |---|---|---|
-| a role in the session's own window | **nothing.** The role reads what the session is on and asks the person to raise it, as stated under the next heading | a skill's own front matter: it is one value for every project that installs the plugin, its `model` is not applied where one role enters the next, and the surfaces that take a skill by upload refuse a skill carrying either key |
+| a role in the session's own window | **nothing.** The role reads what the session is on and, where it falls short of the top of an order, asks the person to raise it, as stated under the next heading | a skill's own front matter: it is one value for every project that installs the plugin, its `model` is not applied where one role enters the next, and the surfaces that take a skill by upload refuse a skill carrying either key |
 | an agent the toolkit ships, or a role run as a dispatched leg ([§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)) | the `model` and `effort` arguments of the dispatch | an agent definition's own front matter, for the first reason above. A dispatch takes a family alias for its model, so a full name is reported as not applied |
 | a surface that runs skills with no model or effort setting | nothing, and the level is reported **unread** where it cannot be read | |
 
@@ -14289,10 +14289,15 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role <the role's key> 
 
 | Exit | What it read | What the role does |
 |---|---|---|
-| 0 | the session is at or above the level, or of an unranked family | goes on |
-| 3 | the session is below the level, in its model, its effort or both, or is on another model than the one the project names in full | puts the `question` it printed through the harness's question tool: set the session and be read again, or go on at the level it is on. ⛔ The role changes neither itself |
+| 0 | the session is at or above the level, or of an unranked family; or it falls short of the level only below the top of both orders, which its `report` names | goes on, and a `report` line naming a shortfall goes in its reply |
+| 3 | the session falls short of the top of an order: the model is stated as `strongest` or as a model of the order's first family and the session is not on it, or the effort is stated as the highest the order holds and the session is below it | puts the `question` it printed, naming every half the session falls short of, through the harness's question tool: set the session and be read again, or go on at the level it is on. ⛔ The role changes neither itself |
 | 4 | a half of the level could not be read, an effort word the carrier's order does not hold included | goes on, and its reply says which half went unread |
 | any other exit | the carrier failed | a stop, reported as it printed it |
+
+**Only the top of either order is worth a question.** A lower rung costs the person a round trip
+whose answer is nearly always to go on, so a shortfall below the top is reported and never asked.
+Which rung is the top is read from the carrier's own orders, so a new head of either moves what
+asks with no edit here.
 
 **A role that dispatches an agent the toolkit ships, or a leg, asks for the dispatch's arguments
 and passes them as they came back:**
