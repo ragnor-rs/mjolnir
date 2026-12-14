@@ -535,7 +535,8 @@ def _arg(args: argparse.Namespace, name: str) -> str | None:
     return given if isinstance(given, str) else None
 
 
-def _store_path(resolved: reader.Config, root: str, item: str) -> str:
+def store_path(resolved: reader.Config, root: str, item: str) -> str:
+    """Where the item's note is kept, read by § 47's carrier too, which holds a plan to it."""
     import ledger  # § 44's key for a repository, never a second one
 
     try:
@@ -615,7 +616,7 @@ def main(argv: list[str]) -> int:
                 print(json.dumps(decided, indent=2, ensure_ascii=False))
                 return 3
             item = _arg(args, "item") or ""
-            path = _store_path(resolved, root, item)
+            path = store_path(resolved, root, item)
             note = kept(path)
             if note is None:
                 none: reader.Block = {
@@ -648,7 +649,7 @@ def main(argv: list[str]) -> int:
                     f"the note is about item {answer['item']!r} and was handed over for "
                     f"{item!r} ({CITATION})."
                 )
-            keep(_store_path(resolved, root, item), note)
+            keep(store_path(resolved, root, item), note)
             answer["kept"] = True
     except PracticeError as error:
         refusal: reader.Block = {"holds": False, "refused": str(error)}
