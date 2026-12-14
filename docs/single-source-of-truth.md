@@ -1840,10 +1840,13 @@ anchors, that pass reddens on two of those files. Its scope is in the next subse
   `CLAUDE_CODE_` prefix, which also opens settings the harness obeys when a person sets them. A
   name joins that list on a measurement that the harness sets it, as each anchor in the name
   grammar joined on a measured false report; the first two, the messaging token and its socket,
-  were measured in a session's shell and in the shell of an agent it dispatched. A process cannot
-  see who set a variable it holds, so a variable a person exports under a listed name reads as
-  harness-set. The list narrows the report and nothing else: the name grammar still matches a
-  listed credential, so a reader withholding by name, `qa.py`'s `handed` among them, withholds it.
+  were measured on 2026-12-15 in a session's shell and in the shell of an agent it dispatched. A
+  process cannot see who set a variable it holds, so a variable a person exports under a listed
+  name reads as harness-set. Only a name credential-shaped *by name* moves: the list answers who
+  set a name, never what was put in it, so a credential-shaped value under a listed name is still
+  reported as not stated. The list narrows the report and nothing else: the name grammar still
+  matches a listed credential, so a reader withholding by name, `qa.py`'s `handed` among them,
+  withholds it.
 - **Whether a project's list is *minimal*.** The rule says a credential no role needs is not in the
   shell; a long list that honestly states a long inheritance satisfies this check as a short one
   does. The arm reports; what a role needs is a person's judgement.
