@@ -739,10 +739,16 @@ whole record, three real parkings were caught, three sentences were rewritten, a
 moved. **So no rule here bounds the length of a correction**, because no correction here is prose;
 the figures are recorded beside the check that holds this.
 
-**The narrow exception is separate work.** Work that genuinely belongs to a **different** outcome
-is a separate numbered item, filed before the merge and linked from it. **The test is whether the
-current item's stated acceptance check passes without it** — where it does not, the work is this
-item's and the exception does not apply.
+**There is no exception for separate work.** Work a role finds while an item is in hand is done in
+that item, before the merge — a review finding, a dormant defect, a gap in a neighbouring path —
+whatever outcome it could be argued to belong to. A role does not file it as an item of its own: an
+item filed out of a pass is the same deferral with a number on it. The test this section once
+carried, whether the item's acceptance check passes without the work, admitted exactly the dormant
+findings, which are the ones nobody returns to — measured on #639, where a reproduced review
+finding was being filed under it. Where the work needs a decision, the one question that blocks it
+is asked, and filing is not an answer to that question. An item a person asks to have filed is the
+filing role's request and not a role's own, and nothing here stops it. The gate on the change reads
+the body and its threads for work handed to another item, and refuses the merge over it.
 
 The relation is claimed where it holds and not as a formality. Where the tracker records
 dependencies, a genuine blocker is recorded as one rather than as a prose line; but an item every
@@ -12073,8 +12079,9 @@ standing and no status word.
 
 ⛔ **Residue — a defect the pass found that belongs to no item — is named in the report in one line
 and is not filed.** Opening an item is the person's call. This is no exception to
-[§ Nothing is deferred](#nothing-is-deferred): that rule forbids carving work out of *this* item,
-and a defect belonging to no item is the separate work it already admits.
+[§ Nothing is deferred](#nothing-is-deferred): that rule has work found done in the change in hand,
+and this role holds no change — it judges a deployment — so there is nothing to do the work in and
+nothing is filed out of a pass.
 
 ### The machine half is launched elsewhere, and the handover is what is left
 

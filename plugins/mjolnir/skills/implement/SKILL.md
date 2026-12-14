@@ -173,9 +173,8 @@ file is a second statement free to disagree with the item.
 Nothing is carved out of it for later
 ([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)): a condition answered in
 part is a condition unanswered, a question this role cannot settle is **asked** with its options and
-their costs, and no bullet of it becomes a follow-up item for the same work. The one exception is
-that section's own — work belonging to a different outcome — and its test is whether this item's
-condition passes without it.
+their costs, and no bullet of it becomes a follow-up item for the same work. Work found beside the
+condition while it is worked is done in this item too; that section admits no separate item.
 
 **Then the practices this item's design is read against, before any of it is worked.**
 [`§ 59`](../../config/schema.md#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against) states what a project names, what a lookup may send and what the note carries.

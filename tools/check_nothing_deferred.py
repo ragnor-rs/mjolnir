@@ -135,6 +135,23 @@ UNOWNED = re.compile(
     re.I,
 )
 
+# Work this change hands to another item, in the body or on a thread. ⛔ **No
+# exception admits it**: work found while an item is in hand is done in that
+# item, and a separate item is the same deferral with a number on it -- measured
+# on #639, where a review's dormant finding was being filed as its own issue
+# under the exception this rule used to carry. ⚠️ A closed list, and safe in
+# the same direction as the one above: a reworded hand-off passes, and a
+# reference that only relates (`Closes #12`, `see #12`) is not one of these.
+MOVED_OUT = re.compile(
+    r"\b(?:filed|split|moved|tracked|carried|deferred|parked|spun)\s+(?:out\s+|off\s+)?"
+    r"(?:as|in|into|under|to|for)\s+(?:a\s+|an\s+)?(?:(?:separate|new|follow-?up|own)\s+)*"
+    r"(?:(?:item|issue|ticket|card)\s*)?#?\w*-?\d+"
+    r"|\bfollow-?up\s+(?:item|issue|ticket|card|change)s?\b"
+    r"|\b(?:a|its own|a new)\s+(?:separate|follow-?up)\s+(?:item|issue|ticket|card)\b"
+    r"|\bfile[sd]?\s+(?:it|this|that|them|these)\s+(?:as|in)\s+(?:a|an|its own)\b",
+    re.I,
+)
+
 # Only added lines are read. A marker this change did not write is somebody
 # else's item and not a reason to refuse this merge.
 DIFF_ADDED = re.compile(r"^\+(?!\+\+)(?P<text>.*)$")
@@ -643,6 +660,39 @@ def check_no_unticked_item_in_the_body(change: Change) -> list[str]:
     return problems
 
 
+INLINE_CODE = re.compile(r"`[^`]*`")
+
+
+def check_no_work_moved_to_another_item(change: Change) -> list[str]:
+    """Work the body or a thread says went to another item rather than into this change.
+
+    ⛔ Read where a pass reports what it did with what it found -- the body and the
+    first comment of each thread -- and not in the diff, where a document stating
+    this very rule has to name the form it forbids. Fenced blocks and inline code
+    are skipped for the reason `check_no_unticked_item_in_the_body` gives: a body
+    quoting the shape must not be refused for quoting it.
+    """
+    problems: list[str] = []
+    sources = [("the body", change.body or "")]
+    sources += [(f"the thread at {thread['path']}", thread["first"]) for thread in change.threads]
+    for where, text in sources:
+        fenced = False
+        for line in text.splitlines():
+            if line.lstrip().startswith("```"):
+                fenced = not fenced
+                continue
+            if fenced:
+                continue
+            match = MOVED_OUT.search(INLINE_CODE.sub("", line))
+            if match:
+                problems.append(
+                    f"{where} hands work to another item — {match.group(0).strip()!r} in "
+                    f"{line.strip()[:120]}. Work found while this item is in hand is done in "
+                    "this change; nothing is filed out of it."
+                )
+    return problems
+
+
 def check_no_unowned_remedy_added(change: Change) -> list[str]:
     """Work a line names and nobody owns, anywhere in the diff.
 
@@ -722,6 +772,7 @@ CHECKS: list[tuple[str, Callable[[Change], list[str]]]] = [
     ("no unticked item in the body", check_no_unticked_item_in_the_body),
     ("no deferral marker added by the change", check_no_deferral_marker_added),
     ("no work added with no owner", check_no_unowned_remedy_added),
+    ("no work moved to another item", check_no_work_moved_to_another_item),
 ]
 
 
@@ -735,13 +786,15 @@ WHOLE = Change(
     body=(
         "Closes #0.\n\n"
         "One reader resolves the configuration, applies the defaults the surface marks, "
-        "and refuses what the surface does not allow.\n\n"
+        "and refuses what the surface does not allow. Relates to #12, and see #7; the gate "
+        "refuses a line such as `filed as #9`.\n\n"
         "### Test plan\n\n"
         "- [x] the self-test is green\n\n"
         "```markdown\n"
         "## Open items\n\n"
         "None.\n"
         "- [ ] the shape this gate refuses\n"
+        "The rest was filed as #9.\n"
         "```\n\n"
         "## Open items\n\n"
         "- None.\n\n"
@@ -817,6 +870,15 @@ def _plant_unresolved_outdated_thread(change: Change) -> Change:
     return change
 
 
+def _plant_thread(first: str) -> Callable[[Change], Change]:
+    def apply(change: Change) -> Change:
+        change.threads.append(
+            {"resolved": True, "outdated": False, "path": "a.py", "line": 9, "first": first})
+        return change
+
+    return apply
+
+
 def _plant_marker(path: str, text: str) -> Callable[[Change], Change]:
     def apply(change: Change) -> Change:
         change.added.append((path, text))
@@ -872,6 +934,16 @@ VIOLATIONS: list[tuple[str, str, Callable[[Change], Change]]] = [
                    "The second half is left for a later item.")),
     ("no work added with no owner", "a future change named as the owner",
      _plant_marker("docs/x.md", "A later change will carry the sweep arm.")),
+    # ⛔ The measured shape first: a review finding handed to a new issue instead of
+    # fixed in the change it was found on (#639).
+    ("no work moved to another item", "a review finding filed as its own issue",
+     _plant_body("## Open items\n\nNone.\n\nThe dormant finding was filed as #654.\n")),
+    ("no work moved to another item", "the rest split into a follow-up item",
+     _plant_body("## Open items\n\nNone.\n\nThe grammar change goes to a follow-up item.\n")),
+    ("no work moved to another item", "a key-named item on a keyed tracker",
+     _plant_body("## Open items\n\nNone.\n\nTracked in ABC-12.\n")),
+    ("no work moved to another item", "a hand-off answered on a thread",
+     _plant_thread("Agreed; I filed this as a separate issue.")),
 ]
 
 
@@ -1013,8 +1085,8 @@ def main(argv: list[str]) -> int:
             print(f"  - {problem}")
         print(
             "\nNothing is deferred: a question this change cannot answer is asked, with its "
-            "options, and work belonging to a different outcome is a separate numbered item "
-            "filed before the merge."
+            "options, and work found while the item is in hand is done in this change. "
+            "Nothing is filed out of it."
         )
         return 1
     print(f"\nPull request #{change.number} carries no open item: nothing was deferred.")

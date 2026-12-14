@@ -54,7 +54,10 @@ lines go in the reply, by step 6.
 
 ⛔ **This role runs on an explicit request to file and on nothing else.** Deciding that something
 *deserves* an item is not that request: work noticed in passing is named in the reply and stops
-there.
+there. ⛔ **Nor is a request a role writes itself out of what its own pass found** — a review
+finding, a defect met while an item is in hand. That work is done in the change in hand, by
+[§ Nothing is deferred](../../config/schema.md#nothing-is-deferred), and this role is not entered
+for it.
 
 The request should already be in the session — a chat log, a bug report, a finding quoted out of a
 document, a gap found while reading. If it is not, ask for it rather than reconstructing one.
