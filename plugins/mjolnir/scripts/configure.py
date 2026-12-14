@@ -1865,15 +1865,12 @@ ANSWERED_BY: dict[str, Answer] = {
         "wrote down cannot be told from a misaligned diagram somebody silenced "
         "(§ 38).",
     ),
-    "documents.budget": ask(
-        "Should a file's size be held, so a change that grows a skill, a document or "
-        "a section past what you state is refused? ⚠️ This block may be left out: "
-        "then the run prints each document's size and refuses none (§ 38).",
-    ),
     "documents.budget.chars_per_token": ask(
-        "How many characters does one estimated token stand for? Four is the usual "
-        "estimate for English prose; every token count the budget reads uses it "
-        "(§ 38).",
+        "Should a file's size be held, so a change that grows a skill, a document or "
+        "a section past what you state is refused? ⚠️ The `budget` block may be left "
+        "out: then the run prints each document's size and refuses none. Where it is "
+        "held: how many characters does one estimated token stand for? Four is the "
+        "usual estimate for English prose (§ 38).",
     ),
     "documents.budget.classes": ask(
         "Which kinds of file are held to a size -- skill bodies, agent files, "
@@ -1921,13 +1918,11 @@ ANSWERED_BY: dict[str, Answer] = {
     "documents.budget.baseline.tokens": ask(
         "And in estimated tokens -- its size today (§ 38).",
     ),
-    "documents.budget.always_loaded": ask(
+    "documents.budget.always_loaded.frontmatter": ask(
         "Should the text every session is handed before any work be held to a "
         "total -- skill and agent descriptions, what a SessionStart hook prints? "
-        "Omit the block where it is not (§ 38).",
-    ),
-    "documents.budget.always_loaded.frontmatter": ask(
-        "Which files' leading frontmatter is every session handed, as globs (§ 38)?",
+        "Omit `always_loaded` where it is not. Where it is: which files' leading "
+        "frontmatter is every session handed, as globs (§ 38)?",
     ),
     "documents.budget.always_loaded.commands": ask(
         "Which commands print what every session is handed -- a hook run on a "
@@ -5503,6 +5498,12 @@ PROPOSED_FIX: dict[str, dict[str, str]] = {
         "a quoted sentence is still in its document":
             "restore the quoted sentence, or update the quote in "
             "`documents.quoted` to what the document now says",
+        "a document keeps its budget":
+            "shrink the file or section the message names, or remove the entry it "
+            "says is no longer needed from `documents.budget.baseline`",
+        "the budget only shrinks":
+            "put the key the message names back to its value at the base, or take "
+            "the entry out of a first budget",
     },
     "host.checks": {
         "every entry names a workflow the host defines":

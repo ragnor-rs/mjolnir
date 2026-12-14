@@ -1442,6 +1442,10 @@ def _named(path: str, unit: str | None) -> str:
     return path if unit is None else f"{path}#{unit}"
 
 
+def _in_order(named: tuple[str, str | None]) -> tuple[str, str]:
+    return named[0], named[1] or ""
+
+
 def _entries(budget: Block | None) -> dict[tuple[str, str | None], Block]:
     found: dict[tuple[str, str | None], Block] = {}
     for entry in _blocks((budget or {}).get("baseline")):
@@ -1530,7 +1534,7 @@ def check_a_document_keeps_its_budget(subject: Subject) -> list[str]:
             problems.append(f"{name} is {_shown(size)}, within its target of {_shown(target)}, "
                             "so its entry comes off the baseline in this change.")
     held = {(path, unit) for path, unit, _size, _target in measured}
-    for key in sorted(entries, key=lambda named: (named[0], named[1] or "")):
+    for key in sorted(entries, key=_in_order):
         if key not in held:
             problems.append(f"the baseline names {_named(*key)}, which no class holds to a "
                             "target: the file or the heading is gone, or its class states no "
@@ -1544,10 +1548,11 @@ def check_a_document_keeps_its_budget(subject: Subject) -> list[str]:
                                "read as within budget (§ 38)."]
         per_token = _block(subject.budget).get("chars_per_token")
         tokens = total // per_token if isinstance(per_token, int) else total
-        ceiling = _block(loaded).get("tokens")
-        if isinstance(ceiling, int) and tokens > ceiling:
+        loaded_ceiling = _block(loaded).get("tokens")
+        if isinstance(loaded_ceiling, int) and tokens > loaded_ceiling:
             problems.append(f"the always-loaded total is {tokens} tokens, above its ceiling of "
-                            f"{ceiling}; it is made up of " + ", ".join(parts) + " characters.")
+                            f"{loaded_ceiling}; it is made up of " + ", ".join(parts)
+                            + " characters.")
     return problems
 
 
@@ -1588,9 +1593,9 @@ def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
 
     raised("documents.budget.chars_per_token", then.get("chars_per_token"),
            now.get("chars_per_token"))
-    before = _entries(then)
+    at_base = _entries(then)
     for key, entry in _entries(now).items():
-        was = before.get(key)
+        was = at_base.get(key)
         if was is None:
             problems.append(f"the baseline adds {_named(*key)}, which the base {base['name']} "
                             "does not carry: once seeded, the baseline only shrinks.")
@@ -2413,6 +2418,14 @@ def _plant_a_ceiling_raised_against_the_base(subject: Subject) -> Subject:
     return subject
 
 
+def _listed(block: Block | None, key: str) -> list[Value]:
+    """A list inside a planted budget, the list itself rather than a copy of it."""
+    value = _block(block).get(key)
+    if not isinstance(value, list):
+        raise TypeError(f"the planted budget carries no list under {key!r}")
+    return value
+
+
 def _budget_messages(subject: Subject) -> list[str]:
     return check_a_document_keeps_its_budget(subject) + check_the_budget_only_shrinks(subject)
 
@@ -2493,10 +2506,10 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
           "docs/a-document.md#a-long-section is", "comes off the baseline")
 
     gone = _with_a_budget(_a_subject())
-    _blocks(_block(gone.budget).get("baseline")).append(
+    _listed(gone.budget, "baseline").append(
         {"file": "docs/a-document.md", "unit": "a-heading-nobody-wrote", "lines": 9,
          "tokens": 9})
-    _blocks(_block(gone.base["budget"]).get("baseline")).append(
+    _listed(gone.base["budget"], "baseline").append(
         {"file": "docs/a-document.md", "unit": "a-heading-nobody-wrote", "lines": 9,
          "tokens": 9})
     reads("an entry naming a heading that is gone is reported", gone,
@@ -2512,7 +2525,7 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
           "documents.budget.baseline docs/a-document.md lines", "a-base states 9")
 
     added = _with_a_budget(_a_subject())
-    _blocks(_block(added.budget).get("baseline")).append(
+    _listed(added.budget, "baseline").append(
         {"file": "carriers/a-role/CARRIER.md", "lines": 9, "tokens": 99})
     reads("an entry added against the base is reported", added,
           "the baseline adds carriers/a-role/CARRIER.md")
