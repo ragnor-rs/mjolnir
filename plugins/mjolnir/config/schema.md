@@ -4120,6 +4120,9 @@ Then:
    fault. A key named there that the role needs is a stop, and the stop names the key.
 3. **It reads the facets it needs from the reader's output** and copies none of them into its own
    file. Each facet has a section of this surface, and the skill cites that section.
+4. **It reads the session against its own level, where the project states one for it**, by
+   [§ 57](#what-a-role-does-with-its-level), before it composes anything. A role whose level is
+   `inherit` for both halves reads nothing there.
 
 **Port fallbacks are taken, never improvised.** What a tracker or host can do is the port's answer
 ([§ 3](#the-operations-and-what-an-absent-capability-does)). Where an operation is absent, the role
@@ -4305,32 +4308,40 @@ person asked where they were in the cycle.
 
 **The lines are written for a reader who was not in the session.** Measured on a second adopter:
 the lines named the item and its leg and carried neither a status nor an address, and the person
-asked for the title, each status and each full address, with the route said as steps.
+asked for the title, each status and each full address, with the route said as steps. On the
+first reply written that way they asked for each address on the line of its subject, and for what
+comes next on a line of its own.
 
 | Line | Carries |
 |---|---|
 | `Work` | The item's title, quoted as the tracker holds it. A role working no item writes what it is doing, in a few words |
-| `Item` | The item's identifier, a dash, and the status the tracker holds it in, in the tracker's own word. A role working no item writes `none`, and the restoring role holding none writes no position statement at all, by [§ 24](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept) |
-| `Item URL` | The item's full address on the tracker. Omitted where the role works no item |
-| `PR` | The change's identifier, a dash, and the status the host holds it in, in the host's own word. The line's name is `PR` whatever the host calls a change. Omitted where no change exists |
-| `PR URL` | The change's full address on the host. Omitted where no change exists |
+| `Item` | The item's identifier, the status the tracker holds it in, in the tracker's own word, and the item's full address on the tracker, separated by dashes. A role working no item writes `none` and no address, and the restoring role holding none writes no position statement at all, by [§ 24](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept) |
+| `PR` | The change's identifier, the status the host holds it in, in the host's own word, and the change's full address on the host, separated by dashes. The line's name is `PR` whatever the host calls a change. Omitted where no change exists |
 | `Previous steps` | The steps behind this one on this item, in order and separated by commas, each said in words a reader who does not know this procedure recognises, or `none` |
-| `Current step` | What the pass is in now, said the same way. Where it is waiting, what it is waiting on and whose that is follow in brackets: the person and the question put to them, a run on the host, an exclusive resource and the tree holding it |
+| `Current step` | What the pass is in now, said the same way, and nothing of what follows it. Where it is waiting, what it is waiting on and whose that is follow in brackets: the person and the question put to them or the act that is theirs, a run on the host, an exclusive resource and the tree holding it |
+| `Next step` | What comes after the current step and whose it is, said the same way: the step this pass or the next one enters, an act that is the person's, or that the work ends here. Where the current step is waiting, what follows once the wait ends |
 
 The lines are this table's and are stated nowhere else. A role's own file cites this subsection and
 carries no copy of them, and the table is read out of this file at run time and handed to every
 session beside the register above, so a line edited here is the line every later reply opens with.
 
-**A step is said as what was done, never as the route's own word for it.** *Claimed the item and
+**A step is said as the act itself, never as the route's own word for it.** *Claimed the item and
 cut its branch* is a step a reader outside the procedure recognises; the name
 [the route's table](#what-carries-the-item-forward-and-where-it-stops-to-ask) gives the leg may
 follow it and never stands alone.
 
+**A wait is said once, and an address is said once.** What the pass is waiting on is in the
+brackets of `Current step` and is not repeated as the next step: a pass waiting on the person's
+merge writes the merge in the brackets, and `Next step` says what the merge is followed by. The
+change's address is on the `PR` line and the item's on the `Item` line, and no other line of the
+opening carries either.
+
 **A position is a reading, never a recollection.** Each status is read from the tracker and the
 host in the pass that writes it. `Previous steps` names a step only where its record exists — a
 claim published, a change open, a review recorded at the head — and the brackets of `Current step`
-name a holder only as the refusal or the host named it. A line the role could not read says
-`unread` ([§ 11](#a-report-names-what-it-could-not-establish)).
+name a holder only as the refusal or the host named it. `Next step` names a step the route or the
+person's own stated plan gives, never one the role would like to take. A line the role could not
+read says `unread` ([§ 11](#a-report-names-what-it-could-not-establish)).
 
 **Then the goal, then the outcome, then anything the person must decide, and only then the rest.**
 The goal is a sentence or two saying what the item is for, taken from the item's own stated outcome
@@ -4381,6 +4392,13 @@ enumeration whose every row came back the unremarkable way, which is one line na
 **A role's own file saying that a thing goes in the reply says that the role owes it.** Whether it
 is written in `Notes` or in the record is this test's answer and never that file's, so no role's
 file states a place of its own.
+
+**What a role's own file lists as what happens next is the `Next step` line, and is said there
+once.** The leg entered next, what enters it and what the work is waiting on are the opening's
+([the subsection above](#where-the-item-stands-said-before-anything-else)), so no part below the
+opening says them a second time. What such a list owes beyond that one line — what reading the
+work back will look like, a route that ends with no leg after it and why — is a fact like any
+other, and takes the test above.
 
 **The record has three places, taken in this order.**
 
@@ -14069,6 +14087,144 @@ Every operation exits 2 where something could not be read, and `run` and `read` 
 the project states no `at_release`. A version is kept under a file name derived from it, so any
 value a grouping carries can be one. Which tests an item names, and whether they exercise it, are
 § 55's.
+
+## 57. The model and the reasoning effort a role runs at
+
+What a role writes is read by every leg after it, and the level it was composed at cannot be read
+back off the text. An item's body and a specification carry the acceptance condition the work is
+built to, reviewed against and accepted on, so a weak reading there is paid for by every later leg.
+This section states the level a role is configured to run at, what applies it where the harness
+offers a carrier, and what a role says about the level it ran at.
+
+### The keys a level is stated with
+
+```yaml
+levels:
+  composing:
+    model: strongest                                      # default
+    effort: inherit | low | medium | high | xhigh | max   # default: xhigh
+  stated:                    # absent: every role and agent keeps the default the table below gives
+    - role: "<a role's key>"             # or `agent`, never both
+      model: "<a model, as below>"
+      effort: high
+```
+
+| who | the level where the project states nothing |
+|---|---|
+| the composing roles: the filing role (`file`), and a specification role where [§ 36](#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here) admits one | `levels.composing`, which reads `strongest` and `xhigh` unless the project states other values |
+| every other role, and every agent the toolkit ships | `inherit` for both, the session's own level. A project stating nothing changes only how items and specifications are composed |
+
+An entry of `stated` names one role by its key or one agent by its name, and states a `model`, an
+`effort` or both. A role's key is the one its skill declares under *What this carrier is*, or one
+[§ 7](#7-carrier)'s `carriers` maps, and is not the skill's own name: the filing role's is `file`.
+What an entry leaves out stays at the default the table gives that role or agent. So a project
+raises or lowers anything, and ⛔ **lowering a composing role is a value a reader of the
+configuration can see**, in `levels.composing` or in an entry, never an absence.
+
+```yaml
+levels:
+  stated:
+    role:   "<a role's key>"
+    agent:  "<an agent the toolkit ships>"
+    model:  "<`strongest`, `inherit`, a model alias, or a model's full name>"
+    effort: inherit | low | medium | high | xhigh | max
+```
+
+⛔ **The reader refuses at load** an entry naming neither a `role` nor an `agent`, or both; an
+`agent` the toolkit does not ship, or a `role` that is no role's key; an entry stating neither a
+`model` nor an `effort`; an empty `model`; a half of `levels.composing` written with no value; and
+one role or one agent stated twice.
+
+### `strongest`, and why this surface names no model
+
+⛔ **This surface carries no model's name, and neither does a default.** A name pinned here becomes
+the second-best model the day a better one ships, with nothing to report it. The word is
+`strongest`, and the carrier reads it through an order of model families, strongest first, where a
+model's family is the family word its name contains.
+
+| the session's model | what `strongest` reads |
+|---|---|
+| of the family the order opens with | held |
+| of a family lower in the order | below, and the role asks, as stated under the next heading but one |
+| of a family the order does not hold | **unranked**: held, never asked to move, and a dispatch names no model. A family newer than the order is used as it is, with no edit to the toolkit |
+
+A project that wants one model states its alias or its full name, in its own configuration.
+
+The default effort is `xhigh` and not the highest level the harness offers. The model maker's own
+guidance places most of the gain at `high`, names `xhigh` for the hardest work, and reserves the
+level above it for measuring a ceiling, where it costs more for a small and uneven gain. A project
+that wants that level states it. The readings behind both defaults, and their date, are
+[the measurement](../../../docs/configuration-surface.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
+
+### What applies a level, place by place
+
+| where the role or agent runs | what applies its level | what does not |
+|---|---|---|
+| a role in the session's own window | **nothing.** The role reads what the session is on and asks the person to raise it, as stated under the next heading | a skill's own front matter: it is one value for every project that installs the plugin, its `model` is not applied where one role enters the next, and the surfaces that take a skill by upload refuse a skill carrying either key |
+| an agent the toolkit ships, or a role run as a dispatched leg ([§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)) | the `model` and `effort` arguments of the dispatch | an agent definition's own front matter, for the first reason above. A dispatch takes a family alias for its model, so a full name is reported as not applied |
+| a surface that runs skills with no model or effort setting | nothing, and the level is reported **unread** where it cannot be read | |
+
+⛔ **So the core plugin's skills and agent definitions carry no `model` and no `effort` line**, and
+the carrier's suite fails on one. That is also what keeps the core plugin installable wherever it
+installs without this section.
+
+### What a role does with its level
+
+**A role in the session's own window, whose level reads other than `inherit` for either half, reads
+the session before it composes anything:**
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role <the role's key> \
+  --model "<the model the harness told this session it runs on>"
+```
+
+| Exit | What it read | What the role does |
+|---|---|---|
+| 0 | the session is at or above the level, or of an unranked family | goes on |
+| 3 | the session is below the level, in its model, its effort or both, or is on another model than the one the project names in full | puts the `question` it printed through the harness's question tool: set the session and be read again, or go on at the level it is on. ⛔ The role changes neither itself |
+| 4 | a half of the level could not be read, an effort word the carrier's order does not hold included | goes on, and its reply says which half went unread |
+| any other exit | the carrier failed | a stop, reported as it printed it |
+
+**A role that dispatches an agent the toolkit ships, or a leg, asks for the dispatch's arguments
+and passes them as they came back:**
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" dispatch --agent <its name> \
+  --model "<the model the harness told this session it runs on>"
+```
+
+The model is handed over on every call: it is what tells a session on an unranked family from
+one on a family the order holds, and a call made without it says in its `report` that the model
+went unread.
+
+`--role` in place of `--agent` answers for a leg the session dispatches itself, which is
+`orchestration.item: subagents`. ⚠️ A leg a workflow runs carries no level: the option a workflow
+script names a model by is not documented, so under `workflow` every leg runs at the level the
+workflow inherits, and the session starting it says so in its reply where a leg's role is stated
+at another. Where the carrier prints no argument the dispatch carries none, which is the session's
+own level. Each line under `unapplied` names a half the dispatch
+cannot carry or the harness is set to override, and goes in the role's reply.
+
+⛔ **A role says what it ran at, read from the session and never from the configuration.** The
+composing role's reply carries the `ran_at` line `check` printed: the model and the effort the
+bodies were composed at, and where each was read from. Where that differs from the level stated,
+because the person chose to go on or the harness overrode it, the reply says so. ⛔ A half that
+could not be read is reported **unread**, never as the configured one
+([§ 11](#a-report-names-what-it-could-not-establish)).
+
+### What the levels carrier holds
+
+`plugins/mjolnir/scripts/levels.py` is the one carrier:
+
+| Operation | What it does | Exits |
+|---|---|---|
+| `for` | prints the level one role or agent is configured at, and where each half came from | 0 |
+| `check` | reads the session against one role's level | 0, 3 and 4, as the table above |
+| `dispatch` | prints the arguments a dispatch of one agent or leg carries | 0 |
+
+Every operation exits 2 where the configuration could not be read or the command line was refused.
+The family order, how a session's level is read and which settings of the harness override a
+dispatch are the carrier's, stated at the functions that hold them.
 
 ## What the toolkit installs into a project, and what takes it out
 

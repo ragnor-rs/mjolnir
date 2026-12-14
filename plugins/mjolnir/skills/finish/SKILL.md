@@ -555,7 +555,8 @@ states the rule. What this role does under it:
 - **Before the merge, the six establishments above are made exactly as they are under `ask`.** Then
   the reply names the change by its address on the host, read as
   [*The ask names the change by its address on the host*](../../config/schema.md#the-ask-names-the-change-by-its-address-on-the-host)
-  states, in the brackets of the `Current step` line as the person's merge. It also quotes the
+  states, on the `PR` line, with the person's merge in the brackets of the `Current step` line. It
+  also quotes the
   reviewing leg's record and the `Evidence` summary, as an ask would. ⛔ No merge call is made, the
   policy is not run, the merge question is not asked, and nothing is recorded. The guard refuses
   every merge here, and its refusal is the setting working. A wait is waited out, so the pass ends
