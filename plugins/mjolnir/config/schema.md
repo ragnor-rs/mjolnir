@@ -6796,6 +6796,37 @@ never looked read identically otherwise. A project whose `checks` is empty is gu
 2's absence meaning there is no mirrored command to match — a configuration, not a misconfiguration,
 and the same reading § 7 gives a project that states no exclusive resource.
 
+### How often an answer that holds the call to nothing is said
+
+**A refusal is given on every call it applies to, and says why each time.** The cadence below
+reaches the answers that let the call proceed, and no other: the three proceeding answers of the
+table above, and the three ways a call is taken out of the guard — a `never_guard` command, an
+`unguarded_when_set` variable and a stood-down `escape`.
+
+**Such an answer is said where it is first given, and again where it changes.** It asks nothing of
+anyone: the call proceeds either way, and the sentence reaches the person, who did not make the
+call. A session working in a tree the host has not seen runs the same mirrored check many times
+over, and each of those calls has the same answer. Said on every one it is the same line many times
+in a row, which is the reason
+[§ 19](#how-often-a-configuration-that-does-not-resolve-is-reported) gives for its own cadence: a
+message on every call is one somebody stops reading.
+
+**Two answers are the same where the sentence is the same and so is the commit it was given at.**
+The sentence carries the reason and whatever the host reported, so each of these is a different
+answer and is said: the tree becoming clean, the commit moving, the host's runs for the commit
+changing what the guard reads, and a different reason applying. An answer that comes back after
+another one is said again. What is remembered is what was said last, never everything said so far.
+
+**What is remembered is kept per session and per tree**, so two sessions, or two trees of one
+checkout, do not silence each other's first answer. It is kept in the per-session store § 19's
+cadence uses, under a name of its own. A call naming no session has nothing to key it on and is
+answered every time, and a store that cannot be read or written is spoken past, not obeyed: saying
+it twice is noise, and silence about a guard that held nothing is the one answer
+[the proceeding direction](#which-direction-a-guard-fails-in) does not allow.
+
+An answer says that this is its cadence, so one line seen once is not read as a guard that has
+stopped looking.
+
 ## 19. A command that spends, and the supervision it is refused without
 
 ```yaml

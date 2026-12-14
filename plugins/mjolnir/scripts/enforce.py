@@ -193,6 +193,7 @@ ARM_ANCHORS = {
     "lease": "a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it",
     "already_run": "18-the-guard-on-a-command-the-host-has-already-run",
     "guardable": "what-may-be-guarded-and-the-two-ways-a-refusal-stands-down",
+    "held_nothing_cadence": "how-often-an-answer-that-holds-the-call-to-nothing-is-said",
     "behind": ("a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-"
                "reported-at"),
     "prompt": "a-merge-put-to-the-person-at-the-prompt-and-the-record-it-leaves",
@@ -205,6 +206,8 @@ LEASE_CITATION = ("schema § 7 → A lease on an exclusive resource, and the exi
 ALREADY_RUN_CITATION = "schema § 18 → The guard on a command the host has already run"
 GUARDED_CITATION = ("schema § 18 → What may be guarded, and the two ways a refusal stands "
                     "down")
+HELD_NOTHING_CADENCE_CITATION = ("schema § 18 → How often an answer that holds the call to "
+                                 "nothing is said")
 PROMPT_CITATION = ("schema § 7 → A merge put to the person at the prompt, and the record it "
                    "leaves")
 BEHIND_CITATION = ("schema § 7 → A branch that has fallen behind its base, and the two points "
@@ -2322,7 +2325,57 @@ def _call_is_in_the_root(config: Configuration, record: Block, cwd: str | None) 
 def already_run_guard(config: Configuration, command: str, *, host: HostRunIn | None = None,
                       probe: ShellRun | None = None,
                       environment: Mapping[str, str] | None = None,
-                      code: TreeRead | None = None, cwd: str | None = None) -> Block:
+                      code: TreeRead | None = None, cwd: str | None = None,
+                      session: str | None = None) -> Block:
+    """§ 18's answer for one call, said to a session as often as the surface states.
+
+    ⛔ **A refusal is returned every time, untouched.** What has a cadence is the
+    answer that holds the call to nothing: it asks nothing of anyone, so it is
+    said where it is first given and again where it changes, and otherwise the
+    call proceeds with nothing said (§ 18 → How often an answer that holds the
+    call to nothing is said).
+
+    ⚠️ **What makes two answers the same is the sentence and the commit it was
+    given at**, per tree: the sentence carries the reason and whatever the host
+    reported, and the commit is read by the arm below, never a second time here.
+    An answer given before any commit was read is keyed on the sentence alone.
+
+    ⚠️ A caller naming no session is answered every time, there being nothing to
+    key what was said on.
+    """
+    read: list[str] = []
+
+    def reading(root: str) -> tuple[str, bool, str | None]:
+        found = (code if code is not None else _this_code)(root)
+        read.append(found[0])
+        return found
+
+    answered = _already_run_answer(config, command, host=host, probe=probe,
+                                   environment=environment, code=reading, cwd=cwd)
+    said = answered.get("systemMessage")
+    if answered.get("hookSpecificOutput") or not said or not (session or "").strip():
+        return answered
+    try:
+        tree = str(Path(config.code_root).resolve())
+    except OSError:
+        return answered
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import config as reader  # noqa: PLC0415 -- the path is set one line up
+        anew = reader.said_anew(str(session), f"already_run\x00{tree}",
+                                f"{said}\x00{read[-1] if read else ''}")
+    except Exception:  # noqa: BLE001 -- an unreachable store is spoken past
+        return answered
+    if not anew:
+        return {}
+    return {"systemMessage": f"{said} Said once while it stands, and again when it changes "
+                             f"({HELD_NOTHING_CADENCE_CITATION})."}
+
+
+def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn | None = None,
+                        probe: ShellRun | None = None,
+                        environment: Mapping[str, str] | None = None,
+                        code: TreeRead | None = None, cwd: str | None = None) -> Block:
     """Refuse a local run of a command the host's own runs have already made.
 
     ⛔ **Nothing is read here that the facet already states.** Which run mirrors
@@ -2739,6 +2792,7 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
     answered = already_run_guard(
         loaded, command, host=runs, probe=probe, code=code,
         cwd=str(payload.get("cwd") or "") or None,
+        session=str(payload.get("session_id") or ""),
     )
     if answered.get("hookSpecificOutput"):
         return answered
@@ -3879,7 +3933,7 @@ A_FORM_MIRRORED_RUN: list[Value] = [{
 def _a_project(checks: Value, never_guard: list[str] | None = None,
                escape: str | None = None, operational_when: str | None = None,
                repo: str = "an-owner/a-repository", command_roots: Value = None,
-               unguarded_when_set: list[str] | None = None) -> Config:
+               unguarded_when_set: list[str] | None = None, root: str = ".") -> Config:
     """A loadable configuration carrying this facet and this guard's own keys.
 
     ⛔ Built from an example and loaded through the shared reader rather than
@@ -3915,7 +3969,7 @@ def _a_project(checks: Value, never_guard: list[str] | None = None,
         unguarded: list[Value] = list(unguarded_when_set)
         stated["unguarded_when_set"] = unguarded
     data["already_run"] = stated
-    return reader.load_text(yaml.safe_dump(data), ".", check_paths=False)
+    return reader.load_text(yaml.safe_dump(data), root, check_paths=False)
 
 
 class _HostAnswers(TypedDict, total=False):
@@ -5814,7 +5868,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                     host_code: int = 0, tree: TreeRead | None = None,
                     merge_status: str | None = None,
                     environment: Mapping[str, str] | None = None, probe: ShellRun | None = None,
-                    cwd: str | None = None) -> Block:
+                    cwd: str | None = None, session: str | None = None) -> Block:
             return already_run_guard(
                 project if project is not None else _a_project(A_MIRRORED_RUN),
                 command,
@@ -5825,6 +5879,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 environment=environment if environment is not None else {},
                 probe=probe,
                 cwd=cwd,
+                session=session,
             )
 
         def message_of(answer: Block) -> str:
@@ -5858,6 +5913,70 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         ):
             check(f"{label}: still the command, and refused", denied(already(command)),
                   repr(already(command))[:160])
+
+        # --- how often an answer that holds nothing is said ------------------
+        #
+        # ⛔ The measured defect: a tree carrying edits the host has not seen
+        # answers every mirrored call the same way, and the sentence reached the
+        # person on each one. Each session below is this block's own, so no
+        # answer given elsewhere in the suite is what silences or speaks here.
+        out.append("")
+        out.append("An answer that holds the call to nothing is said once while it stands:")
+        told = "a-session-told-once"
+        unseen = _a_tree(dirty=True)
+        moved_on = _a_tree(head="a-later-commit", dirty=True)
+        pushed = _a_tree(head="a-later-commit")
+
+        def notice(session: str | None = told, tree: TreeRead = unseen,
+                   runs: list[Value] | None = None, project: Config | None = None,
+                   command: str = "a-mirrored-command") -> Block:
+            return already(command, project=project, runs=runs, tree=tree, session=session)
+
+        opening = notice()
+        check("the first call against an edited tree is told nothing has run",
+              NOTHING_HAS_RUN in message_of(opening), repr(opening)[:160])
+        check("and is told how often, citing where that is stated",
+              HELD_NOTHING_CADENCE_CITATION in message_of(opening), message_of(opening)[-160:])
+        check("the same call again, the tree and the commit unchanged, is told nothing",
+              all(notice() == {} for _ in range(3)))
+        check("and so is another mirrored form of it, the answer being the same one",
+              notice(command="a-mirrored-command --with-a-flag") == {})
+        check("a caller naming no session is told every time",
+              all(NOTHING_HAS_RUN in message_of(notice(session=None)) for _ in range(2)))
+        check("and another session is told its own first time",
+              NOTHING_HAS_RUN in message_of(notice(session="a-session-told-later")))
+        another_tree = _a_project(A_MIRRORED_RUN, root=str(fresh("another-tree")))
+        check("a second tree of the same session is told its own first time",
+              NOTHING_HAS_RUN in message_of(notice(project=another_tree)))
+        check("which did not unsay the first tree's, still standing", notice() == {})
+
+        out.append("")
+        out.append("And it is said again where the answer changes:")
+        check("the commit moving under the same edits is told again",
+              NOTHING_HAS_RUN in message_of(notice(tree=moved_on)))
+        clean = notice(tree=pushed, runs=[])
+        check("the tree becoming clean, with no run for its commit, is a different answer and told",
+              "no run of" in message_of(clean), repr(clean)[:200])
+        check("and that one is not repeated either", notice(tree=pushed, runs=[]) == {})
+        not_started = notice(tree=pushed, runs=[_a_run(conclusion="startup_failure")])
+        check("the host's runs for the commit changing what is read is told",
+              "startup_failure" in message_of(not_started), repr(not_started)[:200])
+        unread_commit = notice(tree=_a_tree(unread="the commit could not be read"))
+        check("a different reason is told",
+              UNESTABLISHED in message_of(unread_commit), repr(unread_commit)[:200])
+        check("and an answer that returns after another one is told again, not kept as said",
+              NOTHING_HAS_RUN in message_of(notice(tree=moved_on)))
+
+        out.append("")
+        out.append("A refusal is never one of the answers that goes quiet:")
+        check("the same refused call is refused every time it is made, and says why",
+              all(denied(a) and "A workflow" in reason(a)
+                  for a in (already("a-mirrored-command", session="a-session-refused")
+                            for _ in range(3))))
+        check("and a refusal does not stand in for the notice that follows it",
+              NOTHING_HAS_RUN in message_of(notice(session="a-session-refused")))
+        check("nor is it silenced by the notice having been said",
+              denied(already("a-mirrored-command", session=told)))
 
         # --- § 1's command roots, on this side of the facet -----------------
         #
@@ -6263,6 +6382,26 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("and nothing was held on its way to being refused",
               not live_leases(where, 1000.0),
               f"{len(live_leases(where, 1000.0))} lease(s) left behind")
+
+        # ⛔ § 18's cadence on the route a session's call actually takes: the
+        # guard is told the session by the event, so an arm handing none over
+        # would answer every call and pass every check on the arm alone.
+        out.append("")
+        out.append("And the event's own session is what the cadence is kept for:")
+
+        def at_the_event(session: str) -> Block:
+            return guard_answer(
+                _call("a-mirrored-command", session=session), config=_a_project(A_MIRRORED_RUN),
+                now=1000.0, store=fresh("already-run-cadence"), host=_a_host(comments=[]),
+                runs=_a_host_making(runs=[_a_run()]), code=_a_tree(dirty=True),
+            )
+
+        check("a session's first proceeding call is told nothing has run",
+              NOTHING_HAS_RUN in message_of(at_the_event("a-session-at-the-event")),
+              repr(at_the_event("another-session-at-the-event"))[:160])
+        check("and its next one is told nothing, the answer standing",
+              at_the_event("a-session-at-the-event") == {},
+              repr(at_the_event("a-session-at-the-event"))[:160])
 
         # --- what a project that states no configuration gets ---------------
         #
