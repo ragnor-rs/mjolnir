@@ -5054,6 +5054,6 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   be read from inside the agent. The head alias of the order is on the dispatch tool's own list
   of models in that build.
 - **Not measured:** a dispatch's effort as the agent ran it; the question put by a filing pass
-  over a session below its level; and anything on claude.ai or Cowork. The carrier's suite holds
-  each case against planted configurations and transcripts, at
+  over a session short of the top of an order; and anything on claude.ai or Cowork. The
+  carrier's suite holds each case against planted configurations and transcripts, at
   [`schema.md § 57 → The carrier`](../plugins/mjolnir/config/schema.md#what-the-levels-carrier-holds).
