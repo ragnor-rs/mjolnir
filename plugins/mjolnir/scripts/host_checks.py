@@ -1404,7 +1404,7 @@ def self_test() -> int:
     # ⛔ `reaches`, the already-run guard's question of a change not on the host
     # yet (§ 18): asked over every type the next push may produce, and reached
     # only where all of them reach it.
-    records = {config.as_text(r["workflow"]): r for r in three_workflows.mirrors()}
+    by_workflow = {config.as_text(r["workflow"]): r for r in three_workflows.mirrors()}
     both = ("opened", "synchronize")
     for label, workflow, kinds, expected in (
         ("a workflow with no type clause is reached over both types",
@@ -1418,8 +1418,8 @@ def self_test() -> int:
         ("and asking no type at all is no answer",
          "A workflow", (), NO_ANSWER),
     ):
-        answered = reaches(records[workflow], A_PULL_REQUEST, "main", kinds, ["a-tree/a-file"])
-        check(label, answered["answer"] == expected, f"answered {answered!r}")
+        reach = reaches(by_workflow[workflow], A_PULL_REQUEST, "main", kinds, ["a-tree/a-file"])
+        check(label, reach["answer"] == expected, f"answered {reach!r}")
     # ⛔ § 2's ranking per workflow: a job that filters the change out does not
     # unmake a sibling job's run that reaches it.
     reach_jobs = reaching(_a_configuration(FOUR_JOBS), A_PULL_REQUEST, "main", None,

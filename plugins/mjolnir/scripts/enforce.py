@@ -6260,13 +6260,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         _a_commit(Path(worktree), "a-committed-file.txt")
         Path(worktree, "base.txt").write_text("an edit\n", encoding="utf-8")
         Path(worktree, "an-untracked-file.txt").write_text("new\n", encoding="utf-8")
-        branch, base, paths, unread = _this_change(worktree)
+        change_read = _this_change(worktree)
         check("the change's branch and base are read off the tree and the claim carrier",
-              (branch, base, unread) == ("a-branch", "main", None),
-              repr((branch, base, unread)))
+              (change_read[0], change_read[1], change_read[3]) == ("a-branch", "main", None),
+              repr(change_read))
         check("and its paths are every path it differs from the base by, committed or not",
-              paths == ["a-committed-file.txt", "an-untracked-file.txt", "base.txt"],
-              repr(paths))
+              change_read[2] == ["a-committed-file.txt", "an-untracked-file.txt", "base.txt"],
+              repr(change_read))
         _in(worktree, "checkout", "--quiet", "--detach")
         check("a tree whose branch cannot be read is unestablished, never a change",
               _this_change(worktree)[3] is not None, repr(_this_change(worktree)))
