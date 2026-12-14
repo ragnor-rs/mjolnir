@@ -455,11 +455,12 @@ def self_test() -> int:
 
     print("The role:")
     role = config.role_text(os.path.join(HERE, "..", "skills", "deploy"))
-    runs = f'/scripts/{os.path.basename(__file__)}" run '
-    check("the deploying role runs this carrier", runs in role)
-    held, reddened = config.probe_follows_a_move(role, runs, lambda text: runs in text)
-    check("and still does where the command is moved into a reference", held)
-    check("and reddens where it is deleted from both", reddened)
+    invocation = f'/scripts/{os.path.basename(__file__)}" run '
+    check("the deploying role runs this carrier", invocation in role)
+    moved_held, moved_reddened = config.probe_follows_a_move(
+        role, invocation, lambda text: invocation in text)
+    check("and still does where the command is moved into a reference", moved_held)
+    check("and reddens where it is deleted from both", moved_reddened)
 
     print(f"\n{'FAILED' if failures else 'OK'}")
     return 1 if failures else 0

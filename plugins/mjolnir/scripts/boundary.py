@@ -1764,10 +1764,10 @@ def self_test() -> int:
             check(f"and `{name}` without `{owed}` reddens",
                   bool(reads_the_comments(roles[name].replace(owed, ""))))
     if ingesting:
-        held, reddened = config.probe_follows_a_move(
+        moved_held, moved_reddened = config.probe_follows_a_move(
             roles[ingesting[0]], COMMENTS_READ, lambda text: not reads_the_comments(text))
-        check(f"and `{COMMENTS_READ}` moved into a reference still reads", held)
-        check("and reddens where it is deleted from both", reddened)
+        check(f"and `{COMMENTS_READ}` moved into a reference still reads", moved_held)
+        check("and reddens where it is deleted from both", moved_reddened)
     check("and the surface still carries the rule they cite",
           COMMENTS_RULE[1:] in [_anchor(line.lstrip("# ")) for line in
                                 SURFACE.read_text(encoding="utf-8").splitlines()
