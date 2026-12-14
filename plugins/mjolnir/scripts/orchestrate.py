@@ -1528,8 +1528,13 @@ def _suite() -> int:
         check("the change's head is read from the host", states["change"] == "present")
         check("a ledger the item does not keep is not due", states["ledger"] == "not_due"
               and states["qa_bundle"] == "not_due")
+
+        def none_kept(_argv: list[str], _cwd: str) -> tuple[int, str]:
+            return 1, "a document is missing"
+
+        unworked = table(records(workflow, "7", "o/r#9", root, host=host([]), run=none_kept))
         check("⛔ the research documents are due where no worker runs, and absent until kept",
-              states["research"] == "absent", repr(states))
+              unworked["research"] == "absent", repr(unworked))
         recorded = table(records(workflow, "7", "o/r#9", root, host=host(review)))
         check("each review answer recorded on the change is present",
               recorded["review_depth"] == "present" and recorded["plan_run_by"] == "present",

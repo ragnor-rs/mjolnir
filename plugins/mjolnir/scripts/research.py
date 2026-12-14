@@ -1206,11 +1206,13 @@ def self_test() -> int:
 
         # --- the documents in the role's own window, and the practice note ---
         window: dict[str, object] = {**_plan("7", []), "mode": "none", "tree": root}
-        ok, detail = refused(_writer(directory, root, json.dumps(
-            {**window, "workers": _plan("7")["workers"]})), "still names workers")
+        crewed: dict[str, object] = dict(window)
+        crewed["workers"] = _plan("7")["workers"]
+        ok, detail = refused(_writer(directory, root, json.dumps(crewed)), "still names workers")
         check_that("a window plan naming workers is refused", ok, detail)
-        ok, detail = refused(_writer(directory, root, json.dumps(
-            {**window, "mode": "sometimes"})), "none of")
+        moded: dict[str, object] = dict(window)
+        moded["mode"] = "sometimes"
+        ok, detail = refused(_writer(directory, root, json.dumps(moded)), "none of")
         check_that("a plan whose mode is outside the alternation is refused", ok, detail)
         write(directory, root, "7", "plan", json.dumps(window))
         write(directory, root, "7", "research", "read a.txt; nothing unestablished")
