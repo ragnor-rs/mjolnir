@@ -7616,7 +7616,12 @@ standing on the default branch reads no item off its own tree while sibling tree
 | Plan | [The plan the person stated](#the-plan-a-person-stated-for-the-next-session). Where none was recorded, the first item [§ 12](#12-ordering)'s ordering offers that nothing in flight names, by identifier and title, stated as what a start would take |
 
 - ⛔ **A claim that could not be read is reported unread, never as free**, and a listing that
-  failed is named beside whatever the other listings found.
+  failed is named beside whatever the other listings found. *Nothing is in flight* is said only
+  where every listing was read.
+- ⛔ **Every call the three make is held to a bound**, and what did not answer inside it is
+  unread: the opening is the first thing a session reads, and a call that hangs is a session
+  that never starts. A claim's reading that passes its bound is stopped, with whatever it
+  started, and never left running behind the reply.
 - ⛔ **The ordering is read and never re-derived**, by § 12, and the item it offers is named and
   not entered. A candidate somebody holds is passed over and named with who holds it, and so is
   one whose work has already merged.
@@ -7632,16 +7637,19 @@ standing on the default branch reads no item off its own tree while sibling tree
   the statement and the goal come first and the three answers follow them.
 - **Below the three, the reply takes § 8's parts**
   ([What a reply says below the opening](#what-a-reply-says-below-the-opening-and-where-the-rest-goes)):
-  a question for the person above everything, and `Notes` for what the test there admits. The
-  record is the one part this section places differently, below.
+  a question for the person directly below the three and above every part, and `Notes` for
+  what the test there admits. The record is the one part this section places differently,
+  below.
 
 ⛔ **Every other reading is still taken, and is written to a record the reply points at in one
 line.** The record is kept in the repository's own git directory beside the plans, so no tree shows
 it, no commit carries it and it needs no artifact store. There is one per session on a branch,
 since sessions opening on the default branch are the ordinary case and a record per branch let
-one session's replace another's. It carries a section per reading, each opening with its
-verdict. One with a section missing, empty or carrying no verdict is refused: a record with a
-reading left out reads to the next person as a reading that found nothing.
+one session's replace another's. A record is kept thirty days from when it was written, and
+is removed by a later load on the same branch after that. It carries a section per reading,
+each opening with its verdict. One with a section missing, empty or carrying no verdict is
+refused: a record with a reading left out reads to the next person as a reading that found
+nothing.
 
 **A reading reaches the reply itself only where it changes what the person does next**: a dirty or
 unpushed tree, a claim that is possibly abandoned, an item whose state disagrees with its branch, a

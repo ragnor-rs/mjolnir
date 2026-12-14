@@ -68,6 +68,9 @@ Usage:
     load.py brief [--here DIR]         what a person needs to choose the work: the
                                        items in flight and who holds each, the
                                        iteration, the plan or the next item
+    load.py claim-reading --repo-root DIR --branch NAME [--remote NAME] [--tree-dir DIR]
+                                       one claim's reading, which `brief` takes in
+                                       a process it can stop
     load.py record --root DIR          keep this load's readings where the reply
                 --session ID           points at them, one record per session
                 --file PATH | --form
@@ -1595,6 +1598,8 @@ class Flight(TypedDict):
     change: Optional[Change]
     change_unread: bool
     working_copy: Optional[str]
+    mine: bool
+    landed: bool
     holder: str
     said: str
     unestablished: list[str]
@@ -1706,13 +1711,18 @@ TERMINAL = "terminal"
 # rather than dropped.
 COUNTED_VALUES = 3
 
-# How long one call to the host, and one claim's reading, may take before it is
-# reported unread. ⛔ A bound for `BASE_TIMEOUT`'s reason: the opening is the
-# first thing a session reads, and a call that hangs is a session that never
-# starts. ⚠️ A claim's reading is several calls the claim carrier makes with no
-# bound of its own, so the bound is held around the whole of it.
+# How long one call to the host, one claim's reading, and every claim's reading
+# together may take before what is left is reported unread. ⛔ A bound for
+# `BASE_TIMEOUT`'s reason: the opening is the first thing a session reads, and a
+# call that hangs is a session that never starts. ⚠️ A claim's reading is
+# several calls the claim carrier makes with no bound of its own, so it is taken
+# in a process of its own and that process is stopped at the bound -- with every
+# git and host call it started, which a thread left running would not be. The
+# tracker's calls are bounded where they are made, by each implementation, and
+# the ordering's by its one runner.
 HOST_TIMEOUT = 30.0
 CLAIM_TIMEOUT = 60.0
+CLAIMS_BUDGET = 180.0
 
 # How many open changes one listing asks the host for. A listing that comes back
 # this long is reported as cut, never as whole.
@@ -1726,10 +1736,10 @@ CHANGES_LISTED = 200
 # own words what went unread.
 PROCEDURE_WORDS = ("leg", "route", "tree", "carrier", "reading")
 
-# The record a load keeps its own readings in, beside the plans, and how many of
-# a branch's records are kept once a newer one is written.
+# The record a load keeps its own readings in, beside the plans, and how long a
+# branch's records are kept once a newer one is written (§ 24).
 RECORD_SUBDIR = "loads"
-RECORDS_KEPT = 10
+RECORD_DAYS = 30
 
 # The verdicts a record's section opens with (§ 24).
 VERDICTS = ("taken", "unavailable", "unanswered")
@@ -1900,29 +1910,100 @@ def _held_by(
     ), missing
 
 
-def _within(seconds: float, call: Callable[[], "carrier.Status"]) -> "carrier.Status":
-    """One claim's reading, or `ClaimError` where it did not come back in time."""
-    import threading  # noqa: PLC0415 -- only a bounded reading needs a thread
+def _published(root: str, remote: str) -> list[str]:
+    """Every branch in the namespace the claims live in, the host's listing held to a bound."""
+    import subprocess  # noqa: PLC0415 -- only the bound's own exception is needed
 
-    answered: list[carrier.Status] = []
-    failed: list[BaseException] = []
+    if not carrier.remote_url(root, remote):
+        return [name for name, _sha in carrier.all_refs(root, remote)]
+    try:
+        proc = carrier.git(root, "ls-remote", "--heads", remote, check=False,
+                           timeout=HOST_TIMEOUT)
+    except subprocess.TimeoutExpired as late:
+        raise carrier.ClaimError(
+            f"`{remote}` did not answer within {HOST_TIMEOUT:.0f}s"
+        ) from late
+    if proc.returncode != 0:
+        raise carrier.ClaimError(f"could not read `{remote}`: {proc.stderr.strip()}")
+    found: list[str] = []
+    for line in proc.stdout.splitlines():
+        ref = line.partition("\t")[2].strip()
+        if ref.startswith(carrier.REFS_PREFIX):
+            found.append(ref[len(carrier.REFS_PREFIX):])
+    return found
 
-    def ask() -> None:
+
+def status_block(held: "carrier.Status") -> Block:
+    """A claim's reading as the `claim-reading` arm prints it."""
+    live = held.liveness
+    liveness: Block | None = None if live is None else {
+        "live": live.live, "reason": live.reason, "landed": live.landed,
+        "provisional": live.provisional, "unestablished": [*live.unestablished],
+    }
+    return {
+        "taken": held.taken, "ref_sha": held.ref_sha, "local_only": held.local_only,
+        "holder_unestablished": [*held.holder.unestablished], "liveness": liveness,
+    }
+
+
+def claim_reading(
+    root: str, branch: str, remote: str, tree_dir: str | None,
+    timeout: float = CLAIM_TIMEOUT,
+) -> "carrier.Status":
+    """One claim's reading, taken in a process of its own and stopped at the bound.
+
+    ⛔ **Stopped, not abandoned**: the process is the leader of its own group, and
+    the group is killed where the bound passes, so no fetch the reading started
+    is still writing into the repository while the next claim is read or after
+    the opening says what was fetched. A reading that did not come back is
+    `ClaimError`, which the caller reports as unread.
+    """
+    import signal  # noqa: PLC0415 -- only the stop needs it
+    import subprocess  # noqa: PLC0415 -- and only this arm starts a process
+
+    command = [sys.executable, os.path.abspath(__file__), "claim-reading",
+               "--repo-root", root, "--branch", branch, "--remote", remote]
+    if tree_dir:
+        command += ["--tree-dir", tree_dir]
+    try:
+        proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                text=True, start_new_session=True)
+    except OSError as error:
+        raise carrier.ClaimError(f"the claim's reading could not be started ({error})") from error
+    try:
+        printed, said = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired as late:
         try:
-            answered.append(call())
-        except BaseException as error:  # noqa: BLE001 -- handed back to the caller's thread
-            failed.append(error)
-
-    # ⚠️ A daemon, so a call that never returns does not hold the process open
-    # once the opening has been printed.
-    worker = threading.Thread(target=ask, daemon=True)
-    worker.start()
-    worker.join(seconds)
-    if failed:
-        raise failed[0]
-    if not answered:
-        raise carrier.ClaimError(f"the claim's reading did not come back within {seconds:.0f}s")
-    return answered[0]
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            proc.kill()
+        proc.communicate()
+        raise carrier.ClaimError(
+            f"the claim's reading did not come back within {timeout:.0f}s and was stopped"
+        ) from late
+    exited: int = proc.wait()
+    if exited != 0:
+        raise carrier.ClaimError(said.strip() or "the claim's reading failed")
+    try:
+        parsed: object = json.loads(printed)
+    except ValueError as error:
+        raise carrier.ClaimError("the claim's reading did not parse") from error
+    held = as_block(as_value(parsed))
+    stated = held.get("liveness")
+    live = as_block(stated)
+    return carrier.Status(
+        taken=bool(held.get("taken")),
+        ref_sha=as_text(held.get("ref_sha")) or None,
+        holder=carrier.Holder(
+            unestablished=[str(one) for one in as_list(held.get("holder_unestablished"))],
+        ),
+        liveness=None if stated is None else carrier.Liveness(
+            bool(live.get("live")), as_text(live.get("reason")),
+            landed=bool(live.get("landed")), provisional=bool(live.get("provisional")),
+            unestablished=[str(one) for one in as_list(live.get("unestablished"))],
+        ),
+        local_only=bool(held.get("local_only")),
+    )
 
 
 def in_flight(
@@ -1930,7 +2011,7 @@ def in_flight(
     prefixes: tuple[str, ...] = (), key: str | None = None, here: str | None = None,
     titles: Titles | None = None, changes: Changes | None = None,
     status: Statuses | None = None, occupants: Occupants | None = None,
-    timeout: float = CLAIM_TIMEOUT,
+    timeout: float = CLAIM_TIMEOUT, budget: float = CLAIMS_BUDGET,
 ) -> InFlight:
     """Every item with a published claim, a working copy or an open change, in one repository.
 
@@ -1951,10 +2032,9 @@ def in_flight(
     project key a tracker that keys its items puts in a branch name. A branch an
     open change or a working copy holds is listed whatever it is called.
     """
+    import time  # noqa: PLC0415 -- only the claims' shared budget reads a clock
+
     root = str(root)
-    ask_status = status or (
-        lambda where, branch, far, trees: carrier.status(where, branch, far, None, trees)
-    )
     ask_occupants = occupants or carrier.foreign_occupants
     checked: list[str] = []
     unread: list[str] = []
@@ -1963,7 +2043,7 @@ def in_flight(
     branches: list[str] = []
     hosted = bool(carrier.remote_url(root, remote))
     try:
-        published = [name for name, _sha in carrier.all_refs(root, remote)]
+        published = _published(root, remote)
     except carrier.ClaimError as error:
         published = []
         unread.append(f"the branches published on `{remote}` could not be listed")
@@ -2016,18 +2096,34 @@ def in_flight(
             own = path
 
     items: list[Flight] = []
+    until = time.monotonic() + budget
     for branch in sorted(set(branches)):
         item = item_of(branch, key)
         change = opened.get(branch)
         copy = copies.get(branch)
+        mine = copy is not None and copy == own
+        landed = False
+        left = until - time.monotonic()
         try:
-            held = _within(timeout, lambda: ask_status(root, branch, remote, tree_dir))
-        except carrier.ClaimError as error:
-            holder, said, missing = HOLDER_UNREAD, "who holds it could not be checked", [str(error)]
-        else:
-            holder, said, missing = _held_by(
-                held, copy, change, copy is not None and copy == own, ask_occupants,
+            if left <= 0:
+                raise carrier.ClaimError(
+                    f"the claims' readings together passed {budget:.0f}s, so this one was not taken"
+                )
+            held = (
+                status(root, branch, remote, tree_dir) if status
+                else claim_reading(root, branch, remote, tree_dir, min(timeout, left))
             )
+        except carrier.ClaimError as error:
+            # ⛔ Where the session stands is known on this machine, whatever the claim's
+            # reading did: a session in its own item's working copy holds that item with
+            # the host unreachable too.
+            missing = [str(error)]
+            holder, said = HOLDER_UNREAD, "who holds it could not be checked"
+            if mine:
+                holder, said = THIS_SESSION, "held by this session; its claim could not be checked"
+        else:
+            landed = held.liveness is not None and held.liveness.landed
+            holder, said, missing = _held_by(held, copy, change, mine, ask_occupants)
             if missing and holder not in (THIS_SESSION, ANOTHER_SESSION):
                 said += "; part of this could not be checked"
         title, untitled = (None, "no item is named in its branch") if item is None else (
@@ -2037,6 +2133,7 @@ def in_flight(
             "item": item, "title": title, "title_unread": None if title else untitled,
             "branch": branch, "change": change,
             "change_unread": changes_unread and change is None, "working_copy": copy,
+            "mine": mine, "landed": landed,
             "holder": holder, "said": said, "unestablished": missing,
         })
     return {"root": root, "checked": checked, "unread": unread, "why": why, "items": items}
@@ -2262,13 +2359,19 @@ def brief_lines(
         lead = f"In `{flight['root']}`: " if several else ""
         if not flight["items"]:
             checked = ", ".join(flight["checked"]) or "nothing"
-            lines.append(f"- {lead}Nothing is in flight. Checked: {checked}.")
+            # ⛔ *Nothing is in flight* is said only where every listing was read.
+            found = (
+                "Nothing was found in flight, and not everything could be checked."
+                if flight["unread"] else "Nothing is in flight."
+            )
+            lines.append(f"- {lead}{found} Checked: {checked}.")
         for one in flight["items"]:
             change = one["change"]
             where = (
                 f"change #{change['number']} {change['state']}" if change is not None
+                else "merged" if one["landed"]
                 else "its change went unread" if one["change_unread"]
-                else "merged" if one["holder"] == LANDED else "no change opened"
+                else "no change opened"
             )
             lines.append(
                 f"- {lead}{_named(one['item'], one['title'])} — branch "
@@ -2336,7 +2439,8 @@ def record_path(root: str | Path, session: str) -> str | None:
     if plan is None or not slug.strip("._"):
         return None
     held = Path(plan)
-    return str(held.parent.parent / RECORD_SUBDIR / f"{held.stem}.{slug}.md")
+    # ⛔ A directory per branch, so no file name of one branch can be matched by another's.
+    return str(held.parent.parent / RECORD_SUBDIR / held.stem / f"{slug}.md")
 
 
 def record_form() -> str:
@@ -2354,10 +2458,11 @@ def record(root: str | Path, text: str, session: str) -> tuple[str | None, list[
     directory and to no tree (§ 24). ⛔ **A reading with no verdict is refused
     rather than recorded**: every reading is still taken, and a record with a
     section missing, blank or left as the form printed it reads to the next
-    person as a reading that found nothing. An older record of the same branch
-    is removed once more than `RECORDS_KEPT` are held.
+    person as a reading that found nothing. A record of the same branch written
+    more than `RECORD_DAYS` days ago is removed, and no other is.
     """
     import tempfile  # noqa: PLC0415 -- only the record's write needs a scratch file
+    import time  # noqa: PLC0415 -- and only the removal of old ones reads a clock
 
     sections: dict[str, str] = {}
     current: str | None = None
@@ -2392,13 +2497,10 @@ def record(root: str | Path, text: str, session: str) -> tuple[str | None, list[
     with os.fdopen(handle_no, "w", encoding="utf-8") as handle:
         handle.write(text if text.endswith("\n") else text + "\n")
     os.replace(partial, path)
-    branch = os.path.basename(path).split(".", 1)[0]
-    older = sorted(
-        (one for one in Path(folder).glob(f"{branch}.*.md") if str(one) != path),
-        key=_mtime, reverse=True,
-    )
-    for stale in older[RECORDS_KEPT - 1:]:
-        stale.unlink(missing_ok=True)
+    oldest = time.time() - RECORD_DAYS * 86400
+    for one in Path(folder).glob("*.md"):
+        if str(one) != path and _mtime(one) < oldest:
+            one.unlink(missing_ok=True)
     return path, []
 
 
@@ -2429,7 +2531,7 @@ def brief(
         next_offered(configuration.skills_root, everything, titles=titled, orderer=orderer)
         if stated["plan"] is None and not stated["unestablished"] else None
     )
-    holds = any(one["holder"] == THIS_SESSION for one in everything)
+    holds = any(one["mine"] for one in everything)
     # ⛔ Everything the opening could not establish, with the reason as whatever
     # answered worded it: the lines say what went unread in plain words, and
     # this is where the role reads why.
@@ -2890,18 +2992,55 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
               and all(one["holder"] == HOLDER_UNREAD for one in unasked["items"]),
               repr(unasked["items"]))
 
-        def stalls(_root: str, _branch: str, _remote: str,
-                   _trees: Optional[str]) -> "carrier.Status":
-            time.sleep(1.0)
-            return landed_now
+        own_unasked = in_flight(clone, tree_dir="trees", prefixes=("feature",), titles=titled,
+                                changes=one_change, occupants=nobody, status=refuses,
+                                here=second)
+        check("⛔ a session standing in its own item's working copy holds that item where "
+              "its claim could not be read too",
+              held_in(own_unasked).get("42") == THIS_SESSION
+              and [one["mine"] for one in own_unasked["items"] if one["item"] == "42"] == [True],
+              repr(held_in(own_unasked)))
 
-        stalled = in_flight(clone, tree_dir="trees", prefixes=("feature",), titles=titled,
-                            changes=one_change, occupants=nobody, status=stalls, timeout=0.05)
-        check("⛔ a claim whose reading does not come back in time is unread, and the "
-              "opening is still written",
-              len(stalled["items"]) == 4
-              and all(one["holder"] == HOLDER_UNREAD for one in stalled["items"]),
-              repr(held_in(stalled)))
+        real = claim_reading(clone, "feature/44-landed", "origin", "trees")
+        direct = carrier.status(clone, "feature/44-landed", "origin", None, "trees")
+        check("a claim's reading taken in a process of its own is the claim carrier's reading",
+              real.taken == direct.taken and real.ref_sha == direct.ref_sha
+              and real.liveness is not None and direct.liveness is not None
+              and real.liveness.landed is True
+              and real.liveness.reason == direct.liveness.reason, repr(status_block(real)))
+        stopped_at = time.monotonic()
+        try:
+            claim_reading(clone, "feature/43-third", "origin", "trees", timeout=0.001)
+            late = "it came back"
+        except carrier.ClaimError as error:
+            late = str(error)
+        check("⛔ a claim's reading that does not come back in time is stopped, not left "
+              "running, and is unread",
+              "was stopped" in late and time.monotonic() - stopped_at < 10, late)
+        spent = in_flight(clone, tree_dir="trees", prefixes=("feature",), titles=titled,
+                          changes=one_change, occupants=nobody, budget=0.0)
+        check("⛔ once the claims' readings together pass their budget the rest are unread, "
+              "and the opening is still written",
+              len(spent["items"]) == 4
+              and all(one["holder"] == HOLDER_UNREAD
+                      and any("together passed" in missed for missed in one["unestablished"])
+                      for one in spent["items"]),
+              repr([one["unestablished"] for one in spent["items"]]))
+        merged_mine: Flight = {
+            "item": "42", "title": "the title of 42", "title_unread": None,
+            "branch": "feature/42-second", "change": None, "change_unread": False,
+            "working_copy": second, "mine": True, "landed": True, "holder": THIS_SESSION,
+            "said": "held by this session; its work is already merged", "unestablished": [],
+        }
+        merged_lines = brief_lines(
+            [{"root": clone, "checked": [], "unread": [], "why": [], "items": [merged_mine]}],
+            no_iteration, plan_reading(clone), None,
+        )
+        check("⛔ an item whose work is merged is never said to have no change opened, "
+              "whoever holds it",
+              any("merged — held by this session" in line for line in merged_lines)
+              and not any("no change opened" in line for line in merged_lines),
+              repr(merged_lines))
 
         def unlisted(_root: str, _remote: str) -> tuple[
                 Optional[dict[str, Change]], Optional[str]]:
@@ -2917,6 +3056,15 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
               not any("no change opened" in line for line in partial_lines)
               and any("its change went unread" in line for line in partial_lines),
               repr(partial_lines))
+        blind_lines = brief_lines(
+            [{"root": clone, "checked": ["the working copies on this machine"],
+              "unread": ["the open changes could not be listed"], "why": [], "items": []}],
+            no_iteration, plan_reading(clone), None,
+        )
+        check("⛔ *nothing is in flight* is not said where a listing went unread",
+              not any("Nothing is in flight." in line for line in blind_lines)
+              and any("not everything could be checked" in line for line in blind_lines),
+              repr(blind_lines))
 
         offered = next_offered(clone, found["items"], titles=titled,
                                orderer=lambda _root: (["41", "#44", "45"], "read"))
@@ -2953,10 +3101,27 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
               whole_brief["next"] is not None and whole_brief["next"]["item"] == "45"
               and any('#45 "the title of 45"' in line for line in whole_brief["lines"]),
               repr(whole_brief["next"]))
-        check("and everything it could not establish is handed over with its reason",
-              any("could not be reached" in one for one in whole_brief["unread"])
-              or any("no iteration" in one for one in whole_brief["unread"]),
-              repr(whole_brief["unread"]))
+        def untitled(_item: str) -> tuple[Optional[str], Optional[str]]:
+            return None, "the tracker said no to the title"
+
+        in_the_dark = brief(
+            _AProject(clone, {"branch_model.tree_dir": "trees"},
+                      {"sprint": {"current": "discoverable"}}),
+            tracker=_ATracker({"read_current_grouping"}, fails="the tracker said no to the sprint"),
+            here=clone, changes=unlisted, titles=untitled, occupants=nobody,
+            orderer=lambda _root: (None, "the ordering said no"),
+        )
+        reasons = " | ".join(in_the_dark["unread"])
+        check("⛔ everything `brief` could not establish is handed over with the reason "
+              "whatever answered gave: the changes, a title, the iteration and the ordering",
+              all(reason in reasons for reason in (
+                  "the carrier's route to the host gave no reading",
+                  "the tracker said no to the title", "the tracker said no to the sprint",
+                  "the ordering said no",
+              )), reasons)
+        check("⛔ and none of those reasons is written into a line of the opening",
+              not any(reason in line for line in in_the_dark["lines"] for reason in (
+                  "gave no reading", "said no")), repr(in_the_dark["lines"]))
         mine_brief = brief(project, tracker=None, here=second, changes=one_change,
                            orderer=lambda _root: (["45"], "read"), titles=titled,
                            occupants=nobody)
@@ -3061,13 +3226,23 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         check("⛔ a second session on the same branch writes a record of its own and "
               "replaces nobody's",
               other is not None and written is not None and other != written
+              and Path(written).exists()
               and Path(written).read_text(encoding="utf-8") == whole, repr((written, other)))
-        for number in range(RECORDS_KEPT + 2):
+        check("a branch's records sit in a directory of that branch's own, so no other "
+              "branch's file name can match them",
+              written is not None and Path(written).parent.name == "main"
+              and Path(written).name == "s1.md", repr(written))
+        for number in range(12):
             record(clone, whole, f"later-{number}")
-        check("older records of a branch are removed once more than the kept count stand",
-              written is not None
-              and len(list(Path(written).parent.glob("*.md"))) == RECORDS_KEPT,
-              repr(written))
+        check("⛔ a record is not removed because newer ones were written",
+              written is not None and Path(written).exists(), repr(written))
+        long_ago = time.time() - (RECORD_DAYS + 1) * 86400
+        if written is not None:
+            os.utime(written, (long_ago, long_ago))
+        record(clone, whole, "later-still")
+        check("one written longer ago than the kept days is, and the others stay",
+              written is not None and not Path(written).exists()
+              and other is not None and Path(other).exists(), repr((written, other)))
         check("⛔ and no working copy shows any of it",
               run(clone, "status", "--porcelain") == clean_before)
         check("the form is asked for with no repository named, and a record with none is refused",
@@ -4448,6 +4623,8 @@ class _Arguments:
     file: str | None
     session: str | None
     form: bool
+    branch: str
+    tree_dir: str | None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -4486,6 +4663,12 @@ def main(argv: list[str] | None = None) -> int:
         help="the directory the session stands in, where it is not this process's own",
     )
 
+    claimed = sub.add_parser("claim-reading", help="one claim's reading, for `brief`")
+    claimed.add_argument("--repo-root", required=True)
+    claimed.add_argument("--branch", required=True)
+    claimed.add_argument("--remote", default=REMOTE)
+    claimed.add_argument("--tree-dir", default=None)
+
     kept = sub.add_parser("record", help="keep this load's readings where the reply points")
     kept.add_argument("--root", dest="record_root", default=None)
     kept.add_argument("--file", default=None)
@@ -4498,6 +4681,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
+
+    if args.what == "claim-reading":
+        try:
+            reading = carrier.status(args.repo_root, args.branch, args.remote, None, args.tree_dir)
+        except carrier.ClaimError as error:
+            print(error, file=sys.stderr)
+            return COULD_NOT_BE_READ
+        _print(status_block(reading))
+        return 0
 
     if args.what == "record":
         if args.form:

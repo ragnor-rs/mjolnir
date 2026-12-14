@@ -199,7 +199,10 @@ RULES: list[dict[str, str]] = [
         "live": (
             "The table is the parts and nothing else. What separates the notes from the "
             "record, and the three places the record is written in, are stated under the same "
-            "subsection. Read it there before the first reply: it is not repeated here."
+            "subsection. ⛔ The restoring role's record is kept in none of the three: it is a "
+            "file its carrier writes, and one line of `Notes` says where (schema § 24 → What a "
+            "person needs to choose the work, and where the rest is kept). Read both there "
+            "before the first reply: neither is repeated here."
         ),
     },
     {

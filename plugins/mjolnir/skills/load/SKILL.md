@@ -62,7 +62,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root>
 | the readings, in order | take exactly these, in exactly this order |
 | a reading reported **unavailable** | **name it in the reply and do not take it** — the mechanism it reads is absent, which is a stated absence and not a failure of this pass |
 | a reading reported **unanswered** (`available: null`) | name it as unanswered, never as absent: a mechanism that said nothing and one that was never asked are different facts |
-| a report line | it is addressed to this reply — say it, rather than restating it in words of your own |
+| a report line | it is addressed to this pass: act on it, and write it to the record as it stands. ⛔ It reaches the reply only by step 10's test, in plain words |
 | `plan` | the plan the person stated for this session, which the opening below shows — step 10 |
 | no readings | this project maps no restoring role: the reply shows the plan where `plan` carries one, and otherwise says there is nothing to do |
 
@@ -374,30 +374,34 @@ ran and what it surfaced.
    [`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). A load called
    where the session holds no item opens with neither: the first line of the reply is the first
    line of the opening.
-2. **The opening**: step 2's `lines`, as they came back. In the plan, mark each step the readings
-   show as already done *read-back done*, naming what showed it, and leave the rest as stated. It
-   is the person's statement and not an instruction: nothing in it is entered by this role
+2. **The opening**: step 3's `lines`, as its `brief` call printed them. In the plan, mark each step
+   the readings show as already done *read-back done*, naming what showed it, and leave the rest
+   as stated. It is the person's statement and not an instruction: nothing in it is entered by
+   this role
    ([`§ 24`](../../config/schema.md#the-plan-a-person-stated-for-the-next-session)). The same
    reading is asked on its own with
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" plan --root <code-root>`.
-3. **`Notes`: what changes what the person does next**, each in a line, and only where there is one: a
-   dirty or unpushed tree, a claim that is possibly abandoned, an item whose state disagrees with
-   its branch, a missing file the next step needs and whether it replays, a memory entry found
-   stale. Where this session holds an item, the leg its work is on belongs here, named out of the
-   item's state, the claim's and which roles `carriers` maps, and never entered.
-4. **In `Notes` too, what could not be read**, one line each: every entry of step 2's `unread`, and every reading
-   that came back unavailable or unanswered. ⛔ Never left to the record alone: an untaken reading
-   the reply does not name reads as a clean one.
-5. **Anything that needs the person**, asked above the opening's detail and with the options
+3. **Anything that needs the person**, directly below the opening and above every part that
+   follows, asked with the options
    ([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)): a possibly abandoned
    claim, a branch and an item that disagree, a missing working file that would have to be
    replayed before the work can go on.
-6. **One line of `Notes` naming the record**: its path, and that the rest of this pass's readings
-   are there.
+4. **`Notes`**, holding three kinds of line and nothing else:
+   - **What changes what the person does next**, each in a line, and only where there is one: a
+     dirty or unpushed tree, an item whose state disagrees with its branch, a missing file the
+     next step needs and whether it replays, a memory entry found stale. Where this session holds
+     an item, the leg its work is on belongs here, named out of the item's state, the claim's and
+     which roles `carriers` maps, and never entered.
+   - **What could not be read**, one line each: every entry of step 3's `unread`, and every
+     reading that came back unavailable or unanswered. ⛔ Never left to the record alone: an
+     untaken reading the reply does not name reads as a clean one.
+   - **One line naming the record**: its path, and that the rest of this pass's readings are
+     there.
 
-Items 2 to 5 are written for a reader who does not know the procedure, as the opening is: an item
+Items 2 to 4 are written for a reader who does not know the procedure, as the opening is: an item
 by its identifier and title, and none of this file's own words for what was read. With nothing in
-flight, nothing stale and nothing unread, items 3 to 5 are empty and the reply fits on one screen.
+flight, nothing stale and nothing unread, item 3 is empty, `Notes` is the one line naming the
+record, and the reply fits on one screen.
 
 ## What this carrier is
 

@@ -3723,14 +3723,19 @@ What it holds:
   change. The session stands on the default branch, where the position reading names no item, and
   is told all four with each one's holder. A claim whose status could not be asked stays in the
   list as unread, a listing of open changes that failed is named beside what the other listings
-  found, and a branch naming no item is not listed. A claim whose reading does not come back in
-  time is unread, a session in a work tree nested under the main one holds its own item only, a
-  merged item a session still stands in is that session's, a claim named by a tracker's key is
+  found, and a branch naming no item is not listed. A claim's reading is taken in a process of its
+  own and held against the claim carrier's direct answer; one that does not come back in time is
+  stopped and unread, the claims left once their shared budget is spent are unread, a session
+  standing in its own item's work tree holds that item where its claim could not be read, a
+  session in a work tree nested under the main one holds its own item only, a merged item a
+  session still stands in is that session's, a claim named by a tracker's key is
   listed, and a work tree on no branch is said. The next item is the ordering's first candidate
   nothing in flight names: a held candidate and a merged one are each passed over and named, and
   an ordering that could not be read is unread. `brief` itself is run over the same clone through
   a stand-in configuration, from the main copy and from an item's work tree, with and without a
-  recorded plan. The remote's refs and the clone's status are compared across the claim readings
+  recorded plan, and once with the changes, a title, the iteration and the ordering each unread,
+  where every reason is held to reach `unread` and none to reach a line. The remote's refs and
+  the clone's status are compared across the claim readings
   and those runs, so reading what is in flight and naming an item are shown to publish nothing
   and to change no file. The iteration is asserted through a stand-in port in each of its arms:
   no grouping planned, a value the tracker marks current with its date, several marked at once, a
@@ -3746,8 +3751,9 @@ What it holds:
 - **The record, which is the one file written.** A record missing a reading's section is refused
   with each missing one named, and so is the carrier's own form handed straight back, a section
   with no verdict being no reading. A whole record is written under the repository's git
-  directory, a second session on the same branch writes its own and replaces nobody's, older
-  records are removed past the kept count, and the clone's status is the same before and after.
+  directory, a second session on the same branch writes its own and replaces nobody's, a
+  record is not removed because newer ones were written and is removed once it is older than the
+  kept days, and the clone's status is the same before and after.
 - **That two runs of the same invocation agree**, asserted on the serialised answer of each
   **reading** rather than on a field of it, which forbids a clock reading or a run's own identifier
   from reaching a report. The hook arm is not among them: it is in the writes-nothing sweep and in
