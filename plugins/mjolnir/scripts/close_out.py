@@ -84,10 +84,20 @@ BACKLOG_LIMIT = 1000
 #   the row table opens at a header row whose first cell is `row`;
 #   a row's label is an integer, and any other first cell is a retired row the parser skips;
 #   the **issues cell** is the second one, and it alone places an item;
-#   an item is a `#` and digits, and an arrow between two of them states their order.
+#   an item is a `#` and digits, or a tracker's key written as it is (ABC-12: capitals, a dash,
+#   digits, standing alone), and an arrow between two of them states their order.
+#
+# ⚠️ A key is read only in the issues cell, which is what keeps a shape such as UTF-8 elsewhere in
+# a row from placing anything; an issues cell names items and nothing else (#639).
 ROW_HEADER = re.compile(r"^\|\s*row\s*\|", re.IGNORECASE)
-AN_ITEM = re.compile(r"#(\d+)")
+AN_ITEM = re.compile(r"#(?P<number>\d+)|(?<![\w-])(?P<key>[A-Z][A-Z0-9_]*-\d+)(?![\w-])")
 AN_ARROW = ("→", "->")
+
+
+def items_named(cell: str) -> list[tuple[Item, int]]:
+    """`(the item, where it starts)` for every item an issues cell names, in the cell's order."""
+    return [(identifier(found.group("number") or found.group("key")), found.start())
+            for found in AN_ITEM.finditer(cell)]
 
 
 class Stop(Exception):
@@ -576,8 +586,7 @@ def rows_of(text: str) -> Places:
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if len(cells) < 2 or not cells[0].isdigit():
             continue
-        named: list[str] = AN_ITEM.findall(cells[1])
-        rows[int(cells[0])] = (cells[1], [identifier(one) for one in named])
+        rows[int(cells[0])] = (cells[1], [one for one, _at in items_named(cells[1])])
     return rows
 
 
@@ -595,8 +604,8 @@ def same_place_order(cell: str, blocker: Item, dependent: Item) -> str:
     disagree -- and the permissive reading of that is an order nobody wrote.
     """
     first: dict[Item, int] = {}
-    for match in AN_ITEM.finditer(cell):
-        first.setdefault(identifier(match.group(1)), match.start())
+    for one, at in items_named(cell):
+        first.setdefault(one, at)
     if blocker not in first or dependent not in first:
         return "contradicted"
     low, high = first[blocker], first[dependent]

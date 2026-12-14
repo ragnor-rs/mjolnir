@@ -1350,6 +1350,47 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
             f"exit {code}: {said}",
         )
 
+    # --- a keyed tracker's row table (#639) --------------------------------------
+    #
+    # ⛔ The document carrier's issues cell names a key as it is written. A grammar reading `#` and
+    # digits alone places none of them, and every live item then reads as unplaced on every pass
+    # with no edit that clears it. ⚠️ And a key's shape elsewhere in a row places nothing.
+    key_rows = close_out.rows_of(
+        "| row | issues | why |\n|---|---|---|\n"
+        f"| 1 | **{_key(9)}** → {_key(10)} | UTF-8 and {_key(11)} are mentioned here |\n"
+        f"| 2 | {_key(11)} | because |\n"
+    )
+    check(
+        "an issues cell places a key written as it is, and the argument column places none",
+        key_rows[1][1] == [_key(9), _key(10)] and key_rows[2][1] == [_key(11)],
+        f"read {key_rows!r}",
+    )
+    check(
+        "a same-place edge between two keys reads by the cell's arrow",
+        close_out.same_place_order(f"{_key(9)} → {_key(10)}", _key(9), _key(10)) == "stated"
+        and close_out.same_place_order(f"{_key(10)} → {_key(9)}", _key(9), _key(10))
+        == "contradicted",
+    )
+    with tempfile.TemporaryDirectory() as store:
+        keyed_rows = _configuration(close_out.A_DOCUMENT, store, document="the-order.md")
+        a_row_item = _items_of(keyed_rows)
+        _a_record(close_out.record_of(keyed_rows)["document"],
+                  [("1", f"**{_key(9)}** → {_key(10)}"), ("2", _key(11))])
+        in_rows = _Keyed([_keyed_item(a_row_item, _key(number)) for number in (11, 10, 9)],
+                         blockers={_key(10): [_key(9)]})
+        code, said = _ran(keyed_rows, in_rows, [])
+        check(
+            "a pass over a keyed row table places every key and finds nothing to change",
+            code == 0 and "placed               : 3/3" in said and "nothing to change" in said,
+            f"exit {code}: {said}",
+        )
+        code, said = _ran(keyed_rows, in_rows, ["--queue"])
+        check(
+            "--queue over a keyed row table prints the takeable keys in the record's order",
+            code == 0 and said.split() == [_key(9), _key(11)],
+            f"exit {code}: {said!r}",
+        )
+
     # --- an identifier, in the shape it was given (#639) -------------------------
     check(
         "an identifier keeps a key as text and reads a number spelt as digits as that number",
