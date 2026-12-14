@@ -35,3 +35,9 @@ the skill and agent frontmatter every session preloads (issue 678): third person
 phrases in the when part, the procedure left to the body
 
 Looked up at: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
+
+## An anchor matching no heading is refused by name, never resolved to the nearest one
+
+issue 666: surface.py printing the unit a citation of schema.md names; matching is exact
+
+Looked up at: https://glama.ai/mcp/servers/safiyu/kontexta/tools/files.read_section
