@@ -1,6 +1,6 @@
 ---
 name: start
-description: Take a work item — the next one this project's ordering makes available, or one named on the invocation — run the readiness gate whole, claim it, cut its branch into its own tree, and then begin the work itself in the same pass rather than waiting to be asked. Use when asked to start an issue, take the next item, pick up the next piece of work, or cut a branch for an item.
+description: Takes and claims a work item, then begins its work. Use when asked to start an issue, take the next item, pick up the next piece of work, or cut a branch for an item.
 argument-hint: "[<item number or item url>]"
 ---
 

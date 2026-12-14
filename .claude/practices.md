@@ -42,3 +42,10 @@ issue 669: the review skill's conditional parts moved under skills/review/refere
 from SKILL.md with the condition it is read on
 
 Looked up at: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
+
+## A skill's description says in one clause what it does, then when to use it, and nothing more
+
+the skill and agent frontmatter every session preloads (issue 678): third person, the trigger
+phrases in the when part, the procedure left to the body
+
+Looked up at: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
