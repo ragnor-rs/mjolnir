@@ -1770,7 +1770,7 @@ the arguments that settled each question:
 |---|---|---|
 | Where types live | **Inside the pattern** — `pull_request(edited) -> *` | A workflow with two events gives each its own list, so a key beside `triggers` is a second list aligned by position. And § 17's `counts_when` is stated in this same form on an entry that has no such sibling, so the alternative gives one mapping two vocabularies |
 | What an omitted clause means | **The workflow's event block states no `types:` key** | Read as *the host's default set* it is uncheckable: the defaults differ per event, this surface carries none of them, and the table that would supply them is a second statement of the host's vocabulary. Read as *the file states no filter* the comparison is one the workflow file answers by itself |
-| Whether the facet should hold types at all | **Yes, extended** | Neither guard needs one: #33's asks whether the host already runs a command, and the finishing role asks whether a run exists for *this commit*, which a run fired by `edited` is. What needs one is the consumer that writes a **verifier** rather than data — the drift check at [`§ 2 → The facet against the host's own definitions`](../plugins/mjolnir/config/schema.md#the-facet-against-the-hosts-own-definitions), which compares the clause against the workflow's own `types:` key in both directions. A facet that could not express the types would leave it reporting drift on a correct entry, green on one it had proved incomplete, or the dimension undeterminable, and each of the three is worse than the key being richer |
+| Whether the facet should hold types at all | **Yes, extended** | Neither guard needed one when this was settled: #33's asked whether the host already runs a command, and the finishing role asks whether a run exists for *this commit*, which a run fired by `edited` is. The already-run guard reads one now, where no run exists yet and it asks whether the next push reaches the change ([§ 18](../plugins/mjolnir/config/schema.md#18-the-guard-on-a-command-the-host-has-already-run)). What needs one most is the consumer that writes a **verifier** rather than data — the drift check at [`§ 2 → The facet against the host's own definitions`](../plugins/mjolnir/config/schema.md#the-facet-against-the-hosts-own-definitions), which compares the clause against the workflow's own `types:` key in both directions. A facet that could not express the types would leave it reporting drift on a correct entry, green on one it had proved incomplete, or the dimension undeterminable, and each of the three is worse than the key being richer |
 
 The extension stops at the event vocabulary. The third event that workflow wanted is one no
 workflow file may name at all —
@@ -1794,8 +1794,8 @@ what is here is the measurement.
 The error was in the safe direction. An entry with no filter reads as covering every change, so the
 coverage reading never reported a run as covering a change the host skipped — it waited for a run
 that would not come. The one reading that lost a verdict is the guard that refuses a local check
-the host has already run: it could decline a local run the host skipped, and the project could
-still run the command with its escape.
+the host has already run: it could decline a local run the host skipped, and nothing but the escape
+— since restricted to a planted-defect probe — would have let the command run.
 
 The drift check could not see any of it. It compared `paths` in both directions against the
 workflow's own `paths:` key; a file stating the inverse key has no `paths:` for either side, so an

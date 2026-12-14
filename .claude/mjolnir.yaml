@@ -605,8 +605,8 @@ checks_local: []
 # § 18. Every check above is a verdict that changes nothing — each one reports and repairs
 # nothing — so none of them is a command this guard has to be kept off, and `[]` is the
 # measurement rather than a key left at its emptiest. ⚠️ `escape` names a variable and never a
-# value: setting it to a reason stands one refusal down, which is what keeps a fail-open guard
-# from being deleted the first time its evidence is wrong. ⛔ No `operational_when`: nothing in
+# value: setting it to a reason § 18's escape table admits stands one refusal down, and nothing
+# else does. ⛔ No `operational_when`: nothing in
 # this repository owns a probe answering whether the host can run these jobs, so the host's own
 # answer is the only one there is and a second implementation would be the duplication this
 # toolkit exists to delete.

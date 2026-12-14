@@ -177,8 +177,14 @@ CITED_ARTIFACTS = {
 
 # --- the grammars ----------------------------------------------------------
 
+# ⚠️ One host is excluded by its exact name, `docs.github.com`, and no other
+# subdomain: measured on `docs.github.com/en/code-security/...`, which this
+# grammar read as the slug `en/code-security` in a practice record citing where
+# the practice was read. A documentation site's path is never a repository. Any
+# other subdomain is still read, so an API address naming a repository reddens.
 HOST_URL = re.compile(
-    r"\b(?:github|gitlab|bitbucket)\.(?:com|org)/(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)"
+    r"\b(?<!docs\.)(?:github|gitlab|bitbucket)\.(?:com|org)/"
+    r"(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)"
 )
 # The install command's argument is the other place a slug is written bare.
 MARKETPLACE_SLUG = re.compile(r"marketplace\s+add\s+(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)")
@@ -2159,6 +2165,21 @@ def _plant_foreign_slug_as_url(tree: Tree) -> Tree:
     return tree
 
 
+def _plant_foreign_slug_as_www_url(tree: Tree) -> Tree:
+    tree.text["README.md"] += "\nSee <https://www.github.com/planted-owner/planted-repo>.\n"
+    return tree
+
+
+def _plant_foreign_slug_as_api_url(tree: Tree) -> Tree:
+    tree.text["README.md"] += "\nSee <https://api.github.com/repos/planted-owner/planted-repo>.\n"
+    return tree
+
+
+def _plant_host_documentation_address(tree: Tree) -> Tree:
+    tree.text["README.md"] += "\nSee <https://docs.github.com/en/planted-guide/a-page>.\n"
+    return tree
+
+
 def _plant_cited_slug_outside_its_roots(tree: Tree) -> Tree:
     """A cited artifact's slug, permitted in `docs/`, planted in a carrier root.
 
@@ -2498,6 +2519,8 @@ def _plant_a_surface_marking_nothing_private(tree: Tree) -> Tree:
 
 VIOLATIONS: list[tuple[str, str, Callable[[Tree], Tree]]] = [
     ("no other repository is named", "a foreign slug in a URL", _plant_foreign_slug_as_url),
+    ("no other repository is named", "a foreign slug in a `www.` URL", _plant_foreign_slug_as_www_url),
+    ("no other repository is named", "a foreign slug in an API address", _plant_foreign_slug_as_api_url),
     ("no other repository is named", "a foreign slug in the install command", _plant_foreign_slug_in_install_command),
     ("no other repository is named", "a foreign slug as a config value", _plant_foreign_slug_as_config_value),
     ("no other repository is named", "a cited artifact's slug outside the roots its entry names", _plant_cited_slug_outside_its_roots),
@@ -2826,6 +2849,10 @@ VIOLATIONS: list[tuple[str, str, Callable[[Tree], Tree]]] = [
 # green side of it. Each entry names the exemption it holds, so tightening one
 # makes a named assertion fail rather than silently sweeping more of the tree.
 EXEMPTIONS: list[tuple[str, str, Callable[[Tree], Tree]]] = [
+    # The one host excluded by name. ⚠️ Verified against the grammar without the
+    # exclusion, which reads this plant's path as a slug and reddens.
+    ("no other repository is named", "the code host's documentation address",
+     _plant_host_documentation_address),
     ("no value is carried in the strict set", "a status word in a script a carrier calls",
      _plant_in_a_carrier_implementation("STATES = ('open', 'closed')\n")),
     ("no stack is named in the strict set", "a build tool a script a carrier calls invokes",

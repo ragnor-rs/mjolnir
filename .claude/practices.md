@@ -7,6 +7,14 @@ conversation
 
 Looked up at: https://code.claude.com/docs/en/sub-agents
 
+## A known false positive is suppressed by its exact identity, never by a pattern or a prefix
+
+issue 660: the env report's harness-set names, held as exact names in boundary.py, each joining on a
+measurement that is recorded with it
+
+Looked up at:
+https://docs.github.com/en/code-security/how-tos/secure-your-secrets/customize-leak-detection/exclude-folders-and-files
+
 ## An implementation plan is kept current: a step the work shows wrong is changed in the plan first
 
 the plan a role keeps before its first edit, which the approach ask and the review read the change
