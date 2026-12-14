@@ -1429,15 +1429,20 @@ def copy_report(subject: Subject) -> list[str]:
         "never held: a copy may be a stock phrase or a citation's own wording, and only a "
         "reader can tell a rule copied away from where it is stated."
     ]
-    ordered = sorted(
-        pairs.items(), key=lambda item: (-sum(c["words"] for c in item[1]), item[0]),
-    )
-    for (first, second), runs in ordered:
+    def most_words_first(
+        item: tuple[tuple[str, str], list[Copy]],
+    ) -> tuple[int, tuple[str, str]]:
+        return (-sum(copy["words"] for copy in item[1]), item[0])
+
+    def longest_first(copy: Copy) -> tuple[int, int]:
+        return (-copy["words"], copy["first_line"])
+
+    for (first, second), runs in sorted(pairs.items(), key=most_words_first):
         lines.append(
             f"  {first} <-> {second}: {len(runs)} run(s), "
             f"{sum(c['words'] for c in runs)} words"
         )
-        for copy in sorted(runs, key=lambda c: (-c["words"], c["first_line"])):
+        for copy in sorted(runs, key=longest_first):
             lines.append(
                 f"    {copy['words']:>4} words  {first}:{copy['first_line']}  "
                 f"{second}:{copy['second_line']}  {copy['text'][:70]!r}"
