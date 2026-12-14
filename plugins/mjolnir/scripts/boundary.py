@@ -635,6 +635,27 @@ CREDENTIAL_NAME = re.compile(
     re.I,
 )
 
+# The variables the harness sets in every session, by **exact name**. No project
+# and no shell profile puts these in the shell, so neither remedy the report
+# offers for an unstated credential applies to them, and they are printed under
+# a heading of their own rather than among the names a person can act on.
+#
+# ⚠️ Exact names and never a prefix: `CLAUDE_CODE_` is also the prefix of
+# settings the harness obeys when a person sets them, so a credential a person
+# exported under it must stay in the list of things to act on. A name joins on a
+# measurement that the harness sets it, the way each anchor above joined on a
+# false report. Both below were measured on 2026-12-15, held in a session's own
+# shell and in the shell of an agent it dispatched. The limit: a name is all a
+# process can read, so a variable a person exports under a listed name reads as
+# harness-set.
+#
+# ⛔ This narrows the report and nothing else. `CREDENTIAL_NAME` still matches a
+# listed name, so every reader that withholds a credential by name withholds it.
+HARNESS_SET = frozenset({
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+})
+
 
 def inherits(skills_root: str) -> tuple[list[str], str | None]:
     """The project's own `environment.inherits`, or why it could not be read.
@@ -656,12 +677,19 @@ def inherits(skills_root: str) -> tuple[list[str], str | None]:
     raise TypeError(f"'{type(stated).__name__}' object is not iterable")
 
 
-def env_report(skills_root: str, environ: dict[str, str]) -> tuple[str, int]:
+def env_report(
+    skills_root: str, environ: dict[str, str],
+    harness_set: frozenset[str] = HARNESS_SET,
+) -> tuple[str, int]:
     """What the shell holds that the project did not say it would.
 
     ⛔ Exits 0 whatever it finds. The surface states that this arm reports and
     refuses nothing: a role cannot replace the environment it was handed, and a
     stop here would stop every session over a fact the person running it owns.
+
+    A credential-shaped name in `harness_set` is printed under its own heading,
+    never among the names a person can act on; the parameter exists so the
+    self-test can plant the list emptied and widened.
     """
     stated, unread = inherits(skills_root)
     lines = [f"What this role's shell holds ({HOLD_CITATION})."]
@@ -672,13 +700,19 @@ def env_report(skills_root: str, environ: dict[str, str]) -> tuple[str, int]:
             "for rather than permitted — an unread list is not an empty one."
         )
     named = set(stated)
+    harness = sorted(
+        name for name, value in environ.items()
+        if name not in named and name in harness_set
+        and (CREDENTIAL_NAME.search(name)
+             or (value and any(p.search(value) for p, _ in CREDENTIALS)))
+    )
     unnamed = sorted(
         name for name in environ
-        if name not in named and CREDENTIAL_NAME.search(name)
+        if name not in named and name not in harness and CREDENTIAL_NAME.search(name)
     )
     valued = sorted(
         name for name, value in environ.items()
-        if name not in named and name not in unnamed and value
+        if name not in named and name not in unnamed and name not in harness and value
         and any(p.search(value) for p, _ in CREDENTIALS)
     )
     lines.append("")
@@ -697,9 +731,20 @@ def env_report(skills_root: str, environ: dict[str, str]) -> tuple[str, int]:
     else:
         lines.append("")
         lines.append(
-            "Nothing credential-shaped is held outside the list. ⛔ Not a clearance: this "
-            "reads the names and values a process can see, which is narrower than what the "
-            "shell can reach."
+            "Nothing credential-shaped that a project or a person put in the shell is held "
+            "outside the list. ⛔ Not a clearance: this reads the names and values a process "
+            "can see, which is narrower than what the shell can reach."
+        )
+    if harness:
+        lines.append("")
+        lines.append("Set by the harness in every session, and not stated:")
+        lines += [f"  - {name}" for name in harness]
+        lines.append("")
+        lines.append(
+            "No project and no shell profile put these here, so neither can take them out, "
+            "and a name no role reads is not added to the list to quiet this. They are not "
+            "safe: a role's commands can still read them. Known by exact name, so a variable "
+            "a person exports under one of these names reads as harness-set."
         )
     return "\n".join(lines), 0
 
@@ -1619,6 +1664,65 @@ def self_test() -> int:
                  "STRIPE_KEY", "SESSION_TOKEN", "GITHUB_PAT", "SIGNING_KEY"):
         loud, _ = env_report(root, {name: "ordinary-looking"})
         check(f"and reports `{name}` by name alone", name in loud)
+
+    # The third class: a name the harness sets in every session. Each plant is
+    # asserted by the heading it lands under, never by the name appearing at all.
+    harness_heading = "Set by the harness in every session, and not stated:"
+    not_stated = "Held and not stated:"
+    messaging = "CLAUDE_CODE_MESSAGING_TOKEN"
+    exported = "CLAUDE_CODE_DEPLOY_TOKEN"
+
+    def under(report: str, heading: str, name: str) -> bool:
+        """Whether `name` is an entry of the list `heading` opens."""
+        if heading not in report:
+            return False
+        entries = report.split(heading, 1)[1].lstrip("\n").split("\n\n", 1)[0]
+        return any(line == f"  - {name}" or line.startswith(f"  - {name} ")
+                   for line in entries.splitlines())
+
+    def token_is_harness_set(harness_set: frozenset[str]) -> tuple[bool, str]:
+        report, _ = env_report(root, {"PATH": "/usr/bin", messaging: "x" * 40},
+                               harness_set=harness_set)
+        return (under(report, harness_heading, messaging)
+                and not under(report, not_stated, messaging)), report
+
+    def prefixed_is_not_stated(harness_set: frozenset[str]) -> tuple[bool, str]:
+        report, _ = env_report(root, {exported: "x"}, harness_set=harness_set)
+        return (under(report, not_stated, exported)
+                and not under(report, harness_heading, exported)), report
+
+    held, alone = token_is_harness_set(HARNESS_SET)
+    check("a harness-set token alone lands under the harness's heading",
+          held, " ".join(alone.split()))
+    check("and the report prints no not-stated list and neither remedy",
+          not_stated not in alone and "belongs in the list" not in alone
+          and "does not belong in this shell" not in alone)
+    check("and its value is not printed", "x" * 40 not in alone)
+    check("and the heading does not call it safe: a role's commands can still read it",
+          "not safe" in alone and "can still read" in alone)
+    beside, _ = env_report(root, {messaging: "x", "GH_TOKEN": "y"})
+    check("beside an exported credential, the token lands under the harness's heading",
+          under(beside, harness_heading, messaging)
+          and not under(beside, not_stated, messaging), " ".join(beside.split()))
+    check("and the exported credential stays under not stated",
+          under(beside, not_stated, "GH_TOKEN")
+          and not under(beside, harness_heading, "GH_TOKEN"))
+    loud_prefixed, prefixed = prefixed_is_not_stated(HARNESS_SET)
+    check("a credential-shaped name under the same prefix, not on the list, is not stated",
+          loud_prefixed, " ".join(prefixed.split()))
+    socket, _ = env_report(root, {"CLAUDE_CODE_MESSAGING_SOCKET": "/tmp/some.sock"})
+    check("the messaging socket, which the name grammar does not match, is not printed",
+          "CLAUDE_CODE_MESSAGING_SOCKET" not in socket)
+    check("and the token is still credential-shaped, so a reader withholding by name "
+          "withholds it", bool(CREDENTIAL_NAME.search(messaging)))
+
+    # ⛔ Two planted violations, each confirmed to redden a named assertion above.
+    emptied, _ = token_is_harness_set(frozenset())
+    check("the harness-set assertion reddens with the list emptied", not emptied)
+    widened = frozenset(name for name in (messaging, exported)
+                        if name.startswith("CLAUDE_CODE_"))
+    widen, _ = prefixed_is_not_stated(widened)
+    check("the same-prefix assertion reddens with the list widened to the prefix", not widen)
 
     out.append("")
     out.append("This file is still the carrier the surface and the hooks name:")
