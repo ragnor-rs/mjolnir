@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Write a project's configuration by proposing it rather than by hand — a whole configuration built from what the tree, the code host and the tracker can be read for, what the best-matching configured project beside this one states and the surface's own defaults, every value saying where it came from, the person correcting it and answering only the few decisions nothing could infer, an absence captured as a stated decision, a value a repository may not hold routed outside it, the file edited key by key rather than re-rendered, and the project then prepared for it (the labels it names created, the paths it keeps untracked ignored, and every red facet check reported with a proposed remedy) on one confirmation. Use when adopting the toolkit in a project that states no configuration yet, when asked to configure a project, to set up mjolnir here, to write or fix `.claude/mjolnir.yaml`, or to answer a facet a role reported as unavailable.
+description: Writes a project's configuration by proposing it rather than by hand. Use when adopting the toolkit in a project that states no configuration yet, when asked to configure a project, to set up mjolnir here, to write or fix `.claude/mjolnir.yaml`, or to answer a facet a role reported as unavailable.
 argument-hint: "[<the skills root to configure, where it is not this directory>]"
 ---
 
