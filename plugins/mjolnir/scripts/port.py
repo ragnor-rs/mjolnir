@@ -922,6 +922,12 @@ def _set_from(outcome: "Outcome") -> list[object]:
     return list(members) if members is not None else []
 
 
+# The fields an implementation answers an item's identifier under, in the order they are read: a
+# short number, a key, or an opaque id (§ 3). ⛔ One list for `_item_name` and `identity_of` both,
+# so the name a report gives an item and the identifier a role keys it by cannot disagree.
+IDENTIFIER_FIELDS = ("number", "key", "id")
+
+
 def _item_name(item: object) -> dict[str, object]:
     """What identifies one item in a report, and nothing else about it.
 
@@ -942,7 +948,7 @@ def _item_name(item: object) -> dict[str, object]:
     if mapping is None:
         return {"item": item}
     named: dict[str, object] = {}
-    for key in ("number", "key", "id", "unread"):
+    for key in (*IDENTIFIER_FIELDS, "unread"):
         if mapping.get(key) not in (None, ""):
             named["item"] = mapping[key]
             break
@@ -955,11 +961,6 @@ def _item_name(item: object) -> dict[str, object]:
     if mapping.get(UNPLACED):
         named[UNPLACED] = mapping[UNPLACED]
     return named
-
-
-# The fields an implementation answers an item's identifier under, in the order `_item_name` reads
-# them: a short number, a key, or an opaque id (§ 3).
-IDENTIFIER_FIELDS = ("number", "key", "id")
 
 
 def identity_of(item: object) -> object:
