@@ -403,10 +403,16 @@ def dispatch(level: Level, session_model: Optional[str],
     elif stated != INHERIT:
         if (stated.lower() in DISPATCH_ALIASES and session_model
                 and family_of(session_model) is None):
-            report.append(f"The session's model `{session_model}` is of a family the carrier's "
-                          "order does not hold, so the dispatch names no model and runs on it.")
+            unapplied.append(
+                f"model `{stated}` ({level['model_from']}): the session's model "
+                f"`{session_model}` is of a family the carrier's order does not hold, so the "
+                "dispatch names no model and runs on it.")
         elif stated.lower() in DISPATCH_ALIASES:
             arguments["model"] = stated.lower()
+            if not session_model:
+                report.append("The session's model was not handed over, so whether it is of a "
+                              "family the carrier's order holds went unread, and the dispatch "
+                              f"names `{arguments['model']}` unchecked.")
         else:
             unapplied.append(
                 f"model `{stated}` ({level['model_from']}): a dispatch takes a family alias "
@@ -678,15 +684,21 @@ def _holds_dispatch(dispatcher: Dispatcher) -> bool:
     unhanded = dispatcher(_level(STRONGEST, "xhigh", "agent", "critic"), None, {})
     alias_unranked = dispatcher(_level("opus", "high", "agent", "critic"), UNKNOWN, {})
     alias_lower = dispatcher(_level("opus", "high", "agent", "critic"), "a-sonnet-model-9", {})
-    if not any("unread" in line for line in unhanded["report"]):
+    alias_unhanded = dispatcher(_level("opus", "high", "agent", "critic"), None, {})
+    lowering = dispatcher(_level("haiku", "low", "agent", "critic"), TOP, {})
+    if not (any("unread" in line for line in unhanded["report"])
+            and any("unread" in line for line in alias_unhanded["report"])):
         return False
     return (
         nothing["arguments"] == {} and nothing["unapplied"] == []
         and strongest["arguments"] == {"model": FAMILY_ORDER[0], "effort": "xhigh"}
         and unranked["arguments"] == {"effort": "xhigh"}
         and alias_unranked["arguments"] == {"effort": "high"}
-        and any("does not hold" in line for line in alias_unranked["report"])
+        and any("does not hold" in line and "opus" in line
+                for line in alias_unranked["unapplied"])
         and alias_lower["arguments"] == {"model": "opus", "effort": "high"}
+        and alias_unhanded["arguments"] == {"model": "opus", "effort": "high"}
+        and lowering["arguments"] == {"model": "haiku", "effort": "low"}
     )
 
 
@@ -858,6 +870,17 @@ def self_test() -> int:
         got = dispatch(level, session_model, environment)
         got["report"] = [line for line in got["report"] if "unread" not in line]
         return got
+
+    def hides_the_unapplied(level: Level, session_model: Optional[str],
+                            environment: Mapping[str, str]) -> Dispatch:
+        got = dispatch(level, session_model, environment)
+        got["report"].extend(got["unapplied"])
+        got["unapplied"] = []
+        return got
+
+    suite.ok("a stated alias left unnamed over an unranked session, not listed as unapplied, is "
+             "caught", not _holds_dispatch(hides_the_unapplied),
+             "the dispatch check held a stated model dropped with nothing unapplied")
 
     suite.ok("a dispatch not handed the session's model that says nothing about it is caught",
              not _holds_dispatch(silent_when_unhanded),

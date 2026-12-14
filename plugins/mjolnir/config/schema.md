@@ -14309,13 +14309,13 @@ first.
 |---|---|
 | of that family | held |
 | of a family lower in the order | below, and the role composes in an agent dispatched on that family, as stated under the next heading but one |
-| of a family higher in the order | above, and held: a dispatch never lowers a half |
-| of a family the order does not hold | **unranked**: held, never dispatched away from, and a dispatch names no model. A family newer than the order is used as it is, with no edit to the toolkit |
+| of a family higher in the order | above: a role's check holds it, and a dispatch the role makes names no model, since a dispatch never lowers a half. An agent or a leg a project states at that alias is dispatched on it, which is the project's stated lowering |
+| of a family the order does not hold | **unranked**: held, never dispatched away from, and a dispatch names no model, which a stated alias lists as not applied. A family newer than the order is used as it is, with no edit to the toolkit |
 
 A project may state `strongest`, which reads the order's head and is otherwise the same table: a
 session on the head holds it, one lower is below it, and an unranked one is held. ⚠️ The head is
-the most expensive family, at twice the next one's price per token, and on some plans and seat
-tiers it bills to usage credits rather than the plan's included limits. A project that wants one
+the highest price class, and what it costs and how it bills are the measurement's, linked below. A
+project that wants one
 model states its alias or its full name, in its own configuration; a full name is held only by that
 name.
 
