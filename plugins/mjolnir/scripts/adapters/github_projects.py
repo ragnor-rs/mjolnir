@@ -1015,6 +1015,7 @@ fragment itemPage on ProjectV2ItemConnection {
         number
         title
         state
+        stateReason
         url
         labels(first:100) { pageInfo { hasNextPage endCursor } nodes { name } }
       }
@@ -1076,6 +1077,7 @@ def card_entry(node: Value, status_field: str | None) -> Block:
         "number": content.get("number"),
         "title": content.get("title"),
         "state": content.get("state"),
+        "state_reason": content.get("stateReason"),
         "url": content.get("url"),
         "labels": labels,
         "card": {"id": _get(node, "id"), "archived": _get(node, "isArchived")},
@@ -1840,6 +1842,7 @@ query MilestoneItems($owner:String!, $name:String!, $number:Int!, $after:String)
           number
           title
           state
+          stateReason
           url
           labels(first:100) { pageInfo { hasNextPage endCursor } nodes { name } }
           projectItems(first:20, includeArchived:true) {
@@ -1897,6 +1900,7 @@ def _milestone_entry(issue: Value, board_id: Value, status_field: str | None) ->
         "number": number,
         "title": _get(issue, "title"),
         "state": _get(issue, "state"),
+        "state_reason": _get(issue, "stateReason"),
         "url": _get(issue, "url"),
         "labels": _whole(_get(issue, "labels"), f"the labels of #{number}"),
         "on_board": card is not None,

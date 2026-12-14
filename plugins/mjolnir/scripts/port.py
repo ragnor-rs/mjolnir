@@ -794,6 +794,18 @@ def load_adapters(spec: PortSpec | None = None) -> dict[str, Adapter]:
 # Why an item in a set carries no status word, where an implementation knows it.
 UNPLACED = "unplaced"
 
+# The coarse states that say the host holds an item closed, whatever the casing:
+# a code host's own word, and the status category one tracker answers its state
+# as. ⛔ An archived card is not among them -- archived is put away, not landed.
+CLOSED_STATES = ("closed", "done")
+
+# The reasons a host gives for an item closed without its work, whatever the
+# casing and under either spelling of the key an answer uses. ⛔ An item closed
+# for one of these landed nothing: it owes no deploy, and what waited on it was
+# never produced.
+DROPPED_REASONS = ("not_planned", "duplicate")
+CLOSE_REASON_KEYS = ("state_reason", "stateReason")
+
 # What a set's own reading says about its edges, by the keys an implementation
 # answers with: items it holds that the board does not, and what it cannot hold.
 EDGES = ("off_board", "outside")
@@ -2036,6 +2048,55 @@ class Port:
         role's; what this answers is which items are where.
         """
         return config.as_block(config.as_value(self._short_of(role, list(items), excludes)))
+
+    def standing(self, role: str, item: config.Value) -> config.Block:
+        """Where one item stands against a role, and whether the host holds it closed.
+
+        ⛔ **Here for `short_of`'s reason**: an implementation answers with the
+        host's own field names (§ 3), so the status word, the coarse state and
+        the label shapes are read in this module and by no role. A caller that
+        counted an iteration off `state` for itself would be the second reader.
+
+        Three facts a status word alone does not carry, each `None` where the
+        answer carries nothing to read it from and never a guess:
+
+        * `reached` -- whether the item's status is at or past `role`'s.
+        * `closed` -- whether the host holds the item closed, read off its
+          coarse state. ⚠️ That is a different fact from `reached` on a tracker
+          keeping a status of its own beside the state: an item whose issue is
+          closed while its card is short of the last column is closed and has
+          not reached it.
+        * `dropped` -- whether the host closed it without its work, by the
+          reason the answer carries. ⚠️ False where an answer carries no reason,
+          which is what a closed item on a tracker stating none reads as.
+        * `labels` -- the names the item carries, in either shape an answer uses.
+
+        `repo` is the repository the answer names for the item, where it names one.
+        """
+        mapping = _mapping(item) or {}
+        placed = self._short_of(role, [item], None)
+        first = _members(placed.get("placed")) or []
+        one = _mapping(first[0]) if first else None
+        state = mapping.get("state")
+        closed: bool | None = None
+        if isinstance(state, str) and state.strip():
+            closed = state.strip().casefold() in CLOSED_STATES
+        answer: dict[str, object] = {
+            **_item_name(item),
+            "status": one.get("status") if one else None,
+            "role": one.get("role") if one else None,
+            "bar": placed.get("status"),
+            "reached": None if one is None else not placed.get("short"),
+            "closed": closed,
+            "dropped": bool(closed) and any(
+                isinstance(mapping.get(key), str)
+                and str(mapping.get(key)).strip().casefold() in DROPPED_REASONS
+                for key in CLOSE_REASON_KEYS
+            ),
+            "repo": mapping.get("repo") if isinstance(mapping.get("repo"), str) else None,
+            "labels": _named_words(mapping.get("labels") or []),
+        }
+        return config.as_block(config.as_value(answer))
 
     def _short_of(
         self, role: str, items: list[object], excludes: config.Block | None
@@ -4098,6 +4159,61 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
     tracking: config.Block = {"number": 7, "status": "first", "labels": [{"name": "release"}]}
     product: config.Block = {"number": 8, "status": "first", "labels": ["release-notes"]}
     typed: config.Block = {"number": 9, "status": "first", "type": "Chore"}
+    # One item's standing, which is what an iteration's progress is counted from:
+    # closed on the host and reached the last status are two facts, and neither
+    # is guessed where the answer carries nothing to read it from.
+    landed = placing.standing(
+        another_role, {"number": 5, "title": "a title", "status": "first", "state": "CLOSED",
+                       "labels": [{"name": "release"}, "notes"]},
+    )
+    check(
+        "an item closed on the host and short of the role is closed and has not reached it",
+        (landed["item"], landed["status"], landed["bar"], landed["reached"], landed["closed"])
+        == (5, "first", "second", False, True),
+        f"answered {landed!r}",
+    )
+    check(
+        "its labels are names, in either shape an answer uses",
+        landed["labels"] == ["release", "notes"],
+        f"labels {landed['labels']!r}",
+    )
+    arrived = placing.standing(another_role, {"number": 6, "status": "second"})
+    check(
+        "an item at the role has reached it, and one answering no state is not called closed",
+        arrived["reached"] is True and arrived["closed"] is None,
+        f"answered {arrived!r}",
+    )
+    adrift = placing.standing(another_role, {"number": 7, "status": "no such word",
+                                             "state": "open"})
+    check(
+        "⛔ an item whose word no status maps has neither reached nor missed the role",
+        adrift["reached"] is None and adrift["status"] is None and adrift["closed"] is False,
+        f"answered {adrift!r}",
+    )
+    check(
+        "an item closed as not planned is dropped under either spelling of the reason, and "
+        "one closed as completed or open is not",
+        placing.standing(another_role, {"number": 8, "status": "first", "state": "closed",
+                                        "state_reason": "not_planned"})["dropped"] is True
+        and placing.standing(another_role, {"number": 8, "status": "first", "state": "CLOSED",
+                                            "stateReason": "NOT_PLANNED"})["dropped"] is True
+        and landed["dropped"] is False
+        and placing.standing(another_role, {"number": 8, "state": "open",
+                                            "state_reason": "not_planned"})["dropped"] is False,
+        "a close reason was read the wrong way",
+    )
+    check(
+        "the repository an answer names for an item is carried, and none is invented",
+        placing.standing(another_role, {"number": 8, "repo": "an-owner/a-repo"})["repo"]
+        == "an-owner/a-repo" and landed["repo"] is None,
+        "a repository was read the wrong way",
+    )
+    check(
+        "a status category of done is closed, and an archived card is not",
+        placing.standing(another_role, {"key": "K-1", "state": "done"})["closed"] is True
+        and placing.standing(another_role, {"id": "c", "state": "archived"})["closed"] is False,
+        "a coarse state was read the wrong way",
+    )
     cleared = placing.short_of(another_role, [tracking], {"labels": ["release"]})
     check(
         "a set whose only short item carries an excluded label clears the bar",
