@@ -2769,13 +2769,16 @@ def _this_change(root: str) -> tuple[str, str, list[str], str | None]:
         base, _recorded = carrier.base_branch(root, REMOTE, branch,
                                               timeout=ALREADY_RUN_TIMEOUT)
         listed: set[str] = set()
-        for args in (("diff", "--name-only", "-z", f"{REMOTE}/{base}...HEAD"),
-                     ("diff", "--name-only", "-z", "HEAD"),
-                     ("ls-files", "--others", "--exclude-standard", "-z")):
+        reads: tuple[tuple[str, ...], ...] = (
+            ("diff", "--name-only", "-z", f"{REMOTE}/{base}...HEAD"),
+            ("diff", "--name-only", "-z", "HEAD"),
+            ("ls-files", "--others", "--exclude-standard", "-z"),
+        )
+        for args in reads:
             read = carrier.git(root, *args, check=False, timeout=ALREADY_RUN_TIMEOUT)
             if read.returncode != 0:
                 return "", "", [], (
-                    f"`git {' '.join(args[:2])}` against `{REMOTE}/{base}` did not answer, so "
+                    f"`git {args[0]} {args[1]}` against `{REMOTE}/{base}` did not answer, so "
                     "the paths the change touches could not be read")
             listed.update(path for path in read.stdout.split("\0") if path)
     except Exception as error:  # noqa: BLE001 -- any failure is a named absence
@@ -6159,14 +6162,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append("A mirrored command the host will run for the change is refused before the push:")
         unpushed_states: tuple[tuple[str, _AlreadyArgs], ...] = (
-            ("a tree carrying edits", {"tree": _a_tree(dirty=True)}),
+            ("a tree carrying edits",
+             {"tree": _a_tree(dirty=True), "change": A_CHANGE_IT_REACHES}),
             ("a commit the host has no run of yet",
-             {"tree": _a_tree(head="an-unpushed-commit"), "runs": []}),
+             {"tree": _a_tree(head="an-unpushed-commit"), "runs": [],
+              "change": A_CHANGE_IT_REACHES}),
             ("a commit whose only run is another workflow's",
-             {"runs": [_a_run(workflow="Another workflow")]}),
+             {"runs": [_a_run(workflow="Another workflow")], "change": A_CHANGE_IT_REACHES}),
         )
         for label, kwargs in unpushed_states:
-            unpushed = already("a-mirrored-command", change=A_CHANGE_IT_REACHES, **kwargs)
+            unpushed = already("a-mirrored-command", **kwargs)
             check(f"{label}: refused", denied(unpushed), repr(unpushed)[:200])
             check(f"{label}: and the answer is `{THE_HOSTS_TO_RUN}`",
                   THE_HOSTS_TO_RUN in reason(unpushed), reason(unpushed)[:200])
@@ -6195,7 +6200,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check(f"{label}: and the answer is `{expected}`", expected in message_of(answered),
                   message_of(answered)[:200])
         typed = _a_project([{"workflow": "A workflow", "mirrors": "a-mirrored-command",
-                             "triggers": "pull_request[synchronize] -> *"}])
+                             "triggers": "pull_request (synchronize) -> *"}])
         check("a trigger filtering on the next push's event type still reaches the change",
               denied(already("a-mirrored-command", project=typed, tree=_a_tree(dirty=True),
                              change=A_CHANGE_IT_REACHES)))
@@ -6695,12 +6700,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("set to the commit being unpushed", "unpushed: the commit is not on the host"),
             ("set to a kind § 18 does not name", "changed: the tree changed"),
         ):
-            for where, kwargs in either_run:
+            for state, kwargs in either_run:
                 refused = already("a-mirrored-command", project=escaped,
                                   environment={"A_VARIABLE": value}, **kwargs)
-                check(f"the escape {label} is not an escape, {where}", denied(refused),
+                check(f"the escape {label} is not an escape, {state}", denied(refused),
                       repr(refused)[:200])
-                check(f"and the refusal names the reasons that are, {where}",
+                check(f"and the refusal names the reasons that are, {state}",
                       all(f"{kind}: " in reason(refused) for kind in ESCAPE_KINDS),
                       reason(refused)[-300:])
         unadmitted = reason(already("a-mirrored-command", project=escaped,
