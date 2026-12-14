@@ -2036,8 +2036,9 @@ ANSWERED_BY: dict[str, Answer] = {
     # --- § 57. The level a role runs at ------------------------------------
     "levels.composing.model": ask(
         "Which model should items and specifications be composed on? Unstated, "
-        "`opus`: where the session is on a lower model family, the role drafts the "
-        "bodies in an agent it dispatches on `opus`, and never asks you to switch. "
+        "`opus`: where the session is on a lower model family, the role first asks your "
+        "go for that higher family, then drafts the bodies in an agent it dispatches on "
+        "`opus`, and never asks you to switch. "
         "⚠️ That default costs more per run than the session's own setting may. "
         "`strongest` dispatches on the top model family instead, a higher price class, "
         "and `inherit` composes at the session's level (§ 57).",

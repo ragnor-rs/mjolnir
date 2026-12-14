@@ -181,19 +181,21 @@ class Go(NamedTuple):
 
 
 def parse_go(token: str) -> Go:
-    """A `answer` token as an option printed it: `<allowed>` or `<allowed>:<asked>`.
+    """An `answer` token as an option printed it: `<allowed>` or `<allowed>:<asked>`.
 
     `allowed` is a family of the order, `session` or `none`; `asked` is the family the question
-    was put about, and is `allowed` where it is left out. ⛔ Anything else is refused, never read
-    as a go: a go read from a mistyped token is a dispatch nobody agreed to.
+    was put about, and is `allowed` where it is left out. A family allowed is never above the one
+    asked about, since no option offers more than the question named. ⛔ Anything else is refused,
+    never read as a go: a go read from a mistyped token is a dispatch nobody agreed to.
     """
     allowed, _, asked = token.strip().lower().partition(":")
     asked = asked or allowed
-    if allowed not in (*FAMILY_ORDER, GO_SESSION, GO_NONE) or asked not in FAMILY_ORDER:
+    if (allowed not in (*FAMILY_ORDER, GO_SESSION, GO_NONE) or asked not in FAMILY_ORDER
+            or (allowed in FAMILY_ORDER and _rank(allowed) < _rank(asked))):
         raise ValueError(f"--answer {token!r} is not a token an option printed: `<allowed>` or "
                          f"`<allowed>:<asked>`, where `allowed` is one of "
-                         f"{', '.join((*FAMILY_ORDER, GO_SESSION, GO_NONE))} and `asked` a "
-                         f"family ({CITATION}).")
+                         f"{', '.join((*FAMILY_ORDER, GO_SESSION, GO_NONE))}, `asked` a "
+                         f"family, and a family allowed none above the one asked ({CITATION}).")
     return Go(allowed, asked)
 
 
@@ -236,7 +238,9 @@ def _question(level: Level, model: str, session_model: Optional[str],
     class is read from the family order and the figure is the pricing page's. The usage-credits
     line is keyed to the order's head. No option asks the person to change the session.
     """
-    effort = arguments.get("effort", INHERIT)
+    # The configured effort, never the dispatch's argument: `check` drops a half the session
+    # already holds, and the question still names the level the project configured.
+    effort = level["effort"]
     who = f"{level['subject']} `{level['name']}`"
     on = family_of(session_model) if session_model else None
     if on is None:
@@ -248,8 +252,12 @@ def _question(level: Level, model: str, session_model: Optional[str],
     text = (f"The {who} is configured to run on the `{model}` family at {effort_said} "
             f"({level['model_from']}), {session}. A higher family is a higher price class per "
             f"token (the pricing page: {PRICING}). Which level should the dispatch run at?")
-    first = (f"Runs on the `{model}` family at {effort_said}, a higher price class than this "
-             "session's model.")
+    if on is None:
+        first = (f"Runs on the `{model}` family at {effort_said}. Whether its price class is "
+                 "above this session's went unread with the session's model.")
+    else:
+        first = (f"Runs on the `{model}` family at {effort_said}, a higher price class than this "
+                 "session's model.")
     if model == FAMILY_ORDER[0]:
         first += (" On some plans and seat tiers, the order's head family can bill to usage "
                   "credits instead of the plan's included limits.")
@@ -754,7 +762,14 @@ def _asks_nothing(got: object) -> bool:
     """No question in what `check` or `dispatch` prints (§ 57), on a path naming no higher
     family."""
     printed = json.dumps(got, ensure_ascii=False)
-    return "?" not in printed and '"question": null' in printed
+    return "?" not in printed and _no_question(printed)
+
+
+def _no_question(printed: str) -> bool:
+    """Whether a printed `check` or `dispatch` carries no question at its own top level, read off
+    the key rather than off text a nested block can also print."""
+    loaded: object = json.loads(printed)
+    return reader.as_block(reader.as_value(loaded)).get("question") is None
 
 
 SONNET = "a-sonnet-model-9"
@@ -957,11 +972,18 @@ def _holds_question(dispatcher: GoDispatcher) -> bool:
     head = dispatcher(_level(STRONGEST, "xhigh", "agent", "critic"), LOWER, None)["question"]
     middle = dispatcher(_level("opus", "high", "agent", "critic"), SONNET, None)["question"]
     role = check(_level(STRONGEST, "xhigh"), _ran(SONNET, "high"), {})["question"]
-    if head is None or middle is None or role is None:
+    # The effort the session already holds is dropped from the dispatch, never from the question.
+    held_effort = check(_level("opus", "high"), _ran(SONNET, "high"), {})["question"]
+    unread = dispatcher(_level("opus", "high", "agent", "critic"), None, None)["question"]
+    if head is None or middle is None or role is None or held_effort is None or unread is None:
+        return False
+    # Over a session nobody read, no option claims to know the price class against it.
+    if "higher price class than this session" in _question_text(unread):
         return False
     for question, family, effort, session in ((head, FAMILY_ORDER[0], "xhigh", LOWER),
                                               (middle, "opus", "high", SONNET),
-                                              (role, FAMILY_ORDER[0], "xhigh", SONNET)):
+                                              (role, FAMILY_ORDER[0], "xhigh", SONNET),
+                                              (held_effort, "opus", "high", SONNET)):
         said = _question_text(question)
         lowered = said.lower()
         first = question["options"][0]
@@ -1425,9 +1447,13 @@ def self_test() -> int:
              _holds_unasked(checks, dispatches))
     suite.ok("the question names the level, credits only over the head, links pricing, carries "
              "no figure, and never offers to switch the session", _holds_question(dispatches))
+    suite.ok("a question block with no question mark in it is still read as a question",
+             not _asks_nothing({"question": {"text": "Which level.", "options": []},
+                                "dispatch": {"question": None}}))
     suite.ok("a go token an option did not print is refused",
              all(_refused_go(token) for token in ("", "best", "session", "opus:session",
-                                                  "a-fable-model-9", "opus:none")))
+                                                  "a-fable-model-9", "opus:none", "fable:opus",
+                                                  "opus:haiku")))
 
     suite.ok("a named model is read by family: lower is below, the same family holds",
              model_state("opus", "a-sonnet-model-9") == IS_BELOW
@@ -1543,7 +1569,7 @@ def self_test() -> int:
              and '"effort": "high"' in for_printed and "levels.composing" in for_printed,
              f"exited {stated_for}: {for_printed}")
     suite.ok("and prints no question on a path naming no higher family",
-             all("?" not in one and '"question": null' in one
+             all("?" not in one and _no_question(one)
                  for one in (gone_printed, effort_printed, held_printed, above_printed))
              and "?" not in for_printed,
              "a printed check naming no higher family carries a question")
