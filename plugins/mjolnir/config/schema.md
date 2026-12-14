@@ -14293,12 +14293,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role <the role's key> 
 | 0 | the session is at or above the level, or of an unranked family; or it falls short only of a half no dispatch can carry — a model stated by its full name, or a half a setting of the harness overrides — which its `report` names | composes in the window, and a `report` line naming a shortfall goes in its reply |
 | 3 | the session falls short of a half a dispatch can carry: a model of a lower family than the family or alias stated, or an effort below the one stated. A half that could not be read does not stop it | runs its composing work in an agent dispatched with the arguments under `dispatch`, as the table below divides the role, and keeps the rest in the window |
 | 4 | a half of the level could not be read, an effort word the carrier's order does not hold included, and nothing is dispatched | composes in the window, and its reply says which half went unread |
+| any other exit | the carrier failed | a stop, reported as it printed it |
 
 ⛔ **A dispatch raises and never lowers.** Its arguments are the ones `dispatch` prints for the
 role, less any half the session is already above and any half of the session that went unread.
 Such a half carries no argument, so the agent inherits the session's, and the `report` says which:
 a session of an unranked family whose model nobody read is never dispatched away from.
-| any other exit | the carrier failed | a stop, reported as it printed it |
 
 ⛔ **No exit asks the person anything, and no role asks the person to change the session's model or
 effort.** The person's direction on 2026-12-15: a level is raised by launching an agent at it,
