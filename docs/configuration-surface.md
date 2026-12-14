@@ -5026,6 +5026,17 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   [`schema.md § 57 → What a role does`](../plugins/mjolnir/config/schema.md#what-a-role-does-with-its-level).
   The agent loses the conversation the body is composed from, so its brief carries what the
   conversation settled. A fork keeps the conversation and cannot be given a level.
+- **A dispatch on a family above the session's asks first** (#662). Measured on 2026-12-15: the
+  filing role, in a session on the second family of the order at `medium`, dispatched a drafting
+  agent on the order's head at `xhigh` with nothing asked, and that one agent used about 134k
+  tokens, 44 tool calls and 8 minutes for one item body. Read the same day: the model maker's
+  pricing page (`platform.claude.com/docs/en/about-claude/pricing`) prices each family of the order
+  above the next, the head at twice the second per token; and `code.claude.com/docs/en/model-config`
+  reads "Depending on your plan and seat tier, Fable usage can bill to usage credits instead of
+  drawing on your plan's included limits." The person ruled the same day that a dispatch naming a
+  family above the session's needs their go, and that an effort raise on the session's own family
+  does not. The question is the carrier's, carries no figure and links that page, at
+  [`schema.md § 57 → What a role does`](../plugins/mjolnir/config/schema.md#what-a-role-does-with-its-level).
 - **Reading the level back.** Measured: the shell a role's command runs in holds `CLAUDE_EFFORT`,
   which read `medium` in a session at the default, and holds no variable for the model. The
   documentation states the variable for hooks; that it follows a change of effort made during a
@@ -5056,6 +5067,8 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   be read from inside the agent. The head alias of the order is on the dispatch tool's own list
   of models in that build.
 - **Not measured:** a dispatch's effort as the agent ran it; a filing pass drafting in an agent
-  dispatched over a session short of its level; and anything on claude.ai or Cowork. The
+  dispatched over a session short of its level; the question before a dispatch on a higher family
+  put in a live session, and a go handed back across its later dispatches; and anything on
+  claude.ai or Cowork. The
   carrier's suite holds each case against planted configurations and transcripts, at
   [`schema.md § 57 → The carrier`](../plugins/mjolnir/config/schema.md#what-the-levels-carrier-holds).

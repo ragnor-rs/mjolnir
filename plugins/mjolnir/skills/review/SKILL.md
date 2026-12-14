@@ -26,8 +26,9 @@ subsection *What every role does before it acts, and how it reports*.
 
 Where a `levels.stated` entry raises this role, the session is read against that level before the
 diff is read, and the reading and the fixes run in an agent dispatched at it where the session
-falls short. Nothing is asked. [`§ 57`](../../config/schema.md#what-a-role-does-with-its-level)'s
-`review` row states which half the agent does and which this session keeps:
+falls short. Nothing asks the person to change the session; a dispatch on a family above the
+session's asks first, as [`§ 57`](../../config/schema.md#what-a-role-does-with-its-level)'s exit 5
+states, whose `review` row also states which half the agent does and which this session keeps:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role review \
@@ -183,8 +184,8 @@ change's own plan, the threads, the gate, and step 9's record. Step 5 is not swi
 it.** The critic is dispatched in its diff use, as the subagent `mjolnir:critic`, and a project's own
 reviewing carrier runs beside it where the project has one. ⛔ Every dispatch of the critic this
 role makes, here and in any later step, carries the arguments
-`levels.py dispatch --agent critic --model "<this session's model>"` prints, and each `unapplied`
-and `report` line goes in the reply
+`levels.py dispatch --agent critic --model "<this session's model>"` prints, its exit 5 asked
+first, and each `unapplied` and `report` line goes in the reply
 ([§ 57](../../config/schema.md#what-a-role-does-with-its-level)). Their findings are taken seriously, but
 a delegated pass that found nothing is not a verdict:
 

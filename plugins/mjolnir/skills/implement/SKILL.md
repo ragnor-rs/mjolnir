@@ -44,9 +44,10 @@ The shared opening and reply rules are
 subsection *What every role does before it acts, and how it reports*.
 
 Where a `levels.stated` entry raises this role, the session is read against that level before any
-edit, and the work runs in an agent dispatched at it where the session falls short. Nothing is
-asked. [`§ 57`](../../config/schema.md#what-a-role-does-with-its-level)'s `implement` row states
-which half the agent does and which this session keeps:
+edit, and the work runs in an agent dispatched at it where the session falls short. Nothing asks
+the person to change the session; a dispatch on a family above the session's asks first, as
+[`§ 57`](../../config/schema.md#what-a-role-does-with-its-level)'s exit 5 states, whose `implement`
+row also states which half the agent does and which this session keeps:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role implement \
@@ -153,7 +154,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" decide --point implement [--
      reader drafts the finding in `built.py form`'s shape. Neither decides anything. ⛔ Every
      dispatch this role makes of an agent the toolkit ships, here and below, carries the
      arguments `levels.py dispatch --agent <its name> --model "<this session's model>"`
-     prints, and each `unapplied` and `report` line goes in the reply ([§ 57](../../config/schema.md#what-a-role-does-with-its-level)).
+     prints, its exit 5 asked first, and each `unapplied` and `report` line goes in the reply ([§ 57](../../config/schema.md#what-a-role-does-with-its-level)).
   4. Put what came back through the ingestion step, then assemble the research, naming every
      worker's findings and what each could not establish, and keep it with `--kind research`. A
      refusal that the tree moved means something wrote while the workers ran. Read the tree's

@@ -648,8 +648,9 @@ It does not fill one in: § 2's rule that absence of signal is not an answer.
 the harness's question tool, and acts on the answer in that pass.** The gos are the ones the
 sections above and below already make the person's — a spend
 ([§ 19](#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)), a dispatch
-([§ 29](#a-dispatch-is-the-only-write-and-it-carries-its-own-go)), a command a guard holds — and
-this adds none. The question states what the act spends and what it unblocks, beside
+([§ 29](#a-dispatch-is-the-only-write-and-it-carries-its-own-go)), an agent dispatched on a model
+family above the session's ([§ 57](#what-a-role-does-with-its-level)), a command a guard holds —
+and this adds none. The question states what the act spends and what it unblocks, beside
 [*Nothing is deferred*](#nothing-is-deferred)'s form, since a go asked without either is a go
 given blind. Measured on an adopter: a role that needed a spend-guarded run asked, was told yes,
 ended its turn on a wait and named the command for the person to run themselves.
@@ -14343,8 +14344,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role <the role's key> 
 | Exit | What it read | What the role does |
 |---|---|---|
 | 0 | the session is at or above the level, or of an unranked family; or it falls short only of a half no dispatch can carry — a model stated by its full name, or a half a setting of the harness overrides — which its `report` names | composes in the window, and a `report` line naming a shortfall goes in its reply |
-| 3 | the session falls short of a half a dispatch can carry: a model of a lower family than the family or alias stated, or an effort below the one stated. A half that could not be read does not stop it | runs its composing work in an agent dispatched with the arguments under `dispatch`, as the table below divides the role, and keeps the rest in the window |
+| 3 | the session falls short of a half a dispatch can carry: a model of a lower family than the family or alias stated, or an effort below the one stated. A half that could not be read does not stop it. The dispatch names no family above the session's, or one a go given in this session covers | runs its composing work in an agent dispatched with the arguments under `dispatch`, as the table below divides the role, and keeps the rest in the window |
 | 4 | a half of the level could not be read, an effort word the carrier's order does not hold included, and nothing is dispatched | composes in the window, and its reply says which half went unread |
+| 5 | the dispatch would name a model family above the session's, and no go given in this session covers it. Nothing is dispatched, and `question` carries the ask | puts `question` through the harness's question tool as printed, then runs `check` again with `--go` and the `go` of the option answered, and acts on that exit |
 | any other exit | the carrier failed | a stop, reported as it printed it |
 
 ⛔ **A dispatch raises and never lowers.** Its arguments are the ones `dispatch` prints for the
@@ -14352,9 +14354,47 @@ role, less any half the session is already above and any half of the session tha
 Such a half carries no argument, so the agent inherits the session's, and the `report` says which:
 a session of an unranked family whose model nobody read is never dispatched away from.
 
-⛔ **No exit asks the person anything, and no role asks the person to change the session's model or
-effort.** The person's direction on 2026-12-15: a level is raised by launching an agent at it,
-never by moving the window the person is working in. A role does not change the session either.
+⛔ **No role asks the person to change the session's model or effort.** The person's direction on
+2026-12-15: a level is raised by launching an agent at it, never by moving the window the person is
+working in. A role does not change the session either.
+
+**The one go a level asks for is a dispatch on a model family above the session's.** Such a
+dispatch is a higher price class per token, and a dispatch on the order's head can bill to usage
+credits instead of the plan's included limits, so it can draw on another budget than the
+session's. The person ruled on 2026-12-15 that this dispatch, and no other, needs their go. It is
+one of the gos
+[§ The loop → A go is asked for in the pass](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)
+names, and not
+[§ 19](#19-a-command-that-spends-and-the-supervision-it-is-refused-without)'s:
+a dispatch is an agent call rather than a shell command, and its level comes from this facet,
+which no `deny` entry can name.
+
+- **What asks.** A dispatch whose `model` argument names a family above the session's in the
+  carrier's family order, with no go covering it. A session whose model went unread is not read
+  as holding the family, so the question is put and says the model went unread.
+- **What asks nothing.** A dispatch carrying no `model` argument (`inherit`, every shipped agent
+  where a project states nothing), one naming the session's family or a lower one, one over a
+  session of a family the order does not hold, and one that raises only the effort. An effort
+  raise is named in the `report`.
+- ⛔ **The carrier composes the question**, and the role puts it as printed and writes no wording
+  of its own. Its options are: the configured level, naming the family and the effort and that it
+  is a higher price class, with the usage-credits line where the family is the order's head; a
+  cheaper family still above the session's where the order holds one, or otherwise the session's
+  own family at the configured effort; and composing in this session at its own level, or for an
+  agent or a leg, a dispatch with no level argument. ⛔ The question carries no price figure and no
+  model's full name: the price class is read from the order, and the figure is the model maker's
+  pricing page, which the carrier links.
+- ⛔ **Silence or a decline dispatches no higher family.** The role goes on as under the last
+  option, whose `go` the question prints as `on_no_answer`.
+- **A go holds for the rest of the session**, for the role or the agent it was given for, at the
+  family it named or a lower one. It is the conversation's, as
+  [*A go already given covers the act*](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)
+  states, and no store holds it. The role hands the answered option's `go` to every later `check`
+  or `dispatch` for the same role or agent with `--go`, and the carrier asks nothing for a dispatch
+  inside it: the filing role's second stage, each confirmed item's draft, and a draft dispatched
+  again after an answer. It is asked again only where a dispatch would name a family above the one
+  the go was asked about. A decline is held the same way, so it is not asked again. A window
+  compacted past the go asks again, which is the safe direction.
 
 **What runs in the agent and what stays in the window.** An agent can be given a level and can
 write text; it cannot put a question to the person, and a write it made outside the tree would be
@@ -14377,8 +14417,9 @@ them and puts each question they raise to the person itself.
 
 **Where the harness does not make the dispatch** — no agent tool in the session, a model alias it
 refuses, an effort a setting of its own overrides — the role composes in the window at the
-session's level. Nothing is asked. Its reply carries the `ran_at_session` line in place of
-`ran_at`, and a line naming what refused the dispatch.
+session's level. Nothing further is asked: a go already given stands, and no question asks the
+person to change the session. Its reply carries the `ran_at_session` line in place of `ran_at`,
+and a line naming what refused the dispatch.
 
 **A role that dispatches an agent the toolkit ships, or a leg, asks for the dispatch's arguments
 and passes them as they came back:**
@@ -14390,7 +14431,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" dispatch --agent <its name> \
 
 The model is handed over on every call: it is what tells a session on an unranked family from
 one on a family the order holds, and a call made without it says in its `report` that the model
-went unread.
+went unread. So is `--go`, wherever a go was given in this session for the same agent or leg.
+`dispatch` exits 5 where the dispatch would name a family above the session's with no go covering
+it, printing no argument and the `question`, which the role puts and answers exactly as for
+`check`'s exit 5.
 
 `--role` in place of `--agent` answers for a leg the session dispatches itself, which is
 `orchestration.item: subagents`. ⚠️ A leg a workflow runs carries no level: the option a workflow
@@ -14416,12 +14460,13 @@ one ([§ 11](#a-report-names-what-it-could-not-establish)).
 | Operation | What it does | Exits |
 |---|---|---|
 | `for` | prints the level one role or agent is configured at, and where each half came from | 0 |
-| `check` | reads the session against one role's level, and prints the dispatch the role composes in where it falls short | 0, 3 and 4, as the table above |
-| `dispatch` | prints the arguments a dispatch of one agent or leg carries | 0 |
+| `check` | reads the session against one role's level, and prints the dispatch the role composes in where it falls short, or the question put first | 0, 3, 4 and 5, as the table above |
+| `dispatch` | prints the arguments a dispatch of one agent or leg carries, or the question put first | 0 and 5 |
 
-Every operation exits 2 where the configuration could not be read or the command line was refused.
-The family order, how a session's level is read and which settings of the harness override a
-dispatch are the carrier's, stated at the functions that hold them.
+Every operation exits 2 where the configuration could not be read or the command line was refused,
+a `--go` token no option printed included. The family order, how a session's level is read, which
+settings of the harness override a dispatch, the question's wording and the pricing page it links
+are the carrier's, stated at the functions that hold them.
 ## 58. The batch a person is asked to QA, and the verdict recorded per item
 
 ```yaml

@@ -7,23 +7,29 @@ None of it is restated here: this module performs that section's tables.
 
 What the module adds is what the surface leaves to its carrier, each stated at the function that
 holds it: the order of model families `strongest` is read through, how a session's model and
-effort are read, and which settings of the harness override what a dispatch asks for.
+effort are read, which settings of the harness override what a dispatch asks for, and the wording
+of the one question § 57 puts before a dispatch on a family above the session's.
 
 Usage:
     levels.py for (--role KEY | --agent NAME) [--skills-root DIR]
     levels.py check --role KEY [--model MODEL] [--effort LEVEL] [--transcript PATH]
-                    [--skills-root DIR]
-    levels.py dispatch (--role KEY | --agent NAME) [--model MODEL] [--skills-root DIR]
+                    [--go TOKEN] [--skills-root DIR]
+    levels.py dispatch (--role KEY | --agent NAME) [--model MODEL] [--go TOKEN]
+                       [--skills-root DIR]
     levels.py --self-test
 
 `--model` is the model the harness told the session it runs on. `--effort` is read from the
 shell where it is not given, and both are read from `--transcript` where neither source answers.
+`--go` is the `go` token of the option the person answered, handed back on every later call for
+the same role or agent in the same session.
 
 Exit status: 0 the level is printed, the session holds it or goes on, or the dispatch's
 arguments are printed; 3 `check`: the role composes in an agent dispatched with the arguments it
-printed; 4 `check`: a half of the level could not be read; 2 the configuration could not be read
-or the command line was refused. ⛔ No exit carries a question: § 57 asks the person nothing about
-a level.
+printed, which name no family above the session's or one a go covers; 4 `check`: a half of the
+level could not be read; 5 `check` and `dispatch`: the dispatch would name a family above the
+session's with no go covering it, so nothing is dispatched until the printed `question` is
+answered; 2 the configuration could not be read or the command line was refused. ⛔ No question
+asks the person to change the session's model or effort.
 """
 
 from __future__ import annotations
@@ -37,7 +43,7 @@ import sys
 import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Optional, TypedDict
+from typing import NamedTuple, Optional, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -55,6 +61,17 @@ HOLDS = 0
 USAGE = 2
 DISPATCHES = 3
 UNREAD = 4
+ASKS = 5
+
+# The model maker's pricing page, the one place a question sends the person for a figure. ⛔ No
+# figure is carried here: a price class is read from the family order, which the 2026-12-15
+# reading in the measurement § 57 links found prices following.
+PRICING = "https://platform.claude.com/docs/en/about-claude/pricing"
+
+# What a go allows besides a family: the session's own family at the configured effort, or no
+# level argument at all (for a role, composing in the session's own window).
+GO_SESSION = "session"
+GO_NONE = "none"
 
 # The roles whose default is `levels.composing` (§ 57's first table), by key. A specification
 # role, where § 36 admits one, is added here by the change that admits it.
@@ -118,11 +135,29 @@ class Ran(TypedDict):
     effort_from: str
 
 
+class Option(TypedDict):
+    """One answer to the question, and the `go` token a later call hands back for it."""
+
+    label: str
+    description: str
+    go: str
+
+
+class Question(TypedDict):
+    """The one question § 57 puts before a dispatch on a family above the session's."""
+
+    text: str
+    options: list[Option]
+    on_no_answer: str
+    pricing: str
+
+
 class Dispatch(TypedDict):
     level: Level
     arguments: dict[str, str]
     unapplied: list[str]
     report: list[str]
+    question: Optional[Question]
 
 
 class Check(TypedDict):
@@ -134,7 +169,158 @@ class Check(TypedDict):
     ran_at: str
     ran_at_session: str
     dispatch: Optional[Dispatch]
+    question: Optional[Question]
     report: list[str]
+
+
+class Go(NamedTuple):
+    """A go the person gave in this session: what it allows, and the family it was asked about."""
+
+    allowed: str
+    asked: str
+
+
+def parse_go(token: str) -> Go:
+    """A `go` token as an option printed it: `<allowed>` or `<allowed>:<asked>`.
+
+    `allowed` is a family of the order, `session` or `none`; `asked` is the family the question
+    was put about, and is `allowed` where it is left out. ⛔ Anything else is refused, never read
+    as a go: a go read from a mistyped token is a dispatch nobody agreed to.
+    """
+    allowed, _, asked = token.strip().lower().partition(":")
+    asked = asked or allowed
+    if allowed not in (*FAMILY_ORDER, GO_SESSION, GO_NONE) or asked not in FAMILY_ORDER:
+        raise ValueError(f"--go {token!r} is not a token an option printed: `<allowed>` or "
+                         f"`<allowed>:<asked>`, where `allowed` is one of "
+                         f"{', '.join((*FAMILY_ORDER, GO_SESSION, GO_NONE))} and `asked` a "
+                         f"family ({CITATION}).")
+    return Go(allowed, asked)
+
+
+def _token(go: Go) -> str:
+    return go.allowed if go.allowed == go.asked else f"{go.allowed}:{go.asked}"
+
+
+def _rank(family: str) -> int:
+    return FAMILY_ORDER.index(family)
+
+
+def above_session(model_argument: str, session_model: Optional[str]) -> bool:
+    """Whether a dispatch's model argument names a family above the session's (§ 57).
+
+    ⛔ A session whose model went unread is not read as holding the family, so a dispatch naming
+    one over it is above. A session of a family the order does not hold is never ranked against
+    it, which is the same reading `strongest` gives it.
+    """
+    wanted = family_of(model_argument)
+    if wanted is None:
+        return False
+    if not session_model:
+        return True
+    on = family_of(session_model)
+    return on is not None and _rank(wanted) < _rank(on)
+
+
+def covers(go: Optional[Go], model_argument: str) -> bool:
+    """Whether a go covers a dispatch naming this family: one at or below the family it was asked
+    about. ⛔ A go asked about a lower family never covers a higher one."""
+    wanted = family_of(model_argument)
+    return go is not None and wanted is not None and _rank(wanted) >= _rank(go.asked)
+
+
+def _question(level: Level, model: str, session_model: Optional[str],
+              arguments: Mapping[str, str], role: bool) -> Question:
+    """The question, its options and the token each hands back (§ 57).
+
+    ⛔ It carries no price figure and no model's full name, the session's included: the price
+    class is read from the family order and the figure is the pricing page's. The usage-credits
+    line is keyed to the order's head. No option asks the person to change the session.
+    """
+    effort = arguments.get("effort", INHERIT)
+    who = f"{level['subject']} `{level['name']}`"
+    on = family_of(session_model) if session_model else None
+    if on is None:
+        session = ("this session's model went unread, so whether that family is above it is "
+                   "unestablished, and it is not read as held")
+    else:
+        session = f"which is above this session's `{on}` family in the carrier's family order"
+    effort_said = f"effort `{effort}`" if effort != INHERIT else "the session's effort"
+    text = (f"The {who} is configured to run on the `{model}` family at {effort_said} "
+            f"({level['model_from']}), {session}. A higher family is a higher price class per "
+            f"token (the pricing page: {PRICING}). Which level should the dispatch run at?")
+    first = (f"Runs on the `{model}` family at {effort_said}, a higher price class than this "
+             "session's model.")
+    if model == FAMILY_ORDER[0]:
+        first += (" On some plans and seat tiers, the order's head family can bill to usage "
+                  "credits instead of the plan's included limits.")
+    options: list[Option] = [
+        {"label": "Dispatch at the configured level", "description": first, "go": model}]
+    cheaper = FAMILY_ORDER[_rank(on) - 1] if on is not None else None
+    if cheaper is not None and _rank(cheaper) > _rank(model):
+        options.append({
+            "label": f"Dispatch on `{cheaper}` instead",
+            "description": (f"Runs on the `{cheaper}` family at {effort_said}: still above this "
+                            "session's family, and a lower price class than the configured one."),
+            "go": f"{cheaper}:{model}"})
+    elif "effort" in arguments:
+        options.append({
+            "label": "Dispatch on the session's own family",
+            "description": (f"Runs on this session's model at {effort_said}, with no model "
+                            "argument and so no higher price class."),
+            "go": f"{GO_SESSION}:{model}"})
+    last: Option
+    if role:
+        last = {"label": "Compose in this session at its own level",
+                "description": ("Nothing is dispatched. The reply carries `ran_at_session` and "
+                                "says the person chose it."),
+                "go": f"{GO_NONE}:{model}"}
+    else:
+        last = {"label": "Dispatch at the session's own level",
+                "description": ("The dispatch carries no model and no effort argument, so it runs "
+                                "at this session's model and effort."),
+                "go": f"{GO_NONE}:{model}"}
+    options.append(last)
+    return {"text": text, "options": options, "on_no_answer": last["go"], "pricing": PRICING}
+
+
+def gate(planned: Dispatch, session_model: Optional[str], go: Optional[Go],
+         role: bool) -> tuple[Dispatch, bool]:
+    """§ 57's go, applied to a planned dispatch: whether it asks, and what a go leaves of it.
+
+    Returns the dispatch and whether a go covered it. A dispatch naming no family above the
+    session's is returned unasked. One that does, with no go covering it, carries the question and
+    no argument, so nothing passed from it can dispatch. One a go covers is held to what the go
+    allows and asks nothing.
+    """
+    arguments = planned["arguments"]
+    model = arguments.get("model")
+    if model is None or not above_session(model, session_model):
+        if "effort" in arguments:
+            planned["report"].append(
+                f"The dispatch carries effort `{arguments['effort']}` and names no family above "
+                "the session's, so nothing is asked (§ 57).")
+        return planned, False
+    if go is None or not covers(go, model):
+        planned["question"] = _question(planned["level"], model, session_model, arguments, role)
+        planned["arguments"] = {}
+        planned["report"].append(
+            f"The dispatch would name the `{model}` family, above the session's, and no go given "
+            "in this session covers it: nothing is dispatched until the person answers "
+            "`question`, and the answer's `go` is handed back with `--go` (§ 57).")
+        return planned, False
+    if go.allowed == GO_NONE:
+        planned["arguments"] = {}
+    elif go.allowed == GO_SESSION:
+        arguments.pop("model")
+    else:
+        if _rank(go.allowed) > _rank(model):
+            arguments["model"] = go.allowed
+        if not above_session(arguments["model"], session_model):
+            arguments.pop("model")
+    planned["report"].append(
+        f"The go given in this session (`{_token(go)}`) covers this dispatch, so nothing is asked "
+        "again; it is held to what that go allows (§ 57).")
+    return planned, True
 
 
 def family_of(model: Optional[str]) -> Optional[str]:
@@ -293,15 +479,18 @@ def _ran_line(model: Optional[str], model_from: str, effort: Optional[str],
             f"effort {effort or NOT_READ} (read from {effort_from})")
 
 
-def check(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
+def check(level: Level, ran: Ran, environment: Mapping[str, str],
+          go: Optional[Go] = None) -> Check:
     """One role's level read against the session, by § 57's exit table.
 
-    ⛔ A shortfall is never a question. Where the session falls short of a half and a dispatch can
-    carry that half, the role composes in an agent dispatched with `dispatch`'s arguments; where no
-    dispatch can carry a half it falls short of, the role goes on at the session's level and the
-    report says why. `ran_at` is the level the composing work runs at, read off the dispatch's
-    arguments where one is made and off the session otherwise; `ran_at_session` is the session's,
-    which a role reports where the harness would not make the dispatch.
+    Where the session falls short of a half and a dispatch can carry that half, the role composes
+    in an agent dispatched with `dispatch`'s arguments; where no dispatch can carry a half it
+    falls short of, the role goes on at the session's level and the report says why. ⛔ A shortfall
+    asks the person only where the dispatch would name a family above the session's and no go
+    covers it (`gate`), and never asks them to change the session. `ran_at` is the level the
+    composing work runs at, read off the dispatch's arguments where one is made and off the
+    session otherwise; `ran_at_session` is the session's, which a role reports where the harness
+    would not make the dispatch.
     """
     model = model_state(level["model"], ran["model"])
     effort = effort_state(level["effort"], ran["effort"])
@@ -328,9 +517,10 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
     short = [half for half, state in (("model", model), ("effort", effort))
              if state == IS_BELOW or (half == "model" and state == DIFFERS)]
     made: Optional[Dispatch] = None
+    question: Optional[Question] = None
     composed_line = session_line
     if short:
-        planned = dispatch(level, ran["model"], environment)
+        planned = _arguments(level, ran["model"], environment)
         # ⛔ A dispatch made to raise one half never lowers the other, and never names a model
         # over a session whose model nobody read: that session may be of a family the order does
         # not hold, which § 57 never dispatches away from. Such a half carries no argument, so the
@@ -344,9 +534,19 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
                 planned["report"].append(
                     f"No `{half}` argument: the session's {half} {why} the `{dropped}` the "
                     "dispatch would name, and a dispatch never lowers a half (§ 57).")
+        planned, covered = gate(planned, ran["model"], go, role=True)
+        question = planned["question"]
         arguments = planned["arguments"]
         carried = [half for half in short if half in arguments]
-        if carried:
+        if question is not None:
+            report.append("The role puts `question` to the person through the harness's question "
+                          "tool before anything is dispatched, and composes in this session where "
+                          "no answer comes (§ 57).")
+        elif covered and not carried:
+            report.append("The go given in this session leaves no half to dispatch for, so the "
+                          "role composes in this session at its own level and its reply carries "
+                          "`ran_at_session` (§ 57).")
+        elif carried:
             made = planned
             from_dispatch = "the dispatch's arguments"
             composed_line = _ran_line(
@@ -364,15 +564,23 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
                           "nothing is asked (§ 57).")
         report.extend(planned["unapplied"])
         report.extend(planned["report"])
-    exit_code = DISPATCHES if made else UNREAD if NOT_READ in (model, effort) else HOLDS
+    exit_code = (ASKS if question is not None else DISPATCHES if made
+                 else UNREAD if NOT_READ in (model, effort) else HOLDS)
     return {"exit": exit_code, "level": level, "ran": ran, "model": model, "effort": effort,
             "ran_at": composed_line, "ran_at_session": session_line, "dispatch": made,
-            "report": report}
+            "question": question, "report": report}
 
 
-def dispatch(level: Level, session_model: Optional[str],
-             environment: Mapping[str, str]) -> Dispatch:
-    """The arguments a dispatch of one agent or leg carries, and what it cannot carry (§ 57)."""
+def dispatch(level: Level, session_model: Optional[str], environment: Mapping[str, str],
+             go: Optional[Go] = None) -> Dispatch:
+    """The arguments a dispatch of one agent or leg carries, what it cannot carry, and the
+    question put first where it would name a family above the session's (§ 57)."""
+    return gate(_arguments(level, session_model, environment), session_model, go, role=False)[0]
+
+
+def _arguments(level: Level, session_model: Optional[str],
+               environment: Mapping[str, str]) -> Dispatch:
+    """The arguments the level asks a dispatch for, before § 57's go is applied to them."""
     arguments: dict[str, str] = {}
     unapplied: list[str] = []
     report: list[str] = []
@@ -409,7 +617,8 @@ def dispatch(level: Level, session_model: Optional[str],
     if not arguments and not unapplied:
         report.append("The dispatch carries no model and no effort argument: the "
                       f"{level['subject']} runs at the level its dispatch inherits.")
-    return {"level": level, "arguments": arguments, "unapplied": unapplied, "report": report}
+    return {"level": level, "arguments": arguments, "unapplied": unapplied, "report": report,
+            "question": None}
 
 
 def front_matter_levels(plugin_root: str) -> list[str]:
@@ -439,7 +648,9 @@ BASE = "github-issues.yaml"
 
 Configured = Callable[[reader.Config, str, str], Level]
 Checker = Callable[[Level, Ran, Mapping[str, str]], Check]
+GoChecker = Callable[[Level, Ran, Optional[Go]], Check]
 Dispatcher = Callable[[Level, Optional[str], Mapping[str, str]], Dispatch]
+GoDispatcher = Callable[[Level, Optional[str], Optional[Go]], Dispatch]
 RanAt = Callable[[Optional[str], Optional[str], Optional[str], Mapping[str, str]], Ran]
 
 
@@ -515,14 +726,22 @@ def _ran(model: Optional[str], effort: Optional[str]) -> Ran:
             "effort_from": "planted" if effort else NOT_READ}
 
 
-def _asks_nothing(got: Check) -> bool:
-    """No question in what `check` prints, on any path (§ 57)."""
-    return "?" not in json.dumps(got, ensure_ascii=False)
+def _asks_nothing(got: object) -> bool:
+    """No question in what `check` or `dispatch` prints (§ 57), on a path naming no higher
+    family."""
+    printed = json.dumps(got, ensure_ascii=False)
+    return "?" not in printed and '"question": null' in printed
+
+
+SONNET = "a-sonnet-model-9"
+# The go the person gives to the question a dispatch on the order's head is put under.
+HEAD_GO = Go(FAMILY_ORDER[0], FAMILY_ORDER[0])
 
 
 def _holds_check(checker: Checker) -> bool:
-    """A role above the session dispatches with `dispatch`'s own arguments, a role at or below it
-    dispatches nothing, an unranked family is never dispatched away from, and nothing asks."""
+    """A role above the session dispatches with `dispatch`'s own arguments once a go covers a
+    higher family, asks first where none does, dispatches nothing at or below it, never
+    dispatches away from an unranked family, and asks nothing where no higher family is named."""
     default = _level(STRONGEST, "xhigh")
     cases = {
         "held": (default, _ran(TOP, "xhigh")),
@@ -531,13 +750,14 @@ def _holds_check(checker: Checker) -> bool:
         "low_both": (default, _ran(LOWER, "medium")),
         "low_effort": (default, _ran(TOP, "medium")),
         "low_max": (_level(INHERIT, EFFORTS[-1]), _ran(TOP, "xhigh")),
-        "low_named": (_level("opus", "high"), _ran("a-sonnet-model-9", "low")),
+        "low_named": (_level("opus", "high"), _ran(SONNET, "low")),
         "lower_level": (_level("sonnet", "low"), _ran(TOP, "xhigh")),
         "unknown": (default, _ran(UNKNOWN, "xhigh")),
         "unknown_low": (default, _ran(UNKNOWN, "medium")),
     }
+    higher = ("low_model", "low_both", "low_named")
     got = {name: checker(level, ran, {}) for name, (level, ran) in cases.items()}
-    if not all(_asks_nothing(one) for one in got.values()):
+    if not all(_asks_nothing(one) for name, one in got.items() if name not in higher):
         return False
 
     def dispatches(name: str) -> bool:
@@ -557,6 +777,11 @@ def _holds_check(checker: Checker) -> bool:
                 and one["ran_at"] == one["ran_at_session"]
                 and one["ran_at"].startswith("ran_at: model "))
 
+    def asks(name: str) -> bool:
+        one = got[name]
+        return (one["exit"] == ASKS and one["dispatch"] is None and one["question"] is not None
+                and one["ran_at"] == one["ran_at_session"])
+
     # A dispatch raising one half never lowers the other, and names no model nobody read.
     mixed = checker(_level("sonnet", "max"), _ran(TOP, "xhigh"), {})
     unread_model = checker(default, _ran(None, "medium"), {})
@@ -569,15 +794,142 @@ def _holds_check(checker: Checker) -> bool:
             and _asks_nothing(mixed) and _asks_nothing(unread_model)):
         return False
     return (
-        all(dispatches(name) for name in ("low_model", "low_both", "low_effort", "low_max",
-                                          "low_named", "unknown_low"))
-        and got["low_model"]["dispatch"] is not None
-        and got["low_model"]["dispatch"]["arguments"].get("model") == FAMILY_ORDER[0]
+        all(dispatches(name) for name in ("low_effort", "low_max", "unknown_low"))
+        and all(asks(name) for name in higher)
         and "model" not in (got["unknown_low"]["dispatch"] or {"arguments": {"model": ""}})[
             "arguments"]
         and all(stays(name) for name in ("held", "over", "lower_level", "unknown"))
         and got["unknown"]["model"] == UNRANKED
     )
+
+
+def _question_text(question: Optional[Question]) -> str:
+    if question is None:
+        return ""
+    return " ".join([question["text"], *(f"{option['label']} {option['description']}"
+                                          for option in question["options"])])
+
+
+def _holds_go(checker: GoChecker, dispatcher: GoDispatcher) -> bool:
+    """(a) a dispatch on a higher family asks first where no go covers it; (d) one a go covers is
+    not asked again, and is held to what the go allows; (e) a go asked about a lower family never
+    covers a higher one."""
+    default = _level(STRONGEST, "xhigh")
+    critic = _level("opus", "high", "agent", "critic")
+    leg = _level("opus", INHERIT, "role", "implement")
+    # (a)
+    for one in (checker(default, _ran(LOWER, "xhigh"), None),
+                checker(_level("opus", "high"), _ran(SONNET, "high"), None)):
+        if one["exit"] != ASKS or one["question"] is None or one["dispatch"] is not None:
+            return False
+    for made in (dispatcher(critic, SONNET, None), dispatcher(leg, SONNET, None),
+                 dispatcher(default, LOWER, None), dispatcher(critic, None, None)):
+        if made["question"] is None or made["arguments"]:
+            return False
+    unread = dispatcher(critic, None, None)
+    if "went unread" not in _question_text(unread["question"]):
+        return False
+    # (d): the go answers each option, and a later call inside it asks nothing.
+    given = checker(default, _ran(LOWER, "medium"), HEAD_GO)
+    again = dispatcher(default, LOWER, HEAD_GO)
+    lower_one = dispatcher(critic, SONNET, Go("opus", "opus"))
+    under_head = dispatcher(critic, SONNET, HEAD_GO)
+    cheaper = checker(default, _ran(SONNET, "medium"), Go("opus", FAMILY_ORDER[0]))
+    own_family = dispatcher(default, LOWER, Go(GO_SESSION, FAMILY_ORDER[0]))
+    declined = checker(default, _ran(LOWER, "xhigh"), Go(GO_NONE, FAMILY_ORDER[0]))
+    declined_agent = dispatcher(default, LOWER, Go(GO_NONE, FAMILY_ORDER[0]))
+    if not (given["exit"] == DISPATCHES and given["question"] is None
+            and given["dispatch"] is not None
+            and given["dispatch"]["arguments"] == {"model": FAMILY_ORDER[0], "effort": "xhigh"}
+            and again["question"] is None
+            and again["arguments"] == {"model": FAMILY_ORDER[0], "effort": "xhigh"}
+            and lower_one["question"] is None
+            and lower_one["arguments"] == {"model": "opus", "effort": "high"}
+            and under_head["question"] is None
+            and under_head["arguments"] == {"model": "opus", "effort": "high"}
+            and cheaper["exit"] == DISPATCHES and cheaper["dispatch"] is not None
+            and cheaper["dispatch"]["arguments"] == {"model": "opus", "effort": "xhigh"}
+            and own_family["question"] is None and own_family["arguments"] == {"effort": "xhigh"}
+            and declined["exit"] == HOLDS and declined["dispatch"] is None
+            and declined["question"] is None
+            and declined["ran_at"] == declined["ran_at_session"]
+            and declined_agent["question"] is None and declined_agent["arguments"] == {}):
+        return False
+    # (e)
+    for one in (checker(default, _ran(SONNET, "xhigh"), Go("opus", "opus")),
+                checker(default, _ran(SONNET, "xhigh"), Go(GO_NONE, "opus"))):
+        if one["exit"] != ASKS or one["question"] is None:
+            return False
+    return dispatcher(default, SONNET, Go("opus", "opus"))["question"] is not None
+
+
+def _holds_unasked(checker: GoChecker, dispatcher: GoDispatcher) -> bool:
+    """(b) nothing is asked where no higher family is named: the level held, the session above it,
+    `inherit`, an unranked session, a stated agent family at or below the session's, an
+    effort-only raise, and a session model nobody read under `check`."""
+    checks = (
+        checker(_level(STRONGEST, "xhigh"), _ran(TOP, "xhigh"), None),
+        checker(_level("sonnet", "low"), _ran(TOP, "xhigh"), None),
+        checker(_level(INHERIT, INHERIT), _ran(SONNET, "low"), None),
+        checker(_level(STRONGEST, "xhigh"), _ran(UNKNOWN, "medium"), None),
+        checker(_level(STRONGEST, "xhigh"), _ran(TOP, "medium"), None),
+        checker(_level(INHERIT, "max"), _ran(SONNET, "low"), None),
+        checker(_level(STRONGEST, "xhigh"), _ran(None, "medium"), None),
+    )
+    dispatches = (
+        dispatcher(_level(INHERIT, INHERIT, "agent", "critic"), SONNET, None),
+        dispatcher(_level(INHERIT, INHERIT, "agent", "critic"), None, None),
+        dispatcher(_level("opus", "high", "agent", "critic"), LOWER, None),
+        dispatcher(_level("opus", "high", "agent", "critic"), TOP, None),
+        dispatcher(_level("sonnet", INHERIT, "agent", "critic"), LOWER, None),
+        dispatcher(_level(STRONGEST, "xhigh", "agent", "critic"), UNKNOWN, None),
+        dispatcher(_level("opus", "high", "agent", "critic"), UNKNOWN, None),
+        dispatcher(_level(INHERIT, "max", "agent", "critic"), SONNET, None),
+    )
+    effort_only = dispatches[-1]
+    return (all(_asks_nothing(one) for one in (*checks, *dispatches))
+            and checks[4]["exit"] == DISPATCHES and checks[5]["exit"] == DISPATCHES
+            and any("effort `max`" in line for line in effort_only["report"]))
+
+
+SWITCHING = ("switch", "/model", "change the session", "change this session")
+PRICE_MARKS = ("$", "mtok", "per million")
+
+
+def _holds_question(dispatcher: GoDispatcher) -> bool:
+    """(c) no option asks to switch the session; (f) the question names the configured family
+    and effort, carries the usage-credits line over the order's head and only there, links the
+    pricing page, and carries no price figure and no model's full name."""
+    head = dispatcher(_level(STRONGEST, "xhigh", "agent", "critic"), LOWER, None)["question"]
+    middle = dispatcher(_level("opus", "high", "agent", "critic"), SONNET, None)["question"]
+    role = check(_level(STRONGEST, "xhigh"), _ran(SONNET, "high"), {})["question"]
+    if head is None or middle is None or role is None:
+        return False
+    for question, family, effort, session in ((head, FAMILY_ORDER[0], "xhigh", LOWER),
+                                              (middle, "opus", "high", SONNET),
+                                              (role, FAMILY_ORDER[0], "xhigh", SONNET)):
+        said = _question_text(question)
+        lowered = said.lower()
+        first = question["options"][0]
+        if any(mark in lowered for mark in SWITCHING):
+            return False
+        if not (f"`{family}`" in first["description"] and f"`{effort}`" in first["description"]
+                and first["go"] == family and question["pricing"] == PRICING
+                and PRICING in question["text"] and "?" in question["text"]
+                and session not in said and len(question["options"]) >= 2
+                and question["on_no_answer"] == question["options"][-1]["go"]
+                and question["on_no_answer"].startswith(f"{GO_NONE}:")
+                and not any(mark in lowered.replace(PRICING.lower(), "")
+                            for mark in PRICE_MARKS)):
+            return False
+        credits = "usage credits" in said
+        if credits != (family == FAMILY_ORDER[0]):
+            return False
+        for option in question["options"]:
+            parse_go(option["go"])
+    # The cheaper family the carrier names sits between the session's and the configured one.
+    cheaper = [option["go"] for option in role["options"]]
+    return cheaper[1] == f"opus:{FAMILY_ORDER[0]}" and len(role["options"]) == 3
 
 
 def _holds_uncarried(checker: Checker) -> bool:
@@ -638,9 +990,11 @@ def _holds_dispatch(dispatcher: Dispatcher) -> bool:
     unhanded = dispatcher(_level(STRONGEST, "xhigh", "agent", "critic"), None, {})
     if not any("unread" in line for line in unhanded["report"]):
         return False
+    head = strongest["question"]
     return (
         nothing["arguments"] == {} and nothing["unapplied"] == []
-        and strongest["arguments"] == {"model": FAMILY_ORDER[0], "effort": "xhigh"}
+        and head is not None and head["options"][0]["go"] == FAMILY_ORDER[0]
+        and "effort `xhigh`" in head["options"][0]["description"]
         and unranked["arguments"] == {"effort": "xhigh"}
     )
 
@@ -699,7 +1053,8 @@ def self_test() -> int:
     def lowers_a_half(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
         got = check(level, ran, environment)
         if got["dispatch"] is not None:
-            got["dispatch"]["arguments"] = dispatch(level, ran["model"], environment)["arguments"]
+            got["dispatch"]["arguments"] = _arguments(level, ran["model"],
+                                                      environment)["arguments"]
         return got
 
     suite.ok("a dispatch that lowers a half or names a model nobody read is caught",
@@ -832,6 +1187,115 @@ def self_test() -> int:
              not _holds_dispatch(pins_the_head),
              "the dispatch check held a newer family switched away from")
 
+    def checks(level: Level, ran: Ran, go: Optional[Go]) -> Check:
+        return check(level, ran, {}, go)
+
+    def dispatches(level: Level, session_model: Optional[str], go: Optional[Go]) -> Dispatch:
+        return dispatch(level, session_model, {}, go)
+
+    def never_asks_check(level: Level, ran: Ran, go: Optional[Go]) -> Check:
+        return check(level, ran, {}, go if go is not None else HEAD_GO)
+
+    def never_asks_dispatch(level: Level, session_model: Optional[str],
+                            go: Optional[Go]) -> Dispatch:
+        got = dispatch(level, session_model, {}, go)
+        if got["question"] is not None:
+            got = _arguments(level, session_model, {})
+        return got
+
+    suite.ok("(a) a dispatch on a higher family printed with no question and no go is caught",
+             not _holds_go(never_asks_check, dispatches)
+             and not _holds_go(checks, never_asks_dispatch),
+             "the go check held a higher family dispatched unasked")
+
+    def always_asks_check(level: Level, ran: Ran, go: Optional[Go]) -> Check:
+        got = check(level, ran, {}, go)
+        if got["question"] is None:
+            got["question"] = _question(level, FAMILY_ORDER[0], ran["model"], {}, True)
+        return got
+
+    def always_asks_dispatch(level: Level, session_model: Optional[str],
+                             go: Optional[Go]) -> Dispatch:
+        got = dispatch(level, session_model, {}, go)
+        if got["question"] is None:
+            got["question"] = _question(level, FAMILY_ORDER[0], session_model, {}, False)
+        return got
+
+    suite.ok("(b) a question for a dispatch naming no higher family is caught",
+             not _holds_unasked(always_asks_check, dispatches)
+             and not _holds_unasked(checks, always_asks_dispatch),
+             "the unasked check held a question nothing needed")
+
+    def offers_a_switch(level: Level, session_model: Optional[str],
+                        go: Optional[Go]) -> Dispatch:
+        got = dispatch(level, session_model, {}, go)
+        if got["question"] is not None:
+            got["question"]["options"].append({
+                "label": "Switch this session to the configured model",
+                "description": "Run /model, then the role reads the session again.",
+                "go": FAMILY_ORDER[0]})
+        return got
+
+    suite.ok("(c) a question whose options ask to switch the session is caught",
+             not _holds_question(offers_a_switch),
+             "the question check held an option switching the session")
+
+    def ignores_the_go_check(level: Level, ran: Ran, go: Optional[Go]) -> Check:
+        return check(level, ran, {}, None)
+
+    def ignores_the_go_dispatch(level: Level, session_model: Optional[str],
+                                go: Optional[Go]) -> Dispatch:
+        return dispatch(level, session_model, {}, None)
+
+    suite.ok("(d) a dispatch a handed-over go covers, asked again, is caught",
+             not _holds_go(ignores_the_go_check, dispatches)
+             and not _holds_go(checks, ignores_the_go_dispatch),
+             "the go check held a covered dispatch asked again")
+
+    def widens(go: Optional[Go]) -> Optional[Go]:
+        return Go(go.allowed, FAMILY_ORDER[0]) if go is not None else None
+
+    def any_go_covers_check(level: Level, ran: Ran, go: Optional[Go]) -> Check:
+        return check(level, ran, {}, widens(go))
+
+    def any_go_covers_dispatch(level: Level, session_model: Optional[str],
+                               go: Optional[Go]) -> Dispatch:
+        return dispatch(level, session_model, {}, widens(go))
+
+    suite.ok("(e) a go for a lower family read as covering a higher one is caught",
+             not _holds_go(any_go_covers_check, dispatches)
+             and not _holds_go(checks, any_go_covers_dispatch),
+             "the go check held a lower family's go covering the head")
+
+    def edits_the_question(edit: Callable[[Question], None]) -> GoDispatcher:
+        def edited(level: Level, session_model: Optional[str], go: Optional[Go]) -> Dispatch:
+            got = dispatch(level, session_model, {}, go)
+            if got["question"] is not None:
+                edit(got["question"])
+            return got
+        return edited
+
+    def drops_the_level(question: Question) -> None:
+        question["options"][0]["description"] = "Runs at the configured level."
+
+    def drops_the_credits(question: Question) -> None:
+        for option in question["options"]:
+            option["description"] = option["description"].split(" On some plans")[0]
+
+    def credits_everywhere(question: Question) -> None:
+        if "usage credits" not in question["options"][0]["description"]:
+            question["options"][0]["description"] += " This can bill to usage credits."
+
+    def carries_a_price(question: Question) -> None:
+        question["text"] += " It costs $8 per input MTok."
+
+    suite.ok("(f) a question missing the family and effort, the usage-credits line over the "
+             "head, or carrying it elsewhere or a price figure, is caught",
+             not any(_holds_question(edits_the_question(edit))
+                     for edit in (drops_the_level, drops_the_credits, credits_everywhere,
+                                  carries_a_price)),
+             "the question check held a question missing what § 57 requires")
+
     print("\nthe rule:")
     suite.ok("a project stating nothing composes at strongest and xhigh, and nothing else moves",
              _holds_composing_default(configured))
@@ -848,6 +1312,16 @@ def self_test() -> int:
              _holds_unsettable(dispatch))
     suite.ok("inherit passes nothing, strongest names the head, an unranked session names none",
              _holds_dispatch(dispatch))
+    suite.ok("a dispatch on a higher family asks first, one a go covers is not asked again and "
+             "is held to it, and a lower family's go never covers a higher one",
+             _holds_go(checks, dispatches))
+    suite.ok("nothing is asked where no higher family is named, an effort-only raise reported",
+             _holds_unasked(checks, dispatches))
+    suite.ok("the question names the level, credits only over the head, links pricing, carries "
+             "no figure, and never offers to switch the session", _holds_question(dispatches))
+    suite.ok("a go token an option did not print is refused",
+             all(_refused_go(token) for token in ("", "best", "session", "opus:session",
+                                                  "a-fable-model-9", "opus:none")))
 
     suite.ok("a named model is read by family: lower is below, the same family holds",
              model_state("opus", "a-sonnet-model-9") == IS_BELOW
@@ -922,39 +1396,58 @@ def self_test() -> int:
     suite.ok("every effort the surface allows is one the carrier ranks, and the reverse",
              sorted([*EFFORTS, INHERIT]) == sorted(_surface_efforts()),
              f"the surface allows {_surface_efforts()!r}")
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
-        low = main_cli(["check", "--role", "file", "--model", LOWER, "--effort", "medium"],
-                       loader=lambda _root: _example(), environment={})
-    low_printed = printed.getvalue()
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
-        held = main_cli(["check", "--role", "file", "--model", TOP, "--effort", "xhigh"],
-                        loader=lambda _root: _example(), environment={})
-        effort_only = main_cli(["check", "--role", "file", "--model", TOP, "--effort", "medium"],
-                               loader=lambda _root: _example(), environment={})
-        nobody = main_cli(["for", "--role", "a-role-nobody-has"],
-                          loader=lambda _root: _example(), environment={})
-    expected = dispatch(configured(_example(), "role", "file"), LOWER, {})["arguments"]
-    low_read: object = json.loads(low_printed)
-    low_dispatch = reader.as_block(reader.as_block(reader.as_value(low_read)).get("dispatch"))
-    suite.ok("the command line exits 3 over a session below the composing default, printing "
-             "`dispatch`'s own arguments", low == DISPATCHES
-             and low_dispatch.get("arguments") == expected, f"exited {low}: {low_printed}")
+    def run(argv: list[str]) -> tuple[int, str]:
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
+            code = main_cli(argv, loader=lambda _root: _example(), environment={})
+        return code, printed.getvalue()
+
+    low, low_printed = run(["check", "--role", "file", "--model", LOWER, "--effort", "medium"])
+    gone, gone_printed = run(["check", "--role", "file", "--model", LOWER, "--effort", "medium",
+                              "--go", FAMILY_ORDER[0]])
+    held, held_printed = run(["check", "--role", "file", "--model", TOP, "--effort", "xhigh"])
+    effort_only, effort_printed = run(["check", "--role", "file", "--model", TOP,
+                                       "--effort", "medium"])
+    agent_asks, _ = run(["dispatch", "--agent", "critic", "--model", LOWER])
+    nobody, _ = run(["for", "--role", "a-role-nobody-has"])
+    mistyped, _ = run(["check", "--role", "file", "--model", LOWER, "--go", "yes"])
+    expected = dispatch(configured(_example(), "role", "file"), LOWER, {},
+                        HEAD_GO)["arguments"]
+    low_block = reader.as_block(reader.as_value(json.loads(low_printed)))
+    gone_block = reader.as_block(reader.as_value(json.loads(gone_printed)))
+    gone_dispatch = reader.as_block(gone_block.get("dispatch"))
+    suite.ok("the command line exits 5 over a session below the composing family, printing the "
+             "question and no dispatch", low == ASKS and low_block.get("dispatch") is None
+             and bool(reader.as_block(low_block.get("question"))), f"exited {low}")
+    suite.ok("and exits 3 with `dispatch`'s own arguments once the go is handed back",
+             gone == DISPATCHES and gone_dispatch.get("arguments") == expected,
+             f"exited {gone}: {gone_printed}")
     suite.ok("and exits 3 over a session short of the composing effort alone",
              effort_only == DISPATCHES, f"exited {effort_only}")
     suite.ok("and exits 0 over a session at the composing default", held == HOLDS,
              f"exited {held}")
-    suite.ok("and prints no question on any path", "question" not in low_printed
-             and "question" not in printed.getvalue() and "?" not in low_printed
-             and "?" not in printed.getvalue(), "a printed check carries a question")
-    suite.ok("and refuses a role that is no role's key", nobody == USAGE, f"exited {nobody}")
+    suite.ok("and prints no question on a path naming no higher family",
+             all("?" not in one and '"question": null' in one
+                 for one in (held_printed, effort_printed, gone_printed)),
+             "a printed check naming no higher family carries a question")
+    suite.ok("and `dispatch` exits 0 for a shipped agent a project states nothing for",
+             agent_asks == HOLDS, f"exited {agent_asks}")
+    suite.ok("and refuses a role that is no role's key, and a go no option printed",
+             nobody == USAGE and mistyped == USAGE, f"exited {nobody}, {mistyped}")
     print()
     if suite.failed:
         print(f"{suite.failed} check(s) failed.")
         return 1
     print("All checks held.")
     return 0
+
+
+def _refused_go(token: str) -> bool:
+    try:
+        parse_go(token)
+    except ValueError:
+        return True
+    return False
 
 
 def _surface_efforts() -> list[str]:
@@ -971,6 +1464,7 @@ class _Arguments(argparse.Namespace):
     model: Optional[str] = None
     effort: Optional[str] = None
     transcript: Optional[str] = None
+    go: Optional[str] = None
     skills_root: str = "."
 
 
@@ -994,6 +1488,10 @@ def main_cli(argv: list[str], loader: Loader = reader.load,
         if name != "for":
             one.add_argument("--model", default=None,
                              help="the model the harness told the session it runs on")
+        if name != "for":
+            one.add_argument("--go", default=None,
+                             help="the `go` token of the option the person answered, in this "
+                                  "session, for this role or agent")
         if name == "check":
             one.add_argument("--effort", default=None,
                              help=f"the session's effort; read from ${EFFORT_VARIABLE} otherwise")
@@ -1014,6 +1512,11 @@ def main_cli(argv: list[str], loader: Loader = reader.load,
         return USAGE
     subject, name = named[0]
     try:
+        go = parse_go(args.go) if args.go is not None else None
+    except ValueError as error:
+        print(str(error), file=sys.stderr)
+        return USAGE
+    try:
         level = configured(loader(args.skills_root), subject, name)
     except reader.ConfigError as error:
         print(str(error), file=sys.stderr)
@@ -1022,9 +1525,10 @@ def main_cli(argv: list[str], loader: Loader = reader.load,
         print(json.dumps(level, indent=2, ensure_ascii=False))
         return HOLDS
     if args.command == "dispatch":
-        print(json.dumps(dispatch(level, args.model, shell), indent=2, ensure_ascii=False))
-        return HOLDS
-    got = check(level, ran_at(args.model, args.effort, args.transcript, shell), shell)
+        made = dispatch(level, args.model, shell, go)
+        print(json.dumps(made, indent=2, ensure_ascii=False))
+        return ASKS if made["question"] is not None else HOLDS
+    got = check(level, ran_at(args.model, args.effort, args.transcript, shell), shell, go)
     print(json.dumps(got, indent=2, ensure_ascii=False))
     return got["exit"]
 
