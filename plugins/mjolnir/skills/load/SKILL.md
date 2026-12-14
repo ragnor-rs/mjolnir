@@ -19,13 +19,16 @@ string by that section's rule, so every key this role reads for itself is `load`
 Two of that section's rules decide every step below:
 [the role restores and decides nothing, and it is read-only](../../config/schema.md#24-session-restore--the-readings-a-pass-is-resumed-from),
 and
-[every reading is reported with the ones it could not take named](../../config/schema.md#a-report-names-what-it-could-not-establish).
-So nothing is fetched, nothing is restored, nothing is resolved, no next item is taken — and no
-reading is skipped because it is expected to come back empty.
+[every reading is taken, with the ones it could not take named](../../config/schema.md#a-report-names-what-it-could-not-establish).
+So nothing is fetched but what the claim reading brings in, nothing is restored, nothing is
+resolved, no next item is taken — and no reading is skipped because it is expected to come back
+empty.
 
 A third decides what the reply is:
 [what a person needs to choose the work, and where the rest is kept](../../config/schema.md#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept).
-The reply opens with three answers the carrier writes, and the readings go to a record.
+The reply opens with three answers the carrier writes, and the readings go to a record. So in
+steps 3 to 9, what a step has this role *report* or *say* about a reading is written to that
+record. What reaches the reply is step 10's to state, and nothing else does.
 
 ## 1. Resolve, and say what was resolved
 
@@ -64,26 +67,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root>
 | no readings | this project maps no restoring role: the reply shows the plan where `plan` carries one, and otherwise says there is nothing to do |
 
 The steps below are this file's copy of a sequence the carrier derives. Where the command's order
-and these headings disagree, the command's is the one followed and the difference goes in the reply.
-
-**Then what the reply opens with, asked about the whole repository in one call:**
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root> brief
-```
-
-| what comes back | what this role does with it |
-|---|---|
-| `lines` | the opening of the reply, said as they stand — in flight, the iteration, then the plan or the next item. They are written for a reader outside the procedure, so none is reworded into this file's vocabulary |
-| `in_flight` | every item with a published claim, a work tree or an open change, per code root, each with its holder. ⛔ This role improvises no git or host call to find them. An entry whose holder reads `unread` is said as unread, never as free; one reading `starting` is asked again once, and one reading `possibly_abandoned` is put to the person in step 10 |
-| `iteration` | each grouping's current value with its closed and open counts, or why it went unread |
-| `next` | where no plan is recorded, the item the ordering offers that no claim holds. ⛔ Named and never entered: taking it is the starting role's |
-| `holds_an_item` | whether this session's own directory is an item's work tree, which decides whether the reply opens with the position statement — step 10 |
-| `unread` | everything the opening could not establish, each of which the reply names in one line |
-| `record` | where step 10 keeps this pass's readings |
-
-Pass `--here <the directory the session stands in>` where this command is run from another one.
-The call reaches the code host and the tracker and writes nothing.
+and these headings disagree, the command's is the one followed and the difference goes in the
+record.
 
 ## 3. Where the work is
 
@@ -98,8 +83,9 @@ published on. Both read as *nothing to do* until they bite.
 - Report every arm it comes back with, the `report` lines included, and act on none of them: a
   dirty tree is stated and nothing is stashed or moved, an upstream pointing at the base is named
   and not cleared.
-- Nothing is fetched, and the reply says so. Every remote-side answer is against the remote-tracking
-  refs the tree already has; the command that refreshes them writes, so it is a person's to run.
+- Nothing is fetched by this command, and the record says so. Every remote-side answer is against
+  the remote-tracking refs the tree already has; the command that refreshes them writes, so it is
+  a person's to run.
 - Pass `--base <the integration branch>` where this tree's clone records no default and its claim
   records no base. A named base overrides the recorded one, so naming the integration branch for a
   tree cut from a grouping's branch measures it against a branch its work does not land on
@@ -124,7 +110,7 @@ on it
 ([`§ 10`](../../config/schema.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)),
 so without it a claim held in a tree on this machine reads as held nowhere.
 
-The reply carries whichever reading came back, and the readings are § 10's table. `landed` is the
+The record carries whichever reading came back, and the readings are § 10's table. `landed` is the
 one this step is most likely to meet: a ref whose change has merged is the *branch whose item is
 already closed* that step 4 calls a tell, and collapsing it into *taken* reports work in flight that
 is already in.
@@ -138,8 +124,32 @@ into its work.
 for the length of § 10's cut window, so a load that meets it reports the reading and **reads it
 again**.
 
-This reading reaches the code host: the carrier asks the host what the ref's change did. It writes
-nothing, and the reply says the reading was taken.
+This reading reaches the code host: the carrier asks the host what the ref's change did, and
+fetches the commit the claim points at. It writes no file, and the record says the reading was
+taken.
+
+**Then what the reply opens with, asked about the whole repository in one call** — after the
+position above, since this call's claim reading refreshes the base a claim recorded:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root> brief
+```
+
+| what comes back | what this role does with it |
+|---|---|
+| `lines` | the opening of the reply, said as they stand — in flight, the iteration, then the plan or the next item. They are written for a reader outside the procedure, so none is reworded into this file's vocabulary |
+| `in_flight` | every item with a published claim, a work tree or an open change, per code root, each with its holder in the carrier's own word. ⛔ This role improvises no git or host call to find them. An entry whose holder reads `unread` is said as unread, never as free; one reading `starting` is asked again once, and one reading `possibly_abandoned` is put to the person in step 10 |
+| `iteration` | each grouping's current value with its closed and open counts, or why it went unread |
+| `next` | where no plan is recorded, the first item the ordering offers that nothing in flight names. ⛔ Named and never entered: taking it is the starting role's |
+| `holds_an_item` | whether this session's own directory is an item's work tree, which decides whether the reply opens with the position statement — step 10 |
+| `unread` | everything the opening could not establish, each with its reason as whatever answered worded it. The reply names each in one line, in plain words: the lines above say what went unread and never why |
+
+Pass `--here <the directory the session stands in>` where this command is run from another one.
+The call reaches the code host and the tracker. It writes no file and publishes nothing; its
+claim reading fetches the commit each claim points at and refreshes the base a claim recorded,
+which is [`§ 24`](../../config/schema.md#24-session-restore--the-readings-a-pass-is-resumed-from)'s
+one exception to *nothing is fetched*, and its `report` says so.
+
 
 ## 4. What the item says
 
@@ -194,7 +204,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" check --file <the artifact>
 - **It does not hold** ⇒ report which fields are missing or empty, and do not fill them in: a field
   this role wrote is one no later pass can tell from one the pass that did the work wrote.
 - **It exits two** ⇒ the file is not there. That is a reading, not an error: the store is carried
-  and the last pass left no handoff in it — so the reply says there is no artifact for this item.
+  and the last pass left no handoff in it — so the record says there is no artifact for this item.
 - **No store is carried** ⇒ step 2 already reported that, and the reading falls to the evidence
   below, which is evidence and not a handoff.
 
@@ -205,7 +215,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" session --root <the tree, or the
   --exclude <the transcript this session is writing>
 ```
 
-Name `--exclude`, and the reply says what was excluded rather than what was asked for. The
+Name `--exclude`, and the record says what was excluded rather than what was asked for. The
 store holds the file this pass is itself writing, and it sorts first. Either the transcript's path
 or its bare name is taken, and a value matching no file in the store comes back as having matched
 nothing: that answer is the reading, never an exclusion that took. Where the session cannot tell
@@ -218,8 +228,8 @@ pass's.
   holds the earlier ones.
 - A store that could not be found is reported as that, never as a project with no history. The
   derivation is a convention of the harness's, not a published contract, which the command says.
-- The sidecar transcripts are counted, not read, and the reply says so: the count says whether there
-  is something worth reading, and reading all of them would spend the resource
+- The sidecar transcripts are counted, not read, and the record says so: the count says whether
+  there is something worth reading, and reading all of them would spend the resource
   [`§ 11`](../../config/schema.md#11-session-context) makes this role's subject.
 - **Where a compaction boundary comes back**, say what it dropped: what the summary dropped is gone
   from the window and still in the file.
@@ -245,7 +255,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" replay --missing <path> --transc
   a transcript that is not there, and a path that does not resolve because the checkout moved.
   Reported as unanswered, never as a file that cannot be replayed.
 - Say whether the replay survives a compaction, which the answer carries per call: *out of the
-  window* and *lost* are different answers, and the reply gives the one the record supports.
+  window* and *lost* are different answers, and this pass's record gives the one the transcript
+  supports.
 
 ## 7. What the environment is
 
@@ -262,7 +273,7 @@ environment that is up.
 A recalled fact is checked before it is reported, or reported as unchecked —
 [`§ 24`](../../config/schema.md#24-session-restore--the-readings-a-pass-is-resumed-from)'s rule.
 Where a fact names a file, a function, a flag or a command, the check is that the thing is still in
-the tree, and the reply carries the check rather than the recollection.
+the tree, and the record carries the check rather than the recollection.
 
 Which store, and what each entry hands over, are
 [`§ 25`](../../config/schema.md#25-the-memory-store-and-the-tree-a-save-may-refresh-it-from)'s,
@@ -285,7 +296,7 @@ Then read the premise against the tree yourself and hand the answer back: `--pre
 still does, `--premise broken` where it does not, and the default where nothing checked it. What
 comes back is the **standing** —
 [`§ 25 → The standing a recalled fact is reported under`](../../config/schema.md#the-standing-a-recalled-fact-is-reported-under)
-states the three, and the reply carries whichever one it was:
+states the three, and the record carries whichever one it was:
 
 - `stale` is reported as stale and the fact is never restated as current.
 - `holds` is refused over an entry that states no premise, and the refusal is the answer: the fact
@@ -332,12 +343,18 @@ in the form the carrier prints, and hand it over:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" record --form
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" record --root <code-root> --file <the readings>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" record --root <code-root> \
+  --session <this session's own identifier> --file <the readings>
 ```
 
 One section per reading, each opening with its verdict: taken, unavailable with the absence named,
-or unanswered. A refusal names the section that is missing or empty, and it is written and handed
-over again. The record is where the detail of steps 3 to 9 goes whole: the position and that
+or unanswered. A refusal names the section that is missing, empty or opening with no verdict, and
+it is written and handed over again. `--session` is what keeps this record apart from another
+session's on the same branch: the bare name of the transcript this session is writing, which
+step 5 excludes, or any identifier the harness gives the session. The path the record was written
+to comes back from the command, and is the one the reply names.
+
+The record is where the detail of steps 3 to 9 goes whole: the position and that
 nothing was fetched, stashed or moved, the item's state, the claim's reading, the artifact and
 whether it held, the last instruction and the last reply and which the record ends on, every
 compaction and what it dropped, which transcript was excluded, the counts of what was not read,

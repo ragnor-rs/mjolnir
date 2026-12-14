@@ -4293,7 +4293,8 @@ The wrapping below is the one property held mechanically, as a column, not a jud
 
 **Every reply a role writes opens with the position statement: these lines, in this order, each
 written as its name, a colon and its content, before the outcome sentence and before anything
-else.** A person running several legs in one pass reads the first lines of each reply to learn
+else.** ⛔ One reply opens without it: the restoring role's, where the session holds no item, by
+[§ 24](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept). A person running several legs in one pass reads the first lines of each reply to learn
 where the item is on the route. Measured on an adopter: one pass ran four legs on a bare *start*,
 every reply carried the tables its role owes, and none of them said which leg the item was in — the
 person asked where they were in the cycle.
@@ -7490,8 +7491,12 @@ nothing. This role reports rather than acts, so what it leaves out is all it can
 - ⛔ It is read-only — no tracker write, no commit, no branch switch, no file restored, and no
   fetch. ⚠️ A fetch writes refs into the repository, so every answer about a remote is against the
   remote-tracking refs the tree already has and **says so**. A reading stated as current that is
-  one fetch stale is the same defect as a cold environment reported as warm. The one thing it
-  writes is the record of its own readings, which no tree shows and no commit carries.
+  one fetch stale is the same defect as a cold environment reported as warm. ⚠️ The one
+  exception is the claim reading, which is [§ 10](#the-claim-on-a-work-item)'s and fetches for
+  every role that takes it: it brings the commit a claim points at into the repository and
+  refreshes the remote-tracking ref of a base a claim recorded. A load says that it did, and
+  takes its own position reading first. The one file it writes is the record of its own
+  readings, which no tree shows and no commit carries.
 - ⛔ Every reading is taken, and one that could not be taken is named as that
   ([§ 11](#a-report-names-what-it-could-not-establish)). There are three verdicts: taken, absent
   because the mechanism it reads is not there, and **unanswered** because nothing asked. The third
@@ -7537,14 +7542,17 @@ standing on the default branch reads no item off its own tree while sibling tree
 
 | Answer | Carries |
 |---|---|
-| In flight | Every item with a published claim, a work tree or an open change: its identifier and title, its branch, the state of its change, and who holds it as [§ 10](#the-claim-on-a-work-item)'s claim reading gives it — this session, another session on this machine, held with no session here, just claimed, possibly abandoned, or landed. Where there are none, one line says so and names what was checked |
+| In flight | Every item with a published claim, a work tree or an open change: its identifier and title, its branch, the state of its change, and who holds it, read through [§ 10](#the-claim-on-a-work-item)'s claim reading and said in the carrier's own words, which are stated in the carrier and listed nowhere else. Where there are none, one line says so and names what was checked |
 | Iteration | Each grouping's current value, its closed and open counts, and its date where it carries one. A project planning in no grouping, a tracker marking no value current and a call that did not go through each say the iteration went unread, and why |
-| Plan | [The plan the person stated](#the-plan-a-person-stated-for-the-next-session). Where none was recorded, the next item [§ 12](#12-ordering)'s ordering offers that no claim holds, by identifier and title, stated as what a start would take |
+| Plan | [The plan the person stated](#the-plan-a-person-stated-for-the-next-session). Where none was recorded, the first item [§ 12](#12-ordering)'s ordering offers that nothing in flight names, by identifier and title, stated as what a start would take |
 
 - ⛔ **A claim that could not be read is reported unread, never as free**, and a listing that
   failed is named beside whatever the other listings found.
 - ⛔ **The ordering is read and never re-derived**, by § 12, and the item it offers is named and
-  not entered. A candidate somebody holds is passed over and named with who holds it.
+  not entered. A candidate somebody holds is passed over and named with who holds it, and so is
+  one whose work has already merged.
+- ⛔ **A reason another carrier worded is never written into the three.** A line says what went
+  unread in the opening's own words, and the reason is handed to the role beside the lines.
 - ⛔ **The three are written for a reader who does not know the procedure.** No *leg*, *route*,
   *tree*, *carrier* or *reading*, and an item is always named with its title, quoted as the tracker
   holds it. The carrier writes the lines and its suite holds them to that; the role says them as
@@ -7555,10 +7563,12 @@ standing on the default branch reads no item off its own tree while sibling tree
   the three answers follow it.
 
 ⛔ **Every other reading is still taken, and is written to a record the reply points at in one
-line.** The record is kept in the repository's own git directory beside the plans, one per branch,
-so no tree shows it, no commit carries it and it needs no artifact store. It carries a section per
-reading, and one missing a section is refused: a record with a reading left out reads to the next
-person as a reading that found nothing.
+line.** The record is kept in the repository's own git directory beside the plans, so no tree shows
+it, no commit carries it and it needs no artifact store. There is one per session on a branch,
+since sessions opening on the default branch are the ordinary case and a record per branch let
+one session's replace another's. It carries a section per reading, each opening with its
+verdict. One with a section missing, empty or carrying no verdict is refused: a record with a
+reading left out reads to the next person as a reading that found nothing.
 
 **A reading reaches the reply itself only where it changes what the person does next**: a dirty or
 unpushed tree, a claim that is possibly abandoned, an item whose state disagrees with its branch, a

@@ -25,10 +25,12 @@ owns what neither the role nor a later pass should perform twice:
   * **The plan the person stated for this session**, read where the bookkeeping
     role recorded it and carried in every arm of the default output.
 
-⛔ **Every subcommand but `record` is read-only, and that is asserted rather
-than asserted about.** `record` is the one write a load makes: its own readings,
-kept in the repository's git directory beside the plans, where no tree shows
-them and no commit carries them (§ 24). The suite runs each of them against a tree where a naive implementation
+⛔ **Every subcommand but `record` and `brief` leaves the repository as it found
+it, and that is asserted rather than asserted about.** `record` writes the one
+file a load writes: its own readings, kept in the repository's git directory
+beside the plans, where no tree shows them and no commit carries them (§ 24).
+`brief` writes no file of its own and publishes nothing, which the suite holds
+over the remote's refs and the tree's status; what it fetches is said below. The suite runs each of them against a tree where a naive implementation
 would have written -- a store that does not exist, a working file that is missing
 -- and holds the tree to being byte-identical afterwards. ⚠️ **The one exception
 is named rather than smoothed over**: reading a working tree's state through git
@@ -36,9 +38,12 @@ may refresh git's own index, which is git's cache and not this module's output, 
 the assertion is that no file is created or removed anywhere and that nothing but
 that index differs.
 
-⛔ **Nothing here fetches**, which is § 24's read-only half arriving in one
-place: every answer about a remote is read against the remote-tracking refs the
-tree already has, and each one says so in its own output. ⚠️ **One reading may
+⛔ **Nothing here fetches but the claim reading `brief` takes**, which is § 24's
+read-only half arriving in one place: every other answer about a remote is read
+against the remote-tracking refs the tree already has, and each one says so in
+its own output. The claim reading is the claim carrier's, and it brings the
+commit a claim points at into the repository and refreshes the base a claim
+recorded; `brief` says so in its own `report`. ⚠️ **One reading may
 still ask the remote** -- where a clone recorded no default branch, the base's
 name is derived by querying it, which writes nothing and is avoidable by naming
 the base on the invocation. The rule is § 24's; what is local to this module is
@@ -64,7 +69,8 @@ Usage:
                                        items in flight and who holds each, the
                                        iteration, the plan or the next item
     load.py record --root DIR          keep this load's readings where the reply
-                --file PATH | --form   points at them
+                --session ID           points at them, one record per session
+                --file PATH | --form
 
 ⚠️ **`--base` and `--exclude` are the two flags a role is expected to pass** and
 the reason each exists is a reading that is wrong without it: an underived base
@@ -98,7 +104,9 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Iterator, Optional, Protocol, TextIO, TypedDict
+from typing import (
+    TYPE_CHECKING, Callable, Iterator, Mapping, Optional, Protocol, TextIO, TypedDict,
+)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -1585,6 +1593,7 @@ class Flight(TypedDict):
     title_unread: Optional[str]
     branch: str
     change: Optional[Change]
+    change_unread: bool
     working_copy: Optional[str]
     holder: str
     said: str
@@ -1597,6 +1606,7 @@ class InFlight(TypedDict):
     root: str
     checked: list[str]
     unread: list[str]
+    why: list[str]
     items: list[Flight]
 
 
@@ -1605,18 +1615,21 @@ class Grouped(TypedDict):
 
     grouping: str
     value: str
+    marked_current: bool
     closed: Optional[int]
     open: Optional[int]
     unplaced: int
+    cut: bool
     due: Optional[str]
     unread: Optional[str]
 
 
 class Iteration(TypedDict):
-    """How far the current iteration is, or why that went unread."""
+    """How far the current iteration is, or that it went unread and why."""
 
     values: list[Grouped]
     unread: list[str]
+    why: list[str]
 
 
 class Offered(TypedDict):
@@ -1637,10 +1650,31 @@ class Brief(TypedDict):
     iteration: Iteration
     plan: StatedPlan
     next: Optional[Offered]
-    record: Optional[str]
     lines: list[str]
     unread: list[str]
     report: list[str]
+
+
+class Rooted(Protocol):
+    """One code root of a project, as the opening reads it."""
+
+    @property
+    def code_root(self) -> str: ...
+
+
+class Project(Protocol):
+    """What the opening asks of a configuration."""
+
+    @property
+    def skills_root(self) -> str: ...
+
+    @property
+    def groupings(self) -> Mapping[str, Block]: ...
+
+    @property
+    def views(self) -> Mapping[str, Rooted]: ...
+
+    def get(self, path: str, /) -> Value: ...
 
 
 Titles = Callable[[str], "tuple[Optional[str], Optional[str]]"]
@@ -1649,10 +1683,12 @@ Statuses = Callable[[str, str, str, Optional[str]], "carrier.Status"]
 Occupants = Callable[[str], "Optional[list[tuple[int, str]]]"]
 Orderer = Callable[[str], "tuple[Optional[list[str]], str]"]
 
-# The holders an item in flight is reported under. ⛔ § 10's readings and no
-# others: `landed`, `starting` (its `provisional`) and `possibly_abandoned` (its
-# `orphaned-candidate`) are the claim carrier's own, and the three in front of
-# them say where the session holding a live claim is.
+# The holders an item in flight is reported under. ⛔ Stated here and nowhere
+# else: the surface says the holder is the claim reading's and lists none, so a
+# holder added here cannot fall out of step with a second list. `landed`,
+# `starting` (§ 10's `provisional`) and `possibly_abandoned` (its
+# `orphaned-candidate`) are the claim carrier's readings; the rest say where the
+# session holding a claim is, or that there is no published claim to hold.
 THIS_SESSION = "this_session"
 ANOTHER_SESSION = "another_session"
 HELD_ELSEWHERE = "held_elsewhere"
@@ -1670,14 +1706,33 @@ TERMINAL = "terminal"
 # rather than dropped.
 COUNTED_VALUES = 3
 
+# How long one call to the host, and one claim's reading, may take before it is
+# reported unread. ⛔ A bound for `BASE_TIMEOUT`'s reason: the opening is the
+# first thing a session reads, and a call that hangs is a session that never
+# starts. ⚠️ A claim's reading is several calls the claim carrier makes with no
+# bound of its own, so the bound is held around the whole of it.
+HOST_TIMEOUT = 30.0
+CLAIM_TIMEOUT = 60.0
+
+# How many open changes one listing asks the host for. A listing that comes back
+# this long is reported as cut, never as whole.
+CHANGES_LISTED = 200
+
 # The words the opening may not use of its own accord: the procedure's
 # vocabulary, which a reader outside it does not hold (#624). ⛔ Held by the
 # suite over every line `brief_lines` writes; a title or a branch the tracker
-# holds is data and is quoted as it stands.
+# holds is data and is quoted as it stands. ⛔ A reason another carrier worded
+# never reaches a line: it goes to `unread`, and the line says in this module's
+# own words what went unread.
 PROCEDURE_WORDS = ("leg", "route", "tree", "carrier", "reading")
 
-# The record a load keeps its own readings in, beside the plans.
+# The record a load keeps its own readings in, beside the plans, and how many of
+# a branch's records are kept once a newer one is written.
 RECORD_SUBDIR = "loads"
+RECORDS_KEPT = 10
+
+# The verdicts a record's section opens with (§ 24).
+VERDICTS = ("taken", "unavailable", "unanswered")
 
 
 def named_item(item: str) -> str:
@@ -1685,12 +1740,44 @@ def named_item(item: str) -> str:
     return f"#{item}" if item.isdigit() else item
 
 
-def _work_copies(root: str | Path, tree_dir: str | None) -> tuple[dict[str, str], str | None]:
-    """(every branch a working copy on this machine holds, why they could not be listed)."""
+def item_of(branch: str, key: str | None = None) -> str | None:
+    """The item a branch names: its number, or on a tracker that keys its items, its key.
+
+    ⛔ **The key is the tracker's own and never guessed off the branch**: a leaf
+    such as `add-2-things` has the shape of a key and names no item, so a keyed
+    leaf is read only against the project key the tracker answered with.
+    """
+    numbered = carrier.item_in_branch(branch)
+    if numbered is not None or not key:
+        return numbered
+    leaf = branch.rsplit("/", 1)[-1]
+    lead = key + "-"
+    if leaf[:len(lead)].casefold() != lead.casefold():
+        return None
+    rest = leaf[len(lead):]
+    digits = re.match(r"[1-9]\d*(?=-|$)", rest)
+    return f"{key}-{rest[:digits.end()]}" if digits else None
+
+
+def project_key(skills_root: str | Path) -> str | None:
+    """The key this project's tracker puts in front of an item's number, or None where it puts none."""
+    try:
+        named = carrier.tracker_identifier("1", skills_root=skills_root)
+    except (carrier.ClaimError, config.ConfigError):
+        return None
+    match = carrier.KEYED_ITEM.match(named)
+    return named.rsplit("-", 1)[0] if match else None
+
+
+def _work_copies(
+    root: str | Path, tree_dir: str | None,
+) -> tuple[dict[str, str], list[str], str | None]:
+    """(each branch a working copy here holds, the ones on no branch, why none could be listed)."""
     proc = _git(root, "worktree", "list", "--porcelain")
     if proc.returncode != 0:
-        return {}, proc.stderr.strip() or "git listed no working copy"
+        return {}, [], proc.stderr.strip() or "git listed no working copy"
     held: dict[str, str] = {}
+    detached: list[str] = []
     main_tree: str | None = None
     path: str | None = None
     for line in proc.stdout.splitlines():
@@ -1698,44 +1785,59 @@ def _work_copies(root: str | Path, tree_dir: str | None) -> tuple[dict[str, str]
             path = line[len("worktree "):].strip()
             if main_tree is None:
                 main_tree = path
-        elif line.startswith("branch ") and path and main_tree:
+        elif not path or not main_tree or not carrier.a_work_tree(path, main_tree, tree_dir):
+            continue
+        elif line.startswith("branch "):
             ref = line[len("branch "):].strip()
-            if ref.startswith(carrier.REFS_PREFIX) and carrier.a_work_tree(
-                    path, main_tree, tree_dir):
+            if ref.startswith(carrier.REFS_PREFIX):
                 held[ref[len(carrier.REFS_PREFIX):]] = path
-    return held, None
+        elif line.strip() == "detached" and path != main_tree:
+            # ⛔ A working copy mid-rebase is on no branch, so it names no item --
+            # and is somebody's work all the same, said rather than dropped.
+            detached.append(path)
+    return held, detached, None
 
 
 def open_changes(root: str, remote: str) -> tuple[Optional[dict[str, Change]], Optional[str]]:
     """(every open change on the host by its branch, why they could not be read).
 
-    ⛔ Three answers: the changes, none because the repository has no host to
-    hold one, and **unread** -- which is never an empty list.
+    ⛔ **Unread is never an empty list**: a repository with no remote, a remote
+    that is not the code host, a client that is missing, a call that failed or
+    ran out of time and a listing the host cut each come back as `None` with
+    the reason. Whether a repository has a host at all is the caller's question.
     """
     import shutil  # noqa: PLC0415 -- only this arm looks for the host's client
     import subprocess  # noqa: PLC0415 -- and only this arm runs it
 
     url = carrier.remote_url(root, remote)
     if not url:
-        return {}, None
+        return None, f"`{remote}` could not be read at {root!r}"
     slug = carrier.host_slug(url)
     if not slug:
         return None, f"`{remote}` is not the code host, so it lists no change"
     if not shutil.which("gh"):
         return None, "the host's own client is not installed here"
-    proc = subprocess.run(
-        ["gh", "pr", "list", "--repo", slug, "--state", "open", "--limit", "200",
-         "--json", "number,headRefName,isDraft,url"],
-        capture_output=True, text=True, check=False,
-    )
+    try:
+        proc = subprocess.run(
+            ["gh", "pr", "list", "--repo", slug, "--state", "open", "--limit",
+             str(CHANGES_LISTED), "--json", "number,headRefName,isDraft,url"],
+            capture_output=True, text=True, check=False, timeout=HOST_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        return None, f"the host did not answer within {HOST_TIMEOUT:.0f}s"
+    except OSError as error:
+        return None, f"the host's client could not be run ({error})"
     if proc.returncode != 0:
         return None, "the host did not answer"
     try:
         parsed: object = json.loads(proc.stdout or "[]")
     except ValueError:
         return None, "the host's answer did not parse"
+    entries = as_blocks(as_value(parsed))
+    if len(entries) >= CHANGES_LISTED:
+        return None, f"the host holds at least {CHANGES_LISTED} open changes, and the list was cut"
     found: dict[str, Change] = {}
-    for entry in as_blocks(as_value(parsed)):
+    for entry in entries:
         branch = as_text(entry.get("headRefName"))
         if branch:
             found[branch] = {
@@ -1748,45 +1850,87 @@ def open_changes(root: str, remote: str) -> tuple[Optional[dict[str, Change]], O
 
 def _held_by(
     held: "carrier.Status", working_copy: str | None, change: Change | None,
-    here: str | None, occupants: Occupants,
+    mine: bool, occupants: Occupants,
 ) -> tuple[str, str, list[str]]:
-    """(the holder, what the opening says of it, what could not be established)."""
+    """(the holder, what the opening says of it, what could not be established).
+
+    ⛔ **Where the session is comes before whether the work landed**: a session
+    standing in the working copy of an item whose change has merged still holds
+    it, and one another session occupies is not *nobody's*.
+    """
     live = held.liveness
-    missing = [*(live.unestablished if live else []), *held.holder.unestablished]
-    if live is not None and live.landed:
-        return LANDED, "landed: its work is merged and nobody holds it", missing
-    if working_copy and carrier.standing_in(working_copy, here):
-        return THIS_SESSION, "held by this session", missing
+    # ⚠️ Who published the claim and when is the holder record's, and nothing
+    # here is worded from it, so what it could not establish is left with it.
+    missing = list(live.unestablished) if live else []
+    landed = live is not None and live.landed
+    if working_copy and mine:
+        return THIS_SESSION, (
+            "held by this session; its work is already merged" if landed
+            else "held by this session"
+        ), missing
+    others: Optional[list[tuple[int, str]]] = []
     if working_copy:
         others = occupants(working_copy)
-        if others:
-            return ANOTHER_SESSION, "held by another session on this machine", missing
         if others is None:
             missing.append("whether another session is working in its working copy")
+    if others:
+        return ANOTHER_SESSION, (
+            "held by another session on this machine; its work is already merged" if landed
+            else "held by another session on this machine"
+        ), missing
+    if landed:
+        return LANDED, "landed: its work is merged and nobody holds it", missing
     if not held.taken:
         if change is not None:
             return HELD_ELSEWHERE, (
                 "its change is open from a branch this repository does not hold"
             ), missing
-        return UNPUBLISHED, (
-            "on this machine only: its branch was never published, so nothing marks it as held"
-        ), missing
+        return UNPUBLISHED, "on this machine only: no branch for it is published", missing
     if live is not None and live.live:
-        why = "its change is open" if change is not None else "it carries work that is not merged"
-        return HELD_ELSEWHERE, f"held, with no session on this machine in it: {why}", missing
+        why = (
+            "its change is open" if change is not None
+            else "its claim still shows work under way"
+        )
+        return HELD_ELSEWHERE, f"held, with no session on this machine found in it: {why}", missing
     if live is not None and live.provisional:
         return STARTING, "just claimed: another session is starting on it", missing
     return POSSIBLY_ABANDONED, (
-        "possibly abandoned: it is claimed, with no session in it, no unmerged work and no "
-        "open change, and whether it is still wanted is yours to say"
+        "possibly abandoned: it is claimed, and nothing found shows a session, unmerged work "
+        "or an open change behind it. Whether it is still wanted is yours to say"
     ), missing
+
+
+def _within(seconds: float, call: Callable[[], "carrier.Status"]) -> "carrier.Status":
+    """One claim's reading, or `ClaimError` where it did not come back in time."""
+    import threading  # noqa: PLC0415 -- only a bounded reading needs a thread
+
+    answered: list[carrier.Status] = []
+    failed: list[BaseException] = []
+
+    def ask() -> None:
+        try:
+            answered.append(call())
+        except BaseException as error:  # noqa: BLE001 -- handed back to the caller's thread
+            failed.append(error)
+
+    # ⚠️ A daemon, so a call that never returns does not hold the process open
+    # once the opening has been printed.
+    worker = threading.Thread(target=ask, daemon=True)
+    worker.start()
+    worker.join(seconds)
+    if failed:
+        raise failed[0]
+    if not answered:
+        raise carrier.ClaimError(f"the claim's reading did not come back within {seconds:.0f}s")
+    return answered[0]
 
 
 def in_flight(
     root: str | Path, *, tree_dir: str | None = None, remote: str = REMOTE,
-    prefixes: tuple[str, ...] = (), here: str | None = None,
+    prefixes: tuple[str, ...] = (), key: str | None = None, here: str | None = None,
     titles: Titles | None = None, changes: Changes | None = None,
     status: Statuses | None = None, occupants: Occupants | None = None,
+    timeout: float = CLAIM_TIMEOUT,
 ) -> InFlight:
     """Every item with a published claim, a working copy or an open change, in one repository.
 
@@ -1797,9 +1941,15 @@ def in_flight(
     stays in the list saying so, and a listing that failed is named under
     `unread` beside whatever the other two listings found.
 
-    `prefixes` narrows the published branches to the ones a start would have
-    named, where the project states them; a branch an open change or a working
-    copy holds is listed whatever it is called.
+    ⚠️ **The claim reading fetches**: it brings the commit a claim points at into
+    the repository, and refreshes the remote-tracking ref of a base a claim
+    recorded (§ 24 names this as the one exception to *nothing is fetched*).
+
+    `unread` is worded here for a reader outside the procedure; `why` carries
+    the reasons as whatever answered worded them. `prefixes` narrows the
+    published branches to the ones a start would have named, and `key` is the
+    project key a tracker that keys its items puts in a branch name. A branch an
+    open change or a working copy holds is listed whatever it is called.
     """
     root = str(root)
     ask_status = status or (
@@ -1808,62 +1958,88 @@ def in_flight(
     ask_occupants = occupants or carrier.foreign_occupants
     checked: list[str] = []
     unread: list[str] = []
+    why: list[str] = []
 
     branches: list[str] = []
+    hosted = bool(carrier.remote_url(root, remote))
     try:
         published = [name for name, _sha in carrier.all_refs(root, remote)]
     except carrier.ClaimError as error:
         published = []
-        unread.append(f"the branches published on `{remote}` could not be listed ({error})")
+        unread.append(f"the branches published on `{remote}` could not be listed")
+        why.append(f"the branches published on `{remote}`: {error}")
     else:
         checked.append(
-            f"the branches published on `{remote}`"
-            if carrier.remote_url(root, remote) else "the branches on this machine"
+            f"the branches published on `{remote}`" if hosted else "the branches on this machine"
         )
     for name in published:
-        if carrier.item_in_branch(name) is None:
+        if item_of(name, key) is None:
             continue
         if prefixes and not any(name.startswith(prefix + "/") for prefix in prefixes):
             continue
         branches.append(name)
 
-    copies, uncopied = _work_copies(root, tree_dir)
+    copies, detached, uncopied = _work_copies(root, tree_dir)
     if uncopied:
-        unread.append(f"the working copies on this machine could not be listed ({uncopied})")
+        unread.append("the working copies on this machine could not be listed")
+        why.append(f"the working copies on this machine: {uncopied}")
     else:
         checked.append("the working copies on this machine")
-    branches.extend(name for name in copies if carrier.item_in_branch(name) is not None)
+    for path in detached:
+        unread.append(
+            f"the working copy at `{path}` is on no branch, so which item it holds went unread"
+        )
+    branches.extend(name for name in copies if item_of(name, key) is not None)
 
-    opened, unopened = (changes or open_changes)(root, remote)
-    if opened is None:
-        unread.append(f"the open changes could not be listed ({unopened})")
-        opened = {}
+    opened: dict[str, Change] = {}
+    changes_unread = False
+    if not hosted and changes is None:
+        checked.append("no host holds this repository, so there is no change to list")
     else:
-        checked.append("the open changes on the host")
+        listed, unlisted = (changes or open_changes)(root, remote)
+        if listed is None:
+            changes_unread = True
+            unread.append("the open changes could not be listed")
+            why.append(f"the open changes: {unlisted}")
+        else:
+            opened = listed
+            checked.append("the open changes on the host")
     branches.extend(opened)
+
+    # ⛔ The session's own working copy is the innermost one it stands in, never every one it
+    # stands below: an item's working copy is routinely nested under the main one, so a session
+    # in it stands below both, and the main one's item is not this session's.
+    around = [path for path in copies.values() if carrier.standing_in(path, here)]
+    own: str | None = None
+    for path in around:
+        if own is None or len(os.path.realpath(path)) > len(os.path.realpath(own)):
+            own = path
 
     items: list[Flight] = []
     for branch in sorted(set(branches)):
-        item = carrier.item_in_branch(branch)
+        item = item_of(branch, key)
         change = opened.get(branch)
         copy = copies.get(branch)
         try:
-            held = ask_status(root, branch, remote, tree_dir)
+            held = _within(timeout, lambda: ask_status(root, branch, remote, tree_dir))
         except carrier.ClaimError as error:
-            holder, said, missing = HOLDER_UNREAD, (
-                f"who holds it could not be checked ({error})"
-            ), [str(error)]
+            holder, said, missing = HOLDER_UNREAD, "who holds it could not be checked", [str(error)]
         else:
-            holder, said, missing = _held_by(held, copy, change, here, ask_occupants)
+            holder, said, missing = _held_by(
+                held, copy, change, copy is not None and copy == own, ask_occupants,
+            )
+            if missing and holder not in (THIS_SESSION, ANOTHER_SESSION):
+                said += "; part of this could not be checked"
         title, untitled = (None, "no item is named in its branch") if item is None else (
             titles(item) if titles else (None, "the tracker was not asked")
         )
         items.append({
             "item": item, "title": title, "title_unread": None if title else untitled,
-            "branch": branch, "change": change, "working_copy": copy,
+            "branch": branch, "change": change,
+            "change_unread": changes_unread and change is None, "working_copy": copy,
             "holder": holder, "said": said, "unestablished": missing,
         })
-    return {"root": root, "checked": checked, "unread": unread, "items": items}
+    return {"root": root, "checked": checked, "unread": unread, "why": why, "items": items}
 
 
 def titles_from(tracker: Asks | None, skills_root: str | Path) -> Titles:
@@ -1891,11 +2067,14 @@ def titles_from(tracker: Asks | None, skills_root: str | Path) -> Titles:
     return titled
 
 
-def _counted(tracker: Asks, grouping: str, value: str, due: Value = None) -> Grouped:
+def _counted(
+    tracker: Asks, grouping: str, value: str, due: Value = None, *, current: bool = False,
+) -> Grouped:
     """One grouping value's closed and open counts, read through the port's own placing."""
     counted: Grouped = {
-        "grouping": grouping, "value": value, "closed": None, "open": None, "unplaced": 0,
-        "due": str(due)[:10] if due else None, "unread": None,
+        "grouping": grouping, "value": value, "marked_current": current, "closed": None,
+        "open": None, "unplaced": 0, "cut": False, "due": str(due)[:10] if due else None,
+        "unread": None,
     }
     if not tracker.implements("grouping_items"):
         counted["unread"] = "this tracker cannot list what it holds"
@@ -1909,7 +2088,8 @@ def _counted(tracker: Asks, grouping: str, value: str, due: Value = None) -> Gro
         counted["unread"] = answered.detail
         return counted
     result = as_value(answered.result)
-    held = as_list(as_block(result).get("items")) if isinstance(result, dict) else as_list(result)
+    listing = as_block(result) if isinstance(result, dict) else {}
+    held = as_list(listing.get("items")) if isinstance(result, dict) else as_list(result)
     try:
         placed = tracker.short_of(TERMINAL, held)
     except config.ConfigError as error:
@@ -1919,20 +2099,26 @@ def _counted(tracker: Asks, grouping: str, value: str, due: Value = None) -> Gro
     counted["open"] = short
     counted["closed"] = len(as_list(placed.get("placed"))) - short
     counted["unplaced"] = len(as_list(placed.get("unanswered")))
+    # ⛔ A listing the tracker cut is a count of at least that many, and says so.
+    counted["cut"] = bool(listing.get("at_limit"))
     return counted
 
 
-def iteration(groupings: dict[str, Block], tracker: Asks | None) -> Iteration:
+def iteration(groupings: Mapping[str, Block], tracker: Asks | None) -> Iteration:
     """How far each grouping's current value is: its closed and open counts, and its date.
 
     ⛔ **Unread is said and never rounded to *no iteration***: a project
     planning in no grouping, a tracker that marks no value current and a call
     that did not go through are each a line saying which. ⚠️ Where the tracker
     marks none current and lists the open ones, each of the first few is counted
-    and named as open rather than as current -- which one the project is in is
-    not a choice this makes (§ 4.8).
+    and carries `marked_current: False`, so the opening names it as open and not
+    as the current one -- which one the project is in is not a choice this makes
+    (§ 4.8).
+
+    `unread` is worded here for a reader outside the procedure, and `why`
+    carries the reason as the port worded it.
     """
-    found: Iteration = {"values": [], "unread": []}
+    found: Iteration = {"values": [], "unread": [], "why": []}
     if not groupings:
         found["unread"].append("this project plans its items in no iteration")
         return found
@@ -1946,30 +2132,39 @@ def iteration(groupings: dict[str, Block], tracker: Asks | None) -> Iteration:
                 answered = tracker.current_in(name)
                 marked = as_block(as_value(answered.result)) if answered.performed else {}
                 if not answered.performed:
-                    found["unread"].append(f"the current {name} ({answered.detail})")
+                    found["unread"].append(f"the current {name}: the tracker did not answer")
+                    found["why"].append(f"the current {name}: {answered.detail}")
                 elif marked.get("value") is None:
                     found["unread"].append(
-                        f"the current {name} ({as_text(marked.get('ask')) or 'none is marked'})"
+                        f"the current {name}: the tracker marks none, or more than one"
+                    )
+                    found["why"].append(
+                        f"the current {name}: {as_text(marked.get('ask')) or 'none is marked'}"
                     )
                 else:
                     shown = as_text(marked.get("name")) or str(marked.get("value"))
-                    counted = _counted(tracker, name, str(marked.get("value")))
+                    counted = _counted(
+                        tracker, name, str(marked.get("value")),
+                        marked.get("due") or marked.get("end") or marked.get("endDate"),
+                        current=True,
+                    )
                     counted["value"] = shown
                     found["values"].append(counted)
                 continue
             if not tracker.implements("open_groupings"):
                 found["unread"].append(
-                    f"the current {name} (this tracker marks none and lists none)"
+                    f"the current {name}: this tracker marks none and lists none"
                 )
                 continue
             listed = tracker.open_in(name)
             if not listed.performed:
-                found["unread"].append(f"the open {name} values ({listed.detail})")
+                found["unread"].append(f"the open {name} values: the tracker did not answer")
+                found["why"].append(f"the open {name} values: {listed.detail}")
                 continue
             held = as_block(as_value(listed.result))
             values = [*as_blocks(held.get("open")), *as_blocks(held.get("unplaced"))]
             if not values:
-                found["unread"].append(f"the current {name} (the tracker holds none open)")
+                found["unread"].append(f"the current {name}: the tracker holds none open")
                 continue
             for one in values[:COUNTED_VALUES]:
                 counted = _counted(tracker, name, str(one.get("value")), one.get("due"))
@@ -1981,8 +2176,11 @@ def iteration(groupings: dict[str, Block], tracker: Asks | None) -> Iteration:
                 found["unread"].append(
                     f"{len(rest)} more open {name} value(s), not counted: {', '.join(rest)}"
                 )
+            if held.get("at_limit"):
+                found["unread"].append(f"the open {name} values: the tracker cut its list")
         except config.ConfigError as error:
-            found["unread"].append(f"the current {name} ({error})")
+            found["unread"].append(f"the current {name}: the tracker could not be asked")
+            found["why"].append(f"the current {name}: {error}")
     return found
 
 
@@ -2001,9 +2199,10 @@ def next_offered(
 
     ⛔ **Reported and never taken** (§ 24): naming it is a report, and claiming it
     is the starting role's act. ⛔ **Read and never re-derived** (§ 12): the
-    first candidate the ordering printed that no claim holds, the claims being
-    the ones `in_flight` already read. A candidate somebody holds is passed over
-    and named.
+    first candidate the ordering printed that nothing in flight names, the
+    claims being the ones `in_flight` already read. A candidate somebody holds
+    is passed over and named, and so is one whose work has already merged: it
+    is not open work, whatever the ordering still lists.
     """
     offered: Offered = {
         "item": None, "title": None, "title_unread": None, "passed_over": [], "unread": None,
@@ -2012,10 +2211,15 @@ def next_offered(
     if candidates is None:
         offered["unread"] = why
         return offered
-    held = {
-        flight["item"]: flight for flight in flights
-        if flight["item"] is not None and flight["holder"] != LANDED
-    }
+    held: dict[str, Flight] = {}
+    for flight in flights:
+        named = flight["item"]
+        if named is None:
+            continue
+        held.setdefault(named, flight)
+        keyed = carrier.KEYED_ITEM.match(named)
+        if keyed:
+            held.setdefault(str(keyed.group(1)), flight)
     for candidate in candidates:
         bare = candidate.lstrip("#")
         match = carrier.KEYED_ITEM.match(bare)
@@ -2032,13 +2236,13 @@ def next_offered(
     return offered
 
 
-def _named(item: Optional[str], title: Optional[str], untitled: Optional[str]) -> str:
+def _named(item: Optional[str], title: Optional[str]) -> str:
     """An item as the opening names it: its identifier and its title, quoted as the tracker holds it."""
     if item is None:
         return "No item named"
     if title:
         return f'{named_item(item)} "{title}"'
-    return f"{named_item(item)} (its title went unread: {untitled or 'nothing answered'})"
+    return f"{named_item(item)} (its title went unread)"
 
 
 def brief_lines(
@@ -2048,7 +2252,9 @@ def brief_lines(
     """The opening of a load's reply: in flight, the iteration, then the plan or the next item.
 
     ⛔ In that order, and in words a reader outside the procedure follows -- the
-    suite holds every line this writes to `PROCEDURE_WORDS`.
+    suite holds every line this writes to `PROCEDURE_WORDS`. ⛔ So no reason
+    another carrier worded is written into a line: the line says what went
+    unread, and `brief` hands the reason over under `unread`.
     """
     lines: list[str] = ["**In flight**"]
     several = len(flights) > 1
@@ -2061,34 +2267,35 @@ def brief_lines(
             change = one["change"]
             where = (
                 f"change #{change['number']} {change['state']}" if change is not None
+                else "its change went unread" if one["change_unread"]
                 else "merged" if one["holder"] == LANDED else "no change opened"
             )
             lines.append(
-                f"- {lead}{_named(one['item'], one['title'], one['title_unread'])} — branch "
+                f"- {lead}{_named(one['item'], one['title'])} — branch "
                 f"`{one['branch']}`, {where} — {one['said']}"
             )
         lines.extend(f"- {lead}Not checked: {missed}." for missed in flight["unread"])
 
     lines.append("**Iteration**")
     for value in iterated["values"]:
+        named = f"{value['grouping']} {value['value']}"
+        if not value["marked_current"]:
+            named += " (open; the tracker marks none as the current one)"
         if value["unread"]:
-            lines.append(
-                f"- {value['grouping']} {value['value']}: its items went unread "
-                f"({value['unread']})"
-            )
+            lines.append(f"- {named}: its items went unread")
             continue
         extra = f", {value['unplaced']} in a state nothing here maps" if value["unplaced"] else ""
         due = f", due {value['due']}" if value["due"] else ""
+        cut = " (at least: the tracker cut its list)" if value["cut"] else ""
         lines.append(
-            f"- {value['grouping']} {value['value']}: {value['closed']} closed, "
-            f"{value['open']} open{extra}{due}"
+            f"- {named}: {value['closed']} closed, {value['open']} open{extra}{cut}{due}"
         )
     lines.extend(f"- Went unread: {missed}." for missed in iterated["unread"])
 
     lines.append("**Plan**")
     plan = stated["plan"]
     if stated["unestablished"]:
-        lines.append(f"- The plan went unread: {stated['unestablished']}. That is not *no plan*.")
+        lines.append("- The plan went unread. That is not *no plan*.")
     elif plan is not None:
         where = (
             f"for the project as a whole, on `{stated['stated_on']}`"
@@ -2102,48 +2309,53 @@ def brief_lines(
         lines.append("- No plan was recorded for this session.")
     if plan is None and offered is not None:
         if offered["unread"]:
-            lines.append(f"- The next item in the project's order went unread: {offered['unread']}.")
+            lines.append("- The next item in the project's order went unread.")
         elif offered["item"] is None:
             lines.append("- The project's order offers no item that is free to take.")
         else:
             lines.append(
-                f"- Next in the project's order: "
-                f"{_named(offered['item'], offered['title'], offered['title_unread'])}. It is "
-                "what `start` would take; nothing was started."
+                f"- Next in the project's order: {_named(offered['item'], offered['title'])}. "
+                "It is what `start` would take; nothing was started."
             )
         if offered["passed_over"]:
-            lines.append(f"- Ahead of it and already held: {'; '.join(offered['passed_over'])}.")
+            lines.append(f"- Ahead of it and not free: {'; '.join(offered['passed_over'])}.")
     return lines
 
 
-def record_path(root: str | Path) -> str | None:
-    """Where a load on this branch keeps its own readings, or None where git cannot say.
+def record_path(root: str | Path, session: str) -> str | None:
+    """Where one session's load on this branch keeps its readings, or None where git cannot say.
 
     Beside the plans, in the git directory every tree of the repository shares:
-    no tree shows it, no commit carries it, and it needs no artifact store (§ 24).
+    no tree shows it, no commit carries it, and it needs no artifact store
+    (§ 24). ⛔ **One per session and never one per branch**: sessions opening on
+    the default branch are the ordinary case, and a file per branch let one
+    session's record replace another's while each reply pointed at the path.
     """
     plan = save.plan_path(str(root))
-    if plan is None:
+    slug = "".join(one if one.isalnum() or one in "._-" else "_" for one in session)
+    if plan is None or not slug.strip("._"):
         return None
     held = Path(plan)
-    return str(held.parent.parent / RECORD_SUBDIR / (held.stem + ".md"))
+    return str(held.parent.parent / RECORD_SUBDIR / f"{held.stem}.{slug}.md")
 
 
 def record_form() -> str:
     """The form a load's record is held to: one section per reading, in the procedure's order."""
     return "\n\n".join(
-        f"## {name}\n\n<the verdict -- taken, unavailable or unanswered -- and what it found>"
+        f"## {name}\n\n<{' | '.join(VERDICTS)}>: <what it found, or what is absent>"
         for name in ORDER
     ) + "\n"
 
 
-def record(root: str | Path, text: str) -> tuple[str | None, list[str]]:
+def record(root: str | Path, text: str, session: str) -> tuple[str | None, list[str]]:
     """(where the record was written, what refused it).
 
-    ⛔ **The one write a load makes**, and it is to the repository's own git
-    directory and to no tree (§ 24). ⛔ **A reading with no section is refused
-    rather than recorded**: every reading is still taken, and a record missing
-    one reads to the next person as a reading that found nothing.
+    ⛔ **The one file a load writes**, and it is to the repository's own git
+    directory and to no tree (§ 24). ⛔ **A reading with no verdict is refused
+    rather than recorded**: every reading is still taken, and a record with a
+    section missing, blank or left as the form printed it reads to the next
+    person as a reading that found nothing. An older record of the same branch
+    is removed once more than `RECORDS_KEPT` are held.
     """
     import tempfile  # noqa: PLC0415 -- only the record's write needs a scratch file
 
@@ -2155,28 +2367,45 @@ def record(root: str | Path, text: str) -> tuple[str | None, list[str]]:
             sections.setdefault(current, "")
         elif current is not None:
             sections[current] += line + "\n"
-    problems = [
-        f"no `## {name}` section" if name not in sections else f"the `## {name}` section is empty"
-        for name in ORDER if not sections.get(name, "").strip()
-    ]
+    problems: list[str] = []
+    for name in ORDER:
+        body = sections.get(name, "").strip()
+        opening = body.lower().lstrip("*_` ")
+        if name not in sections:
+            problems.append(f"no `## {name}` section")
+        elif not body:
+            problems.append(f"the `## {name}` section is empty")
+        elif not opening.startswith(VERDICTS):
+            problems.append(
+                f"the `## {name}` section does not open with its verdict "
+                f"({', '.join(VERDICTS)})"
+            )
     if problems:
         return None, problems
-    path = record_path(root)
+    path = record_path(root, session)
     if path is None:
-        return None, [f"git places no repository and branch at {str(root)!r}, so the record "
-                      "has nowhere to go"]
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    handle_no, partial = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".partial")
+        return None, [f"git places no repository and branch at {str(root)!r}, or the session "
+                      f"{session!r} names nothing, so the record has nowhere to go"]
+    folder = os.path.dirname(path)
+    os.makedirs(folder, exist_ok=True)
+    handle_no, partial = tempfile.mkstemp(dir=folder, suffix=".partial")
     with os.fdopen(handle_no, "w", encoding="utf-8") as handle:
         handle.write(text if text.endswith("\n") else text + "\n")
     os.replace(partial, path)
+    branch = os.path.basename(path).split(".", 1)[0]
+    older = sorted(
+        (one for one in Path(folder).glob(f"{branch}.*.md") if str(one) != path),
+        key=_mtime, reverse=True,
+    )
+    for stale in older[RECORDS_KEPT - 1:]:
+        stale.unlink(missing_ok=True)
     return path, []
 
 
 def brief(
-    configuration: "config.Config", *, tracker: Asks | None = None, here: str | None = None,
+    configuration: Project, *, tracker: Asks | None = None, here: str | None = None,
     changes: Changes | None = None, orderer: Orderer | None = None,
-    titles: Titles | None = None,
+    titles: Titles | None = None, occupants: Occupants | None = None,
 ) -> Brief:
     """What a person needs to choose the work, for every code root this project carries."""
     views = configuration.views
@@ -2184,9 +2413,10 @@ def brief(
     stated_prefixes = as_block(configuration.get("work_item.type_branch_prefix"))
     prefixes = tuple(sorted({str(value) for value in stated_prefixes.values() if value}))
     titled = titles or titles_from(tracker, configuration.skills_root)
+    key = project_key(configuration.skills_root)
     flights = [
-        in_flight(view.code_root, tree_dir=tree_dir, prefixes=prefixes, here=here,
-                  titles=titled, changes=changes)
+        in_flight(view.code_root, tree_dir=tree_dir, prefixes=prefixes, key=key, here=here,
+                  titles=titled, changes=changes, occupants=occupants)
         for view in views.values()
     ]
     iterated = iteration(configuration.groupings, tracker)
@@ -2200,16 +2430,33 @@ def brief(
         if stated["plan"] is None and not stated["unestablished"] else None
     )
     holds = any(one["holder"] == THIS_SESSION for one in everything)
-    unread = [
-        *(missed for flight in flights for missed in flight["unread"]),
-        *iterated["unread"],
-        *(f"{one['grouping']} {one['value']} ({one['unread']})"
-          for one in iterated["values"] if one["unread"]),
-    ]
+    # ⛔ Everything the opening could not establish, with the reason as whatever
+    # answered worded it: the lines say what went unread in plain words, and
+    # this is where the role reads why.
+    unread: list[str] = []
+    for flight in flights:
+        unread.extend(flight["why"])
+        unread.extend(missed for missed in flight["unread"] if "on no branch" in missed)
+        for one in flight["items"]:
+            named = named_item(one["item"]) if one["item"] else f"`{one['branch']}`"
+            if one["title_unread"] and one["item"]:
+                unread.append(f"the title of {named}: {one['title_unread']}")
+            unread.extend(f"who holds {named}: {missed}" for missed in one["unestablished"])
+    unread.extend(iterated["why"])
+    unread.extend(
+        missed for missed in iterated["unread"]
+        if not any(reason.startswith(missed.split(":", 1)[0]) for reason in iterated["why"])
+    )
+    unread.extend(
+        f"the items of {one['grouping']} {one['value']}: {one['unread']}"
+        for one in iterated["values"] if one["unread"]
+    )
     if stated["unestablished"]:
-        unread.append(f"the plan ({stated['unestablished']})")
+        unread.append(f"the plan: {stated['unestablished']}")
     if offered is not None and offered["unread"]:
-        unread.append(f"the next item in the project's order ({offered['unread']})")
+        unread.append(f"the next item in the project's order: {offered['unread']}")
+    if offered is not None and offered["item"] and offered["title_unread"]:
+        unread.append(f"the title of {named_item(offered['item'])}: {offered['title_unread']}")
     said = [
         "The reply opens with `lines`, as they stand, and with no position statement: this "
         "session holds no item, so there is none to name (§ 24)."
@@ -2219,6 +2466,8 @@ def brief(
         "Every other reading is still taken and goes in the record, which the reply points "
         "at in one line; a reading reaches the reply only where it changes what the person "
         "does next, and one that could not be taken is named in one line (§ 24).",
+        "The claims were read through the claim carrier, which fetches the commit each claim "
+        "points at and refreshes the base a claim recorded: nothing else was fetched (§ 24).",
     ]
     return {
         "holds_an_item": holds,
@@ -2226,7 +2475,6 @@ def brief(
         "iteration": iterated,
         "plan": stated,
         "next": offered,
-        "record": record_path(plan_root),
         "lines": brief_lines(flights, iterated, stated, offered),
         "unread": unread,
         "report": said,
@@ -2420,12 +2668,14 @@ class _ATracker:
     """A tracker port answering what the opening asks, from what a case plants in it."""
 
     def __init__(self, operations: set[str], *, current: object = None, listed: object = None,
-                 held: dict[str, list[Value]] | None = None, fails: str = "") -> None:
+                 held: dict[str, list[Value]] | None = None, fails: str = "",
+                 cut: bool = False) -> None:
         self.operations = operations
         self.current = current
         self.listed = listed
         self.held = held or {}
         self.fails = fails
+        self.cut = cut
 
     def implements(self, operation: str, /) -> bool:
         return operation in self.operations
@@ -2443,7 +2693,7 @@ class _ATracker:
 
     def items_in(self, grouping: str | None = None, *args: object,
                  **kwargs: object) -> _AnAnswer:
-        return _AnAnswer({"items": self.held.get(str(args[0]), [])})
+        return _AnAnswer({"items": self.held.get(str(args[0]), []), "at_limit": self.cut})
 
     def short_of(self, role: str, items: list[Value],
                  excludes: Block | None = None) -> Block:
@@ -2453,6 +2703,27 @@ class _ATracker:
             "short": [word for word in words if word == "open"],
             "unanswered": [word for word in words if word not in ("open", "closed")],
         }
+
+
+class _ARoot:
+    """One code root of `_AProject`."""
+
+    def __init__(self, code_root: str) -> None:
+        self.code_root = code_root
+
+
+class _AProject:
+    """A configuration answering what `brief` asks: one code root, and what a case states."""
+
+    def __init__(self, root: str, stated: dict[str, Value],
+                 groupings: dict[str, Block] | None = None) -> None:
+        self.skills_root = root
+        self.groupings: dict[str, Block] = groupings or {}
+        self.views: dict[str, _ARoot] = {"code": _ARoot(root)}
+        self.stated = stated
+
+    def get(self, path: str, /) -> Value:
+        return self.stated.get(path)
 
 
 class _Checks(Protocol):
@@ -2465,6 +2736,7 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
     """What a person needs to choose the work, held over real repositories (#624)."""
     import subprocess  # noqa: PLC0415 -- the fixture's own git
     import tempfile  # noqa: PLC0415 -- the arms that need a repository
+    import time  # noqa: PLC0415 -- the one arm that outlasts its bound
 
     def run(root: str, *args: str) -> str:
         proc = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
@@ -2481,6 +2753,10 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
     def no_changes(_root: str, _remote: str) -> tuple[Optional[dict[str, Change]], Optional[str]]:
         return {}, None
 
+    no_iteration: Iteration = {
+        "values": [], "unread": ["this project plans its items in no iteration"], "why": [],
+    }
+
     print()
     print("what a person needs to choose the work (§ 24, #624)")
     with tempfile.TemporaryDirectory() as scratch:
@@ -2495,8 +2771,7 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         check("and what was checked to say so is named, all three of them",
               len(empty["checked"]) == 3, repr(empty["checked"]))
         nothing = brief_lines(
-            [empty], {"values": [], "unread": ["this project plans its items in no iteration"]},
-            plan_reading(clone),
+            [empty], no_iteration, plan_reading(clone),
             {"item": "45", "title": "the title of 45", "title_unread": None,
              "passed_over": [], "unread": None},
         )
@@ -2508,6 +2783,14 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
               and any("Went unread" in line for line in nothing)
               and any('#45 "the title of 45"' in line and "nothing was started" in line
                       for line in nothing), repr(nothing))
+        local = str(Path(scratch) / "local")
+        run(scratch, "init", "--quiet", "--initial-branch=main", local)
+        hostless = in_flight(local, tree_dir="trees", titles=titled, occupants=nobody)
+        check("⛔ a repository no host holds says so, and is never told its changes were listed",
+              not any("open changes on the host" in one for one in hostless["checked"])
+              and any("no host" in one for one in hostless["checked"]), repr(hostless))
+        check("⛔ open changes asked of a place git cannot read are unread, never none",
+              open_changes(str(Path(scratch) / "nowhere"), "origin")[0] is None)
 
         # One item landed by a squash, then three in flight, each held differently.
         run(clone, "checkout", "--quiet", "-b", "feature/44-landed")
@@ -2527,6 +2810,7 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         run(second, "push", "--quiet", "origin", "feature/42-second")
         run(clone, "push", "--quiet", "origin", "main:refs/heads/feature/43-third")
         run(clone, "push", "--quiet", "origin", "main:refs/heads/chore/tidy")
+        run(clone, "push", "--quiet", "origin", "main:refs/heads/other/50-elsewhere")
 
         def one_change(_root: str, _remote: str) -> tuple[
                 Optional[dict[str, Change]], Optional[str]]:
@@ -2535,17 +2819,24 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         def in_the_second(path: str) -> Optional[list[tuple[int, str]]]:
             return [(1, "a session")] if os.path.realpath(path) == os.path.realpath(second) else []
 
+        def held_in(flight: InFlight) -> dict[Optional[str], str]:
+            return {one["item"]: one["holder"] for one in flight["items"]}
+
+        refs_before = run(origin, "for-each-ref")
+        status_before = run(clone, "status", "--porcelain")
         standing = position(clone, base="main")
-        found = in_flight(clone, tree_dir="trees", titles=titled, changes=one_change,
-                          occupants=in_the_second, here=clone)
-        holders = {one["item"]: one["holder"] for one in found["items"]}
+        found = in_flight(clone, tree_dir="trees", prefixes=("feature",), titles=titled,
+                          changes=one_change, occupants=in_the_second, here=clone)
+        holders = held_in(found)
         check("⛔ a session standing on the default branch reads no item off its own tree, "
               "which is the reading that reported nothing in flight",
               standing.get("item_in_branch") is None, repr(standing.get("item_in_branch")))
         check("⛔ and the same session is told every item in flight, across every tree",
               set(holders) == {"41", "42", "43", "44"}, repr(holders))
-        check("a branch naming no item and holding no change is not an item in flight",
-              all(one["branch"] != "chore/tidy" for one in found["items"]), repr(found["items"]))
+        check("a branch naming no item and holding no change is not an item in flight, nor "
+              "is one outside the prefixes a start names",
+              all(one["branch"] not in ("chore/tidy", "other/50-elsewhere")
+                  for one in found["items"]), repr(found["items"]))
         check("an item whose change is open and nobody here is in is held elsewhere",
               holders.get("41") == HELD_ELSEWHERE, repr(holders))
         check("an item another session is working in is held by another session",
@@ -2561,52 +2852,137 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         mine = in_flight(clone, tree_dir="trees", titles=titled, changes=one_change,
                          occupants=in_the_second, here=second)
         check("the item whose working copy the session stands in is this session's",
-              {one["item"]: one["holder"] for one in mine["items"]}.get("42") == THIS_SESSION,
-              repr(mine["items"]))
+              held_in(mine).get("42") == THIS_SESSION, repr(mine["items"]))
+        run(clone, "checkout", "--quiet", "feature/41-first")
+        nested = in_flight(clone, tree_dir="trees", titles=titled, changes=one_change,
+                           occupants=nobody, here=second)
+        run(clone, "checkout", "--quiet", "main")
+        check("⛔ a session in a working copy nested under the main one holds its own item "
+              "and not the main one's",
+              held_in(nested).get("42") == THIS_SESSION
+              and held_in(nested).get("41") != THIS_SESSION, repr(held_in(nested)))
+
+        landed_now = carrier.Status(True, "a" * 40, carrier.Holder(),
+                                    carrier.Liveness(False, "merged", landed=True), False)
+        check("⛔ a session standing in the working copy of an item already merged still "
+              "holds it", _held_by(landed_now, second, None, True, nobody)[0] == THIS_SESSION)
+        check("⛔ and a merged item another session occupies is not *nobody's*",
+              _held_by(landed_now, second, None, False, in_the_second)[0] == ANOTHER_SESSION)
+        unsure = carrier.Status(
+            True, "a" * 40, carrier.Holder(),
+            carrier.Liveness(False, "no arm answered",
+                             unestablished=["what the host records about this branch"]), False,
+        )
+        doubted = _held_by(unsure, None, None, False, nobody)
+        check("⛔ a possibly abandoned claim is never said to have no open change as a fact, "
+              "and what could not be established comes back with it",
+              doubted[0] == POSSIBLY_ABANDONED and "no open change" not in doubted[1]
+              and len(doubted[2]) == 1, repr(doubted))
 
         def refuses(_root: str, branch: str, _remote: str,
                     _trees: Optional[str]) -> "carrier.Status":
-            raise carrier.ClaimError(f"could not read `{branch}`")
+            raise carrier.ClaimError(f"the carrier could not read the tree of `{branch}`")
 
-        unasked = in_flight(clone, tree_dir="trees", titles=titled, changes=one_change,
-                            occupants=nobody, status=refuses)
+        unasked = in_flight(clone, tree_dir="trees", prefixes=("feature",), titles=titled,
+                            changes=one_change, occupants=nobody, status=refuses)
         check("⛔ a claim that could not be read is reported unread, never as free",
               len(unasked["items"]) == 4
               and all(one["holder"] == HOLDER_UNREAD for one in unasked["items"]),
               repr(unasked["items"]))
 
+        def stalls(_root: str, _branch: str, _remote: str,
+                   _trees: Optional[str]) -> "carrier.Status":
+            time.sleep(1.0)
+            return landed_now
+
+        stalled = in_flight(clone, tree_dir="trees", prefixes=("feature",), titles=titled,
+                            changes=one_change, occupants=nobody, status=stalls, timeout=0.05)
+        check("⛔ a claim whose reading does not come back in time is unread, and the "
+              "opening is still written",
+              len(stalled["items"]) == 4
+              and all(one["holder"] == HOLDER_UNREAD for one in stalled["items"]),
+              repr(held_in(stalled)))
+
         def unlisted(_root: str, _remote: str) -> tuple[
                 Optional[dict[str, Change]], Optional[str]]:
-            return None, "the host did not answer"
+            return None, "the carrier's route to the host gave no reading"
 
-        partial = in_flight(clone, tree_dir="trees", titles=titled, changes=unlisted,
-                            occupants=nobody)
+        partial = in_flight(clone, tree_dir="trees", prefixes=("feature",), titles=titled,
+                            changes=unlisted, occupants=nobody)
         check("⛔ open changes that could not be listed are named unread beside what was found",
               any("open changes" in missed for missed in partial["unread"])
               and len(partial["items"]) == 4, repr(partial))
+        partial_lines = brief_lines([partial], no_iteration, plan_reading(clone), None)
+        check("⛔ and no item is then said to have no change opened",
+              not any("no change opened" in line for line in partial_lines)
+              and any("its change went unread" in line for line in partial_lines),
+              repr(partial_lines))
 
-        refs_before = run(origin, "for-each-ref")
         offered = next_offered(clone, found["items"], titles=titled,
                                orderer=lambda _root: (["41", "#44", "45"], "read"))
-        check("the next item is the ordering's first candidate nobody holds, with its title",
-              offered["item"] == "44" and offered["title"] == "the title of 44",
+        check("the next item is the ordering's first candidate nothing in flight names, "
+              "with its title",
+              offered["item"] == "45" and offered["title"] == "the title of 45",
               repr(offered))
-        check("a candidate somebody holds is passed over and named with who holds it",
-              len(offered["passed_over"]) == 1 and any("#41" in one for one in offered["passed_over"]),
+        check("⛔ a candidate somebody holds and one whose work is already merged are each "
+              "passed over and named",
+              len(offered["passed_over"]) == 2
+              and any("#41" in one for one in offered["passed_over"])
+              and any("#44" in one and "merged" in one for one in offered["passed_over"]),
               repr(offered["passed_over"]))
-        check("⛔ naming the next item claims nothing: no ref is published by it",
-              run(origin, "for-each-ref") == refs_before)
-        unordered = next_offered(clone, [], titles=titled,
-                                 orderer=lambda _root: (None, "the command failed"))
+        unordered = next_offered(
+            clone, [], titles=titled,
+            orderer=lambda _root: (None, "the ordering's carrier names no route"),
+        )
         check("⛔ an ordering that could not be read is unread, never *no item*",
-              unordered["item"] is None and unordered["unread"] == "the command failed",
-              repr(unordered))
+              unordered["item"] is None and unordered["unread"] is not None, repr(unordered))
+
+        project = _AProject(clone, {
+            "branch_model.tree_dir": "trees",
+            "work_item.type_branch_prefix": {"feature": "feature"},
+        })
+        whole_brief = brief(project, tracker=None, here=clone, changes=one_change,
+                            orderer=lambda _root: (["41", "45"], "read"), titles=titled,
+                            occupants=in_the_second)
+        check("`brief` answers the whole repository in one call, for a session holding no item",
+              whole_brief["holds_an_item"] is False
+              and len(whole_brief["in_flight"]) == 1
+              and set(held_in(whole_brief["in_flight"][0])) == {"41", "42", "43", "44"}
+              and "position statement" in whole_brief["report"][0], repr(whole_brief["report"]))
+        check("with no plan recorded it reads the ordering and names the next item",
+              whole_brief["next"] is not None and whole_brief["next"]["item"] == "45"
+              and any('#45 "the title of 45"' in line for line in whole_brief["lines"]),
+              repr(whole_brief["next"]))
+        check("and everything it could not establish is handed over with its reason",
+              any("could not be reached" in one for one in whole_brief["unread"])
+              or any("no iteration" in one for one in whole_brief["unread"]),
+              repr(whole_brief["unread"]))
+        mine_brief = brief(project, tracker=None, here=second, changes=one_change,
+                           orderer=lambda _root: (["45"], "read"), titles=titled,
+                           occupants=nobody)
+        check("a session standing in an item's working copy holds an item, and is told the "
+              "position statement comes first",
+              mine_brief["holds_an_item"] is True
+              and "opens with the position statement" in mine_brief["report"][0],
+              repr(mine_brief["report"]))
+        check("⛔ reading what is in flight and naming the next item publish no ref and "
+              "change no file of the working copy",
+              run(origin, "for-each-ref") == refs_before
+              and run(clone, "status", "--porcelain") == status_before)
 
         save.record_plan(clone, ["finish the review"], "2026-12-10T08:00:00+00:00", "now")
+        planned_brief = brief(project, tracker=None, here=clone, changes=one_change,
+                              orderer=lambda _root: (["45"], "read"), titles=titled,
+                              occupants=nobody)
+        check("⛔ with a plan recorded the ordering is not read and no next item is named",
+              planned_brief["next"] is None
+              and not any("Next in the project's order" in line
+                          for line in planned_brief["lines"]), repr(planned_brief["lines"]))
         lines = brief_lines(
             [found],
-            {"values": [{"grouping": "sprint", "value": "Sprint 4", "closed": 15, "open": 9,
-                         "unplaced": 0, "due": "2026-12-20", "unread": None}], "unread": []},
+            {"values": [{"grouping": "sprint", "value": "Sprint 4", "marked_current": True,
+                         "closed": 15, "open": 9, "unplaced": 0, "cut": False,
+                         "due": "2026-12-20", "unread": None}], "unread": [], "why": []},
             plan_reading(clone), offered,
         )
         heads = [line for line in lines if line.startswith("**")]
@@ -2618,31 +2994,82 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         check("the iteration carries its closed and open counts and its date",
               any("Sprint 4: 15 closed, 9 open, due 2026-12-20" in line for line in lines),
               repr(lines))
-        check("a recorded plan is shown in the person's words, and no next item beside it",
-              any("1. finish the review" in line for line in lines)
-              and not any("Next in the project's order" in line for line in lines), repr(lines))
+        check("a recorded plan is shown in the person's words",
+              any("1. finish the review" in line for line in lines), repr(lines))
         check("a planted line using the procedure's own words is caught",
               len(procedure_words_in(["- held in its tree, on the next leg"])) == 2)
         check("and a title or a branch quoting one of them is not",
               procedure_words_in(['- #9 "the tree" — branch `feature/9-route`']) == [])
-        check("⛔ no line of the opening uses the procedure's own words",
+        unread_lines = [
+            *brief_lines([unasked], no_iteration, plan_reading(clone), None),
+            *partial_lines,
+            *brief_lines(
+                [empty],
+                iteration({"sprint": {"current": "discoverable"}}, _ATracker(
+                    {"read_current_grouping"}, fails="the carrier's route gave no reading")),
+                {"path": None, "plan": None, "stated_on": None, "from_checkout": False,
+                 "unestablished": "the carrier could not read the tree", "report": []},
+                unordered,
+            ),
+        ]
+        check("⛔ no line of the opening uses the procedure's own words, with everything read",
               procedure_words_in([*lines, *nothing]) == [],
               repr(procedure_words_in([*lines, *nothing])))
+        check("⛔ nor where a claim, the changes, the iteration, the plan and the ordering "
+              "each went unread for a reason another carrier worded in them",
+              procedure_words_in(unread_lines) == [], repr(procedure_words_in(unread_lines)))
 
-        status_before = run(clone, "status", "--porcelain")
-        refused_path, problems = record(clone, "## work\n\ntaken: on `main`\n")
+        run(clone, "push", "--quiet", "origin", "main:refs/heads/feature/DLC-12-keyed")
+        keyed = in_flight(clone, tree_dir="trees", key="DLC", titles=titled,
+                          changes=no_changes, occupants=nobody)
+        check("⛔ on a tracker that keys its items, a claim named by the key is in flight",
+              "DLC-12" in held_in(keyed) and item_of("feature/DLC-12-keyed") is None,
+              repr(held_in(keyed)))
+        check("and a leaf that only has the shape of a key names no item",
+              item_of("feature/add-2-things", "DLC") is None
+              and item_of("feature/dlc-12-keyed", "DLC") == "DLC-12")
+        keyed_next = next_offered(clone, keyed["items"], titles=titled,
+                                  orderer=lambda _root: (["12", "DLC-12", "DLC-13"], "read"))
+        check("the keyed claim holds its item against a candidate in either form",
+              keyed_next["item"] == "DLC-13" and len(keyed_next["passed_over"]) == 2,
+              repr(keyed_next))
+
+        loose = str(Path(clone) / "trees" / "46-loose")
+        run(clone, "worktree", "add", "--quiet", "--detach", loose)
+        with_loose = in_flight(clone, tree_dir="trees", titles=titled, changes=no_changes,
+                               occupants=nobody)
+        check("⛔ a working copy on no branch is said, never dropped in silence",
+              any("on no branch" in missed for missed in with_loose["unread"]),
+              repr(with_loose["unread"]))
+
+        clean_before = run(clone, "status", "--porcelain")
+        refused_path, problems = record(clone, "## work\n\ntaken: on `main`\n", "s1")
         check("⛔ a record missing a reading's section is refused, each one named",
               refused_path is None and len(problems) == len(ORDER) - 1, repr(problems))
+        unfilled_path, unfilled = record(clone, record_form(), "s1")
+        check("⛔ the form handed straight back is refused: a section with no verdict is "
+              "no reading", unfilled_path is None and len(unfilled) == len(ORDER),
+              repr(unfilled))
         whole = "".join(f"## {name}\n\ntaken: what {name} found\n\n" for name in ORDER)
-        check("the form the carrier prints is itself a record that is taken",
-              record(clone, record_form())[0] is not None)
-        written, problems = record(clone, whole)
-        check("a record carrying every reading is written, in the repository's git directory",
-              written is not None and problems == [] and written == record_path(clone)
+        written, problems = record(clone, whole, "s1")
+        check("a record carrying every reading's verdict is written, in the repository's "
+              "git directory",
+              written is not None and problems == [] and written == record_path(clone, "s1")
               and os.sep + ".git" + os.sep in written
               and Path(written).read_text(encoding="utf-8") == whole, repr((written, problems)))
-        check("⛔ and no working copy shows it",
-              run(clone, "status", "--porcelain") == status_before)
+        other, _none = record(clone, whole.replace("found", "saw"), "s2")
+        check("⛔ a second session on the same branch writes a record of its own and "
+              "replaces nobody's",
+              other is not None and written is not None and other != written
+              and Path(written).read_text(encoding="utf-8") == whole, repr((written, other)))
+        for number in range(RECORDS_KEPT + 2):
+            record(clone, whole, f"later-{number}")
+        check("older records of a branch are removed once more than the kept count stand",
+              written is not None
+              and len(list(Path(written).parent.glob("*.md"))) == RECORDS_KEPT,
+              repr(written))
+        check("⛔ and no working copy shows any of it",
+              run(clone, "status", "--porcelain") == clean_before)
         check("the form is asked for with no repository named, and a record with none is refused",
               main(["record", "--form"]) == 0
               and main(["record", "--file", "nowhere.md"]) == NOTHING_IS_ASKED_ABOUT)
@@ -2658,32 +3085,44 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
     }
     marked = iteration(sprint, _ATracker(
         {"read_current_grouping", "grouping_items"},
-        current={"value": 12, "name": "Sprint 4"}, held=items,
+        current={"value": 12, "name": "Sprint 4", "end": "2026-12-20T10:00:00Z"}, held=items,
     ))
     check("the value the tracker marks current is counted: closed, open, and unplaced apart",
           [(one["value"], one["closed"], one["open"], one["unplaced"])
            for one in marked["values"]] == [("Sprint 4", 2, 1, 1)], repr(marked))
+    check("⛔ and it carries its date where the tracker's answer carries one",
+          [one["due"] for one in marked["values"]] == ["2026-12-20"], repr(marked))
     several = iteration(sprint, _ATracker(
         {"read_current_grouping", "grouping_items"},
         current={"value": None, "ask": "2 sprints are open at once"}, held=items,
     ))
     check("⛔ several marked current is unread with the tracker's reason, never the first",
-          several["values"] == [] and any("2 sprints are open" in one for one in several["unread"]),
-          repr(several))
+          several["values"] == [] and len(several["unread"]) == 1
+          and any("2 sprints are open" in one for one in several["why"]), repr(several))
     failed = iteration(sprint, _ATracker({"read_current_grouping"}, fails="the host said no"))
     check("⛔ a call that did not go through is unread, never an empty iteration",
-          failed["values"] == [] and any("the host said no" in one for one in failed["unread"]),
-          repr(failed))
+          failed["values"] == [] and len(failed["unread"]) == 1
+          and any("the host said no" in one for one in failed["why"]), repr(failed))
     release: dict[str, Block] = {"release": {"current": "stated"}}
     open_ones = iteration(release, _ATracker(
         {"open_groupings", "grouping_items"},
         listed={"open": [{"value": "12", "name": "0.4.0", "due": "2026-12-20T00:00:00Z"}],
                 "unplaced": []},
-        held=items,
+        held=items, cut=True,
     ))
     check("where the tracker marks none current, each open value is counted with its date",
           [(one["value"], one["closed"], one["open"], one["due"])
            for one in open_ones["values"]] == [("0.4.0", 2, 1, "2026-12-20")], repr(open_ones))
+    open_lines = brief_lines([], open_ones, plan_reading(os.getcwd()), None)
+    check("⛔ and it is named as open, not as the current one",
+          [one["marked_current"] for one in open_ones["values"]] == [False]
+          and any("marks none as the current one" in line for line in open_lines)
+          and not any("marks none" in line
+                      for line in brief_lines([], marked, plan_reading(os.getcwd()), None)),
+          repr(open_lines))
+    check("⛔ a listing the tracker cut is counted as at least that many, and says so",
+          [one["cut"] for one in open_ones["values"]] == [True]
+          and any("at least" in line for line in open_lines), repr(open_lines))
     blind = iteration(release, _ATracker(set()))
     check("⛔ a tracker that marks none and lists none is unread",
           blind["values"] == [] and len(blind["unread"]) == 1, repr(blind))
@@ -4007,6 +4446,7 @@ class _Arguments:
     transcript: str
     here: str | None
     file: str | None
+    session: str | None
     form: bool
 
 
@@ -4049,6 +4489,10 @@ def main(argv: list[str] | None = None) -> int:
     kept = sub.add_parser("record", help="keep this load's readings where the reply points")
     kept.add_argument("--root", dest="record_root", default=None)
     kept.add_argument("--file", default=None)
+    kept.add_argument(
+        "--session", default=None, metavar="ID",
+        help="this session's own identifier, such as its transcript's bare name",
+    )
     kept.add_argument("--form", action="store_true")
 
     args = parser.parse_args(argv, namespace=_Arguments())
@@ -4059,16 +4503,16 @@ def main(argv: list[str] | None = None) -> int:
         if args.form:
             print(record_form(), end="")
             return 0
-        if not args.file or not args.record_root:
-            print("`record` takes `--root` and `--file`, or `--form` alone for the form a "
-                  "record is held to", file=sys.stderr)
+        if not args.file or not args.record_root or not args.session:
+            print("`record` takes `--root`, `--session` and `--file`, or `--form` alone for "
+                  "the form a record is held to", file=sys.stderr)
             return NOTHING_IS_ASKED_ABOUT
         try:
             text = Path(args.file).read_text(encoding="utf-8")
         except OSError as error:
             print(f"the record at {args.file} could not be read: {error}", file=sys.stderr)
             return COULD_NOT_BE_READ
-        path, problems = record(args.record_root, text)
+        path, problems = record(args.record_root, text, args.session)
         _print({"path": path, "refused": problems, "sections": ORDER})
         return 0 if path else COULD_NOT_BE_READ
 

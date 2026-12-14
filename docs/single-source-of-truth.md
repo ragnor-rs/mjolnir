@@ -3721,20 +3721,31 @@ What it holds:
   change. The session stands on the default branch, where the position reading names no item, and
   is told all four with each one's holder. A claim whose status could not be asked stays in the
   list as unread, a listing of open changes that failed is named beside what the other listings
-  found, and a branch naming no item is not listed. The next item is the ordering's first candidate
-  no claim holds, a held candidate is passed over and named, an ordering that could not be read is
-  unread, and the remote's refs are compared before and after so naming an item is shown to claim
-  nothing. The iteration is asserted through a stand-in port in each of its arms: no grouping
-  planned, a value the tracker marks current, several marked at once, a call that did not go
-  through, a listing of open values, and a tracker that lists none.
+  found, and a branch naming no item is not listed. A claim whose reading does not come back in
+  time is unread, a session in a work tree nested under the main one holds its own item only, a
+  merged item a session still stands in is that session's, a claim named by a tracker's key is
+  listed, and a work tree on no branch is said. The next item is the ordering's first candidate
+  nothing in flight names: a held candidate and a merged one are each passed over and named, and
+  an ordering that could not be read is unread. `brief` itself is run over the same clone through
+  a stand-in configuration, from the main copy and from an item's work tree, with and without a
+  recorded plan. The remote's refs and the clone's status are compared across the claim readings
+  and those runs, so reading what is in flight and naming an item are shown to publish nothing
+  and to change no file. The iteration is asserted through a stand-in port in each of its arms:
+  no grouping planned, a value the tracker marks current with its date, several marked at once, a
+  call that did not go through, a listing of open values named as open and not as current, a
+  listing the tracker cut, and a tracker that lists none.
 - **That the opening is written for a reader outside the procedure.** Every line the carrier writes
   for the two fixtures above is searched for the procedure's own words, with what sits between
-  backticks or quotes left out as the tracker's and git's data. A planted line using two of the
-  words is caught, and a title quoting one is not. The opening for a repository with nothing in
-  flight is held to eight lines.
-- **The record, which is the one write.** A record missing a reading's section is refused with each
-  missing one named, the form the carrier prints is itself taken, a whole record is written under
-  the repository's git directory, and the clone's status is the same before and after.
+  backticks or quotes left out as the tracker's and git's data. So is every line it writes where a
+  claim, the open changes, the iteration, the plan and the ordering each went unread for a reason
+  that itself uses those words, which is what holds a reason worded elsewhere out of the lines. A
+  planted line using two of the words is caught, and a title quoting one is not. The opening for
+  a repository with nothing in flight is held to eight lines.
+- **The record, which is the one file written.** A record missing a reading's section is refused
+  with each missing one named, and so is the carrier's own form handed straight back, a section
+  with no verdict being no reading. A whole record is written under the repository's git
+  directory, a second session on the same branch writes its own and replaces nobody's, older
+  records are removed past the kept count, and the clone's status is the same before and after.
 - **That two runs of the same invocation agree**, asserted on the serialised answer of each
   **reading** rather than on a field of it, which forbids a clock reading or a run's own identifier
   from reaching a report. The hook arm is not among them: it is in the writes-nothing sweep and in
@@ -3759,7 +3770,10 @@ What it holds:
   states.
 - **The opening's calls to the host and the tracker.** The listing of open changes, an item's
   title and the port's own grouping operations are each handed to the suite as a stand-in, so the
-  host's client, its answer's shape and a live tracker's grouping are unheld here. So is whether
+  host's client, its answer's shape and a live tracker's grouping are unheld here. So is the
+  `brief` subcommand's own path through the command line, which loads a real configuration and
+  reaches the host. What the claim reading fetches is the claim carrier's and is asserted in
+  neither suite as a write. So is whether
   another session occupies a work tree, which is the claim carrier's reading and is held, as far as
   it is, by that carrier's suite. And whether a role says the opening's lines as they came back is
   a property of a reply, which no run reads.

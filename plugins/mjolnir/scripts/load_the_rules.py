@@ -171,7 +171,9 @@ RULES: list[dict[str, str]] = [
             "The position statement every reply a role writes opens with ({citation}): the "
             "lines of the table below, in its order, each written as the line's name, a colon "
             "and its content. It is procedure, and it is this table's to state — no role's own "
-            "file carries the lines."
+            "file carries the lines. ⛔ One reply opens without it: the restoring role's, where "
+            "the session holds no item (schema § 24 → What a person needs to choose the work, "
+            "and where the rest is kept)."
         ),
         "live": (
             "The table is the lines and nothing else. What follows them in a reply is stated "
