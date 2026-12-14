@@ -46,10 +46,14 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role file \
   --model "<the model the harness told this session it runs on>"
 ```
 
-⛔ **Nothing about the session's level is asked of the person.** On exit 3 the drafting runs in
-agents dispatched fresh (never a fork) with the `model` and `effort` arguments under `dispatch` as
-they came back. It runs in two stages, because the person's confirmation and this session's
-searches stand between them:
+⛔ **Nothing asks the person to change the session's level.** On exit 5 the dispatch would name a
+family above the session's, and the one question
+[`§ 57`](../../config/schema.md#what-a-role-does-with-its-level) puts first is `question`, put
+through the harness's question tool as printed; `check` then runs again with `--answer` and the
+answered option's `answer`, and that `--answer` goes on every later `check` and `dispatch` this
+pass makes for this role. On exit 3 the drafting runs in agents dispatched fresh (never a fork)
+with the `model` and `effort` arguments under `dispatch` as they came back. It runs in two stages,
+because the person's confirmation and this session's searches stand between them:
 
 | stage | the agent drafts, from a brief carrying | this session then |
 |---|---|---|
@@ -213,7 +217,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" contract-read --value <the 
   deliver, one statement each: `milestone.py contract-write --value <the value> --criterion
   <a statement>`, with `--criterion` given once per statement. Dispatch `mjolnir:critic` in its `contract` use, handed the request and the criteria
   ([§ 45](../../config/schema.md#the-four-uses)), with the arguments `levels.py dispatch --agent
-  critic --model "<this session's model>"` prints ([§ 57](../../config/schema.md#what-a-role-does-with-its-level)), and run its
+  critic --model "<this session's model>"` prints, its exit 5 asked first
+  ([§ 57](../../config/schema.md#what-a-role-does-with-its-level)), and run its
   probes as § 45 states; a reproduced
   finding is fixed in the criteria and written again. Then put them to the person as **one question,
   approve or decline**, and record the answer as it came back: `milestone.py contract-agree --value
