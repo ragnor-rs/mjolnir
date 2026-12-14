@@ -1,6 +1,6 @@
 ---
 name: hours-breakdown
-description: Break a given total of hours down over the work a period shipped — the total taken from the invocation and never measured, the changes read from the repository rather than handed over, every part summing back to the total, a change committed outside the loop shown with no work item to name, and a run given no total offering the day log's own sum and stopping. Use when asked where a period's hours went, to distribute a month's hours over what shipped, or to write the narrative behind a figure the day log already produced.
+description: Breaks a given total of hours down over the work a period shipped. Use when asked where a period's hours went, to distribute a month's hours over what shipped, or to write the narrative behind a figure the day log already produced.
 argument-hint: "--from YYYY-MM-DD --to YYYY-MM-DD [--hours <total>] [--per-item] [--fold <commit> ...] [--to-file <path>]"
 ---
 

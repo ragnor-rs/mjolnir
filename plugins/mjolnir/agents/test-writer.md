@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: Writes the test for one acceptance criterion from the criterion and the interface alone, holding no tool that reads, so it never sees the implementation. Dispatched by a mjolnir role under schema.md § 44, never to judge or fix the work.
+description: Writes the test for one acceptance criterion without seeing the implementation. Dispatched by a mjolnir role under schema.md § 44, never to judge or fix the work.
 tools: Write
 ---
 

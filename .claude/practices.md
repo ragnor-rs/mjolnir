@@ -29,6 +29,13 @@ against
 
 Looked up at: https://developers.openai.com/cookbook/articles/codex_exec_plans
 
+## A skill's description says in one clause what it does, then when to use it, and nothing more
+
+the skill and agent frontmatter every session preloads (issue 678): third person, the trigger
+phrases in the when part, the procedure left to the body
+
+Looked up at: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
+
 ## An order between undated GitHub milestones is stated outside the tracker
 
 issue 640: GitHub orders milestones only by due date or completeness; this repository's 0.2.0, 0.3.0

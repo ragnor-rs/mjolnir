@@ -1,6 +1,6 @@
 ---
 name: load
-description: Restore what is in flight at the start of a pass and say what a person needs to choose the work — which items are in flight and who holds each, how far the iteration being worked in is and where each of its open items stands, and the next work that can actually be taken — with where the work is, what the item says, what the last pass was doing, what the environment is and what memory claims each still read, kept in a record, and brought into the reply only where one changes what the person does. Use when a session opens on work somebody already started, when a window has just been resumed or compacted, when one role hands to the next, or whenever asked to load progress, restore context, catch up, or say where the work stands.
+description: Restores what is in flight at the start of a pass and says what a person needs to choose the work. Use when a session opens on work somebody already started, when a window has just been resumed or compacted, when one role hands to the next, or whenever asked to load progress, restore context, catch up, or say where the work stands.
 argument-hint: "[<the work item, or the tree, this pass is resuming>]"
 ---
 

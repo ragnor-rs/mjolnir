@@ -1,6 +1,6 @@
 ---
 name: day-report
-description: Build a working day's time-log entry — hours worked plus a short description of the work — from session transcripts, git, the code host, chat and the calendar, and record it in the store the project's destination port names, outside the repository. Use at the end of a working day, or when asked to log time, write the day report, or backfill a past day.
+description: Builds and records a working day's time-log entry. Use at the end of a working day, or when asked to log time, write the day report, or backfill a past day.
 argument-hint: "[--date YYYY-MM-DD] [--meeting HH:MM-HH:MM] [--keep-ritual]"
 ---
 
