@@ -12280,7 +12280,7 @@ carries what the person needs to judge it, and nothing they do not:
 | `item` | the item, by identifier |
 | `reading` | the item as the role read it: its outcome, in the role's words |
 | `condition` and `bullets` | the acceptance condition, bullet by bullet as the item states it, or the item's outcome as one bullet where it states none ([§ 4.4](#44-template)) |
-| `plan` | the implementation plan [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) keeps for the item, step by step: what is written, and where. ⛔ Each step is a line of the kept plan, and a plan composed for the ask alone is refused |
+| `plan` | the implementation plan [§ 47](#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to) keeps for the item, step by step: what is written, and where. ⛔ The kept plan whole, line for line and in its order: a plan composed for the ask, or a part of the kept one, is refused |
 
 ⛔ **An ask that carries its own answer is refused.** The ask is the question. The answer is the
 person's, and it is written separately once they give it.
@@ -12299,7 +12299,10 @@ exists yet for a record to live on, and a record kept in a reply is one the next
 | a record edited after it was written, or comments that could not be read | ⛔ makes no edit, and reports the record as **unread**: neither is the answer as it was given |
 
 The latest record governs, so a person who declined and was asked again after the plan changed can
-approve the second plan. A comment that does not open with the carrier's marker is never read as a
+approve the second plan. ⛔ A record is bound to the kept plan it answered, by a digest of its steps:
+an approval read against a plan changed since does not let the leg write, and the changed plan is
+asked about again, while a return over the same plan asks nothing. A comment that does not open with
+the carrier's marker is never read as a
 record, whatever it says.
 
 ⛔ **A record answered by the route itself is refused, and nothing is written.** The go is the
@@ -12317,7 +12320,8 @@ been put.
 
 `plugins/mjolnir/scripts/approach.py` is the one carrier. `decide` says whether the project asks.
 `check --file --item` holds an ask to the shape above and its plan to the one § 47 keeps for the
-item. `record` writes an answer onto the item and refuses
+item. `record` binds the answer to that plan, and `read` reads it against the plan kept now.
+`record` writes an answer onto the item and refuses
 one the route gave itself. `read` reads the latest record back and exits zero only on an approval.
 The carrier never decides the approach and never answers the ask: what the plan is belongs to the
 role, and whether it is approved belongs to the person.
@@ -12856,9 +12860,15 @@ The order adds no question: each step asks only what its own section already ask
 
 The workers' transcripts never enter the implementing role's window: what reaches it is the
 research and the implementation plan. The work starts from those two documents as `research.py
-read` names them, workers or none, and a pass resumed in a new window or after a compaction starts
-from the same two. The reviewing role reads the change against the implementation plan and § 59's
-note. Running the implementing leg itself in a separate process is not this section's.
+read` names them, workers or none, and a pass resumed in a new window, after a compaction or on a
+return starts from the same two rather than running the design stage again. The tree moving forward
+from the commit the plan was kept at is the work itself, and `read` reports it without refusing the
+documents; a head that does not descend from that commit — the branch cut again — reads them
+`stale`, and the stage runs again. A step the work shows is wrong is changed in the kept
+implementation plan, and under attempts ([§ 50](#several-attempts-and-what-grades-them)) the plan
+is the claim tree's and is not kept again from an attempt's tree. The reviewing role reads the
+change against the implementation plan and § 59's note. Running the implementing leg itself in a
+separate process is not this section's.
 
 ### What the research carrier holds, and what it never decides
 
@@ -12867,9 +12877,9 @@ documents' order and binding, workers or none. `decide` says whether workers run
 exits 3 where none does, the documents then written in the role's own window. `guard` is the
 hook. `agent` holds the shipped definitions. `form` prints the brief, findings and document
 formats. `write` keeps one document, and holds an implementation plan to § 59's note where that
-step runs. `read` reports which are kept, and exits zero only
-where all three are and the tree's head and content are still the ones the plan was kept at:
-documents read over a tree that moved since are reported stale, and the research is run again.
+step runs. `read` reports which are kept and what moved since the plan, and exits zero only where
+all three are and the tree's head descends from the commit the plan was kept at: documents over a
+head that does not are reported stale, and the research is run again.
 What a worker found, and whether the implementation plan answers the item, are the implementing
 role's reading. The carrier holds neither.
 

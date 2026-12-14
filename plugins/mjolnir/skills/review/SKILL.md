@@ -270,8 +270,8 @@ anything is said about it.
   ```
 
   An exit of 1 with no implementation plan kept is said in the reply, never read as a plan the
-  change matches. A plan read `stale` was kept over an earlier tree, which every change moves, so
-  it is read as the design the change was written from rather than refused.
+  change matches. One read `stale` was kept over a branch since cut again, and is said in the reply
+  as the design of another tree.
 
 Where the diff adds or changes a test, it is read against the surface's discipline —
 [`§ The loop`](../../config/schema.md#what-earns-a-test-and-what-makes-its-red-believable), cited

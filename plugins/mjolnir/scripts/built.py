@@ -103,19 +103,22 @@ def decide(resolved: reader.Config, point: str) -> reader.Block:
 
 
 def research_kept(resolved: reader.Config, root: str, item: str) -> bool:
-    """Whether § 47's research document is already kept for the item over this repository.
+    """Whether § 47's research is kept for the item over this tree, and not stale.
 
     A root that is no repository has no research store keyed to it, since § 47's documents are
-    kept under the repository's own key, so nothing can have been kept there.
+    kept under the repository's own key, so nothing can have been kept there. Research read
+    `stale` — the branch cut again under it — is the stage starting over, which this step opens.
     """
     import ledger
     import research
 
     try:
         directory = research.item_dir(reader.run_record_store(resolved), root, item)
+        if not os.path.isfile(os.path.join(directory, research.FILES["research"])):
+            return False
+        return research.read(directory, root, item).get("stale") is not True
     except (research.Unreadable, research.ResearchError, ledger.Unreadable):
         return False
-    return os.path.isfile(os.path.join(directory, research.FILES["research"]))
 
 
 # --- the finding ------------------------------------------------------------
@@ -276,10 +279,10 @@ def check(finding: reader.Value, resolved: reader.Config, root: str) -> reader.B
         )
     if point == IMPLEMENT_POINT and research_kept(resolved, root, str(item)):
         raise FindingError(
-            f"the research for item {item} is already kept: at the implementing leg this step "
-            "comes before the research, so research is never spent on work that is built "
-            "(§ 42; § 47). Keep a new research plan after the finding, and run the research "
-            "again from it."
+            f"the research for item {item} is already kept over this tree: at the implementing "
+            "leg this step comes before the research, so research is never spent on work that "
+            "is built, and a return or a resumed window starts from the kept documents rather "
+            "than running the stage again (§ 42; § 47)."
         )
     if finding["state"] not in (OPEN, CLOSED):
         raise FindingError(f"the state {finding['state']!r} is neither `open` nor `closed` (§ 42).")

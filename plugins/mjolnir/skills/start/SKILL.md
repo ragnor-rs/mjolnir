@@ -151,9 +151,8 @@ list finds.
 ⛔ **This step is admission, and only admission.** Whether the item can be taken, whether the
 specification contradicts it and whether its work is already built are read here, before the claim,
 so a stop leaves no ref behind. This role does no research and writes no plan: the design is the
-implementing role's, in its step 3, after the claim
-([`§ 47 → The design stage`](../../config/schema.md#the-design-stage-and-its-order)), since research
-done before a claim is done twice by two sessions racing for one item.
+implementing role's, in its step 3, after the claim, and
+[`§ 47 → The design stage`](../../config/schema.md#the-design-stage-and-its-order) states why.
 
 Run the configured readiness list in order, ⛔ **all of it, then report** — an item with four
 problems hears about all four rather than being bounced once per round trip. The list, each

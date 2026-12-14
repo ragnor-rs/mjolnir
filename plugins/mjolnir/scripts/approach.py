@@ -17,9 +17,11 @@ Usage:
     approach.py check --file F --item N [--root R]
                                              read an ask, refuse a shape § 43 refuses, and
                                              hold its plan to the one § 47 keeps for the item
-    approach.py record --item N --answer A --given G --by B
-                                             write the answer onto the item as a comment
-    approach.py read --item N                read the answer back off the item
+    approach.py record --item N --answer A --given G --by B [--root R]
+                                             write the answer onto the item as a comment,
+                                             bound to the kept plan it answers
+    approach.py read --item N [--root R]     read the answer back off the item, against the
+                                             plan kept now
     approach.py --self-test                  plant each refused shape and assert the refusal
 
 Exit status: 0 the answer was produced (for `read`: an approved record), 1 the
@@ -32,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -68,6 +71,7 @@ FORM = {
 # a comment anybody writes about the ask in prose is never read as an answer.
 MARKER = "<!-- mjolnir:approach-ask -->"
 ANSWER_LINE = re.compile(r"^- answer: (?P<answer>\S+)\s*$", re.MULTILINE)
+PLAN_LINE = re.compile(r"^- plan: (?P<plan>[0-9a-f]{64})\s*$", re.MULTILINE)
 BY_LINE = re.compile(r"^- by: (?P<by>.+?)\s*$", re.MULTILINE)
 
 # ⛔ Words that name the route rather than a person. A record answered by any of
@@ -149,6 +153,11 @@ def kept_steps(text: str) -> list[str]:
     return [STEP_MARKER.sub("", line).strip() for line in text.splitlines() if line.strip()]
 
 
+def plan_digest(text: str) -> str:
+    """One name for a kept plan's steps, so an approval is bound to the plan it answered."""
+    return hashlib.sha256("\n".join(kept_steps(text)).encode("utf-8")).hexdigest()
+
+
 def check(ask: reader.Value, resolved: reader.Config, kept: str | None) -> reader.Block:
     """Refuse a shape § 43 refuses; otherwise the ask as it is to be put.
 
@@ -198,11 +207,13 @@ def check(ask: reader.Value, resolved: reader.Config, kept: str | None) -> reade
             f"the ask carries that plan rather than one written for the ask ({CITATION})."
         )
     lines = kept_steps(kept)
-    foreign = [step for step in plan if step.strip() not in lines]
-    if foreign:
+    if [step.strip() for step in plan] != lines:
+        foreign = [step for step in plan if step.strip() not in lines]
+        left = [line for line in lines if line not in [step.strip() for step in plan]]
         raise AskError(
-            f"the ask's plan carries {foreign!r}, which is no line of the implementation plan "
-            f"kept for item {item}: the person approves the kept plan, so a step changed for the "
+            f"the ask's plan is not the implementation plan kept for item {item}, line for line "
+            f"and in its order: it carries {foreign!r} that the kept plan does not, and leaves "
+            f"out {left!r}. The person approves the kept plan whole, so a step changed for the "
             f"ask is changed in the kept plan first (§ 47; {CITATION})."
         )
     return {
@@ -229,7 +240,7 @@ def names_the_route(by: str) -> str | None:
     return None
 
 
-def record_body(answer: str, given: str, by: str, at: str) -> str:
+def record_body(answer: str, given: str, by: str, at: str, plan: str | None = None) -> str:
     """The comment a record is written as."""
     return "\n".join([
         MARKER,
@@ -239,12 +250,17 @@ def record_body(answer: str, given: str, by: str, at: str) -> str:
         f"- given: {json.dumps(given, ensure_ascii=False)}",
         f"- by: {by}",
         f"- at: {at}",
+        *([f"- plan: {plan}"] if plan else []),
     ])
 
 
 def record(port: Tracker, item: str, answer: str, given: str, by: str,
-           at: str | None = None) -> reader.Block:
-    """Write the answer onto the item, refusing a record the route gave itself."""
+           at: str | None = None, kept: str | None = None) -> reader.Block:
+    """Write the answer onto the item, refusing a record the route gave itself.
+
+    `kept` is the implementation plan the answer was given on, whose digest the record carries,
+    so a plan changed after the answer reads as not answered.
+    """
     if answer not in ANSWERS:
         raise AskError(f"the answer {answer!r} is not one of {' | '.join(ANSWERS)} ({CITATION}).")
     if not given.strip() or not by.strip():
@@ -260,7 +276,8 @@ def record(port: Tracker, item: str, answer: str, given: str, by: str,
             f"a run that cannot reach one stops rather than approving itself ({CITATION})."
         )
     when = at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    outcome = port.invoke("comment", item, record_body(answer, given, by, when))
+    digest = plan_digest(kept) if kept is not None else None
+    outcome = port.invoke("comment", item, record_body(answer, given, by, when, digest))
     if not outcome.performed:
         return {"recorded": False, "detail": outcome.detail, "failed": bool(outcome.failed)}
     return {"recorded": True, "item": str(item), "answer": answer, "by": by, "at": when}
@@ -274,8 +291,12 @@ def _group(found: Optional[re.Match[str]], name: str) -> str | None:
     return held
 
 
-def read(port: Tracker, item: str) -> reader.Block:
-    """What the item says about the ask: the latest record, and whether it lets the leg write."""
+def read(port: Tracker, item: str, kept: str | None = None) -> reader.Block:
+    """What the item says about the ask: the latest record, and whether it lets the leg write.
+
+    Where `kept` is the plan kept now, an approval bound to another plan, or to none, does not
+    let the leg write: the plan changed after the person answered, and is asked about again.
+    """
     outcome = port.invoke("read_comments", item)
     if not outcome.performed:
         return {
@@ -316,6 +337,19 @@ def read(port: Tracker, item: str) -> reader.Block:
             "answer": UNREAD,
             "writes": False,
             "detail": f"the latest record states no answer this carrier reads ({CITATION}).",
+        }
+    bound = _group(PLAN_LINE.search(body), "plan")
+    if answer == APPROVED and kept is not None and bound != plan_digest(kept):
+        return {
+            "answer": answer,
+            "writes": False,
+            "by": by,
+            "at": latest.get("created"),
+            "detail": (
+                f"the approval on item {item} was given on another plan than the one kept now, "
+                "so the leg makes no edit: the changed plan is put to the person again "
+                f"(§ 47; {CITATION})."
+            ),
         }
     return {
         "answer": answer,
@@ -381,8 +415,10 @@ def main(argv: list[str]) -> int:
     record_parser.add_argument("--given", required=True, help="the answer, as it came back")
     record_parser.add_argument("--by", required=True, help="the person who gave it")
     record_parser.add_argument("--at", default=None, help="when; now where omitted")
+    record_parser.add_argument("--root", default=".", help="the tree the work is in")
     read_parser = sub.add_parser("read")
     read_parser.add_argument("--item", required=True)
+    read_parser.add_argument("--root", default=".", help="the tree the work is in")
     args = parser.parse_args(argv)
 
     self_testing: object = args.self_test
@@ -429,13 +465,18 @@ def main(argv: list[str]) -> int:
 
             tracker = ports.load(skills_root)
             item = _arg(args, "item") or ""
+            try:
+                kept_now = _kept_plan(resolved, os.path.abspath(_arg(args, "root") or "."), item)
+            except (OSError, ValueError) as error:
+                print(f"the kept implementation plan could not be read: {error}", file=sys.stderr)
+                return 2
             if command == "record":
                 answer = record(tracker, item, _arg(args, "answer") or "",
                                 _arg(args, "given") or "", _arg(args, "by") or "",
-                                _arg(args, "at"))
+                                _arg(args, "at"), kept_now)
                 print(json.dumps(answer, indent=2, ensure_ascii=False))
                 return 0 if answer["recorded"] else 2
-            answer = read(tracker, item)
+            answer = read(tracker, item, kept_now)
             print(json.dumps(answer, indent=2, ensure_ascii=False))
             if answer["answer"] == UNREAD and "could not be read" in reader.as_text(answer["detail"]):
                 return 2
@@ -520,7 +561,8 @@ def self_test() -> int:
     def ask(**over: reader.Value) -> reader.Block:
         base: reader.Block = {"item": "7", "reading": "the feature is missing from the export",
                 "condition": "acceptance", "bullets": ["the export carries the feature"],
-                "plan": ["add the field in src/export.py", "a case in tests/test_export.py"]}
+                "plan": ["Practices: the item's note", "add the field in src/export.py",
+                         "a case in tests/test_export.py"]}
         base.update(over)
         return base
 
@@ -554,7 +596,13 @@ def self_test() -> int:
          "no implementation plan is kept"),
         ("⛔ an ask carrying a plan other than the kept one",
          lambda: check(ask(plan=["rewrite the exporter"]), asks, kept),
-         "no line of the implementation plan"),
+         "not the implementation plan kept"),
+        ("⛔ an ask carrying only part of the kept plan",
+         lambda: check(ask(plan=["Practices: the item's note"]), asks, kept),
+         "leaves out"),
+        ("an ask carrying the kept plan out of its order",
+         lambda: check(ask(plan=[*reversed(kept_steps(kept))]), asks, kept),
+         "in its order"),
     ]
     for name, call, fragment in planted:
         ok, said = refused(call, fragment)
@@ -590,6 +638,17 @@ def self_test() -> int:
     approved = read(tracker, "7")
     check_that("the latest record governs: an approval after a decline lets the leg write",
                approved["answer"] == APPROVED and approved["writes"] is True, f"{approved}")
+    check_that("⛔ an approval bound to no plan does not cover the plan kept now",
+               read(tracker, "7", kept)["writes"] is False)
+    bound = _FakeTracker()
+    record(bound, "7", APPROVED, "yes", "the person running this session", None, kept)
+    check_that("an approval bound to the kept plan lets the leg write over that plan",
+               read(bound, "7", kept)["writes"] is True)
+    changed = kept + "3. a note in docs/export.md\n"
+    moved_on = read(bound, "7", changed)
+    check_that("⛔ a plan changed after its approval is asked about again, never written over",
+               moved_on["writes"] is False and "another plan" in reader.as_text(moved_on["detail"]),
+               f"{moved_on}")
     tracker.comments.append({"body": "On reflection, no.\n- answer: declined",
                              "created": "x", "edited": None})
     after_prose = read(tracker, "7")

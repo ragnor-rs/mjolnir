@@ -31,8 +31,8 @@ Usage:
 
 Exit status: 0 the answer was produced (for `decide`: workers run; for
 `agent`: every tool list holds; for `read`: all three documents are kept and
-the research holds), 1 a request was refused, a tool list was refused, or
-`read` found a document missing, 2 the configuration, the tree or a document
+the tree's head descends from the plan's), 1 a request was refused, a tool list
+was refused, or `read` found a document missing or stale, 2 the configuration, the tree or a document
 could not be read, 3 `decide`: no worker runs, and the research is done in the
 role's own window, its three documents kept all the same.
 """
@@ -738,25 +738,42 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
 
 
 def read(directory: str, root: str, item: str) -> dict[str, object]:
-    """Which documents are kept for the item, and whether the tree is still the one they read.
+    """Which documents are kept for the item, and whether the tree still descends from theirs.
 
-    ⛔ Three kept documents over a tree that moved since the plan do not hold: the
-    documents outlive the tree, so a later pass on the same item would otherwise
-    start from research about a tree that is no longer there.
+    The tree moving forward from the commit the plan was kept at is the work itself, so it
+    is reported under `moved` and the documents still hold: the work, a return and a resumed
+    window start from them. ⛔ A head that does not descend from that commit — the branch cut
+    again, rewritten or reset — is `stale`, and the documents do not hold: they outlive the
+    tree, so a later pass would otherwise start from research about a tree that is not there.
     """
     kept = {kind: os.path.exists(os.path.join(directory, FILES[kind])) for kind in KINDS}
     answer: dict[str, object] = {"item": item, "directory": directory}
     for kind in KINDS:
         answer[kind] = os.path.join(directory, FILES[kind]) if kept[kind] else None
     moved: list[str] = []
+    stale = False
     if kept["plan"]:
         _plan_at(directory, item)
         before: object = json.loads(_read_text(os.path.join(directory, FILES["binding"])))
         then, now = _block(before), binding(root)
         moved = [part for part in ("head", "worktree") if then.get(part) != now.get(part)]
-    answer["stale"] = moved
-    answer["holds"] = all(kept.values()) and not moved
+        stale = "head" in moved and not _descends(root, str(then.get("head")))
+    answer["moved"] = moved
+    answer["stale"] = stale
+    answer["holds"] = all(kept.values()) and not stale
     return answer
+
+
+def _descends(root: str, commit: str) -> bool:
+    """Whether the tree's head descends from `commit`; False where the commit is unknown."""
+    if not SHA.fullmatch(commit):
+        return False
+    try:
+        done = subprocess.run(["git", "-C", root, "merge-base", "--is-ancestor", commit, "HEAD"],
+                              capture_output=True, check=False)
+    except OSError as error:
+        raise Unreadable(f"git could not be run: {error}") from error
+    return done.returncode == 0
 
 
 class PracticesRefused(Exception):
@@ -1190,10 +1207,23 @@ def self_test() -> int:
         with open(os.path.join(root, "a.txt"), "a", encoding="utf-8") as handle:
             handle.write("the tree moved after the research\n")
         moved = read(directory, root, "7")
-        check_that("documents over a tree that moved since the plan read as stale, not holding",
-                   moved.get("holds") is False and moved.get("stale") == ["worktree"],
-                   str(moved))
-        _git(root, "checkout", "--", "a.txt")
+        check_that("documents over a tree the work moved forward still hold, the move reported",
+                   moved.get("holds") is True and moved.get("moved") == ["worktree"]
+                   and moved.get("stale") is False, str(moved))
+        _git(root, "commit", "-q", "-am", "the work")
+        committed = read(directory, root, "7")
+        check_that("a commit on top of the plan's head is the work, and the documents hold",
+                   committed.get("holds") is True and committed.get("stale") is False,
+                   str(committed))
+        bound: object = json.loads(_read_text(os.path.join(directory, FILES["binding"])))
+        recut = dict(_block(bound))
+        recut["head"] = "0" * 40
+        _replace(os.path.join(directory, FILES["binding"]), json.dumps(recut))
+        unrelated = read(directory, root, "7")
+        check_that("⛔ documents over a head that does not descend from the plan's read as stale, "
+                   "not holding", unrelated.get("holds") is False and unrelated.get("stale") is True,
+                   str(unrelated))
+        _git(root, "reset", "-q", "--hard", "HEAD~1")
         write(directory, root, "7", "plan", plan)
         check_that("a new plan clears what an earlier pass assembled",
                    read(directory, root, "7").get("research") is None)

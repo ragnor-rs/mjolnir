@@ -159,10 +159,12 @@ read first:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" read --item <the item> --root <work-root>
 ```
 
-**`read` exits 0** ⇒ the plan, the research and the implementation plan are kept over the tree as
-it stands, as on a return or a resumed window. The work starts from them, and only step 4 below is
-run again. A `read` naming the documents `stale` means the tree moved since the plan was kept, and
-the stage runs again from step 1.
+**`read` exits 0** ⇒ the plan, the research and the implementation plan are kept, and the tree
+descends from the commit the plan was kept at — as on a return or a resumed window. The work starts
+from them, steps 1 to 3 are not run again, and the tree having moved since, which `read` names under
+`moved`, is the work itself. Step 4 is read again and asks only where its `read` does not let this
+role write. A `read` naming the documents `stale` means the branch was cut again under them, and the
+stage runs again from step 1.
 
 **1. Whether the condition is already answered in the code, where the project runs that step
 here.** [`§ 42`](../../config/schema.md#42-whether-the-work-is-already-built-and-where-a-role-asks)
@@ -284,14 +286,18 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" decide
 ```
 
 - **It exits 3** ⇒ the project asks nothing, and the reply mentions no ask.
-- **It exits 0** ⇒ write the ask in the form `approach.py form` prints — the reading, the condition
-  and the plan, whose steps are the lines of the kept implementation plan — and hold it to that
-  form and to the kept plan with
+- **It exits 0** ⇒ read what the item already records, against the plan kept now:
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" read --item <the item> --root <work-root>`.
+  An approval of this same plan lets this role write, and nothing is asked again. Otherwise write
+  the ask in the form `approach.py form` prints — the reading, the condition and the plan, which is
+  the kept implementation plan whole, line for line and in its order — and hold it to that form
+  and to the kept plan with
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" check --file <the ask> --item <the item> --root <work-root>`.
   Put it to the person as one question, approve or decline. Record their answer as it came back:
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" record --item <the item> --answer approved|declined --given "<their words>" --by "<who gave it>"`.
-  Then read it back, and make no edit unless the read says so:
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" read --item <the item>`.
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" record --item <the item> --answer approved|declined --given "<their words>" --by "<who gave it>" --root <work-root>`.
+  The record is bound to the plan it answered. Then read it back, and make no edit unless the read
+  says so:
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" read --item <the item> --root <work-root>`.
 - ⛔ **Only an exit of 0 from `read` lets this role write.** A decline ends the pass with the claim
   and the tree kept, and the reply says so. No record, an edited record and unread comments are each
   a stop, named as they came back. A plan the person asked to change is changed in the kept
@@ -376,6 +382,11 @@ states, and what was looked up where it states nothing, is step 3's note. The wo
 kept research and implementation plan, which `research.py read` names, workers or none, and never
 from a worker's transcript. A step the work shows is wrong is changed in the kept implementation
 plan, which is kept again, so the plan the reviewing role reads is the one the change follows.
+Where the project asks for the go on the approach, a changed plan is put to the person again by
+step 4 before the edit it changes, since an approval is bound to the plan it answered. ⛔ In an
+attempt's tree ([§ 50](../../config/schema.md#several-attempts-and-what-grades-them)) the kept
+plan is the claim tree's, shared by every attempt, and is not kept again: a step an attempt departs
+from is named in what the attempt returns.
 
 Every edit lands in `<work-root>` and nowhere else, by step 2 — including a file written through a
 tool that takes no root, which lands wherever the session is standing.
