@@ -848,12 +848,13 @@ fit_check:
   corpus: skip
 
 qa_batch:
-  # § 57 stated: small fixes accumulate until five have landed or 400 lines have changed, and a
-  # story closes a batch on its own. Landings are counted from the tag the adoption was cut at.
+  # § 57 stated: small fixes accumulate until five have landed or 400 lines have changed, and an
+  # item labelled `feature` closes a batch on its own. A kind is a label here and never the
+  # tracker's own issue type. Landings are counted from the tag the adoption was cut at.
   asked: on_close
   since: "v2.0.0"
   closes_alone:
-    labels: ["story"]
+    labels: ["feature"]
     changed_lines: 300
   bound:
     items: 5

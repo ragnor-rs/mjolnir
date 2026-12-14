@@ -4752,9 +4752,13 @@ nothing they found. The rule is
   § 48 binds a reading to the tree it was taken at, and after the merge that tree is gone.
 - **A verdict covers its batch whole, and an item not looked at is recorded as that**, at
   [`schema.md § 57 → The verdict`](../plugins/mjolnir/config/schema.md#the-verdict-a-person-gives-on-each-item).
-  The read stops at the newest landing carrying a verdict, so a batch answered in part would
-  leave its older items read as answered. The third verdict is what lets a whole batch be
-  recorded without one being guessed.
+  The read stops at the newest batch carrying a verdict, so a batch answered in part by choice
+  would leave its older items read as answered. The third verdict is what lets a whole batch be
+  recorded without one being guessed. A batch answered in part by a write that failed is a
+  different case and is read for: that batch is read to its oldest landing, what is missing is
+  reported as owed, and no later batch is recorded until it is finished. The same refusal holds
+  while a failed item's follow-up is owed, which is why an owed failure cannot fall behind a later
+  batch and out of the read.
 - **A failed item steps back on a trigger of its own**, at
   [`schema.md § 57 → What a failed item becomes`](../plugins/mjolnir/config/schema.md#what-a-failed-item-becomes)
   and [`schema.md § 32`](../plugins/mjolnir/config/schema.md#32-a-status-that-moves-backwards).

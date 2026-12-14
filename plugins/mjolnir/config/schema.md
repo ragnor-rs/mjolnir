@@ -13995,7 +13995,14 @@ takes to fill, and a verdict belongs on the item.
 - **It closes** when an item in it closes one on its own, or when a bound is reached. A run over a
   grouping ([§ 51](#the-run-a-chain-of-workflows-split-at-every-ask)) that reads `done` closes the
   batch of what it landed, whatever the bounds say.
-- **It is named** by the landings it runs between, oldest then newest.
+- **Which item a change is for is read from the message it landed with**: the tracker's closing
+  reference ([§ 3](#3-tracker-port)'s `link_for_close`) or a line opening in the project's title
+  form ([§ 2](#what-a-pull-request-title-opens-with)), and an item is named by the number that
+  message carries. So a project whose landed messages carry neither forms no batch: where a squash
+  keeps the change's title and drops its description, the reference has to be in the title or the
+  subject the finishing role passes. ⛔ Where the tracker composes no reference and the project
+  states no title form, the read stops as unread.
+- **It is named** by the item-naming landings it runs between, oldest then newest.
 - **A change naming no item** is shown in the batch and counted in its size, and carries no verdict,
   since a verdict is recorded on an item. A batch holding no item at all is not asked about.
 - **An item that lands again** awaits a verdict of its own. A verdict names the commits it was given
@@ -14044,6 +14051,13 @@ they were given, who gave them and when.
 - ⛔ **A verdict covers its batch whole.** A file answering for some of a batch's items, or for an
   item outside it, is refused and nothing is written. An item the person did not look at is
   recorded as `not_checked`, in their words, which is what happened.
+- ⛔ **A record a failed write left part-way is finished under the batch's own name.** The newest
+  answered batch is read to its oldest landing, and an item of it with no verdict is reported as
+  owing `record`. The same file handed over again writes only the verdicts not yet on an item, and
+  one stating a recorded verdict differently is refused.
+- ⛔ **No later batch is recorded while anything is owed**, a failed item's follow-up included.
+  That is what lets the read stop at the newest answered batch: every batch behind it was settled
+  before the next could be recorded.
 - ⛔ **A verdict names a person.** One whose giver names the route is refused, as
   [§ 43](#43-the-persons-go-on-the-approach-before-the-first-edit) refuses it, and a verdict with no
   words is refused for the same reason. A run that cannot reach a person stops with the ask put and
@@ -14073,13 +14087,15 @@ or the item it led to.
 | `checklist` | prints the ask, with each item's criteria, evidence and what is left to try | 0, or 1 where no item awaits a verdict |
 | `asked` | marks the batch as asked, on its newest item | 0 |
 | `form` | prints the verdict file's format | 0 |
-| `record` | holds a verdict file to this section and writes each verdict onto its item | 0, or 1 where it is refused |
+| `record` | holds a verdict file to this section and writes each verdict onto its item, newest landing first | 0, or 1 where it is refused |
 | `follow` | steps a failed item back, or names the item filed for it | 0, or 1 where it is refused |
 
 Every subcommand exits 3 where the project states `never`, and 2 where the configuration, the
-repository, a file or the tracker could not be read. `decide` reports every failed item still owed
-whatever else it reads. The carrier gives no verdict, judges no item and chooses no step: whether an
-item works is the person's, and which of the two follow-ups a failure gets is the project's ruling.
+repository, a file or the tracker could not be read. `decide` reports everything the newest answered
+batch still owes, whatever else it reads: a failed item's step back or filed item, and a verdict a
+failed write did not put on its item. The carrier gives no verdict, judges no item and chooses no
+step: whether an item works is the person's, and which of the two follow-ups a failure gets is the
+project's ruling.
 
 What was measured: the carrier's own suite, over a scratch repository and a tracker it fakes. No
 project states `on_close` yet, so no batch has been closed against a real tracker.

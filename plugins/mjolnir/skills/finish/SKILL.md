@@ -863,8 +863,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" decide --root <code-root>
   ```
 
   `--evidence` is given once per item whose merged change this role can read, through whatever
-  reads a change's body on this project's host; an item given none is shown with its evidence
-  unread. The reply carries the checklist's `ask` whole, and `asked` is run once it has.
+  reads a change's body on this project's host, and names the item as `decide` listed it; an item
+  given none is shown with its evidence unread, and a name the batch does not hold is refused.
+  The reply carries the checklist's `ask` whole, and `asked` is run once it has.
 
 **The person's answer is recorded as they gave it**, in the pass it arrives in, by
 [`§ 57 → The verdict`](../../config/schema.md#the-verdict-a-person-gives-on-each-item). Write it in the form
@@ -877,6 +878,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" record --root <code-root> --
 - ⛔ **A refusal is fixed by asking, never by filling in.** An item the person said nothing about is
   asked about, or recorded as `not_checked` in their words where they say they did not look.
 - ⛔ **A run that cannot reach a person stops with the ask put**, and records nothing.
+- **An item owing `record` is one a failed write did not reach**: the same verdict file is handed
+  to `record` again, and nothing is asked of the person a second time.
 - **Every item `record` or `decide` lists under `owed` is followed up in the same pass**, by
   [`§ 57 → What a failed item becomes`](../../config/schema.md#what-a-failed-item-becomes). Where it
   owes `step_back`: `qa_batch.py follow --root <code-root> --item <N> --step-back`. Where it owes

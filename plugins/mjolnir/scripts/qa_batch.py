@@ -63,7 +63,7 @@ TRIGGER = "qa_rejected"
 REMOTE = "origin"
 PASSED, FAILED, NOT_CHECKED = "passed", "failed", "not_checked"
 VERDICTS = (PASSED, FAILED, NOT_CHECKED)
-STEP_BACK, FILE = "step_back", "file"
+STEP_BACK, FILE, RECORD = "step_back", "file", "record"
 STEPPED_BACK, FILED = "stepped_back", "filed"
 CLOSED, OPEN, PENDING, EMPTY = "closed", "open", "pending", "empty"
 EXITS = {CLOSED: 0, OPEN: 4, EMPTY: 4, PENDING: 5}
@@ -78,7 +78,6 @@ VERDICT_MARK = "<!-- mjolnir:qa-batch-verdict -->"
 ASK_MARK = "<!-- mjolnir:qa-batch-ask -->"
 FOLLOW_MARK = "<!-- mjolnir:qa-batch-follow-up -->"
 LINE = re.compile(r"^- (?P<key>[a-z_]+): (?P<value>.*?)\s*$", re.MULTILINE)
-ESCAPED_PIPE = "\x1d"
 BULLET = re.compile(r"^\s*[-*+]\s+(?:\[[ xX]\]\s+)?(?P<text>.+?)\s*$")
 
 FORM: reader.Block = {
@@ -213,6 +212,12 @@ def landings(resolved: reader.Config, root: str, since: str,
         titled = resolved.pull_request_title()
     except reader.ConfigError as error:
         raise Unreadable(str(error)) from error
+    if pattern is None and titled is None:
+        raise Unreadable(
+            "which item a landed change names could not be read: the tracker composes no closing "
+            "reference and the project states no title form (§ 2), so no landed message can be "
+            f"read for its item. ⛔ That is not an empty batch ({CITATION})."
+        )
     method = resolved.get("host.landing.method")
     log = _git(root, "log", "--first-parent", f"--format=%H{FIELD}%P{FIELD}%s{FIELD}%B{RECORD}",
                f"{start.stdout.strip()}..{ref}")
@@ -246,7 +251,11 @@ def landings(resolved: reader.Config, root: str, since: str,
 
 
 def _fields(body: str) -> dict[str, str]:
-    return {match.group("key"): match.group("value") for match in LINE.finditer(body)}
+    found: dict[str, str] = {}
+    for match in LINE.finditer(body):
+        # ⛔ The first line of a key is the record's: a later one is text somebody's value carried.
+        found.setdefault(match.group("key"), match.group("value"))
+    return found
 
 
 def _listed(value: str | None) -> list[str]:
@@ -353,7 +362,7 @@ def reference_pattern(tracker: Tracker) -> re.Pattern[str] | None:
 
 
 def batch_id(changes: list[reader.Block]) -> str:
-    """A batch is named by the landings it runs between, oldest then newest."""
+    """A batch is named by the item-naming landings it runs between, oldest then newest."""
     return (f"{reader.as_text(changes[-1]['commit'])[:12]}.."
             f"{reader.as_text(changes[0]['commit'])[:12]}")
 
@@ -367,8 +376,10 @@ def read_batch(resolved: reader.Config, tracker: Tracker, root: str,
                grouping_done: str | None = None, items: Items | None = None) -> reader.Block:
     """The landed changes that carry no verdict, whether they close a batch, and what is owed.
 
-    ⛔ Read newest first and stopped at the first landing that carries a verdict: a verdict
-    covers its batch whole (`record` refuses a partial one), so everything older is answered.
+    ⛔ Read newest first, through the newest batch that carries a verdict and no further. That
+    batch is read to its oldest landing, so a landing in it with no verdict (a write that failed
+    part-way) is reported as owed its record. `record` refuses a new batch while anything is
+    owed, which is what makes every older batch settled without being read.
     """
     stated = settings(resolved)
     _must_run(stated)
@@ -379,6 +390,7 @@ def read_batch(resolved: reader.Config, tracker: Tracker, root: str,
     entries: list[reader.Block] = []
     last: list[reader.Block] = []
     last_batch: str | None = None
+    oldest_of_last = ""
     for change in reader.as_blocks(landed["changes"]):
         commit = reader.as_text(change["commit"])
         named = change.get("items")
@@ -389,24 +401,34 @@ def read_batch(resolved: reader.Config, tracker: Tracker, root: str,
             open_changes.append(change)
             entries += [{"item": number, "commit": commit} for number in numbers]
             continue
-        if not answered:
-            continue
-        batches = {reader.as_text(reader.as_block(verdicts[number]).get("batch") or "")
-                   for number in answered}
         if last_batch is None:
-            last_batch = sorted(batches)[0]
-        if last_batch not in batches:
+            last_batch = reader.as_text(reader.as_block(verdicts[answered[0]]).get("batch") or "")
+            oldest_of_last = last_batch.partition("..")[0]
+            if ".." not in last_batch or not oldest_of_last:
+                raise Unreadable(
+                    f"the verdict on item {answered[0]} names the batch {last_batch!r}, which is "
+                    f"no batch name, so where that batch ends is unread ({CITATION})."
+                )
+        for number in numbers:
+            verdict = verdicts[number]
+            if verdict is None:
+                last.append({"item": number, "commit": commit, "verdict": None})
+            elif verdict.get("batch") == last_batch:
+                last.append({"item": number, "commit": commit, "verdict": verdict.get("verdict")})
+        if commit.startswith(oldest_of_last):
             break
-        last += [{"item": number, "commit": commit, "verdict": verdicts[number]}
-                 for number in answered]
     owed: list[reader.Value] = []
+
+    def owe(number: str, what: str) -> None:
+        if not any(reader.as_block(one).get("item") == number for one in owed):
+            owed.append({"item": number, "batch": last_batch, "owes": what})
+
     for entry in last:
         number, commit = reader.as_text(entry["item"]), reader.as_text(entry["commit"])
-        verdict = reader.as_block(entry["verdict"])
-        if verdict.get("verdict") == FAILED and held.follow_up(number, commit) is None \
-                and not any(reader.as_block(one).get("item") == number for one in owed):
-            owed.append({"item": number, "batch": last_batch,
-                         "owes": STEP_BACK if _ruled(resolved) else FILE})
+        if entry["verdict"] is None:
+            owe(number, RECORD)
+        elif entry["verdict"] == FAILED and held.follow_up(number, commit) is None:
+            owe(number, STEP_BACK if _ruled(resolved) else FILE)
     rows: list[reader.Value] = []
     closed_by: list[reader.Value] = []
     alone_labels = reader.as_texts(stated["alone_labels"])
@@ -444,7 +466,7 @@ def read_batch(resolved: reader.Config, tracker: Tracker, root: str,
         {"commit": change["commit"], "subject": change["subject"],
          "changed_lines": change["changed_lines"], "items_unread": change.get("items") is None}
         for change in open_changes if not change.get("items")]
-    ident = batch_id(open_changes) if open_changes else None
+    ident = batch_id(entries) if entries else None
     commits = [reader.as_text(change["commit"]) for change in open_changes]
     asked_for = sorted({named for number in distinct for named in held.asked(number)
                         if any(commit.startswith(named.split("..")[-1]) for commit in commits)})
@@ -468,6 +490,7 @@ def read_batch(resolved: reader.Config, tracker: Tracker, root: str,
         "state": state, "batch": ident, "reason": f"{reason} ({CITATION}).",
         "closed_by": closed_by, "asked_as": [*asked_for], "items": rows, "unitemed": unitemed,
         "changed_lines": total, "owed": owed,
+        "last": {"batch": last_batch, "rows": [*last]},
         "read": {key: landed[key] for key in ("ref", "at", "remote_copy", "since")},
     }
 
@@ -493,6 +516,26 @@ def criteria(resolved: reader.Config, body: str) -> list[str] | None:
     return found
 
 
+def _cells(line: str) -> list[str]:
+    """One table row's cells, with the backslash and the pipe escapes of `qa.py`'s render undone."""
+    cells: list[str] = []
+    current: list[str] = []
+    escaped = False
+    for char in line.strip():
+        if escaped:
+            current.append(char if char in "|\\" else "\\" + char)
+            escaped = False
+        elif char == "\\":
+            escaped = True
+        elif char == "|":
+            cells.append("".join(current).strip())
+            current = []
+        else:
+            current.append(char)
+    cells.append("".join(current).strip())
+    return cells[1:-1]
+
+
 def evidence(body: str | None) -> reader.Block:
     """What the merged change's `Evidence` section shows (§ 48), read and never judged."""
     if body is None:
@@ -507,8 +550,7 @@ def evidence(body: str | None) -> reader.Block:
     for line in lines:
         if not line.lstrip().startswith("|"):
             continue
-        parts = line.strip().replace("\\|", ESCAPED_PIPE).split("|")[1:-1]
-        cells = [part.strip().replace(ESCAPED_PIPE, "|") for part in parts]
+        cells = _cells(line)
         if not header:
             header = [cell.casefold() for cell in cells]
         elif not all(set(cell) <= set("-: ") for cell in cells):
@@ -539,6 +581,15 @@ def checklist(resolved: reader.Config, tracker: Tracker, root: str,
     rows = reader.as_blocks(batch["items"])
     if not rows:
         raise BatchError(f"there is no batch to ask about: {batch['reason']}")
+    known = sorted({reader.as_text(row["item"]) for row in rows}, key=int)
+    strangers = sorted(set(bodies) - set(known))
+    if strangers:
+        raise BatchError(
+            f"a change's body was handed over for {', '.join(strangers)}, which the batch does not "
+            f"hold. It holds item(s) {', '.join(known)}, each named by the number its landed "
+            f"message carries. ⛔ Nothing is read as unread on a name that matched nothing "
+            f"({CITATION})."
+        )
     read = reader.as_block(batch["read"])
     text = [f"QA is asked for batch `{batch['batch']}`: what landed on `{read['ref']}` after "
             f"`{read['since']}` and carries no verdict."]
@@ -691,6 +742,11 @@ def record(resolved: reader.Config, tracker: Tracker, root: str,
         raise BatchError(f"the verdict file names no batch ({CITATION}).")
     if not isinstance(by, str) or not by.strip():
         raise BatchError(f"the verdict file does not say who gave the verdicts ({CITATION}).")
+    if any(mark in value for value in (ident, by) for mark in ("\n", "\r")):
+        raise BatchError(
+            "the batch or the giver's name carries a line break, and a record is one line per "
+            f"field. ⛔ Nothing was written ({CITATION})."
+        )
     route = approach.names_the_route(by)
     if route:
         raise BatchError(
@@ -720,22 +776,56 @@ def record(resolved: reader.Config, tracker: Tracker, root: str,
             raise BatchError(f"{where} answers for item {item} a second time ({CITATION}).")
         stated[item] = entry
     held = Items(tracker)
-    span = _span(read_batch(resolved, tracker, root, items=held), ident.strip())
-    wanted = sorted({reader.as_text(row["item"]) for row in span}, key=int)
+    batch = read_batch(resolved, tracker, root, items=held)
+    owed_now = [reader.as_block(one) for one in reader.as_list(batch["owed"])]
+    last = reader.as_block(batch["last"])
+    resumed = last.get("batch") == ident.strip() and any(one["owes"] == RECORD for one in owed_now)
+    already: dict[str, str] = {}
+    if resumed:
+        # ⛔ A batch whose record a failed write left part-way is finished under its own name:
+        # the same file is held whole again, and only the verdicts not yet on an item are written.
+        span = reader.as_blocks(last["rows"])
+        already = {reader.as_text(row["item"]): reader.as_text(row["verdict"])
+                   for row in span if row["verdict"] is not None}
+    elif owed_now:
+        raise BatchError(
+            f"the batch `{owed_now[0]['batch']}` is not finished: "
+            + "; ".join(f"item {one['item']} owes `{one['owes']}`" for one in owed_now)
+            + f". ⛔ Nothing was written: an owed `{RECORD}` is that batch's own verdict file "
+            f"handed over again, and a failed item is followed up with `follow`, before a later "
+            f"batch is recorded ({CITATION})."
+        )
+    else:
+        span = _span(batch, ident.strip())
+    # Newest landing first, so a write that fails leaves the batch's newest item answered and
+    # the read above finds the batch and every item of it still owed.
+    wanted: list[str] = []
+    for row_of in span:
+        if reader.as_text(row_of["item"]) not in wanted:
+            wanted.append(reader.as_text(row_of["item"]))
     missing = [item for item in wanted if item not in stated]
     beyond = [item for item in stated if item not in wanted]
     if missing or beyond:
         raise BatchError(
-            f"the batch `{ident}` is item(s) {', '.join(wanted)}"
+            f"the batch `{ident}` is item(s) {', '.join(sorted(wanted, key=int))}"
             + (f"; no verdict is given for {', '.join(missing)}" if missing else "")
             + (f"; {', '.join(beyond)} is not in it" if beyond else "")
             + f". ⛔ Nothing was written: a verdict covers its batch whole, and an item the person "
             f"did not look at is recorded as `{NOT_CHECKED}` in their words ({CITATION})."
         )
+    differing = [item for item, verdict in already.items() if stated[item]["verdict"] != verdict]
+    if differing:
+        raise BatchError(
+            f"item(s) {', '.join(differing)} already carry a verdict of this batch that the file "
+            f"states differently. ⛔ Nothing was written: a recorded verdict is not rewritten "
+            f"({CITATION})."
+        )
     at = _now()
     written: list[reader.Value] = []
     for item in wanted:
         entry = stated[item]
+        if item in already:
+            continue
         commits = [reader.as_text(row["commit"]) for row in span if row["item"] == item]
         _write(tracker, item, _comment(
             VERDICT_MARK, f"**A person's QA verdict on this item, given for a batch of landed "
@@ -767,7 +857,7 @@ def follow(resolved: reader.Config, tracker: Tracker, root: str, item: str,
     held = Items(tracker)
     batch = read_batch(resolved, tracker, root, items=held)
     owed = [reader.as_block(one) for one in reader.as_list(batch["owed"])
-            if reader.as_block(one).get("item") == item]
+            if reader.as_block(one).get("item") == item and reader.as_block(one)["owes"] != RECORD]
     if not owed:
         raise BatchError(
             f"item {item} carries no failed verdict of the last answered batch that is still "
@@ -818,6 +908,31 @@ def _json(given: str, what: str) -> reader.Value:
     return reader.as_value(loaded)
 
 
+def run(resolved: reader.Config, tracker: Tracker, root: str, command: str, *,
+        grouping_done: str | None = None, bodies: dict[str, str] | None = None,
+        grouping_qa: reader.Block | None = None, ident: str = "",
+        verdicts: reader.Value = None, item: str = "", step_back: bool = False,
+        filed: str | None = None) -> tuple[int, reader.Block]:
+    """One subcommand's answer and the exit status a role branches on."""
+    try:
+        if command == "decide":
+            answer = read_batch(resolved, tracker, root, grouping_done)
+            return EXITS[reader.as_text(answer["state"])], answer
+        if command == "checklist":
+            return 0, checklist(resolved, tracker, root, bodies or {}, grouping_qa, grouping_done)
+        if command == "asked":
+            return 0, mark_asked(resolved, tracker, root, ident)
+        if command == "record":
+            return 0, record(resolved, tracker, root, verdicts)
+        return 0, follow(resolved, tracker, root, item, step_back, filed)
+    except NotAsked as error:
+        return 3, {"runs": False, "reason": str(error)}
+    except BatchError as error:
+        return 1, {"holds": False, "refused": str(error)}
+    except (reader.ConfigError, Unreadable) as error:
+        return 2, {"unread": str(error)}
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("command", nargs="?",
@@ -856,44 +971,45 @@ def main(argv: list[str]) -> int:
     skills_root = _arg(args, "skills_root") or "."
     try:
         resolved = reader.load(skills_root)
-        _must_run(settings(resolved))
-        import port as ports  # noqa: PLC0415 -- only a project that asks needs the tracker
+        if not settings(resolved)["runs"]:
+            # Answered before any port is loaded: a project that asks nobody needs no tracker.
+            code, answer = run(resolved, _NoTracker(), "", command)
+        else:
+            import port as ports  # noqa: PLC0415 -- only a project that asks needs the tracker
 
-        tracker = ports.load(skills_root)
-        root = os.path.realpath(_arg(args, "root") or resolved.only_root.code_root)
-        code = 0
-        if command == "decide":
-            answer = read_batch(resolved, tracker, root, _arg(args, "grouping_done"))
-            code = EXITS[reader.as_text(answer["state"])]
-        elif command == "checklist":
             bodies: dict[str, str] = {}
             handed: object = args.evidence
             for pair in reader.as_texts(reader.as_value(handed) or []):
                 number, _, path = pair.partition("=")
                 bodies[number.strip()] = _file(path, "the change's body")
             given_qa = _arg(args, "grouping_qa")
-            qa = reader.as_block(_json(given_qa, "the grouping's QA")) if given_qa else None
-            answer = checklist(resolved, tracker, root, bodies, qa, _arg(args, "grouping_done"))
-        elif command == "asked":
-            answer = mark_asked(resolved, tracker, root, ident or "")
-        elif command == "record":
-            answer = record(resolved, tracker, root, _json(file or "", "the verdict file"))
-        else:
-            answer = follow(resolved, tracker, root, item or "", bool(stepping), filed)
-    except NotAsked as error:
-        unasked: reader.Block = {"runs": False, "reason": str(error)}
-        print(json.dumps(unasked, indent=2, ensure_ascii=False))
-        return 3
-    except BatchError as error:
-        refusal: reader.Block = {"holds": False, "refused": str(error)}
-        print(json.dumps(refusal, indent=2, ensure_ascii=False))
-        return 1
+            code, answer = run(
+                resolved, ports.load(skills_root),
+                os.path.realpath(_arg(args, "root") or resolved.only_root.code_root), command,
+                grouping_done=_arg(args, "grouping_done"), bodies=bodies,
+                grouping_qa=reader.as_block(_json(given_qa, "the grouping's QA"))
+                if given_qa else None,
+                ident=ident or "", verdicts=_json(file, "the verdict file") if file else None,
+                item=item or "", step_back=bool(stepping), filed=filed)
     except (reader.ConfigError, Unreadable) as error:
         print(f"{reader.REFUSAL_PREFACE} {error}" if isinstance(error, reader.ConfigError)
               else str(error), file=sys.stderr)
         return 2
+    if code == 2:
+        print(reader.as_text(answer["unread"]), file=sys.stderr)
+        return 2
     print(json.dumps(answer, indent=2, ensure_ascii=False))
     return code
+
+
+class _NoTracker:
+    """The tracker of a project that asks nobody: every subcommand answers before reaching it."""
+
+    def invoke(self, operation: str, *args: str) -> Answered:
+        raise NotAsked(f"`{operation}` was asked of a project that states no batch QA ({CITATION}).")
+
+    def revert_to(self, trigger: str, *args: object) -> Answered:
+        raise NotAsked(f"`{trigger}` was asked of a project that states no batch QA ({CITATION}).")
 
 
 # --- the suite --------------------------------------------------------------
@@ -914,9 +1030,13 @@ class _FakeTracker:
         self.unreadable: set[str] = set()
         self.reverts: list[str] = []
         self.rules_edge = True
+        self.composes = True
+        self.refuses_comments_on: set[str] = set()
 
     def invoke(self, operation: str, *args: str) -> _Outcome:
         if operation == "link_for_close":
+            if not self.composes:
+                return _Outcome(False, detail="this tracker composes no closing reference")
             return _Outcome(True, f"Closes #{args[0]}")
         number = str(args[0])
         if operation == "read_item":
@@ -932,6 +1052,8 @@ class _FakeTracker:
                 return _Outcome(False, detail="the call did not go through")
             return _Outcome(True, {"number": number, "comments": [*self.comments.get(number, [])]})
         if operation == "comment":
+            if number in self.refuses_comments_on:
+                return _Outcome(False, detail="the write did not go through")
             self.comments.setdefault(number, []).append(
                 {"body": args[1], "created": "2026-12-14T00:00:00Z", "edited": None})
             return _Outcome(True, {"commented": True})
@@ -1025,7 +1147,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         first = land("Fix a typo", "1", 2)
         one = read_batch(asks, tracker, root)
         check_that("one small fix accumulates and nobody is asked",
-                   one["state"] == OPEN and EXITS[OPEN] == 4
+                   one["state"] == OPEN
                    and [r["item"] for r in reader.as_blocks(one["items"])] == ["1"], one)
         check_that("its size is read from its change, added plus deleted lines",
                    reader.as_blocks(one["items"])[0]["changed_lines"] == 2, one)
@@ -1114,7 +1236,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
                    marked)
         pending = read_batch(asks, tracker, root)
         check_that("⛔ a batch already asked reads pending, not as an ask owed again",
-                   pending["state"] == PENDING and EXITS[PENDING] == 5
+                   pending["state"] == PENDING
                    and pending["asked_as"] == [whole], pending)
         later = land("Fix a sixth", "6", 1)
         grown = read_batch(asks, tracker, root)
@@ -1217,6 +1339,117 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
                    and all(v in reader.as_text(reader.as_block(form()["verdict"])["verdict"])
                            for v in VERDICTS))
         _ = big
+
+    with tempfile.TemporaryDirectory() as second:
+        repo = os.path.join(os.path.realpath(second), "checkout")
+        os.makedirs(repo)
+
+        def git2(*args: str) -> str:
+            return subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True,
+                                  text=True).stdout.strip()
+
+        def land2(subject: str, closes: str | None) -> str:
+            with open(os.path.join(repo, "app.txt"), "a", encoding="utf-8") as handle:
+                handle.write(subject + "\n")
+            git2("add", "app.txt")
+            git2("commit", "-q", "-m", subject + (f"\n\nCloses #{closes}" if closes else ""))
+            return git2("rev-parse", "HEAD")
+
+        git2("init", "-q", "-b", "main")
+        git2("config", "user.email", "t@t")
+        git2("config", "user.name", "t")
+        start = land2("the start", None)
+        board = _FakeTracker({str(n): f"Item {n}" for n in range(1, 10)})
+        wide = _resolved(repo, {"asked": ON_CLOSE, "since": start, "bound": {"items": 3}})
+
+        def given_for(ident: reader.Value, by: str = "Ren", **each: str) -> reader.Block:
+            listed: list[reader.Value] = [
+                {"item": name.lstrip("i"), "verdict": verdict, "words": "as said"}
+                for name, verdict in each.items()]
+            return {"batch": reader.as_text(ident), "by": by, "verdicts": listed}
+
+        print("\nThe exit a role reads:")
+        code, _answer = run(_resolved(repo, None), _NoTracker(), repo, "decide")
+        check_that("⛔ a project stating nothing exits 3, before any tracker is asked", code == 3,
+                   code)
+        code, _answer = run(wide, board, repo, "decide")
+        check_that("nothing landed exits 4", code == 4, code)
+        oldest = land2("one", "1")
+        land2("two", "2")
+        code, _answer = run(wide, board, repo, "decide")
+        check_that("a batch still open exits 4", code == 4, code)
+        land2("three", "3")
+        land2("tidy the build", None)
+        code, closed = run(wide, board, repo, "decide")
+        check_that("⛔ a closed batch whose ask is owed exits 0", code == 0, (code, closed))
+        check_that("⛔ a batch is named by its item-naming landings, whatever landed after them",
+                   reader.as_text(closed["batch"]).startswith(oldest[:12])
+                   and len(reader.as_blocks(closed["unitemed"])) == 1, closed["batch"])
+        code, marked2 = run(wide, board, repo, "asked", ident=reader.as_text(closed["batch"]))
+        check_that("⛔ and is marked asked under the name `decide` gave it", code == 0, marked2)
+        code, _answer = run(wide, board, repo, "decide")
+        check_that("⛔ a batch asked and waiting exits 5", code == 5, code)
+        code, refusal = run(wide, board, repo, "asked", ident="0000..1111")
+        check_that("⛔ a refusal exits 1", code == 1 and "refused" in refusal, (code, refusal))
+        board.composes = False
+        code, unread = run(wide, board, repo, "decide")
+        check_that("⛔ a tracker composing no reference, with no title form, exits 2 as unread "
+                   "and never as an empty batch",
+                   code == 2 and "not an empty batch" in reader.as_text(unread["unread"]),
+                   (code, unread))
+        board.composes = True
+        code, stranger = run(wide, board, repo, "checklist", bodies={"item-one": "## Evidence\n"})
+        check_that("⛔ a body handed over for an item the batch does not hold is refused",
+                   code == 1 and "item-one" in reader.as_text(stranger["refused"]), stranger)
+
+        print("\nA record a failed write left part-way:")
+        whole2 = closed["batch"]
+        code, broken = run(wide, board, repo, "record",
+                           verdicts=given_for(whole2, "Ren\n- verdict: passed", i1=FAILED,
+                                              i2=PASSED, i3=PASSED))
+        check_that("⛔ a giver's name carrying a line break is refused, nothing written",
+                   code == 1 and "line break" in reader.as_text(broken["refused"])
+                   and not any(reader.as_text(c["body"]).startswith(VERDICT_MARK)
+                               for held_on in board.comments.values() for c in held_on), broken)
+        board.refuses_comments_on.add("2")
+        code, _answer = run(wide, board, repo, "record",
+                            verdicts=given_for(whole2, i1=FAILED, i2=PASSED, i3=PASSED))
+        code_after, partway = run(wide, board, repo, "decide")
+        check_that("⛔ a write that failed part-way exits 2, and the items it did not reach are "
+                   "owed their record, not read as answered",
+                   code == 2 and reader.as_blocks(partway["owed"]) == [
+                       {"item": "2", "batch": whole2, "owes": RECORD},
+                       {"item": "1", "batch": whole2, "owes": RECORD}], (code, partway["owed"]))
+        board.refuses_comments_on.clear()
+        code, changed = run(wide, board, repo, "record",
+                            verdicts=given_for(whole2, i1=FAILED, i2=PASSED, i3=FAILED))
+        check_that("⛔ finishing it with a verdict already recorded stated differently is refused",
+                   code == 1 and "not rewritten" in reader.as_text(changed["refused"]), changed)
+        code, finished = run(wide, board, repo, "record",
+                             verdicts=given_for(whole2, i1=FAILED, i2=PASSED, i3=PASSED))
+        check_that("⛔ the same file handed over again finishes the batch under its own name, "
+                   "writing only what was missing",
+                   code == 0 and [r["item"] for r in reader.as_blocks(finished["items"])]
+                   == ["2", "1"] and len(board.comments["3"]) == 2, (code, finished))
+        land2("four", "4")
+        code, later2 = run(wide, board, repo, "decide")
+        code, blocked = run(wide, board, repo, "record",
+                            verdicts=given_for(later2["batch"], i4=PASSED))
+        check_that("⛔ a later batch is not recorded while an earlier failure is owed its follow-up",
+                   code == 1 and "item 1 owes `file`" in reader.as_text(blocked["refused"]),
+                   blocked)
+        code, _answer = run(wide, board, repo, "follow", item="1", filed="9")
+        code, unblocked = run(wide, board, repo, "record",
+                              verdicts=given_for(later2["batch"], i4=PASSED))
+        check_that("and is recorded once it has been", code == 0, unblocked)
+        _ = code_after
+
+    escaped_row = evidence("## Evidence\n\n| Criterion | Reading | Command |\n|---|---|---|\n"
+                           "| C1: a \\| b | passing | `grep a\\\\.b f` |\n")
+    check_that("⛔ a cell is read back with the render's backslash and pipe escapes both undone",
+               reader.as_blocks(escaped_row["rows"])[0]
+               == {"criterion": "C1: a | b", "reading": "passing", "command": "`grep a\\.b f`"},
+               escaped_row)
 
     print(f"\n{'FAILED' if failures else 'passed'}: {failures} failure(s)")
     return 1 if failures else 0
