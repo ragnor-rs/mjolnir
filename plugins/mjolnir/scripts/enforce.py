@@ -102,6 +102,8 @@ if TYPE_CHECKING:
     HostRunIn = Callable[[list[str], str, int], tuple[int, str]]
     Started = Callable[[int, str], str]
     TreeRead = Callable[[str], tuple[str, bool, Union[str, None]]]
+    # (the event, the ref, every path, or why the change could not be read)
+    ChangeRead = Callable[[str], tuple[str, str, list[str], Union[str, None]]]
 
 
 class ShellRun(Protocol):
@@ -213,12 +215,12 @@ PROMPT_CITATION = ("schema § 7 → A merge put to the person at the prompt, and
 BEHIND_CITATION = ("schema § 7 → A branch that has fallen behind its base, and the two points "
                    "it is reported at")
 
-# § 18's four answers. ⛔ The last three all proceed and are still reported apart:
-# their remedies differ, which is the whole reason the third exists -- a reader
-# told *nothing has run* on a conflicted change is sent to run a suite whose
-# result cannot land.
+# § 18's five answers. ⛔ The first two refuse and the last three proceed, and the
+# three are still reported apart: their remedies differ, which is the whole reason
+# *nothing can run* exists -- a reader told *nothing has run* on a conflicted
+# change is sent to run a suite whose result cannot land.
 # What every answer of this arm is headed by. ⚠️ The guard's subject rather than
-# its answer: one of the four answers below is spelled *already run* too, and a
+# its answer: one of the five answers below is spelled *already run* too, and a
 # report headed by the same words twice reads as a stutter rather than as a
 # verdict -- measured on this repository's own first live refusal.
 REPORT_PREFIX = "The host's own runs"
@@ -227,6 +229,39 @@ ALREADY_RUN = "already run"
 NOTHING_HAS_RUN = "nothing has run"
 NOTHING_CAN_RUN = "nothing can run"
 UNESTABLISHED = "unestablished"
+# § 18's fifth answer, and the second that refuses: a run mirroring the command
+# reaches the change this tree is pushed as, and none exists for the code in hand
+# yet. ⛔ It is the state a session is in while it iterates, which is why the
+# guard is read on the change and not on the runs alone: read on the runs, every
+# edit opened the guard again, and a session ran every mirror locally before each
+# push and then waited for the host to run the same commands on the same code.
+THE_HOSTS_TO_RUN = "the host's to run"
+# A record of the facet the host has made no run of for this commit at all. ⚠️ Not
+# one of § 18's answers: it is what sends the call to the reach reading, and it is
+# reported as *nothing has run* where that reading lets the call through.
+NO_RUN_YET = "no run yet"
+
+# The event types the next push of a change produces on the host: `opened` for the
+# change's first head and `synchronize` for every head after it. A change not yet
+# on the host is reached where either reaches it (§ 18).
+NEXT_EVENT_TYPES: tuple[str, ...] = ("opened", "synchronize")
+# The event a change is produced by where its branch is not its own base, and the
+# one where it is: a tree standing on the base itself is pushed straight to it.
+CHANGE_EVENT, PUSH_EVENT = "pull_request", "push"
+# The remote a tree's base is read from, as `behind_of` reads it.
+REMOTE = "origin"
+
+# ⛔ The only reasons § 18 admits in the escape's value, written `<kind>: <why>`.
+# The list is closed, and what is left off it is the measured defect: a session
+# set the escape to "the tree changed since the host's run" again and again, and
+# the guard recorded overrides instead of preventing duplicates. A tree that
+# changed, a commit not yet pushed and a run not yet created are the states the
+# guard refuses in, so none of them is a reason to stand it down.
+ESCAPE_KINDS: dict[str, str] = {
+    "probe": "a planted-defect probe, whose run is wanted against a defect no pushed "
+             "commit carries",
+    "asked": "the person running the session asked for this local run, in their words",
+}
 
 # What a project's own probe prints where the host can run these jobs, and ⛔ the
 # only string that satisfies the operational condition through that key: anything
@@ -2327,7 +2362,7 @@ def already_run_guard(config: Configuration, command: str, *, host: HostRunIn | 
                       probe: ShellRun | None = None,
                       environment: Mapping[str, str] | None = None,
                       code: TreeRead | None = None, cwd: str | None = None,
-                      session: str | None = None) -> Block:
+                      session: str | None = None, change: ChangeRead | None = None) -> Block:
     """§ 18's answer for one call, said to a session as often as the surface states.
 
     ⛔ **A refusal is returned every time, untouched.** What has a cadence is the
@@ -2341,7 +2376,8 @@ def already_run_guard(config: Configuration, command: str, *, host: HostRunIn | 
     may refuse the call and the answer is then never sent.
     """
     answered, standing = _already_run_reading(config, command, host=host, probe=probe,
-                                              environment=environment, code=code, cwd=cwd)
+                                              environment=environment, code=code, cwd=cwd,
+                                              change=change)
     return _at_its_cadence(answered, standing, session)
 
 
@@ -2349,7 +2385,9 @@ def _already_run_reading(config: Configuration, command: str, *, host: HostRunIn
                          probe: ShellRun | None = None,
                          environment: Mapping[str, str] | None = None,
                          code: TreeRead | None = None,
-                         cwd: str | None = None) -> tuple[Block, tuple[str, str] | None]:
+                         cwd: str | None = None,
+                         change: ChangeRead | None = None,
+                         ) -> tuple[Block, tuple[str, str] | None]:
     """(§ 18's answer, and what it stands as where it has a cadence).
 
     What an answer stands as is two strings: what it is about, and what it says.
@@ -2368,7 +2406,8 @@ def _already_run_reading(config: Configuration, command: str, *, host: HostRunIn
     """
     told: dict[str, str] = {}
     answered = _already_run_answer(config, command, host=host, probe=probe,
-                                   environment=environment, code=code, cwd=cwd, told=told)
+                                   environment=environment, code=code, cwd=cwd, told=told,
+                                   change=change)
     said = answered.get("systemMessage")
     if answered.get("hookSpecificOutput") or not said:
         return answered, None
@@ -2408,8 +2447,9 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
                         probe: ShellRun | None = None,
                         environment: Mapping[str, str] | None = None,
                         code: TreeRead | None = None, cwd: str | None = None,
-                        told: dict[str, str] | None = None) -> Block:
-    """Refuse a local run of a command the host's own runs have already made.
+                        told: dict[str, str] | None = None,
+                        change: ChangeRead | None = None) -> Block:
+    """Refuse a local run of a command the host's own runs have made or will make.
 
     ⛔ **Nothing is read here that the facet already states.** Which run mirrors
     the command is `host.checks`, read through the shared reader's accessor, and
@@ -2418,9 +2458,17 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
     can carry: a run exists for this commit, it executed steps, and it is
     operational.
 
+    ⛔ **And where no run exists for the code in hand, whether one will.** A tree
+    carrying edits, a commit not pushed and a pushed commit whose run the host has
+    not created are each read against the workflow's own triggers and path
+    filters, on the change this tree is pushed as: a workflow reaching it answers
+    for the command once the code is pushed, so the call is refused with that
+    remedy (§ 18's *the host's to run*). Read on the runs alone, every edit opened
+    the guard again — the measured defect this reading closes.
+
     ⚠️ **How that run concluded is deliberately not read**, by § 18: a red run has
     spent the time and answered, and what releases the call afterwards is the work
-    itself — an edit leaves the tree carrying something the host has not seen.
+    itself, pushed — which the host then runs.
 
     ⛔ **The call is matched against the command *as its root runs it*, and in
     that root** (§ 1). A command resolved through an `invoke` form is a different
@@ -2491,16 +2539,27 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
         )}
     held = environment if environment is not None else os.environ
     escape = config.get("already_run.escape")
+    # What the escape was set to where § 18 does not admit it, named in the
+    # refusal so the session reads why it did not stand the call down.
+    declined = ""
     if escape:
         # ⛔ The value is the reason, so a variable set to nothing is not an
         # escape: a blank why would stand every refusal down for whoever exported
-        # it once and forgot.
+        # it once and forgot. ⛔ And the reason is one of § 18's own kinds, never
+        # any sentence: an escape honoured whatever it said was set to "the tree
+        # changed" on every call, which is the state the guard refuses in.
         why = str(held.get(str(escape)) or "").strip()
-        if why:
+        kind, colon, given = why.partition(":")
+        if colon and kind.strip() in ESCAPE_KINDS and given.strip():
             noted["arm"] = "escape"
             return {"systemMessage": (
                 f"{REPORT_PREFIX}: stood down by `{escape}` — {why} ({GUARDED_CITATION})."
             )}
+        if why:
+            declined = (
+                f" `{escape}` is set to “{why}”, which is not a reason § 18 admits, so it "
+                f"stood nothing down ({GUARDED_CITATION})."
+            )
     slug = _slug(config)
     if not slug:
         return _held_nothing(
@@ -2514,12 +2573,14 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
         return _held_nothing(unread)
     if dirty:
         # § 2's first precondition, read for the opposite act: an edit the host
-        # never received is an edit no run answered about, so the local run is
-        # the only verdict there is.
-        return _held_nothing(
-            "this tree carries changes the host has not seen, so no run of its own answers "
-            "about the code in hand",
-            answer=NOTHING_HAS_RUN,
+        # never received is an edit no run answered about yet. ⛔ Whether one will
+        # is the change's, read off the facet without asking the host: a workflow
+        # reaching the change answers for the edit once it is pushed, so the local
+        # run is a duplicate of a run that is one push away.
+        return _the_hosts_to_run(
+            config, records, command, launchers,
+            "this tree carries changes the host has not seen",
+            change, declined,
         )
     runs, unread = runs_for_commit(slug, head, root, run=host)
     if unread:
@@ -2534,43 +2595,19 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
     refusing = next((a for a in answered if a[1] == ALREADY_RUN), None)
     if refusing is not None:
         record, _answer, why = refusing
-        # ⛔ The remedy is named as something somebody can do rather than as a
-        # description of the refusal, by § 7: a guard whose refusal states only
-        # that it refused leaves one route past it, which is editing the guard.
-        unblocks = (
-            f"Set `{config.get('already_run.escape')}` to why this run is wanted anyway"
-            if config.get("already_run.escape")
-            else "Edit the tree, so the host's run stops answering about the code in hand"
-        )
-        # ⚠️ The command named is the one that would **run**, and the root is
-        # named with it where there is one: with command roots configured, the
-        # written form is a string the person never typed, and the same written
-        # form belongs to another root whose run has not happened.
-        where = (
-            f" in the `{record['command_root']}` command root"
-            if record.get("command_root")
-            else ""
-        )
-        # ⚠️ Where the call is one of the command's § 2 parts, the part is what
-        # would run and is named, with the command whose run answers for it: the
-        # whole command is a string this call never contained.
-        ran = str(record["runs"])
-        if not in_command_position(command, as_text(record["runs_normalised"]), launchers):
-            part = next((p for p in as_texts(record.get("parts_run"))
-                         if in_command_position(command, p, launchers)), None)
-            if part is not None:
-                ran = f"{part}`, a part of `{record['runs']}"
         return _deny(
             f"{REPORT_PREFIX} — {ALREADY_RUN}: {why}, {head[:12]} ({ALREADY_RUN_CITATION}). "
             f"⛔ Its conclusion is not what is read here — the run exists for this code and "
-            f"did not conclude without executing one, so running `{ran}`"
-            f"{where} locally spends the time a second time and holds whatever place the call "
-            f"puts at stake. {unblocks}."
+            f"did not conclude without executing one, so running "
+            f"`{_ran(record, command, launchers)}`{_where(record)} locally spends the time a "
+            f"second time and holds whatever place the call puts at stake. Read that run "
+            f"through the runs port's `settle`; a red one is answered by an edit, pushed."
+            f"{_admitted(config)}{declined}"
         )
     # ⛔ The conflict is asked about only once nothing has a run, which is the one
     # state the two answers share a shape in — and asked once for the call rather
     # than once per record.
-    if all(a[1] == NOTHING_HAS_RUN for a in answered):
+    if all(a[1] in (NOTHING_HAS_RUN, NO_RUN_YET) for a in answered):
         conflicted, unread = change_is_conflicted(slug, root, run=host)
         if conflicted:
             return _held_nothing(
@@ -2584,14 +2621,168 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
                 f"no run answering for this command exists for this commit, and whether that "
                 f"is because the change is conflicted could not be established: {unread}",
             )
+    # ⛔ A record the host has made no run of for this commit is read on the change,
+    # as an edited tree is: a commit not pushed, a change not opened and a run not
+    # created yet are each one step short of the run that answers for the command.
+    unrun = [a[0] for a in answered if a[1] == NO_RUN_YET]
+    if unrun:
+        refused = _the_hosts_to_run(
+            config, unrun, command, launchers,
+            f"the host has made no run of {_names(unrun)} for {head[:12]} yet",
+            change, declined,
+        )
+        if refused.get("hookSpecificOutput"):
+            return refused
     # ⚠️ Every record is reported and not only the one that decided it, the way
     # the facet's own consumer reports each run it read.
     worst = next(a for a in answered if a[1] == UNESTABLISHED) if any(
         a[1] == UNESTABLISHED for a in answered
     ) else answered[0]
     return _held_nothing(
-        "; ".join(why for _record, _answer, why in answered), answer=worst[1],
+        "; ".join(why for _record, _answer, why in answered),
+        answer=NOTHING_HAS_RUN if worst[1] == NO_RUN_YET else worst[1],
     )
+
+
+def _names(records: list[Block]) -> str:
+    """The workflows these records name, as a refusal says them."""
+    return ", ".join(sorted({str(record["mirrored_by"]) for record in records}))
+
+
+def _where(record: Block) -> str:
+    """The command root a record's command runs in, said where there is one.
+
+    ⚠️ With command roots configured, the same written form belongs to another
+    root whose run has not happened, so a refusal naming no root names the wrong
+    one half the time.
+    """
+    return (f" in the `{record['command_root']}` command root"
+            if record.get("command_root") else "")
+
+
+def _ran(record: Block, command: str, launchers: list[Block]) -> str:
+    """The command that would **run**, which is what a refusal names.
+
+    ⚠️ Where the call is one of the command's § 2 parts, the part is what would run
+    and is named, with the command whose run answers for it: the whole command is a
+    string this call never contained.
+    """
+    ran = str(record["runs"])
+    if not in_command_position(command, as_text(record["runs_normalised"]), launchers):
+        part = next((p for p in as_texts(record.get("parts_run"))
+                     if in_command_position(command, p, launchers)), None)
+        if part is not None:
+            ran = f"{part}`, a part of `{record['runs']}"
+    return ran
+
+
+def _admitted(config: Reading) -> str:
+    """The escape's admitted reasons, said in a refusal where the project states one.
+
+    ⛔ The remedy is named as something somebody can do, by § 7, and the escape
+    is named with the only values that stand it down: a refusal naming the
+    variable alone invites any reason, which is the measured defect.
+    """
+    escape = config.get("already_run.escape")
+    if not escape:
+        return ""
+    kinds = " or ".join(f"`{escape}=\"{kind}: <{what}>\"`" for kind, what in (
+        ("probe", "the defect planted"), ("asked", "the person's words")))
+    return (f" A local run is admitted only as {kinds} ({GUARDED_CITATION}).")
+
+
+def _the_hosts_to_run(config: Configuration, records: list[Block], command: str,
+                      launchers: list[Block], state: str, change: ChangeRead | None,
+                      declined: str) -> Block:
+    """Refuse where a run mirroring the command reaches the change this tree is pushed as.
+
+    The answer for a command no run exists for yet (§ 18's *the host's to run*).
+    ⛔ **Read off the facet and the tree, never off the host**: which workflows
+    reach the change is § 2's triggers and path filters against the change's own
+    event, base and paths, and those are the tree's until it is pushed.
+
+    ⚠️ Where no record reaches the change, the call proceeds with what each record
+    answered: a trigger that does not fire and a path filter that excludes the
+    change are *nothing has run*, the host never running anything for it, and a
+    change that could not be read is *unestablished* — the guard's open direction.
+    """
+    import host_checks  # noqa: PLC0415 -- read only where a mirrored call has no run
+
+    event, ref, paths, unread = (change if change is not None else _this_change)(
+        config.code_root)
+    if unread:
+        return _held_nothing(
+            f"{state}, and whether a run mirroring this command reaches the change it is "
+            f"pushed as could not be established: {unread}"
+        )
+    kinds: tuple[str | None, ...] = NEXT_EVENT_TYPES if event == CHANGE_EVENT else (None,)
+    reached: list[Block] = []
+    elsewhere: list[dict[str, str]] = []
+    for record in records:
+        answer = host_checks.reaches(record, event, ref, kinds, paths)
+        if answer["answer"] == host_checks.REACHED:
+            reached.append(record)
+        else:
+            elsewhere.append(answer)
+    if reached:
+        record = reached[0]
+        return _deny(
+            f"{REPORT_PREFIX} — {THE_HOSTS_TO_RUN}: {state}, and {_names(reached)} reaches "
+            f"the change it is pushed as (`{event} -> {ref}`) ({ALREADY_RUN_CITATION}). "
+            f"⛔ The host answers for `{_ran(record, command, launchers)}`{_where(record)} "
+            f"once the code is pushed, so a local run of it is the same command on the same "
+            f"code run twice. Commit, push — opening the change where there is none — and "
+            f"read the run through the runs port's `settle`; a conflicted change gets no run "
+            f"until its base is merged in, which `settle` reports."
+            f"{_admitted(config)}{declined}"
+        )
+    unknown = [a for a in elsewhere
+               if a["answer"] in (host_checks.NO_ANSWER, host_checks.UNREADABLE)]
+    return _held_nothing(
+        f"{state}, and no run mirroring this command reaches the change it is pushed as "
+        f"(`{event} -> {ref}`): " + "; ".join(a["because"] for a in elsewhere),
+        answer=UNESTABLISHED if unknown else NOTHING_HAS_RUN,
+    )
+
+
+def _this_change(root: str) -> tuple[str, str, list[str], str | None]:
+    """(the event, the ref, every path, or why not) of the change this tree is pushed as.
+
+    ⛔ **The base is the claim carrier's one derivation of it** (§ 10): the base a
+    claim recorded, or the remote's default. A tree standing on its base is pushed
+    straight to it, so its event is a push to that branch; any other is a change
+    against the base. ⚠️ The paths are every path the tree differs from the base
+    by — committed, staged, edited and untracked — because each is in the change
+    once it is committed and pushed.
+    """
+    carrier = _claim()
+    if carrier is None:
+        return "", "", [], (
+            f"the claim carrier could not be loaded from {Path(__file__).resolve().parent}, "
+            "so the base this tree is pushed against could not be derived")
+    try:
+        named = carrier.git(root, "rev-parse", "--abbrev-ref", "HEAD", check=False,
+                            timeout=ALREADY_RUN_TIMEOUT)
+        branch = named.stdout.strip() if named.returncode == 0 else ""
+        if not branch or branch == "HEAD":
+            return "", "", [], "the branch this tree is on could not be read"
+        base, _recorded = carrier.base_branch(root, REMOTE, branch,
+                                              timeout=ALREADY_RUN_TIMEOUT)
+        listed: set[str] = set()
+        for args in (("diff", "--name-only", "-z", f"{REMOTE}/{base}...HEAD"),
+                     ("diff", "--name-only", "-z", "HEAD"),
+                     ("ls-files", "--others", "--exclude-standard", "-z")):
+            read = carrier.git(root, *args, check=False, timeout=ALREADY_RUN_TIMEOUT)
+            if read.returncode != 0:
+                return "", "", [], (
+                    f"`git {' '.join(args[:2])}` against `{REMOTE}/{base}` did not answer, so "
+                    "the paths the change touches could not be read")
+            listed.update(path for path in read.stdout.split("\0") if path)
+    except Exception as error:  # noqa: BLE001 -- any failure is a named absence
+        return "", "", [], f"{type(error).__name__} while reading the change in this tree"
+    if branch == base:
+        return PUSH_EVENT, branch, sorted(listed), None
+    return CHANGE_EVENT, base, sorted(listed), None
 
 
 def _forms(record: Block) -> list[str]:
@@ -2612,7 +2803,7 @@ def _record_answer(record: Block, runs: list[Block], slug: str, root: str, confi
     """
     mine = [r for r in runs if r.get("workflowName") == record["workflow"]]
     if not mine:
-        return NOTHING_HAS_RUN, (
+        return NO_RUN_YET, (
             f"the host has made no run of {record['mirrored_by']} for this commit"
         )
     standing, unread = _how_the_run_stands(mine[0], record, slug, root, run=host)
@@ -2711,7 +2902,7 @@ def guard_answer(payload: Block, *, config: Configuration | None = None,
                  now: float | None = None, store: Path | None = None,
                  probe: ShellRun | None = None, host: HostRun | None = None,
                  runs: HostRunIn | None = None, code: TreeRead | None = None,
-                 git: GitRun | None = None) -> Block:
+                 git: GitRun | None = None, change: ChangeRead | None = None) -> Block:
     """The `PreToolUse` answer for one call."""
     if payload.get("tool_name") != GUARDED_TOOL:
         return {}
@@ -2751,7 +2942,8 @@ def guard_answer(payload: Block, *, config: Configuration | None = None,
         return _inert(str(payload.get("session_id") or ""), stop)
     try:
         return _resolved_answer(loaded, payload, command, tool_input, now=now, store=store,
-                                probe=probe, host=host, runs=runs, code=code, git=git)
+                                probe=probe, host=host, runs=runs, code=code, git=git,
+                                change=change)
     except Exception as error:  # noqa: BLE001 -- only the reader's refusal is answered here
         if type(error).__name__ != "ConfigError":
             raise
@@ -2807,7 +2999,7 @@ def _stopped_on(error: BaseException) -> str:
 def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_input: Block, *,
                      now: float | None, store: Path | None, probe: ShellRun | None,
                      host: HostRun | None, runs: HostRunIn | None, code: TreeRead | None,
-                     git: GitRun | None) -> Block:
+                     git: GitRun | None, change: ChangeRead | None = None) -> Block:
     """`guard_answer`'s arms, over a configuration resolved to the root the call addresses."""
     asked: dict[str, str] = {}
     refused = merge_guard(loaded, command, host=host, asked=asked,
@@ -2833,7 +3025,7 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
     # command roots' identically-named commands are one string, so where the
     # call was made is the only thing that tells them apart.
     answered, standing = _already_run_reading(
-        loaded, command, host=runs, probe=probe, code=code,
+        loaded, command, host=runs, probe=probe, code=code, change=change,
         cwd=str(payload.get("cwd") or "") or None,
     )
     if answered.get("hookSpecificOutput"):
@@ -4032,6 +4224,7 @@ class _AlreadyArgs(TypedDict, total=False):
 
     tree: TreeRead
     runs: list[Value]
+    change: ChangeRead
 
 
 def _registered_timeout(event: str) -> Value:
@@ -4112,6 +4305,23 @@ def _a_tree(head: str = "a-commit-in-the-tree", dirty: bool = False,
         return head, dirty, unread
 
     return read
+
+
+def _a_change(event: str = CHANGE_EVENT, ref: str = "a-base",
+              paths: Sequence[str] = ("a-file",), unread: str | None = None) -> ChangeRead:
+    """The change a tree is pushed as, answered without a repository behind it."""
+    def read(_root: str) -> tuple[str, str, list[str], str | None]:
+        return event, ref, list(paths), unread
+
+    return read
+
+
+# A change the plants' workflows reach: they trigger on every change against any base.
+A_CHANGE_IT_REACHES = _a_change()
+# And one they do not: a push straight to a branch, which no `pull_request` trigger
+# fires on. ⚠️ The default for every plant written before § 18 read the change, so
+# each of them still asks what it asked — the answer where no run reaches the change.
+A_CHANGE_NOTHING_WATCHES = _a_change(event=PUSH_EVENT, ref="a-branch-nothing-watches")
 
 
 def _a_probe(count: int | None = 0, code: int = 0, prints: str | None = None) -> ShellRun:
@@ -5915,7 +6125,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                     host_code: int = 0, tree: TreeRead | None = None,
                     merge_status: str | None = None,
                     environment: Mapping[str, str] | None = None, probe: ShellRun | None = None,
-                    cwd: str | None = None, session: str | None = None) -> Block:
+                    cwd: str | None = None, session: str | None = None,
+                    change: ChangeRead = A_CHANGE_NOTHING_WATCHES) -> Block:
             return already_run_guard(
                 project if project is not None else _a_project(A_MIRRORED_RUN),
                 command,
@@ -5927,6 +6138,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 probe=probe,
                 cwd=cwd,
                 session=session,
+                change=change,
             )
 
         def message_of(answer: Block) -> str:
@@ -5938,7 +6150,64 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("and the refusal names the run it was refused on",
               "A workflow" in reason(answered), reason(answered)[:160])
         check("and names what would unblock it",
-              "Edit the tree" in reason(answered), reason(answered)[:200])
+              "`settle`" in reason(answered), reason(answered)[:200])
+
+        # ⛔ The measured defect this answer exists against (issue 654): read on the
+        # runs alone, a tree the host had not seen yet let every mirrored command
+        # through, and a session ran each one locally before every push and then
+        # waited for the host to run the same commands on the same code.
+        out.append("")
+        out.append("A mirrored command the host will run for the change is refused before the push:")
+        unpushed_states: tuple[tuple[str, _AlreadyArgs], ...] = (
+            ("a tree carrying edits", {"tree": _a_tree(dirty=True)}),
+            ("a commit the host has no run of yet",
+             {"tree": _a_tree(head="an-unpushed-commit"), "runs": []}),
+            ("a commit whose only run is another workflow's",
+             {"runs": [_a_run(workflow="Another workflow")]}),
+        )
+        for label, kwargs in unpushed_states:
+            unpushed = already("a-mirrored-command", change=A_CHANGE_IT_REACHES, **kwargs)
+            check(f"{label}: refused", denied(unpushed), repr(unpushed)[:200])
+            check(f"{label}: and the answer is `{THE_HOSTS_TO_RUN}`",
+                  THE_HOSTS_TO_RUN in reason(unpushed), reason(unpushed)[:200])
+            check(f"{label}: naming the workflow and the remedy",
+                  "A workflow" in reason(unpushed) and "push" in reason(unpushed)
+                  and "`settle`" in reason(unpushed), reason(unpushed)[:300])
+        for label, call in (
+            ("a command no workflow mirrors", "an-unmirrored-command"),
+            ("a call whose prose merely carries the mirrored one",
+             "a-printing-command a-mirrored-command"),
+        ):
+            allowed = already(call, tree=_a_tree(dirty=True), change=A_CHANGE_IT_REACHES)
+            check(f"{label}, on the same unpushed tree: allowed", allowed == {},
+                  repr(allowed)[:200])
+        only_releases = _a_project([{"workflow": "A workflow", "mirrors": "a-mirrored-command",
+                                     "triggers": "pull_request -> a-release-branch"}])
+        for label, project, read_as, expected in (
+            ("a workflow whose triggers do not fire on the change",
+             only_releases, A_CHANGE_IT_REACHES, NOTHING_HAS_RUN),
+            ("a change that could not be read", None,
+             _a_change(unread="a reason the change was not read"), UNESTABLISHED),
+        ):
+            answered = already("a-mirrored-command", project=project, tree=_a_tree(dirty=True),
+                               change=read_as)
+            check(f"{label}: proceeds", not denied(answered), repr(answered)[:200])
+            check(f"{label}: and the answer is `{expected}`", expected in message_of(answered),
+                  message_of(answered)[:200])
+        typed = _a_project([{"workflow": "A workflow", "mirrors": "a-mirrored-command",
+                             "triggers": "pull_request[synchronize] -> *"}])
+        check("a trigger filtering on the next push's event type still reaches the change",
+              denied(already("a-mirrored-command", project=typed, tree=_a_tree(dirty=True),
+                             change=A_CHANGE_IT_REACHES)))
+        on_the_base = _a_project([{"workflow": "A workflow", "mirrors": "a-mirrored-command",
+                                   "triggers": "push -> a-base"}])
+        check("a tree standing on its base is read as a push to it",
+              denied(already("a-mirrored-command", project=on_the_base,
+                             tree=_a_tree(dirty=True),
+                             change=_a_change(event=PUSH_EVENT, ref="a-base"))))
+        check("and a run that started no step still proceeds, the host having answered nothing",
+              not denied(already("a-mirrored-command", change=A_CHANGE_IT_REACHES,
+                                 runs=[_a_run(conclusion="startup_failure")])))
 
         # ⛔ The measured defect this arm exists against: a predicate matching the
         # raw string took a build slot for a text search whose prose merely
@@ -6402,19 +6671,43 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("while the shorter form it is a variant of is still refused",
               denied(already("a-mirrored-command", project=exempted)))
         escaped = _a_project(A_MIRRORED_RUN, escape="A_VARIABLE")
-        check("the escape set to a reason stands the refusal down",
-              not denied(already("a-mirrored-command", project=escaped,
-                                 environment={"A_VARIABLE": "because the evidence is wrong"})))
-        check("and the answer carries the reason the person gave",
-              "the evidence is wrong" in message_of(
-                  already("a-mirrored-command", project=escaped,
-                          environment={"A_VARIABLE": "because the evidence is wrong"})))
-        check("the escape set to nothing is not an escape",
-              denied(already("a-mirrored-command", project=escaped,
-                             environment={"A_VARIABLE": "   "})))
-        check("and the refusal then names the variable as what would unblock it",
-              "A_VARIABLE" in reason(already("a-mirrored-command", project=escaped,
-                                             environment={"A_VARIABLE": ""})))
+        # ⛔ Every reason § 18 admits, each held here, and every reason it does not:
+        # the escape honoured whatever it said was set to "the tree changed since
+        # the host's run" on every call (issue 654), which is the state it refuses in.
+        either_run: tuple[tuple[str, _AlreadyArgs], ...] = (
+            ("over a run the host made", {}),
+            ("over a run the host is still to make",
+             {"tree": _a_tree(dirty=True), "change": A_CHANGE_IT_REACHES}),
+        )
+        for kind in ESCAPE_KINDS:
+            given = f"{kind}: a reason given for it"
+            for label, kwargs in either_run:
+                stood = already("a-mirrored-command", project=escaped,
+                                environment={"A_VARIABLE": given}, **kwargs)
+                check(f"the escape set to `{kind}: …` stands the refusal down {label}",
+                      not denied(stood), repr(stood)[:200])
+                check(f"and the answer carries the reason given, {label}",
+                      "a reason given for it" in message_of(stood), message_of(stood)[:200])
+        for label, value in (
+            ("set to nothing", "   "),
+            ("set to a kind with no reason after it", "probe:   "),
+            ("set to the tree having changed", "the tree changed since the host's run"),
+            ("set to the commit being unpushed", "unpushed: the commit is not on the host"),
+            ("set to a kind § 18 does not name", "changed: the tree changed"),
+        ):
+            for where, kwargs in either_run:
+                refused = already("a-mirrored-command", project=escaped,
+                                  environment={"A_VARIABLE": value}, **kwargs)
+                check(f"the escape {label} is not an escape, {where}", denied(refused),
+                      repr(refused)[:200])
+                check(f"and the refusal names the reasons that are, {where}",
+                      all(f"{kind}: " in reason(refused) for kind in ESCAPE_KINDS),
+                      reason(refused)[-300:])
+        unadmitted = reason(already("a-mirrored-command", project=escaped,
+                                    environment={"A_VARIABLE": "the tree changed"}))
+        check("and names the value it was set to as one that stood nothing down",
+              "the tree changed" in unadmitted and "stood nothing down" in unadmitted,
+              unadmitted[-300:])
 
         out.append("")
         out.append("A project's own probe answers the operational condition, and only that one:")
@@ -6472,6 +6765,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 _call("a-mirrored-command", session=session), config=_a_project(A_MIRRORED_RUN),
                 now=1000.0, store=fresh("already-run-cadence"), host=_a_host(comments=[]),
                 runs=_a_host_making(runs=[_a_run()]), code=_a_tree(dirty=True),
+                change=A_CHANGE_NOTHING_WATCHES,
             )
 
         check("a session's first proceeding call is told nothing has run",
@@ -6493,7 +6787,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             return guard_answer(
                 _call("a-mirrored-command", session=session), config=contended, now=at,
                 store=places, host=_a_host(comments=[]), runs=_a_host_making(runs=[]),
-                code=_a_tree(dirty=True),
+                code=_a_tree(dirty=True), change=A_CHANGE_NOTHING_WATCHES,
             )
 
         contending("a-session-holding-the-place", 1000.0)
@@ -7093,7 +7387,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     # them. What keeps that from being a second statement of the table is this
     # loop — the discipline `host_checks.py` applies to § 2's own four, and the
     # one this arm was missing until the review went looking for it.
-    for answer in (ALREADY_RUN, NOTHING_HAS_RUN, NOTHING_CAN_RUN, UNESTABLISHED):
+    for answer in (ALREADY_RUN, THE_HOSTS_TO_RUN, NOTHING_HAS_RUN, NOTHING_CAN_RUN,
+                   UNESTABLISHED):
         check(
             f"§ 18 names the `{answer}` answer",
             f"**{answer}**" in surface,
@@ -7105,6 +7400,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         f"**{NOTHING_CAN_RUN}**" not in surface.replace(
             f"**{NOTHING_CAN_RUN}**", "**reworded**", 1),
     )
+    # ⛔ And the escape's reasons, which are the surface's list and not this file's:
+    # a kind admitted here and named nowhere there is an override nobody stated.
+    for kind in ESCAPE_KINDS:
+        check(
+            f"§ 18 admits `{kind}: …` as a reason the escape stands a refusal down for",
+            f"`{kind}: <" in surface,
+            "the guard admits a reason the surface does not state",
+        )
     check(
         f"§ 18 states `{OPERATIONAL}` as what a project's own probe prints",
         f"`{OPERATIONAL}`" in surface,

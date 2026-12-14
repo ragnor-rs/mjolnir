@@ -348,7 +348,8 @@ checks_local: []
 
 # § 18. The escape on its own, with nothing exempt: the one mirrored command is a verdict, and
 # what this project wanted was a way past a refusal on the day the host's evidence is wrong.
-# ⛔ A name and never a value — the person sets it to the reason, and a blank value is no reason.
+# ⛔ A name and never a value — it is set to one of § 18's admitted reasons (`probe: …` or
+# `asked: …`), and any other value stands nothing down.
 already_run:
   never_guard: []
   escape: "RUN_IT_ANYWAY"

@@ -603,6 +603,26 @@ def covers(
     }
 
 
+def reaches(
+    record: config.Block, event: str, ref: str, kinds: Iterable[str | None], paths: list[str]
+) -> dict[str, str]:
+    """§ 2's answer for one record of the facet, against a change whose event type is one of several.
+
+    The question a guard asks of a change that is not on the host yet (§ 18): the
+    push that puts it there produces an event whose type is not known in advance
+    -- `opened` for the change's first head, `synchronize` after it -- so each
+    candidate is asked and the record is **reached where any of them reaches**,
+    by the same ranking a trigger list is read with: a run that will exist for
+    the change exists whichever of the types produces it.
+    """
+    answers = [_answer_for(record, event, ref, kind, paths) for kind in kinds]
+    if not answers:
+        return {"answer": NO_ANSWER,
+                "because": "no event type was stated for the change, so nothing was asked (§ 2)"}
+    ranked = next(answer for answer in ANSWERS if answer in {a["answer"] for a in answers})
+    return next(a for a in answers if a["answer"] == ranked)
+
+
 def reaching(
     configuration: config.Config,
     event: str,

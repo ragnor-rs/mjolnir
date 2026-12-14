@@ -489,19 +489,24 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" read --source "the log of <the run>"
 ```
 
-⛔ **The local checks run even where the review found nothing and nothing was committed.** A review
+⛔ **The checks are read even where the review found nothing and nothing was committed.** A review
 finding nothing says nothing about whether the suites pass, and nothing to commit is not the same as
-nothing to verify.
+nothing to verify. A mirrored check is read off the host's run on the pushed commit and a check no
+workflow mirrors is run locally, by the division below.
 
 Which runs should exist, which local command each one mirrors and which paths each covers are
 `host.checks`'s to state ([`§ 2`](../../config/schema.md#2-code-host)), never derived from what the
 host happens to report. A run's name does not say which command it duplicates.
 
-⛔ **A local run of a command the host has already run for this commit adds nothing**: it spends a
-shared machine for no new information. ⛔ **A check no `host.checks` entry mirrors is the one that
-must be run locally**, because nothing else will ever answer it — already mirrored being a
-comparison against whatever an entry mirrors rather than against one string, which is
-[`§ 2`](../../config/schema.md#2-code-host)'s fact.
+⛔ **A mirrored check is answered by the host's run on the pushed commit, and is not run again
+locally** — before the push as much as after it: an edit, a fix or an unpushed commit is committed,
+pushed and read through the runs port's `settle`, and a local run of the same command spends a
+shared machine for an answer one push away.
+[`§ 18`](../../config/schema.md#18-the-guard-on-a-command-the-host-has-already-run) refuses it in
+both states, and its escape admits only a planted-defect probe or a run the person asked for.
+⛔ **A check no `host.checks` entry mirrors is the one that must be run locally**, because nothing
+else will ever answer it — already mirrored being a comparison against whatever an entry mirrors
+rather than against one string, which is [`§ 2`](../../config/schema.md#2-code-host)'s fact.
 
 **The static type check is read the same way**, where the project states one
 ([`§ 54`](../../config/schema.md#54-the-static-type-check-the-code-mjolnir-runs-is-held-to)):
