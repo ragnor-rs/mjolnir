@@ -151,7 +151,7 @@ change's own plan, the threads, the gate, and step 9's record. Step 5 is not swi
   that never read the diff has nothing to offer the merge ask but the fact that it did not read.
 - **The depth is recorded, not merely reported** — written where the next leg reads, not only into
   the reply — because the finishing role is required to carry it into the merge ask.
-- **Delegated does not replace this role's own read**, for the two reasons below.
+- **Delegated does not replace this role's own read**, for the two reasons 4b opens with.
 
 **4b. The diff.** Read [`references/diff.md`](references/diff.md) when 4a did not come back `skip`, which is
 the standing case.
@@ -159,7 +159,8 @@ the standing case.
 ## 5. Fix what it found, and push it
 
 Read [`references/fix-and-push.md`](references/fix-and-push.md) when a finding, a failed plan item, a red,
-or a design correction the person gave in the conversation step 3 read, is this pass's to fix.
+a conflict step 8 found, or a design correction the person gave in the conversation step 3 read, is
+this pass's to fix or push.
 
 ## 6. Drive the change's own plan
 

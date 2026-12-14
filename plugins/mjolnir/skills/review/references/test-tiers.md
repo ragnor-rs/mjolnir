@@ -15,8 +15,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --tier <each tier § 31 states
   suite whose verdict is a `workflow` was answered by that workflow's own triggers
   ([`§ 2`](../../../config/schema.md#2-code-host)) and read at the head of this step, so nothing here
   starts it; a suite whose verdict is a `command` is a `checks_local` entry, and whether that
-  command runs here was already decided above — by the mirrored-or-not division and the `done:`
-  carve-out, which this reading does not re-decide. What this reading decides is whether the tier
+  command runs here was already decided in step 8 — by the mirrored-or-not division and the
+  `done:` carve-out, which this reading does not re-decide. What this reading decides is whether the tier
   may run at all, which
   [`§ 31`](../../../config/schema.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) holds
   and § 17 does not — so a suite the division above sends elsewhere is reported with its tier's own

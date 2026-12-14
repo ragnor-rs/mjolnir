@@ -10621,6 +10621,18 @@ def role_text(directory: str) -> str:
     return "\n".join(parts)
 
 
+def role_declaration(directory: str) -> str | None:
+    """The carrier key one role declares, read off its skill file and never off a reference.
+
+    ⛔ The declaration is read from the skill file and declared nowhere else (§ Whether a project
+    can adopt this procedure at all), so a reference quoting one declares nothing.
+    Raises `OSError` where the directory holds no skill file.
+    """
+    with open(os.path.join(directory, SKILL_FILE), encoding="utf-8") as handle:
+        found = CARRIER_DECLARATION.search(handle.read())
+    return found.group("key") if found else None
+
+
 def probe_follows_a_move(
     text: str, phrase: str, probe: Callable[[str], bool]
 ) -> tuple[bool, bool]:
@@ -10652,10 +10664,9 @@ def shipped_roles() -> list[str]:
         return []
     for name in names:
         try:
-            found = CARRIER_DECLARATION.search(role_text(os.path.join(SHIPPED_SKILLS, name)))
+            key: str = role_declaration(os.path.join(SHIPPED_SKILLS, name)) or NO_ROLE
         except OSError:
             continue
-        key: str = found.group("key") if found else NO_ROLE
         if key != NO_ROLE:
             keys.add(key)
     return sorted(keys)
@@ -20792,10 +20803,9 @@ def self_test() -> int:
     for name in sorted(os.listdir(SHIPPED_SKILLS)):
         if not os.path.isfile(os.path.join(SHIPPED_SKILLS, name, SKILL_FILE)):
             continue
-        text = role_text(os.path.join(SHIPPED_SKILLS, name))
-        carrier_line = re.search(r"^#\s*carrier:\s*(\w+)\s*$", text, re.MULTILINE)
-        if carrier_line:
-            asking[carrier_line.group(1)] = text
+        declared = role_declaration(os.path.join(SHIPPED_SKILLS, name))
+        if declared:
+            asking[declared] = role_text(os.path.join(SHIPPED_SKILLS, name))
     check("the surface names some committing role, so what follows asserts something",
           bool(committing))
     for role in committing:
@@ -20820,7 +20830,16 @@ def self_test() -> int:
         check("a probed phrase moved into a reference is still the role's",
               probed in role_text(planted_role))
         check("and the role's declaration is still read off its skill file",
-              bool(CARRIER_DECLARATION.search(role_text(planted_role))))
+              role_declaration(planted_role) == "planted")
+        with open(os.path.join(planted_role, SKILL_REFERENCES, "declares.md"), "w",
+                  encoding="utf-8") as handle:
+            handle.write("# carrier: quoted\n")
+        with open(os.path.join(planted_role, SKILL_FILE), "w", encoding="utf-8") as handle:
+            handle.write("A skill file declaring nothing.\n")
+        check("a declaration only a reference carries declares nothing",
+              role_declaration(planted_role) is None)
+        with open(os.path.join(planted_role, SKILL_FILE), "w", encoding="utf-8") as handle:
+            handle.write("# carrier: planted\n")
         check("a file under a reference directory's own subdirectory is not the role's",
               "one level too deep" not in role_text(planted_role))
         with open(os.path.join(planted_role, SKILL_REFERENCES, "moved.md"), "w",

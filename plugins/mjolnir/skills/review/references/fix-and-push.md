@@ -1,7 +1,10 @@
 # Review: fixing and pushing, step 5
 
-**A design correction the person gave anywhere in that conversation, and that the project's record
-does not already carry, is recorded in this pass with the fix step 5 writes for it**, by
+## A design correction the conversation carried, step 3
+
+**A design correction the person gave anywhere in the conversation step 3 read, and that the
+project's record does not already carry, is recorded in this pass with the fix step 5 writes
+for it**, by
 [`§ 59 → A correction a person gives`](../../../config/schema.md#a-correction-a-person-gives-and-where-it-goes), which
 states what counts as one. The rule is appended to the project's record in the tree and committed
 with the fix under step 5, so the person reads its wording in the same diff:
