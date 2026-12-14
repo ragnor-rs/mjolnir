@@ -3882,6 +3882,8 @@ class Config:
             "quoted": [dict(entry) for entry in as_blocks(self.get("documents.quoted"))],
             # Absent is `[]`: an omitted exemption list exempts nothing.
             "exempt_targets": list(as_list(self.get("documents.exempt_targets"))),
+            # Absent is `None`: the copy report is off, and no length is defaulted.
+            "copied_words": self.get("documents.copied_words"),
             # ⛔ A key under `documents` that may be absent, and absence comes
             # back as `None` rather than as a block reading `held: false`: the
             # carrier reports *no diagram is held* either way, and a reader
@@ -9316,7 +9318,7 @@ def _validate_documents(data: Block, facts: Facts) -> None:
             key
             for key in (
                 "files", "entry_points", "graph", "forbidden", "quoted", "box_diagrams",
-                "exempt_targets",
+                "exempt_targets", "copied_words",
             )
             if _states(_get(data, "documents"), key)
         ]
@@ -9369,6 +9371,20 @@ def _validate_documents(data: Block, facts: Facts) -> None:
         for index, glob in enumerate(exempt):
             _a_document(
                 glob, f"documents.exempt_targets[{index}]", "a glob a link target matches"
+            )
+
+    # ⛔ Omittable as `exempt_targets` is, and omitting it turns the copy report
+    # off rather than defaulting a length (§ 38). Stated, it is a whole number of
+    # words, two at least: a run of one word is every word two documents share.
+    if "copied_words" in as_block(_get(data, "documents")):
+        copied = as_block(_get(data, "documents")).get("copied_words")
+        if isinstance(copied, bool) or not isinstance(copied, int) or copied < 2:
+            raise ConfigError(
+                "documents.copied_words",
+                f"is {copied!r}, where § 38 states a whole number of words, at least "
+                "2: the fewest consecutive words two governed documents must share "
+                "for the copy report to name the run. Leave the key out to turn the "
+                "report off.",
             )
 
     graph = _get(data, "documents.graph")
@@ -21928,6 +21944,14 @@ def self_test() -> int:
         refused_at = _refused(diagram_tree)
         check(f"{label} loads", refused_at is None, f"refused {refused_at!r}")
 
+    # ⛔ § 38's `copied_words`, the green side: the smallest length loads, and so
+    # does a facet leaving the key out, which turns the copy report off.
+    for label, length in (("a copy length of two words", 2), ("no copy length at all", _ABSENT)):
+        copy_tree = _a_valid_example()
+        copy_tree["documents"] = _a_documents_of(copied_words=length)
+        refused_at = _refused(copy_tree)
+        check(f"{label} loads", refused_at is None, f"refused {refused_at!r}")
+
     # ⛔ § 37 against § 28's list, both directions. ⚠️ The list is how a project
     # states a key without writing it, and this facet read that rule in one
     # direction only -- so the arm below is the green side and the one under it
@@ -26039,6 +26063,18 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("documents", _a_documents_of(exempt_targets="build/**"))),
         ("an exempt target written blank", "documents.exempt_targets[0]",
          at("documents", _a_documents_of(exempt_targets=["  "]))),
+        # § 38's `copied_words`, which may be left out and is held once stated.
+        ("a copy length stated beside a carrier that reads none",
+         "documents.copied_words",
+         at("documents", {"carrier": "none", "absent_reason": "nothing is governed",
+                          "copied_words": 12})),
+        ("a copy length written as text", "documents.copied_words",
+         at("documents", _a_documents_of(copied_words="12"))),
+        # ⚠️ A bool is an int to Python, so `true` would read as a length of 1.
+        ("a copy length written as a boolean", "documents.copied_words",
+         at("documents", _a_documents_of(copied_words=True))),
+        ("a copy length of one word", "documents.copied_words",
+         at("documents", _a_documents_of(copied_words=1))),
         ("a quoted entry with no sentence", "documents.quoted[0].sentence",
          at("documents",
             _a_documents_of(quoted=[{"document": "a-document.md"}]))),

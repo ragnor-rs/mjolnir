@@ -11229,6 +11229,7 @@ documents:
   forbidden: []                    # required_when: documents.carrier = list
   quoted: []                       # required_when: documents.carrier = list
   exempt_targets: ["site/**"]      # link targets the build writes and no index holds; omitted, none
+  copied_words: 12                 # optional: fewest shared words a copy is named at; absent, off
   box_diagrams:                    # optional: absent holds no diagram, as today
     held: true                     # a boolean; `false` holds no diagram
     exempt: []                     # `[]` where no block is exempt
@@ -11449,6 +11450,31 @@ somebody silenced.
 The first would silently cover whatever is drawn there next; the second can never be evaluated,
 which is never *matches nothing*.
 
+### A run of words two documents share, reported and never held
+
+A sentence copied from one governed document into another reads as a rule where it lands, cites
+nothing, and goes stale the first time its source is edited. No check above sees it: the copy is
+not a link, not a name and not a block. So the run reports the copies, and holds none of them.
+
+| what the report reads | what it leaves out |
+|---|---|
+| every governed document's prose, a word being what whitespace separates, compared exactly | a fenced block, a fence's own delimiter and a heading, each of which also ends the run, so no copy spans one |
+| a run of at least `copied_words` consecutive words that two governed documents both carry, extended for as long as the next word still agrees, so one copy is one run however long it is | a run inside one document, and a run whose words lie inside a sentence a `quoted` entry declares, since that copy is one the project already stated |
+
+Each copy is printed with both documents, both line numbers and its length in words, grouped by the
+pair of documents, the pair carrying the most words first.
+
+⛔ **The report refuses nothing and sets no status.** A copy may be a stock phrase, a citation's
+own wording or a sentence two roles both have to say, and only a reader can tell which of them is a
+rule copied away from where it is stated. That is the quoting kind's reading, which no check here
+performs. A run whose documents are otherwise green exits as it would without the report.
+
+`copied_words` is the project's, with no default, as a duplicate detector's minimum length is a
+required option: the length decides how many stock phrases the report carries, and that depends
+on how a project writes. A project that states no `copied_words` gets no report, and the run says
+the report is off rather than that nothing is copied. Stated, it is a whole number of words, at
+least two, since a run of one word is every word two documents share.
+
 ### Every check carries a violation it reddens on
 
 ⛔ **A check ships with a recorded violation, and the suite asserts the red rather than claiming
@@ -11490,10 +11516,11 @@ asked what holds a document then answers *nothing is stated* rather than *the do
 consistent*. ⚠️ **`graph: []` is the wrong spelling of it**: that reads as a project that governs
 documents and has not written its rows yet.
 
-Stated as a list, the block states every key and none is defaulted, `exempt_targets` and
-`box_diagrams` excepted, each for the reason its own subsection states —
-[the link check's](#a-link-resolves-to-something-the-repository-holds) and
-[the diagram check's](#a-box-diagrams-edges-held-where-a-project-turns-the-check-on).
+Stated as a list, the block states every key and none is defaulted, `exempt_targets`,
+`box_diagrams` and `copied_words` excepted, each for the reason its own subsection states —
+[the link check's](#a-link-resolves-to-something-the-repository-holds),
+[the diagram check's](#a-box-diagrams-edges-held-where-a-project-turns-the-check-on) and
+[the copy report's](#a-run-of-words-two-documents-share-reported-and-never-held).
 `forbidden: []` and `quoted: []` are a project forbidding and quoting nothing, written; `files`,
 `entry_points` and `graph` carry no empty form, a governed set with nothing in it being a check that
 never fires while reading as one that does.

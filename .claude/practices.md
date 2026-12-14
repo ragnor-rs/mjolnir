@@ -28,3 +28,10 @@ the plan a role keeps before its first edit, which the approach ask and the revi
 against
 
 Looked up at: https://developers.openai.com/cookbook/articles/codex_exec_plans
+
+## A copy report extends shared word windows of a set length into maximal runs, prose only
+
+issue 668: documents.copied_words; fenced code and headings are kept out of the compared words, as
+jscpd and mdsmith keep them out
+
+Looked up at: https://jscpd.dev/guides/how-detection-works
