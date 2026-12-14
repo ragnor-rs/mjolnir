@@ -1178,6 +1178,12 @@ def self_test() -> int:
         shell = handed(resolved, {"PATH": "/bin", "HOME": "/h", "QA_SUITE_TOKEN": "t"})
         check_that("a credential-shaped name § 14 lists is withheld, the rest handed",
                    "QA_SUITE_TOKEN" not in shell and shell.get("HOME") == "/h", str(shell))
+        listing = _Shim(resolved, {"environment": {"inherits": [
+            "HOME", "CLAUDE_CODE_MESSAGING_TOKEN"]}})
+        shell = handed(listing, {"HOME": "/h", "CLAUDE_CODE_MESSAGING_TOKEN": "t"})
+        check_that("a harness-set token is withheld, even where § 14 lists it",
+                   "CLAUDE_CODE_MESSAGING_TOKEN" not in shell and shell.get("HOME") == "/h",
+                   str(shell))
         nothing = handed(_Shim(resolved, {"environment": {"inherits": []}}),
                          {"PATH": "/bin", "HOME": "/h", "TMPDIR": "/t"})
         check_that("a stated `[]` hands nothing", nothing == {}, str(nothing))
