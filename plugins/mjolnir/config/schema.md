@@ -14416,8 +14416,8 @@ which no `deny` entry can name.
   `check` or `dispatch` for the same role or agent with `--answer`, and the carrier asks nothing
   for a dispatch inside it: the filing role's second stage, each confirmed item's draft, and a
   draft dispatched again after an answer. It is asked again only where a dispatch would name a
-  family above the one the go was asked about. A decline is held the same way, so it is not asked again. A window
-  compacted past the go asks again, which is the safe direction.
+  family above the one the go was asked about. A decline is held the same way, so it is not
+  asked again. A window compacted past the go asks again, which is the safe direction.
 
 **What runs in the agent and what stays in the window.** An agent can be given a level and can
 write text; it cannot put a question to the person, and a write it made outside the tree would be

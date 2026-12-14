@@ -1059,8 +1059,13 @@ def _holds_dispatch(dispatcher: Dispatcher) -> bool:
         and alias_unranked["arguments"] == {"effort": "high"}
         and any("does not hold" in line and "opus" in line
                 for line in alias_unranked["unapplied"])
-        and alias_lower["arguments"] == {"model": "opus", "effort": "high"}
-        and alias_unhanded["arguments"] == {"model": "opus", "effort": "high"}
+        # Above the session, or over one whose model went unread, the alias is asked about first,
+        # and the configured option names it.
+        and alias_lower["arguments"] == {} and alias_lower["question"] is not None
+        and alias_lower["question"]["options"][0]["answer"] == "opus"
+        and alias_unhanded["arguments"] == {} and alias_unhanded["question"] is not None
+        and alias_unhanded["question"]["options"][0]["answer"] == "opus"
+        and "went unread" in _question_text(alias_unhanded["question"])
         and lowering["arguments"] == {"model": "haiku", "effort": "low"}
     )
 
