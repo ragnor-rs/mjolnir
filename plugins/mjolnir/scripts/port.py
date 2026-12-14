@@ -957,6 +957,27 @@ def _item_name(item: object) -> dict[str, object]:
     return named
 
 
+# The fields an implementation answers an item's identifier under, in the order `_item_name` reads
+# them: a short number, a key, or an opaque id (§ 3).
+IDENTIFIER_FIELDS = ("number", "key", "id")
+
+
+def identity_of(item: object) -> object:
+    """The identifier one item of an answer carries, in the shape the host gave it, or `None`.
+
+    ⛔ **Every identifier shape, for `_item_name`'s reason**: an implementation answers with the
+    host's own field names, so a caller that read `number` alone finds no item on a tracker that
+    answers with keys -- and an item whose blockers it then cannot name reads as having none.
+    """
+    mapping = _mapping(item)
+    if mapping is None:
+        return None
+    for key in IDENTIFIER_FIELDS:
+        if mapping.get(key) not in (None, ""):
+            return mapping[key]
+    return None
+
+
 def _item_word(item: object) -> str | None:
     """The status word an item carries, or `None` where it carries none readable.
 

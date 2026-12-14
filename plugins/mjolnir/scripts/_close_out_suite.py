@@ -245,6 +245,45 @@ class _Planned(_Tracker):
                 "unplaced": [{"value": one, "name": one} for one in self.undated]}
 
 
+class _Keyed(_Tracker):
+    """A tracker that names its items by key, as a keyed tracker's implementation answers (#639).
+
+    ⛔ **No `number` anywhere in its answers**: an item and a blocker each carry `key`, which is the
+    shape the Jira implementation answers with. A pass that read `number` alone, or put an
+    identifier through `int()`, fails here -- by dying on the first item, or by reading every
+    blocker as absent and every item as startable.
+    """
+
+    def __init__(self, items: Iterable[dict[str, object]],
+                 blockers: Optional[dict[str, list[str]]] = None) -> None:
+        super().__init__([])
+        self.keyed = list(items)
+        self.keyed_blockers = dict(blockers or {})
+
+    def _search(
+        self, terms: object = None, *, labels: Optional[list[str]] = None, limit: int = 100
+    ) -> dict[str, object]:
+        self.asked.append(("search_items", limit))
+        return {"terms": terms, "labels": labels or [], "limit": limit,
+                "at_limit": len(self.keyed) >= limit, "items": self.keyed}
+
+    def _read_blockers(self, number: int | str) -> dict[str, object]:
+        key = str(number)
+        self.asked.append(("read_blockers", key))
+        return {"key": key,
+                "blockers": [{"key": one, "state": "new"}
+                             for one in self.keyed_blockers.get(key, [])]}
+
+
+def _keyed_item(an_item: _ItemFactory, key: str, *, landed: bool = False,
+                tier: str | None = None) -> dict[str, object]:
+    """One item as a keyed tracker answers it: this example's status words, and a key."""
+    shaped = an_item(0, landed=landed, tier=tier)
+    return {"key": key, "id": f"1{len(key)}", "title": f"an item, {key}",
+            "state": shaped["state"], "labels": shaped["labels"],
+            "url": f"https://e.invalid/browse/{key}"}
+
+
 def _items_of(configuration: config.Config) -> _ItemFactory:
     """An item factory carrying *this example's* own status words (§ 4.2).
 
@@ -1187,6 +1226,72 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
             code == 2 and "--create" in said and not both.wrote,
             f"exit {code}, wrote {both.wrote!r}: {said}",
         )
+
+        # --- a tracker that names its items by key (#639) ------------------------
+        #
+        # ⛔ Keys in the shape a keyed tracker answers with, and no number anywhere. `ABC-10` is
+        # blocked by `ABC-9`, so a pass that dropped a blocker answered under `key` would list it
+        # as startable; and `ABC-9` sorts before `ABC-10`, which a sort of the text would reverse.
+        top = str(configuration.get("work_item.priority.label_prefix")) + str(
+            _first(configuration.get("work_item.priority.values") or ["top"]))
+        keyed = _Keyed(
+            [_keyed_item(an_item, "ABC-10"), _keyed_item(an_item, "ABC-9"),
+             _keyed_item(an_item, "ABC-11", tier=top), _keyed_item(an_item, "ABC-12"),
+             _keyed_item(an_item, "ABC-1", landed=True)],
+            blockers={"ABC-12": ["ABC-9"], "ABC-10": ["ABC-1"]})
+        code, said = _ran(configuration, keyed, ["--startable"])
+        lines = said.splitlines()
+
+        def listed(key: str) -> int:
+            return next((at for at, line in enumerate(lines) if f"  {key}  " in line), -1)
+
+        check(
+            "--startable over a keyed tracker runs to completion and lists live items by key",
+            code == 0 and listed("ABC-9") >= 0 and listed("ABC-10") >= 0
+            and listed("ABC-11") >= 0 and "#ABC" not in said,
+            f"exit {code}: {said}",
+        )
+        check(
+            "a blocker answered under its key blocks, and a landed one does not",
+            listed("ABC-12") == -1 and listed("ABC-1") == -1 and listed("ABC-10") >= 0
+            and "startable now        : 3 of 4 live" in said,
+            said,
+        )
+        check(
+            "keys are grouped by tier, and within one sort by sequence number rather than as text",
+            listed("ABC-11") < listed("ABC-9") < listed("ABC-10")
+            and top in lines[listed("ABC-11")],
+            said,
+        )
+        # ⛔ Every blocker read was asked by the key itself, never by a number derived from it.
+        asked = [one[1] for one in keyed.asked if one[0] == "read_blockers"]
+        check(
+            "each item's blockers are asked for by its key",
+            sorted(map(str, asked)) == ["ABC-10", "ABC-11", "ABC-12", "ABC-9"],
+            f"asked {asked!r}",
+        )
+        # The other run that reads no record: its layers are drawn over the same keys.
+        code, said = _ran(configuration, keyed, ["--bootstrap"])
+        check(
+            "--bootstrap over a keyed tracker draws its layers by key, the blocked one later",
+            code == 1 and "ABC-12  ← ABC-9" in said and "layer 2" in said,
+            f"exit {code}: {said}",
+        )
+
+    # --- an identifier, in the shape it was given (#639) -------------------------
+    check(
+        "an identifier keeps a key as text and reads a number spelt as digits as that number",
+        close_out.identifier("ABC-782") == "ABC-782" and close_out.identifier("12") == 12
+        and close_out.identifier(12) == 12
+        and close_out.in_order(["ABC-10", "ABC-9", "ABD-1"]) == ["ABC-9", "ABC-10", "ABD-1"],
+        f"{close_out.in_order(['ABC-10', 'ABC-9', 'ABD-1'])!r}",
+    )
+    check(
+        "an item's identifier is read as the port names it -- number, then key, then id",
+        close_out.identifier_of({"key": "ABC-3", "id": "10003"}) == "ABC-3"
+        and close_out.identifier_of({"number": 7}) == 7
+        and close_out.identifier_of({"title": "nothing names it"}) is None,
+    )
 
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")

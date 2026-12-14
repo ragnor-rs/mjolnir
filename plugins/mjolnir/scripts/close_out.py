@@ -39,7 +39,7 @@ import os
 import re
 import stat
 import sys
-from typing import Iterable, Mapping, Optional, TypedDict
+from typing import Iterable, Mapping, Optional, TypedDict, Union
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
@@ -94,11 +94,20 @@ class Stop(Exception):
     """Something this pass reads did not answer, with the key or the operation named."""
 
 
+# An item's identifier, in the shape the port answered with: a number on a tracker that numbers its
+# items, a key (`ABC-123`) or an opaque id on one that does not. ⛔ Never coerced to a number -- a
+# key read through `int()` is a pass that dies on the first item (#639).
+Item = Union[int, str]
+
+# A key as trackers that key their items spell one: a project prefix, a dash, a sequence number.
+# Read for the order between two keys alone, so `ABC-9` sorts before `ABC-10`.
+A_KEY = re.compile(r"([A-Za-z][A-Za-z0-9_]*)-(\d+)")
+
 # The shapes this pass reads and writes. A place is a row's label against its issues cell and the
 # items that cell places -- or, on the grouping carrier, a label against the grouping's own value
 # and the items it holds; an edge is `(blocker, dependent)`.
-Places = dict[int, tuple[str, list[int]]]
-Edge = tuple[int, int]
+Places = dict[int, tuple[str, list[Item]]]
+Edge = tuple[Item, Item]
 
 
 class Record(TypedDict, total=False):
@@ -130,16 +139,16 @@ class Layout(TypedDict):
     closed: list[int]
     unordered: Optional[str]
     notes: list[tuple[str, bool]]
-    elsewhere: list[int]
+    elsewhere: list[Item]
     elsewhere_read: Optional[str]
 
 
 class Backlog(TypedDict):
     """One read of the backlog, placed against § 4.2's terminal role."""
 
-    items: dict[int, reader.Block]
-    live: list[int]
-    landed: list[int]
+    items: dict[Item, reader.Block]
+    live: list[Item]
+    landed: list[Item]
     unplaced_state: list[reader.Value]
     at_limit: bool
     limit: reader.Value
@@ -149,7 +158,7 @@ class Backlog(TypedDict):
 class Landing(TypedDict):
     """The change that closed one item and the commit it landed as, or what went unread."""
 
-    number: int
+    number: Item
     change: reader.Value
     commit: reader.Value
     unread: Optional[str]
@@ -158,21 +167,21 @@ class Landing(TypedDict):
 class Carried(TypedDict):
     """What a stamped pass left unresolved."""
 
-    unplaced: list[int]
-    isolated: list[int]
+    unplaced: list[Item]
+    isolated: list[Item]
 
 
 class State(TypedDict, total=False):
     """What a pass writes as the baseline the next one measures drift against."""
 
-    live: list[int]
-    edges: list[list[int]]
+    live: list[Item]
+    edges: list[list[Item]]
     places: dict[str, list[str]]
     record_sha: Optional[str]
     at: str
     clean: bool
     carried: Carried
-    tested: list[int]
+    tested: list[Item]
 
 
 class Arguments:
@@ -189,22 +198,68 @@ class Arguments:
     self_test: bool
 
 
-def whole(value: object) -> int:
-    """An item number out of an answer, read as `int()` reads it."""
-    if isinstance(value, (int, float, str)):
-        return int(value)
-    raise TypeError(f"an item number of type {type(value).__name__}")
+def identifier(value: object) -> Item:
+    """An item's identifier out of an answer or a baseline, in the shape it was given.
+
+    ⛔ **A key stays a key** (#639): a tracker that names its items `ABC-123` is answered in that
+    shape, and the pass compares, stores and prints it so. ⚠️ A string of decimal digits is read as
+    the number it spells, because a baseline's object keys are strings whatever they held: a
+    number written as a key and read back as text would otherwise be a second item.
+    """
+    if isinstance(value, bool):
+        raise TypeError("an item identifier of type bool")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip():
+        text = value.strip()
+        return int(text) if text.isdecimal() else text
+    raise TypeError(f"an item identifier of type {type(value).__name__}")
 
 
-def numbers_in(value: reader.Value) -> list[int]:
-    """The item numbers a list in a baseline holds; anything else reads as none."""
-    return [whole(one) for one in reader.as_list(value)]
+def identifier_of(item: reader.Value) -> Item | None:
+    """The identifier one item of a port's answer carries, read as the port names it, or `None`."""
+    found = ports.identity_of(item)
+    return None if found is None else identifier(found)
+
+
+def order_key(one: Item) -> tuple[int, str, int]:
+    """Where an identifier sorts: numbers by value, keys by prefix and then sequence number.
+
+    ⚠️ A sort key and not a reading of the item: the number taken out of a key orders it and is
+    never stored, compared or printed in its place.
+    """
+    if isinstance(one, int):
+        return 0, "", one
+    found = A_KEY.fullmatch(one)
+    if found:
+        return 1, str(found.group(1)).upper(), int(found.group(2))
+    return 2, one, 0
+
+
+def in_order(items: Iterable[Item]) -> list[Item]:
+    """`items`, sorted by `order_key`."""
+    return sorted(items, key=order_key)
+
+
+def edge_order(edge: Edge) -> tuple[tuple[int, str, int], tuple[int, str, int]]:
+    """Where an edge sorts: by its blocker, then by its dependent."""
+    return order_key(edge[0]), order_key(edge[1])
+
+
+def shown(one: Item) -> str:
+    """An identifier as a report prints it: `#12` for a number, the key itself for a key."""
+    return f"#{one}" if isinstance(one, int) else one
+
+
+def numbers_in(value: reader.Value) -> list[Item]:
+    """The item identifiers a list in a baseline holds; anything else reads as none."""
+    return [identifier(one) for one in reader.as_list(value)]
 
 
 def edge_of(value: reader.Value) -> Edge:
     """One `[blocker, dependent]` pair a baseline holds, as an edge."""
     pair = reader.as_list(value)
-    return whole(pair[0]), whole(pair[1])
+    return identifier(pair[0]), identifier(pair[1])
 
 
 # --- what the configuration says -------------------------------------------
@@ -366,22 +421,26 @@ def backlog(tracker: ports.Port, *, limit: int = BACKLOG_LIMIT) -> Backlog:
         _answered(tracker.invoke("search_items", limit=limit), "this project's backlog"))
     items = reader.as_list(answer.get("items"))
     placed = tracker.short_of(TERMINAL, items)
-    by_number: dict[int, reader.Block] = {}
+    by_number: dict[Item, reader.Block] = {}
     for item in reader.as_blocks(items):
-        number = item.get("number")
+        # ⛔ Read as the port names an item, so a tracker answering with keys is keyed here too
+        # and its titles and tiers are found (#639).
+        number = identifier_of(item)
         if number is not None:
-            by_number[whole(number)] = item
+            by_number[number] = item
     # ⛔ The identifier is the key the port's own report uses, not the one a tracker's answer
     # carries: `short_of` places items and names each by whichever identifier shape its
     # implementation answered with, under one key. A reader that took the tracker's field name
     # here placed every item and then found none of them -- the two halves of one read
     # disagreeing, with an empty live set as the symptom.
-    live = sorted(
-        whole(one["item"]) for one in reader.as_blocks(placed.get("short")) if one.get("item"))
-    landed = sorted(
-        whole(one["item"])
+    live = in_order(
+        identifier(one["item"]) for one in reader.as_blocks(placed.get("short"))
+        if one.get("item"))
+    live_set = set(live)
+    landed = in_order(
+        identifier(one["item"])
         for one in reader.as_blocks(placed.get("placed"))
-        if one.get("item") and whole(one["item"]) not in set(live)
+        if one.get("item") and identifier(one["item"]) not in live_set
     )
     return {
         "items": by_number,
@@ -394,7 +453,7 @@ def backlog(tracker: ports.Port, *, limit: int = BACKLOG_LIMIT) -> Backlog:
     }
 
 
-def relations(tracker: ports.Port, numbers: list[int]) -> tuple[list[Edge], list[int]]:
+def relations(tracker: ports.Port, numbers: list[Item]) -> tuple[list[Edge], list[Item]]:
     """Every `(blocker, dependent)` edge among `numbers`, and the items that could not be asked.
 
     ⛔ **Through `read_blockers`, item by item, and never off a tracker's own word for the
@@ -405,8 +464,8 @@ def relations(tracker: ports.Port, numbers: list[int]) -> tuple[list[Edge], list
     with none.** A dependency nothing could be asked about reads exactly like no dependency, which
     is the one failure direction that matters in a graph.
     """
-    edges: list[tuple[int, int]] = []
-    unreadable: list[int] = []
+    edges: list[Edge] = []
+    unreadable: list[Item] = []
     for number in numbers:
         outcome = tracker.invoke("read_blockers", str(number))
         if outcome.failed or not outcome.performed:
@@ -414,13 +473,15 @@ def relations(tracker: ports.Port, numbers: list[int]) -> tuple[list[Edge], list
             continue
         answer = reader.as_block(reader.as_value(outcome.result))
         for blocker in reader.as_blocks(answer.get("blockers")):
-            held = blocker.get("number")
+            # ⛔ Read as the port names an item: a blocker a tracker answers under its key and
+            # read off `number` alone is dropped, and the dependent reads as unblocked (#639).
+            held = identifier_of(blocker)
             if held is not None:
-                edges.append((whole(held), number))
-    return sorted(set(edges)), unreadable
+                edges.append((held, number))
+    return sorted(set(edges), key=edge_order), unreadable
 
 
-def closed_by(tracker: ports.Port, number: int) -> Landing:
+def closed_by(tracker: ports.Port, number: Item) -> Landing:
     """The change that closed one item and the commit it landed as, or what went unread.
 
     ⚠️ A tracker that cannot be asked leaves the landed record naming the item and reporting the
@@ -442,7 +503,7 @@ def closed_by(tracker: ports.Port, number: int) -> Landing:
 # --- the relations, as constraints -----------------------------------------
 
 
-def layers(live: list[int], edges: list[tuple[int, int]]) -> tuple[list[list[int]], list[int]]:
+def layers(live: list[Item], edges: list[Edge]) -> tuple[list[list[Item]], list[Item]]:
     """The relations' own constraints: (the layers, whatever no layer can take).
 
     Layer 1 is what nothing live blocks, and each later layer is what its own blockers all sit
@@ -452,28 +513,28 @@ def layers(live: list[int], edges: list[tuple[int, int]]) -> tuple[list[list[int
     ⚠️ The second answer is acyclicity: whatever no layer can take is in or behind a cycle, which
     is exactly the set a topological pass cannot order.
     """
-    blockers: dict[int, set[int]] = collections.defaultdict(set)
+    blockers: dict[Item, set[Item]] = collections.defaultdict(set)
     live_set = set(live)
     for blocker, dependent in edges:
         if blocker in live_set and dependent in live_set:
             blockers[dependent].add(blocker)
-    found: list[list[int]] = []
-    settled: set[int] = set()
+    found: list[list[Item]] = []
+    settled: set[Item] = set()
     left = set(live)
     while left:
-        layer = sorted(one for one in left if not blockers[one] - settled)
+        layer = in_order(one for one in left if not blockers[one] - settled)
         if not layer:
             break
         found.append(layer)
         settled |= set(layer)
         left -= set(layer)
-    return found, sorted(left)
+    return found, in_order(left)
 
 
 # --- the document carrier --------------------------------------------------
 
 
-def rows_of(text: str) -> dict[int, tuple[str, list[int]]]:
+def rows_of(text: str) -> Places:
     """`the row's label -> (its issues cell, the items that cell places)`.
 
     ⛔ **Only the issues cell places an item.** Naming one in the argument column places nothing,
@@ -481,7 +542,7 @@ def rows_of(text: str) -> dict[int, tuple[str, list[int]]]:
     ⛔ **A label that is not an integer is a retired row and is skipped**, which is how a row
     whose work has landed stays readable without still placing anything.
     """
-    rows: dict[int, tuple[str, list[int]]] = {}
+    rows: Places = {}
     inside = False
     for line in text.splitlines():
         if ROW_HEADER.match(line):
@@ -495,11 +556,11 @@ def rows_of(text: str) -> dict[int, tuple[str, list[int]]]:
         if len(cells) < 2 or not cells[0].isdigit():
             continue
         named: list[str] = AN_ITEM.findall(cells[1])
-        rows[int(cells[0])] = (cells[1], [int(one) for one in named])
+        rows[int(cells[0])] = (cells[1], [identifier(one) for one in named])
     return rows
 
 
-def same_place_order(cell: str, blocker: int, dependent: int) -> str:
+def same_place_order(cell: str, blocker: Item, dependent: Item) -> str:
     """How one cell states the order a same-place edge needs. Three readings:
 
     `stated`       -- the blocker is written first with an arrow between the two. Nothing to do.
@@ -512,9 +573,9 @@ def same_place_order(cell: str, blocker: int, dependent: int) -> str:
     same cell produced, so a cell that does not name both is one whose text and whose membership
     disagree -- and the permissive reading of that is an order nobody wrote.
     """
-    first: dict[int, int] = {}
+    first: dict[Item, int] = {}
     for match in AN_ITEM.finditer(cell):
-        first.setdefault(int(match.group(1)), match.start())
+        first.setdefault(identifier(match.group(1)), match.start())
     if blocker not in first or dependent not in first:
         return "contradicted"
     low, high = first[blocker], first[dependent]
@@ -556,7 +617,7 @@ def grouping_places(tracker: ports.Port, record: Record, value: str | None) -> P
 UNREAD_ELSEWHERE = "the other groupings went unread"
 
 
-def held_elsewhere(tracker: ports.Port, record: Record, value: str) -> tuple[list[int], str]:
+def held_elsewhere(tracker: ports.Port, record: Record, value: str) -> tuple[list[Item], str]:
     """`(the items every other open grouping holds, what was read)` for a pass over `value`.
 
     ⛔ **An item planned into another grouping is that grouping's, and never unplaced here** (§ 40):
@@ -573,7 +634,7 @@ def held_elsewhere(tracker: ports.Port, record: Record, value: str) -> tuple[lis
     _order, known, read = tracker_order(tracker, record)
     if known is None:
         return [], f"{UNREAD_ELSEWHERE}, so an item outside this one is read as unplaced -- {read}"
-    found: set[int] = set()
+    found: set[Item] = set()
     unheld: list[str] = []
     for other in known:
         if other.casefold() == value.casefold():
@@ -588,16 +649,16 @@ def held_elsewhere(tracker: ports.Port, record: Record, value: str) -> tuple[lis
     said = f"{len(known)} open grouping(s) listed"
     if unheld:
         said += "; unread, so their items are read as unplaced here: " + "; ".join(unheld)
-    return sorted(found), said
+    return in_order(found), said
 
 
-def _held_in(tracker: ports.Port, record: Record, value: str) -> list[int]:
+def _held_in(tracker: ports.Port, record: Record, value: str) -> list[Item]:
     """The item numbers one grouping value holds, read through the port."""
     return _read_grouping(tracker, record, value)[1]
 
 
 def _read_grouping(tracker: ports.Port, record: Record, value: str
-                   ) -> tuple[str, list[int], str]:
+                   ) -> tuple[str, list[Item], str]:
     """`(the value as the tracker holds it, the item numbers in it, its state word)`.
 
     ⚠️ **The value comes back as the tracker spells it**, which is not always the spelling asked
@@ -608,10 +669,9 @@ def _read_grouping(tracker: ports.Port, record: Record, value: str
         tracker.items_in(record["grouping"], value),
         f"the items in the grouping {record['grouping']!r} = {value!r}",
     ))
-    numbers = sorted(
-        whole(one["number"])
-        for one in reader.as_blocks(answer.get("items"))
-        if one.get("number") is not None
+    numbers = in_order(
+        found for found in map(identifier_of, reader.as_blocks(answer.get("items")))
+        if found is not None
     )
     return str(answer.get("value") or value), numbers, str(answer.get("state") or "").lower()
 
@@ -694,7 +754,7 @@ def grouping_layout(tracker: ports.Port, record: Record) -> Layout:
         )
     notes: list[tuple[str, bool]] = []
     spelt: dict[str, str] = {}
-    held: dict[str, list[int]] = {}
+    held: dict[str, list[Item]] = {}
     closed_word: set[str] = set()
     for value in _once(sequence + list(known or [])):
         try:
@@ -904,7 +964,7 @@ def write_section(path: str, whole: reader.Block | None, section: str | None,
     write_baseline(path, {SECTIONS: kept})
 
 
-def elsewhere_in(whole: reader.Block | None, section: str | None, key: str) -> set[int]:
+def elsewhere_in(whole: reader.Block | None, section: str | None, key: str) -> set[Item]:
     """The items every other grouping's section names under `key`.
 
     ⚠️ An item moves between groupings, and what a pass learnt about it -- that it was already
@@ -912,7 +972,7 @@ def elsewhere_in(whole: reader.Block | None, section: str | None, key: str) -> s
     """
     if whole is None or section is None:
         return set()
-    found: set[int] = set()
+    found: set[Item] = set()
     for name, reading in reader.as_block(whole.get(SECTIONS)).items():
         if name != section:
             found |= set(numbers_in(reader.as_block(reading).get(key)))
@@ -929,14 +989,14 @@ def write_baseline(path: str, state: Mapping[str, object]) -> None:
 # --- the readings a pass reports -------------------------------------------
 
 
-def report_tiers(configuration: reader.Config, items: dict[int, reader.Block],
-                 live: list[int]) -> list[tuple[int, str]]:
+def report_tiers(configuration: reader.Config, items: dict[Item, reader.Block],
+                 live: list[Item]) -> list[tuple[Item, str]]:
     """The tiers, counted and never inferred. Returns the items outside the stated set."""
     prefix, acceptable = tiers_of(configuration)
     field = tier_field(configuration, prefix)
     counted: collections.Counter[str] = collections.Counter()
-    outside: list[tuple[int, str]] = []
-    unranked: list[int] = []
+    outside: list[tuple[Item, str]] = []
+    unranked: list[Item] = []
     for number in live:
         tier = tier_of(items.get(number) or {}, prefix, field)
         counted[tier or "unranked"] += 1
@@ -953,15 +1013,15 @@ def report_tiers(configuration: reader.Config, items: dict[int, reader.Block],
     if outside:
         print(
             f"  ⛔ OUTSIDE {', '.join(acceptable) or 'the stated set'}: "
-            + ", ".join(f"#{number} {tier}" for number, tier in outside)
+            + ", ".join(f"{shown(number)} {tier}" for number, tier in outside)
             + "   — ask; never add or raise a tier to close the gap"
         )
     return outside
 
 
-def report_relations(items: dict[int, reader.Block], live: list[int], edges: list[Edge],
-                     unreadable: list[int], baseline: set[int] | None, tested: set[int]
-                     ) -> tuple[list[list[int]], list[int], list[int], list[int]]:
+def report_relations(items: dict[Item, reader.Block], live: list[Item], edges: list[Edge],
+                     unreadable: list[Item], baseline: set[Item] | None, tested: set[Item]
+                     ) -> tuple[list[list[Item]], list[Item], list[Item], list[Item]]:
     """The relations, acyclicity, and the items whose require-not-tolerate test is unrun."""
     live_edges = [(b, n) for b, n in edges if b in set(live) and n in set(live)]
     print(f"relations            : {len(edges)}   live (blocker still live): {len(live_edges)}")
@@ -978,7 +1038,7 @@ def report_relations(items: dict[int, reader.Block], live: list[int], edges: lis
     isolated = [one for one in live if one not in touched]
     if baseline is None:
         print(f"  isolated (no edge) : {len(isolated)}  — scoped to new filings once a baseline exists")
-        fresh: list[int] = []
+        fresh: list[Item] = []
     else:
         fresh = [one for one in isolated if one not in baseline and one not in tested]
         print(f"  isolated (no edge) : {len(isolated)}, of them filed since the last pass: "
@@ -987,19 +1047,19 @@ def report_relations(items: dict[int, reader.Block], live: list[int], edges: lis
     return strata, behind, isolated, fresh
 
 
-def _placement(places: Places) -> dict[int, list[int]]:
+def _placement(places: Places) -> dict[Item, list[int]]:
     """`the item -> every place that holds it`, which is coverage read item-first."""
-    found: dict[int, list[int]] = collections.defaultdict(list)
+    found: dict[Item, list[int]] = collections.defaultdict(list)
     for label, (_cell, numbers) in places.items():
         for number in numbers:
             found[number].append(label)
     return found
 
 
-def report_coverage(tracker: ports.Port, record: Record, layout: Layout, live: list[int],
-                    landed: list[int]
-                    ) -> tuple[dict[int, list[int]], list[int], dict[int, list[int]], list[int],
-                               list[int]]:
+def report_coverage(tracker: ports.Port, record: Record, layout: Layout, live: list[Item],
+                    landed: list[Item]
+                    ) -> tuple[dict[Item, list[int]], list[Item], dict[Item, list[int]],
+                               list[Item], list[Item]]:
     """Every live item placed exactly once, and every landed item the record still places.
 
     ⛔ **A landed item in a grouping is not a finding** (§ 40): a grouping keeps its closed items
@@ -1012,12 +1072,12 @@ def report_coverage(tracker: ports.Port, record: Record, layout: Layout, live: l
     live_set = set(live)
     unplaced = [one for one in live if one not in placement]
     twice = {one: where for one, where in placement.items() if len(where) > 1}
-    still = sorted(
+    still = in_order(
         one for one in placement if one not in live_set and one in set(landed)
     ) if record["carrier"] == A_DOCUMENT else []
     # ⚠️ An item a field also places in an open grouping is already replanned, which a grouping
     # carried in a field holding several values allows.
-    stranded = sorted(
+    stranded = in_order(
         one for where in layout["closed"] for one in places[where][1]
         if one in live_set and all(at in layout["closed"] for at in placement[one]))
     for line, _needs_edit in layout["notes"]:
@@ -1035,8 +1095,8 @@ def report_coverage(tracker: ports.Port, record: Record, layout: Layout, live: l
         print(f"  PLACED TWICE       : {twice}")
     for number in stranded:
         named = [places[where][0] for where in placement[number] if where in layout["closed"]]
-        print(f"  LIVE IN A CLOSED GROUPING: #{number} in {', '.join(map(repr, named))} — the "
-              "grouping shipped without it; plan it into an open one")
+        print(f"  LIVE IN A CLOSED GROUPING: {shown(number)} in {', '.join(map(repr, named))} — "
+              "the grouping shipped without it; plan it into an open one")
     for number in still:
         landing = closed_by(tracker, number)
         where = placement[number][0]
@@ -1046,18 +1106,20 @@ def report_coverage(tracker: ports.Port, record: Record, layout: Layout, live: l
             if landing["change"] is not None else
             f"its closing change went unread — {landing['unread'] or 'the tracker holds none'}"
         )
-        print(f"  LANDED, still placed: #{number} in {record['carrier']} place {where} — {said}")
+        print(f"  LANDED, still placed: {shown(number)} in {record['carrier']} place {where} — "
+              f"{said}")
         if others:
-            print(f"      shared with {others} → take #{number} out of the membership, keeping the "
-                  "place's own argument as the record of what it cost")
+            print(f"      shared with {others} → take {shown(number)} out of the membership, "
+                  "keeping the place's own argument as the record of what it cost")
         else:
             print(f"      the only item in its place → retire the place, keeping its argument")
     return placement, unplaced, twice, still, stranded
 
 
-def report_order(record: Record, layout: Layout, placement: dict[int, list[int]],
-                 live: list[int], edges: list[Edge]
-                 ) -> tuple[list[tuple[int, int, int, int]], dict[str, list[tuple[int, int, int]]]]:
+def report_order(record: Record, layout: Layout, placement: dict[Item, list[int]],
+                 live: list[Item], edges: list[Edge]
+                 ) -> tuple[list[tuple[Item, int, Item, int]],
+                            dict[str, list[tuple[Item, Item, int]]]]:
     """A blocker placed after its dependent, and a same-place edge the record does not order.
 
     ⚠️ Only the ranked places are compared: a grouping the order does not place has no position
@@ -1070,8 +1132,8 @@ def report_order(record: Record, layout: Layout, placement: dict[int, list[int]]
         print(f"ordering violations  : unavailable — {layout['unordered']}")
         return [], {}
     ranked = set(layout["ranked"])
-    violations: list[tuple[int, int, int, int]] = []
-    same: list[tuple[int, int, int]] = []
+    violations: list[tuple[Item, int, Item, int]] = []
+    same: list[tuple[Item, Item, int]] = []
     live_set = set(live)
     for blocker, dependent in edges:
         if blocker not in live_set or dependent not in live_set:
@@ -1091,9 +1153,14 @@ def report_order(record: Record, layout: Layout, placement: dict[int, list[int]]
         return f"in {places[where][0]!r}, place {where}"
 
     print(f"ordering violations  : {len(violations)}")
-    for blocker, at_b, dependent, at_n in sorted(violations):
-        print(f"  VIOLATION          : #{blocker} ({at(at_b)}) blocks #{dependent} ({at(at_n)})")
-    readings: dict[str, list[tuple[int, int, int]]] = collections.defaultdict(list)
+
+    def violation_order(one: tuple[Item, int, Item, int]) -> tuple[object, ...]:
+        return order_key(one[0]), one[1], order_key(one[2]), one[3]
+
+    for blocker, at_b, dependent, at_n in sorted(violations, key=violation_order):
+        print(f"  VIOLATION          : {shown(blocker)} ({at(at_b)}) blocks {shown(dependent)} "
+              f"({at(at_n)})")
+    readings: dict[str, list[tuple[Item, Item, int]]] = collections.defaultdict(list)
     if record["carrier"] != A_DOCUMENT:
         print(f"same-place edges     : {len(same)}  — the order within a grouping is yield (§ 40)")
         return violations, readings
@@ -1102,18 +1169,21 @@ def report_order(record: Record, layout: Layout, placement: dict[int, list[int]]
             (blocker, dependent, where))
     print(f"same-place edges     : {len(same)}  "
           + ", ".join(f"{name} {len(found)}" for name, found in sorted(readings.items())))
-    for blocker, dependent, where in sorted(readings["contradicted"]):
-        print(f"  ⛔ CELL CONTRADICTS : row {where}: #{blocker} blocks #{dependent}, and the cell "
-              f"writes #{dependent} first")
-    for blocker, dependent, where in sorted(readings["reading"]):
-        print(f"  arrow absent       : row {where}: #{blocker} → #{dependent}, order implied by "
-              "reading order only")
+    def same_order(one: tuple[Item, Item, int]) -> tuple[object, ...]:
+        return order_key(one[0]), order_key(one[1]), one[2]
+
+    for blocker, dependent, where in sorted(readings["contradicted"], key=same_order):
+        print(f"  ⛔ CELL CONTRADICTS : row {where}: {shown(blocker)} blocks {shown(dependent)}, "
+              f"and the cell writes {shown(dependent)} first")
+    for blocker, dependent, where in sorted(readings["reading"], key=same_order):
+        print(f"  arrow absent       : row {where}: {shown(blocker)} → {shown(dependent)}, order "
+              "implied by reading order only")
     return violations, readings
 
 
-def report_drift(record: Record, baseline: reader.Block | None, state: State, live: list[int],
-                 edges: list[Edge], elsewhere: Iterable[int] = (),
-                 known_elsewhere: Iterable[int] = ()) -> None:
+def report_drift(record: Record, baseline: reader.Block | None, state: State, live: list[Item],
+                 edges: list[Edge], elsewhere: Iterable[Item] = (),
+                 known_elsewhere: Iterable[Item] = ()) -> None:
     """What was filed, what landed, and which relations moved -- the one reading no query answers.
 
     ⛔ **Measured against a baseline a pass wrote, and never against a modification time**: no
@@ -1128,30 +1198,32 @@ def report_drift(record: Record, baseline: reader.Block | None, state: State, li
     now_edges = set(edges)
     print(f"\nsince {baseline.get('at', 'the last pass')} (the baseline the last stamped pass wrote):")
 
-    def shown(found: Iterable[Edge]) -> str:
-        return ", ".join(f"#{b}→#{n}" for b, n in sorted(found)) or "none"
+    def edges_shown(found: Iterable[Edge]) -> str:
+        return ", ".join(
+            f"{shown(b)}→{shown(n)}" for b, n in sorted(found, key=edge_order)) or "none"
 
     gone = was_edges - now_edges
     # ⚠️ An item now held in another grouping is still live: it left this one, which is a
     # placement that moved and not a landing.
     moved_out = set(elsewhere)
     moved_in = (set(live) - was_live) & set(known_elsewhere)
-    print(f"  filed              : {sorted(set(live) - was_live - moved_in) or 'none'}")
+    print(f"  filed              : {in_order(set(live) - was_live - moved_in) or 'none'}")
     if moved_in:
-        print(f"  from another grouping: {sorted(moved_in)}")
-    print(f"  no longer live     : {sorted(was_live - set(live) - moved_out) or 'none'}")
+        print(f"  from another grouping: {in_order(moved_in)}")
+    print(f"  no longer live     : {in_order(was_live - set(live) - moved_out) or 'none'}")
     if was_live & moved_out:
-        print(f"  now in another grouping: {sorted(was_live & moved_out)}")
+        print(f"  now in another grouping: {in_order(was_live & moved_out)}")
     # ⚠️ An edge whose items both left this grouping went with them, which nobody removed.
     gone = {one for one in gone if not set(one) & moved_out}
     # ⚠️ And an edge an item brought with it from another grouping was not added by anybody.
     print(f"  relations added    : "
-          f"{shown(one for one in now_edges - was_edges if not set(one) & moved_in)}")
+          f"{edges_shown(one for one in now_edges - was_edges if not set(one) & moved_in)}")
     # An edge also disappears when its dependent leaves the live set; that is the item landing
     # rather than a relation anybody removed, and only the first list is a graph edit to account
     # for.
-    print(f"  relations removed  : {shown(one for one in gone if one[1] in set(live))}")
-    print(f"  edges off with a landing: {shown(one for one in gone if one[1] not in set(live))}")
+    print(f"  relations removed  : {edges_shown(one for one in gone if one[1] in set(live))}")
+    print(f"  edges off with a landing: "
+          f"{edges_shown(one for one in gone if one[1] not in set(live))}")
     # ⛔ Another session's residue, reported as the placements that moved and never repaired
     # (§ 40). ⚠️ **Whose it is cannot be established from the record**, and that is stated rather
     # than guessed: neither a document outside version control nor a grouping a tracker holds
@@ -1160,13 +1232,14 @@ def report_drift(record: Record, baseline: reader.Block | None, state: State, li
     # ⚠️ Compared as text, so a baseline a row table wrote with integer labels reads the same as
     # one naming each place by its own word.
     was_places = {
-        int(one): {str(place) for place in reader.as_list(where)}
+        identifier(one): {str(place) for place in reader.as_list(where)}
         for one, where in reader.as_block(baseline.get("places")).items()
     }
-    now_places = {int(one): set(where) for one, where in (state.get("places") or {}).items()}
+    now_places = {
+        identifier(one): set(where) for one, where in (state.get("places") or {}).items()}
     # ⚠️ Under a grouping only the live items are compared: a landed item stays in the grouping it
     # shipped in, and that grouping stops being read once it closes -- which moves nothing.
-    moved = sorted(
+    moved = in_order(
         one for one in set(was_places) | set(now_places)
         if was_places.get(one, set()) != now_places.get(one, set())
         and (record["carrier"] != A_GROUPING or one in set(live))
@@ -1200,7 +1273,7 @@ def startable(configuration: reader.Config, tracker: ports.Port) -> int:
     ready = [one for one in held["live"] if one not in blocked]
     prefix, acceptable = tiers_of(configuration)
     field = tier_field(configuration, prefix)
-    by_tier: dict[str | None, list[int]] = collections.defaultdict(list)
+    by_tier: dict[str | None, list[Item]] = collections.defaultdict(list)
     for number in ready:
         by_tier[tier_of(held["items"].get(number) or {}, prefix, field)].append(number)
     print(f"tracker              : {configuration.get('tracker.kind')}   "
@@ -1212,18 +1285,18 @@ def startable(configuration: reader.Config, tracker: ports.Port) -> int:
     if unreadable:
         print(f"  ⛔ UNREADABLE       : {unreadable}  — blockers asked for and not answered")
 
-    def show(label: str, numbers: list[int], note: str = "") -> None:
+    def show(label: str, numbers: list[Item], note: str = "") -> None:
         for number in numbers:
             title = str((held["items"].get(number) or {}).get("title") or "")
-            print(f"  {label:<14}  #{number}  {title[:58]}{note}")
+            print(f"  {label:<14}  {shown(number)}  {title[:58]}{note}")
 
     for tier in acceptable:
-        show(tier, sorted(by_tier.get(tier, [])))
+        show(tier, in_order(by_tier.get(tier, [])))
     for tier in sorted(one for one in by_tier if one is not None and one not in acceptable):
-        show("⛔ " + tier, sorted(by_tier[tier]), "   — a tier the facet does not carry")
+        show("⛔ " + tier, in_order(by_tier[tier]), "   — a tier the facet does not carry")
     # Last, and never folded into the lowest tier: § 4.6 reads an item carrying no value as
     # unranked, so the order this prints in is arrival and not rank.
-    show("unranked", sorted(by_tier.get(None, [])))
+    show("unranked", in_order(by_tier.get(None, [])))
     print("\n⚠️ which items MAY be started. Which to take next is the ordering facet's answer "
           "(§ 12), read from the record § 40 states.")
     return 1 if any(
@@ -1259,16 +1332,16 @@ def bootstrap(configuration: reader.Config, tracker: ports.Port, record: Record)
         held["items"], held["live"], edges, unreadable, None, set())
     print(f"\nlayers               : {len(strata)}  — the relations' own constraints; "
           "⛔ a layer is not a place, and the order inside one is yield to argue")
-    blockers: dict[int, set[int]] = collections.defaultdict(set)
+    blockers: dict[Item, set[Item]] = collections.defaultdict(set)
     for blocker, dependent in edges:
         blockers[dependent].add(blocker)
     for rank, layer in enumerate(strata, 1):
         print(f"  layer {rank} ({len(layer)} item{'s' if len(layer) != 1 else ''})")
         for number in layer:
-            held_by = sorted(blockers[number] & set(held["live"]))
-            behind_it = ("← " + ", ".join(f"#{one}" for one in held_by) + "  ") if held_by else ""
+            held_by = in_order(blockers[number] & set(held["live"]))
+            behind_it = ("← " + ", ".join(shown(one) for one in held_by) + "  ") if held_by else ""
             title = str((held["items"].get(number) or {}).get("title") or "")
-            print(f"      #{number}  {behind_it}{title[:60]}")
+            print(f"      {shown(number)}  {behind_it}{title[:60]}")
     if behind:
         print(f"  unorderable        : {behind}  — break the cycle before placing any of them")
     print("\n⛔ nothing written. Summarise this, and bring the record into existence only once the "
@@ -1312,9 +1385,9 @@ def create(configuration: reader.Config, tracker: ports.Port, record: Record,
 
 
 def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record, *,
-              stamp: bool, tested: set[int],
+              stamp: bool, tested: set[Item],
               value: str | None = None, quiet: bool = False, queue: bool = False
-              ) -> tuple[int, list[int]]:
+              ) -> tuple[int, list[Item]]:
     """One read of the backlog, the relations and the record. Returns (the exit, the queue)."""
     # ⛔ Before either carrier's record is read: an absent directory is an absent *baseline* on
     # both, and a pass that went ahead would report no drift for want of anything to compare.
@@ -1424,12 +1497,12 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
     # Printed in the record's own order, because that order is the whole answer to *which item is
     # next* and the starting role reads this as its queue. An item with no place has no order to be
     # read in, so it sorts and prints last rather than ahead of the first place.
-    def place_of(number: int) -> int | None:
+    def place_of(number: Item) -> int | None:
         where = placement.get(number)
         return min(where) if where else None
 
-    def in_record_order(one: int) -> tuple[bool, int, int]:
-        return place_of(one) is None, place_of(one) or 0, one
+    def in_record_order(one: Item) -> tuple[bool, int, tuple[int, str, int]]:
+        return place_of(one) is None, place_of(one) or 0, order_key(one)
 
     # ⚠️ A blocker another grouping holds still blocks: it is live, wherever it is planned.
     blocked = {n for b, n in edges if b in everything_live}
@@ -1440,7 +1513,8 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
         for number in ready:
             where = place_of(number)
             title = str((held["items"].get(number) or {}).get("title") or "")
-            print(f"  place {'—' if where is None else where!s:>3}  #{number}  {title[:66]}")
+            print(f"  place {'—' if where is None else where!s:>3}  {shown(number)}  "
+                  f"{title[:66]}")
 
     dirty = bool(
         unplaced or twice or still or stranded or violations or behind or outside or unreadable
@@ -1450,7 +1524,7 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
         # that carrier die where its verdict belongs.
         or readings.get("contradicted") or held["unplaced_state"]
     )
-    residue = sorted(left_over & (set(unplaced) | set(isolated)) - settled)
+    residue = in_order(left_over & (set(unplaced) | set(isolated)) - settled)
     if residue and not quiet:
         print(f"\ncarried unresolved   : {residue}  — flagged by an earlier pass and still open")
     # ⛔ Said outright rather than left to be read off the figures: a pass with nothing to change
@@ -1466,7 +1540,7 @@ def pass_over(configuration: reader.Config, tracker: ports.Port, record: Record,
             "clean": not dirty,
             # Residue left behind, so a stamp cannot bury it: these stay *new* next run.
             "carried": {"unplaced": unplaced, "isolated": fresh},
-            "tested": sorted(settled & live_set),
+            "tested": in_order(settled & live_set),
         })
         write_section(record["baseline"], whole_baseline, section, state)
         if not quiet:
@@ -1506,8 +1580,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv, namespace=Arguments())
     if args.self_test:
         return self_test()
-    numerals: list[str] = re.findall(r"\d+", args.tested)
-    tested = {int(one) for one in numerals}
+    # ⚠️ A key or a number, each in the shape the tracker names it -- `ABC-12` as itself, and `#12`
+    # or `12` as the number -- so a project on a keyed tracker can say which items it tested.
+    tested = {identifier(one.group(0))
+              for one in re.finditer(rf"{A_KEY.pattern}|\d+", args.tested)}
     try:
         configuration = reader.load(args.root, check_paths=False)
     except (reader.ConfigError, OSError) as error:
