@@ -229,7 +229,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root> brie
 
 | argument | when it is passed |
 |---|---|
-| `--grouping-value` | where the invocation, the artifact or the person's plan names the value being worked in, on a project whose grouping is `current: stated` ([`§ 4.8`](../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)). ⛔ Never worked out by this role: with none named the carrier counts every open value and reports the one holding closed items, and its `report` says so. `--grouping` names which grouping where the project carries several |
+| `--grouping-value` | where the invocation, the artifact or the person's plan names the value being worked in, on a project whose grouping is `current: stated` ([`§ 4.8`](../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)). ⛔ Never worked out by this role: with none named the carrier counts every open value and reports the one holding closed items, and its `report` says so. `--grouping` names which grouping where the project carries several. It is refused for a grouping the tracker marks the current value of |
 | `--open-question` | once for each question the artifact's `asked` field leaves open, in the artifact's own words. ⛔ An answered one is not passed, and none is composed here |
 | `--all-values` | only where the person asked to see every open value |
 
@@ -237,7 +237,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root> brie
 |---|---|
 | `lines` | the three blocks of the reply, said as they stand — in flight, the iteration's progress, the next work. They are written for a reader outside the procedure, so none is reworded into this file's vocabulary, shortened or added to |
 | `in_flight` | every item with a published claim, a work tree or an open change, per code root, each with its holder in the carrier's own word. ⛔ This role improvises no git or host call to find them. An entry whose holder reads `unread` is said as unread, never as free; one reading `starting` is asked again once, and one reading `possibly_abandoned` is put to the person in step 10 |
-| `iteration` | every value counted, the one shown marked `shown`, each with its closed, last-status and open counts, its landed items and where each open item stands |
+| `iteration` | every value counted, the one shown marked `shown`, each with its closed, last-status and open counts, its landed items, the open items nothing here places, and where each open item stands |
 | `next` | where no plan is recorded, the first item the ordering offers that is free to start, with the candidates passed over. ⛔ Named and never entered: taking it is the starting role's |
 | `holds_an_item` | whether this session's own directory is an item's work tree, which decides whether the reply opens with the position statement — step 10 |
 | `record` | what the opening read and does not say: what was checked, every reason a reading went unread, each open value not shown, how the shown one was chosen, each candidate passed over. ⛔ Written to the record whole, under the first reading, and to the reply only by step 10's test |

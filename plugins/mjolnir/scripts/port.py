@@ -799,6 +799,13 @@ UNPLACED = "unplaced"
 # as. ⛔ An archived card is not among them -- archived is put away, not landed.
 CLOSED_STATES = ("closed", "done")
 
+# The reasons a host gives for an item closed without its work, whatever the
+# casing and under either spelling of the key an answer uses. ⛔ An item closed
+# for one of these landed nothing: it owes no deploy, and what waited on it was
+# never produced.
+DROPPED_REASONS = ("not_planned", "duplicate")
+CLOSE_REASON_KEYS = ("state_reason", "stateReason")
+
 # What a set's own reading says about its edges, by the keys an implementation
 # answers with: items it holds that the board does not, and what it cannot hold.
 EDGES = ("off_board", "outside")
@@ -2059,7 +2066,12 @@ class Port:
           keeping a status of its own beside the state: an item whose issue is
           closed while its card is short of the last column is closed and has
           not reached it.
+        * `dropped` -- whether the host closed it without its work, by the
+          reason the answer carries. ⚠️ False where an answer carries no reason,
+          which is what a closed item on a tracker stating none reads as.
         * `labels` -- the names the item carries, in either shape an answer uses.
+
+        `repo` is the repository the answer names for the item, where it names one.
         """
         mapping = _mapping(item) or {}
         placed = self._short_of(role, [item], None)
@@ -2076,6 +2088,12 @@ class Port:
             "bar": placed.get("status"),
             "reached": None if one is None else not placed.get("short"),
             "closed": closed,
+            "dropped": bool(closed) and any(
+                isinstance(mapping.get(key), str)
+                and str(mapping.get(key)).strip().casefold() in DROPPED_REASONS
+                for key in CLOSE_REASON_KEYS
+            ),
+            "repo": mapping.get("repo") if isinstance(mapping.get("repo"), str) else None,
             "labels": _named_words(mapping.get("labels") or []),
         }
         return config.as_block(config.as_value(answer))
@@ -4171,6 +4189,24 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
         "⛔ an item whose word no status maps has neither reached nor missed the role",
         adrift["reached"] is None and adrift["status"] is None and adrift["closed"] is False,
         f"answered {adrift!r}",
+    )
+    check(
+        "an item closed as not planned is dropped under either spelling of the reason, and "
+        "one closed as completed or open is not",
+        placing.standing(another_role, {"number": 8, "status": "first", "state": "closed",
+                                        "state_reason": "not_planned"})["dropped"] is True
+        and placing.standing(another_role, {"number": 8, "status": "first", "state": "CLOSED",
+                                            "stateReason": "NOT_PLANNED"})["dropped"] is True
+        and landed["dropped"] is False
+        and placing.standing(another_role, {"number": 8, "state": "open",
+                                            "state_reason": "not_planned"})["dropped"] is False,
+        "a close reason was read the wrong way",
+    )
+    check(
+        "the repository an answer names for an item is carried, and none is invented",
+        placing.standing(another_role, {"number": 8, "repo": "an-owner/a-repo"})["repo"]
+        == "an-owner/a-repo" and landed["repo"] is None,
+        "a repository was read the wrong way",
     )
     check(
         "a status category of done is closed, and an archived card is not",

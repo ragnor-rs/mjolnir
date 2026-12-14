@@ -7644,12 +7644,18 @@ standing on the default branch reads no item off its own tree while sibling tree
 
 | `current` | The value reported |
 |---|---|
-| `discoverable` | The one the tracker marks. None marked, or several, is the iteration unread |
+| `discoverable` | The one the tracker marks. None marked, or several, is the iteration unread. ⛔ A value named on the invocation is refused for such a grouping: it would be a second answer beside the tracker's |
 | `stated`, and the invocation names a value | That value, and no other is counted |
 | `stated`, and the invocation names none | Every open value is counted, and the ones holding closed items are reported — the first the tracker lists where none holds any. ⛔ A value with closed items is never dropped for one with none: the tracker's listing order is not the order work is done in |
 
 ⛔ **Other open values are counted for that choice and not shown**, unless the invocation asks for
-every one. They go to the record.
+every one — under either `current`, the marked value's neighbours included. They go to the record.
+⛔ **The values counted are held to the carrier's bound**, each being a call to the tracker, and the
+ones past it are named in the block as not counted: one of them may be the value in progress.
+
+⛔ **Where a project plans in several groupings, each is answered.** One whose value went unread is
+said in a line of its own beside the ones that were shown, never left out because another was
+read.
 
 **Closed and the last status are two facts on a tracker that keeps both.** An item whose issue is
 closed while its card is short of the last status is counted closed, is not counted in the last
@@ -7657,16 +7663,21 @@ status, and is listed under in flight with what it still owes: the deploy target
 items past its status and that the project can invoke, read off [§ 4.2](#42-status--an-ordered-set-of-name-role-writer)'s ladder and
 [§ 33](#33-the-deploy-targets-and-what-reaching-one-invokes)'s targets, or the status it is still in
 where no target moves it on. ⛔ It is never folded into *closed* in silence and never reported as
-*nothing in flight*.
+*nothing in flight*. An item the host closed without its work — not planned, a duplicate — is
+counted closed and owes nothing, read off the reason the tracker's answer carries.
+
+⛔ **An open item nothing here places is named**: one off the board, with no status on its card, or
+in a status no entry of § 4.2 maps. It is counted apart, listed by identifier, and never the reason
+a value reads *nothing open*.
 
 **Who can take an open item is read off the project's own gate**, never stated by this section:
 
 | Group | What puts an item in it |
 |---|---|
-| in progress | an item in flight names it |
+| already started | an item in flight names it, under either form a claim and a tracker carry an identifier in; or its status is past the ones a start accepts — § 5's `state_is` roles, the first status where the list states none. The line carries that status |
 | held back | it carries a label one of [§ 5](#5-readiness-gate--an-ordered-predicate-list)'s `label_absent` checks names — an item reserved for a person, waiting on an answer, planned for later. The line carries the label and the project's own `stop` for it, quoted as written |
-| free to start | neither of those, and the port's `read_blockers` lists no open item it waits on |
-| blocked | `read_blockers` lists an open item, named beside it |
+| free to start | neither of those, and the port's `read_blockers` lists no item it still waits on |
+| blocked | `read_blockers` lists an item that has not landed, named beside it, with its repository where that is another one. ⛔ A blocker is cleared only by having landed: one closed without its work still blocks, and one whose standing could not be placed is counted as open |
 | not checked | what blocks it went unread, or it lies past the carrier's bound on how many are asked. ⛔ Never said as free |
 
 - ⛔ **A claim that could not be read is reported unread, never as free**, and *nothing in
@@ -7677,8 +7688,9 @@ where no target moves it on. ⛔ It is never folded into *closed* in silence and
   started, and never left running behind the reply.
 - ⛔ **The ordering is read and never re-derived**, by § 12, and the item it offers is named and
   not entered. ⛔ **An ordering offers and does not gate**, so a candidate is passed over, and not
-  offered, where somebody holds it, where its work has already merged, where it is held back and
-  where it is blocked — the same two readings the progress block groups by. A candidate whose
+  offered, where somebody holds it, where its work has already merged, where it is already
+  started, where it is held back and where it is blocked — the readings the progress block
+  groups by. A candidate whose
   standing went unread is offered saying so, and past the carrier's bound on candidates read the
   block says none of the first is free rather than reading on.
 - ⛔ **A question the last save left open is the role's to hand over**, in the save's own words:
@@ -7759,16 +7771,17 @@ stated in the main checkout, and says so. A plan recorded later on a branch repl
 one and keeps it beside the new one, with its steps and when it was stated. A plan with no step is
 refused rather than recorded, since every reader would take it for *no plan*.
 
-⛔ **The restoring role's reply shows it as the third of the answers it opens with**,
-[above](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept). It shows the steps as
+⛔ **The restoring role's reply shows it as an entry of its next work**,
+[above](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept), after what a landed
+item still owes and a question the last save left open. It shows the steps as
 stated, which branch they were stated on, and when, and it names the plan this one replaced, with
 that plan's date. The plan shown is the latest one stated
 on its branch. A save that states no plan leaves it in place, so its date is what tells the person
 whether it still stands. A step the readings show as already done — the release tagged, the branch
 rebased — is shown marked *read-back done*. It is not dropped, and it is not restated as owed. That
 marking is the role's, made against what it read; the carrier reads no step's outcome. A plan that
-could not be read is reported unread, never as no plan, and with no plan recorded the reply says so
-in one line.
+could not be read is reported unread, never as no plan. With no plan recorded no line says so: the
+entry in its place is the item the ordering offers.
 
 ⛔ **The plan is the person's statement, not an instruction this role carries out.** A load stays
 read-only and enters nothing, by this section's opening rule. A project mapping no restoring role
