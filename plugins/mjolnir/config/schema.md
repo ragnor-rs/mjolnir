@@ -7659,62 +7659,118 @@ A person who calls a load to begin a session is choosing what to work on. Measur
 2026-12-14 (#624): a load called with nothing in flight opened with a position statement naming no
 item, and three quarters of the reply were the readings above with their verdicts. The person asked
 whether any of it was useful for work, and named what was: the items in flight and who holds each,
-how far the current iteration is, and the plan or the next item. None of those was a reading the
-role took. That nothing was in flight had been established by calls the role improvised.
+how far the current iteration is, and the next work. None of those was a reading the role took.
+That nothing was in flight had been established by calls the role improvised.
 
-⛔ **The reply opens with three answers, in this order, and the carrier writes them.** They are
+Measured again the same day (#634), on a project whose tracker marks no grouping value current and
+holds four open: the opening counted the first three in the tracker's listing order, all future and
+all at nothing closed, and named the one being worked in, fourth, as *not counted*. Its lines
+carried counts only, so which items were open, landed or blocked was read by hand. The ordering's
+first candidates were items no session could start. The reply built on it was rejected twice as too
+long and as missing the current value. The shape below is the one the person accepted.
+
+⛔ **The reply is three blocks and a request for a go, and the carrier writes the blocks.** They are
 asked about the whole repository, never about the one tree the session stands in: a session
 standing on the default branch reads no item off its own tree while sibling trees hold several.
 
-| Answer | Carries |
+| Block | Carries |
 |---|---|
-| In flight | Every item with a published claim, a work tree or an open change: its identifier and title, its branch, the state of its change, and who holds it, read through [§ 10](#the-claim-on-a-work-item)'s claim reading and said in the carrier's own words, which are stated in the carrier and listed nowhere else. Where there are none, one line says so and names what was checked |
-| Iteration | Each grouping's current value, its closed and open counts, and its date where it carries one. A project planning in no grouping, a tracker marking no value current and a call that did not go through each say the iteration went unread, and why |
-| Plan | [The plan the person stated](#the-plan-a-person-stated-for-the-next-session). Where none was recorded, the first item [§ 12](#12-ordering)'s ordering offers that nothing in flight names, by identifier and title, stated as what a start would take |
+| In flight | Every item with a published claim, a work tree or an open change: its identifier and title, its branch, the state of its change, and who holds it, read through [§ 10](#the-claim-on-a-work-item)'s claim reading and said in the carrier's own words, which are stated in the carrier and listed nowhere else. Then every item of the iteration below that the host holds closed while its status is short of the last one, with what it still owes. Where there are none of either, one line says so |
+| The iteration's progress | For the value the person is working in: closed over total with the share, the count in the last status where that differs, and the open items by identifier, grouped by who can take them and what blocks them |
+| Next work | An ordered list of what can be taken: what each landed item above still owes, each question the last save left open, then [the plan the person stated](#the-plan-a-person-stated-for-the-next-session) — or, where none was recorded, the first item [§ 12](#12-ordering)'s ordering offers that is free to start, by identifier and title |
 
-- ⛔ **A claim that could not be read is reported unread, never as free**, and a listing that
-  failed is named beside whatever the other listings found. *Nothing is in flight* is said only
-  where every listing was read.
-- ⛔ **Every call the three make is held to a bound**, and what did not answer inside it is
+**Which value is the iteration** is [§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into)'s `current`, read per grouping:
+
+| `current` | The value reported |
+|---|---|
+| `discoverable` | The one the tracker marks. None marked, or several, is the iteration unread. ⛔ A value named on the invocation is refused for such a grouping: it would be a second answer beside the tracker's |
+| `stated`, and the invocation names a value | That value, and no other is counted |
+| `stated`, and the invocation names none | Every open value is counted, and the ones holding closed items are reported — the first the tracker lists where none holds any. ⛔ A value with closed items is never dropped for one with none: the tracker's listing order is not the order work is done in |
+
+⛔ **Other open values are counted for that choice and not shown**, unless the invocation asks for
+every one — under either `current`, the marked value's neighbours included. They go to the record.
+⛔ **The values counted are held to the carrier's bound**, each being a call to the tracker, and the
+ones past it are named in the block as not counted: one of them may be the value in progress.
+
+⛔ **Where a project plans in several groupings, each is answered.** One whose value went unread is
+said in a line of its own beside the ones that were shown, never left out because another was
+read.
+
+**Closed and the last status are two facts on a tracker that keeps both.** An item whose issue is
+closed while its card is short of the last status is counted closed, is not counted in the last
+status, and is listed under in flight with what it still owes: the deploy target that advances
+items past its status and that the project can invoke, read off [§ 4.2](#42-status--an-ordered-set-of-name-role-writer)'s ladder and
+[§ 33](#33-the-deploy-targets-and-what-reaching-one-invokes)'s targets, or the status it is still in
+where no target moves it on. ⛔ It is never folded into *closed* in silence and never reported as
+*nothing in flight*. An item the host closed without its work — not planned, a duplicate — is
+counted closed and owes nothing, read off the reason the tracker's answer carries.
+
+⛔ **An open item nothing here places is named**: one off the board, with no status on its card, or
+in a status no entry of § 4.2 maps. It is counted apart, listed by identifier, and never the reason
+a value reads *nothing open*.
+
+**Who can take an open item is read off the project's own gate**, never stated by this section:
+
+| Group | What puts an item in it |
+|---|---|
+| already started | an item in flight names it, under either form a claim and a tracker carry an identifier in; or its status is past the ones a start accepts — § 5's `state_is` roles, the first status where the list states none. The line carries that status |
+| held back | it carries a label one of [§ 5](#5-readiness-gate--an-ordered-predicate-list)'s `label_absent` checks names — an item reserved for a person, waiting on an answer, planned for later. The line carries the label and the project's own `stop` for it, quoted as written |
+| free to start | neither of those, and the port's `read_blockers` lists no item it still waits on |
+| blocked | `read_blockers` lists an item that has not landed, named beside it, with its repository where that is another one. ⛔ A blocker is cleared only by having landed: one closed without its work still blocks, and one whose standing could not be placed is counted as open |
+| not checked | what blocks it went unread, or it lies past the carrier's bound on how many are asked. ⛔ Never said as free |
+
+- ⛔ **A claim that could not be read is reported unread, never as free**, and *nothing in
+  progress* is said only where every listing was read.
+- ⛔ **Every call the blocks make is held to a bound**, and what did not answer inside it is
   unread: the opening is the first thing a session reads, and a call that hangs is a session
   that never starts. A claim's reading that passes its bound is stopped, with whatever it
   started, and never left running behind the reply.
 - ⛔ **The ordering is read and never re-derived**, by § 12, and the item it offers is named and
-  not entered. A candidate somebody holds is passed over and named with who holds it, and so is
-  one whose work has already merged.
-- ⛔ **A reason another carrier worded is never written into the three.** A line says what went
-  unread in the opening's own words, and the reason is handed to the role beside the lines.
-- ⛔ **The three are written for a reader who does not know the procedure.** No *leg*, *route*,
-  *tree*, *carrier* or *reading*, and an item is always named with its title, quoted as the tracker
-  holds it. The carrier writes the lines and its suite holds them to that; the role says them as
-  they came back.
+  not entered. ⛔ **An ordering offers and does not gate**, so a candidate is passed over, and not
+  offered, where somebody holds it, where its work has already merged, where it is already
+  started, where it is held back and where it is blocked — the readings the progress block
+  groups by. A candidate whose
+  standing went unread is offered saying so, and past the carrier's bound on candidates read the
+  block says none of the first is free rather than reading on.
+- ⛔ **A question the last save left open is the role's to hand over**, in the save's own words:
+  the artifact that carries it is the role's to find and read
+  ([§ 23](#23-session-bookkeeping--which-thirds-a-project-runs)), so the carrier is given the question
+  and writes the line.
+- ⛔ **A reason another carrier worded is never written into the blocks.** A line says what went
+  unread in the opening's own words, and only where that changes what the block answers.
+- ⛔ **The blocks are written for a reader who does not know the procedure.** No *leg*, *route*,
+  *tree*, *carrier* or *reading*, and an item is named by its identifier — with its title, quoted
+  as the tracker holds it, wherever it is the subject of a line. The carrier writes the lines and
+  its suite holds them to that; the role says them as they came back.
 - ⛔ **A load called where the session holds no item opens with no position statement.**
   [§ 8](#where-the-item-stands-said-before-anything-else)'s lines name an item and where it stands,
   and here there is none to name, nor a goal to state after them. Where the session does hold one,
-  the statement and the goal come first and the three answers follow them.
-- **Below the three, the reply takes § 8's parts**
-  ([What a reply says below the opening](#what-a-reply-says-below-the-opening-and-where-the-rest-goes)):
-  a question for the person directly below the three and above every part, and `Notes` for
-  what the test there admits. The record is the one part this section places differently,
-  below.
+  the statement and the goal come first and the blocks follow them.
+- ⛔ **The reply ends with a request for a go** on the next work: the first entry of that block, or
+  the one question a reading raised that only the person can answer. Nothing follows it but
+  `Notes`, by [§ 8](#what-a-reply-says-below-the-opening-and-where-the-rest-goes), and only where
+  the next paragraph but one admits a line.
 
-⛔ **Every other reading is still taken, and is written to a record the reply points at in one
-line.** The record is kept in the repository's own git directory beside the plans, so no tree shows
-it, no commit carries it and it needs no artifact store. There is one per session on a branch,
-since sessions opening on the default branch are the ordinary case and a record per branch let
-one session's replace another's. A record is kept thirty days from when it was written, and
-is removed by a later load on the same branch after that. It carries a section per reading,
+⛔ **Every other reading is still taken, and is written to a record.** So is what the opening read
+and does not say: what was checked to say nothing is in progress, every reason a reading went
+unread, each open value counted and not shown and how the shown one was chosen, and each candidate
+passed over with why. The record is kept in the repository's own git directory beside the plans, so
+no tree shows it, no commit carries it and it needs no artifact store. There is one per session on
+a branch, since sessions opening on the default branch are the ordinary case and a record per
+branch let one session's replace another's. A record is kept thirty days from when it was written,
+and is removed by a later load on the same branch after that. It carries a section per reading,
 each opening with its verdict. One with a section missing, empty or carrying no verdict is
 refused: a record with a reading left out reads to the next person as a reading that found
 nothing.
 
 **A reading reaches the reply itself only where it changes what the person does next**: a dirty or
 unpushed tree, a claim that is possibly abandoned, an item whose state disagrees with its branch, a
-missing file the next step needs, a memory entry found stale. ⛔ **A reading that could not be
-taken is named in the reply, in one line each.** That is this section's rule that an untaken
-reading is never read as a clean one, kept where the person sees it, while the readings that came
-back the unremarkable way cost the reply one line between them. With nothing in flight, nothing
-stale and nothing unread, the whole reply fits on one screen.
+missing file the next step needs, a memory entry found stale — and a reading that could not be
+taken, where what it would have answered is one of those. ⛔ **An untaken reading is still never
+read as a clean one**: the record names it with its verdict, and a block whose answer it changes
+says so in its own line. The record's path is not in the reply either; the command that writes the
+record prints it, and it is said where the person asks. With nothing in flight, nothing stale and
+nothing unread, the whole reply is the three blocks and the request for a go.
 
 ### What a load may not assume survived
 
@@ -7754,16 +7810,17 @@ stated in the main checkout, and says so. A plan recorded later on a branch repl
 one and keeps it beside the new one, with its steps and when it was stated. A plan with no step is
 refused rather than recorded, since every reader would take it for *no plan*.
 
-⛔ **The restoring role's reply shows it as the third of the answers it opens with**,
-[above](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept). It shows the steps as
+⛔ **The restoring role's reply shows it as an entry of its next work**,
+[above](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept), after what a landed
+item still owes and a question the last save left open. It shows the steps as
 stated, which branch they were stated on, and when, and it names the plan this one replaced, with
 that plan's date. The plan shown is the latest one stated
 on its branch. A save that states no plan leaves it in place, so its date is what tells the person
 whether it still stands. A step the readings show as already done — the release tagged, the branch
 rebased — is shown marked *read-back done*. It is not dropped, and it is not restated as owed. That
 marking is the role's, made against what it read; the carrier reads no step's outcome. A plan that
-could not be read is reported unread, never as no plan, and with no plan recorded the reply says so
-in one line.
+could not be read is reported unread, never as no plan. With no plan recorded no line says so: the
+entry in its place is the item the ordering offers.
 
 ⛔ **The plan is the person's statement, not an instruction this role carries out.** A load stays
 read-only and enters nothing, by this section's opening rule. A project mapping no restoring role

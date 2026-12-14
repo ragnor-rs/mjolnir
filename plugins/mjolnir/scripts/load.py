@@ -65,9 +65,12 @@ Usage:
                 --transcript PATH      from what
     load.py resume                     the `SessionStart` arm, payload on stdin
     load.py plan --root DIR            the plan the person stated for this session
-    load.py brief [--here DIR]         what a person needs to choose the work: the
+    load.py brief [--here DIR] [--grouping-value VALUE [--grouping NAME]]
+                  [--open-question TEXT]... [--all-values]
+                                       what a person needs to choose the work: the
                                        items in flight and who holds each, the
-                                       iteration, the plan or the next item
+                                       progress of the iteration being worked in,
+                                       and the next work that can be taken
     load.py claim-reading --repo-root DIR --branch NAME [--remote NAME] [--tree-dir DIR]
                                        one claim's reading, which `brief` takes in
                                        a process it can stop
@@ -108,7 +111,8 @@ import re
 import sys
 from pathlib import Path
 from typing import (
-    TYPE_CHECKING, Callable, Iterator, Mapping, Optional, Protocol, TextIO, TypedDict,
+    TYPE_CHECKING, Callable, Iterator, Mapping, Optional, Protocol, Sequence, TextIO,
+    TypedDict,
 )
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -1532,11 +1536,15 @@ def _config(cwd: str | None) -> config.Config | None:
 
 # --- what a person needs to choose the work ---------------------------------
 #
-# ⛔ Three answers and the reply opens with them (§ 24): which items are in
-# flight and who holds each, how far the current iteration is, and the plan the
-# person stated or the item the ordering offers next. None of them is one of the
-# readings above. Those say whether the report can be believed; these are what a
-# person starting a session acts on.
+# ⛔ Three blocks and the reply is made of them (§ 24): which items are in
+# flight and who holds each, how far the iteration being worked in is and where
+# each of its open items stands, and the next work that can actually be taken.
+# None of them is one of the readings above. Those say whether the report can be
+# believed; these are what a person starting a session acts on.
+#
+# ⛔ **And nothing else is in them** (#634): what was checked, why a reading went
+# unread, an open value not shown and a candidate passed over are handed over
+# under `record`, for the record the role keeps.
 #
 # ⛔ **Asked about the whole repository and never about the tree the session
 # stands in.** `where` reads one tree, so a session standing on the default
@@ -1576,8 +1584,9 @@ class Asks(Protocol):
     def items_in(self, grouping: str | None = None, *args: object,
                  **kwargs: object) -> Answer: ...
 
-    def short_of(self, role: str, items: list[Value],
-                 excludes: Block | None = None) -> Block: ...
+    def standing(self, role: str, item: Value) -> Block: ...
+
+    def roles_before(self, role: str, /) -> list[str]: ...
 
 
 class Change(TypedDict):
@@ -1615,15 +1624,37 @@ class InFlight(TypedDict):
     items: list[Flight]
 
 
+class Stood(TypedDict):
+    """One item of an iteration: where it stands, and what a start of it would stop on."""
+
+    item: str
+    title: Optional[str]
+    status: Optional[str]
+    role: Optional[str]
+    started: bool
+    stopped_by: list[str]
+    blocked_by: list[str]
+    blockers_read: bool
+    owes: list[str]
+
+
 class Grouped(TypedDict):
-    """One open value of a grouping, with how far it is."""
+    """One value of a grouping, with how far it is and where each open item stands."""
 
     grouping: str
+    label: str
     value: str
     marked_current: bool
+    stated: bool
+    shown: bool
     closed: Optional[int]
+    done: Optional[int]
+    bar: Optional[str]
     open: Optional[int]
     unplaced: int
+    unplaced_items: list[str]
+    landed: list[Stood]
+    open_items: list[Stood]
     cut: bool
     due: Optional[str]
     unread: Optional[str]
@@ -1644,6 +1675,8 @@ class Offered(TypedDict):
     title: Optional[str]
     title_unread: Optional[str]
     passed_over: list[str]
+    unchecked: Optional[str]
+    cut: bool
     unread: Optional[str]
 
 
@@ -1657,6 +1690,7 @@ class Brief(TypedDict):
     next: Optional[Offered]
     lines: list[str]
     unread: list[str]
+    record: list[str]
     report: list[str]
 
 
@@ -1687,6 +1721,9 @@ Changes = Callable[[str, str], "tuple[Optional[dict[str, Change]], Optional[str]
 Statuses = Callable[[str, str, str, Optional[str]], "carrier.Status"]
 Occupants = Callable[[str], "Optional[list[tuple[int, str]]]"]
 Orderer = Callable[[str], "tuple[Optional[list[str]], str]"]
+# What a start of one item would stop on: (why the project's own checks hold it,
+# in the opening's words, the open items it waits on, why that went unread).
+Gate = Callable[[str], "tuple[list[str], list[str], Optional[str]]"]
 
 # The holders an item in flight is reported under. ⛔ Stated here and nowhere
 # else: the surface says the holder is the claim reading's and lists none, so a
@@ -1706,10 +1743,28 @@ HOLDER_UNREAD = "unread"
 # The status role a closed item stands in (§ 4.2).
 TERMINAL = "terminal"
 
-# How many open values of a grouping are counted where the tracker marks none of
-# them current. ⚠️ Each count is a call to the tracker, and the rest are named
-# rather than dropped.
-COUNTED_VALUES = 3
+# The readiness check that holds an item back by a label it carries (§ 5), which
+# is how a project says an item is not a session's to start: reserved for a
+# person, waiting on an answer, planned for later.
+LABEL_CHECK = "label_absent"
+
+# The name a project planning in one grouping gives it without writing one, where
+# the opening says the grouping's `kind` instead.
+ONE_GROUPING = "grouping"
+
+# The readiness check that says which statuses a start accepts (§ 5), and the
+# role it accepts where a project lists none.
+STATE_CHECK = "state_is"
+INITIAL = "initial"
+
+# How many open values of a grouping one opening counts, how many items it asks
+# the tracker what blocks, and how many of the ordering's candidates it reads
+# before it says none of them is free. ⚠️ Each is a call to the tracker: a value
+# past the bound is named as not counted, an item past it as not checked, and
+# neither is ever said as empty or as free of blockers.
+VALUES_COUNTED = 12
+BLOCKERS_ASKED = 40
+CANDIDATES_READ = 12
 
 # How long one call to the host, one claim's reading, and every claim's reading
 # together may take before what is left is reported unread. ⛔ A bound for
@@ -2164,14 +2219,112 @@ def titles_from(tracker: Asks | None, skills_root: str | Path) -> Titles:
     return titled
 
 
+def label_checks(readiness: Value) -> list[tuple[str, str]]:
+    """(label, the project's own stop) for each check of § 5's list that holds an item by a label.
+
+    ⛔ **Read off the project's list and never stated here**: which label means
+    *a person writes this one* is the project's, and so are the words for it.
+    """
+    found: list[tuple[str, str]] = []
+    for entry in as_blocks(readiness):
+        label = as_text(entry.get("label")).strip()
+        if entry.get("check") == LABEL_CHECK and label:
+            found.append((label, as_text(entry.get("stop")).strip()))
+    return found
+
+
+def startable_roles(readiness: Value) -> tuple[str, ...]:
+    """The status roles a start accepts: § 5's `state_is` roles, or the first one where none is listed."""
+    found: list[str] = []
+    for entry in as_blocks(readiness):
+        if entry.get("check") == STATE_CHECK:
+            found.extend(str(role) for role in as_list(entry.get("roles")) if role)
+    return tuple(found) or (INITIAL,)
+
+
+def _forms(item: str) -> set[str]:
+    """An identifier in each form a claim and a tracker may carry it in: the key, and its number."""
+    keyed = carrier.KEYED_ITEM.match(item.lstrip("#"))
+    return {item.lstrip("#"), str(keyed.group(1))} if keyed else {item.lstrip("#")}
+
+
+def _held_for(stopped_by: Sequence[str], started: bool, status: Optional[str]) -> list[str]:
+    """Why a start would stop on an item, in the opening's words; empty where nothing holds it."""
+    reasons = [f"held back by `{label}`" for label in stopped_by]
+    if started:
+        reasons.append(f"already in `{status}`" if status else "already started")
+    return reasons
+
+
+def blockers_of(
+    tracker: Asks, item: str, repo: str | None = None,
+) -> tuple[list[str], Optional[str]]:
+    """(the open items `item` waits on, why they went unread).
+
+    ⛔ **Asked of the port's own `read_blockers`**, which is what § 5's blocker
+    check reads, and never read off an item's body. ⛔ **A blocker is cleared
+    only by having landed**: one at the last status, or closed with its work
+    done. One closed without its work -- not planned, a duplicate -- still
+    blocks, since what the dependent waits on was never produced; and one whose
+    standing could not be placed is counted as open, an unplaced blocker read
+    as landed being an item offered that a start would refuse. A blocker held
+    in another repository than `repo` is named with its repository.
+    """
+    if not tracker.implements("read_blockers"):
+        return [], "this tracker cannot be asked what blocks an item"
+    try:
+        answered = tracker.invoke("read_blockers", item)
+    except (carrier.ClaimError, config.ConfigError) as error:
+        return [], str(error)
+    if not answered.performed:
+        return [], answered.detail
+    waiting: list[str] = []
+    for one in as_blocks(as_block(as_value(answered.result)).get("blockers")):
+        try:
+            stood = tracker.standing(TERMINAL, one)
+        except config.ConfigError as error:
+            return [], str(error)
+        if not stood.get("dropped") and (stood.get("reached") or stood.get("closed")):
+            continue
+        named = str(stood.get("item"))
+        abroad = as_text(stood.get("repo"))
+        if abroad and repo and abroad.casefold() != repo.casefold():
+            named = f"{abroad}#{named}"
+        waiting.append(named)
+    return waiting, None
+
+
+def _label_of(name: str, block: Block) -> str:
+    """What the opening calls a grouping: its own name, or its kind where it was given none."""
+    word = name
+    if name == ONE_GROUPING:
+        word = as_text(block.get("kind")) or name
+    word = word.replace("_", " ").strip()
+    return word[:1].upper() + word[1:]
+
+
 def _counted(
     tracker: Asks, grouping: str, value: str, due: Value = None, *, current: bool = False,
+    stated: bool = False, label: str = "", checks: Sequence[tuple[str, str]] = (),
+    startable: Sequence[str] = (INITIAL,),
 ) -> Grouped:
-    """One grouping value's closed and open counts, read through the port's own placing."""
+    """One grouping value: its closed and open counts, and where each open item stands.
+
+    ⛔ **Closed is the host's own fact and the last status is another**, on a
+    tracker that keeps both: an item whose issue is closed while its status is
+    short of the last one is counted closed and listed under `landed`, never
+    folded into either count in silence (#634). One the host closed without its
+    work is counted closed and owes nothing. ⛔ **An open item nothing here
+    places is named under `unplaced_items`**, never counted out of the open ones
+    in silence, and one whose status is past the ones a start accepts carries
+    `started`, so it is never said as free.
+    """
     counted: Grouped = {
-        "grouping": grouping, "value": value, "marked_current": current, "closed": None,
-        "open": None, "unplaced": 0, "cut": False, "due": str(due)[:10] if due else None,
-        "unread": None,
+        "grouping": grouping, "label": label or grouping, "value": value,
+        "marked_current": current, "stated": stated, "shown": False,
+        "closed": None, "done": None, "bar": None, "open": None, "unplaced": 0,
+        "unplaced_items": [], "landed": [], "open_items": [], "cut": False,
+        "due": str(due)[:10] if due else None, "unread": None,
     }
     if not tracker.implements("grouping_items"):
         counted["unread"] = "this tracker cannot list what it holds"
@@ -2187,33 +2340,79 @@ def _counted(
     result = as_value(answered.result)
     listing = as_block(result) if isinstance(result, dict) else {}
     held = as_list(listing.get("items")) if isinstance(result, dict) else as_list(result)
-    try:
-        placed = tracker.short_of(TERMINAL, held)
-    except config.ConfigError as error:
-        counted["unread"] = str(error)
-        return counted
-    short = len(as_list(placed.get("short")))
-    counted["open"] = short
-    counted["closed"] = len(as_list(placed.get("placed"))) - short
-    counted["unplaced"] = len(as_list(placed.get("unanswered")))
+    closed = done = 0
+    for entry in held:
+        try:
+            stood = tracker.standing(TERMINAL, entry)
+        except config.ConfigError as error:
+            counted["unread"] = str(error)
+            return counted
+        counted["bar"] = counted["bar"] or as_text(stood.get("bar")) or None
+        reached = stood.get("reached")
+        if reached is None:
+            # ⛔ An open item nothing here places is still an open item: named, and
+            # never the reason a value reads *nothing open*.
+            counted["unplaced"] += 1
+            if not stood.get("closed"):
+                counted["unplaced_items"].append(str(stood.get("item")))
+            continue
+        carried = [str(one) for one in as_list(stood.get("labels"))]
+        role = as_text(stood.get("role")) or None
+        one: Stood = {
+            "item": str(stood.get("item")), "title": as_text(stood.get("title")) or None,
+            "status": as_text(stood.get("status")) or None, "role": role,
+            "started": role is not None and role not in startable,
+            "stopped_by": [name for name, _stop in checks if name in carried],
+            "blocked_by": [], "blockers_read": False, "owes": [],
+        }
+        if reached:
+            closed += 1
+            done += 1
+        elif stood.get("closed"):
+            closed += 1
+            # ⛔ Closed without its work -- not planned, a duplicate -- owes nothing.
+            if not stood.get("dropped"):
+                counted["landed"].append(one)
+        else:
+            counted["open_items"].append(one)
+    counted["closed"] = closed
+    counted["done"] = done
+    counted["open"] = len(counted["open_items"])
     # ⛔ A listing the tracker cut is a count of at least that many, and says so.
     counted["cut"] = bool(listing.get("at_limit"))
     return counted
 
 
-def iteration(groupings: Mapping[str, Block], tracker: Asks | None) -> Iteration:
-    """How far each grouping's current value is: its closed and open counts, and its date.
+def iteration(
+    groupings: Mapping[str, Block], tracker: Asks | None, *,
+    stated: Mapping[str, str] | None = None, every: bool = False,
+    checks: Sequence[tuple[str, str]] = (), asked: int = BLOCKERS_ASKED,
+    startable: Sequence[str] = (INITIAL,), repo: str | None = None,
+    most: int = VALUES_COUNTED,
+) -> Iteration:
+    """How far the iteration the person is working in is, and where each open item stands.
 
+    Which value that is, per grouping:
+
+    * the one named on the invocation (`stated`), where the project's tracker
+      marks none current (§ 4.8's `current: stated`);
+    * the one the tracker marks, under `discoverable`;
+    * with neither, **every** open value is counted and the ones holding closed
+      items are shown -- the first listed where none holds any. ⛔ A value with
+      closed items is never dropped for one with none (#634): the tracker's
+      listing order is not the order work is done in.
+
+    A value counted and not shown carries `shown: False`, and `every` shows them
+    all, under either `current`. ⛔ **At most `most` open values are counted**,
+    each being a call to the tracker, and the rest are named as not counted.
     ⛔ **Unread is said and never rounded to *no iteration***: a project
-    planning in no grouping, a tracker that marks no value current and a call
-    that did not go through are each a line saying which. ⚠️ Where the tracker
-    marks none current and lists the open ones, each of the first few is counted
-    and carries `marked_current: False`, so the opening names it as open and not
-    as the current one -- which one the project is in is not a choice this makes
-    (§ 4.8).
+    planning in no grouping, a tracker that lists none and a call that did not
+    go through are each a line saying which. `unread` is worded here for a
+    reader outside the procedure, and `why` carries the reason as the port
+    worded it.
 
-    `unread` is worded here for a reader outside the procedure, and `why`
-    carries the reason as the port worded it.
+    What blocks an open item is asked for the shown values only, `asked` items
+    at most; an item past that carries `blockers_read: False`.
     """
     found: Iteration = {"values": [], "unread": [], "why": []}
     if not groupings:
@@ -2222,9 +2421,12 @@ def iteration(groupings: Mapping[str, Block], tracker: Asks | None) -> Iteration
     if tracker is None:
         found["unread"].append("the tracker could not be reached")
         return found
+    named = dict(stated or {})
     for name, block in sorted(groupings.items()):
+        label = _label_of(name, block)
         try:
-            if block.get("current") == "discoverable" and tracker.implements(
+            given = named.get(name)
+            if given is None and block.get("current") == "discoverable" and tracker.implements(
                     "read_current_grouping"):
                 answered = tracker.current_in(name)
                 marked = as_block(as_value(answered.result)) if answered.performed else {}
@@ -2243,41 +2445,106 @@ def iteration(groupings: Mapping[str, Block], tracker: Asks | None) -> Iteration
                     counted = _counted(
                         tracker, name, str(marked.get("value")),
                         marked.get("due") or marked.get("end") or marked.get("endDate"),
-                        current=True,
+                        current=True, label=label, checks=checks, startable=startable,
                     )
                     counted["value"] = shown
+                    counted["shown"] = True
                     found["values"].append(counted)
+                    if every and tracker.implements("open_groupings"):
+                        beside = tracker.open_in(name)
+                        if not beside.performed:
+                            found["unread"].append(
+                                f"the open {name} values: the tracker did not answer")
+                            found["why"].append(f"the open {name} values: {beside.detail}")
+                            continue
+                        also = as_block(as_value(beside.result))
+                        rest = [one for one in [*as_blocks(also.get("open")),
+                                                *as_blocks(also.get("unplaced"))]
+                                if str(one.get("value")) != str(marked.get("value"))]
+                        for one in rest[:most]:
+                            beside_it = _counted(tracker, name, str(one.get("value")),
+                                                 one.get("due"), label=label, checks=checks,
+                                                 startable=startable)
+                            beside_it["value"] = as_text(one.get("name")) or beside_it["value"]
+                            beside_it["shown"] = True
+                            found["values"].append(beside_it)
+                        if rest[most:]:
+                            found["unread"].append(
+                                f"{len(rest[most:])} more open {name} value(s), not counted")
                 continue
-            if not tracker.implements("open_groupings"):
+            values: list[Block] = []
+            if tracker.implements("open_groupings"):
+                listed = tracker.open_in(name)
+                if listed.performed:
+                    held = as_block(as_value(listed.result))
+                    values = [*as_blocks(held.get("open")), *as_blocks(held.get("unplaced"))]
+                    if held.get("at_limit"):
+                        found["unread"].append(f"the open {name} values: the tracker cut its list")
+                elif given is None:
+                    found["unread"].append(f"the open {name} values: the tracker did not answer")
+                    found["why"].append(f"the open {name} values: {listed.detail}")
+                    continue
+            elif given is None:
                 found["unread"].append(
                     f"the current {name}: this tracker marks none and lists none"
                 )
                 continue
-            listed = tracker.open_in(name)
-            if not listed.performed:
-                found["unread"].append(f"the open {name} values: the tracker did not answer")
-                found["why"].append(f"the open {name} values: {listed.detail}")
-                continue
-            held = as_block(as_value(listed.result))
-            values = [*as_blocks(held.get("open")), *as_blocks(held.get("unplaced"))]
-            if not values:
+            if given is not None:
+                # ⛔ Counted whether or not the tracker lists it as open: the value is
+                # the person's statement, and one they name is the one reported.
+                matching = [one for one in values
+                            if given in (str(one.get("value")), as_text(one.get("name")))]
+                first = matching[0] if matching else {}
+                counted = _counted(
+                    tracker, name, str(first.get("value") or given), first.get("due"),
+                    stated=True, label=label, checks=checks, startable=startable,
+                )
+                counted["value"] = as_text(first.get("name")) or given
+                counted["shown"] = True
+                found["values"].append(counted)
+                values = [one for one in values if one not in matching] if every else []
+            elif not values:
                 found["unread"].append(f"the current {name}: the tracker holds none open")
                 continue
-            for one in values[:COUNTED_VALUES]:
-                counted = _counted(tracker, name, str(one.get("value")), one.get("due"))
+            others: list[Grouped] = []
+            for one in values[:most]:
+                counted = _counted(tracker, name, str(one.get("value")), one.get("due"),
+                                   label=label, checks=checks, startable=startable)
                 counted["value"] = as_text(one.get("name")) or counted["value"]
-                found["values"].append(counted)
-            rest = [as_text(one.get("name")) or str(one.get("value"))
-                    for one in values[COUNTED_VALUES:]]
-            if rest:
+                others.append(counted)
+            if values[most:]:
+                # ⛔ Named, never dropped: a value past the bound may be the one in
+                # progress, and the opening says it did not look.
+                uncounted = [as_text(one.get("name")) or str(one.get("value"))
+                             for one in values[most:]]
                 found["unread"].append(
-                    f"{len(rest)} more open {name} value(s), not counted: {', '.join(rest)}"
+                    f"{len(uncounted)} more open {name} value(s), not counted: "
+                    f"{', '.join(uncounted)}"
                 )
-            if held.get("at_limit"):
-                found["unread"].append(f"the open {name} values: the tracker cut its list")
+            if given is None:
+                under_way = [other for other in others if other["closed"]]
+                for other in (others if every else under_way or others[:1]):
+                    other["shown"] = True
+            elif every:
+                for other in others:
+                    other["shown"] = True
+            found["values"].extend(others)
         except config.ConfigError as error:
             found["unread"].append(f"the current {name}: the tracker could not be asked")
             found["why"].append(f"the current {name}: {error}")
+    left = asked
+    for reported in found["values"]:
+        if not reported["shown"]:
+            continue
+        for stood in reported["open_items"]:
+            if left <= 0:
+                break
+            left -= 1
+            waiting, unread = blockers_of(tracker, stood["item"], repo)
+            if unread is None:
+                stood["blocked_by"], stood["blockers_read"] = waiting, True
+            else:
+                found["why"].append(f"what blocks {named_item(stood['item'])}: {unread}")
     return found
 
 
@@ -2290,19 +2557,28 @@ def read_ordering(skills_root: str) -> tuple[Optional[list[str]], str]:
 
 def next_offered(
     skills_root: str | Path, flights: list[Flight], *, titles: Titles | None = None,
-    orderer: Orderer | None = None,
+    orderer: Orderer | None = None, gate: Gate | None = None,
+    read: int = CANDIDATES_READ,
 ) -> Offered:
-    """The item the ordering offers next: the one a start with nothing named would take.
+    """The item the ordering offers next that can actually be taken.
 
     ⛔ **Reported and never taken** (§ 24): naming it is a report, and claiming it
     is the starting role's act. ⛔ **Read and never re-derived** (§ 12): the
     first candidate the ordering printed that nothing in flight names, the
     claims being the ones `in_flight` already read. A candidate somebody holds
-    is passed over and named, and so is one whose work has already merged: it
-    is not open work, whatever the ordering still lists.
+    is passed over, and so is one whose work has already merged: it is not open
+    work, whatever the ordering still lists.
+
+    ⛔ **A candidate a start would stop on is passed over too** (#634): one
+    carrying a label the project's own checks hold an item back by, one already
+    past the statuses a start accepts, and one waiting on an open item. An ordering offers and does not gate, so its first
+    line is routinely an item nobody can start. Where what holds a candidate
+    could not be read it is offered with `unchecked` saying so, never as free;
+    and past `read` candidates the answer is `cut`, never a longer wait.
     """
     offered: Offered = {
-        "item": None, "title": None, "title_unread": None, "passed_over": [], "unread": None,
+        "item": None, "title": None, "title_unread": None, "passed_over": [],
+        "unchecked": None, "cut": False, "unread": None,
     }
     candidates, why = (orderer or read_ordering)(str(skills_root))
     if candidates is None:
@@ -2317,6 +2593,7 @@ def next_offered(
         keyed = carrier.KEYED_ITEM.match(named)
         if keyed:
             held.setdefault(str(keyed.group(1)), flight)
+    asked = 0
     for candidate in candidates:
         bare = candidate.lstrip("#")
         match = carrier.KEYED_ITEM.match(bare)
@@ -2324,6 +2601,22 @@ def next_offered(
         if holder is not None:
             offered["passed_over"].append(f"{named_item(bare)} ({holder['said']})")
             continue
+        if gate is not None:
+            if asked >= read:
+                offered["cut"] = True
+                return offered
+            asked += 1
+            stopped, waiting, unread = gate(bare)
+            if stopped:
+                offered["passed_over"].append(f"{named_item(bare)} ({'; '.join(stopped)})")
+                continue
+            if waiting:
+                offered["passed_over"].append(
+                    f"{named_item(bare)} (blocked by "
+                    f"{', '.join(named_item(one) for one in waiting)})"
+                )
+                continue
+            offered["unchecked"] = unread
         offered["item"] = bare
         if titles:
             offered["title"], offered["title_unread"] = titles(bare)
@@ -2342,30 +2635,136 @@ def _named(item: Optional[str], title: Optional[str]) -> str:
     return f"{named_item(item)} (its title went unread)"
 
 
+def _listed(items: Sequence[str]) -> str:
+    """Identifiers in a line: commas, and an *and* before the last where there are several."""
+    if len(items) < 3:
+        return " and ".join(items)
+    return ", ".join(items[:-1]) + f", and {items[-1]}"
+
+
+def _deploys(owes: Sequence[str]) -> str:
+    """The deploy a landed item still owes, by the targets that move it on."""
+    marks = [f"`{name}`" for name in owes]
+    return f"a {marks[0]} deploy" if len(marks) == 1 else f"a deploy to {' or '.join(marks)}"
+
+
+def _value_named(value: Grouped) -> str:
+    """A grouping value as the opening names it: `Version 0.2`, and `Sprint 4` said once."""
+    label, named = value["label"], value["value"]
+    return named if named.casefold().startswith(label.casefold()) else f"{label} {named}"
+
+
+def _progress_lines(
+    value: Grouped, under_way: set[str], stops: Mapping[str, str],
+) -> list[str]:
+    """One iteration's block: closed over total, then the open items by who can take them."""
+    lines = [f"**{_value_named(value)} progress**"]
+    if value["unread"]:
+        lines.append("- Its items went unread.")
+        return lines
+    closed, done = value["closed"] or 0, value["done"] or 0
+    total = closed + (value["open"] or 0) + value["unplaced"]
+    share = (200 * closed + total) // (2 * total) if total else 0
+    first = f"- {closed} of {total} items closed ({share}%)"
+    if done != closed and value["bar"]:
+        first += f", {done} of them `{value['bar']}`"
+    if value["cut"]:
+        first += " (at least: the tracker cut its list)"
+    if value["due"]:
+        first += f"; due {value['due']}"
+    lines.append(first + ".")
+    opened = value["open_items"]
+    adrift = [named_item(item) for item in value.get("unplaced_items", [])]
+    if value["unplaced"]:
+        # ⛔ Named where they are open: an item nothing here places is not *nothing open*.
+        lines.append(
+            f"- {value['unplaced']} in a state nothing here maps"
+            + (f", open: {_listed(adrift)}." if adrift else ".")
+        )
+    if not opened:
+        if not adrift:
+            lines.append("- Nothing open.")
+        return lines
+    words: dict[str, int] = {}
+    for one in opened:
+        if one["status"]:
+            words[one["status"]] = words.get(one["status"], 0) + 1
+    standing = ""
+    if len(words) == 1 and sum(words.values()) == len(opened):
+        standing = f", all `{next(iter(words))}`"
+    elif words:
+        standing = ", " + ", ".join(f"{count} `{word}`" for word, count in words.items())
+    lines.append(f"- {len(opened)} open{standing}:")
+    # ⛔ Each open item is in exactly one group, the first that holds it: already
+    # started, held back by the project's own rule, free, blocked, not checked.
+    # ⛔ Started is an item in flight names it, in either form a claim and a
+    # tracker carry an identifier in, or a status past the ones a start accepts.
+    def begun(one: Stood) -> bool:
+        return bool(_forms(one["item"]) & under_way) or bool(one.get("started"))
+
+    rest = [one for one in opened if not begun(one)]
+    going = [
+        named_item(one["item"]) + (
+            f" (`{one['status']}`)" if one.get("started") and one["status"] else "")
+        for one in opened if begun(one)
+    ]
+    if going:
+        lines.append(f"  - {len(going)} already started: {_listed(going)}.")
+    for label, stop in stops.items():
+        marked = [named_item(one["item"]) for one in rest if label in one["stopped_by"]]
+        rest = [one for one in rest if label not in one["stopped_by"]]
+        if marked:
+            # ⚠️ The stop is the project's own sentence, quoted as it stands.
+            said = f" (\"{stop.replace(chr(34), chr(39))}\")" if stop else ""
+            lines.append(f"  - {len(marked)} held back by `{label}`{said}: {_listed(marked)}.")
+    free = [named_item(one["item"]) for one in rest
+            if one["blockers_read"] and not one["blocked_by"]]
+    if free:
+        lines.append(f"  - {len(free)} free to start: {_listed(free)}.")
+    blocked = [
+        f"{named_item(one['item'])} by {_listed([named_item(by) for by in one['blocked_by']])}"
+        for one in rest if one["blocked_by"]
+    ]
+    if blocked:
+        lines.append(f"  - {len(blocked)} blocked: {_listed(blocked)}.")
+    unchecked = [named_item(one["item"]) for one in rest if not one["blockers_read"]]
+    if unchecked:
+        lines.append(
+            f"  - {len(unchecked)} not checked for what blocks them: {_listed(unchecked)}."
+        )
+    return lines
+
+
 def brief_lines(
     flights: list[InFlight], iterated: Iteration, stated: StatedPlan,
-    offered: Offered | None,
+    offered: Offered | None, *, questions: Sequence[str] = (),
+    stops: Mapping[str, str] | None = None,
 ) -> list[str]:
-    """The opening of a load's reply: in flight, the iteration, then the plan or the next item.
+    """The opening of a load's reply: in flight, the iteration's progress, then the next work.
 
-    ⛔ In that order, and in words a reader outside the procedure follows -- the
-    suite holds every line this writes to `PROCEDURE_WORDS`. ⛔ So no reason
-    another carrier worded is written into a line: the line says what went
-    unread, and `brief` hands the reason over under `unread`.
+    ⛔ Three blocks in that order and nothing else (#634), in words a reader
+    outside the procedure follows -- the suite holds every line this writes to
+    `PROCEDURE_WORDS`. ⛔ So no reason another carrier worded is written into a
+    line, and neither is what was checked, a value not shown or a candidate
+    passed over: `brief` hands those over under `record`. A line says that
+    something went unread only where that changes what the block answers.
     """
+    shown = [value for value in iterated["values"] if value["shown"]]
+    landed = [(value, one) for value in shown for one in value["landed"]]
     lines: list[str] = ["**In flight**"]
     several = len(flights) > 1
+    under_way: set[str] = set()
     for flight in flights:
         lead = f"In `{flight['root']}`: " if several else ""
         if not flight["items"]:
-            checked = ", ".join(flight["checked"]) or "nothing"
-            # ⛔ *Nothing is in flight* is said only where every listing was read.
-            found = (
-                "Nothing was found in flight, and not everything could be checked."
-                if flight["unread"] else "Nothing is in flight."
+            # ⛔ *Nothing in progress* is said only where every listing was read.
+            lines.append(
+                f"- {lead}Nothing was found in progress, and not everything could be checked."
+                if flight["unread"] else f"- {lead}Nothing in progress."
             )
-            lines.append(f"- {lead}{found} Checked: {checked}.")
         for one in flight["items"]:
+            if one["item"] and not one["landed"]:
+                under_way.update(_forms(one["item"]))
             change = one["change"]
             where = (
                 f"change #{change['number']} {change['state']}" if change is not None
@@ -2377,28 +2776,41 @@ def brief_lines(
                 f"- {lead}{_named(one['item'], one['title'])} — branch "
                 f"`{one['branch']}`, {where} — {one['said']}"
             )
-        lines.extend(f"- {lead}Not checked: {missed}." for missed in flight["unread"])
-
-    lines.append("**Iteration**")
-    for value in iterated["values"]:
-        named = f"{value['grouping']} {value['value']}"
-        if not value["marked_current"]:
-            named += " (open; the tracker marks none as the current one)"
-        if value["unread"]:
-            lines.append(f"- {named}: its items went unread")
-            continue
-        extra = f", {value['unplaced']} in a state nothing here maps" if value["unplaced"] else ""
-        due = f", due {value['due']}" if value["due"] else ""
-        cut = " (at least: the tracker cut its list)" if value["cut"] else ""
-        lines.append(
-            f"- {named}: {value['closed']} closed, {value['open']} open{extra}{cut}{due}"
+    for value, behind in landed:
+        # ⛔ Closed on the host and short of the last status is work still owed,
+        # so it is in flight and never folded into *closed* (#634).
+        bar = f"`{value['bar']}`" if value["bar"] else "finished"
+        owed = f"it needs {_deploys(behind['owes'])}" if behind["owes"] else (
+            f"it is still in `{behind['status']}`" if behind["status"]
+            else "its status went unread"
         )
+        lines.append(
+            f"- {_named(behind['item'], behind['title'])} is closed but not {bar}; {owed}."
+        )
+
+    for value in shown:
+        lines.extend(_progress_lines(value, under_way, stops or {}))
+    if not shown:
+        lines.append("**Iteration progress**")
+    # ⛔ Said whether or not another grouping was shown: a grouping whose value
+    # went unread, a listing the tracker cut and a value past the bound each
+    # change what the block answers.
     lines.extend(f"- Went unread: {missed}." for missed in iterated["unread"])
 
-    lines.append("**Plan**")
+    lines.append("**Next work**")
+    entries: list[list[str]] = []
+    for value, behind in landed:
+        named = _named(behind["item"], behind["title"])
+        bar = f"`{value['bar']}`" if value["bar"] else "finished"
+        need = _deploys(behind["owes"]) if behind["owes"] else ""
+        entries.append([
+            f"{need[:1].upper()}{need[1:]}, which {named} needs to be {bar}." if need
+            else f"Move {named} on to {bar}: it is closed and not there yet."
+        ])
+    entries.extend([f"A question the last save left open: {asked}"] for asked in questions)
     plan = stated["plan"]
     if stated["unestablished"]:
-        lines.append("- The plan went unread. That is not *no plan*.")
+        entries.append(["The plan you stated went unread. That is not *no plan*."])
     elif plan is not None:
         where = (
             f"for the project as a whole, on `{stated['stated_on']}`"
@@ -2406,22 +2818,32 @@ def brief_lines(
         )
         earlier = plan["replaced"]
         replaced = f"; it replaced one stated {earlier['stated']}" if earlier else ""
-        lines.append(f"- You stated it {plan['stated']}, {where}{replaced}:")
-        lines.extend(f"  {number}. {step}" for number, step in enumerate(plan["steps"], 1))
-    else:
-        lines.append("- No plan was recorded for this session.")
-    if plan is None and offered is not None:
+        entries.append([
+            f"The plan you stated {plan['stated']}, {where}{replaced}:",
+            *(f"   {number}. {step}" for number, step in enumerate(plan["steps"], 1)),
+        ])
+    elif offered is not None:
         if offered["unread"]:
-            lines.append("- The next item in the project's order went unread.")
+            entries.append(["The next item in the project's order went unread."])
+        elif offered["cut"]:
+            entries.append([
+                "None of the first items in the project's order is free to start; "
+                "the rest were not checked."
+            ])
         elif offered["item"] is None:
-            lines.append("- The project's order offers no item that is free to take.")
+            entries.append(["The project's order offers no item that is free to start."])
         else:
-            lines.append(
-                f"- Next in the project's order: {_named(offered['item'], offered['title'])}. "
-                "It is what `start` would take; nothing was started."
+            doubt = (
+                " Whether anything holds it back could not be checked."
+                if offered["unchecked"] else ""
             )
-        if offered["passed_over"]:
-            lines.append(f"- Ahead of it and not free: {'; '.join(offered['passed_over'])}.")
+            entries.append([
+                f"{_named(offered['item'], offered['title'])} — the next item in the "
+                f"project's order that is free to start. Nothing was started.{doubt}"
+            ])
+    for number, entry in enumerate(entries, 1):
+        lines.append(f"{number}. {entry[0]}")
+        lines.extend(entry[1:])
     return lines
 
 
@@ -2504,31 +2926,120 @@ def record(root: str | Path, text: str, session: str) -> tuple[str | None, list[
     return path, []
 
 
+def moved_on_by(configuration: Project, tracker: Asks | None, role: Optional[str]) -> list[str]:
+    """The deploy targets that move an item on from the status role it stands in (§ 33).
+
+    A target that advances items to a role past this one. ⛔ **The position is
+    asked of the port**, which alone reads the status ladder (§ 4.2); what is
+    read here is each target's own `advances`. Empty where the project states
+    none, which is an answer and not a failure.
+    """
+    if tracker is None or not role:
+        return []
+    found: list[str] = []
+    for target in as_blocks(configuration.get("deploy")):
+        advances, name = as_text(target.get("advances")), as_text(target.get("name"))
+        if advances and name and role in tracker.roles_before(advances):
+            found.append(name)
+    return found
+
+
+def gate_from(
+    tracker: Asks | None, skills_root: str | Path, checks: Sequence[tuple[str, str]],
+    known: Mapping[str, Stood], *, startable: Sequence[str] = (INITIAL,),
+    repo: str | None = None,
+) -> Gate:
+    """What a start of one item would stop on, from what the iteration already read or the tracker."""
+    by_form: dict[str, Stood] = {}
+    for stood in known.values():
+        for form in _forms(stood["item"]):
+            by_form.setdefault(form, stood)
+
+    def gate(item: str) -> tuple[list[str], list[str], Optional[str]]:
+        seen = next((by_form[form] for form in _forms(item) if form in by_form), None)
+        if seen is not None:
+            held = _held_for(seen["stopped_by"], seen["started"], seen["status"])
+            if held or seen["blockers_read"]:
+                return held, seen["blocked_by"], None
+        if tracker is None:
+            return [], [], "the tracker could not be reached"
+        try:
+            named = carrier.tracker_identifier(item, skills_root=skills_root)
+            if seen is None:
+                if not tracker.implements("read_item"):
+                    return [], [], "this tracker cannot be asked for an item"
+                answered = tracker.invoke("read_item", named)
+                if not answered.performed:
+                    return [], [], answered.detail
+                read = tracker.standing(TERMINAL, as_value(answered.result))
+                carried = [str(one) for one in as_list(read.get("labels"))]
+                role = as_text(read.get("role")) or None
+                held = _held_for(
+                    [label for label, _stop in checks if label in carried],
+                    role is not None and role not in startable,
+                    as_text(read.get("status")) or None,
+                )
+                if held:
+                    return held, [], None
+        except (carrier.ClaimError, config.ConfigError) as error:
+            return [], [], str(error)
+        waiting, unread = blockers_of(tracker, named, repo)
+        return [], waiting, unread
+
+    return gate
+
+
 def brief(
     configuration: Project, *, tracker: Asks | None = None, here: str | None = None,
     changes: Changes | None = None, orderer: Orderer | None = None,
     titles: Titles | None = None, occupants: Occupants | None = None,
+    stated_values: Mapping[str, str] | None = None, every: bool = False,
+    questions: Sequence[str] = (),
 ) -> Brief:
-    """What a person needs to choose the work, for every code root this project carries."""
+    """What a person needs to choose the work, for every code root this project carries.
+
+    `stated_values` is the current value of a grouping as the invocation named
+    it, `every` shows the open values the opening would leave out, and
+    `questions` are the ones the last save left open, in its own words: the
+    save's artifact is the role's to find and read, so they arrive here.
+    """
     views = configuration.views
     tree_dir = as_text(configuration.get("branch_model.tree_dir")) or None
     stated_prefixes = as_block(configuration.get("work_item.type_branch_prefix"))
     prefixes = tuple(sorted({str(value) for value in stated_prefixes.values() if value}))
     titled = titles or titles_from(tracker, configuration.skills_root)
     key = project_key(configuration.skills_root)
+    checks = label_checks(configuration.get("readiness"))
+    startable = startable_roles(configuration.get("readiness"))
+    # ⚠️ Which repository this is, for a blocker held in another: one root's own
+    # remote, and none where the project carries several.
+    repo: str | None = None
+    if len(views) == 1:
+        repo = carrier.host_slug(
+            carrier.remote_url(next(iter(views.values())).code_root, REMOTE) or ""
+        ) or None
     flights = [
         in_flight(view.code_root, tree_dir=tree_dir, prefixes=prefixes, key=key, here=here,
                   titles=titled, changes=changes, occupants=occupants)
         for view in views.values()
     ]
-    iterated = iteration(configuration.groupings, tracker)
+    iterated = iteration(configuration.groupings, tracker, stated=stated_values, every=every,
+                         checks=checks, startable=startable, repo=repo)
+    known: dict[str, Stood] = {}
+    for value in iterated["values"]:
+        for landed in value["landed"]:
+            landed["owes"] = moved_on_by(configuration, tracker, landed["role"])
+        for waiting_one in value["open_items"]:
+            known.setdefault(waiting_one["item"], waiting_one)
     plan_root = (
         configuration.skills_root if len(views) != 1 else next(iter(views.values())).code_root
     )
     stated = plan_reading(plan_root)
     everything = [one for flight in flights for one in flight["items"]]
     offered = (
-        next_offered(configuration.skills_root, everything, titles=titled, orderer=orderer)
+        next_offered(configuration.skills_root, everything, titles=titled, orderer=orderer,
+                     gate=gate_from(tracker, configuration.skills_root, checks, known,
+                                    startable=startable, repo=repo))
         if stated["plan"] is None and not stated["unestablished"] else None
     )
     holds = any(one["mine"] for one in everything)
@@ -2559,26 +3070,70 @@ def brief(
         unread.append(f"the next item in the project's order: {offered['unread']}")
     if offered is not None and offered["item"] and offered["title_unread"]:
         unread.append(f"the title of {named_item(offered['item'])}: {offered['title_unread']}")
+    if offered is not None and offered["item"] and offered["unchecked"]:
+        unread.append(
+            f"what holds {named_item(offered['item'])} back: {offered['unchecked']}"
+        )
+    # ⛔ What the opening read and does not say: the record's, and the reply's
+    # only where the person asks (#634).
+    kept: list[str] = []
+    for flight in flights:
+        kept.append(
+            f"checked for work in progress in `{flight['root']}`: "
+            f"{', '.join(flight['checked']) or 'nothing'}"
+        )
+        kept.extend(f"not checked in `{flight['root']}`: {missed}" for missed in flight["unread"])
+    for value in iterated["values"]:
+        named = _value_named(value)
+        if value["shown"] and not value["stated"] and not value["marked_current"]:
+            kept.append(
+                f"{named} was reported because it holds closed items or is the first open one: "
+                "the tracker marks none current and none was named on the invocation"
+            )
+        elif not value["shown"]:
+            kept.append(
+                f"{named} is open and was not shown: its items went unread" if value["unread"]
+                else f"{named} is open and was not shown: {value['closed']} closed, "
+                     f"{value['open']} open"
+            )
+    if offered is not None and offered["passed_over"]:
+        kept.append(
+            f"passed over in the project's order, not free: {'; '.join(offered['passed_over'])}"
+        )
+    kept.extend(f"unread: {missed}" for missed in unread)
     said = [
-        "The reply opens with `lines`, as they stand, and with no position statement: this "
-        "session holds no item, so there is none to name (§ 24)."
+        "The reply is `lines`, as they stand, and a request for a go on the next work; with no "
+        "position statement, since this session holds no item and there is none to name (§ 24)."
         if not holds else
-        "This session holds an item, so the reply opens with the position statement and "
-        "`lines` follow it (§ 24).",
-        "Every other reading is still taken and goes in the record, which the reply points "
-        "at in one line; a reading reaches the reply only where it changes what the person "
-        "does next, and one that could not be taken is named in one line (§ 24).",
+        "This session holds an item, so the reply opens with the position statement; `lines` "
+        "follow it, and then a request for a go on the next work (§ 24).",
+        "Every entry of `record` goes in the record with the other readings, and none of them "
+        "in the reply: what was checked, what went unread and why, an open value not shown, a "
+        "candidate passed over. One reaches the reply only where it changes what the person "
+        "does next, and the lines already say what went unread wherever it changes what a "
+        "block answers (§ 24).",
         "The claims were read through the claim carrier, which fetches the commit each claim "
         "points at and refreshes the base a claim recorded: nothing else was fetched (§ 24).",
     ]
+    if any(value["shown"] and not value["stated"] and not value["marked_current"]
+           for value in iterated["values"]):
+        said.append(
+            "No current value was named for a grouping whose tracker marks none, so the "
+            "one holding closed items was reported. Where the person is working in another, "
+            "ask again with `--grouping-value`; `--all-values` shows every open one (§ 24)."
+        )
     return {
         "holds_an_item": holds,
         "in_flight": flights,
         "iteration": iterated,
         "plan": stated,
         "next": offered,
-        "lines": brief_lines(flights, iterated, stated, offered),
+        "lines": brief_lines(
+            flights, iterated, stated, offered, questions=questions,
+            stops={label: stop for label, stop in checks},
+        ),
         "unread": unread,
+        "record": kept,
         "report": said,
     }
 
@@ -2771,7 +3326,13 @@ class _ATracker:
 
     def __init__(self, operations: set[str], *, current: object = None, listed: object = None,
                  held: dict[str, list[Value]] | None = None, fails: str = "",
-                 cut: bool = False) -> None:
+                 cut: bool = False, blockers: dict[str, list[Value]] | None = None,
+                 labels: dict[str, list[Value]] | None = None,
+                 words: dict[str, str] | None = None) -> None:
+        self.blockers = blockers or {}
+        self.labels = labels or {}
+        self.words = words or {}
+        self.counted: list[str] = []
         self.operations = operations
         self.current = current
         self.listed = listed
@@ -2783,7 +3344,13 @@ class _ATracker:
         return operation in self.operations
 
     def invoke(self, operation: str, *args: object, **kwargs: object) -> _AnAnswer:
-        return _AnAnswer({"title": f"the title of {args[0]}"})
+        if operation == "read_blockers":
+            if self.fails == "blockers":
+                return _AnAnswer(None, performed=False, detail="the host said no")
+            return _AnAnswer({"blockers": self.blockers.get(str(args[0]), [])})
+        return _AnAnswer({"title": f"the title of {args[0]}", "number": args[0],
+                          "state": "open", "status": self.words.get(str(args[0]), "Todo"),
+                          "labels": self.labels.get(str(args[0]), [])})
 
     def current_in(self, grouping: str | None = None) -> _AnAnswer:
         if self.fails:
@@ -2795,16 +3362,30 @@ class _ATracker:
 
     def items_in(self, grouping: str | None = None, *args: object,
                  **kwargs: object) -> _AnAnswer:
+        self.counted.append(str(args[0]))
         return _AnAnswer({"items": self.held.get(str(args[0]), []), "at_limit": self.cut})
 
-    def short_of(self, role: str, items: list[Value],
-                 excludes: Block | None = None) -> Block:
-        words = [as_text(as_block(item).get("state")) for item in items]
+    def standing(self, role: str, item: Value) -> Block:
+        held = as_block(item)
+        state = as_text(held.get("state"))
+        word = as_text(held.get("status")) or state
+        ladder = {"open": "initial", "Todo": "initial", "In Progress": "in_flight",
+                  "Merged": "code_landed", "closed": "terminal", "Done": "terminal"}
         return {
-            "placed": [word for word in words if word in ("open", "closed")],
-            "short": [word for word in words if word == "open"],
-            "unanswered": [word for word in words if word not in ("open", "closed")],
+            "item": held.get("number") or held.get("key"), "title": held.get("title"),
+            "status": word if word in ladder else None, "role": ladder.get(word),
+            "bar": "Done",
+            "reached": ladder[word] == "terminal" if word in ladder else None,
+            "closed": state == "closed" if state else None,
+            "dropped": state == "closed"
+            and as_text(held.get("state_reason")) in ("not_planned", "duplicate"),
+            "repo": held.get("repo"),
+            "labels": [as_block(one).get("name") for one in as_list(held.get("labels"))],
         }
+
+    def roles_before(self, role: str, /) -> list[str]:
+        ladder = ["initial", "in_flight", "code_landed", "terminal"]
+        return ladder[: ladder.index(role)] if role in ladder else []
 
 
 class _ARoot:
@@ -2875,16 +3456,18 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         nothing = brief_lines(
             [empty], no_iteration, plan_reading(clone),
             {"item": "45", "title": "the title of 45", "title_unread": None,
-             "passed_over": [], "unread": None},
+             "passed_over": [], "unchecked": None, "cut": False, "unread": None},
         )
         check("⛔ with nothing in flight, nothing stale and nothing unread the opening fits "
               "one screen", len(nothing) <= 8, repr(nothing))
-        check("it says what was checked, that the iteration went unread, and the next item "
-              "by identifier and title",
-              any("Nothing is in flight. Checked:" in line for line in nothing)
+        check("it says nothing is in progress, that the iteration went unread, and the next "
+              "item by identifier and title",
+              any(line == "- Nothing in progress." for line in nothing)
               and any("Went unread" in line for line in nothing)
-              and any('#45 "the title of 45"' in line and "nothing was started" in line
+              and any('#45 "the title of 45"' in line and "Nothing was started" in line
                       for line in nothing), repr(nothing))
+        check("⛔ and what was checked to say so is not in the opening",
+              not any("Checked" in line for line in nothing), repr(nothing))
         local = str(Path(scratch) / "local")
         run(scratch, "init", "--quiet", "--initial-branch=main", local)
         hostless = in_flight(local, tree_dir="trees", titles=titled, occupants=nobody)
@@ -3062,7 +3645,7 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
             no_iteration, plan_reading(clone), None,
         )
         check("⛔ *nothing is in flight* is not said where a listing went unread",
-              not any("Nothing is in flight." in line for line in blind_lines)
+              not any("Nothing in progress." in line for line in blind_lines)
               and any("not everything could be checked" in line for line in blind_lines),
               repr(blind_lines))
 
@@ -3101,6 +3684,55 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
               whole_brief["next"] is not None and whole_brief["next"]["item"] == "45"
               and any('#45 "the title of 45"' in line for line in whole_brief["lines"]),
               repr(whole_brief["next"]))
+        boarded = brief(
+            _AProject(clone, {
+                "branch_model.tree_dir": "trees",
+                "readiness": [{"check": "label_absent", "label": "hands-on",
+                               "stop": "He writes it himself."}],
+                "deploy": [{"name": "dev", "invoke": "command", "advances": "terminal"}],
+            }, {"release": {"current": "stated"}}),
+            tracker=_ATracker(
+                {"open_groupings", "grouping_items", "read_blockers", "read_item"},
+                listed={"open": [{"value": "1.0"}, {"value": "0.2"}], "unplaced": []},
+                held={"1.0": [{"number": 90, "state": "open", "status": "Todo"}],
+                      "0.2": [{"number": 60, "state": "closed", "status": "Done"},
+                              {"number": 70, "title": "a landed item", "state": "closed",
+                               "status": "Merged"},
+                              {"number": 65, "state": "open", "status": "Todo",
+                               "labels": [{"name": "hands-on"}]},
+                              {"number": 78, "state": "open", "status": "Todo"}]},
+            ),
+            here=clone, changes=one_change, titles=titled, occupants=in_the_second,
+            orderer=lambda _root: (["65", "78"], "read"),
+            questions=["Which stack does the demo run on?"],
+        )
+        kept = " | ".join(boarded["record"])
+        said = " | ".join(boarded["lines"])
+        check("⛔ `brief` reads what a landed item owes, passes over the item the project "
+              "holds back, and offers the free one",
+              "it needs a `dev` deploy" in said and boarded["next"] is not None
+              and boarded["next"]["item"] == "78"
+              and "A question the last save left open" in said, repr(boarded["lines"]))
+        check("⛔ what was checked, the open value not shown, how the shown one was chosen "
+              "and the candidate passed over go to the record",
+              all(part in kept for part in (
+                  "checked for work in progress", "Release 1.0 is open and was not shown",
+                  "Release 0.2 was reported because", "passed over in the project's order",
+              )), kept)
+        check("⛔ and none of them is in the opening, which is three blocks",
+              not any(part in said for part in (
+                  "checked for", "not shown", "was reported because", "passed over", "1.0",
+              ))
+              and [line for line in boarded["lines"] if line.startswith("**")]
+              == ["**In flight**", "**Release 0.2 progress**", "**Next work**"],
+              repr(boarded["lines"]))
+        check("the role is told the reply is the opening and a request for a go, that the "
+              "record takes the rest, and how to name another value",
+              "request for a go" in boarded["report"][0]
+              and "`record`" in boarded["report"][1]
+              and any("--grouping-value" in line for line in boarded["report"]),
+              repr(boarded["report"]))
+
         def untitled(_item: str) -> tuple[Optional[str], Optional[str]]:
             return None, "the tracker said no to the title"
 
@@ -3141,23 +3773,26 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
                               occupants=nobody)
         check("⛔ with a plan recorded the ordering is not read and no next item is named",
               planned_brief["next"] is None
-              and not any("Next in the project's order" in line
+              and not any("next item in the project's order" in line
                           for line in planned_brief["lines"]), repr(planned_brief["lines"]))
         lines = brief_lines(
             [found],
-            {"values": [{"grouping": "sprint", "value": "Sprint 4", "marked_current": True,
-                         "closed": 15, "open": 9, "unplaced": 0, "cut": False,
+            {"values": [{"grouping": "sprint", "label": "Sprint", "value": "Sprint 4",
+                         "marked_current": True, "stated": False, "shown": True,
+                         "closed": 15, "done": 15, "bar": "Done", "open": 9, "unplaced": 0,
+                         "unplaced_items": [], "landed": [], "open_items": [], "cut": False,
                          "due": "2026-12-20", "unread": None}], "unread": [], "why": []},
             plan_reading(clone), offered,
         )
         heads = [line for line in lines if line.startswith("**")]
-        check("the opening answers in flight, then the iteration, then the plan",
-              heads == ["**In flight**", "**Iteration**", "**Plan**"], repr(heads))
+        check("the opening answers in flight, then the iteration's progress, then the next "
+              "work, and a value carrying its grouping's word says it once",
+              heads == ["**In flight**", "**Sprint 4 progress**", "**Next work**"], repr(heads))
         check("each item is named with its title, its branch and who holds it",
               any('#42 "the title of 42"' in line and "`feature/42-second`" in line
                   and "another session" in line for line in lines), repr(lines))
         check("the iteration carries its closed and open counts and its date",
-              any("Sprint 4: 15 closed, 9 open, due 2026-12-20" in line for line in lines),
+              any("15 of 24 items closed (63%); due 2026-12-20." in line for line in lines),
               repr(lines))
         check("a recorded plan is shown in the person's words",
               any("1. finish the review" in line for line in lines), repr(lines))
@@ -3251,6 +3886,9 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
 
     print()
     print("how far the iteration is")
+    no_iteration_here: Iteration = {
+        "values": [], "unread": ["this project plans its items in no iteration"], "why": [],
+    }
     none_planned = iteration({}, _ATracker(set()))
     check("⛔ a project planning in no iteration says it went unread",
           none_planned["values"] == [] and len(none_planned["unread"]) == 1, repr(none_planned))
@@ -3289,15 +3927,271 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
           [(one["value"], one["closed"], one["open"], one["due"])
            for one in open_ones["values"]] == [("0.4.0", 2, 1, "2026-12-20")], repr(open_ones))
     open_lines = brief_lines([], open_ones, plan_reading(os.getcwd()), None)
-    check("⛔ and it is named as open, not as the current one",
-          [one["marked_current"] for one in open_ones["values"]] == [False]
-          and any("marks none as the current one" in line for line in open_lines)
-          and not any("marks none" in line
-                      for line in brief_lines([], marked, plan_reading(os.getcwd()), None)),
-          repr(open_lines))
+    check("⛔ and it is shown without being called the current one",
+          [(one["marked_current"], one["stated"], one["shown"])
+           for one in open_ones["values"]] == [(False, False, True)], repr(open_ones))
     check("⛔ a listing the tracker cut is counted as at least that many, and says so",
           [one["cut"] for one in open_ones["values"]] == [True]
           and any("at least" in line for line in open_lines), repr(open_lines))
+    versions = {"open": [{"value": "1.0"}, {"value": "2.0"}, {"value": "3.0"},
+                         {"value": "0.2"}], "unplaced": []}
+    in_the_version: list[Value] = [
+        {"number": 60, "state": "closed", "status": "Done"},
+        {"number": 61, "state": "closed", "status": "Done"},
+        {"number": 67, "state": "closed", "status": "Done"},
+        {"number": 70, "title": "a landed item", "state": "closed", "status": "Merged"},
+        {"number": 78, "state": "open", "status": "Todo"},
+        {"number": 65, "state": "open", "status": "Todo", "labels": [{"name": "hands-on"}]},
+        {"number": 66, "state": "open", "status": "Todo"},
+    ]
+    planned: dict[str, list[Value]] = {
+        "1.0": [{"number": 90, "state": "open", "status": "Todo"}],
+        "2.0": [{"number": 91, "state": "open", "status": "Todo"}],
+        "3.0": [], "0.2": in_the_version,
+    }
+    waits: dict[str, list[Value]] = {
+        "66": [{"number": 65, "state": "open"}], "78": [{"number": 61, "state": "closed"}],
+    }
+    reads = {"open_groupings", "grouping_items", "read_blockers", "read_item"}
+    by_hand = [("hands-on", "He writes it himself.")]
+    picked = iteration(release, _ATracker(reads, listed=versions, held=planned, blockers=waits),
+                       checks=by_hand)
+    check("⛔ with no value named, a value holding closed items is never dropped for the "
+          "ones listed ahead of it: every open value is counted and that one is shown",
+          [(one["value"], one["shown"]) for one in picked["values"]]
+          == [("1.0", False), ("2.0", False), ("3.0", False), ("0.2", True)], repr(picked))
+    named_one = iteration(release, _ATracker(reads, listed=versions, held=planned,
+                                             blockers=waits),
+                          stated={"release": "0.2"}, checks=by_hand)
+    check("⛔ the value named on the invocation is the iteration reported, and no other is",
+          [(one["value"], one["stated"], one["shown"]) for one in named_one["values"]]
+          == [("0.2", True, True)], repr(named_one))
+    unstarted = iteration(release, _ATracker(
+        reads, listed=versions, held={"1.0": planned["1.0"], "2.0": planned["2.0"]}))
+    check("where no open value holds a closed item, the first listed is the one shown",
+          [one["value"] for one in unstarted["values"] if one["shown"]] == ["1.0"],
+          repr(unstarted))
+    all_of_them = iteration(release, _ATracker(reads, listed=versions, held=planned),
+                            every=True)
+    check("every open value is shown where that is asked for",
+          [one["shown"] for one in all_of_them["values"]] == [True] * 4, repr(all_of_them))
+    version = named_one["values"][0]
+    check("⛔ an item closed on the host and short of the last status is counted closed and "
+          "kept apart as landed, never folded into finished or open",
+          (version["closed"], version["done"], version["open"]) == (4, 3, 3)
+          and [one["item"] for one in version["landed"]] == ["70"], repr(version))
+    check("each open item carries what a start of it would stop on: the project's own label "
+          "check, and the open items it waits on",
+          [(one["item"], one["stopped_by"], one["blocked_by"]) for one in version["open_items"]]
+          == [("78", [], []), ("65", ["hands-on"], []), ("66", [], ["65"])],
+          repr(version["open_items"]))
+    version["landed"][0]["owes"] = ["dev"]
+    no_plan: StatedPlan = {"path": None, "plan": None, "stated_on": None,
+                           "from_checkout": False, "unestablished": None, "report": []}
+    free_one: Offered = {"item": "78", "title": "the title of 78", "title_unread": None,
+                         "passed_over": ["#65 (held back by `hands-on`)"],
+                         "unchecked": None, "cut": False, "unread": None}
+    accepted = brief_lines([], named_one, no_plan, free_one,
+                           questions=["Which stack does the demo run on?"],
+                           stops=dict(by_hand))
+    check("⛔ the opening is three blocks and nothing else",
+          [line for line in accepted if line.startswith("**")]
+          == ["**In flight**", "**Release 0.2 progress**", "**Next work**"], repr(accepted))
+    check("⛔ the landed item is in flight with what it still owes, not *nothing in flight*",
+          '- #70 "a landed item" is closed but not `Done`; it needs a `dev` deploy.' in accepted,
+          repr(accepted))
+    check("the progress is closed over total with its share, and the count in the last status",
+          "- 4 of 7 items closed (57%), 3 of them `Done`." in accepted, repr(accepted))
+    check("⛔ the open items are grouped by who can take them and what blocks them, by "
+          "identifier, in the project's own words for a held one",
+          "- 3 open, all `Todo`:" in accepted
+          and '  - 1 held back by `hands-on` ("He writes it himself."): #65.' in accepted
+          and "  - 1 free to start: #78." in accepted
+          and "  - 1 blocked: #66 by #65." in accepted, repr(accepted))
+    check("⛔ next work is ordered: what a landed item owes, a question the last save left "
+          "open, then the first item that is free to start",
+          [line[:2] for line in accepted[accepted.index("**Next work**") + 1:]]
+          == ["1.", "2.", "3."]
+          and "`dev` deploy" in accepted[-3] and "#70" in accepted[-3]
+          and accepted[-2] == "2. A question the last save left open: Which stack does the "
+                              "demo run on?"
+          and '#78 "the title of 78"' in accepted[-1], repr(accepted[-3:]))
+    check("⛔ a candidate passed over is not offered, and is not in the opening either",
+          not any("#65" in line for line in accepted[accepted.index("**Next work**"):]),
+          repr(accepted))
+    check("⛔ no line of the accepted opening uses the procedure's own words",
+          procedure_words_in(accepted) == [], repr(procedure_words_in(accepted)))
+    shown_all = brief_lines([], all_of_them, no_plan, None)
+    check("⛔ other open values are in the opening only where they were asked for",
+          not any("1.0" in line for line in brief_lines([], picked, no_plan, None))
+          and any("Release 1.0 progress" in line for line in shown_all), repr(shown_all))
+    unasked_blockers = iteration(release, _ATracker(
+        reads, listed=versions, held=planned, fails="blockers"), stated={"release": "0.2"})
+    doubt = brief_lines([], unasked_blockers, no_plan, None)
+    check("⛔ an item whose blockers went unread is not checked, never free to start",
+          any("3 not checked for what blocks them" in line for line in doubt)
+          and not any("free to start" in line for line in doubt)
+          and any("the host said no" in one for one in unasked_blockers["why"]), repr(doubt))
+    past_the_bound = iteration(release, _ATracker(reads, listed=versions, held=planned,
+                                                  blockers=waits),
+                               stated={"release": "0.2"}, asked=1)
+    check("⛔ and neither is one past the bound on how many are asked",
+          [one["blockers_read"] for one in past_the_bound["values"][0]["open_items"]]
+          == [True, False, False], repr(past_the_bound))
+
+    def gated(item: str) -> tuple[list[str], list[str], Optional[str]]:
+        return {"65": (["held back by `hands-on`"], [], None),
+                "66": ([], ["65"], None)}.get(
+            item, ([], [], "the tracker said no" if item == "79" else None))
+
+    takeable = next_offered(os.getcwd(), [], orderer=lambda _root: (["65", "66", "78"], "read"),
+                            gate=gated)
+    check("⛔ an item the ordering offers that is held back or blocked is passed over, and "
+          "the first free one is the next work",
+          takeable["item"] == "78" and len(takeable["passed_over"]) == 2
+          and "held back by `hands-on`" in takeable["passed_over"][0]
+          and "blocked by #65" in takeable["passed_over"][1], repr(takeable))
+    unsure_next = next_offered(os.getcwd(), [], orderer=lambda _root: (["79"], "read"),
+                               gate=gated)
+    check("⛔ a candidate whose standing went unread is offered saying so, never as free",
+          unsure_next["item"] == "79" and unsure_next["unchecked"] == "the tracker said no"
+          and any("could not be checked" in line
+                  for line in brief_lines([], no_iteration_here, no_plan, unsure_next)),
+          repr(unsure_next))
+    bounded = next_offered(os.getcwd(), [], orderer=lambda _root: (["65", "66", "78"], "read"),
+                           gate=gated, read=2)
+    check("⛔ and past the bound on candidates read none is offered, said as not checked",
+          bounded["item"] is None and bounded["cut"] is True
+          and any("the rest were not checked" in line
+                  for line in brief_lines([], no_iteration_here, no_plan, bounded)),
+          repr(bounded))
+    board = _AProject(os.getcwd(), {
+        "readiness": [{"check": "label_absent", "label": "hands-on",
+                       "stop": "He writes it himself."},
+                      {"check": "no_open_blockers", "stop": "It waits on another."},
+                      {"check": "state_is", "roles": ["initial", "in_flight"]}],
+        "deploy": [{"name": "dev", "invoke": "command", "advances": "terminal"},
+                   {"name": "preview", "invoke": "command", "advances": "code_landed"},
+                   {"name": "production", "invoke": "not_implemented",
+                    "reason": "not built"}],
+    }, release)
+    a_port = _ATracker(reads)
+    check("what a landed item owes is read off the project's own targets: each one advancing "
+          "items past the role it stands in, the position asked of the port",
+          moved_on_by(board, a_port, "code_landed") == ["dev"]
+          and moved_on_by(board, a_port, "in_flight") == ["dev", "preview"]
+          and moved_on_by(board, a_port, "terminal") == []
+          and moved_on_by(board, a_port, None) == [] and moved_on_by(board, None, "initial") == [],
+          repr(moved_on_by(board, a_port, "code_landed")))
+    check("and the label checks are read off the project's own readiness list",
+          label_checks(board.get("readiness")) == by_hand, repr(label_checks(board.get("readiness"))))
+    check("the statuses a start accepts are the readiness list's own, and the first one "
+          "where it lists none",
+          startable_roles(board.get("readiness")) == ("initial", "in_flight")
+          and startable_roles([]) == ("initial",), repr(startable_roles(board.get("readiness"))))
+
+    odd_ones: dict[str, list[Value]] = {"0.2": [
+        {"number": 5, "state": "open", "status": "Triage"},
+        {"number": 6, "state": "closed", "status": "Triage"},
+        {"number": 70, "state": "open", "status": "Merged"},
+        {"number": 9, "title": "a dropped item", "state": "closed",
+         "state_reason": "not_planned", "status": "Todo"},
+        {"number": 78, "state": "open", "status": "Todo"},
+    ]}
+    odd = iteration(release, _ATracker(reads, listed=versions, held=odd_ones),
+                    stated={"release": "0.2"})
+    odd_value = odd["values"][0]
+    odd_lines = brief_lines([], odd, no_plan, None)
+    check("⛔ an open item nothing here places is named, and is never *nothing open*",
+          odd_value["unplaced"] == 2 and odd_value["unplaced_items"] == ["5"]
+          and "- 2 in a state nothing here maps, open: #5." in odd_lines
+          and not any("Nothing open" in line for line in odd_lines), repr(odd_lines))
+    only_adrift = brief_lines([], iteration(
+        release, _ATracker(reads, listed=versions, held={"0.2": odd_ones["0.2"][:1]}),
+        stated={"release": "0.2"}), no_plan, None)
+    check("⛔ nor where it is the only open item of the value",
+          not any("Nothing open" in line for line in only_adrift)
+          and any("#5" in line for line in only_adrift), repr(only_adrift))
+    check("⛔ an open item whose status is past the ones a start accepts is already started, "
+          "with its status, never free to start",
+          "  - 1 already started: #70 (`Merged`)." in odd_lines
+          and "  - 1 free to start: #78." in odd_lines, repr(odd_lines))
+    check("⛔ an item the host closed without its work is counted closed and owes nothing",
+          odd_value["closed"] == 1 and odd_value["landed"] == []
+          and not any("#9" in line for line in odd_lines), repr(odd_lines))
+    accepting = iteration(release, _ATracker(reads, listed=versions, held=odd_ones),
+                          stated={"release": "0.2"}, startable=("initial", "code_landed"))
+    check("a status the project's own start accepts is not *already started*",
+          [one["started"] for one in accepting["values"][0]["open_items"]] == [False, False],
+          repr(accepting["values"][0]["open_items"]))
+    keyed_value: Grouped = {
+        "grouping": "sprint", "label": "Sprint", "value": "4", "marked_current": True,
+        "stated": False, "shown": True, "closed": 0, "done": 0, "bar": "Done", "open": 1,
+        "unplaced": 0, "unplaced_items": [], "landed": [], "cut": False, "due": None,
+        "unread": None,
+        "open_items": [{"item": "PRJ-12", "title": None, "status": "Todo", "role": "initial",
+                        "started": False, "stopped_by": [], "blocked_by": [],
+                        "blockers_read": True, "owes": []}],
+    }
+    keyed_flight: Flight = {
+        "item": "12", "title": "a title", "title_unread": None, "branch": "feature/12-a",
+        "change": None, "change_unread": False, "working_copy": None, "mine": False,
+        "landed": False, "holder": HELD_ELSEWHERE, "said": "held", "unestablished": [],
+    }
+    keyed_lines = brief_lines(
+        [{"root": ".", "checked": [], "unread": [], "why": [], "items": [keyed_flight]}],
+        {"values": [keyed_value], "unread": [], "why": []}, no_plan, None)
+    check("⛔ an item in flight under its bare number is already started where the tracker "
+          "names it by its key",
+          "  - 1 already started: PRJ-12." in keyed_lines
+          and not any("free to start" in line for line in keyed_lines), repr(keyed_lines))
+    still_waiting = blockers_of(_ATracker(reads, blockers={"78": [
+        {"number": 61, "state": "closed", "state_reason": "not_planned"},
+        {"number": 62, "state": "closed", "state_reason": "completed"},
+        {"number": 63, "state": "open", "repo": "another/place"},
+        {"number": 64, "state": "open", "repo": "Here/Now"},
+    ]}), "78", "here/now")
+    check("⛔ a blocker closed without its work still blocks, one that landed does not, and "
+          "one held in another repository is named with it",
+          still_waiting == (["61", "another/place#63", "64"], None), repr(still_waiting))
+    two_groupings: dict[str, Block] = {"release": {"current": "stated"},
+                                       "sprint": {"current": "discoverable"}}
+    half_read = iteration(two_groupings, _ATracker(
+        reads | {"read_current_grouping"}, current={"value": None}, listed=versions,
+        held=planned))
+    half_lines = brief_lines([], half_read, no_plan, None)
+    check("⛔ a grouping whose value went unread is said beside the one that was shown",
+          any("Release 0.2 progress" in line for line in half_lines)
+          and any("Went unread: the current sprint" in line for line in half_lines),
+          repr(half_lines))
+    beside_marked = iteration({"sprint": {"current": "discoverable"}}, _ATracker(
+        reads | {"read_current_grouping"}, current={"value": "4", "name": "Sprint 4"},
+        listed={"open": [{"value": "4"}, {"value": "5"}], "unplaced": []}), every=True)
+    check("every open value is shown where asked for under a marked value too, the marked "
+          "one once",
+          [(one["value"], one["marked_current"], one["shown"]) for one in beside_marked["values"]]
+          == [("Sprint 4", True, True), ("5", False, True)], repr(beside_marked))
+    many = _ATracker(reads, listed={"open": [{"value": str(number)} for number in range(60)],
+                                    "unplaced": []})
+    bounded_values = iteration(release, many)
+    check("⛔ the open values counted are held to a bound, and the rest are named as not "
+          "counted in the opening, never dropped",
+          len(many.counted) == VALUES_COUNTED
+          and any(f"{60 - VALUES_COUNTED} more open release value(s), not counted" in line
+                  for line in brief_lines([], bounded_values, no_plan, None)),
+          repr(len(many.counted)))
+    started_gate = gate_from(
+        _ATracker(reads, words={"80": "Merged"}, labels={"81": [{"name": "hands-on"}]},
+                  blockers={"82": [{"number": 65, "state": "open"}]}),
+        os.getcwd(), by_hand, {"PRJ-12": keyed_value["open_items"][0]})
+    check("⛔ a candidate the iteration did not read is asked of the tracker: one already "
+          "started, one held back and one blocked are each stopped on, and a known one is "
+          "found under either form of its identifier",
+          started_gate("80") == (["already in `Merged`"], [], None)
+          and started_gate("81") == (["held back by `hands-on`"], [], None)
+          and started_gate("82") == ([], ["65"], None)
+          and started_gate("12") == ([], [], None),
+          repr([started_gate(one) for one in ("80", "81", "82", "12")]))
     blind = iteration(release, _ATracker(set()))
     check("⛔ a tracker that marks none and lists none is unread",
           blind["values"] == [] and len(blind["unread"]) == 1, repr(blind))
@@ -4620,6 +5514,10 @@ class _Arguments:
     missing: str
     transcript: str
     here: str | None
+    grouping_value: str | None
+    grouping: str | None
+    all_values: bool
+    open_question: list[str]
     file: str | None
     session: str | None
     form: bool
@@ -4661,6 +5559,24 @@ def main(argv: list[str] | None = None) -> int:
     opening.add_argument(
         "--here", default=None, metavar="DIR",
         help="the directory the session stands in, where it is not this process's own",
+    )
+    opening.add_argument(
+        "--grouping-value", default=None, metavar="VALUE",
+        help="the grouping value the person is working in, where the tracker marks none "
+             "current (§ 4.8's `current: stated`)",
+    )
+    opening.add_argument(
+        "--grouping", default=None, metavar="NAME",
+        help="which grouping `--grouping-value` names, where the project carries several",
+    )
+    opening.add_argument(
+        "--all-values", action="store_true",
+        help="show every open value of a grouping, not only the one being worked in",
+    )
+    no_question: list[str] = []
+    opening.add_argument(
+        "--open-question", action="append", default=no_question, metavar="TEXT",
+        help="a question the last save left open, in its own words; once per question",
     )
 
     claimed = sub.add_parser("claim-reading", help="one claim's reading, for `brief`")
@@ -4823,7 +5739,27 @@ def main(argv: list[str] | None = None) -> int:
     except Exception:  # noqa: BLE001 -- the port's absence is reported, never raised
         tracker = None
     if args.what == "brief":
-        _print(brief(configuration, tracker=tracker, here=args.here))
+        named: dict[str, str] = {}
+        if args.grouping_value is not None:
+            carried = configuration.groupings
+            takes_one = [
+                name for name, block in carried.items() if block.get("current") == "stated"
+            ]
+            asked_of = [args.grouping] if args.grouping else takes_one
+            if len(asked_of) != 1 or asked_of[0] not in takes_one:
+                # ⛔ Under `discoverable` the value is the tracker's to mark, and one
+                # named beside it would be a second answer free to disagree (§ 4.8).
+                print(
+                    "`--grouping-value` names the value of one grouping whose `current` is "
+                    f"`stated`, and this project carries {', '.join(sorted(takes_one)) or 'none'} "
+                    f"of those among {', '.join(sorted(carried)) or 'no grouping'}: say which "
+                    "with `--grouping` (§ 4.8).",
+                    file=sys.stderr,
+                )
+                return COULD_NOT_BE_READ
+            named[asked_of[0]] = args.grouping_value
+        _print(brief(configuration, tracker=tracker, here=args.here, stated_values=named,
+                     every=args.all_values, questions=args.open_question))
         return 0
     taken = readings(configuration, tracker=tracker)
     _print({

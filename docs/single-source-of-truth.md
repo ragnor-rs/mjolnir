@@ -3739,8 +3739,19 @@ What it holds:
   and those runs, so reading what is in flight and naming an item are shown to publish nothing
   and to change no file. The iteration is asserted through a stand-in port in each of its arms:
   no grouping planned, a value the tracker marks current with its date, several marked at once, a
-  call that did not go through, a listing of open values named as open and not as current, a
-  listing the tracker cut, and a tracker that lists none.
+  call that did not go through, a listing of open values shown without being called current, a
+  listing the tracker cut, and a tracker that lists none. Which value is the iteration is asserted
+  with four open values of which only the last holds closed items, with a value named, with none
+  holding any, with every one asked for under a stated and under a marked value, with sixty listed
+  against the bound, and with two groupings of which one went unread. Where an item stands is
+  asserted for one closed on the host and short of the last status, one closed without its work,
+  an open one nothing places, one past the statuses a start accepts, one held back by a label
+  check, one blocked, one whose blockers went unread and one past the bound on how many are asked;
+  a blocker closed without its work and one held in another repository are asserted apart. The
+  next item is asserted with a held-back, an already-started and a blocked candidate each passed
+  over, one whose standing went unread, and the bound on candidates read. One run of `brief` holds
+  that what was checked, a value not shown, how the shown one was chosen and a candidate passed
+  over reach `record` and no line.
 - **That the opening is written for a reader outside the procedure.** Every line the carrier writes
   for the two fixtures above is searched for the procedure's own words, with what sits between
   backticks or quotes left out as the tracker's and git's data. So is every line it writes where a
