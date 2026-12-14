@@ -179,10 +179,10 @@ RULES: list[dict[str, str]] = [
         "live": (
             "The table is the lines and nothing else. Directly after them a reply states the "
             "item's goal in a sentence or two, then the outcome, then anything the person must "
-            "decide, by the same subsection. What a pass does where the brackets of the current "
-            "step name the person or a resource another tree holds is stated under schema § The "
-            "loop → A go is asked for in the pass, and a wait is waited out. Read both there "
-            "before the first reply: neither is repeated here."
+            "decide, by the same subsection. What a pass does where the brackets of "
+            "`Current step` name the person or a resource another tree holds is stated under "
+            "schema § The loop → A go is asked for in the pass, and a wait is waited out. Read "
+            "both there before the first reply: neither is repeated here."
         ),
     },
     {
