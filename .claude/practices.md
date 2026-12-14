@@ -7,6 +7,14 @@ conversation
 
 Looked up at: https://code.claude.com/docs/en/sub-agents
 
+## A known false positive is suppressed by its exact identity, never by a pattern or a prefix
+
+issue 660: the env report's harness-set names, held as exact names in boundary.py, each joining on a
+measurement that is recorded with it
+
+Looked up at:
+https://docs.github.com/en/code-security/how-tos/secure-your-secrets/customize-leak-detection/exclude-folders-and-files
+
 ## Composing work starts on Opus at high, and the top family is taken only where Opus falls short
 
 the default level an item or a specification is composed at (§ 57); short means Opus at xhigh or max

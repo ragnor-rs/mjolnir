@@ -6266,6 +6266,17 @@ environment it was handed, so an arm that stopped would stop every session over 
 running it already owns. A project whose shell holds a credential no role needs learns it from the
 report.
 
+**A variable has one of three owners, and the report prints each class apart.** A name the list
+states is reported as stated, whoever set it. A name a project or the person running the session
+put in the shell, unstated, is the list a person acts on: removed from the shell, or added to
+`inherits` where a role reads it. A name the **harness** sets in every session is neither: no
+project and no shell profile put it there, so neither can take it out, and it is printed under a
+heading of its own that says a role's commands can still read it. ⛔ **A harness-set name no role
+reads is not added to `inherits` to quiet the report**: the list states what a role reads, and an
+entry made for the report's sake would say a role is handed a credential it never reads. Which
+names the harness sets is the harness's fact rather than any project's, so the names are held as
+exact names in the carrier, as the credential grammar is, and no key carries them.
+
 It is not a permission system. What a process can read is the operating system's answer; this is the
 project's statement of what it *means* to hand a role, and the gap between the two is what the
 report prints.
