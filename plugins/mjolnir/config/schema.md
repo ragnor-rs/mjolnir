@@ -5840,17 +5840,7 @@ spending it is the loop's business, not the harness's. The measurements, and why
 stated here, are in
 [`docs/configuration-surface.md`](../../../docs/configuration-surface.md#the-window-is-a-resource-the-loop-spends).
 
-⛔ **A role resolves a citation of this surface through its reader, `scripts/surface.py`, and never
-by opening the surface or by a slice it sized itself.** Handed the anchor as the citation spells it,
-the reader prints that heading's unit — the heading and its text down to the next heading of the
-same or a higher level — and its size; a `##` section prints its own text and a sized list of its
-subsections, which are read the same way. With no anchor it prints every `##` and `###` heading with
-its anchor and size, so the unit is picked before it is read. An anchor naming no heading is refused
-by name and never read as the nearest one: a wrong section read as the right one is the failure. It
-reads the copy [§ 1](#the-surface-is-resolved-beside-the-configuration) resolves for the skills
-root, and its anchors are the ones the single-source gate holds every citation to.
-
-Three more rules bind everywhere and have no setting; one store is a project's fact.
+Its rules bind everywhere and have no setting; one store is a project's fact.
 
 This is a facet and not one of the axes: whether an in-tree store is legal at all is decided by
 `branch_model.kind` (§ 10), and the rule below is read off that key.
@@ -5858,6 +5848,21 @@ This is a facet and not one of the axes: whether an in-tree store is legal at al
 § 8's `artifacts` map and this block share a word and are different facets: § 8 fixes the language,
 register and audience an artifact is *written* in — these ones included — and this section says
 where it lives and whether it is committed.
+
+### A citation of this surface is read through its reader
+
+⛔ **A role resolves a citation of this surface through its reader, `surface.py` in the same scripts
+directory as the `config.py` every role runs first, and never by opening the surface or by a slice
+it sized itself.** It reads the copy [§ 1](#the-surface-is-resolved-beside-the-configuration)
+resolves for the skills root it is handed as `--root`, and its anchors are the ones the
+single-source gate holds every citation to.
+
+| What the role holds | What it runs, and what comes back |
+|---|---|
+| A citation, `schema.md#<anchor>` in any spelling a carrier writes | `surface.py <anchor>`: the heading, its text down to the next heading of the same or a higher level, and its size in lines and bytes |
+| A `##` section's anchor | The same command: the section's own text, then each unit directly under it with its anchor and size, every one read by its own anchor |
+| A rule it needs, and no citation | `surface.py` with no anchor: every `##` and `###` heading in surface order with its anchor and size, then the unit it names |
+| An anchor the reader refuses | The refusal, which names the anchor. Never the nearest heading in its place, and never the surface opened instead: a wrong section read as the right one is the failure |
 
 ### A role boundary is a window boundary, and the artifact is what crosses it
 
@@ -7432,9 +7437,8 @@ and `instead` is, and `args_match` is legitimately absent — stated in prose, f
   against a form a project wrote and never becomes the match on the text of a call that
   [§ 19 → The command position](#the-command-position-and-why-the-whole-call-is-not-one) replaces.
   ⛔ The bounded form of reading this surface is its reader, which
-  [§ 11](#11-session-context) states: an entry refusing a read of the whole surface names the
-  reader's index — `surface.py` with no anchor — as its `instead`, and the unit the index names is
-  then read through the same reader by its anchor.
+  [§ 11](#a-citation-of-this-surface-is-read-through-its-reader) states: an entry refusing a read of
+  the whole surface names the reader's index — `surface.py` with no anchor — as its `instead`.
 - `reason` is what the call would put in the window, in the project's own terms, stated, not
   derived — the argument [§ 19](#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
   makes at its own `reason`.

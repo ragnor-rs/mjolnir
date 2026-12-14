@@ -2,8 +2,9 @@
 """Print the unit of the surface a citation names, or an index of its units with their sizes.
 
 A role cites `plugins/mjolnir/config/schema.md` by anchor, and the rule that it follows a citation
-through this reader rather than by opening the surface is `schema.md § 11 -> Session context`;
-§ 22 names it as the bounded form of a surface read. None of that is restated here.
+through this reader, and what it prints for each spelling it is handed, are `schema.md § 11 -> A
+citation of this surface is read through its reader`; § 22 names it as the bounded form of a
+surface read. None of that is restated here.
 
 The surface read is the one `config.surface_for` resolves for the skills root, so a tree under work
 reads its own copy. The heading parse and the anchor rule are the single-source gate's
@@ -12,15 +13,11 @@ carried here because an installed plugin has no `tools/`, and the self-test hold
 same answer on every heading of the surface, so they cannot part unseen.
 
 Usage:
-    surface.py [--root DIR]                  every `##` and `###` heading, in surface order,
-                                             with its anchor and the size of its unit
-    surface.py ANCHOR [--root DIR]           the unit ANCHOR names
+    surface.py [--root DIR]
+    surface.py ANCHOR [--root DIR]
     surface.py --self-test
 
-ANCHOR is spelled as a citation spells it: `22-what-enters-…`, `#22-what-enters-…`, or the whole
-link target `../../config/schema.md#22-what-enters-…`. The unit is the heading and the text down to
-the next heading of the same or a higher level. A `##` (or `#`) heading with headings under it
-prints its own text and the list of the units under it with their sizes, not their bodies.
+ANCHOR is a bare anchor, `#` and an anchor, or a whole link target ending in `schema.md#` and one.
 
 Exit status: 0 printed; 1 the anchor names no heading of the surface, or a path that is not the
 surface, and nothing is printed but the refusal; 2 the command line was refused.
@@ -155,18 +152,28 @@ def units(text: str) -> list[Unit]:
     return out
 
 
-def size(lines: list[str]) -> tuple[int, int]:
-    """(lines, bytes) of a run of lines as the file holds them, newlines included."""
-    return len(lines), sum(len(line.encode("utf-8")) + 1 for line in lines)
+def size(raw: list[str]) -> tuple[int, int]:
+    """(lines, bytes) of a run of lines kept with their own endings, as the file holds them.
+
+    ⚠️ Handed `splitlines(keepends=True)`, the split the outline's line indices come from, so a
+    separator other than a newline is counted as the bytes it is and a last line with none as none.
+    """
+    return len(raw), sum(len(line.encode("utf-8")) for line in raw)
 
 
 def children(found: list[Unit], unit: Unit) -> list[Unit]:
-    """The units directly under `unit`: the shallowest headings inside its extent."""
-    inside = [u for u in found if unit.heading.at < u.heading.at < unit.end]
-    if not inside:
-        return []
-    top = min(u.heading.level for u in inside)
-    return [u for u in inside if u.heading.level == top]
+    """The units directly under `unit`: each heading inside it that no earlier child contains.
+
+    ⚠️ Not the shallowest level inside it: a `####` standing before the first `###` of a section
+    is a unit of its own, and reading only `###` would print its body as the section's own text.
+    """
+    out: list[Unit] = []
+    reached = unit.heading.at + 1
+    for u in found:
+        if reached <= u.heading.at < unit.end:
+            out.append(u)
+            reached = u.end
+    return out
 
 
 def wanted(given: str) -> tuple[Optional[str], str]:
@@ -181,37 +188,45 @@ def wanted(given: str) -> tuple[Optional[str], str]:
 
 
 def unit_text(text: str, name: str) -> tuple[Optional[str], str]:
-    """(what the unit named `name` prints as, or None, and why not)."""
-    lines = text.splitlines()
+    """(what the unit named `name` prints as, or None, and why not).
+
+    The text is printed as the file holds it, line endings included, and ends at a newline.
+    """
+    raw = text.splitlines(keepends=True)
     found = units(text)
     unit = next((u for u in found if u.heading.anchor == name), None)
     if unit is None:
         return None, (f"`#{name}` names no heading of the surface. No nearer heading is read in "
                       f"its place; `surface.py` with no anchor prints every one.")
-    whole = size(lines[unit.heading.at:unit.end])
+    whole = size(raw[unit.heading.at:unit.end])
     under = children(found, unit) if unit.heading.level <= SUMMARISED else []
     if not under:
-        body = lines[unit.heading.at:unit.end]
         head = f"#{name} -- {whole[0]} lines, {whole[1]} bytes"
-        return "\n".join([head, ""] + body), ""
-    own = lines[unit.heading.at:under[0].heading.at]
-    printed = size(own)
+        return f"{head}\n\n{_ended(raw[unit.heading.at:unit.end])}", ""
+    own = _ended(raw[unit.heading.at:under[0].heading.at])
+    printed = size(raw[unit.heading.at:under[0].heading.at])
     head = (f"#{name} -- its own text, {printed[0]} lines, {printed[1]} bytes, of a section of "
             f"{whole[0]} lines, {whole[1]} bytes; what is under it is listed, not printed")
-    listing = [index_line(lines, u) for u in under]
-    return "\n".join([head, ""] + own + ["", "Under it:"] + listing), ""
+    listing = [index_line(raw, u) for u in under]
+    return f"{head}\n\n{own}\nUnder it:\n" + "\n".join(listing) + "\n", ""
 
 
-def index_line(lines: list[str], unit: Unit) -> str:
-    """One unit as the index and a section's listing print it."""
-    count, octets = size(lines[unit.heading.at:unit.end])
+def _ended(raw: list[str]) -> str:
+    """Lines kept with their endings, joined, with a newline after the last where it has none."""
+    joined = "".join(raw)
+    return joined if joined.endswith("\n") else joined + "\n"
+
+
+def index_line(raw: list[str], unit: Unit) -> str:
+    """One unit as the index and a section's listing print it, from lines with their endings."""
+    count, octets = size(raw[unit.heading.at:unit.end])
     return f"{'#' * unit.heading.level} #{unit.heading.anchor} -- {count} lines, {octets} bytes"
 
 
 def index_text(text: str) -> str:
     """Every `##` and `###` heading, in surface order, with its anchor and its unit's size."""
-    lines = text.splitlines()
-    return "\n".join(index_line(lines, u) for u in units(text) if u.heading.level in (2, 3))
+    raw = text.splitlines(keepends=True)
+    return "\n".join(index_line(raw, u) for u in units(text) if u.heading.level in (2, 3))
 
 
 def read_surface(root: str) -> tuple[str, str]:
@@ -236,7 +251,7 @@ def run(root: str, given: Optional[str], out: io.TextIOBase | None = None) -> in
         print(missing, file=sys.stderr)
         return UNRESOLVED
     print(f"surface: {path}", file=stream)
-    print(printed, file=stream)
+    print(printed, file=stream, end="")
     return PRINTED
 
 
@@ -260,8 +275,8 @@ def _gate_outline(text: str) -> Optional[list[tuple[int, int, str, str]]]:
 
 def disagreements(gate_marks: list[tuple[int, int, str, str]], ours: list[Heading]) -> list[str]:
     """Every heading where the gate's outline and this reader's differ."""
-    theirs = [tuple(m) for m in gate_marks]
-    mine = [tuple(h) for h in ours]
+    theirs = gate_marks
+    mine = [(h.at, h.level, h.title, h.anchor) for h in ours]
     out = [f"line {a[0] + 1}: the gate reads {a!r}, the reader {b!r}"
            for a, b in zip(theirs, mine) if a != b]
     if len(theirs) != len(mine):
@@ -274,7 +289,9 @@ def cited_anchors(skills: Path) -> list[str]:
     found: set[str] = set()
     pattern = re.compile(re.escape(SURFACE_NAME) + r"#([^)\s`]+)")
     for path in sorted(skills.glob("*/SKILL.md")):
-        found.update(pattern.findall(path.read_text(encoding="utf-8")))
+        for match in pattern.finditer(path.read_text(encoding="utf-8")):
+            name: str = match.group(1)
+            found.add(name)
     return sorted(found)
 
 
@@ -293,8 +310,14 @@ def _gate_unit(gate_marks: list[tuple[int, int, str, str]], total: int, name: st
         inside = [m for m in gate_marks[i + 1:] if m[0] < end]
         if level > 2 or not inside:
             return at, end, []
-        top = min(m[1] for m in inside)
-        return at, end, [m[0] for m in inside if m[1] == top]
+        # A heading is directly under the section where nothing inside before it is shallower.
+        listed: list[int] = []
+        shallowest = inside[0][1]
+        for mark in inside:
+            if mark[1] <= shallowest:
+                listed.append(mark[0])
+                shallowest = mark[1]
+        return at, end, listed
     return None
 
 
@@ -321,6 +344,7 @@ def self_test() -> int:
     root = config.REPO_ROOT
     path, text = read_surface(root)
     lines = text.splitlines()
+    raw = text.splitlines(keepends=True)
     read = _gate_outline(text)
     check("the gate is here to be agreed with", read is not None, f"no {GATE}")
     gate_marks = read or []
@@ -353,13 +377,13 @@ def self_test() -> int:
         body = out.split("\n", 3)[3] if out.count("\n") >= 3 else ""
         head = out.split("\n", 2)[1]
         if not listed:
-            expected = "\n".join(lines[at:end]) + "\n"
-            whole = size(lines[at:end])
+            expected = "".join(raw[at:end])
+            whole = size(raw[at:end])
             if body != expected or f"{whole[0]} lines, {whole[1]} bytes" not in head:
                 wrong.append(f"#{name}: printed other than lines {at + 1}-{end}")
             continue
-        own = "\n".join(lines[at:listed[0]])
-        if not body.startswith(own + "\n\nUnder it:\n") or f"{size(lines[at:listed[0]])[0]} lines" \
+        own = "".join(raw[at:listed[0]])
+        if not body.startswith(own + "\nUnder it:\n") or f"{size(raw[at:listed[0]])[0]} lines" \
                 not in head:
             wrong.append(f"#{name}: own text printed other than lines {at + 1}-{listed[0]}")
             continue
@@ -387,7 +411,12 @@ def self_test() -> int:
               f"#{sectioned.heading.anchor} printed a subsection's body or no listing")
 
     # An anchor matching no heading is refused by name, a planted misspelling included.
-    misspelt = (cited[0][:-1] if cited else "no-such-heading") + "x"
+    # A suffix rather than a changed letter, lengthened until no heading answers to it, so the
+    # plant is never a real anchor however the cited ones are spelt.
+    known = {h.anchor for h in outline(text)}
+    misspelt = (cited[0] if cited else "no-such-heading") + "-misspelt"
+    while misspelt in known:
+        misspelt += "-x"
     code, out, err = _captured(root, f"{SURFACE_NAME}#{misspelt}")
     check("a misspelt anchor exits non-zero naming it",
           code == UNRESOLVED and f"#{misspelt}" in err and not out, f"exit {code}, {err!r}")
@@ -404,14 +433,31 @@ def self_test() -> int:
     check("the index prints every `##` and `###` in order with its sizes",
           code == PRINTED and got == expect and shaped, f"{len(got)} rows, {len(expect)} headings")
 
+    # A `####` before a section's first `###` is listed as a unit of its own, never printed as the
+    # section's own text.
+    deep = "# T\n\n## A\n\nown\n\n#### Deep\n\ndeep body\n\n### B\n\nb body\n"
+    printed, _why = unit_text(deep, "a")
+    check("a deeper heading before the first subsection is listed, not printed",
+          printed is not None and "deep body" not in printed and "#deep -- " in printed
+          and "#b -- " in printed, f"{printed!r}")
+
+    # A unit's size is the bytes the file holds: a separator other than a newline counted as what
+    # it is, and a last line with no newline counted without one.
+    odd = "## A\n\nx\u2028y\nlast"
+    printed, _why = unit_text(odd, "a")
+    expected = f"{len(odd.splitlines())} lines, {len(odd.encode('utf-8'))} bytes"
+    check("a unit's size and text are the file's own bytes",
+          printed is not None and expected in printed and printed.endswith(odd + "\n"),
+          f"wanted {expected!r} and the text whole in {printed!r}")
+
     # The copy read is the one `surface_for` resolves: a skills root carrying its own surface.
     with tempfile.TemporaryDirectory() as scratch:
-        own = Path(scratch) / config.PLUGIN_IN_REPO / "config" / SURFACE_NAME
-        own.parent.mkdir(parents=True)
-        own.write_text("# Planted\n\n## 1. Only here\n\nplanted text\n", encoding="utf-8")
+        planted = Path(scratch) / config.PLUGIN_IN_REPO / "config" / SURFACE_NAME
+        planted.parent.mkdir(parents=True)
+        planted.write_text("# Planted\n\n## 1. Only here\n\nplanted text\n", encoding="utf-8")
         code, out, _err = _captured(scratch, "1-only-here")
         check("a skills root's own copy is the one read",
-              code == PRINTED and "planted text" in out and str(own) in out,
+              code == PRINTED and "planted text" in out and str(planted) in out,
               f"exit {code}, {out!r}")
         code, _out, _err = _captured(scratch, cited[0] if cited else "x")
         check("the installed copy is not read in its place", code == UNRESOLVED, f"exit {code}")
