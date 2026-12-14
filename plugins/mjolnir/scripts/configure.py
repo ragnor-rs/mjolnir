@@ -1967,6 +1967,32 @@ ANSWERED_BY: dict[str, Answer] = {
         "Asked with `try_it.steps.name`, whose answer gives what each step should answer.",
     ),
 
+    # --- § 57. The batch a person is asked to QA ---------------------------
+    "qa_batch.asked": ask(
+        "Once enough work has landed, should you be asked to QA it as a batch, with a "
+        "checklist built from the items and your verdict recorded on each? Unstated, nobody "
+        "is asked and landed work is looked at per item or not at all (§ 57).",
+    ),
+    "qa_batch.since": ask(
+        "From which commit or tag should landed work be counted? Nothing at or before it is "
+        "ever in a batch, so you are not asked about history (§ 57).",
+    ),
+    "qa_batch.closes_alone.labels": ask(
+        "Which kinds of item are a batch on their own, such as a feature? Name the labels. "
+        "Unstated, no kind closes a batch by itself (§ 57).",
+    ),
+    "qa_batch.closes_alone.changed_lines": ask(
+        "How large does one item's change have to be, in lines added plus lines deleted, to "
+        "be a batch on its own? Unstated, no size does (§ 57).",
+    ),
+    "qa_batch.bound.items": ask(
+        "How many smaller landed items make a batch? Unstated, no count closes one (§ 57).",
+    ),
+    "qa_batch.bound.changed_lines": ask(
+        "What total size of landed changes, in lines added plus lines deleted, makes a "
+        "batch? Unstated, no total closes one (§ 57).",
+    ),
+
     # --- § 54. The static type check ---------------------------------------
     "type_check.carrier": ask(
         "Is the code mjolnir runs here (your commands' scripts, skills and hooks) held "

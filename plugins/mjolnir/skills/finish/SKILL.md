@@ -835,6 +835,55 @@ a tree whose branch has landed is reaped on the event that opens a session as we
 That is not a licence to skip this step: the sweep exists for the landings this role never saw — a
 change merged in the host's web interface, or in another session.
 
+### The batch this landing may close
+
+Once the merge is read back, this role reads whether the landing closed a batch of work a person is
+asked to QA. [`§ 57`](../../config/schema.md#57-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item)
+states what a batch is, what closes one, what the ask carries and what a verdict has to be. What is
+this role's is the commands and their order. The carrier fetches nothing, so the code root's copy
+of the integration branch is fetched first, and `<code-root>` is that checkout:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" decide --root <code-root>
+```
+
+- **It exits 3** ⇒ the project asks for no batch QA, and the reply mentions none.
+- **It exits 4** ⇒ no batch is closed. The reply carries its `reason` in one line.
+- **It exits 5** ⇒ a batch is closed, already asked, and waiting on the person. The reply names it
+  by its `batch` and asks nothing again.
+- **It exits 2** ⇒ the batch went unread, and the reply says so as it printed it. ⛔ Never *no
+  batch*.
+- **It exits 0** ⇒ the ask is owed now, and it is put in this reply:
+
+  ```bash
+  gh pr view <number> --repo <owner>/<repo> --json body --jq .body > <a file per item>
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" checklist --root <code-root> \
+    --evidence <item>=<its merged change's body> [--grouping-qa <what milestone.py qa-read printed>]
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" asked --root <code-root> --batch <the batch>
+  ```
+
+  `--evidence` is given once per item whose merged change this role can read, through whatever
+  reads a change's body on this project's host; an item given none is shown with its evidence
+  unread. The reply carries the checklist's `ask` whole, and `asked` is run once it has.
+
+**The person's answer is recorded as they gave it**, in the pass it arrives in, by
+[`§ 57 → The verdict`](../../config/schema.md#the-verdict-a-person-gives-on-each-item). Write it in the form
+`qa_batch.py form` prints, one entry per item with their own words, and hand it over:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" record --root <code-root> --file <the verdicts>
+```
+
+- ⛔ **A refusal is fixed by asking, never by filling in.** An item the person said nothing about is
+  asked about, or recorded as `not_checked` in their words where they say they did not look.
+- ⛔ **A run that cannot reach a person stops with the ask put**, and records nothing.
+- **Every item `record` or `decide` lists under `owed` is followed up in the same pass**, by
+  [`§ 57 → What a failed item becomes`](../../config/schema.md#what-a-failed-item-becomes). Where it
+  owes `step_back`: `qa_batch.py follow --root <code-root> --item <N> --step-back`. Where it owes
+  `file`, or the step back was refused: the filing role at [`skills/file-work-item/`](../file-work-item/)
+  files the failure from the person's words, and
+  `qa_batch.py follow --root <code-root> --item <N> --filed <the new item>` names it.
+
 ## 11. The reply
 
 The reply opens with the position statement, and what this section lists goes below the outcome
@@ -871,6 +920,9 @@ content enumerates. The reply carries:
   host was found to permit; and which of the three `delete_branch` arms applied;
 - which port fallback was taken, where one was, and any sibling change that is holding the item
   where it is;
+- where the project asks for batch QA, what `qa_batch.py decide` read: the batch and why it is
+  open, the ask put whole, the batch named as waiting, or that it went unread; and every item
+  still owed a follow-up, with what was done about it;
 - anything that could not be established, named rather than omitted
   ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish));
 - anything needing the person running this, asked with the options. The pass is not finished while

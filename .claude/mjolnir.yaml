@@ -103,6 +103,11 @@ host:
     - workflow: "Fit check carrier"
       mirrors: "python3 plugins/mjolnir/scripts/fit.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # ⚠️ `qa_batch` below asks nobody, so what this run holds is every shape § 57 refuses, planted
+    # against a scratch repository and a tracker the suite fakes.
+    - workflow: "Batch QA carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/qa_batch.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     # ⚠️ `try_it` below names no target, so what this run holds is every shape § 53 refuses,
     # planted against a scratch repository and a stack the suite fakes with a marker file.
     - workflow: "Try-it carrier"
@@ -1284,6 +1289,12 @@ fit_check:
   runs: at_filing
   sources: ["docs/divergences-and-rulings.md", "plugins/mjolnir/config/schema.md"]
   corpus: skip
+
+qa_batch:
+  # § 57's default, and a measurement rather than a choice left unmade: what this repository
+  # ships is text and the scripts that hold it, so there is no running work for a person to try,
+  # and every landing is read by its one author at the merge ask.
+  asked: never
 
 try_it:
   # § 53's absent case, and a measurement rather than a default: `deploy: []` above, so there is

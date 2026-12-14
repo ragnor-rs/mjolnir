@@ -627,6 +627,11 @@ fit_check:
   sources: []
   corpus: skip
 
+qa_batch:
+  # § 57's default, written rather than left out: no batch is formed and nobody is asked to QA
+  # landed work as a set.
+  asked: never
+
 try_it:
   # § 53's absent case: no not-live target is named, so `human_verification` is put as before
   # and the hand-over says no target is configured.

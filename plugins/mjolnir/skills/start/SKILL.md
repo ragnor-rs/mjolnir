@@ -55,6 +55,18 @@ the environment it was handed. What it reports goes in the reply — a variable 
 said it hands a role is either a credential to remove from the shell or a name to add to the list,
 and both of those are a person's call rather than this role's.
 
+A batch of landed work waiting on the person's QA is named here too, before an item is taken:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" decide
+```
+
+[`§ 57`](../../config/schema.md#the-ask-made-once) states what each answer means. Exit 3 and exit 4
+put nothing in the reply. Exit 5 names the batch as waiting on the person, and exit 0 names it as
+closed with its ask owed, which the finishing role puts after a merge.
+An item listed under `owed` is named with what it owes. ⛔ **None of them stops this pass**, and the
+ask is not put again here unless the person asks for it.
+
 Throughout, `<code-root>` is the root the reader resolved for **this item** — one of several where
 § 1's collection carries several, read off the item in step 3 by
 [`§ 4.7`](../../config/schema.md#47-code-root) — and every `git` call names it, per § 1.
@@ -594,6 +606,14 @@ where the grouping's items landed, each criterion read with `milestone.py qa-tak
 value> --criterion <id> --command <the reading> --root <that tree>` or stood uncovered with
 `milestone.py qa-uncover … --reason <why>`, and then `milestone.py qa-read` reported whole —
 every criterion with its evidence, uncovered with its reason, or open.
+
+**Then the batch the run landed**, where the project asks for batch QA:
+`qa_batch.py decide --grouping-done <the value>`, and on exit 0 the ask: `qa_batch.py checklist`
+with the same flag, each item's merged change handed over as `--evidence <item>=<its body>` and
+what `milestone.py qa-read` printed as `--grouping-qa`, its `ask` put whole in the reply, and then
+`qa_batch.py asked --batch <the batch>`
+([§ 57](../../config/schema.md#the-ask-made-once)). The answer is recorded as
+[§ 57 → The verdict](../../config/schema.md#the-verdict-a-person-gives-on-each-item) states.
 
 ⛔ **Then the pass ends with the deploy, the release and the acceptance named as the person's.**
 None of them is entered here, by § 51 → What stays the person's: each is its own role and asks its

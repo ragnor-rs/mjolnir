@@ -8973,7 +8973,7 @@ member of a list sits at no path a marker can reach:
 
 ```yaml
 reversals:
-    trigger: merged_under_a_later_role | work_added_under_a_finished_item | acceptance_rejected | claim_released
+    trigger: merged_under_a_later_role | work_added_under_a_finished_item | acceptance_rejected | claim_released | qa_rejected
     to_role: "<one of § 4.2's own roles, read there>"
     writer:  "<one of § 4.2's own writers, read there>"
 ```
@@ -9013,11 +9013,14 @@ and so steps an already-deployed item back with no rule anywhere and nothing rep
 
 Both halves of that pair have a caller, and they are different roles.
 [§ 33](#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s role reads an item's role
-where it advances it and is held to the rule below. The **ask for a step back** has two callers.
+where it advances it and is held to the rule below. The **ask for a step back** has three callers.
 One is [§ 39](#what-a-failing-criterion-does-and-the-step-this-facet-does-not-invent)'s, made on
 this section's `acceptance_rejected` trigger when a criterion fails against the target the item was
-deployed to. The other is the claim's own carrier, made on `claim_released` when a claim is given
-up with its work unlanded ([§ 10](#the-claim-on-a-work-item)). Neither invents an edge of its own:
+deployed to. Another is the claim's own carrier, made on `claim_released` when a claim is given
+up with its work unlanded ([§ 10](#the-claim-on-a-work-item)). The third is the batch QA carrier,
+made on `qa_rejected` when a person fails a landed item in a batch's QA
+([§ 57](#57-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item)). None invents an
+edge of its own:
 a project ruling none has the ask refused with this key named. The other two triggers are reached
 by no invocation; what is stated for each of them is the rule.
 
@@ -9041,6 +9044,14 @@ advances an item to `in_flight` when its claim is taken, so a claim given up unl
 item standing in a role nothing is working it under. No project was measured stepping such an item
 back, which is why the edge is ruled per project like every other and `[]` leaves the item where
 the claim put it.
+
+⚠️ `qa_rejected` is not the survey's either, and it is not `acceptance_rejected` under another
+name. That trigger is a criterion failing against a target the item was deployed to, and a project
+ruling it has ruled where a deployed item goes. A batch's QA is given on landed work, deployed or
+not, so reusing the word would step an item back on a ruling made for a different event. It is
+admitted on the same test as `claim_released`: the procedure's own act creates the case, since
+§ 57 is what asks the person. A project ruling no edge for it has a failed item answered by a filed
+item instead.
 
 Every deploying carrier in the survey was read in full for
 [§ 33](#33-the-deploy-targets-and-what-reaching-one-invokes), and the case is **unreachable by
@@ -13925,6 +13936,153 @@ Every operation exits 2 where something could not be read, and `run` and `read` 
 the project states no `at_release`. A version is kept under a file name derived from it, so any
 value a grouping carries can be one. Which tests an item names, and whether they exercise it, are
 § 55's.
+
+## 57. The batch a person is asked to QA, and the verdict recorded per item
+
+```yaml
+qa_batch:
+  asked: never | on_close       # default: never
+  since: "<a commit or tag>"    # required_when: qa_batch.asked = on_close
+  closes_alone:
+    labels: []                  # default
+    changed_lines: <lines added plus lines deleted by one item's change>
+  bound:
+    items: <how many landed items close a batch>
+    changed_lines: <lines added plus lines deleted, across the landed changes>
+```
+
+Every look a person takes at the work is per item or never.
+[§ 41](#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)'s acceptance
+judges one deployed item, and only when a person starts it.
+[§ 51](#the-groupings-qa)'s grouping QA is machine readings, reported and then left. A project
+carrying no grouping ([§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into)) has no point at
+which a set of landed work is complete at all. So a person is asked about every item, which costs
+too much for a typo fix, or about none, and nothing tells them what to try or records what they
+found (#584).
+
+This facet states when landed work is a **batch**, has the person asked for QA once when one
+closes, and records their verdict on each item. It is no further leg of [§ The loop](#the-loop) and
+no `carriers` entry answers for it: the finishing role reads it after a merge, and the starting role
+before it takes an item.
+
+### What the project states about a batch
+
+| key | what it states |
+|---|---|
+| `asked` | `never`, the default, forms no batch, asks nobody, and no reply mentions one. `on_close` asks the person once when a batch closes |
+| `since` | the commit or tag landings are counted from. Nothing at or before it is ever in a batch, so a project turning this on is not asked about its history |
+| `closes_alone.labels` | the kinds of item that are a batch on their own: an item carrying one of these labels closes the batch it lands in |
+| `closes_alone.changed_lines` | the size at which one item's change closes a batch on its own |
+| `bound.items` | how many landed items close a batch |
+| `bound.changed_lines` | the total size, across the landed changes, that closes a batch |
+
+⛔ **A project asking for batch QA states at least one thing that closes a batch.** One stating
+none would accumulate landed work for ever and ask nobody, so it is refused. Each number is a whole
+number of one or more.
+
+⛔ **The size and the kind are read, never guessed.** A change's size is the lines it added plus the
+lines it deleted, read from the repository at the commit it landed as. A file git counts no lines
+of is named beside the size and adds nothing to it. An item's kind is the labels the tracker
+answers for it.
+
+### What a batch is
+
+A batch is the changes on the integration branch after `since` whose items carry no verdict, read
+newest first. It is derived from the repository and the tracker on every read, and the carrier
+keeps no record of its own: a store under a temporary directory does not outlive the days a batch
+takes to fill, and a verdict belongs on the item.
+
+- **It closes** when an item in it closes one on its own, or when a bound is reached. A run over a
+  grouping ([§ 51](#the-run-a-chain-of-workflows-split-at-every-ask)) that reads `done` closes the
+  batch of what it landed, whatever the bounds say.
+- **It is named** by the landings it runs between, oldest then newest.
+- **A change naming no item** is shown in the batch and counted in its size, and carries no verdict,
+  since a verdict is recorded on an item. A batch holding no item at all is not asked about.
+- **An item that lands again** awaits a verdict of its own. A verdict names the commits it was given
+  for, so an earlier one does not answer for a later landing.
+- ⛔ **What could not be read is not an empty batch.** An item or its comments the tracker did not
+  answer for, a `since` that names no commit on the branch, and a record edited after it was written
+  each stop the read, by [§ 2](#2-code-host)'s rule that absence of signal is not an answer.
+
+The branch read is the remote's copy where there is one, and nothing is fetched: the ref and the
+commit it stood at are reported. Only the integration branch is read, so a change landed on another
+of [§ 2](#2-code-host)'s `bases` joins a batch when it reaches that branch.
+
+### The ask, made once
+
+When a batch closes, the person is asked for QA in the reply, with the batch named and one section
+per item:
+
+- the item's identifier and title, and the change it landed as;
+- each criterion with what its evidence showed when the change merged, read from the `Evidence`
+  section of the merged change's body
+  ([§ 48](#the-section-the-changes-body-carries-and-the-merge-ask-it-holds)), with the tests tied
+  to it where the section shows them
+  ([§ 55](#55-an-items-criteria-tied-to-the-tests-that-exercise-them));
+- what is left for a person to try: every criterion no reading showed passing, and every criterion
+  of an item whose change shows no evidence.
+
+⚠️ The section is read and the bundle is not. A reading holds only at the state of the tree it was
+taken at, by § 48, and after the merge that tree is gone, so the bundle reads stale by its own rule.
+The section is the copy rendered at the merge ask. A change whose body was not handed over reads as
+evidence **unread**, never as none.
+
+Where a grouping keeps a contract, its own QA is cited in the ask by criterion and reading. Its
+wording and its evidence are § 51's and are not restated.
+
+⛔ **The ask is made once.** It is marked on the batch's newest item when it is put. A batch already
+asked reads as waiting on the person: it is named by the finishing role after a later merge and by
+the starting role before it takes an item, it blocks neither, and it is put again only where the
+person asks. What lands after the ask stays open for the next batch.
+
+### The verdict a person gives on each item
+
+The person answers per item: `passed`, `failed` or `not_checked`, in their own words. The verdict
+is written onto each item as a comment carrying the batch, the commits, the verdict, the words as
+they were given, who gave them and when.
+
+- ⛔ **A verdict covers its batch whole.** A file answering for some of a batch's items, or for an
+  item outside it, is refused and nothing is written. An item the person did not look at is
+  recorded as `not_checked`, in their words, which is what happened.
+- ⛔ **A verdict names a person.** One whose giver names the route is refused, as
+  [§ 43](#43-the-persons-go-on-the-approach-before-the-first-edit) refuses it, and a verdict with no
+  words is refused for the same reason. A run that cannot reach a person stops with the ask put and
+  records nothing.
+
+### What a failed item becomes
+
+⛔ **A failed verdict is work, and never only a remark.** One of two things follows it, and the
+carrier reports the item as owed until one has:
+
+- **The item is stepped back**, where the project rules a reverse edge for `qa_rejected`
+  ([§ 32](#32-a-status-that-moves-backwards)). The ask is made on that trigger and the edge decides
+  where the item goes.
+- **A new item is filed** through the filing role, where the project rules none or the step back was
+  refused, and named beside the verdict.
+
+Either way the failure is on the tracker: the verdict on the item it is about, and then the status
+or the item it led to.
+
+### The batch QA carrier, and what it never decides
+
+`plugins/mjolnir/scripts/qa_batch.py` is the one carrier.
+
+| subcommand | what it does | exits |
+|---|---|---|
+| `decide` | reads the batch and says whether it is closed | 0 closed and the ask is owed now, 4 no closed batch, 5 closed, asked and waiting on the person |
+| `checklist` | prints the ask, with each item's criteria, evidence and what is left to try | 0, or 1 where no item awaits a verdict |
+| `asked` | marks the batch as asked, on its newest item | 0 |
+| `form` | prints the verdict file's format | 0 |
+| `record` | holds a verdict file to this section and writes each verdict onto its item | 0, or 1 where it is refused |
+| `follow` | steps a failed item back, or names the item filed for it | 0, or 1 where it is refused |
+
+Every subcommand exits 3 where the project states `never`, and 2 where the configuration, the
+repository, a file or the tracker could not be read. `decide` reports every failed item still owed
+whatever else it reads. The carrier gives no verdict, judges no item and chooses no step: whether an
+item works is the person's, and which of the two follow-ups a failure gets is the project's ruling.
+
+What was measured: the carrier's own suite, over a scratch repository and a tracker it fakes. No
+project states `on_close` yet, so no batch has been closed against a real tracker.
 
 ## What the toolkit installs into a project, and what takes it out
 
