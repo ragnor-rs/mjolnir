@@ -11514,7 +11514,7 @@ ceiling and its target:
 | shrinks a baselined file or unit to its target | an entry whose file or unit no longer needs one: it comes off the baseline in the same change |
 | leaves an entry naming nothing a class holds | an entry for a file that is gone, a unit whose heading is gone, or a unit of a class with no unit target |
 | grows the always-loaded total above its ceiling | the total, the ceiling and every file and command making it up |
-| raises a ceiling, a target or `chars_per_token`, or adds an entry, against the base | the key, its value at the base and its value now |
+| raises a ceiling, a target or `chars_per_token`, adds an entry, or drops a glob, a command or a class, against the base | the key, its value at the base and its value now |
 | states a first budget naming a file or a unit the change adds or edits | the entry, which could be over because of the change |
 | could not be read | a file, a command, a base that could not be found, or a configuration at the base that could not be read — ⛔ never read as within budget |
 
@@ -11531,9 +11531,12 @@ A ceiling a change leaves above the file's new size is not refused. The run prin
 to write, and how far each baselined file and unit still is from its target, so a change that
 shrinks a file shows its progress in the build log.
 
-⚠️ **What is not held**: a class's `files` narrowed against the base, and the whole `budget` block
-removed. Each is an edit to the configuration a reviewer reads in the diff, and comparing globs
-would need the files each matched at the base, which the run does not read.
+A glob or a command the base states and the change no longer does — in a class's `files`, in
+`always_loaded.frontmatter` or `always_loaded.commands` — is read as a narrowing and refused with
+the rest of the table's last-but-two row, since a file taken out of every class is a file taken off
+every target. What the check deliberately does not hold is stated once, with the carrier's other
+limits, in
+[`single-source-of-truth.md`](../../../docs/single-source-of-truth.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks).
 
 A project stating no `budget` gets the footprint — each governed document's lines and characters —
 and nothing is refused, so the run never reads as holding a size nobody stated.

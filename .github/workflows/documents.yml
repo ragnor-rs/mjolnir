@@ -22,7 +22,8 @@ on:
   push:
     branches: [main]
 
-# No credential. The check reads the index and the files in it.
+# No credential. The check reads the index and the files in it, and, where a budget is stated, the
+# history at the merge base and the output of the commands the budget names (§ 38).
 permissions: {}
 
 jobs:

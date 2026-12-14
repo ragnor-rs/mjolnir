@@ -1872,13 +1872,10 @@ ANSWERED_BY: dict[str, Answer] = {
         "held: how many characters does one estimated token stand for? Four is the "
         "usual estimate for English prose (§ 38).",
     ),
-    "documents.budget.classes": ask(
-        "Which kinds of file are held to a size -- skill bodies, agent files, "
-        "documents? Name each as a class (§ 38).",
-    ),
     "documents.budget.classes.name": ask(
-        "What is this class called? ⛔ Unique: the ratchet matches a class to its "
-        "base by its name (§ 38).",
+        "Which kinds of file are held to a size -- skill bodies, agent files, "
+        "documents? Name each as a class: what is it called? ⛔ Unique: the ratchet "
+        "matches a class to its base by its name (§ 38).",
     ),
     "documents.budget.classes.files": ask(
         "Which tracked files does it hold, as globs relative to the code root? ⛔ A "
@@ -1899,13 +1896,11 @@ ANSWERED_BY: dict[str, Answer] = {
     "documents.budget.classes.unit_tokens": ask(
         "And in estimated tokens? Omit it where no section is held (§ 38).",
     ),
-    "documents.budget.baseline": ask(
+    "documents.budget.baseline.file": ask(
         "Which files and sections are over their target today? Each is listed with a "
         "ceiling at its size, and may only shrink; `[]` where none is. ⛔ A first "
-        "budget may name only files the same change leaves unchanged (§ 38).",
-    ),
-    "documents.budget.baseline.file": ask(
-        "Which file is over its target, relative to the code root (§ 38)?",
+        "budget may name only files the same change leaves unchanged. Which file is "
+        "over its target, relative to the code root (§ 38)?",
     ),
     "documents.budget.baseline.unit": ask(
         "Is it one section of that file rather than the whole of it? Name the "
@@ -1924,12 +1919,10 @@ ANSWERED_BY: dict[str, Answer] = {
         "Omit `always_loaded` where it is not. Where it is: which files' leading "
         "frontmatter is every session handed, as globs (§ 38)?",
     ),
-    "documents.budget.always_loaded.commands": ask(
-        "Which commands print what every session is handed -- a hook run on a "
-        "session's start? `[]` where none does (§ 38).",
-    ),
     "documents.budget.always_loaded.commands.command": ask(
-        "The command, run from the code root (§ 38).",
+        "Which commands print what every session is handed -- a hook run on a "
+        "session's start? `[]` where none does. The command, run from the code "
+        "root (§ 38).",
     ),
     "documents.budget.always_loaded.commands.input": ask(
         "What does it read on standard input -- the payload the harness hands a "

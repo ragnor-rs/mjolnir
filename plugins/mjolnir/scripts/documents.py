@@ -25,7 +25,10 @@ check below declares which it is:
              takes it to say.
 
 ⚠️ It needs no stack, no credential and no network: it reads the index and the
-files in it. ⛔ And it runs no project's own domain checks -- whether a project's
+files in it. ⚠️ Where a project states a budget, it also reads the history at
+the merge base and runs the always-loaded commands the budget names; the
+toolkit's own copy then derives the base branch through the claim carrier,
+which may ask the remote which branch is its default. ⛔ And it runs no project's own domain checks -- whether a project's
 request shapes each have a home in its layout is a property of that project's
 subject matter, which § 38 leaves in that project's own script.
 
@@ -1591,6 +1594,11 @@ def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
             problems.append(f"`{key}` is {is_!r} where the base {base['name']} states {was!r}: "
                             "a budget only shrinks once stated.")
 
+    def narrowed(key: str, was: list[str], is_: list[str]) -> None:
+        for gone in [one for one in was if one not in is_]:
+            problems.append(f"`{key}` no longer carries {gone!r}, which the base {base['name']} "
+                            "states: what it held is taken off the budget.")
+
     raised("documents.budget.chars_per_token", then.get("chars_per_token"),
            now.get("chars_per_token"))
     at_base = _entries(then)
@@ -1613,10 +1621,18 @@ def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
         for size in ("lines", "tokens", "unit_lines", "unit_tokens"):
             raised(f"documents.budget.classes {name!r} {size}", held.get(size),
                    classes[name].get(size))
+        narrowed(f"documents.budget.classes {name!r} files", _texts(held.get("files")),
+                 _texts(classes[name].get("files")))
     if then.get("always_loaded") is not None:
-        raised("documents.budget.always_loaded.tokens",
-               _block(then.get("always_loaded")).get("tokens"),
-               _block(now.get("always_loaded")).get("tokens"))
+        was_loaded, is_loaded = _block(then.get("always_loaded")), _block(now.get("always_loaded"))
+        for size in ("tokens", "target"):
+            raised(f"documents.budget.always_loaded.{size}", was_loaded.get(size),
+                   is_loaded.get(size))
+        narrowed("documents.budget.always_loaded.frontmatter",
+                 _texts(was_loaded.get("frontmatter")), _texts(is_loaded.get("frontmatter")))
+        narrowed("documents.budget.always_loaded.commands",
+                 [_text(entry.get("command")) for entry in _blocks(was_loaded.get("commands"))],
+                 [_text(entry.get("command")) for entry in _blocks(is_loaded.get("commands"))])
     return problems
 
 
@@ -1637,10 +1653,10 @@ def budget_report(subject: Subject) -> list[str]:
         ceiling = _sizes(entry, "lines", "tokens")
         line = (f"{_named(path, unit)}: {_shown(size)}, ceiling {_shown(ceiling)}, "
                 f"target {_shown(target)}")
-        lower = tuple(measured_ if bound is not None and measured_ < bound else None
-                      for measured_, bound in zip(size, ceiling))
-        if lower != (None, None):
-            line += f"; write the ceiling as {_shown((lower[0], lower[1]))}"
+        lower = (min(size[0], ceiling[0] if ceiling[0] is not None else size[0]),
+                 min(size[1], ceiling[1] if ceiling[1] is not None else size[1]))
+        if lower != ceiling:
+            line += f"; write the ceiling as {_shown(lower)}"
         said.append(line)
     loaded = _block(subject.budget).get("always_loaded")
     if loaded is not None:
@@ -1665,11 +1681,17 @@ def footprint(subject: Subject) -> list[str]:
     return found
 
 
-# The functions that read a size, which carry no numeric literal (§ 38).
+# The functions on the budget's path, which carry no numeric literal and read
+# no module-level name bound to one (§ 38). ⚠️ `headings` is the link check's
+# as much as the budget's, and its numbers are line offsets rather than sizes,
+# so it is named in `NOT_SIZES` rather than listed here; `UNIT_LEVELS` is the
+# heading depth a unit is cut at, never a size.
 BUDGET_FUNCTIONS = (
-    "split_front", "size_of", "units", "_sizes", "_over", "_budgeted", "_loaded",
-    "check_a_document_keeps_its_budget", "check_the_budget_only_shrinks", "budget_report",
+    "split_front", "size_of", "units", "_sizes", "_over", "_shown", "_named", "_in_order",
+    "_entries", "_budgeted", "_loaded", "check_a_document_keeps_its_budget",
+    "check_the_budget_only_shrinks", "budget_report", "footprint", "read_budget",
 )
+NOT_SIZES = frozenset({"UNIT_LEVELS", "headings"})
 
 
 def read_budget(subject: Subject, root: str) -> None:
@@ -1697,7 +1719,7 @@ def read_budget(subject: Subject, root: str) -> None:
             continue
         subject.printed[command] = (
             ran.stdout if ran.returncode == 0
-            else Unreadable(f"it exited {ran.returncode}: {ran.stderr.strip()[-300:]}")
+            else Unreadable(f"it exited {ran.returncode}: {ran.stderr.strip()}")
         )
     try:
         name = merge_base(root, integration(root))
@@ -1706,7 +1728,7 @@ def read_budget(subject: Subject, root: str) -> None:
     except Unreadable as exc:
         subject.base = {"name": "", "budget": None, "texts": {}, "unread": str(exc)}
         return
-    subject.base = {"name": name[:12], "budget": then, "texts": texts, "unread": None}
+    subject.base = {"name": name, "budget": then, "texts": texts, "unread": None}
 
 
 CHECKS: list[tuple[str, str, Callable[[Subject], list[str]]]] = [
@@ -2430,16 +2452,38 @@ def _budget_messages(subject: Subject) -> list[str]:
     return check_a_document_keeps_its_budget(subject) + check_the_budget_only_shrinks(subject)
 
 
+def _numbers(node: ast.AST) -> list[str]:
+    """Every numeric literal but zero and one under a node."""
+    return [repr(inner.value) for inner in ast.walk(node)
+            if isinstance(inner, ast.Constant) and not isinstance(inner.value, bool)
+            and isinstance(inner.value, (int, float)) and inner.value not in (0, 1)]
+
+
 def _literals(source: str, names: Iterable[str]) -> list[str]:
-    """Every numeric literal but zero and one inside the named functions of a source."""
+    """Every size the named functions of a source carry: written in, or read by name.
+
+    ⛔ Both forms, since a number bound to a module-level name and read inside
+    a function is the same number written in the check.
+    """
+    tree = ast.parse(source)
+    bound: dict[str, list[str]] = {}
+    for node in tree.body:
+        targets = node.targets if isinstance(node, ast.Assign) else (
+            [node.target] if isinstance(node, ast.AnnAssign) else [])
+        value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
+        for target in targets:
+            if isinstance(target, ast.Name) and value is not None and target.id not in NOT_SIZES:
+                numbers = _numbers(value)
+                if numbers:
+                    bound[target.id] = numbers
     found: list[str] = []
     wanted = set(names)
-    for node in ast.walk(ast.parse(source)):
+    for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef) and node.name in wanted:
-            for inner in ast.walk(node):
-                if isinstance(inner, ast.Constant) and not isinstance(inner.value, bool) \
-                        and isinstance(inner.value, (int, float)) and inner.value not in (0, 1):
-                    found.append(f"{node.name}: {inner.value!r}")
+            found += [f"{node.name}: {number}" for number in _numbers(node)]
+            found += [f"{node.name}: {inner.id} = {', '.join(bound[inner.id])}"
+                      for inner in ast.walk(node)
+                      if isinstance(inner, ast.Name) and inner.id in bound]
     return found
 
 
@@ -2453,6 +2497,8 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
           "docs/a-document.md#a-long-section" in report and "write the ceiling as" in report,
           report[:200])
     check("and the distance to the target is printed", "target 3 lines" in report, report[:200])
+    check("and the lower ceiling printed is one an entry can state, both sizes written",
+          "write the ceiling as 5 lines / 8 tokens" in report, report[:300])
 
     def reads(label: str, planted: Subject, *wanted: str) -> None:
         found = _budget_messages(planted)
@@ -2540,6 +2586,17 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     ceiling = _with_a_budget(_a_subject())
     _block(_block(ceiling.budget).get("always_loaded"))["tokens"] = 11
     reads("and the always-loaded ceiling", ceiling, "documents.budget.always_loaded.tokens")
+    aimed = _with_a_budget(_a_subject())
+    _block(_block(aimed.budget).get("always_loaded"))["target"] = 9
+    reads("and the always-loaded target", aimed, "documents.budget.always_loaded.target")
+    globbed = _with_a_budget(_a_subject())
+    _block(_block(globbed.budget).get("always_loaded"))["frontmatter"] = ["nothing/*.md"]
+    reads("a frontmatter glob dropped against the base is a narrowing", globbed,
+          "always_loaded.frontmatter` no longer carries 'carriers/*/CARRIER.md'")
+    unclassed = _with_a_budget(_a_subject())
+    _blocks(_block(unclassed.budget).get("classes"))[0]["files"] = ["nothing/*.md"]
+    reads("and so is a class's glob", unclassed,
+          "classes 'carrier' files` no longer carries 'carriers/*/CARRIER.md'")
 
     unread = _with_a_budget(_a_subject())
     unread.base["unread"] = "no merge base against `main` could be found"
@@ -2581,6 +2638,13 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     check("and a ceiling written into one as a literal reddens that assertion",
           _literals(planted, BUDGET_FUNCTIONS) == ["size_of: 500"],
           f"{_literals(planted, BUDGET_FUNCTIONS)}")
+    named = source.replace(
+        "    return len(text.splitlines()), len(text) // per_token\n",
+        "    return len(text.splitlines()), min(len(text) // per_token, A_CAP)\n", 1
+    ) + "\nA_CAP = 500\n"
+    check("and so does one bound to a module-level name and read there",
+          _literals(named, BUDGET_FUNCTIONS) == ["size_of: A_CAP = 500"],
+          f"{_literals(named, BUDGET_FUNCTIONS)}")
 
     repeated = "# T\n\n## Same\n\na\n\n## Same\n\nb\n\n### Deeper\n\n#### Inside\n\nc\n"
     check("a unit is named by the anchor a link to it resolves against",
