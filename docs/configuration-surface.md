@@ -4998,9 +4998,10 @@ rejected the open change in one line. The rule they gave reached no later item. 
 ## The level a role runs at, and what the harness lets a plugin set
 
 **No role stated the model or the reasoning effort it ran at, so an item's body or a specification
-was composed at whatever the session happened to be on** (#622). Claude Code's default effort on
-its top model is `medium`, two levels under what the model maker names for the hardest work, and
-nothing downstream can tell what a body was composed at. The rule is
+was composed at whatever the session happened to be on** (#622). Claude Code's default effort is
+`medium` on each of its current model families, read on 2026-12-15, one level under the `high` the
+model maker gives work where verification matters, and nothing downstream can tell what a body was
+composed at. The rule is
 [`schema.md § 57`](../plugins/mjolnir/config/schema.md#57-the-model-and-the-reasoning-effort-a-role-runs-at).
 
 **What the harness offers, per carrier**, which is what
@@ -5033,29 +5034,46 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   `message.model` and an `effort` beside the message. That is not a documented format, so the
   carrier reads a transcript carrying neither as unread. The model is otherwise the one the
   harness tells the session it runs on, which the role hands over.
+- **The default is `opus` at `high`**, at
+  [`schema.md § 57 → The keys`](../plugins/mjolnir/config/schema.md#the-keys-a-level-is-stated-with).
+  The person ruled it on 2026-12-15 (#663), on these readings of the same day:
+  - [Choosing a model](https://platform.claude.com/docs/en/about-claude/models/choosing-a-model):
+    "Most workloads start with Claude Opus 5.5". Move to the top family only "if your evals at
+    `xhigh` or `max` effort still fall short on demanding reasoning or long-horizon agentic work".
+    That page gives the top family for "agent sessions that run for hours, multistep deep research,
+    analysis carried through to a finished document", and says "tuning effort is often a better
+    lever than switching models".
+  - [Model configuration](https://code.claude.com/docs/en/model-config): `high` is for "work where
+    verification matters or edge cases are likely", and `xhigh` is "deeper reasoning at higher
+    token spend". `max` "is prone to overthinking". "The effort scale is calibrated per model". On
+    some plans and seat tiers the top family "can bill to usage credits instead of drawing on your
+    plan's included limits".
+  - [Pricing](https://platform.claude.com/docs/en/about-claude/pricing): per million input and
+    output tokens, Fable 5.2 costs $8 and $40, Opus 5.5 $4 and $20, and Sonnet 5.5 $2 and $10.
+    Price follows the carrier's family order.
+
+  An item body is work where verification matters and edge cases are likely, and is not an agent
+  session that runs for hours. `opus` is a family alias, so it follows that family's newest model
+  and names no version.
 - **`strongest` is a family order and not an alias**, at
-  [`schema.md § 57 → strongest`](../plugins/mjolnir/config/schema.md#strongest-and-why-this-surface-names-no-model).
-  The harness's one alias that tracks releases
-  is `best`, documented as "the same model as `opus`". The model maker's selection matrix names
-  another family for "the highest available capability". The person ruled on 2026-12-14 for an
-  order of families, strongest first, held in the carrier: `fable`, `opus`, `sonnet`, `haiku`. A
-  model of a family the order does not hold is unranked and never moved away from, which is what
-  lets a newer family be used with no edit. Making a newer family the one a dispatch names is one
-  edit of that order, and that is the part of the default that can go stale.
-- **The default effort is `xhigh` and not `max`**, at
-  [`schema.md § 57 → The keys`](../plugins/mjolnir/config/schema.md#the-keys-a-level-is-stated-with). The effort guidance for the top model reads:
-  "Most of the gain in capability is already present at `high`", "step up to `xhigh` for your
-  hardest long-running coding and agentic work", and "reserve `max` for measuring the model's
-  ceiling", where it "runs slower and costs more than at `xhigh`, often for only a small gain".
-  Claude Code's own table says `max` "is prone to overthinking". The person ruled on 2026-12-14
-  for `xhigh`, and a project that wants `max` states it.
+  [`schema.md § 57 → A model is named by its family`](../plugins/mjolnir/config/schema.md#a-model-is-named-by-its-family-and-what-strongest-reads).
+  The harness's one alias that tracks releases is `best`, documented as "the same model as
+  `opus`". The person ruled on 2026-12-14 for an order of families, strongest first, held in the
+  carrier: `fable`, `opus`, `sonnet`, `haiku`. A project may state `strongest`, which reads the
+  order's head. A model of a family the order does not hold is unranked and never moved away from,
+  under `strongest` and under a family alias such as the default. That is what lets a newer family
+  be used with no edit. Making a newer family the head is one edit of that order.
+- **A drafting pass dispatched at the top family, measured.** On 2026-12-15, under the earlier
+  default of `strongest` at `xhigh`, the filing role ran in a session on Opus at `medium` and
+  drafted one item body in an agent dispatched on `fable` at `xhigh`. That agent used about 134k
+  tokens, 44 tool calls and 8 minutes. The draft was good. Nothing compared it with an Opus draft.
 - **A dispatch's model argument is applied to a plugin's agent.** Measured on 2026-12-14: the
   shipped critic, dispatched with the model alias of another family than the session's and asked
   what its own context names, named a model of that family. The dispatch took an effort argument
   with it, and the agent's context states no effort, so whether that half was applied could not
   be read from inside the agent. The head alias of the order is on the dispatch tool's own list
   of models in that build.
-- **Not measured:** a dispatch's effort as the agent ran it; a filing pass drafting in an agent
-  dispatched over a session short of its level; and anything on claude.ai or Cowork. The
+- **Not measured:** a dispatch's effort as the agent ran it; a body drafted at `opus` and `high`
+  against one drafted on the top family; and anything on claude.ai or Cowork. The
   carrier's suite holds each case against planted configurations and transcripts, at
   [`schema.md § 57 → The carrier`](../plugins/mjolnir/config/schema.md#what-the-levels-carrier-holds).
