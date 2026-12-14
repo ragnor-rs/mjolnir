@@ -5840,7 +5840,17 @@ spending it is the loop's business, not the harness's. The measurements, and why
 stated here, are in
 [`docs/configuration-surface.md`](../../../docs/configuration-surface.md#the-window-is-a-resource-the-loop-spends).
 
-Three rules bind everywhere and have no setting; one store is a project's fact.
+⛔ **A role resolves a citation of this surface through its reader, `scripts/surface.py`, and never
+by opening the surface or by a slice it sized itself.** Handed the anchor as the citation spells it,
+the reader prints that heading's unit — the heading and its text down to the next heading of the
+same or a higher level — and its size; a `##` section prints its own text and a sized list of its
+subsections, which are read the same way. With no anchor it prints every `##` and `###` heading with
+its anchor and size, so the unit is picked before it is read. An anchor naming no heading is refused
+by name and never read as the nearest one: a wrong section read as the right one is the failure. It
+reads the copy [§ 1](#the-surface-is-resolved-beside-the-configuration) resolves for the skills
+root, and its anchors are the ones the single-source gate holds every citation to.
+
+Three more rules bind everywhere and have no setting; one store is a project's fact.
 
 This is a facet and not one of the axes: whether an in-tree store is legal at all is decided by
 `branch_model.kind` (§ 10), and the rule below is read off that key.
@@ -7421,6 +7431,10 @@ and `instead` is, and `args_match` is legitimately absent — stated in prose, f
   containment — a call carrying the form *and other things* is refused — so this compares a call
   against a form a project wrote and never becomes the match on the text of a call that
   [§ 19 → The command position](#the-command-position-and-why-the-whole-call-is-not-one) replaces.
+  ⛔ The bounded form of reading this surface is its reader, which
+  [§ 11](#11-session-context) states: an entry refusing a read of the whole surface names the
+  reader's index — `surface.py` with no anchor — as its `instead`, and the unit the index names is
+  then read through the same reader by its anchor.
 - `reason` is what the call would put in the window, in the project's own terms, stated, not
   derived — the argument [§ 19](#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
   makes at its own `reason`.

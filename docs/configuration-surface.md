@@ -1337,6 +1337,15 @@ no text of its own is refused by name; the coarser case stays a count rather tha
 [`single-source-of-truth.md`](single-source-of-truth.md#what-the-granularity-check-deliberately-does-not-hold)
 records.
 
+A narrow citation is still the whole file to a reader holding nothing that turns a link into the
+text under it: a role either opened the surface whole, which no window holds once the surface runs
+to hundreds of thousands of tokens, or grepped a heading and read a slice whose length it guessed —
+cutting the rule off or running into the next one. Since
+[#666](https://github.com/ragnor-rs/mjolnir/issues/666) the surface's reader
+([`schema.md § 11`](../plugins/mjolnir/config/schema.md#11-session-context)) prints the unit an
+anchor names, and with no anchor prints every `##` and `###` heading with its size in lines and
+bytes. That run is where the surface's size is read, rather than a figure written here.
+
 ### Why there is no threshold on the surface
 
 The harness exposes a window's utilization at one moment only, and never while a window is

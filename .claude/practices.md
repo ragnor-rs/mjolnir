@@ -28,3 +28,9 @@ the plan a role keeps before its first edit, which the approach ask and the revi
 against
 
 Looked up at: https://developers.openai.com/cookbook/articles/codex_exec_plans
+
+## An anchor matching no heading is refused by name, never resolved to the nearest one
+
+issue 666: surface.py printing the unit a citation of schema.md names; matching is exact
+
+Looked up at: https://github.com/DavidAnson/markdownlint/blob/main/doc/md051.md
