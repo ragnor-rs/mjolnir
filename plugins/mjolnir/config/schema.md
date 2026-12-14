@@ -4299,8 +4299,10 @@ The wrapping below is the one property held mechanically, as a column, not a jud
 
 **Every reply a role writes opens with the position statement: these lines, in this order, each
 written as its name, a colon and its content, before the outcome sentence and before anything
-else.** A person running several legs in one pass reads the first lines of each reply to learn
-where the item is on the route. Measured on an adopter: one pass ran four legs on a bare *start*,
+else.** ⛔ One reply opens without it: the restoring role's, where the session holds no item, by
+[§ 24](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept). A person running
+several legs in one pass reads the first lines of each reply to learn where the item is on the
+route. Measured on an adopter: one pass ran four legs on a bare *start*,
 every reply carried the tables its role owes, and none of them said which leg the item was in — the
 person asked where they were in the cycle.
 
@@ -4313,7 +4315,7 @@ comes next on a line of its own.
 | Line | Carries |
 |---|---|
 | `Work` | The item's title, quoted as the tracker holds it. A role working no item writes what it is doing, in a few words |
-| `Item` | The item's identifier, the status the tracker holds it in, in the tracker's own word, and the item's full address on the tracker, separated by dashes. A role working no item writes `none` and no address |
+| `Item` | The item's identifier, the status the tracker holds it in, in the tracker's own word, and the item's full address on the tracker, separated by dashes. A role working no item writes `none` and no address, and the restoring role holding none writes no position statement at all, by [§ 24](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept) |
 | `PR` | The change's identifier, the status the host holds it in, in the host's own word, and the change's full address on the host, separated by dashes. The line's name is `PR` whatever the host calls a change. Omitted where no change exists |
 | `Previous steps` | The steps behind this one on this item, in order and separated by commas, each said in words a reader who does not know this procedure recognises, or `none` |
 | `Current step` | What the pass is in now, said the same way, and nothing of what follows it. Where it is waiting, what it is waiting on and whose that is follow in brackets: the person and the question put to them or the act that is theirs, a run on the host, an exclusive resource and the tree holding it |
@@ -4414,6 +4416,12 @@ other, and takes the test above.
 ⛔ **Nothing a role owes is dropped to make the reply short.** The record moves what the person
 need not read and removes none of it, and a pass with nothing for the record writes no comment and
 no line about one.
+
+**The restoring role's record is kept in none of the three**, by
+[§ 24](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept): it is read-only on
+the tracker and the host, so it writes no comment, and a record at the foot of its reply is the
+reply that section exists to end. Its record is a file in the repository's git directory, and
+one line of the reply says where.
 
 ### Prose line width
 
@@ -7561,17 +7569,27 @@ nobody asked for, while a reading a project switched off reads exactly like a re
 nothing. This role reports rather than acts, so what it leaves out is all it can get wrong.
 
 - ⛔ A load restores context; it does not decide anything — the mirror of § 23's rule. It does not
-  start work, pick the next item, fix what it finds, move a state or answer a question somebody is
+  start work, take the next item, fix what it finds, move a state or answer a question somebody is
   waiting on. It reports, and the person reading it decides; a load that starts the obvious next
-  thing removes the moment a person sees the state.
+  thing removes the moment a person sees the state. ⛔ **Naming the item the ordering offers next
+  is a report, and claiming it is the act**: the first is made,
+  [below](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept), and the second is
+  the starting role's.
 - ⛔ It is read-only — no tracker write, no commit, no branch switch, no file restored, and no
   fetch. ⚠️ A fetch writes refs into the repository, so every answer about a remote is against the
   remote-tracking refs the tree already has and **says so**. A reading stated as current that is
-  one fetch stale is the same defect as a cold environment reported as warm.
-- ⛔ Every reading is reported, and one that could not be taken is reported as that
+  one fetch stale is the same defect as a cold environment reported as warm. ⚠️ The one
+  exception is the claim reading, which is [§ 10](#the-claim-on-a-work-item)'s and fetches for
+  every role that takes it: it brings the commit a claim points at into the repository and
+  refreshes the remote-tracking ref of a base a claim recorded. A load says that it did, and
+  takes its own position reading first. The one file it writes is the record of its own
+  readings, which no tree shows and no commit carries.
+- ⛔ Every reading is taken, and one that could not be taken is named as that
   ([§ 11](#a-report-names-what-it-could-not-establish)). There are three verdicts: taken, absent
   because the mechanism it reads is not there, and **unanswered** because nothing asked. The third
-  is the one a report collapses into a green by accident.
+  is the one a report collapses into a green by accident. Where each verdict is written — the
+  reply or the record — is
+  [the next subsection's](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept).
 - ⛔ A disagreement between what the item says and what the branch says is surfaced and never
   resolved. An item in flight with no branch, and a branch whose item is already closed, are the
   tells that a pass was interrupted; resolving either is an act, which belongs to the role that owns
@@ -7592,9 +7610,72 @@ nothing. This role reports rather than acts, so what it leaves out is all it can
   reported unavailable like any other.
 - The readings themselves are not listed here, by the rule § 23 gives for a save artifact's form.
   The person's plan for the session [below](#the-plan-a-person-stated-for-the-next-session) is not
-  one of them: it is a statement the reply opens with, never a reading taken.
+  one of them: it is a statement the reply shows, never a reading taken.
   ⚠️ A reading the carrier adds and this section's prose can fall out of step with no check
   reporting it.
+
+### What a person needs to choose the work, and where the rest is kept
+
+A person who calls a load to begin a session is choosing what to work on. Measured on an adopter on
+2026-12-14 (#624): a load called with nothing in flight opened with a position statement naming no
+item, and three quarters of the reply were the readings above with their verdicts. The person asked
+whether any of it was useful for work, and named what was: the items in flight and who holds each,
+how far the current iteration is, and the plan or the next item. None of those was a reading the
+role took. That nothing was in flight had been established by calls the role improvised.
+
+⛔ **The reply opens with three answers, in this order, and the carrier writes them.** They are
+asked about the whole repository, never about the one tree the session stands in: a session
+standing on the default branch reads no item off its own tree while sibling trees hold several.
+
+| Answer | Carries |
+|---|---|
+| In flight | Every item with a published claim, a work tree or an open change: its identifier and title, its branch, the state of its change, and who holds it, read through [§ 10](#the-claim-on-a-work-item)'s claim reading and said in the carrier's own words, which are stated in the carrier and listed nowhere else. Where there are none, one line says so and names what was checked |
+| Iteration | Each grouping's current value, its closed and open counts, and its date where it carries one. A project planning in no grouping, a tracker marking no value current and a call that did not go through each say the iteration went unread, and why |
+| Plan | [The plan the person stated](#the-plan-a-person-stated-for-the-next-session). Where none was recorded, the first item [§ 12](#12-ordering)'s ordering offers that nothing in flight names, by identifier and title, stated as what a start would take |
+
+- ⛔ **A claim that could not be read is reported unread, never as free**, and a listing that
+  failed is named beside whatever the other listings found. *Nothing is in flight* is said only
+  where every listing was read.
+- ⛔ **Every call the three make is held to a bound**, and what did not answer inside it is
+  unread: the opening is the first thing a session reads, and a call that hangs is a session
+  that never starts. A claim's reading that passes its bound is stopped, with whatever it
+  started, and never left running behind the reply.
+- ⛔ **The ordering is read and never re-derived**, by § 12, and the item it offers is named and
+  not entered. A candidate somebody holds is passed over and named with who holds it, and so is
+  one whose work has already merged.
+- ⛔ **A reason another carrier worded is never written into the three.** A line says what went
+  unread in the opening's own words, and the reason is handed to the role beside the lines.
+- ⛔ **The three are written for a reader who does not know the procedure.** No *leg*, *route*,
+  *tree*, *carrier* or *reading*, and an item is always named with its title, quoted as the tracker
+  holds it. The carrier writes the lines and its suite holds them to that; the role says them as
+  they came back.
+- ⛔ **A load called where the session holds no item opens with no position statement.**
+  [§ 8](#where-the-item-stands-said-before-anything-else)'s lines name an item and where it stands,
+  and here there is none to name, nor a goal to state after them. Where the session does hold one,
+  the statement and the goal come first and the three answers follow them.
+- **Below the three, the reply takes § 8's parts**
+  ([What a reply says below the opening](#what-a-reply-says-below-the-opening-and-where-the-rest-goes)):
+  a question for the person directly below the three and above every part, and `Notes` for
+  what the test there admits. The record is the one part this section places differently,
+  below.
+
+⛔ **Every other reading is still taken, and is written to a record the reply points at in one
+line.** The record is kept in the repository's own git directory beside the plans, so no tree shows
+it, no commit carries it and it needs no artifact store. There is one per session on a branch,
+since sessions opening on the default branch are the ordinary case and a record per branch let
+one session's replace another's. A record is kept thirty days from when it was written, and
+is removed by a later load on the same branch after that. It carries a section per reading,
+each opening with its verdict. One with a section missing, empty or carrying no verdict is
+refused: a record with a reading left out reads to the next person as a reading that found
+nothing.
+
+**A reading reaches the reply itself only where it changes what the person does next**: a dirty or
+unpushed tree, a claim that is possibly abandoned, an item whose state disagrees with its branch, a
+missing file the next step needs, a memory entry found stale. ⛔ **A reading that could not be
+taken is named in the reply, in one line each.** That is this section's rule that an untaken
+reading is never read as a clean one, kept where the person sees it, while the readings that came
+back the unremarkable way cost the reply one line between them. With nothing in flight, nothing
+stale and nothing unread, the whole reply fits on one screen.
 
 ### What a load may not assume survived
 
@@ -7634,10 +7715,10 @@ stated in the main checkout, and says so. A plan recorded later on a branch repl
 one and keeps it beside the new one, with its steps and when it was stated. A plan with no step is
 refused rather than recorded, since every reader would take it for *no plan*.
 
-⛔ **The restoring role's reply opens with it**, after the position statement and the goal
-[§ 8](#where-the-item-stands-said-before-anything-else) puts behind it, and before the readings. It
-shows the steps as stated, which branch they were stated on, and when, and it
-names the plan this one replaced, with that plan's date. The plan shown is the latest one stated
+⛔ **The restoring role's reply shows it as the third of the answers it opens with**,
+[above](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept). It shows the steps as
+stated, which branch they were stated on, and when, and it names the plan this one replaced, with
+that plan's date. The plan shown is the latest one stated
 on its branch. A save that states no plan leaves it in place, so its date is what tells the person
 whether it still stands. A step the readings show as already done — the release tagged, the branch
 rebased — is shown marked *read-back done*. It is not dropped, and it is not restated as owed. That
