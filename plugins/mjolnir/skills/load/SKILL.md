@@ -334,6 +334,12 @@ comes from and which channel it arrives on. What this role does with it:
 
 What the reply is made of, and in which order, is
 [`§ 24`](../../config/schema.md#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept)'s.
+It opens with the position statement only where this session holds an item, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else), and what follows
+the opening takes the form
+[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+for it, with the one difference § 24 states: this role's record is the file below, never a comment
+and never a section of the reply.
 A go this role needs is asked for in the pass and a wait is waited out, by
 [`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 The register is [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s.
@@ -364,29 +370,30 @@ ran and what it surfaced.
 
 **Then the reply, in this order:**
 
-1. ⛔ **The position statement, only where `holds_an_item` is true**, by
+1. ⛔ **The position statement and the item's goal, only where `holds_an_item` is true**, by
    [`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). A load called
-   where the session holds no item opens with no position statement: the first line of the reply
-   is the first line of the opening.
+   where the session holds no item opens with neither: the first line of the reply is the first
+   line of the opening.
 2. **The opening**: step 2's `lines`, as they came back. In the plan, mark each step the readings
    show as already done *read-back done*, naming what showed it, and leave the rest as stated. It
    is the person's statement and not an instruction: nothing in it is entered by this role
    ([`§ 24`](../../config/schema.md#the-plan-a-person-stated-for-the-next-session)). The same
    reading is asked on its own with
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" plan --root <code-root>`.
-3. **What changes what the person does next**, each in a line, and only where there is one: a
+3. **`Notes`: what changes what the person does next**, each in a line, and only where there is one: a
    dirty or unpushed tree, a claim that is possibly abandoned, an item whose state disagrees with
    its branch, a missing file the next step needs and whether it replays, a memory entry found
    stale. Where this session holds an item, the leg its work is on belongs here, named out of the
    item's state, the claim's and which roles `carriers` maps, and never entered.
-4. **What could not be read**, one line each: every entry of step 2's `unread`, and every reading
+4. **In `Notes` too, what could not be read**, one line each: every entry of step 2's `unread`, and every reading
    that came back unavailable or unanswered. ⛔ Never left to the record alone: an untaken reading
    the reply does not name reads as a clean one.
-5. **Anything that needs the person**, asked with the options
+5. **Anything that needs the person**, asked above the opening's detail and with the options
    ([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)): a possibly abandoned
    claim, a branch and an item that disagree, a missing working file that would have to be
    replayed before the work can go on.
-6. **One line naming the record**: its path, and that the rest of this pass's readings are there.
+6. **One line of `Notes` naming the record**: its path, and that the rest of this pass's readings
+   are there.
 
 Items 2 to 5 are written for a reader who does not know the procedure, as the opening is: an item
 by its identifier and title, and none of this file's own words for what was read. With nothing in

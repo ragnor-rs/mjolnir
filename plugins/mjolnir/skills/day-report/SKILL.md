@@ -534,8 +534,10 @@ changing the entry, never by re-running the script.
 
 The reply opens with the position statement, by
 [`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else); this role works no
-item, and that subsection states what its lines then read. A go this role needs is asked for in the
-pass and a wait is waited out, by
+item, and that subsection states what its lines then read. What else the reply carries takes the
+form and the place
+[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states.
+A go this role needs is asked for in the pass and a wait is waited out, by
 [`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
 Where the entry landed, the hours, the description, and each block §1 cut — span, minutes and what

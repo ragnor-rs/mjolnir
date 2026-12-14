@@ -1321,18 +1321,20 @@ covers the budget **plus** what one tree is allowed to cost.
 
 `plugins/mjolnir/scripts/load_the_rules.py`, on a `SessionStart` hook and on a `PostToolUse` hook
 matched on the tool that enters a tree. It reads a table out of the
-surface under each of three subsections' anchors and hands them to the session as context: the
+surface under each of four subsections' anchors and hands them to the session as context: the
 property table of
 [schema § 8](../plugins/mjolnir/config/schema.md#the-reply-to-the-person-running-a-role), the lines
 every reply opens with,
 [schema § 8](../plugins/mjolnir/config/schema.md#where-the-item-stands-said-before-anything-else),
+the parts a reply is made of below them,
+[schema § 8](../plugins/mjolnir/config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes),
 and what a shell command may be once the session is standing in its own tree,
 [schema § 10](../plugins/mjolnir/config/schema.md#what-a-session-standing-in-a-tree-can-run). No
 copy of any table lives in the script, and neither do their column names: a row edited on the
 surface is a row the next session is handed, and the heading row is read out of the document like
 every other row.
 
-The same run holds that every role's own file cites the opening lines and
+The same run holds that every role's own file cites the opening lines, the parts below them and
 [what a pass does where it needs a go or meets a held resource](../plugins/mjolnir/config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out),
 so a rule stated once on the surface is one no role's file has stopped pointing at.
 
