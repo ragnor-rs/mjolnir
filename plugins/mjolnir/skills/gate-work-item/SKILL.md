@@ -1,6 +1,6 @@
 ---
 name: gate-work-item
-description: Gate a work item into committed work — the project's own checks run whole on an item somebody else wrote, who repairs what fails asked once, then the estimate and the date written and the item admitted to the committed set. Use when asked to gate an item, take it into committed work, check whether an item is ready to be worked on, or repair one that a gate sent back.
+description: Gates a work item into committed work by running the project's own checks on it. Use when asked to gate an item, take it into committed work, check whether an item is ready to be worked on, or repair one that a gate sent back.
 argument-hint: "[<item number or item url>]"
 ---
 

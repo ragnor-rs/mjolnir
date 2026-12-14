@@ -1,6 +1,6 @@
 ---
 name: finish
-description: Take a finished branch to a landed pull request — the commit, the push, the pull request, the host's answer about it, what this project counts as done and who answers each of those checks, the merge read back from state, the work item's own move, and the tree released. Use as soon as a work item's implementation is done — the session holding the item enters this role itself, rather than waiting to be asked — and whenever asked to finish a work item, open or land its pull request, or merge the branch for an item.
+description: Takes a finished branch to a landed pull request and moves its work item. Use as soon as a work item's implementation is done — the session holding the item enters this role itself, rather than waiting to be asked — and whenever asked to finish a work item, open or land its pull request, or merge the branch for an item.
 argument-hint: "[<item number, item url, or pull request url>]"
 ---
 

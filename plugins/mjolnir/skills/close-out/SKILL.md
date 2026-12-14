@@ -1,6 +1,6 @@
 ---
 name: close-out
-description: Bring a project's backlog, dependency relations and ordering record back into agreement after work has landed — one read of the live state, then the edits it names, with every judgement asked rather than taken. Use after a batch of items closes or is filed, at the end of a session, or when asked to update the ordering, check the relations, say what is takeable next, or bring a project to its first ordering.
+description: Brings a project's backlog, dependency relations and ordering record back into agreement after work has landed. Use after a batch of items closes or is filed, at the end of a session, or when asked to update the ordering, check the relations, say what is takeable next, or bring a project to its first ordering.
 argument-hint: "[--in <the grouping's own value, where the record is a grouping with no order between groupings>]"
 ---
 

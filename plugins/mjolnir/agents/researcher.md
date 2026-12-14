@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: A read-only research worker that reads one slice of an item's research and returns compressed findings in the format its brief gives. Dispatched by a mjolnir role for the research schema.md § 47 names, never for writing.
+description: A read-only worker that reads one slice of an item's research. Dispatched by a mjolnir role for the research schema.md § 47 names, never for writing.
 tools: Read, Grep, Glob, Bash, Skill
 ---
 

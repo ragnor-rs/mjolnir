@@ -1,6 +1,6 @@
 ---
 name: save
-description: Keep the session's books — the tracker brought current, memory refreshed, then the commit, in that order, with the durable artifact a later pass resumes from and the boundary it was taken at named. Use at the end of a session, when a window is about to be compacted, when one role hands to the next, or whenever asked to save, to write up what happened, or to commit what is in the tree.
+description: Keeps the session's books. Use at the end of a session, when a window is about to be compacted, when one role hands to the next, or whenever asked to save, to write up what happened, or to commit what is in the tree.
 argument-hint: "[<the boundary this save is taken at>]"
 ---
 
