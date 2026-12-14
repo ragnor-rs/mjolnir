@@ -1,6 +1,6 @@
 ---
 name: load
-description: Restore what is in flight at the start of a pass and say what a person needs to choose the work — which items are in flight and who holds each, how far the current iteration is, and the plan stated for the session or the next item the ordering offers — with where the work is, what the item says, what the last pass was doing, what the environment is and what memory claims each still read, kept in a record, and brought into the reply only where one changes what the person does or could not be taken. Use when a session opens on work somebody already started, when a window has just been resumed or compacted, when one role hands to the next, or whenever asked to load progress, restore context, catch up, or say where the work stands.
+description: Restore what is in flight at the start of a pass and say what a person needs to choose the work — which items are in flight and who holds each, how far the iteration being worked in is and where each of its open items stands, and the next work that can actually be taken — with where the work is, what the item says, what the last pass was doing, what the environment is and what memory claims each still read, kept in a record, and brought into the reply only where one changes what the person does. Use when a session opens on work somebody already started, when a window has just been resumed or compacted, when one role hands to the next, or whenever asked to load progress, restore context, catch up, or say where the work stands.
 argument-hint: "[<the work item, or the tree, this pass is resuming>]"
 ---
 
@@ -26,9 +26,9 @@ empty.
 
 A third decides what the reply is:
 [what a person needs to choose the work, and where the rest is kept](../../config/schema.md#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept).
-The reply opens with three answers the carrier writes, and the readings go to a record. So in
-steps 3 to 9, what a step has this role *report* or *say* about a reading is written to that
-record. What reaches the reply is step 10's to state, and nothing else does.
+The reply is three blocks the carrier writes and a request for a go, and the readings go to a
+record. So in steps 3 to 9, what a step has this role *report* or *say* about a reading is written
+to that record. What reaches the reply is step 10's to state, and nothing else does.
 
 ## 1. Resolve, and say what was resolved
 
@@ -60,7 +60,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root>
 | what comes back | what this role does with it |
 |---|---|
 | the readings, in order | take exactly these, in exactly this order |
-| a reading reported **unavailable** | **name it in the reply and do not take it** — the mechanism it reads is absent, which is a stated absence and not a failure of this pass |
+| a reading reported **unavailable** | **name it in the record and do not take it** — the mechanism it reads is absent, which is a stated absence and not a failure of this pass |
 | a reading reported **unanswered** (`available: null`) | name it as unanswered, never as absent: a mechanism that said nothing and one that was never asked are different facts |
 | a report line | it is addressed to this pass: act on it, and write it to the record as it stands. ⛔ It reaches the reply only by step 10's test, in plain words |
 | `plan` | the plan the person stated for this session, which the opening below shows — step 10 |
@@ -128,27 +128,9 @@ This reading reaches the code host: the carrier asks the host what the ref's cha
 fetches the commit the claim points at. It writes no file, and the record says the reading was
 taken.
 
-**Then what the reply opens with, asked about the whole repository in one call** — after the
-position above, since this call's claim reading refreshes the base a claim recorded:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root> brief
-```
-
-| what comes back | what this role does with it |
-|---|---|
-| `lines` | the opening of the reply, said as they stand — in flight, the iteration, then the plan or the next item. They are written for a reader outside the procedure, so none is reworded into this file's vocabulary |
-| `in_flight` | every item with a published claim, a work tree or an open change, per code root, each with its holder in the carrier's own word. ⛔ This role improvises no git or host call to find them. An entry whose holder reads `unread` is said as unread, never as free; one reading `starting` is asked again once, and one reading `possibly_abandoned` is put to the person in step 10 |
-| `iteration` | each grouping's current value with its closed and open counts, or why it went unread |
-| `next` | where no plan is recorded, the first item the ordering offers that nothing in flight names. ⛔ Named and never entered: taking it is the starting role's |
-| `holds_an_item` | whether this session's own directory is an item's work tree, which decides whether the reply opens with the position statement — step 10 |
-| `unread` | everything the opening could not establish, each with its reason as whatever answered worded it. The reply names each in one line, in plain words: the lines above say what went unread and never why |
-
-Pass `--here <the directory the session stands in>` where this command is run from another one.
-The call reaches the code host and the tracker. It writes no file and publishes nothing; its
-claim reading fetches the commit each claim points at and refreshes the base a claim recorded,
-which is [`§ 24`](../../config/schema.md#24-session-restore--the-readings-a-pass-is-resumed-from)'s
-one exception to *nothing is fetched*, and its `report` says so.
+What the reply opens with is asked after step 5, in one call for the whole repository: that
+step reads the artifact the call is handed a question from. It is still asked after the position
+above, since its claim reading refreshes the base a claim recorded.
 
 
 ## 4. What the item says
@@ -236,6 +218,36 @@ pass's.
 - `files_written` is the candidate list step 6 works from, and the `path` beside each transcript is
   what that step takes.
 - Older transcripts are counted and not read, and the count says how many.
+
+**Then what the reply opens with, asked about the whole repository in one call:**
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root> brief \
+  [--grouping-value "<the value the person is working in>" [--grouping <name>]] \
+  [--open-question "<a question the last save left open>"]… [--all-values]
+```
+
+| argument | when it is passed |
+|---|---|
+| `--grouping-value` | where the invocation, the artifact or the person's plan names the value being worked in, on a project whose grouping is `current: stated` ([`§ 4.8`](../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)). ⛔ Never worked out by this role: with none named the carrier counts every open value and reports the one holding closed items, and its `report` says so. `--grouping` names which grouping where the project carries several |
+| `--open-question` | once for each question the artifact's `asked` field leaves open, in the artifact's own words. ⛔ An answered one is not passed, and none is composed here |
+| `--all-values` | only where the person asked to see every open value |
+
+| what comes back | what this role does with it |
+|---|---|
+| `lines` | the three blocks of the reply, said as they stand — in flight, the iteration's progress, the next work. They are written for a reader outside the procedure, so none is reworded into this file's vocabulary, shortened or added to |
+| `in_flight` | every item with a published claim, a work tree or an open change, per code root, each with its holder in the carrier's own word. ⛔ This role improvises no git or host call to find them. An entry whose holder reads `unread` is said as unread, never as free; one reading `starting` is asked again once, and one reading `possibly_abandoned` is put to the person in step 10 |
+| `iteration` | every value counted, the one shown marked `shown`, each with its closed, last-status and open counts, its landed items and where each open item stands |
+| `next` | where no plan is recorded, the first item the ordering offers that is free to start, with the candidates passed over. ⛔ Named and never entered: taking it is the starting role's |
+| `holds_an_item` | whether this session's own directory is an item's work tree, which decides whether the reply opens with the position statement — step 10 |
+| `record` | what the opening read and does not say: what was checked, every reason a reading went unread, each open value not shown, how the shown one was chosen, each candidate passed over. ⛔ Written to the record whole, under the first reading, and to the reply only by step 10's test |
+| `unread` | the unread entries of `record` on their own, each with its reason as whatever answered worded it |
+
+Pass `--here <the directory the session stands in>` where this command is run from another one.
+The call reaches the code host and the tracker. It writes no file and publishes nothing; its
+claim reading fetches the commit each claim points at and refreshes the base a claim recorded,
+which is [`§ 24`](../../config/schema.md#24-session-restore--the-readings-a-pass-is-resumed-from)'s
+one exception to *nothing is fetched*, and its `report` says so.
 
 ## 6. What a file that is gone can be replayed from
 
@@ -344,8 +356,8 @@ A go this role needs is asked for in the pass and a wait is waited out, by
 [`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 The register is [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s.
 
-**The record first, since the reply points at it.** Write every reading this pass took to a file,
-in the form the carrier prints, and hand it over:
+**The record first.** Write every reading this pass took to a file, in the form the carrier
+prints, with every entry of step 5's `record` under the first reading, and hand it over:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" record --form
@@ -358,7 +370,7 @@ or unanswered. A refusal names the section that is missing, empty or opening wit
 it is written and handed over again. `--session` is what keeps this record apart from another
 session's on the same branch: the bare name of the transcript this session is writing, which
 step 5 excludes, or any identifier the harness gives the session. The path the record was written
-to comes back from the command, and is the one the reply names.
+to comes back from the command. ⛔ It is not in the reply: it is said where the person asks.
 
 The record is where the detail of steps 3 to 9 goes whole: the position and that
 nothing was fetched, stashed or moved, the item's state, the claim's reading, the artifact and
@@ -374,34 +386,36 @@ ran and what it surfaced.
    [`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). A load called
    where the session holds no item opens with neither: the first line of the reply is the first
    line of the opening.
-2. **The opening**: step 3's `lines`, as its `brief` call printed them. In the plan, mark each step
-   the readings show as already done *read-back done*, naming what showed it, and leave the rest
-   as stated. It is the person's statement and not an instruction: nothing in it is entered by
-   this role
+2. **The three blocks**: step 5's `lines`, as its `brief` call printed them. In the plan, mark
+   each step the readings show as already done *read-back done*, naming what showed it, and leave
+   the rest as stated. It is the person's statement and not an instruction: nothing in it is
+   entered by this role
    ([`§ 24`](../../config/schema.md#the-plan-a-person-stated-for-the-next-session)). The same
    reading is asked on its own with
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" plan --root <code-root>`.
-3. **Anything that needs the person**, directly below the opening and above every part that
-   follows, asked with the options
-   ([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)): a possibly abandoned
-   claim, a branch and an item that disagree, a missing working file that would have to be
-   replayed before the work can go on.
-4. **`Notes`**, holding three kinds of line and nothing else:
-   - **What changes what the person does next**, each in a line, and only where there is one: a
-     dirty or unpushed tree, an item whose state disagrees with its branch, a missing file the
-     next step needs and whether it replays, a memory entry found stale. Where this session holds
-     an item, the leg its work is on belongs here, named out of the item's state, the claim's and
-     which roles `carriers` maps, and never entered.
-   - **What could not be read**, one line each: every entry of step 3's `unread`, and every
-     reading that came back unavailable or unanswered. ⛔ Never left to the record alone: an
-     untaken reading the reply does not name reads as a clean one.
-   - **One line naming the record**: its path, and that the rest of this pass's readings are
-     there.
+3. ⛔ **A request for a go**, in one line directly below the blocks: on the first entry of *Next
+   work*, named as the block names it. Where a reading raised a question only the person can
+   answer — a possibly abandoned claim, a branch and an item that disagree, a missing working
+   file that would have to be replayed before the work can go on — that question is asked here
+   in its place, with the options
+   ([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)). ⛔ Asking is not
+   entering: nothing is started on the strength of the ask.
+4. **`Notes`, only where there is a line for it**, and each line is something that changes what
+   the person does next: a dirty or unpushed tree, an item whose state disagrees with its
+   branch, a missing file the next step needs and whether it replays, a memory entry found
+   stale, and a reading that could not be taken where what it would have answered is one of
+   those. Where this session holds an item, the leg its work is on belongs here, named out of
+   the item's state, the claim's and which roles `carriers` maps, and never entered.
 
-Items 2 to 4 are written for a reader who does not know the procedure, as the opening is: an item
+⛔ **Nothing else is in the reply.** What was checked, a reading that came back the unremarkable
+way, a reading that could not be taken and changes nothing the person does, an open value not
+shown, a candidate passed over and the record's path are the record's, each with its verdict — an
+untaken reading is never read as a clean one there. A block already says what went unread wherever
+that changes what the block answers.
+
+Items 2 to 4 are written for a reader who does not know the procedure, as the blocks are: an item
 by its identifier and title, and none of this file's own words for what was read. With nothing in
-flight, nothing stale and nothing unread, item 3 is empty, `Notes` is the one line naming the
-record, and the reply fits on one screen.
+flight, nothing stale and nothing unread, the reply is the three blocks and the request for a go.
 
 ## What this carrier is
 
