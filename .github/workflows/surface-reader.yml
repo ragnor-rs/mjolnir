@@ -1,0 +1,38 @@
+name: Surface reader
+
+# A role follows a citation of the surface through its reader rather than by opening the file.
+# This run holds the reader: that it and the single-source gate agree on every anchor of the
+# surface, that every anchor the role carriers cite prints exactly its unit with its size, that a
+# misspelt anchor is refused by name, that the index lists every `##` and `###` in order with its
+# size, and that a skills root carrying its own surface is the copy read.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind: the reader reads files in this tree and in scratch directories.
+permissions: {}
+
+jobs:
+  surface-reader:
+    name: Surface reader
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # One step, one command — the string `host.checks` states this run mirrors.
+      - name: Hold the reader to the gate and to every cited anchor
+        run: python3 plugins/mjolnir/scripts/surface.py --self-test
