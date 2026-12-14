@@ -288,10 +288,11 @@ remembers: a reader given a stale head reports text that has since been retracte
 ## 5. Fix what it found, and push it
 
 ⛔ **Under this item, in this pass.** [*Nothing is
-deferred*](../../config/schema.md#nothing-is-deferred) rules it: a finding is not a follow-up item,
-and the narrow exception is work belonging to a **different** outcome, tested by whether this item's
-acceptance check passes without it. A change can merge carrying its own list of open items, which
-is why the completeness statement is read back by a gate rather than asserted here.
+deferred*](../../config/schema.md#nothing-is-deferred) rules it: a finding is fixed in this change,
+firing or dormant, and whatever outcome it could be argued to belong to. ⛔ **This role never
+enters the filing role for a finding of its own**, and no exception admits one. A change can merge
+carrying its own list of open items, which is why the completeness statement is read back by a gate
+rather than asserted here.
 
 - **Only what the review flagged.** No adjacent refactor, no reformatting, no speculative
   abstraction — the minimum change that answers the finding. This bounds the findings and not the

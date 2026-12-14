@@ -46,6 +46,16 @@ FIRST, SECOND, THIRD, LANDED = 11, 12, 13, 9
 
 A_CHANGE, A_COMMIT = 40, "abcdef1234"
 
+# The project prefix a keyed tracker's fixtures are written under. ⛔ Keys are composed from it and
+# never written whole, which is the Jira suite's own rule: a key written as a value reads as one that
+# resolves on somebody's tracker.
+A_PROJECT, ANOTHER_PROJECT = "ABC", "ABD"
+
+
+def _key(number: int, project: str = A_PROJECT) -> str:
+    """One item's key on a keyed tracker, composed."""
+    return f"{project}-{number}"
+
 
 def _an_example_stating(carrier: str) -> str:
     for name in sorted(os.listdir(config.EXAMPLES)):
@@ -243,6 +253,56 @@ class _Planned(_Tracker):
                 "at_limit": False,
                 "open": [{"value": one, "name": one} for one in self.dated],
                 "unplaced": [{"value": one, "name": one} for one in self.undated]}
+
+
+class _Keyed(_Tracker):
+    """A tracker that names its items by key, as a keyed tracker's implementation answers (#639).
+
+    ⛔ **No `number` anywhere in its answers**: an item and a blocker each carry `key`, which is the
+    shape the Jira implementation answers with. A pass that read `number` alone, or put an
+    identifier through `int()`, fails here -- by dying on the first item, or by reading every
+    blocker as absent and every item as startable.
+    """
+
+    def __init__(self, items: Iterable[dict[str, object]],
+                 blockers: Optional[dict[str, list[str]]] = None,
+                 held: Iterable[str] = ()) -> None:
+        super().__init__([])
+        self.keyed = list(items)
+        # A blocker written as `""` is answered with no identifier at all, which is how a blocker
+        # named by nothing readable is reached.
+        self.keyed_blockers = dict(blockers or {})
+        self.held_keys = list(held)
+
+    def _search(
+        self, terms: object = None, *, labels: Optional[list[str]] = None, limit: int = 100
+    ) -> dict[str, object]:
+        self.asked.append(("search_items", limit))
+        return {"terms": terms, "labels": labels or [], "limit": limit,
+                "at_limit": len(self.keyed) >= limit, "items": self.keyed}
+
+    def _read_blockers(self, number: int | str) -> dict[str, object]:
+        key = str(number)
+        self.asked.append(("read_blockers", key))
+        return {"key": key,
+                "blockers": [{"key": one, "state": "new"} if one else {"state": "new"}
+                             for one in self.keyed_blockers.get(key, [])]}
+
+    def _grouping_items(
+        self, value: str, *, grouping: Optional[dict[str, object]]
+    ) -> dict[str, object]:
+        self.asked.append(("grouping_items", value))
+        return {"grouping": (grouping or {}).get("name"), "value": value,
+                "items": [one for one in self.keyed if one["key"] in self.held_keys]}
+
+
+def _keyed_item(an_item: _ItemFactory, key: str, *, landed: bool = False,
+                tier: str | None = None) -> dict[str, object]:
+    """One item as a keyed tracker answers it: this example's status words, and a key."""
+    shaped = an_item(0, landed=landed, tier=tier)
+    return {"key": key, "id": f"1{len(key)}", "title": f"an item, {key}",
+            "state": shaped["state"], "labels": shaped["labels"],
+            "url": f"https://e.invalid/browse/{key}"}
 
 
 def _items_of(configuration: config.Config) -> _ItemFactory:
@@ -1187,6 +1247,170 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
             code == 2 and "--create" in said and not both.wrote,
             f"exit {code}, wrote {both.wrote!r}: {said}",
         )
+
+        # --- a tracker that names its items by key (#639) ------------------------
+        #
+        # ⛔ Keys in the shape a keyed tracker answers with, and no number anywhere. ABC-10 is
+        # blocked by ABC-9, so a pass that dropped a blocker answered under `key` would list it
+        # as startable; and ABC-9 sorts before ABC-10, which a sort of the text would reverse.
+        top = str(configuration.get("work_item.priority.label_prefix")) + str(
+            _first(configuration.get("work_item.priority.values") or ["top"]))
+        keyed = _Keyed(
+            [_keyed_item(an_item, _key(10)), _keyed_item(an_item, _key(9)),
+             _keyed_item(an_item, _key(11), tier=top), _keyed_item(an_item, _key(12)),
+             _keyed_item(an_item, _key(1), landed=True)],
+            blockers={_key(12): [_key(9)], _key(10): [_key(1)]})
+        code, said = _ran(configuration, keyed, ["--startable"])
+        lines = said.splitlines()
+
+        def listed(key: str) -> int:
+            return next((at for at, line in enumerate(lines) if f"  {key}  " in line), -1)
+
+        check(
+            "--startable over a keyed tracker runs to completion and lists live items by key",
+            code == 0 and listed(_key(9)) >= 0 and listed(_key(10)) >= 0
+            and listed(_key(11)) >= 0 and f"#{A_PROJECT}" not in said,
+            f"exit {code}: {said}",
+        )
+        check(
+            "a blocker answered under its key blocks, and a landed one does not",
+            listed(_key(12)) == -1 and listed(_key(1)) == -1 and listed(_key(10)) >= 0
+            and "startable now        : 3 of 4 live" in said,
+            said,
+        )
+        check(
+            "keys are grouped by tier, and within one sort by sequence number rather than as text",
+            listed(_key(11)) < listed(_key(9)) < listed(_key(10))
+            and top in lines[listed(_key(11))],
+            said,
+        )
+        # ⛔ Every blocker read was asked by the key itself, never by a number derived from it.
+        asked = [one[1] for one in keyed.asked if one[0] == "read_blockers"]
+        check(
+            "each item's blockers are asked for by its key",
+            sorted(map(str, asked)) == [_key(10), _key(11), _key(12), _key(9)],
+            f"asked {asked!r}",
+        )
+        # The other run that reads no record: its layers are drawn over the same keys.
+        code, said = _ran(configuration, keyed, ["--bootstrap"])
+        check(
+            "--bootstrap over a keyed tracker draws its layers by key, the blocked one later",
+            code == 1 and f"{_key(12)}  ← {_key(9)}" in said and "layer 2" in said,
+            f"exit {code}: {said}",
+        )
+        # ⛔ A blocker named by nothing readable is not *no blocker*: the item is reported
+        # unreadable and the run exits 1, and the list prints the key as a person reads it rather
+        # than as a quoted literal.
+        nameless = _Keyed([_keyed_item(an_item, _key(5))], blockers={_key(5): [""]})
+        code, said = _ran(configuration, nameless, ["--startable"])
+        check(
+            "a blocker answered with no identifier reports its dependent unreadable, unquoted",
+            code == 1 and f"UNREADABLE       : [{_key(5)}]" in said and "'" + _key(5) not in said,
+            f"exit {code}: {said}",
+        )
+
+    # --- a keyed tracker's ordinary pass and its baseline (#639) -----------------
+    #
+    # ⛔ The pass that reads a grouping and writes a baseline, over keys: the grouping's membership
+    # is read by key, the baseline round-trips each key through JSON as the key it was, and
+    # `--tested` names a key. A pass that read `number` or applied `int()` anywhere on that route
+    # dies here, or reads every key as filed again on the next pass.
+    with tempfile.TemporaryDirectory() as store:
+        keyed_config = _configuration(close_out.A_GROUPING, store)
+        a_keyed = _items_of(keyed_config)
+        keyed_record = close_out.record_of(keyed_config)
+        in_a_box = ["--in", "a time box"]
+        backlog = [_keyed_item(a_keyed, _key(number)) for number in (9, 10, 11)]
+        boxed = _Keyed(backlog, blockers={_key(10): [_key(9)]}, held=[_key(9), _key(10)])
+        code, said = _ran(keyed_config, boxed, [*in_a_box, "--stamp", "--tested", _key(11)])
+        stamped = config.as_block(config.as_block(
+            (close_out.read_baseline(keyed_record["baseline"]) or {}).get("groupings")
+        ).get("a time box"))
+        check(
+            "a keyed grouping's pass places by key, and names the one it does not hold unquoted",
+            f"UNPLACED           : [{_key(11)}]" in said and "placed               : 2/3" in said,
+            f"exit {code}: {said}",
+        )
+        check(
+            "the baseline keeps every key as the key it was, --tested included",
+            stamped.get("live") == [_key(9), _key(10), _key(11)]
+            and stamped.get("edges") == [[_key(9), _key(10)]]
+            and stamped.get("tested") == [_key(11)]
+            and sorted(config.as_block(stamped.get("places"))) == [_key(10), _key(9)],
+            f"wrote {stamped!r}",
+        )
+        boxed = _Keyed([*backlog, _keyed_item(a_keyed, _key(12))],
+                       blockers={_key(10): [_key(9)]}, held=[_key(9), _key(10), _key(12)])
+        code, said = _ran(keyed_config, boxed, in_a_box)
+        check(
+            "read back, the baseline measures drift by key: only the new key is filed or moved",
+            f"filed              : [{_key(12)}]" in said
+            and "relations added    : none" in said
+            and f"placements moved   : [{_key(12)}]" in said,
+            f"exit {code}: {said}",
+        )
+
+    # --- a keyed tracker's row table (#639) --------------------------------------
+    #
+    # ⛔ The document carrier's issues cell names a key as it is written. A grammar reading `#` and
+    # digits alone places none of them, and every live item then reads as unplaced on every pass
+    # with no edit that clears it. ⚠️ And a key's shape elsewhere in a row places nothing.
+    key_rows = close_out.rows_of(
+        "| row | issues | why |\n|---|---|---|\n"
+        f"| 1 | **{_key(9)}** → {_key(10)} | UTF-8 and {_key(11)} are mentioned here |\n"
+        f"| 2 | {_key(11)} | because |\n"
+    )
+    check(
+        "an issues cell places a key written as it is, and the argument column places none",
+        key_rows[1][1] == [_key(9), _key(10)] and key_rows[2][1] == [_key(11)],
+        f"read {key_rows!r}",
+    )
+    check(
+        "a same-place edge between two keys reads by the cell's arrow",
+        close_out.same_place_order(f"{_key(9)} → {_key(10)}", _key(9), _key(10)) == "stated"
+        and close_out.same_place_order(f"{_key(10)} → {_key(9)}", _key(9), _key(10))
+        == "contradicted",
+    )
+    with tempfile.TemporaryDirectory() as store:
+        keyed_rows = _configuration(close_out.A_DOCUMENT, store, document="the-order.md")
+        a_row_item = _items_of(keyed_rows)
+        _a_record(close_out.record_of(keyed_rows)["document"],
+                  [("1", f"**{_key(9)}** → {_key(10)}"), ("2", _key(11))])
+        in_rows = _Keyed([_keyed_item(a_row_item, _key(number)) for number in (11, 10, 9)],
+                         blockers={_key(10): [_key(9)]})
+        code, said = _ran(keyed_rows, in_rows, [])
+        check(
+            "a pass over a keyed row table places every key and finds nothing to change",
+            code == 0 and "placed               : 3/3" in said and "nothing to change" in said,
+            f"exit {code}: {said}",
+        )
+        code, said = _ran(keyed_rows, in_rows, ["--queue"])
+        check(
+            "--queue over a keyed row table prints the takeable keys in the record's order",
+            code == 0 and said.split() == [_key(9), _key(11)],
+            f"exit {code}: {said!r}",
+        )
+
+    # --- an identifier, in the shape it was given (#639) -------------------------
+    check(
+        "an identifier keeps a key as text and reads a number spelt as digits as that number",
+        close_out.identifier(_key(782)) == _key(782) and close_out.identifier("12") == 12
+        and close_out.identifier(12) == 12
+        and close_out.in_order([_key(10), _key(9), _key(1, ANOTHER_PROJECT)])
+        == [_key(9), _key(10), _key(1, ANOTHER_PROJECT)],
+        f"{close_out.in_order([_key(10), _key(9), _key(1, ANOTHER_PROJECT)])!r}",
+    )
+    check(
+        "a digit string that would print back as another string stays the text it was",
+        close_out.identifier("007") == "007" and close_out.identifier("١٢") == "١٢",
+        f"{close_out.identifier('007')!r}",
+    )
+    check(
+        "an item's identifier is read as the port names it -- number, then key, then id",
+        close_out.identifier_of({"key": _key(3), "id": "10003"}) == _key(3)
+        and close_out.identifier_of({"number": 7}) == 7
+        and close_out.identifier_of({"title": "nothing names it"}) is None,
+    )
 
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")
