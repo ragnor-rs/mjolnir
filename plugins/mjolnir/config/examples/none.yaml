@@ -383,6 +383,12 @@ fit_check:
   sources: []
   corpus: skip
 
+practices:
+  # § 59's absent case, which is the one facet here whose default is not absence: stating
+  # nothing looks a practice up. `never` beside no source and no record is what runs no step.
+  sources: []
+  lookup: never
+
 qa_batch:
   # § 58's default, written rather than left out: no batch is formed and nobody is asked to QA
   # landed work as a set.

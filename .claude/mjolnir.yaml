@@ -103,6 +103,11 @@ host:
     - workflow: "Fit check carrier"
       mirrors: "python3 plugins/mjolnir/scripts/fit.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    # ⚠️ `practices` below states a record and no source, so what this run holds is every shape
+    # § 59 refuses, planted against a tree and a store the suite builds, and never a real note.
+    - workflow: "Practices carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/practices.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     # ⚠️ `qa_batch` below asks nobody, so what this run holds is every shape § 58 refuses, planted
     # against a scratch repository and a tracker the suite fakes.
     - workflow: "Batch QA carrier"
@@ -1292,6 +1297,17 @@ fit_check:
   runs: at_filing
   sources: ["docs/divergences-and-rulings.md", "plugins/mjolnir/config/schema.md"]
   corpus: skip
+
+practices:
+  # § 59 stated with a record and no source. How this toolkit's own scripts and surface are
+  # written is held by its gates rather than stated in a conventions document, so there is
+  # nothing to list; a design correction the person gives is kept from the first one on. The
+  # lookup is left at its default. ⚠️ The record sits outside `documents.files` above on purpose:
+  # that graph is hand-written, and a file the carrier creates would be a governed document with
+  # no row.
+  sources: []
+  record: .claude/practices.md
+  lookup: web
 
 qa_batch:
   # § 58's default, and a measurement rather than a choice left unmade: what this repository
