@@ -736,6 +736,10 @@ fit_check:
   sources: []
   corpus: skip
 
+practices:
+  sources: []
+  lookup: never
+
 try_it:
   # § 53's absent case: no not-live target is named, so `human_verification` is put as before
   # and the hand-over says no target is configured.

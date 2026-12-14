@@ -556,6 +556,14 @@ fit_check:
   sources: ["docs/decisions/**/*.md"]
   corpus: read
 
+practices:
+  # § 57 stated whole: the conventions and the decision records are what a design is read
+  # against, a correction given on a change is appended to the first, and what neither covers
+  # is looked up as a general question.
+  sources: ["docs/conventions.md", "docs/decisions/**/*.md"]
+  record: docs/conventions.md
+  lookup: web
+
 try_it:
   # § 53's absent case: no not-live target is named, so `human_verification` is put as before
   # and the hand-over says no target is configured.

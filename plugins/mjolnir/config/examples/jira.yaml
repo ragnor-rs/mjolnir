@@ -847,6 +847,13 @@ fit_check:
   sources: []
   corpus: skip
 
+practices:
+  # § 57 with a record and no lookup: client work, where no query leaves the machine. A
+  # correction is still kept, and the record is the one document the next item reads.
+  sources: []
+  record: docs/engineering-practices.md
+  lookup: never
+
 try_it:
   # § 53's absent case: no not-live target is named, so `human_verification` is put as before
   # and the hand-over says no target is configured.

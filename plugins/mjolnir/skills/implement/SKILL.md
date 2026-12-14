@@ -174,6 +174,51 @@ their costs, and no bullet of it becomes a follow-up item for the same work. The
 that section's own — work belonging to a different outcome — and its test is whether this item's
 condition passes without it.
 
+**Then the practices this item's design is read against, before any of it is worked.**
+[`§ 57`](../../config/schema.md#57-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against) states what a project names, what a lookup may send and what the note carries.
+Which files to read and whether a lookup may run are the carrier's answer:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" decide --root <work-root>
+```
+
+- **It exits 3** ⇒ the project names nothing to read and looks nothing up. No note is written and
+  the reply mentions none.
+- **It exits 1** ⇒ a source matches no file. That is a stop naming the glob, never a step run over
+  the sources that did match.
+- **It exits 0** ⇒ read every file it lists, then name each thing the item touches that a practice
+  could govern. For each one, in this order:
+  1. Where a file read states the practice, that is the answer, and ⛔ nothing is looked up for
+     it.
+  2. Where none does and `lookup` came back true, write the question as
+     [§ 57 → What a lookup sends](../../config/schema.md#what-a-lookup-sends-and-what-it-may-not) bounds it, hold the
+     questions to the outward check with `boundary.py write --file <the questions> --surface "a
+     web search"`, and send them: to `mjolnir:web-reader` where a subagent can be dispatched, with
+     `<work-root>` as its tree, and in this window otherwise. What comes back goes through the
+     ingestion step before it is read.
+  3. Otherwise the topic is written as unstated, with why.
+- Write the note in the form `practices.py form` prints and keep it, before the first edit:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" keep --item <the item> --file <the note> --root <work-root>
+  ```
+
+  A refusal is fixed and handed over again. The note is what the reviewing role reads the design
+  against, so a design that departs from a practice in it says why in `design`.
+- Where workers ran, the kept research is read for topics first, and a web reader's findings
+  already in it are written into the note rather than looked up a second time.
+
+**On a return, and wherever the person corrects the design in the session, the correction is
+recorded before the fix is written** — [`§ 57 → A correction a person gives`](../../config/schema.md#a-correction-a-person-gives-and-where-it-goes)
+states what counts as one and how it is worded:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" record --rule "<the rule, as one sentence>" \
+  --case "<the case it came from>" --given-on "<the change or the item>" --root <work-root>
+```
+
+It exits 3 where the project keeps no record, and the reply then names the rule in its notes.
+
 **Then whether the condition is already answered in the code, where the project runs that step
 here.** [`§ 42`](../../config/schema.md#42-whether-the-work-is-already-built-and-where-a-role-asks)
 states the step, the finding and what it does. The step falls after the condition is read and before
@@ -443,6 +488,9 @@ Register, and the language, are
 - where workers ran, what `decide` answered, each worker dispatched and its slice, what each could
   not establish, and the three documents kept; where none ran because a definition was refused,
   the refusal;
+- where the practices step ran: the files read, each topic with its answer — stated and where,
+  looked up with its source, or unstated with why — and that the note is kept; every rule
+  recorded from a correction, or that the project keeps no record and the rule it would have held;
 - where the project asks for the go on the approach, the answer `read` came back with, and who gave
   it;
 - which port fallback was taken, where one was;

@@ -625,6 +625,10 @@ and the asking form is the same section's citation of
 - **Nothing answering is not a yes.** An ask that reached no person leaves the change open and the
   reply says it is waiting — [`§ 2`](../../config/schema.md#2-code-host)'s rule that absence of
   signal is not an answer.
+- **An answer that corrects the design is a correction to record**, by
+  [`§ 57 → A correction a person gives`](../../config/schema.md#a-correction-a-person-gives-and-where-it-goes). The
+  change goes back to the implementing role with it, which records the rule and writes the fix in
+  one change, and the ask is put again at the new head.
 - **Later is reported as an outcome**, not as a stop: the change stays open, the item stays where it
   is, step 10 does not run, and what is left is named the way step 7 names it.
 - **The answer is written where the next pass can read it**, not only into the reply, so a *later*

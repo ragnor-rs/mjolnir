@@ -4889,3 +4889,48 @@ whole, and #586 reads a record taken at another head as stale (#611). The rule i
   head and its executed count, which is what a later reader of a release's evidence reads.
 - **Measured** on the carrier's own suite only, against a repository and suites it builds. No
   project states `at_release` yet.
+
+## The practices a design is read against, which no leg collected
+
+**The implementing leg read the item, its condition and the specification, and nothing that says
+how the project's software is meant to be written.** Measured on an adopter, on a change adding a
+second language to a set of outgoing emails: the leg branched on one language value at the top of
+every sender, four critic passes raised test gaps and none raised the design, and the person
+rejected the open change in one line. The rule they gave reached no later item. The facet is
+[`schema.md § 57`](../plugins/mjolnir/config/schema.md#57-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against).
+
+- **The knowledge is kept in the project's own files**, at
+  [`schema.md § 57 → What the project states about its practices`](../plugins/mjolnir/config/schema.md#what-the-project-states-about-its-practices).
+  The person chose this on 2026-12-14 over a store outside every repository shared between
+  projects and over the per-machine memory store: a committed file shows in a diff, is reviewed and
+  reaches every collaborator, and the other two reach one machine.
+- **The lookup is on unless a project turns it off**, the one default on the surface that changes
+  what a project stating nothing does. The person chose it the same day over a setting that is off
+  by default and over an ask per item. What makes a default able to carry a query is at
+  [`schema.md § 57 → What a lookup sends`](../plugins/mjolnir/config/schema.md#what-a-lookup-sends-and-what-it-may-not):
+  the question is the general one and names nothing of the item or the project, which is not the
+  query § 47's research reader sends and is why that section's rule stands beside this one.
+- **A practice the project states is not searched over**, at the same subsection. A lookup that
+  could outvote a project's own convention would make the convention advisory.
+- **Each topic is answered once, and the answer names where it came from**, at
+  [`schema.md § 57 → The practice note`](../plugins/mjolnir/config/schema.md#the-practice-note-and-what-it-has-to-carry).
+  The note exists so that the reading leaves something the next leg can hold a design to. A note
+  with no topic says why, because a role that lists topics to look diligent sends queries for
+  nothing.
+- **The review reads the design, which no reader did**, at
+  [`schema.md § 57 → What the reviewing leg reads for`](../plugins/mjolnir/config/schema.md#what-the-reviewing-leg-reads-for).
+  In the measured case four critic passes read the change and none read its structure against a
+  convention, since none was handed one. A practice neither stated nor looked up grounds no
+  finding, which keeps a critic's own taste from becoming a convention by being written in a review.
+- **A correction is written into the same change as the fix**, at
+  [`schema.md § 57 → A correction a person gives`](../plugins/mjolnir/config/schema.md#a-correction-a-person-gives-and-where-it-goes).
+  The person chose it over being asked to confirm the wording and over recording only on request:
+  the wording is in the diff they read before the merge, so an ask would put the same text in front
+  of them twice.
+- **The carrier holds the shape and never reads a practice**, at
+  [`schema.md § 57 → The practices carrier`](../plugins/mjolnir/config/schema.md#the-practices-carrier-and-what-it-holds).
+  What a question may not carry is held only for the shapes a pattern recognises — an item
+  reference, an address, the repository's name — and the rest is the role's, since no script can
+  tell a client's name from a framework's.
+- **Measured** on the carrier's own suite only. No item has run under the block, and no lookup has
+  been sent.

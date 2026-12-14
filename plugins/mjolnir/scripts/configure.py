@@ -1989,6 +1989,23 @@ ANSWERED_BY: dict[str, Answer] = {
         "else may start to; the list only shrinks, and the key goes once it is empty. "
         "`type_check.py seed` proposes the list from the checker's own run (§ 54).",
     ),
+    "practices.sources": ask(
+        "Which documents say how this project's software is written — conventions, an "
+        "architecture record, a style decision log — written as globs from the code "
+        "root? The implementing role reads them before its first edit and the review "
+        "reads the design against them. Unstated, it reads none (§ 57).",
+    ),
+    "practices.record": ask(
+        "Which file in the repository should your design corrections be written into, "
+        "so a correction you give on one change is read on the next item? Unstated, "
+        "the project keeps no record and a correction is only reported (§ 57).",
+    ),
+    "practices.lookup": ask(
+        "Where your documents state no practice for what an item touches, should the "
+        "role look the established practice up on the web, as a general question that "
+        "names nothing of the item or the project? Unstated, it does; `never` turns "
+        "it off (§ 57).",
+    ),
 
     # --- § 46. The settings a verified loop reads --------------------------
     "contract.scope": ask(
