@@ -11373,6 +11373,10 @@ named by the harness that loads them and by no document. Every document declared
 one nothing has to name, so a project that declares them all has turned the check off and can read
 that off its own configuration.
 
+A role carrier's reference file is that carrier's own procedure, not an entry point: it sits
+directly under the carrier's `references/` directory, and the carrier names it with the condition a
+run reads it on, which is the edge that reaches it.
+
 ### The property a renderer reads differently from its author
 
 A document's own block structure is held, as a computed check. The defect is the absence of a

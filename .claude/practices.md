@@ -28,3 +28,17 @@ the plan a role keeps before its first edit, which the approach ask and the revi
 against
 
 Looked up at: https://developers.openai.com/cookbook/articles/codex_exec_plans
+
+## A skill reference is read unsubstituted, so the skill file states what its root placeholder means
+
+issue 669: the review skill's references keep their commands' plugin-root placeholder and SKILL.md,
+substituted on load, names its value
+
+Looked up at: https://code.claude.com/docs/en/plugins-reference
+
+## A skill keeps what only some runs need in references one level below it, linked with a condition
+
+issue 669: the review skill's conditional parts moved under skills/review/references/, each linked
+from SKILL.md with the condition it is read on
+
+Looked up at: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices

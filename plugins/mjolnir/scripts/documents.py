@@ -1586,6 +1586,32 @@ def _plant_a_document_nothing_reaches(subject: Subject) -> Subject:
     return subject
 
 
+REFERENCE_GLOB = "carriers/*/references/*.md"
+PLANTED_REFERENCE = "carriers/a-role/references/a-part.md"
+
+
+def _plant_a_reference(subject: Subject, named: bool) -> Subject:
+    """A carrier's reference, governed, its carrier linking it or not (§ 38)."""
+    subject.files.append(REFERENCE_GLOB)
+    subject.tracked.append(PLANTED_REFERENCE)
+    subject.rows[PLANTED_REFERENCE] = {"may_name": [], "derived_from": []}
+    subject.text[PLANTED_REFERENCE] = "# A part\n\nRead only on some runs.\n"
+    if named:
+        subject.rows["carriers/a-role/CARRIER.md"]["may_name"] = [PLANTED_REFERENCE]
+        _add(subject, "carriers/a-role/CARRIER.md",
+             "\nRead [`references/a-part.md`](references/a-part.md) when a run needs it.\n")
+    return subject
+
+
+def _plant_a_reference_its_carrier_does_not_name(subject: Subject) -> Subject:
+    """A reference is no entry point: one its carrier never names is reached by nothing."""
+    return _plant_a_reference(subject, named=False)
+
+
+def _plant_a_reference_its_carrier_names(subject: Subject) -> Subject:
+    return _plant_a_reference(subject, named=True)
+
+
 def _plant_no_entry_point_matching_anything(subject: Subject) -> Subject:
     subject.entry_points = ["START-HERE.md"]
     return subject
@@ -1873,6 +1899,8 @@ VIOLATIONS: list[tuple[str, str, Callable[[Subject], Subject]]] = [
      _plant_an_edge_the_text_dropped),
     ("every document is reachable from an entry point", "a document nothing names",
      _plant_a_document_nothing_reaches),
+    ("every document is reachable from an entry point", "a carrier's reference it does not name",
+     _plant_a_reference_its_carrier_does_not_name),
     ("every document is reachable from an entry point", "entry points matching no document",
      _plant_no_entry_point_matching_anything),
     ("every link resolves", "a relative link to a file the index does not hold",
@@ -2302,6 +2330,7 @@ EXEMPTIONS: list[tuple[str, Callable[[Subject], Subject]]] = [
     ("links shown rather than followed",
      _plant_links_that_are_shown_rather_than_followed),
     ("a carrier that no document names", _plant_a_carrier_nothing_names),
+    ("a carrier's reference the carrier names", _plant_a_reference_its_carrier_names),
     ("a table shown inside a fence", _plant_a_fenced_table_of_pipes),
     ("a tilde fence that closes", _plant_a_tilde_fence_that_closes),
     ("a fence delimiter shown inside another fence", _plant_a_nested_fence_delimiter),

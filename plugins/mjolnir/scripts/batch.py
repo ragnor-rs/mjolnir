@@ -454,10 +454,12 @@ def self_test() -> int:
     check("a target carrying no batch exits three", status == NO_BATCH, status)
 
     print("The role:")
-    with open(os.path.join(HERE, "..", "skills", "deploy", "SKILL.md"), encoding="utf-8") as handle:
-        role = handle.read()
-    check("the deploying role runs this carrier",
-          f'/scripts/{os.path.basename(__file__)}" run ' in role)
+    role = config.role_text(os.path.join(HERE, "..", "skills", "deploy"))
+    runs = f'/scripts/{os.path.basename(__file__)}" run '
+    check("the deploying role runs this carrier", runs in role)
+    held, reddened = config.probe_follows_a_move(role, runs, lambda text: runs in text)
+    check("and still does where the command is moved into a reference", held)
+    check("and reddens where it is deleted from both", reddened)
 
     print(f"\n{'FAILED' if failures else 'OK'}")
     return 1 if failures else 0

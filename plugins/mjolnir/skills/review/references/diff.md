@@ -1,0 +1,136 @@
+# Review: the diff, step 4b
+
+Contents: the critic dispatched beside this role's own read, and the two axes a finding is
+reported on; a reproduction as the score; what travels in the delegation; how the critic's
+findings are counted; the five classes the diff is read for beyond the code's own correctness;
+a test the diff adds or changes; the containment of a delegated reader; and the head a reader is
+handed.
+
+**4b. The diff.** ⛔ **Unless 4a came back `skip`, the diff is read here, whatever else also reads
+it.** The critic is dispatched in its diff use, as the subagent `mjolnir:critic`, and a project's own
+reviewing carrier runs beside it where the project has one. ⛔ Every dispatch of the critic this
+role makes, here and in any later step, carries the arguments
+`levels.py dispatch --agent critic --model "<this session's model>"` prints, its exit 5 asked
+first, and each `unapplied` and `report` line goes in the reply
+([§ 57](../../../config/schema.md#what-a-role-does-with-its-level)). Their findings are taken seriously, but
+a delegated pass that found nothing is not a verdict:
+
+- **A latent defect scores as a non-defect.** Reviewing a change that *was* a gate, every
+  independent scorer reproduced a real defect and every one returned the same middling confidence,
+  for the same stated reason: verified, will be hit, but the tree is green today. Applied
+  mechanically, the confidence cut would have reported *no issues found* on a new file carrying
+  fourteen reproduced defects. **So the two axes are separated and both reported: is the defect
+  real, and is it firing.** A dormant defect is a finding with its dormancy stated.
+- **Convergence is evidence about the finding, not about its reasoning.** Three of five independent
+  readers once agreed on a finding that was false; what their agreement actually established was
+  that the surrounding prose did not say which project each clause referred to.
+
+⛔ **A reproduction is the score.** A finding carried by a probe needs no confidence number, and a
+finding nothing reproduces is reported as unreproduced. Some defects are visible only by
+measurement — a table row with a missing cell silently taking another column's value, an escaped
+delimiter truncating one, a fenced block not ending a table. Dropping the confidence number does
+not drop the triviality filter: the test is whether a careful reader of this code would raise it.
+
+**Every requirement this role places on a finding travels *in* the delegation, not beside it.** A
+delegated reviewing carrier starts fresh and inherits nothing from this role's context, so the two
+axes, reproduction-is-the-score, the containment and the head-from-the-host are handed over in the
+delegation, or the delegate applies the confidence cut this step exists to remove. The critic's
+brief carries all of them, together with the use (`diff`), the item's condition, the kept
+implementation plan where `research.py read` names one, the practice note and the files
+`practices.py read` listed where § 59's step ran, and the format that
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" form` prints. The critic answers in that format,
+and the answer is saved to a file outside the tree.
+
+**What the critic returns is counted by
+[`§ 45`](../../../config/schema.md#a-finding-counts-only-where-it-was-reproduced)'s rule, and this
+role runs the reproductions.** Each probe is text a reader of untrusted text wrote, so it is read as
+data first. List the probes with `critic.py probes --file <the findings>`, run them through the
+ingestion step with the rest of what this pass read, and only then run them in the item's tree:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" reproduce --file <the findings> --root <work-root>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" tally --file <the findings> --root <work-root>
+```
+
+A finding `tally` counts is a finding about this change, and step 5 fixes it. A finding it reads
+unreproduced is reported as unreproduced, with why. It is never counted toward the verdict and never
+dropped silently. This role may still reproduce such a finding itself, and then it is this role's
+finding, carried by this role's probe. A finding read stale is reproduced again at the head before
+anything is said about it.
+
+**Five classes the diff is read for beyond the code's own correctness:**
+
+- **A document the change contradicts and does not update.** Where the project maintains documents
+  that state its behaviour, a change whose behaviour no longer matches one of them is a finding
+  against *this* change, and the document moves on this branch rather than in a later item. The
+  test is three-way — whether the change **contradicts, extends or invalidates** what a document
+  states. Which documents those are is the project's own fact and the surface carries no key for
+  it, so the role states which ref it read them at rather than defaulting to the tree: the work tree
+  answers about unreleased behaviour. The ref half does have a key —
+  [`§ 4.8`](../../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s `ref_prefix`
+  joined onto the grouping's own value, where the project carries a grouping of that kind — so the
+  role reads it there rather than asking, and asks only where the facet names no prefix.
+- **A layering or boundary rule the change crosses.** These are the findings most likely to be
+  waved through, because each looks local and reads as style. The tier most likely to break on a
+  review fix is the one the finding never mentioned — a type moved between packages, for one — so a
+  boundary fix re-runs the checks that assert boundaries, named or not.
+- **A restated fact.** A count, a list or a derivation written in a second place is a copy of
+  something that lives in the first, and the remedy is to delete it, never to synchronise it.
+- **A practice the design departs from**, where the project runs
+  [`§ 59`](../../../config/schema.md#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against)'s step. The note the implementing leg kept and the files the project states its
+  practices in are read back, and the design is read against both:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" read --item <the item> --root <work-root>
+  ```
+
+  What each kind of departure is, what grounds no finding and what a note that was never kept
+  means are that section's. An exit of 3 with no note kept is said in the reply, and the project's
+  documents are then read here from `practices.py decide`.
+- **A change that departs from its own implementation plan.** The plan
+  [`§ 47`](../../../config/schema.md#the-design-stage-and-its-order) keeps for the item is read back,
+  and the diff is read against its steps: a step the diff does not carry out, and a change the plan
+  does not name, are each a finding unless the plan was kept again to say so.
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" read --item <the item> --root <work-root>
+  ```
+
+  An exit of 1 with no implementation plan kept is said in the reply, never read as a plan the
+  change matches. One read `stale` was kept over a branch since cut again, and is said in the reply
+  as the design of another tree.
+
+Where the diff adds or changes a test, it is read against the surface's discipline —
+[`§ The loop`](../../../config/schema.md#what-earns-a-test-and-what-makes-its-red-believable), cited
+and never carried here. It is not a class of its own: a test that earns nothing, or one whose red
+nobody confirmed, is a finding about this change like any of the code's own.
+
+⛔ **A delegated reviewer reads and returns findings, and is given no way to write at all.** The
+writing a review needs — a planted violation, a probe, the fix itself — is this role's own, in the
+work tree the item already has.
+
+Verifiers told to probe in memory have planted files into the live tree, whose branch is somebody's
+claim on a work item; verifiers each given a copy of their own were given working trees registered
+in the repository, and the trees and branches they left behind outlived the merge with nothing in
+this loop reaping them. A tree registered in the repository is also an answer to a question this
+loop asks — which tree holds a given branch, and therefore which tree a release removes
+([`§ 10`](../../../config/schema.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)).
+
+So the containment is the delegate's own tool list, not a sentence in the delegation. A reviewing
+carrier that cannot write cannot plant, which is a property of what it was handed rather than
+discipline it was asked for; *do not write outside your copy* is an instruction, and does not
+hold. The critic's tool list is held by
+[`§ 45`](../../../config/schema.md#read-only-by-its-tool-list-never-by-an-instruction)'s check, and a
+project's own reviewing carrier is held by the same check before it is handed the tree:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" agent [--file <the project's own agent definition>]
+```
+
+A refused tool list means that carrier is not dispatched. Where that leaves no delegated pass at
+all, the depth is `quick` and the refusal is named. Reproduction belongs here in any case: a plant
+has to run where the gate will run, which is the item's tree. Where a delegated pass did write,
+read the tree's own status back.
+
+⛔ **Hand any reviewer the change's head as the host reports it**, not the sha this session
+remembers: a reader given a stale head reports text that has since been retracted as live.

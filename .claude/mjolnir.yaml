@@ -1232,7 +1232,46 @@ documents:
     - document: "plugins/mjolnir/skills/load/SKILL.md"
       may_name: ["plugins/mjolnir/config/schema.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
+    # ⛔ A carrier's references are reached through the carrier that names them, and never declared
+    # entry points: one only some runs read is still one a run arrives at from its carrier (§ 38).
     - document: "plugins/mjolnir/skills/review/SKILL.md"
+      may_name:
+        - "plugins/mjolnir/config/schema.md"
+        - "plugins/mjolnir/skills/review/references/diff.md"
+        - "plugins/mjolnir/skills/review/references/fix-and-push.md"
+        - "plugins/mjolnir/skills/review/references/ledger-readings.md"
+        - "plugins/mjolnir/skills/review/references/local-checks.md"
+        - "plugins/mjolnir/skills/review/references/plan-not-run.md"
+        - "plugins/mjolnir/skills/review/references/red-run.md"
+        - "plugins/mjolnir/skills/review/references/several-roots.md"
+        - "plugins/mjolnir/skills/review/references/test-tiers.md"
+        - "plugins/mjolnir/skills/review/references/threads.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/diff.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/fix-and-push.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/ledger-readings.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/local-checks.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/plan-not-run.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/red-run.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/several-roots.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/test-tiers.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/threads.md"
       may_name: ["plugins/mjolnir/config/schema.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/save/SKILL.md"
