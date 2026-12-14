@@ -4973,9 +4973,9 @@ rejected the open change in one line. The rule they gave reached no later item. 
   of them twice.
 - **The carrier holds the shape and never reads a practice**, at
   [`schema.md § 59 → The practices carrier`](../plugins/mjolnir/config/schema.md#the-practices-carrier-and-what-it-holds).
-  What a question may not carry is held only for the shapes a pattern recognises — an item
-  reference, an address, the repository's name — and the rest is the role's, since no script can
-  tell a client's name from a framework's.
+  What a question may not carry is held only for the shapes a pattern recognises — an item's
+  number, a key of the project's own tracker, an address, the repository's own address on its
+  host — and the rest is the role's, since no script can tell a client's name from a framework's.
 - **Measured** on the carrier's own suite only. No item has run under the block, and no lookup has
   been sent.
 

@@ -14917,12 +14917,18 @@ sees the wording in the diff before the merge and can change it there, so nothin
 ```
 ## <the rule, as one sentence>
 
-<the case it came from and what the rule replaces, in a sentence or two>
+<the case the rule governs and the mistake it rules out, in a sentence or two>
 
 Given on: <the change or the item the correction was given on>
 ```
 
 A practice a lookup established closes on `Looked up at:` and the address instead.
+
+**An entry states what holds, and is no account of the change it came from**
+([§ An artifact states what is true now](#an-artifact-states-what-is-true-now)). The case says what
+the rule governs and what it rules out, in the present tense; what the code looked like before the
+correction is the change's own history and stays there. The closing line is the one piece of
+provenance an entry carries.
 
 - **The file is the project's and is committed.** It reaches every collaborator and every machine,
   and it is read as a source by the next item's implementing role, so a correction given once is
@@ -14944,8 +14950,9 @@ lists the files the sources and the record resolve to and states whether a looku
 prints the note's format. `questions --file` holds the questions of a lookup before any is sent.
 `check --file` reads a note and refuses the shapes above. `keep --item` holds a note the same way
 and keeps it in the store, and `read --item` gives it back or says there is none. `record` appends
-one rule to the project's record in the tree, in the form above, wrapped at the width the project
-states for prose ([§ 8](#prose-line-width)).
+one rule to the project's record in the tree, in the form above. Where the project states a width
+for prose ([§ 8](#prose-line-width)), the case and the closing line are wrapped at it, and a rule
+too long for a heading of that width is refused, since a heading cannot be broken.
 
 The carrier never reads a practice and sends no query: whether a document covers a topic, what to
 ask and what a finding means for a design are readings only the role can take. What a script can

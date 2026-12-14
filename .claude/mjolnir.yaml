@@ -1302,7 +1302,7 @@ practices:
   # § 59 stated with a record and no source. How this toolkit's own scripts and surface are
   # written is held by its gates rather than stated in a conventions document, so there is
   # nothing to list; a design correction the person gives is kept from the first one on. The
-  # lookup is left at its default. ⚠️ The record sits outside `documents.files` below on purpose:
+  # lookup is left at its default. ⚠️ The record sits outside `documents.files` above on purpose:
   # that graph is hand-written, and a file the carrier creates would be a governed document with
   # no row.
   sources: []

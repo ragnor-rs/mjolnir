@@ -396,12 +396,15 @@ def note_path(store: str, repository: str, item: str) -> str:
 
 def keep(path: str, note: reader.Value) -> None:
     """Write the note whole, replacing an earlier one for the same item."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    handle, temporary = tempfile.mkstemp(dir=os.path.dirname(path))
-    with os.fdopen(handle, "w", encoding="utf-8") as out:
-        json.dump(note, out, indent=2, ensure_ascii=False)
-        out.write("\n")
-    os.replace(temporary, path)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        handle, temporary = tempfile.mkstemp(dir=os.path.dirname(path))
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            json.dump(note, out, indent=2, ensure_ascii=False)
+            out.write("\n")
+        os.replace(temporary, path)
+    except OSError as error:
+        raise Unreadable(f"{path} could not be written: {error}") from error
 
 
 def kept(path: str) -> reader.Value | None:
@@ -457,8 +460,11 @@ def record(root: str, decided: reader.Block, rule: str, case: str,
             "reason": "`practices.record` is unwritten, so the project keeps no record and the "
             f"rule is written nowhere: the reply names it instead ({CITATION}).",
         }
-    heading = "## " + _one_line(rule, "the rule").rstrip(".")
-    body = _one_line(case, "the case the rule came from")
+    sentence = _one_line(rule, "the rule").rstrip(".").strip()
+    if not re.search(r"\w", sentence):
+        raise PracticeError(f"the rule states nothing ({CITATION}).")
+    heading = "## " + sentence
+    body = _one_line(case, "the case the rule governs")
     if source is not None:
         address = _one_line(source, "the address the practice was read at")
         if not ADDRESS.match(address):
@@ -475,7 +481,7 @@ def record(root: str, decided: reader.Block, rule: str, case: str,
         try:
             with open(full, encoding="utf-8") as handle:
                 existing = handle.read()
-        except OSError as error:
+        except (OSError, ValueError) as error:
             raise Unreadable(f"{full} could not be read: {error}") from error
     for number, line in enumerate(existing.splitlines(), 1):
         if line.lstrip().startswith("## ") and _same_rule(line) == _same_rule(heading):
@@ -485,14 +491,23 @@ def record(root: str, decided: reader.Block, rule: str, case: str,
             )
     width = decided.get("width")
     wrap_at = width if isinstance(width, int) else None
-    entry = f"{heading}\n\n{_wrapped(body, wrap_at)}\n\n{closing}\n"
+    if wrap_at is not None and len(heading) > wrap_at:
+        raise PracticeError(
+            f"the rule is {len(heading) - 3} characters, and a heading cannot be broken: at "
+            f"this project's width of {wrap_at} a rule is at most {wrap_at - 3}. State it "
+            f"shorter, and put the rest in the case ({CITATION})."
+        )
+    entry = f"{heading}\n\n{_wrapped(body, wrap_at)}\n\n{_wrapped(closing, wrap_at)}\n"
     if not existing.strip():
         text = f"{RECORD_TITLE}\n\n{entry}"
     else:
         text = existing.rstrip("\n") + "\n\n" + entry
-    os.makedirs(os.path.dirname(full) or root, exist_ok=True)
-    with open(full, "w", encoding="utf-8") as out:
-        out.write(text)
+    try:
+        os.makedirs(os.path.dirname(full) or root, exist_ok=True)
+        with open(full, "w", encoding="utf-8") as out:
+            out.write(text)
+    except OSError as error:
+        raise Unreadable(f"{full} could not be written: {error}") from error
     return {
         "recorded": True,
         "record": path,
@@ -579,7 +594,12 @@ def main(argv: list[str]) -> int:
     except reader.ConfigError as error:
         print(str(error), file=sys.stderr)
         return 2
-    root = _arg(args, "root") or resolved.code_root
+    try:
+        root = _arg(args, "root") or resolved.code_root
+    except (reader.ConfigError, TypeError) as error:
+        print(f"no tree was named and the project states no single code root: {error}. "
+              "Name the tree with `--root`.", file=sys.stderr)
+        return 2
     try:
         decided = decide(resolved, root)
         if command == "decide":
@@ -615,7 +635,7 @@ def main(argv: list[str]) -> int:
             try:
                 with open(_arg(args, "file") or "", encoding="utf-8") as handle:
                     asked = handle.read().splitlines()
-            except OSError as error:
+            except (OSError, ValueError) as error:
                 raise Unreadable(f"the questions could not be read: {error}") from error
             print(json.dumps(questions(asked, decided), indent=2, ensure_ascii=False))
             return 0
@@ -909,6 +929,37 @@ def self_test() -> int:
             wrapped = handle.read().split("## Templates live beside their sender\n\n")[1]
         check_that("the case is wrapped at the width the project states",
                    all(len(line) <= 40 for line in wrapped.splitlines()), wrapped)
+        try:
+            record(root, narrow, "A rule that runs well past the forty columns a heading has",
+                   "a case", "x")
+            check_that("a rule longer than the width is refused, a heading being unbreakable",
+                       False, "written")
+        except PracticeError as error:
+            check_that("a rule longer than the width is refused, a heading being unbreakable",
+                       "cannot be broken" in str(error), str(error))
+        record(root, narrow, "Closing lines wrap too", "a case",
+               "a change whose description runs on for rather longer than forty columns")
+        with open(full, encoding="utf-8") as handle:
+            closing_lines = handle.read().split("## Closing lines wrap too\n\n")[1]
+        check_that("the closing line is wrapped at the width as well",
+                   all(len(line) <= 40 for line in closing_lines.splitlines()), closing_lines)
+        try:
+            record(root, with_record, "...", "a case", "x")
+            check_that("a rule that is only punctuation is refused", False, "written")
+        except PracticeError as error:
+            check_that("a rule that is only punctuation is refused",
+                       "states nothing" in str(error), str(error))
+        unreadable = os.path.join(root, "questions.bin")
+        with open(unreadable, "wb") as raw:
+            raw.write(bytes([255, 254]))
+        with open(os.path.join(root, "docs", "binary.md"), "wb") as raw:
+            raw.write(bytes([255, 254]))
+        try:
+            record(root, {**with_record, "record": "docs/binary.md"}, "A rule", "a case", "x")
+            check_that("a record that cannot be read is unreadable and no refusal", False,
+                       "written")
+        except Unreadable:
+            check_that("a record that cannot be read is unreadable and no refusal", True)
         for name, kwargs, fragment in (
             ("a rule naming both a change and an address",
              {"given_on": "x", "source": "https://example.org/a"}, "exactly one"),

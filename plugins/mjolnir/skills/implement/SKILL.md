@@ -198,7 +198,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" decide --root <work-root>
      to the outward check, and send none that either refuses:
 
      ```bash
-     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" questions --file <the questions>
+     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" questions --file <the questions> --root <work-root>
      python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the questions> --surface "a web search"
      ```
 
