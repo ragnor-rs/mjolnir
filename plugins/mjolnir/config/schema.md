@@ -6818,10 +6818,18 @@ changing what the guard reads, and a different reason applying. An answer that c
 another one is said again. What is remembered is what was said last, never everything said so far.
 
 **What is remembered is kept per session and per tree**, so two sessions, or two trees of one
-checkout, do not silence each other's first answer. It is kept in the per-session store § 19's
-cadence uses, under a name of its own. A call naming no session has nothing to key it on and is
-answered every time, and a store that cannot be read or written is spoken past, not obeyed: saying
-it twice is noise, and silence about a guard that held nothing is the one answer
+checkout, do not silence each other's first answer. Within a tree it is kept per mirrored command,
+and per way a call was taken out of the guard: two checks run in turn each keep their own answer,
+and neither reads as changed because the other ran between. It is kept in the per-session store
+§ 19's cadence uses, under a name of its own.
+
+**An answer is remembered once it is the one the call is answered with, and not before.** Another
+guard on the same call may refuse it, and the refusal is then the whole answer. A proceeding answer
+dropped that way was never said, so it is still owed to the session's next call.
+
+**Every way of not knowing answers by speaking.** A call naming no session has nothing to key the
+answer on and is answered every time, and a store that cannot be read or written is spoken past,
+not obeyed: saying it twice is noise, and silence about a guard that held nothing is the one answer
 [the proceeding direction](#which-direction-a-guard-fails-in) does not allow.
 
 An answer says that this is its cadence, so one line seen once is not read as a guard that has
