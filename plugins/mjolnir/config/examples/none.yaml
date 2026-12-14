@@ -443,8 +443,9 @@ merge:
 
 # § 57 at its defaults, written out so a reader sees each was considered: items and specifications
 # are composed on the `opus` model family at `high` (the filing role drafts in an agent
-# dispatched at that level wherever the session falls short, and asks nothing), and every other
-# role and every shipped agent runs at the session's own level.
+# dispatched at that level wherever the session falls short, asking first where the dispatch
+# names a family above the session's), and every other role and every shipped agent runs at the
+# session's own level.
 levels:
   composing:
     model: opus
