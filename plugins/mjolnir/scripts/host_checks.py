@@ -1405,16 +1405,16 @@ def self_test() -> int:
     # yet (§ 18): asked over every type the next push may produce, and reached
     # only where all of them reach it.
     by_workflow = {config.as_text(r["workflow"]): r for r in three_workflows.mirrors()}
-    both = ("opened", "synchronize")
+    next_types = ("opened", "synchronize")
     for label, workflow, kinds, expected in (
         ("a workflow with no type clause is reached over both types",
-         "A workflow", both, REACHED),
+         "A workflow", next_types, REACHED),
         ("a workflow firing on one type of the two is unestablished, never reached",
-         "A typed workflow", both, NO_ANSWER),
+         "A typed workflow", next_types, NO_ANSWER),
         ("and reached where that type is the only one asked",
          "A typed workflow", ("opened",), REACHED),
         ("a workflow a path filter excludes is out of scope over both types",
-         "Another workflow", both, OUT_OF_SCOPE),
+         "Another workflow", next_types, OUT_OF_SCOPE),
         ("and asking no type at all is no answer",
          "A workflow", (), NO_ANSWER),
     ):
