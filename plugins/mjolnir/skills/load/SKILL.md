@@ -310,7 +310,8 @@ The report is the whole deliverable of this role, so the register is
 [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s with nothing else behind
 it.
 
-⛔ **Directly after the position statement, the plan the person stated for this session**, as
+⛔ **Directly after the position statement and the goal, the plan the person stated for this
+session**, as
 step 2's `plan` carries it —
 [`§ 24 → The plan a person stated for the next session`](../../config/schema.md#the-plan-a-person-stated-for-the-next-session).
 Show its steps in their order and words, when they were stated, and whether a later save replaced

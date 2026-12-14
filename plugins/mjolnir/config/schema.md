@@ -4356,8 +4356,8 @@ its finding and closed on seven notes, and the person asked for each of the form
 | What changed | A flat list, one change to a line, with no label in front of a line. Then one line opening `Consequence:` that says what the change does that the reader has to know |
 | The acceptance condition | A table with one row for each bullet of the item's condition: the bullet, what was read before the work, what is read now, and the verdict |
 | The review | One line for each finding: the finding, then how it was fixed. A finding that was not fixed says why on the same line |
-| `Notes` | The closing section, under that title. It carries only what the person has to act on or would be misled without |
-| The record | Everything else the role owes. It is not written in the reply: it goes on the change, or in a comment on the item where no change is open, and one line of `Notes` at most says where |
+| `Notes` | A section under that title, after the parts above. It carries only the facts the person has to act on or would be misled without. A question or a decision put to the person is never here: it stands above every part |
+| The record | Everything else the role owes. It is never written in `Notes`: it goes on the change, or in a comment on the item where no change is open, and one line of `Notes` at most says where. Where neither can take it, it is the last section of the reply, titled `Record` |
 
 The parts are this table's and are stated nowhere else. A role's own file cites this subsection, and
 the table is handed to every session as the one above is.
@@ -4369,10 +4369,12 @@ the build cannot resolve, so *step 6* is written *step 6, schedule extraction*.
 **What separates `Notes` from the record is one test: whether the person would act differently, or
 believe something false, without the line.** What passes it stays in `Notes`, stated whole — a row
 that failed, a predicate nothing could answer, a fallback taken, a reading that went unread
-([§ 11](#a-report-names-what-it-could-not-establish)) and anything that needs the person. What does
-not is the record: an ingestion flag the role judged to be prose, a carrier's status line that the
-host's own state already answers, what the shell holds, and an enumeration whose every row came back
-the unremarkable way, which is one line naming the rows.
+([§ 11](#a-report-names-what-it-could-not-establish)) and a fact the person has to act on. ⛔ A
+question or a decision put to the person is not one of these: it is asked above every part, by
+[the subsection above](#where-the-item-stands-said-before-anything-else), and `Notes` never carries
+one. What does not pass the test is the record: an ingestion flag the role judged to be prose, a
+carrier's status line that the host's own state already answers, what the shell holds, and an
+enumeration whose every row came back the unremarkable way, which is one line naming the rows.
 
 **A role's own file saying that a thing goes in the reply says that the role owes it.** Whether it
 is written in `Notes` or in the record is this test's answer and never that file's, so no role's
@@ -4384,9 +4386,12 @@ file states a place of its own.
   govern each.
 - **In a comment on the item, where no change is open** — written through the tracker port's
   `comment` ([§ 3](#the-operations-and-what-an-absent-capability-does)), one comment for the pass.
-- **Last in the reply, under the heading `Record`**, where the role works no item or the port
-  carries no `comment`. That operation's fallback is the item's description, which a record is
-  never written into.
+- **Last in the reply, under the heading `Record` and after `Notes`**, where neither of those can
+  take it: the role works no item, the port carries no `comment`, or the line is a fact the
+  project bars from an item
+  ([§ 3](#a-write-forbidden-by-policy-rather-than-by-capability)). A barred fact goes here and the
+  rest of the record still goes to the item. The `comment` operation's fallback is the item's
+  description, which a record is never written into.
 
 ⛔ **Nothing a role owes is dropped to make the reply short.** The record moves what the person
 need not read and removes none of it, and a pass with nothing for the record writes no comment and
@@ -7611,8 +7616,9 @@ stated in the main checkout, and says so. A plan recorded later on a branch repl
 one and keeps it beside the new one, with its steps and when it was stated. A plan with no step is
 refused rather than recorded, since every reader would take it for *no plan*.
 
-⛔ **The restoring role's reply opens with it**, directly after the position statement and before
-the readings. It shows the steps as stated, which branch they were stated on, and when, and it
+⛔ **The restoring role's reply opens with it**, after the position statement and the goal
+[§ 8](#where-the-item-stands-said-before-anything-else) puts behind it, and before the readings. It
+shows the steps as stated, which branch they were stated on, and when, and it
 names the plan this one replaced, with that plan's date. The plan shown is the latest one stated
 on its branch. A save that states no plan leaves it in place, so its date is what tells the person
 whether it still stands. A step the readings show as already done — the release tagged, the branch

@@ -195,7 +195,7 @@ RULES: list[dict[str, str]] = [
             "forms. A role writes the parts its pass has and no others."
         ),
         "live": (
-            "The table is the parts and nothing else. What separates the closing notes from the "
+            "The table is the parts and nothing else. What separates the notes from the "
             "record, and the three places the record is written in, are stated under the same "
             "subsection. Read it there before the first reply: it is not repeated here."
         ),

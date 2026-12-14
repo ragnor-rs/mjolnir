@@ -452,7 +452,7 @@ def plan_reading(root: str | Path) -> StatedPlan:
             f"A plan the person stated {plan['stated']} is recorded {where} "
             f"({len(plan['steps'])} step(s)){replaced}. It is the latest plan stated there: "
             "a save that states none leaves it, so its date is what says whether it still "
-            "stands. The reply shows it after the position statement, in the person's order "
+            "stands. The reply shows it after the position statement and the goal, in the person's order "
             "and words, each step marked read-back done only where a reading shows it done "
             "-- and never carries it out (§ 24)."
         ]
