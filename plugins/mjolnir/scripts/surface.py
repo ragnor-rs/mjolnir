@@ -452,12 +452,12 @@ def self_test() -> int:
 
     # The copy read is the one `surface_for` resolves: a skills root carrying its own surface.
     with tempfile.TemporaryDirectory() as scratch:
-        planted = Path(scratch) / config.PLUGIN_IN_REPO / "config" / SURFACE_NAME
-        planted.parent.mkdir(parents=True)
-        planted.write_text("# Planted\n\n## 1. Only here\n\nplanted text\n", encoding="utf-8")
+        own_copy = Path(scratch) / config.PLUGIN_IN_REPO / "config" / SURFACE_NAME
+        own_copy.parent.mkdir(parents=True)
+        own_copy.write_text("# Planted\n\n## 1. Only here\n\nplanted text\n", encoding="utf-8")
         code, out, _err = _captured(scratch, "1-only-here")
         check("a skills root's own copy is the one read",
-              code == PRINTED and "planted text" in out and str(planted) in out,
+              code == PRINTED and "planted text" in out and str(own_copy) in out,
               f"exit {code}, {out!r}")
         code, _out, _err = _captured(scratch, cited[0] if cited else "x")
         check("the installed copy is not read in its place", code == UNRESOLVED, f"exit {code}")
