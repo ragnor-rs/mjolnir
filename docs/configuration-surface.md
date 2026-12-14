@@ -5143,6 +5143,10 @@ For
 
 - **The corpus.** Measured: 445 refusals read out of the session transcripts of ninety-six
   sessions across fourteen checkouts, every one of them on a single harness build.
+- **What ran.** Each run alone with every word a literal, a pipeline ran, a `;` list ran, a
+  conditional ran, a `for` loop ran, a glob ran, an arithmetic expansion ran, a redirection to a
+  path outside the tree ran, and a three-segment chain that `cd`s out of the tree, redirects to a
+  path relative to that `cd` and reads the file back ran whole.
 - **The dates.** The corpus behind the count above spans sessions standing in a tree and sessions
   standing in none, and the rule is live only in the first — `diff <(echo a) <(echo b)` is refused
   in a tree and runs unchanged outside one. What a row rests on is the construct run alone in a

@@ -4820,11 +4820,11 @@ what the procedure asks of a role working under it
 ([the measurement](../../../docs/configuration-surface.md#what-a-session-standing-in-a-tree-can-run)).
 
 **The refusal is on verifiability, and never on risk or on complexity** — the one thing the refusal
-itself claims. Each run alone with every word a literal, a pipeline ran, a `;` list ran, a
-conditional ran, a `for` loop ran, a glob ran, an arithmetic expansion ran, a redirection to
-a path outside the tree ran, and a three-segment chain that `cd`s out of the tree, redirects to a
-path relative to that `cd` and reads the file back ran whole. Text in the call that would still
-expand and that the guard cannot resolve by reading it refuses, which is the first three rows below.
+itself claims. A pipeline, a `;` list, a conditional, a `for` loop, a glob, an arithmetic
+expansion, a redirection out of the tree and a chain that `cd`s out of it each ran with every word
+a literal, so a call's shape is not what refuses it: the rows below are. Text in the call that
+would still expand and that the guard cannot resolve by reading it refuses, which is the first
+three rows below.
 What clears those three is taking the expansion away, not quoting as such: a substitution inside
 single quotes ran and the same one inside double quotes did not, and a heredoc under a quoted
 delimiter ran where a body with nothing expandable in it at all was refused under an unquoted one.
