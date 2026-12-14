@@ -208,8 +208,9 @@ not drop the triviality filter: the test is whether a careful reader of this cod
 delegated reviewing carrier starts fresh and inherits nothing from this role's context, so the two
 axes, reproduction-is-the-score, the containment and the head-from-the-host are handed over in the
 delegation, or the delegate applies the confidence cut this step exists to remove. The critic's
-brief carries all of them, together with the use (`diff`), the item's condition, the practice note
-and the files `practices.py read` listed where § 59's step ran, and the format that
+brief carries all of them, together with the use (`diff`), the item's condition, the kept
+implementation plan where `research.py read` names one, the practice note and the files
+`practices.py read` listed where § 59's step ran, and the format that
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" form` prints. The critic answers in that format,
 and the answer is saved to a file outside the tree.
 
@@ -230,7 +231,7 @@ dropped silently. This role may still reproduce such a finding itself, and then 
 finding, carried by this role's probe. A finding read stale is reproduced again at the head before
 anything is said about it.
 
-**Four classes the diff is read for beyond the code's own correctness:**
+**Five classes the diff is read for beyond the code's own correctness:**
 
 - **A document the change contradicts and does not update.** Where the project maintains documents
   that state its behaviour, a change whose behaviour no longer matches one of them is a finding
@@ -259,6 +260,18 @@ anything is said about it.
   What each kind of departure is, what grounds no finding and what a note that was never kept
   means are that section's. An exit of 3 with no note kept is said in the reply, and the project's
   documents are then read here from `practices.py decide`.
+- **A change that departs from its own implementation plan.** The plan
+  [`§ 47`](../../config/schema.md#the-design-stage-and-its-order) keeps for the item is read back,
+  and the diff is read against its steps: a step the diff does not carry out, and a change the plan
+  does not name, are each a finding unless the plan was kept again to say so.
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" read --item <the item> --root <work-root>
+  ```
+
+  An exit of 1 with no implementation plan kept is said in the reply, never read as a plan the
+  change matches. One read `stale` was kept over a branch since cut again, and is said in the reply
+  as the design of another tree.
 
 Where the diff adds or changes a test, it is read against the surface's discipline —
 [`§ The loop`](../../config/schema.md#what-earns-a-test-and-what-makes-its-red-believable), cited
@@ -938,6 +951,8 @@ role writes to: the change's body, a review comment, and this reply.
   with why;
 - where § 59's step ran: whether the practice note was read back or none was kept, the documents
   the design was read against, every departure found, and every rule recorded from a correction;
+- whether the kept implementation plan was read back or none was kept, and every step the change
+  departs from;
 - every finding, whether it was reproduced, whether it is firing, what was done about it, and the
   commit that did it;
 - every thread answered, and any answered by disagreement rather than by a change;

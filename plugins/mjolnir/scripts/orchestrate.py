@@ -118,8 +118,9 @@ ATTEMPTS_PATH = "orchestration.attempts"
 LEG_WORK: dict[str, str] = {
     "implement": (
         "Carry the implementing leg: the item's own acceptance condition worked into the tree, "
-        "its research and the test each criterion is read by included where the role runs them, "
-        "to that role's hand-over. On a return, start from what the goal reading below names "
+        "its design stage (the research, the practice note and the implementation plan, kept on "
+        "every item) and the test each criterion is read by where the role runs it, to that "
+        "role's hand-over. On a return, start from what the goal reading below names "
         "open."),
     "gate": (
         "Carry the first finishing pass only: the commit, the push, the change opened (or the "
@@ -130,8 +131,8 @@ LEG_WORK: dict[str, str] = {
         "answers it records about itself, written on the change. Its delegated critic is "
         "dispatched for it, so ask for it below. Stop before the second finishing pass."),
     "tests": (
-        "Carry the implementing leg up to its tests and not past them: its research where the "
-        "role runs it, and every criterion of the item's ledger left with a confirmed test or "
+        "Carry the implementing leg up to its tests and not past them: its design stage, and "
+        "every criterion of the item's ledger left with a confirmed test or "
         "stood uncovered with its reason (schema § 44). Write no implementation: {count} "
         "attempts are cut from this tree after you hand over, each carrying the implementation, "
         "and each is graded by the tests you leave."),
@@ -698,7 +699,6 @@ def records(resolved: reader.Config, item: str, change: str, root: str,
     """Every record the hooks and the later legs read, each present, absent or not due."""
     import claim
     import enforce
-    import research
 
     matched = CHANGE.match(change)
     if not matched:
@@ -775,17 +775,14 @@ def records(resolved: reader.Config, item: str, change: str, root: str,
         row("qa_bundle", "not_due", "no ledger, so 8b takes no readings",
             "the reviewing role's 8b")
 
-    researched = research.decide(resolved.data, resolved.undeclared(), "implement", None, False)
-    if researched.get("runs") is True:
-        code, said = run([os.path.join(HERE, "research.py"), "--skills-root",
-                          resolved.skills_root, "read", "--item", item, "--root", root], root)
-        # Exit 1 is a document missing; anything else is a reader that could not answer.
-        row("research", "present" if code == 0 else ("absent" if code == 1 else "unread"),
-            "the plan, the research and the implementation plan, over this tree" if code == 0
-            else said.strip()[-300:], "the implementing leg on a return or a resumed window")
-    else:
-        row("research", "not_due", reader.as_text(researched.get("reason")),
-            "the implementing leg")
+    # ⛔ Due on every item, workers or none: § 47 keeps the three documents either way.
+    code, said = run([os.path.join(HERE, "research.py"), "--skills-root",
+                      resolved.skills_root, "read", "--item", item, "--root", root], root)
+    # Exit 1 is a document missing; anything else is a reader that could not answer.
+    row("research", "present" if code == 0 else ("absent" if code == 1 else "unread"),
+        "the plan, the research and the implementation plan, over this tree" if code == 0
+        else said.strip()[-300:], "the implementing leg on a return or a resumed window, "
+        "the approach ask, the reviewing role")
 
     due = [r for r in rows if reader.as_block(r).get("state") != "not_due"]
     holds = all(reader.as_block(r).get("state") == "present" for r in due)
@@ -1530,7 +1527,14 @@ def _suite() -> int:
                        check=True, capture_output=True, text=True)
         check("the change's head is read from the host", states["change"] == "present")
         check("a ledger the item does not keep is not due", states["ledger"] == "not_due"
-              and states["qa_bundle"] == "not_due" and states["research"] == "not_due")
+              and states["qa_bundle"] == "not_due")
+
+        def none_kept(_argv: list[str], _cwd: str) -> tuple[int, str]:
+            return 1, "a document is missing"
+
+        unworked = table(records(workflow, "7", "o/r#9", root, host=host([]), run=none_kept))
+        check("⛔ the research documents are due where no worker runs, and absent until kept",
+              unworked["research"] == "absent", repr(unworked))
         recorded = table(records(workflow, "7", "o/r#9", root, host=host(review)))
         check("each review answer recorded on the change is present",
               recorded["review_depth"] == "present" and recorded["plan_run_by"] == "present",

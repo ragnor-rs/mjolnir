@@ -49,6 +49,7 @@ BULLET_VERDICTS = (BUILT, ABSENT, UNESTABLISHED)
 PROCEED, STOP, ASK = "proceed", "stop", "ask"
 OPEN, CLOSED = "open", "closed"
 FILE_POINT = "file"
+IMPLEMENT_POINT = "implement"
 
 # The finding's form. ⛔ Each field's meaning is § 42's; what is written here is
 # only the spelling a role writes and this module reads.
@@ -99,6 +100,25 @@ def decide(resolved: reader.Config, point: str) -> reader.Block:
             "step here and its reply mentions none (§ 42)."
         ),
     }
+
+
+def research_kept(resolved: reader.Config, root: str, item: str) -> bool:
+    """Whether § 47's research is kept for the item over this tree, and not stale.
+
+    A root that is no repository has no research store keyed to it, since § 47's documents are
+    kept under the repository's own key, so nothing can have been kept there. Research read
+    `stale` — the branch cut again under it — is the stage starting over, which this step opens.
+    """
+    import ledger
+    import research
+
+    try:
+        directory = research.item_dir(reader.run_record_store(resolved), root, item)
+        if not os.path.isfile(os.path.join(directory, research.FILES["research"])):
+            return False
+        return research.read(directory, root, item).get("stale") is not True
+    except (research.Unreadable, research.ResearchError, ledger.Unreadable):
+        return False
 
 
 # --- the finding ------------------------------------------------------------
@@ -256,6 +276,13 @@ def check(finding: reader.Value, resolved: reader.Config, root: str) -> reader.B
         raise FindingError(
             f"the finding is for `{point}`, where this project runs no step; a finding nobody "
             "configured is not handed to a role (§ 42)."
+        )
+    if point == IMPLEMENT_POINT and research_kept(resolved, root, str(item)):
+        raise FindingError(
+            f"the research for item {item} is already kept over this tree: at the implementing "
+            "leg this step comes before the research, so research is never spent on work that "
+            "is built, and a return or a resumed window starts from the kept documents rather "
+            "than running the stage again (§ 42; § 47)."
         )
     if finding["state"] not in (OPEN, CLOSED):
         raise FindingError(f"the state {finding['state']!r} is neither `open` nor `closed` (§ 42).")
@@ -500,6 +527,27 @@ def self_test() -> int:
             resolved = stop if name.endswith("does not run") else report
             ok, said = refused(planted_finding, resolved, root, fragment)
             check_that(f"{name} is refused", ok, said)
+
+        print("\nThe order at the implementing leg:")
+        import research
+
+        at_implement = finding(point=IMPLEMENT_POINT)
+        check_that("a check at the implementing leg before any research holds",
+                   check(at_implement, report, root)["holds"] is True)
+        kept = research.item_dir(reader.run_record_store(report), root, "7")
+        os.makedirs(kept, exist_ok=True)
+        try:
+            with open(os.path.join(kept, research.FILES["research"]), "w",
+                      encoding="utf-8") as handle:
+                handle.write("read src/\n")
+            ok, said = refused(at_implement, report, root, "comes before the research")
+            check_that("⛔ a check placed after the research is refused", ok, said)
+            check_that("a check at start is not held to the research's order",
+                       check(finding(), report, root)["holds"] is True)
+        finally:
+            for name in os.listdir(kept):
+                os.remove(os.path.join(kept, name))
+            os.rmdir(kept)
 
         print("\nThe verdict, derived:")
         b: reader.Block = {"bullet": "x", "verdict": BUILT, "cites": [{"change": "#1"}]}
