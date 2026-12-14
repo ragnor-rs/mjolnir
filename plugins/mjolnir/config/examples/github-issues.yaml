@@ -557,12 +557,17 @@ fit_check:
   corpus: read
 
 practices:
-  # § 57 stated whole: the conventions and the decision records are what a design is read
+  # § 59 stated whole: the conventions and the decision records are what a design is read
   # against, a correction given on a change is appended to the first, and what neither covers
   # is looked up as a general question.
   sources: ["docs/conventions.md", "docs/decisions/**/*.md"]
   record: docs/conventions.md
   lookup: web
+
+qa_batch:
+  # § 58's default, written rather than left out: no batch is formed and nobody is asked to QA
+  # landed work as a set.
+  asked: never
 
 try_it:
   # § 53's absent case: no not-live target is named, so `human_verification` is put as before
@@ -626,3 +631,14 @@ merge:
       paths: ["docs/**", "*.md"]
       max_changed_lines: 200
       max_deleted_lines: 40
+
+# § 57. Items and specifications are composed at the default, the strongest model family at
+# `xhigh`. One entry shows the other direction and the other subject: the critic is dispatched at
+# `high` whatever the session is on, and keeps the session's model.
+levels:
+  composing:
+    model: strongest
+    effort: xhigh
+  stated:
+    - agent: critic
+      effort: high

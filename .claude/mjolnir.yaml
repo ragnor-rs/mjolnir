@@ -104,9 +104,14 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/fit.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
     # ⚠️ `practices` below states a record and no source, so what this run holds is every shape
-    # § 57 refuses, planted against a tree and a store the suite builds, and never a real note.
+    # § 59 refuses, planted against a tree and a store the suite builds, and never a real note.
     - workflow: "Practices carrier"
       mirrors: "python3 plugins/mjolnir/scripts/practices.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
+    # ⚠️ `qa_batch` below asks nobody, so what this run holds is every shape § 58 refuses, planted
+    # against a scratch repository and a tracker the suite fakes.
+    - workflow: "Batch QA carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/qa_batch.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
     # ⚠️ `try_it` below names no target, so what this run holds is every shape § 53 refuses,
     # planted against a scratch repository and a stack the suite fakes with a marker file.
@@ -372,6 +377,9 @@ host:
       triggers: ["pull_request -> *", "push -> main"]
     - workflow: "Plan first"
       mirrors: "python3 plugins/mjolnir/scripts/plan_first.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
+    - workflow: "Role levels"
+      mirrors: "python3 plugins/mjolnir/scripts/levels.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
     - workflow: "Save artifact"
       mirrors: "python3 plugins/mjolnir/scripts/save.py --self-test"
@@ -1291,13 +1299,21 @@ fit_check:
   corpus: skip
 
 practices:
-  # § 57 stated with a record and no source. How this toolkit's own scripts and surface are
+  # § 59 stated with a record and no source. How this toolkit's own scripts and surface are
   # written is held by its gates rather than stated in a conventions document, so there is
   # nothing to list; a design correction the person gives is kept from the first one on. The
-  # lookup is left at its default.
+  # lookup is left at its default. ⚠️ The record sits outside `documents.files` below on purpose:
+  # that graph is hand-written, and a file the carrier creates would be a governed document with
+  # no row.
   sources: []
-  record: docs/practices.md
+  record: .claude/practices.md
   lookup: web
+
+qa_batch:
+  # § 58's default, and a measurement rather than a choice left unmade: what this repository
+  # ships is text and the scripts that hold it, so there is no running work for a person to try,
+  # and every landing is read by its one author at the merge ask.
+  asked: never
 
 try_it:
   # § 53's absent case, and a measurement rather than a default: `deploy: []` above, so there is
@@ -1353,3 +1369,13 @@ orchestration:
   width: 1
 merge:
   mode: ask
+
+# § 57 at its defaults, written out so a reader sees each was considered: items and specifications
+# are composed on the strongest model family at `xhigh`, which the filing role asks the person to
+# raise a lower session to, and every other role and every shipped agent runs at the session's own
+# level.
+levels:
+  composing:
+    model: strongest
+    effort: xhigh
+  stated: []

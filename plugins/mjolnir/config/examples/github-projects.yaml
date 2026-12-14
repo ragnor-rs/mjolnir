@@ -631,6 +631,11 @@ practices:
   sources: []
   lookup: never
 
+qa_batch:
+  # § 58's default, written rather than left out: no batch is formed and nobody is asked to QA
+  # landed work as a set.
+  asked: never
+
 try_it:
   # § 53's absent case: no not-live target is named, so `human_verification` is put as before
   # and the hand-over says no target is configured.
@@ -681,3 +686,13 @@ orchestration:
   width: 1
 merge:
   mode: ask
+
+# § 57 at its defaults, written out so a reader sees each was considered: items and specifications
+# are composed on the strongest model family at `xhigh`, which the filing role asks the person to
+# raise a lower session to, and every other role and every shipped agent runs at the session's own
+# level.
+levels:
+  composing:
+    model: strongest
+    effort: xhigh
+  stated: []

@@ -140,7 +140,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" decide --point implement [--
      `research.py write --item <the item> --kind plan --file <the plan> --root <work-root>`.
   3. Dispatch each worker with its brief: a `web` brief to `mjolnir:web-reader`, every other one to
      `mjolnir:researcher`. The spec reader runs the specification command below and the built-check
-     reader drafts the finding in `built.py form`'s shape. Neither decides anything.
+     reader drafts the finding in `built.py form`'s shape. Neither decides anything. ⛔ Every
+     dispatch this role makes of an agent the toolkit ships, here and below, carries the
+     arguments `levels.py dispatch --agent <its name> --model "<this session's model>"`
+     prints, and each `unapplied` and `report` line goes in the reply ([§ 57](../../config/schema.md#what-a-role-does-with-its-level)).
   4. Put what came back through the ingestion step, then assemble the research, naming every
      worker's findings and what each could not establish, and keep it with `--kind research`. A
      refusal that the tree moved means something wrote while the workers ran. Read the tree's
@@ -175,7 +178,7 @@ that section's own — work belonging to a different outcome — and its test is
 condition passes without it.
 
 **Then the practices this item's design is read against, before any of it is worked.**
-[`§ 57`](../../config/schema.md#57-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against) states what a project names, what a lookup may send and what the note carries.
+[`§ 59`](../../config/schema.md#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against) states what a project names, what a lookup may send and what the note carries.
 Which files to read and whether a lookup may run are the carrier's answer:
 
 ```bash
@@ -188,13 +191,19 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" decide --root <work-root>
   the sources that did match.
 - **It exits 0** ⇒ read every file it lists, then name each thing the item touches that a practice
   could govern. For each one, in this order:
-  1. Where a file read states the practice, that is the answer, and ⛔ nothing is looked up for
-     it.
+  1. Where a file read states the practice, that is the answer.
   2. Where none does and `lookup` came back true, write the question as
-     [§ 57 → What a lookup sends](../../config/schema.md#what-a-lookup-sends-and-what-it-may-not) bounds it, hold the
-     questions to the outward check with `boundary.py write --file <the questions> --surface "a
-     web search"`, and send them: to `mjolnir:web-reader` where a subagent can be dispatched, with
-     `<work-root>` as its tree, and in this window otherwise. What comes back goes through the
+     [§ 59 → What a lookup sends](../../config/schema.md#what-a-lookup-sends-and-what-it-may-not)
+     bounds it. ⛔ Before any is sent, hold the questions, one to a line, to the carrier and then
+     to the outward check, and send none that either refuses:
+
+     ```bash
+     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" questions --file <the questions>
+     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the questions> --surface "a web search"
+     ```
+
+     Then send them: to `mjolnir:web-reader` where a subagent can be dispatched, under the brief
+     that subsection states, and in this window otherwise. What comes back goes through the
      ingestion step before it is read.
   3. Otherwise the topic is written as unstated, with why.
 - Write the note in the form `practices.py form` prints and keep it, before the first edit:
@@ -205,11 +214,18 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" decide --root <work-root>
 
   A refusal is fixed and handed over again. The note is what the reviewing role reads the design
   against, so a design that departs from a practice in it says why in `design`.
-- Where workers ran, the kept research is read for topics first, and a web reader's findings
-  already in it are written into the note rather than looked up a second time.
+- Where workers ran, the kept research is read for topics first. What a § 47 web reader found for
+  the item is that research's, and is not written into the note as a lookup.
+- A practice that was looked up and that the design follows is written into the project's record,
+  with the address it was read at, so the next item reads it as stated:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" record --rule "<the practice, as one sentence>" \
+    --case "<what it governs here>" --source "<the address>" --root <work-root>
+  ```
 
 **On a return, and wherever the person corrects the design in the session, the correction is
-recorded before the fix is written** — [`§ 57 → A correction a person gives`](../../config/schema.md#a-correction-a-person-gives-and-where-it-goes)
+recorded with the fix this role writes for it** — [`§ 59 → A correction a person gives`](../../config/schema.md#a-correction-a-person-gives-and-where-it-goes)
 states what counts as one and how it is worded:
 
 ```bash
@@ -321,9 +337,11 @@ partial: step 6's test writer never saw the code, and the test critic reads what
 
 ## 6. The work
 
-**Driven to the condition step 3 read, and bounded by it.** The item is the bound: how a given
-project's software is written is no part of this procedure. Where workers ran, the work starts from
-the kept research and implementation plan, which `research.py read` names, and never from a
+**Driven to the condition step 3 read, and bounded by it.** The item is the bound. How a given
+project's software is written is the project's to state and no part of this procedure: what it
+states, and what was looked up where it states nothing, is step 3's note. Where workers ran, the
+work starts from the kept research and implementation plan, which `research.py read` names, and
+never from a
 worker's transcript.
 
 Every edit lands in `<work-root>` and nowhere else, by step 2 — including a file written through a

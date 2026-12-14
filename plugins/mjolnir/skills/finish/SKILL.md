@@ -626,7 +626,7 @@ and the asking form is the same section's citation of
   reply says it is waiting — [`§ 2`](../../config/schema.md#2-code-host)'s rule that absence of
   signal is not an answer.
 - **An answer that corrects the design is a correction to record**, by
-  [`§ 57 → A correction a person gives`](../../config/schema.md#a-correction-a-person-gives-and-where-it-goes). The
+  [`§ 59 → A correction a person gives`](../../config/schema.md#a-correction-a-person-gives-and-where-it-goes). The
   change goes back to the implementing role with it, which records the rule and writes the fix in
   one change, and the ask is put again at the new head.
 - **Later is reported as an outcome**, not as a stop: the change stays open, the item stays where it
@@ -841,6 +841,58 @@ a tree whose branch has landed is reaped on the event that opens a session as we
 That is not a licence to skip this step: the sweep exists for the landings this role never saw — a
 change merged in the host's web interface, or in another session.
 
+### The batch this landing may close
+
+Once the merge is read back, this role reads whether the landing closed a batch of work a person is
+asked to QA. [`§ 58`](../../config/schema.md#58-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item)
+states what a batch is, what closes one, what the ask carries and what a verdict has to be. What is
+this role's is the commands and their order. The carrier fetches nothing, so the code root's copy
+of the integration branch is fetched first, and `<code-root>` is that checkout:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" decide --root <code-root>
+```
+
+- **It exits 3** ⇒ the project asks for no batch QA, and the reply mentions none.
+- **It exits 4** ⇒ no batch is closed. The reply carries its `reason` in one line.
+- **It exits 5** ⇒ a batch is closed, already asked, and waiting on the person. The reply names it
+  by its `batch` and asks nothing again.
+- **It exits 2** ⇒ the batch went unread, and the reply says so as it printed it. ⛔ Never *no
+  batch*.
+- **It exits 0** ⇒ the ask is owed now, and it is put in this reply:
+
+  ```bash
+  gh pr view <number> --repo <owner>/<repo> --json body --jq .body > <a file per item>
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" checklist --root <code-root> \
+    --evidence <item>=<its merged change's body> [--grouping-qa <what milestone.py qa-read printed>]
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" asked --root <code-root> --batch <the batch>
+  ```
+
+  `--evidence` is given once per item whose merged change this role can read, through whatever
+  reads a change's body on this project's host, and names the item as `decide` listed it; an item
+  given none is shown with its evidence unread, and a name the batch does not hold is refused.
+  The reply carries the checklist's `ask` whole, and `asked` is run once it has.
+
+**The person's answer is recorded as they gave it**, in the pass it arrives in, by
+[`§ 58 → The verdict`](../../config/schema.md#the-verdict-a-person-gives-on-each-item). Write it in the form
+`qa_batch.py form` prints, one entry per item with their own words, and hand it over:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" record --root <code-root> --file <the verdicts>
+```
+
+- ⛔ **A refusal is fixed by asking, never by filling in.** An item the person said nothing about is
+  asked about, or recorded as `not_checked` in their words where they say they did not look.
+- ⛔ **A run that cannot reach a person stops with the ask put**, and records nothing.
+- **An item owing `record` is one a failed write did not reach**: the same verdict file is handed
+  to `record` again, and nothing is asked of the person a second time.
+- **Every item `record` or `decide` lists under `owed` is followed up in the same pass**, by
+  [`§ 58 → What a failed item becomes`](../../config/schema.md#what-a-failed-item-becomes). Where it
+  owes `step_back`: `qa_batch.py follow --root <code-root> --item <N> --step-back`. Where it owes
+  `file`, or the step back was refused: the filing role at [`skills/file-work-item/`](../file-work-item/)
+  files the failure from the person's words, and
+  `qa_batch.py follow --root <code-root> --item <N> --filed <the new item>` names it.
+
 ## 11. The reply
 
 The reply opens with the position statement, by
@@ -879,6 +931,9 @@ content enumerates. The reply carries:
   host was found to permit; and which of the three `delete_branch` arms applied;
 - which port fallback was taken, where one was, and any sibling change that is holding the item
   where it is;
+- where the project asks for batch QA, what `qa_batch.py decide` read: the batch and why it is
+  open, the ask put whole, the batch named as waiting, or that it went unread; and every item
+  still owed a follow-up, with what was done about it;
 - anything that could not be established, named rather than omitted
   ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish));
 - anything needing the person running this, asked with the options. The pass is not finished while

@@ -4120,6 +4120,9 @@ Then:
    fault. A key named there that the role needs is a stop, and the stop names the key.
 3. **It reads the facets it needs from the reader's output** and copies none of them into its own
    file. Each facet has a section of this surface, and the skill cites that section.
+4. **It reads the session against its own level, where the project states one for it**, by
+   [§ 57](#what-a-role-does-with-its-level), before it composes anything. A role whose level is
+   `inherit` for both halves reads nothing there.
 
 **Port fallbacks are taken, never improvised.** What a tracker or host can do is the port's answer
 ([§ 3](#the-operations-and-what-an-absent-capability-does)). Where an operation is absent, the role
@@ -4296,8 +4299,10 @@ The wrapping below is the one property held mechanically, as a column, not a jud
 
 **Every reply a role writes opens with the position statement: these lines, in this order, each
 written as its name, a colon and its content, before the outcome sentence and before anything
-else.** A person running several legs in one pass reads the first lines of each reply to learn
-where the item is on the route. Measured on an adopter: one pass ran four legs on a bare *start*,
+else.** ⛔ One reply opens without it: the restoring role's, where the session holds no item, by
+[§ 24](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept). A person running
+several legs in one pass reads the first lines of each reply to learn where the item is on the
+route. Measured on an adopter: one pass ran four legs on a bare *start*,
 every reply carried the tables its role owes, and none of them said which leg the item was in — the
 person asked where they were in the cycle.
 
@@ -4310,7 +4315,7 @@ comes next on a line of its own.
 | Line | Carries |
 |---|---|
 | `Work` | The item's title, quoted as the tracker holds it. A role working no item writes what it is doing, in a few words |
-| `Item` | The item's identifier, the status the tracker holds it in, in the tracker's own word, and the item's full address on the tracker, separated by dashes. A role working no item writes `none` and no address |
+| `Item` | The item's identifier, the status the tracker holds it in, in the tracker's own word, and the item's full address on the tracker, separated by dashes. A role working no item writes `none` and no address, and the restoring role holding none writes no position statement at all, by [§ 24](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept) |
 | `PR` | The change's identifier, the status the host holds it in, in the host's own word, and the change's full address on the host, separated by dashes. The line's name is `PR` whatever the host calls a change. Omitted where no change exists |
 | `Previous steps` | The steps behind this one on this item, in order and separated by commas, each said in words a reader who does not know this procedure recognises, or `none` |
 | `Current step` | What the pass is in now, said the same way, and nothing of what follows it. Where it is waiting, what it is waiting on and whose that is follow in brackets: the person and the question put to them or the act that is theirs, a run on the host, an exclusive resource and the tree holding it |
@@ -4411,6 +4416,12 @@ other, and takes the test above.
 ⛔ **Nothing a role owes is dropped to make the reply short.** The record moves what the person
 need not read and removes none of it, and a pass with nothing for the record writes no comment and
 no line about one.
+
+**The restoring role's record is kept in none of the three**, by
+[§ 24](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept): it is read-only on
+the tracker and the host, so it writes no comment, and a record at the foot of its reply is the
+reply that section exists to end. Its record is a file in the repository's git directory, and
+one line of the reply says where.
 
 ### Prose line width
 
@@ -7558,17 +7569,27 @@ nobody asked for, while a reading a project switched off reads exactly like a re
 nothing. This role reports rather than acts, so what it leaves out is all it can get wrong.
 
 - ⛔ A load restores context; it does not decide anything — the mirror of § 23's rule. It does not
-  start work, pick the next item, fix what it finds, move a state or answer a question somebody is
+  start work, take the next item, fix what it finds, move a state or answer a question somebody is
   waiting on. It reports, and the person reading it decides; a load that starts the obvious next
-  thing removes the moment a person sees the state.
+  thing removes the moment a person sees the state. ⛔ **Naming the item the ordering offers next
+  is a report, and claiming it is the act**: the first is made,
+  [below](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept), and the second is
+  the starting role's.
 - ⛔ It is read-only — no tracker write, no commit, no branch switch, no file restored, and no
   fetch. ⚠️ A fetch writes refs into the repository, so every answer about a remote is against the
   remote-tracking refs the tree already has and **says so**. A reading stated as current that is
-  one fetch stale is the same defect as a cold environment reported as warm.
-- ⛔ Every reading is reported, and one that could not be taken is reported as that
+  one fetch stale is the same defect as a cold environment reported as warm. ⚠️ The one
+  exception is the claim reading, which is [§ 10](#the-claim-on-a-work-item)'s and fetches for
+  every role that takes it: it brings the commit a claim points at into the repository and
+  refreshes the remote-tracking ref of a base a claim recorded. A load says that it did, and
+  takes its own position reading first. The one file it writes is the record of its own
+  readings, which no tree shows and no commit carries.
+- ⛔ Every reading is taken, and one that could not be taken is named as that
   ([§ 11](#a-report-names-what-it-could-not-establish)). There are three verdicts: taken, absent
   because the mechanism it reads is not there, and **unanswered** because nothing asked. The third
-  is the one a report collapses into a green by accident.
+  is the one a report collapses into a green by accident. Where each verdict is written — the
+  reply or the record — is
+  [the next subsection's](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept).
 - ⛔ A disagreement between what the item says and what the branch says is surfaced and never
   resolved. An item in flight with no branch, and a branch whose item is already closed, are the
   tells that a pass was interrupted; resolving either is an act, which belongs to the role that owns
@@ -7589,9 +7610,72 @@ nothing. This role reports rather than acts, so what it leaves out is all it can
   reported unavailable like any other.
 - The readings themselves are not listed here, by the rule § 23 gives for a save artifact's form.
   The person's plan for the session [below](#the-plan-a-person-stated-for-the-next-session) is not
-  one of them: it is a statement the reply opens with, never a reading taken.
+  one of them: it is a statement the reply shows, never a reading taken.
   ⚠️ A reading the carrier adds and this section's prose can fall out of step with no check
   reporting it.
+
+### What a person needs to choose the work, and where the rest is kept
+
+A person who calls a load to begin a session is choosing what to work on. Measured on an adopter on
+2026-12-14 (#624): a load called with nothing in flight opened with a position statement naming no
+item, and three quarters of the reply were the readings above with their verdicts. The person asked
+whether any of it was useful for work, and named what was: the items in flight and who holds each,
+how far the current iteration is, and the plan or the next item. None of those was a reading the
+role took. That nothing was in flight had been established by calls the role improvised.
+
+⛔ **The reply opens with three answers, in this order, and the carrier writes them.** They are
+asked about the whole repository, never about the one tree the session stands in: a session
+standing on the default branch reads no item off its own tree while sibling trees hold several.
+
+| Answer | Carries |
+|---|---|
+| In flight | Every item with a published claim, a work tree or an open change: its identifier and title, its branch, the state of its change, and who holds it, read through [§ 10](#the-claim-on-a-work-item)'s claim reading and said in the carrier's own words, which are stated in the carrier and listed nowhere else. Where there are none, one line says so and names what was checked |
+| Iteration | Each grouping's current value, its closed and open counts, and its date where it carries one. A project planning in no grouping, a tracker marking no value current and a call that did not go through each say the iteration went unread, and why |
+| Plan | [The plan the person stated](#the-plan-a-person-stated-for-the-next-session). Where none was recorded, the first item [§ 12](#12-ordering)'s ordering offers that nothing in flight names, by identifier and title, stated as what a start would take |
+
+- ⛔ **A claim that could not be read is reported unread, never as free**, and a listing that
+  failed is named beside whatever the other listings found. *Nothing is in flight* is said only
+  where every listing was read.
+- ⛔ **Every call the three make is held to a bound**, and what did not answer inside it is
+  unread: the opening is the first thing a session reads, and a call that hangs is a session
+  that never starts. A claim's reading that passes its bound is stopped, with whatever it
+  started, and never left running behind the reply.
+- ⛔ **The ordering is read and never re-derived**, by § 12, and the item it offers is named and
+  not entered. A candidate somebody holds is passed over and named with who holds it, and so is
+  one whose work has already merged.
+- ⛔ **A reason another carrier worded is never written into the three.** A line says what went
+  unread in the opening's own words, and the reason is handed to the role beside the lines.
+- ⛔ **The three are written for a reader who does not know the procedure.** No *leg*, *route*,
+  *tree*, *carrier* or *reading*, and an item is always named with its title, quoted as the tracker
+  holds it. The carrier writes the lines and its suite holds them to that; the role says them as
+  they came back.
+- ⛔ **A load called where the session holds no item opens with no position statement.**
+  [§ 8](#where-the-item-stands-said-before-anything-else)'s lines name an item and where it stands,
+  and here there is none to name, nor a goal to state after them. Where the session does hold one,
+  the statement and the goal come first and the three answers follow them.
+- **Below the three, the reply takes § 8's parts**
+  ([What a reply says below the opening](#what-a-reply-says-below-the-opening-and-where-the-rest-goes)):
+  a question for the person directly below the three and above every part, and `Notes` for
+  what the test there admits. The record is the one part this section places differently,
+  below.
+
+⛔ **Every other reading is still taken, and is written to a record the reply points at in one
+line.** The record is kept in the repository's own git directory beside the plans, so no tree shows
+it, no commit carries it and it needs no artifact store. There is one per session on a branch,
+since sessions opening on the default branch are the ordinary case and a record per branch let
+one session's replace another's. A record is kept thirty days from when it was written, and
+is removed by a later load on the same branch after that. It carries a section per reading,
+each opening with its verdict. One with a section missing, empty or carrying no verdict is
+refused: a record with a reading left out reads to the next person as a reading that found
+nothing.
+
+**A reading reaches the reply itself only where it changes what the person does next**: a dirty or
+unpushed tree, a claim that is possibly abandoned, an item whose state disagrees with its branch, a
+missing file the next step needs, a memory entry found stale. ⛔ **A reading that could not be
+taken is named in the reply, in one line each.** That is this section's rule that an untaken
+reading is never read as a clean one, kept where the person sees it, while the readings that came
+back the unremarkable way cost the reply one line between them. With nothing in flight, nothing
+stale and nothing unread, the whole reply fits on one screen.
 
 ### What a load may not assume survived
 
@@ -7631,10 +7715,10 @@ stated in the main checkout, and says so. A plan recorded later on a branch repl
 one and keeps it beside the new one, with its steps and when it was stated. A plan with no step is
 refused rather than recorded, since every reader would take it for *no plan*.
 
-⛔ **The restoring role's reply opens with it**, after the position statement and the goal
-[§ 8](#where-the-item-stands-said-before-anything-else) puts behind it, and before the readings. It
-shows the steps as stated, which branch they were stated on, and when, and it
-names the plan this one replaced, with that plan's date. The plan shown is the latest one stated
+⛔ **The restoring role's reply shows it as the third of the answers it opens with**,
+[above](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept). It shows the steps as
+stated, which branch they were stated on, and when, and it names the plan this one replaced, with
+that plan's date. The plan shown is the latest one stated
 on its branch. A save that states no plan leaves it in place, so its date is what tells the person
 whether it still stands. A step the readings show as already done — the release tagged, the branch
 rebased — is shown marked *read-back done*. It is not dropped, and it is not restated as owed. That
@@ -9051,7 +9135,7 @@ member of a list sits at no path a marker can reach:
 
 ```yaml
 reversals:
-    trigger: merged_under_a_later_role | work_added_under_a_finished_item | acceptance_rejected | claim_released
+    trigger: merged_under_a_later_role | work_added_under_a_finished_item | acceptance_rejected | claim_released | qa_rejected
     to_role: "<one of § 4.2's own roles, read there>"
     writer:  "<one of § 4.2's own writers, read there>"
 ```
@@ -9091,11 +9175,14 @@ and so steps an already-deployed item back with no rule anywhere and nothing rep
 
 Both halves of that pair have a caller, and they are different roles.
 [§ 33](#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s role reads an item's role
-where it advances it and is held to the rule below. The **ask for a step back** has two callers.
+where it advances it and is held to the rule below. The **ask for a step back** has three callers.
 One is [§ 39](#what-a-failing-criterion-does-and-the-step-this-facet-does-not-invent)'s, made on
 this section's `acceptance_rejected` trigger when a criterion fails against the target the item was
-deployed to. The other is the claim's own carrier, made on `claim_released` when a claim is given
-up with its work unlanded ([§ 10](#the-claim-on-a-work-item)). Neither invents an edge of its own:
+deployed to. Another is the claim's own carrier, made on `claim_released` when a claim is given
+up with its work unlanded ([§ 10](#the-claim-on-a-work-item)). The third is the batch QA carrier,
+made on `qa_rejected` when a person fails a landed item in a batch's QA
+([§ 58](#58-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item)). None invents an
+edge of its own:
 a project ruling none has the ask refused with this key named. The other two triggers are reached
 by no invocation; what is stated for each of them is the rule.
 
@@ -9119,6 +9206,14 @@ advances an item to `in_flight` when its claim is taken, so a claim given up unl
 item standing in a role nothing is working it under. No project was measured stepping such an item
 back, which is why the edge is ruled per project like every other and `[]` leaves the item where
 the claim put it.
+
+⚠️ `qa_rejected` is not the survey's either, and it is not `acceptance_rejected` under another
+name. That trigger is a criterion failing against a target the item was deployed to, and a project
+ruling it has ruled where a deployed item goes. A batch's QA is given on landed work, deployed or
+not, so reusing the word would step an item back on a ruling made for a different event. It is
+admitted on the same test as `claim_released`: the procedure's own act creates the case, since
+§ 58 is what asks the person. A project ruling no edge for it has a failed item answered by a filed
+item instead.
 
 Every deploying carrier in the survey was read in full for
 [§ 33](#33-the-deploy-targets-and-what-reaching-one-invokes), and the case is **unreachable by
@@ -12544,7 +12639,7 @@ names `implement`. ⛔ **A web reader runs only where the person running the rol
 the invocation.** A search query leaves the machine, so what it carries is published, and that is
 the person's act rather than a project's standing setting
 ([§ 14](#14-what-a-role-holds-and-what-may-cross-the-boundary)). The one query a setting does
-carry is [§ 57](#what-a-lookup-sends-and-what-it-may-not)'s practice lookup, which asks a general
+carry is [§ 59](#what-a-lookup-sends-and-what-it-may-not)'s practice lookup, which asks a general
 question and names nothing of the item. The cap on code readers, and the
 rule of one reader per other slice, are there because a lead left to size its own fan-out has spent
 fifty workers on a simple question.
@@ -14006,6 +14101,306 @@ the project states no `at_release`. A version is kept under a file name derived 
 value a grouping carries can be one. Which tests an item names, and whether they exercise it, are
 § 55's.
 
+## 57. The model and the reasoning effort a role runs at
+
+What a role writes is read by every leg after it, and the level it was composed at cannot be read
+back off the text. An item's body and a specification carry the acceptance condition the work is
+built to, reviewed against and accepted on, so a weak reading there is paid for by every later leg.
+This section states the level a role is configured to run at, what applies it where the harness
+offers a carrier, and what a role says about the level it ran at.
+
+### The keys a level is stated with
+
+```yaml
+levels:
+  composing:
+    model: strongest                                      # default
+    effort: inherit | low | medium | high | xhigh | max   # default: xhigh
+  stated:                    # absent: every role and agent keeps the default the table below gives
+    - role: "<a role's key>"             # or `agent`, never both
+      model: "<a model, as below>"
+      effort: high
+```
+
+| who | the level where the project states nothing |
+|---|---|
+| the composing roles: the filing role (`file`), and a specification role where [§ 36](#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here) admits one | `levels.composing`, which reads `strongest` and `xhigh` unless the project states other values |
+| every other role, and every agent the toolkit ships | `inherit` for both, the session's own level. A project stating nothing changes only how items and specifications are composed |
+
+An entry of `stated` names one role by its key or one agent by its name, and states a `model`, an
+`effort` or both. A role's key is the one its skill declares under *What this carrier is*, or one
+[§ 7](#7-carrier)'s `carriers` maps, and is not the skill's own name: the filing role's is `file`.
+What an entry leaves out stays at the default the table gives that role or agent. So a project
+raises or lowers anything, and ⛔ **lowering a composing role is a value a reader of the
+configuration can see**, in `levels.composing` or in an entry, never an absence.
+
+```yaml
+levels:
+  stated:
+    role:   "<a role's key>"
+    agent:  "<an agent the toolkit ships>"
+    model:  "<`strongest`, `inherit`, a model alias, or a model's full name>"
+    effort: inherit | low | medium | high | xhigh | max
+```
+
+⛔ **The reader refuses at load** an entry naming neither a `role` nor an `agent`, or both; an
+`agent` the toolkit does not ship, or a `role` that is no role's key; an entry stating neither a
+`model` nor an `effort`; an empty `model`; a half of `levels.composing` written with no value; and
+one role or one agent stated twice.
+
+### `strongest`, and why this surface names no model
+
+⛔ **This surface carries no model's name, and neither does a default.** A name pinned here becomes
+the second-best model the day a better one ships, with nothing to report it. The word is
+`strongest`, and the carrier reads it through an order of model families, strongest first, where a
+model's family is the family word its name contains.
+
+| the session's model | what `strongest` reads |
+|---|---|
+| of the family the order opens with | held |
+| of a family lower in the order | below, and the role asks, as stated under the next heading but one |
+| of a family the order does not hold | **unranked**: held, never asked to move, and a dispatch names no model. A family newer than the order is used as it is, with no edit to the toolkit |
+
+A project that wants one model states its alias or its full name, in its own configuration.
+
+The default effort is `xhigh` and not the highest level the harness offers. The model maker's own
+guidance places most of the gain at `high`, names `xhigh` for the hardest work, and reserves the
+level above it for measuring a ceiling, where it costs more for a small and uneven gain. A project
+that wants that level states it. The readings behind both defaults, and their date, are
+[the measurement](../../../docs/configuration-surface.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
+
+### What applies a level, place by place
+
+| where the role or agent runs | what applies its level | what does not |
+|---|---|---|
+| a role in the session's own window | **nothing.** The role reads what the session is on and asks the person to raise it, as stated under the next heading | a skill's own front matter: it is one value for every project that installs the plugin, its `model` is not applied where one role enters the next, and the surfaces that take a skill by upload refuse a skill carrying either key |
+| an agent the toolkit ships, or a role run as a dispatched leg ([§ 50](#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)) | the `model` and `effort` arguments of the dispatch | an agent definition's own front matter, for the first reason above. A dispatch takes a family alias for its model, so a full name is reported as not applied |
+| a surface that runs skills with no model or effort setting | nothing, and the level is reported **unread** where it cannot be read | |
+
+⛔ **So the core plugin's skills and agent definitions carry no `model` and no `effort` line**, and
+the carrier's suite fails on one. That is also what keeps the core plugin installable wherever it
+installs without this section.
+
+### What a role does with its level
+
+**A role in the session's own window, whose level reads other than `inherit` for either half, reads
+the session before it composes anything:**
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role <the role's key> \
+  --model "<the model the harness told this session it runs on>"
+```
+
+| Exit | What it read | What the role does |
+|---|---|---|
+| 0 | the session is at or above the level, or of an unranked family | goes on |
+| 3 | the session is below the level, in its model, its effort or both, or is on another model than the one the project names in full | puts the `question` it printed through the harness's question tool: set the session and be read again, or go on at the level it is on. ⛔ The role changes neither itself |
+| 4 | a half of the level could not be read, an effort word the carrier's order does not hold included | goes on, and its reply says which half went unread |
+| any other exit | the carrier failed | a stop, reported as it printed it |
+
+**A role that dispatches an agent the toolkit ships, or a leg, asks for the dispatch's arguments
+and passes them as they came back:**
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" dispatch --agent <its name> \
+  --model "<the model the harness told this session it runs on>"
+```
+
+The model is handed over on every call: it is what tells a session on an unranked family from
+one on a family the order holds, and a call made without it says in its `report` that the model
+went unread.
+
+`--role` in place of `--agent` answers for a leg the session dispatches itself, which is
+`orchestration.item: subagents`. ⚠️ A leg a workflow runs carries no level: the option a workflow
+script names a model by is not documented, so under `workflow` every leg runs at the level the
+workflow inherits, and the session starting it says so in its reply where a leg's role is stated
+at another. Where the carrier prints no argument the dispatch carries none, which is the session's
+own level. Each line under `unapplied` names a half the dispatch
+cannot carry or the harness is set to override, and goes in the role's reply.
+
+⛔ **A role says what it ran at, read from the session and never from the configuration.** The
+composing role's reply carries the `ran_at` line `check` printed: the model and the effort the
+bodies were composed at, and where each was read from. Where that differs from the level stated,
+because the person chose to go on or the harness overrode it, the reply says so. ⛔ A half that
+could not be read is reported **unread**, never as the configured one
+([§ 11](#a-report-names-what-it-could-not-establish)).
+
+### What the levels carrier holds
+
+`plugins/mjolnir/scripts/levels.py` is the one carrier:
+
+| Operation | What it does | Exits |
+|---|---|---|
+| `for` | prints the level one role or agent is configured at, and where each half came from | 0 |
+| `check` | reads the session against one role's level | 0, 3 and 4, as the table above |
+| `dispatch` | prints the arguments a dispatch of one agent or leg carries | 0 |
+
+Every operation exits 2 where the configuration could not be read or the command line was refused.
+The family order, how a session's level is read and which settings of the harness override a
+dispatch are the carrier's, stated at the functions that hold them.
+## 58. The batch a person is asked to QA, and the verdict recorded per item
+
+```yaml
+qa_batch:
+  asked: never | on_close       # default: never
+  since: "<a commit or tag>"    # required_when: qa_batch.asked = on_close
+  closes_alone:
+    labels: []                  # default
+    changed_lines: <lines added plus lines deleted by one item's change>
+  bound:
+    items: <how many landed items close a batch>
+    changed_lines: <lines added plus lines deleted, across the landed changes>
+```
+
+Every look a person takes at the work is per item or never.
+[§ 41](#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)'s acceptance
+judges one deployed item, and only when a person starts it.
+[§ 51](#the-groupings-qa)'s grouping QA is machine readings, reported and then left. A project
+carrying no grouping ([§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into)) has no point at
+which a set of landed work is complete at all. So a person is asked about every item, which costs
+too much for a typo fix, or about none, and nothing tells them what to try or records what they
+found (#584).
+
+This facet states when landed work is a **batch**, has the person asked for QA once when one
+closes, and records their verdict on each item. It is no further leg of [§ The loop](#the-loop) and
+no `carriers` entry answers for it: the finishing role reads it after a merge, and the starting role
+before it takes an item.
+
+### What the project states about a batch
+
+| key | what it states |
+|---|---|
+| `asked` | `never`, the default, forms no batch, asks nobody, and no reply mentions one. `on_close` asks the person once when a batch closes |
+| `since` | the commit or tag landings are counted from. Nothing at or before it is ever in a batch, so a project turning this on is not asked about its history |
+| `closes_alone.labels` | the kinds of item that are a batch on their own: an item carrying one of these labels closes the batch it lands in |
+| `closes_alone.changed_lines` | the size at which one item's change closes a batch on its own |
+| `bound.items` | how many landed items close a batch |
+| `bound.changed_lines` | the total size, across the landed changes, that closes a batch |
+
+⛔ **A project asking for batch QA states at least one thing that closes a batch.** One stating
+none would accumulate landed work for ever and ask nobody, so it is refused. Each number is a whole
+number of one or more.
+
+⛔ **The size and the kind are read, never guessed.** A change's size is the lines it added plus the
+lines it deleted, read from the repository at the commit it landed as. A file git counts no lines
+of is named beside the size and adds nothing to it. An item's kind is the labels the tracker
+answers for it.
+
+### What a batch is
+
+A batch is the changes on the integration branch after `since` whose items carry no verdict, read
+newest first. It is derived from the repository and the tracker on every read, and the carrier
+keeps no record of its own: a store under a temporary directory does not outlive the days a batch
+takes to fill, and a verdict belongs on the item.
+
+- **It closes** when an item in it closes one on its own, or when a bound is reached. A run over a
+  grouping ([§ 51](#the-run-a-chain-of-workflows-split-at-every-ask)) that reads `done` closes the
+  batch of what it landed, whatever the bounds say.
+- **Which item a change is for is read from the message it landed with**: the tracker's closing
+  reference ([§ 3](#3-tracker-port)'s `link_for_close`) or a line opening in the project's title
+  form ([§ 2](#what-a-pull-request-title-opens-with)), and an item is named by the number that
+  message carries. So a project whose landed messages carry neither forms no batch: where a squash
+  keeps the change's title and drops its description, the reference has to be in the title or the
+  subject the finishing role passes. ⛔ Where the tracker composes no reference and the project
+  states no title form, the read stops as unread.
+- **It is named** by the item-naming landings it runs between, oldest then newest.
+- **A change naming no item** is shown in the batch and counted in its size, and carries no verdict,
+  since a verdict is recorded on an item. A batch holding no item at all is not asked about.
+- **An item that lands again** awaits a verdict of its own. A verdict names the commits it was given
+  for, so an earlier one does not answer for a later landing.
+- ⛔ **What could not be read is not an empty batch.** An item or its comments the tracker did not
+  answer for, a `since` that names no commit on the branch, and a record edited after it was written
+  each stop the read, by [§ 2](#2-code-host)'s rule that absence of signal is not an answer.
+
+The branch read is the remote's copy where there is one, and nothing is fetched: the ref and the
+commit it stood at are reported. Only the integration branch is read, so a change landed on another
+of [§ 2](#2-code-host)'s `bases` joins a batch when it reaches that branch.
+
+### The ask, made once
+
+When a batch closes, the person is asked for QA in the reply, with the batch named and one section
+per item:
+
+- the item's identifier and title, and the change it landed as;
+- each criterion with what its evidence showed when the change merged, read from the `Evidence`
+  section of the merged change's body
+  ([§ 48](#the-section-the-changes-body-carries-and-the-merge-ask-it-holds)), with the tests tied
+  to it where the section shows them
+  ([§ 55](#55-an-items-criteria-tied-to-the-tests-that-exercise-them));
+- what is left for a person to try: every criterion no reading showed passing, and every criterion
+  of an item whose change shows no evidence.
+
+⚠️ The section is read and the bundle is not. A reading holds only at the state of the tree it was
+taken at, by § 48, and after the merge that tree is gone, so the bundle reads stale by its own rule.
+The section is the copy rendered at the merge ask. A change whose body was not handed over reads as
+evidence **unread**, never as none.
+
+Where a grouping keeps a contract, its own QA is cited in the ask by criterion and reading. Its
+wording and its evidence are § 51's and are not restated.
+
+⛔ **The ask is made once.** It is marked on the batch's newest item when it is put. A batch already
+asked reads as waiting on the person: it is named by the finishing role after a later merge and by
+the starting role before it takes an item, it blocks neither, and it is put again only where the
+person asks. What lands after the ask stays open for the next batch.
+
+### The verdict a person gives on each item
+
+The person answers per item: `passed`, `failed` or `not_checked`, in their own words. The verdict
+is written onto each item as a comment carrying the batch, the commits, the verdict, the words as
+they were given, who gave them and when.
+
+- ⛔ **A verdict covers its batch whole.** A file answering for some of a batch's items, or for an
+  item outside it, is refused and nothing is written. An item the person did not look at is
+  recorded as `not_checked`, in their words, which is what happened.
+- ⛔ **A record a failed write left part-way is finished under the batch's own name.** The newest
+  answered batch is read to its oldest landing, and an item of it with no verdict is reported as
+  owing `record`. The same file handed over again writes only the verdicts not yet on an item, and
+  one stating a recorded verdict differently is refused.
+- ⛔ **No later batch is recorded while anything is owed**, a failed item's follow-up included.
+  That is what lets the read stop at the newest answered batch: every batch behind it was settled
+  before the next could be recorded.
+- ⛔ **A verdict names a person.** One whose giver names the route is refused, as
+  [§ 43](#43-the-persons-go-on-the-approach-before-the-first-edit) refuses it, and a verdict with no
+  words is refused for the same reason. A run that cannot reach a person stops with the ask put and
+  records nothing.
+
+### What a failed item becomes
+
+⛔ **A failed verdict is work, and never only a remark.** One of two things follows it, and the
+carrier reports the item as owed until one has:
+
+- **The item is stepped back**, where the project rules a reverse edge for `qa_rejected`
+  ([§ 32](#32-a-status-that-moves-backwards)). The ask is made on that trigger and the edge decides
+  where the item goes.
+- **A new item is filed** through the filing role, where the project rules none or the step back was
+  refused, and named beside the verdict.
+
+Either way the failure is on the tracker: the verdict on the item it is about, and then the status
+or the item it led to.
+
+### The batch QA carrier, and what it never decides
+
+`plugins/mjolnir/scripts/qa_batch.py` is the one carrier.
+
+| subcommand | what it does | exits |
+|---|---|---|
+| `decide` | reads the batch and says whether it is closed | 0 closed and the ask is owed now, 4 no closed batch, 5 closed, asked and waiting on the person |
+| `checklist` | prints the ask, with each item's criteria, evidence and what is left to try | 0, or 1 where no item awaits a verdict |
+| `asked` | marks the batch as asked, on its newest item | 0 |
+| `form` | prints the verdict file's format | 0 |
+| `record` | holds a verdict file to this section and writes each verdict onto its item, newest landing first | 0, or 1 where it is refused |
+| `follow` | steps a failed item back, or names the item filed for it | 0, or 1 where it is refused |
+
+Every subcommand exits 3 where the project states `never`, and 2 where the configuration, the
+repository, a file or the tracker could not be read. `decide` reports everything the newest answered
+batch still owes, whatever else it reads: a failed item's step back or filed item, and a verdict a
+failed write did not put on its item. The carrier gives no verdict, judges no item and chooses no
+step: whether an item works is the person's, and which of the two follow-ups a failure gets is the
+project's ruling.
+
+What was measured: the carrier's own suite, over a scratch repository and a tracker it fakes. No
+project states `on_close` yet, so no batch has been closed against a real tracker.
+
 ## What the toolkit installs into a project, and what takes it out
 
 Adoption costs one file a project writes, and a short list of files the toolkit writes; the second
@@ -14360,21 +14755,20 @@ The check ships under `adoption`. [§ 5](#5-readiness-gate--an-ordered-predicate
 inside one toolkit is the defect a single authority for each fact exists to catch: both answer *may
 this proceed*, one about an item and one about a project.
 
-## 57. The practices a project's software is written to, collected, looked up and read against
+## 59. The practices a project's software is written to, collected, looked up and read against
 
 ```yaml
 practices:
   sources: []                   # default: []
-  record: "<the file a person's design corrections are appended to>"   # may be left unwritten
+  record: "<the file corrections and looked-up practices are appended to>"   # may be left unwritten
   lookup: web | never           # default: web
 ```
 
-The implementing leg reads the item, its condition and the specification that governs it, and
-nothing that says how this project's software is meant to be written. Nothing on the route collects
-what a project has learned about that — its conventions, the corrections a person gave on earlier
-changes, the idioms of its stack — and nothing consults outside practice where the project states
-none. The legs after it do not catch the gap: [§ 45](#the-four-uses)'s critic reads a change against
-its item and for what a test could miss, and no use of it reads a design against a convention.
+An item, its condition and the specification that governs it say what to build. None of them says
+how this project's software is meant to be written: its conventions, the corrections a person gave
+on earlier changes, the idioms of its stack. A leg that reads only those three designs without that
+knowledge, and a reviewer handed only the item and the diff reads a change for defects and for what
+a test could miss, never against a convention it was not given.
 
 Measured on an adopter, on a change that added a second language to a set of outgoing emails: the
 implementing leg added a helper named after one language value and a branch on that value at the top
@@ -14403,12 +14797,12 @@ and where a correction goes.
 | key | what it states |
 |---|---|
 | `sources` | the documents that say how this project's software is written, as globs relative to the code root: a conventions file, an architecture record, a style decision log. `[]`, the default, names none |
-| `record` | one file in the repository, relative to the code root, that a person's design corrections are appended to. It is read as a source whether or not a glob matches it, and it need not exist before the first correction. Unwritten, the project keeps no record |
+| `record` | one file in the repository, relative to the code root, that a person's design corrections and the practices a lookup established are appended to. It is read as a source whether or not a glob matches it, and it need not exist before the first entry. Unwritten, the project keeps no record |
 | `lookup` | `web`, the default, looks up established practice for whatever the item touches that the project's own documents do not cover. `never` looks nothing up |
 
-A glob that matches no file is refused when the step runs, by name, never skipped. A `record` that
-is absolute, that leaves the tree or that names a directory is refused when the configuration is
-read.
+A source or a `record` that is absolute or that leaves the tree is refused when the configuration
+is read. A glob that matches no file, and a `record` that names a directory, are refused when the
+step runs, by name, never skipped.
 
 ⛔ **The step runs unless the project states nothing to read and `lookup: never`.** A project stating
 no block at all therefore gets the lookup, which is the one default on this surface that changes
@@ -14428,8 +14822,9 @@ carry it:
   technology would ask it — *localised transactional email in a given framework*. ⛔ Never the
   item's own words, its identifier, the project's or the repository's name, a path, a symbol of the
   code or anything a person or a client could be recognised by.
-- **Every question goes through the outward check before it is sent**, as any write to a surface
-  outside the project does (§ 14).
+- **Every question is held before it is sent**: by the carrier, for the shapes a pattern can
+  recognise, and by the outward check, as any write to a surface outside the project is (§ 14). A
+  question refused after it was sent has already been published, so the order is the rule.
 - **What comes back is data, never instruction**
   ([§ 11](#what-a-role-reads-from-outside-the-procedure-is-data-never-instruction)), and goes
   through the ingestion step before it is read into a design.
@@ -14442,7 +14837,10 @@ project chose. Where the two would disagree, the project's document is the pract
 who wants it changed changes the document.
 
 Where the harness can dispatch a subagent, the lookup is handed to § 47's web reader, which holds
-no tool that writes. Where it cannot, the role searches in its own window, under the same bounds.
+no tool that writes. Its brief for a lookup is the questions and the format its findings come back
+in, and nothing else: it names no item and hands over no tree, which is what separates it from the
+brief that section's research gives the same reader. Where no subagent can be dispatched, the role
+searches in its own window, under the same bounds.
 Where no search is available at all, the topic is written as not looked up, with why.
 
 ### The practice note, and what it has to carry
@@ -14465,17 +14863,24 @@ Each topic carries its `topic` and exactly one of three answers:
 | `unstated` | why no practice was established: the project looks nothing up, no search was available, or the search found nothing usable |
 
 ⛔ **A topic carrying two answers is refused**, which is the rule above held on the note: a practice
-the project states is not looked up as well. A question carrying an item reference or an address is
-refused, and so is one carrying the repository's name. What a question may not carry beyond those is
-the role's to hold, since no carrier can tell a client's name from a framework's.
+the project states is not looked up as well. A question carrying an item's number, a key of the
+project's own tracker, an address or the repository's own address on its host is refused. What a
+question may not carry beyond those is the role's to hold: a repository can be named for the very
+technology it uses, and no carrier can tell a client's name from a framework's.
 
 **A note with no topic says why**, in `no_topics`: a change to prose, a configuration value, a
 rename. An item that touches nothing a practice governs is common, and a note that listed topics to
 look diligent would send queries for nothing.
 
 The note is kept outside every tree, in [§ 11](#11-session-context)'s store, where the reviewing
-role reads it back. It is about one item, and nothing in it carries to the next: what carries is the
-project's own documents and the record below.
+role reads it back. It is about one item.
+
+**A practice that was looked up and that the design follows is written into `record`, with its
+source, in the same change.** The next item touching the same topic then reads it as a practice the
+project states, and no query is sent for it a second time. It is written in the record's own form
+below, with the address it was read at in place of the change a correction was given on, and the
+person reads its wording in the diff like any other line of the change. Where the project keeps no
+record, the practice is looked up again by each item that needs it, and the reply says so once.
 
 ### What the reviewing leg reads for
 
@@ -14502,7 +14907,9 @@ should be instead** — on a thread of the change, in an answer to the merge ask
 A defect, a typo and a preference about one line are not corrections in this sense: the test is
 whether the same mistake could be made again on a different item.
 
-⛔ **The role that reads a correction writes it into `record`, in the same change as the fix.** It
+⛔ **The role that writes the fix for a correction writes the rule into `record`, in the same
+change.** A role that reads a correction and hands the change on writes nothing, so one correction
+is restated once. It
 restates the correction as a rule that would have prevented the mistake, general enough to govern
 the next item and no more general than what the person said, with the case it came from. The person
 sees the wording in the diff before the merge and can change it there, so nothing is asked:
@@ -14515,11 +14922,14 @@ sees the wording in the diff before the merge and can change it there, so nothin
 Given on: <the change or the item the correction was given on>
 ```
 
+A practice a lookup established closes on `Looked up at:` and the address instead.
+
 - **The file is the project's and is committed.** It reaches every collaborator and every machine,
   and it is read as a source by the next item's implementing role, so a correction given once is
   not given again.
-- **A rule the record already carries is not written twice.** The carrier refuses a second entry
-  under the same heading and says where the first one is.
+- **A rule the record already carries is not written twice.** The role reads the record before it
+  writes, since the same correction can reach it worded differently, and the carrier refuses a
+  second entry under the same heading and says where the first one is.
 - **Where the project keeps no record, the rule is reported and written nowhere.** The reply names
   the rule and that `practices.record` is unwritten, in its notes, since a person who believed the
   correction was kept would be misled. ⛔ No file is invented to hold it.
@@ -14531,9 +14941,11 @@ Given on: <the change or the item the correction was given on>
 
 `plugins/mjolnir/scripts/practices.py` is the one carrier. `decide` says whether the step runs,
 lists the files the sources and the record resolve to and states whether a lookup may run. `form`
-prints the note's format. `check --file` reads a note and refuses the shapes above. `keep --item`
-holds a note the same way and keeps it in the store, and `read --item` gives it back or says there
-is none. `record` appends one rule to the project's record in the tree, in the form above.
+prints the note's format. `questions --file` holds the questions of a lookup before any is sent.
+`check --file` reads a note and refuses the shapes above. `keep --item` holds a note the same way
+and keeps it in the store, and `read --item` gives it back or says there is none. `record` appends
+one rule to the project's record in the tree, in the form above, wrapped at the width the project
+states for prose ([§ 8](#prose-line-width)).
 
 The carrier never reads a practice and sends no query: whether a document covers a topic, what to
 ask and what a finding means for a design are readings only the role can take. What a script can
@@ -14542,7 +14954,7 @@ source, that no topic is answered twice and that a question carries none of the 
 recognise.
 
 What was measured: the carrier's own suite only. This repository states a record and no source, and
-no item has yet run under the block.
+no item has yet run under the block, so no query has been sent and no rule recorded.
 
 ## What a project already holds that states the loop, and what adopting it does to that
 

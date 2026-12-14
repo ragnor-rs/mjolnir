@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hold the practices an item's design is read against, and the record a correction goes into.
 
-The rule is `plugins/mjolnir/config/schema.md § 57`, which states it and the
+The rule is `plugins/mjolnir/config/schema.md § 59`, which states it and the
 argument behind it. Neither is restated here.
 
 ⛔ **This module never reads a practice and sends no query.** Whether a document
@@ -14,11 +14,15 @@ Usage:
     practices.py decide                 whether the step runs, the files to read and
                                         whether a lookup may run (exit 3 where it does not)
     practices.py form                   the note's format and fields
-    practices.py check --file F         read a note and refuse a shape § 57 refuses
+    practices.py questions --file F     hold a lookup's questions, one to a line, before any
+                                        is sent
+    practices.py check --file F         read a note and refuse a shape § 59 refuses
     practices.py keep --item N --file F hold a note the same way, then keep it in the store
     practices.py read --item N          the kept note, or that there is none (exit 3)
-    practices.py record --rule R --case C --given-on G
-                                        append one rule to the project's record in the tree
+    practices.py record --rule R --case C (--given-on G | --source A)
+                                        append one rule to the project's record in the tree:
+                                        a correction and what it was given on, or a practice
+                                        a lookup established and the address it was read at
                                         (exit 3 where the project keeps none)
     practices.py --self-test            plant each refused shape and assert the refusal
 
@@ -36,6 +40,7 @@ import os
 import re
 import sys
 import tempfile
+import textwrap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -43,14 +48,14 @@ if HERE not in sys.path:
 
 import config as reader  # noqa: E402 -- the one reader, never a second parser
 
-CITATION = "§ 57"
+CITATION = "§ 59"
 WEB, NEVER = "web", "never"
 SUBDIR = "practices"
 NOTE_FILE = "note.json"
 ANSWERS = ("stated", "looked_up", "unstated")
 RECORD_TITLE = "# Practices this project's changes are held to"
 
-# The note's form. ⛔ Each field's meaning is § 57's; what is written here is
+# The note's form. ⛔ Each field's meaning is § 59's; what is written here is
 # only the spelling a role writes and this module reads.
 FORM = {
     "item": "the item's identifier",
@@ -69,15 +74,18 @@ TOPIC_FORM = {
 REQUIRED = ("item", "read", "topics", "design")
 ITEM_SHAPE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 ADDRESS = re.compile(r"^https?://\S+$")
-# What a question may not carry that a pattern can recognise: an item reference
-# and an address. ⚠️ The repository's own name is held beside these, read off the
-# configuration rather than written here.
-ITEM_REFERENCE = re.compile(r"(?<![A-Za-z0-9])#\d+\b|\b[A-Z][A-Z0-9_]+-\d+\b")
+# What a question may not carry that a pattern can recognise: an item's number
+# and an address. ⚠️ A key of the project's own tracker and the repository's own
+# address are held beside these, read off the configuration rather than written
+# here. ⛔ Not every `<LETTERS>-<digits>` word: a character encoding, a date
+# standard and a hash function are all spelled that way, and a general question
+# names them all the time.
+ITEM_REFERENCE = re.compile(r"(?<![A-Za-z0-9])#\d+\b")
 ANY_ADDRESS = re.compile(r"https?://")
 
 
 class PracticeError(Exception):
-    """A note, a source or a rule § 57 refuses, named so the role can fix it."""
+    """A note, a source or a rule § 59 refuses, named so the role can fix it."""
 
 
 class Unreadable(Exception):
@@ -96,6 +104,24 @@ def _inside(root: str, path: str, what: str) -> str:
     if os.path.isdir(os.path.join(root, path)):
         raise PracticeError(f"{what} `{path}` is a directory, and a file is named ({CITATION}).")
     return os.path.normpath(path)
+
+
+def _text_at(resolved: reader.Config, path: str) -> str | None:
+    """A stated string, or None where the project states none or the key is not read here."""
+    try:
+        value = resolved.get(path)
+    except reader.ConfigError:
+        return None
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def _width(resolved: reader.Config) -> int | None:
+    """The width the project wraps prose in a file at (§ 8), or None where it states none."""
+    try:
+        value = resolved.get("language.prose_width")
+    except reader.ConfigError:
+        return None
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 20 else None
 
 
 def decide(resolved: reader.Config, root: str) -> reader.Block:
@@ -139,6 +165,9 @@ def decide(resolved: reader.Config, root: str) -> reader.Block:
         "record_exists": record_exists,
         "files": [*files],
         "lookup": lookup == WEB,
+        "slug": _text_at(resolved, "host.repo"),
+        "tracker_key": _text_at(resolved, "tracker.project_key"),
+        "width": _width(resolved),
         "reason": (
             f"{len(files)} project document(s) state this project's practices and are read "
             "before the first edit"
@@ -163,34 +192,63 @@ def _words(value: reader.Value, what: str) -> str:
     return value.strip()
 
 
-def _check_question(question: str, where: str, names: list[str]) -> None:
-    """Refuse what a pattern can recognise in a question; the rest is the role's to hold."""
+def _check_question(question: str, where: str, decided: reader.Block) -> None:
+    """Refuse what a pattern can recognise in a question; the rest is the role's to hold.
+
+    ⚠️ The repository is recognised by its whole address on the host, `owner/name`,
+    and never by either word alone: a repository named for the technology it uses
+    could otherwise never ask the general question about it.
+    """
     if ITEM_REFERENCE.search(question):
         raise PracticeError(
-            f"{where}: the question carries an item reference. A lookup asks the general "
+            f"{where}: the question carries an item's number. A lookup asks the general "
             f"question and never names the item ({CITATION})."
+        )
+    key = decided.get("tracker_key")
+    if isinstance(key, str) and key and re.search(
+            rf"(?<![A-Za-z0-9]){re.escape(key)}-\d+\b", question):
+        raise PracticeError(
+            f"{where}: the question carries a key of this project's tracker, `{key}-…`. A "
+            f"lookup asks the general question and never names the item ({CITATION})."
         )
     if ANY_ADDRESS.search(question):
         raise PracticeError(
             f"{where}: the question carries an address. A lookup asks the general question "
             f"({CITATION})."
         )
-    lowered = question.lower()
-    for name in names:
-        if name and re.search(rf"(?<![a-z0-9]){re.escape(name.lower())}(?![a-z0-9])", lowered):
-            raise PracticeError(
-                f"{where}: the question names `{name}`, which is this project's own. A lookup "
-                f"asks the general question and never names the project ({CITATION})."
-            )
+    slug = decided.get("slug")
+    if isinstance(slug, str) and "/" in slug and slug.lower() in question.lower():
+        raise PracticeError(
+            f"{where}: the question names `{slug}`, which is this project's own repository. A "
+            f"lookup asks the general question and never names the project ({CITATION})."
+        )
 
 
-def check(note: reader.Value, root: str, decided: reader.Block,
-          names: list[str] | None = None) -> reader.Block:
-    """Refuse a shape § 57 refuses; otherwise what the note established.
+def questions(lines: list[str], decided: reader.Block) -> reader.Block:
+    """Hold a lookup's questions before any is sent, since a refusal afterwards is too late."""
+    if not decided.get("runs") or decided.get("lookup") is not True:
+        raise PracticeError(
+            f"this project looks nothing up, so no question is sent ({CITATION})."
+        )
+    asked = [" ".join(line.split()) for line in lines if line.strip()]
+    if not asked:
+        raise PracticeError(f"no question was handed over ({CITATION}).")
+    for index, question in enumerate(asked):
+        _check_question(question, f"question {index + 1}", decided)
+    return {
+        "holds": True,
+        "questions": [*asked],
+        "next": "the outward check, and then the search; what the carrier cannot recognise in a "
+        f"question is still the role's to hold ({CITATION}).",
+    }
+
+
+def check(note: reader.Value, root: str, decided: reader.Block) -> reader.Block:
+    """Refuse a shape § 59 refuses; otherwise what the note established.
 
     `decided` is what `decide` answered for this project, so a stated practice is
-    held to the files this project names rather than to any file at all. `names`
-    is what a question may not carry: the repository's own name and its owner's.
+    held to the files this project names rather than to any file at all, and a
+    question to what this project's own tracker and repository are called.
     """
     if not decided.get("runs"):
         raise PracticeError(
@@ -302,7 +360,7 @@ def check(note: reader.Value, root: str, decided: reader.Block,
                 f"`source` ({CITATION})."
             )
         question = _words(body["question"], f"{where}: the question")
-        _check_question(question, where, names or [])
+        _check_question(question, where, decided)
         _words(body["finding"], f"{where}: the finding")
         source = _words(body["source"], f"{where}: the source")
         if not ADDRESS.match(source):
@@ -368,8 +426,29 @@ def _one_line(value: str, what: str) -> str:
     return text
 
 
-def record(root: str, decided: reader.Block, rule: str, case: str, given_on: str) -> reader.Block:
-    """Append one rule to the project's record, in the form § 57 states."""
+def _same_rule(line: str) -> str:
+    """A heading reduced to what makes two of them one rule: no marker, case or closing period."""
+    return " ".join(line.strip().lstrip("#").split()).rstrip(".").lower()
+
+
+def _wrapped(text: str, width: int | None) -> str:
+    return textwrap.fill(text, width=width, break_long_words=False,
+                         break_on_hyphens=False) if width else text
+
+
+def record(root: str, decided: reader.Block, rule: str, case: str,
+           given_on: str | None = None, source: str | None = None) -> reader.Block:
+    """Append one rule to the project's record, in the form § 59 states.
+
+    One of `given_on` and `source` is stated, never both: a correction names what
+    it was given on, and a practice a lookup established names the address it was
+    read at.
+    """
+    if (given_on is None) == (source is None):
+        raise PracticeError(
+            "a rule names what the correction was given on, or the address a looked-up "
+            f"practice was read at, and exactly one of them ({CITATION})."
+        )
     path = decided.get("record")
     if not isinstance(path, str):
         return {
@@ -380,7 +459,16 @@ def record(root: str, decided: reader.Block, rule: str, case: str, given_on: str
         }
     heading = "## " + _one_line(rule, "the rule").rstrip(".")
     body = _one_line(case, "the case the rule came from")
-    origin = _one_line(given_on, "what the correction was given on")
+    if source is not None:
+        address = _one_line(source, "the address the practice was read at")
+        if not ADDRESS.match(address):
+            raise PracticeError(
+                f"the source `{address}` is not an address, so the practice names nowhere it "
+                f"was read ({CITATION})."
+            )
+        closing = f"Looked up at: {address}"
+    else:
+        closing = "Given on: " + _one_line(given_on or "", "what the correction was given on")
     full = os.path.join(root, path)
     existing = ""
     if os.path.isfile(full):
@@ -390,12 +478,14 @@ def record(root: str, decided: reader.Block, rule: str, case: str, given_on: str
         except OSError as error:
             raise Unreadable(f"{full} could not be read: {error}") from error
     for number, line in enumerate(existing.splitlines(), 1):
-        if line.strip().lower() == heading.lower():
+        if line.lstrip().startswith("## ") and _same_rule(line) == _same_rule(heading):
             raise PracticeError(
                 f"`{path}` already carries this rule, at line {number}; a rule is not written "
                 f"twice ({CITATION})."
             )
-    entry = f"{heading}\n\n{body}\n\nGiven on: {origin}\n"
+    width = decided.get("width")
+    wrap_at = width if isinstance(width, int) else None
+    entry = f"{heading}\n\n{_wrapped(body, wrap_at)}\n\n{closing}\n"
     if not existing.strip():
         text = f"{RECORD_TITLE}\n\n{entry}"
     else:
@@ -408,7 +498,7 @@ def record(root: str, decided: reader.Block, rule: str, case: str, given_on: str
         "record": path,
         "heading": heading,
         "reason": f"the rule is appended to `{path}` in this tree, and is committed with the "
-        f"fix it came from ({CITATION}).",
+        f"change it came from ({CITATION}).",
     }
 
 
@@ -428,15 +518,6 @@ def form() -> reader.Block:
 def _arg(args: argparse.Namespace, name: str) -> str | None:
     given: object = getattr(args, name, None)
     return given if isinstance(given, str) else None
-
-
-def _own_names(resolved: reader.Config) -> list[str]:
-    """The repository's own name and its owner's, which a question may not carry."""
-    slug = resolved.get("host.repo")
-    if not isinstance(slug, str) or "/" not in slug:
-        return []
-    owner, _, name = slug.partition("/")
-    return [part for part in (name, owner, slug) if len(part) > 2]
 
 
 def _store_path(resolved: reader.Config, root: str, item: str) -> str:
@@ -466,7 +547,7 @@ def main(argv: list[str]) -> int:
     root_help = "the tree the sources resolve in; the code root where unstated"
     sub.add_parser("decide").add_argument("--root", help=root_help)
     sub.add_parser("form")
-    for name in ("check", "keep"):
+    for name in ("check", "keep", "questions"):
         one = sub.add_parser(name)
         one.add_argument("--file", required=True)
         one.add_argument("--root", help=root_help)
@@ -478,7 +559,8 @@ def main(argv: list[str]) -> int:
     record_parser = sub.add_parser("record")
     record_parser.add_argument("--rule", required=True)
     record_parser.add_argument("--case", required=True)
-    record_parser.add_argument("--given-on", required=True)
+    record_parser.add_argument("--given-on")
+    record_parser.add_argument("--source")
     record_parser.add_argument("--root", help=root_help)
     args = parser.parse_args(argv)
 
@@ -489,7 +571,7 @@ def main(argv: list[str]) -> int:
     if command == "form":
         print(json.dumps(form(), indent=2, ensure_ascii=False))
         return 0
-    if command not in ("decide", "check", "keep", "read", "record"):
+    if command not in ("decide", "check", "keep", "read", "record", "questions"):
         parser.print_usage(sys.stderr)
         return 2
     try:
@@ -505,7 +587,7 @@ def main(argv: list[str]) -> int:
             return 0 if decided["runs"] else 3
         if command == "record":
             answer = record(root, decided, _arg(args, "rule") or "", _arg(args, "case") or "",
-                            _arg(args, "given_on") or "")
+                            _arg(args, "given_on"), _arg(args, "source"))
             print(json.dumps(answer, indent=2, ensure_ascii=False))
             return 0 if answer["recorded"] else 3
         if command == "read":
@@ -529,8 +611,16 @@ def main(argv: list[str]) -> int:
                                   "files": decided["files"]}
             print(json.dumps(held, indent=2, ensure_ascii=False))
             return 0
+        if command == "questions":
+            try:
+                with open(_arg(args, "file") or "", encoding="utf-8") as handle:
+                    asked = handle.read().splitlines()
+            except OSError as error:
+                raise Unreadable(f"the questions could not be read: {error}") from error
+            print(json.dumps(questions(asked, decided), indent=2, ensure_ascii=False))
+            return 0
         note = _load(_arg(args, "file"))
-        answer = check(note, root, decided, _own_names(resolved))
+        answer = check(note, root, decided)
         if command == "keep":
             item = _arg(args, "item") or ""
             if answer["item"] != item:
@@ -555,7 +645,7 @@ def main(argv: list[str]) -> int:
 
 
 def _resolved(block: str | None) -> reader.Config:
-    """The none example, with § 57's block replaced by `block` where one is given."""
+    """The none example, with § 59's block replaced by `block` where one is given."""
     example = os.path.join(HERE, "..", "config", "examples", "none.yaml")
     with open(example, encoding="utf-8") as handle:
         text = handle.read()
@@ -577,7 +667,7 @@ def self_test() -> int:
     def refused(note: reader.Value, root: str, decided: reader.Block,
                 fragment: str) -> tuple[bool, str]:
         try:
-            answer = check(note, root, decided, ["widgets", "acme"])
+            answer = check(note, root, decided)
         except PracticeError as error:
             return fragment in str(error), str(error)
         return False, f"held: {answer}"
@@ -628,6 +718,10 @@ def self_test() -> int:
                 check_that(f"the reader refuses {name}", True)
 
         web = decide(_resolved("practices:\n  sources: [\"docs/*.md\"]\n  lookup: web\n"), root)
+        # ⚠️ What a question is held against is the project's own, so it is planted here
+        # rather than read off whichever example the suite loads.
+        web["slug"] = "acme/widgets"
+        web["tracker_key"] = "ABC"
 
         def note(**over: reader.Value) -> reader.Block:
             base: reader.Block = {
@@ -654,7 +748,7 @@ def self_test() -> int:
                    "JSON" in reader.as_text(form()["format"]))
 
         print("\nThe green side:")
-        answer = check(note(), root, web, ["widgets", "acme"])
+        answer = check(note(), root, web)
         check_that("a note stating one practice and looking one up holds",
                    answer["stated"] == 1 and answer["looked_up"] == 1, f"{answer}")
         empty = check(note(topics=[], no_topics="a change to prose"), root, web)
@@ -666,7 +760,7 @@ def self_test() -> int:
                            root, unstated)
         check_that("a project naming no document is held to reading none", none_named["read"] == [])
 
-        print("\nEach shape § 57 refuses, planted:")
+        print("\nEach shape § 59 refuses, planted:")
         stated_practice: reader.Block = {"practice": "p", "path": "docs/conventions.md"}
         looked: reader.Block = {"question": "retry policy for email", "finding": "f",
                                 "source": "https://example.org/x"}
@@ -681,17 +775,18 @@ def self_test() -> int:
              "is not an address"),
             ("a question naming the item",
              note(topics=topic(looked_up={**looked, "question": "how to fix #12 retries"})), web,
-             "item reference"),
+             "an item's number"),
             ("a question naming a tracker key",
              note(topics=topic(looked_up={**looked,
                                           "question": "-".join(("retries for ABC", "12"))})),
-             web, "item reference"),
+             web, "key of this project's tracker"),
             ("a question carrying an address",
              note(topics=topic(looked_up={**looked,
                                           "question": "retries at https://example.org/a"})),
              web, "carries an address"),
             ("a question naming the repository",
-             note(topics=topic(looked_up={**looked, "question": "retry policy in widgets"})),
+             note(topics=topic(looked_up={**looked,
+                                          "question": "retry policy in acme/widgets"})),
              web, "this project's own"),
             ("a stated practice at a file the project does not name",
              note(read=["docs/conventions.md", "src/app.py"],
@@ -723,6 +818,32 @@ def self_test() -> int:
         for name, planted_note, against, fragment in planted:
             ok, said = refused(planted_note, root, against, fragment)
             check_that(f"{name} is refused", ok, said)
+
+        print("\nA lookup's questions, held before any is sent:")
+        general = check(note(topics=topic(looked_up={
+            **looked, "question": "-".join(("ISO", "8601 timestamps and UTF", "8 in a widgets API"))})),
+            root, web)
+        check_that("a technology named like a key, and the repository's bare name, are no refusal",
+                   general["looked_up"] == 1, f"{general}")
+        asked = questions(["retry policy for transactional email", "", "  localised email  "],
+                          web)
+        check_that("general questions hold, blank lines dropped",
+                   asked["questions"] == ["retry policy for transactional email",
+                                         "localised email"], f"{asked}")
+        for name, lines, against, fragment in (
+            ("a question naming the item", ["how to fix #12"], web, "an item's number"),
+            ("a question naming the repository", ["email in acme/widgets"], web,
+             "this project's own"),
+            ("no question at all", ["", " "], web, "no question"),
+            ("a question where the project looks nothing up", ["retries"], decided,
+             "looks nothing up"),
+        ):
+            try:
+                questions(lines, against)
+                check_that(f"{name} is refused before it is sent", False, "held")
+            except PracticeError as error:
+                check_that(f"{name} is refused before it is sent", fragment in str(error),
+                           str(error))
 
         print("\nThe store:")
         path = note_path(store, "repository-key", "12")
@@ -765,6 +886,40 @@ def self_test() -> int:
         except PracticeError as error:
             check_that("a rule the record already carries is refused",
                        "already carries" in str(error), str(error))
+        with open(full, "a", encoding="utf-8") as handle:
+            handle.write("\n## A hand-written rule, closed with a period.\n\nc\n\nGiven on: y\n")
+        try:
+            record(root, with_record, "A hand-written rule, closed with a period.", "c", "z")
+            check_that("a heading closed with a period is the same rule", False, "written")
+        except PracticeError as error:
+            check_that("a heading closed with a period is the same rule",
+                       "already carries" in str(error), str(error))
+        looked_up = record(root, with_record, "Sends are retried with bounded backoff",
+                           "Transactional email.", source="https://example.org/retries")
+        with open(full, encoding="utf-8") as handle:
+            after = handle.read()
+        check_that("a looked-up practice is recorded with the address it was read at",
+                   looked_up["recorded"] is True
+                   and after.endswith("Looked up at: https://example.org/retries\n"), after)
+        narrow = {**with_record, "width": 40}
+        record(root, narrow, "Templates live beside their sender",
+               "A template kept in a shared directory was edited for one sender and broke "
+               "three others.", "change 40")
+        with open(full, encoding="utf-8") as handle:
+            wrapped = handle.read().split("## Templates live beside their sender\n\n")[1]
+        check_that("the case is wrapped at the width the project states",
+                   all(len(line) <= 40 for line in wrapped.splitlines()), wrapped)
+        for name, kwargs, fragment in (
+            ("a rule naming both a change and an address",
+             {"given_on": "x", "source": "https://example.org/a"}, "exactly one"),
+            ("a rule naming neither", {}, "exactly one"),
+            ("a looked-up practice with no address", {"source": "a blog"}, "not an address"),
+        ):
+            try:
+                record(root, with_record, f"Rule for {name}", "a case", **kwargs)
+                check_that(f"{name} is refused", False, "written")
+            except PracticeError as error:
+                check_that(f"{name} is refused", fragment in str(error), str(error))
         try:
             record(root, with_record, " ", "a case", "x")
             check_that("an empty rule is refused", False, "written")

@@ -848,11 +848,24 @@ fit_check:
   corpus: skip
 
 practices:
-  # § 57 with a record and no lookup: client work, where no query leaves the machine. A
+  # § 59 with a record and no lookup: client work, where no query leaves the machine. A
   # correction is still kept, and the record is the one document the next item reads.
   sources: []
   record: docs/engineering-practices.md
   lookup: never
+
+qa_batch:
+  # § 58 stated: small fixes accumulate until five have landed or 400 lines have changed, and an
+  # item labelled `feature` closes a batch on its own. A kind is a label here and never the
+  # tracker's own issue type. Landings are counted from the tag the adoption was cut at.
+  asked: on_close
+  since: "v2.0.0"
+  closes_alone:
+    labels: ["feature"]
+    changed_lines: 300
+  bound:
+    items: 5
+    changed_lines: 400
 
 try_it:
   # § 53's absent case: no not-live target is named, so `human_verification` is put as before
@@ -904,3 +917,13 @@ orchestration:
   width: 1
 merge:
   mode: ask
+
+# § 57 at its defaults, written out so a reader sees each was considered: items and specifications
+# are composed on the strongest model family at `xhigh`, which the filing role asks the person to
+# raise a lower session to, and every other role and every shipped agent runs at the session's own
+# level.
+levels:
+  composing:
+    model: strongest
+    effort: xhigh
+  stated: []

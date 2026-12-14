@@ -5521,7 +5521,7 @@ FIT_CHECK_KEY = "fit_check"
 FIT_CHECK_RUNS = f"{FIT_CHECK_KEY}.runs"
 FIT_CHECK_SOURCES = f"{FIT_CHECK_KEY}.sources"
 FIT_CHECK_CORPUS = f"{FIT_CHECK_KEY}.corpus"
-# § 57's practices: the documents a project states them in, the record a
+# § 59's practices: the documents a project states them in, the record a
 # person's corrections are appended to, and whether an unstated one is looked up.
 PRACTICES_KEY = "practices"
 PRACTICES_SOURCES = f"{PRACTICES_KEY}.sources"
@@ -5536,6 +5536,19 @@ TRY_IT_STEPS = f"{TRY_IT_KEY}.steps"
 TRY_IT_NONE = "none"
 TRY_IT_SERVICE_KEYS = ("name", "address")
 TRY_IT_STEP_KEYS = ("name", "kind", "command", "expected")
+# § 58's batch QA facet: whether a person is asked to QA landed work as a batch,
+# where landings are counted from, and what closes one.
+QA_BATCH_KEY = "qa_batch"
+QA_BATCH_ASKED = f"{QA_BATCH_KEY}.asked"
+QA_BATCH_SINCE = f"{QA_BATCH_KEY}.since"
+QA_BATCH_ALONE = f"{QA_BATCH_KEY}.closes_alone"
+QA_BATCH_ALONE_LABELS = f"{QA_BATCH_ALONE}.labels"
+QA_BATCH_ALONE_LINES = f"{QA_BATCH_ALONE}.changed_lines"
+QA_BATCH_BOUND = f"{QA_BATCH_KEY}.bound"
+QA_BATCH_BOUND_ITEMS = f"{QA_BATCH_BOUND}.items"
+QA_BATCH_BOUND_LINES = f"{QA_BATCH_BOUND}.changed_lines"
+QA_BATCH_NEVER = "never"
+QA_BATCH_ON_CLOSE = "on_close"
 # § 5's open questions, and the one readiness check whose label is the mark the
 # filing role sets under `file_marked`.
 OPEN_QUESTIONS_KEY = "open_questions"
@@ -9949,6 +9962,52 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
     _try_it_entries(steps, TRY_IT_STEPS, TRY_IT_STEP_KEYS, kinds)
 
 
+def _validate_qa_batch(data: Block) -> None:
+    """§ 58: what closes a batch is a count, a size or a kind, and an asking project states one.
+
+    The alternation, its default and `since`'s condition are marked and answered
+    before this runs. What is here is what no marker states: that each bound is
+    a whole number of one or more, that the labels are a list of names, and that
+    a project asking for batch QA states at least one thing that closes a batch,
+    since one stating none would accumulate landed work for ever and ask nobody.
+    """
+    for key, what in (
+        (QA_BATCH_ALONE_LINES, "the changed lines at which one item's change closes a batch "
+         "on its own"),
+        (QA_BATCH_BOUND_ITEMS, "how many landed items close a batch"),
+        (QA_BATCH_BOUND_LINES, "the total changed lines at which the landed items close a batch"),
+    ):
+        value = _get(data, key)
+        if _has(data, key) and (isinstance(value, bool) or not isinstance(value, int) or value < 1):
+            raise ConfigError(
+                key, f"is {value!r}; it is {what}, a whole number of one or more (§ 58)."
+            )
+    labels = _get(data, QA_BATCH_ALONE_LABELS)
+    if _has(data, QA_BATCH_ALONE_LABELS) and (
+        not isinstance(labels, list)
+        or any(not isinstance(label, str) or not label.strip() for label in labels)
+    ):
+        raise ConfigError(
+            QA_BATCH_ALONE_LABELS,
+            f"is {labels!r}; it is a list of the labels whose items close a batch on their "
+            "own, `[]` where no kind does (§ 58).",
+        )
+    if _get(data, QA_BATCH_ASKED) != QA_BATCH_ON_CLOSE:
+        return
+    closes = (
+        bool(labels),
+        *(_has(data, key) for key in (QA_BATCH_ALONE_LINES, QA_BATCH_BOUND_ITEMS,
+                                      QA_BATCH_BOUND_LINES)),
+    )
+    if not any(closes):
+        raise ConfigError(
+            QA_BATCH_ASKED,
+            f"is `{QA_BATCH_ON_CLOSE}` while nothing closes a batch: neither `{QA_BATCH_ALONE}` "
+            f"nor `{QA_BATCH_BOUND}` states a label, a size or a count, so landed work would "
+            "accumulate and nobody would ever be asked (§ 58).",
+        )
+
+
 def _try_it_entries(
     entries: list[Value], where: str, keys: tuple[str, ...], kinds: list[str] | None
 ) -> None:
@@ -10465,7 +10524,7 @@ def _validate_type_check_baseline(data: Block, carrier: Value) -> None:
 
 
 def _validate_practices(data: Block) -> None:
-    """§ 57's sources and record: globs, and one file inside the tree.
+    """§ 59's sources and record: globs, and one file inside the tree.
 
     `lookup` is an alternation, marked and answered before this runs. What is
     here is what no marker reaches: each source is a repository-relative glob,
@@ -10480,7 +10539,7 @@ def _validate_practices(data: Block) -> None:
         if not isinstance(sources, list):
             raise ConfigError(
                 PRACTICES_SOURCES,
-                f"is {sources!r}; it is a list of globs relative to the code root (§ 57), "
+                f"is {sources!r}; it is a list of globs relative to the code root (§ 59), "
                 "and `[]` where the project names no document.",
             )
         for index, glob in enumerate(sources):
@@ -10488,22 +10547,176 @@ def _validate_practices(data: Block) -> None:
                 glob,
                 f"{PRACTICES_SOURCES}[{index}]",
                 "a glob a document stating this project's practices matches",
-                "§ 57",
+                "§ 59",
             )
+            if isinstance(glob, str) and os.path.normpath(glob).split(os.sep)[0] == "..":
+                raise ConfigError(
+                    f"{PRACTICES_SOURCES}[{index}]",
+                    f"is {glob!r}, which leaves the tree. A practice the design is read "
+                    "against is stated in the repository (§ 59), so a source is a glob inside it.",
+                )
     record = _get(data, PRACTICES_RECORD)
     if record is not None:
         _a_document(
             record,
             PRACTICES_RECORD,
             "the one file a person's design corrections are appended to",
-            "§ 57",
+            "§ 59",
         )
         if isinstance(record, str) and os.path.normpath(record).split(os.sep)[0] == "..":
             raise ConfigError(
                 PRACTICES_RECORD,
                 f"is {record!r}, which leaves the tree. The record is committed with the fix a "
-                "correction came from (§ 57), so it is a path inside the repository.",
+                "correction came from (§ 59), so it is a path inside the repository.",
             )
+
+
+# § 57's facet: the level a role or a shipped agent runs at. The two words a
+# model may be stated as beside a name are spelled once, here, and read by the
+# carrier (`levels.py`) rather than written there a second time.
+LEVELS_KEY = "levels"
+LEVELS_COMPOSING_MODEL = f"{LEVELS_KEY}.composing.model"
+LEVELS_COMPOSING_EFFORT = f"{LEVELS_KEY}.composing.effort"
+LEVELS_STATED = f"{LEVELS_KEY}.stated"
+LEVEL_SUBJECTS = ("role", "agent")
+LEVEL_HALVES = ("model", "effort")
+LEVEL_INHERIT = "inherit"
+LEVEL_STRONGEST = "strongest"
+AGENTS_DIRECTORY = os.path.join(PLUGIN_ROOT, "agents")
+SHIPPED_SKILLS = os.path.join(PLUGIN_ROOT, "skills")
+# How a skill declares the role it carries, and the word a skill that is no leg of the loop
+# declares instead (§ Whether a project can adopt this procedure at all).
+CARRIER_DECLARATION = re.compile(r"^# carrier: (?P<key>[a-z_]+)\s*$", re.M)
+NO_ROLE = "beside"
+
+
+def shipped_roles() -> list[str]:
+    """The key of every role the toolkit ships a skill for, read off each skill's declaration."""
+    keys: set[str] = set()
+    try:
+        names = os.listdir(SHIPPED_SKILLS)
+    except OSError:
+        return []
+    for name in names:
+        try:
+            with open(os.path.join(SHIPPED_SKILLS, name, "SKILL.md"), encoding="utf-8") as handle:
+                found = CARRIER_DECLARATION.search(handle.read())
+        except OSError:
+            continue
+        key: str = found.group("key") if found else NO_ROLE
+        if key != NO_ROLE:
+            keys.add(key)
+    return sorted(keys)
+
+
+def role_keys(data: Value) -> list[str]:
+    """Every role a level may be stated for: the shipped ones, and the ones `carriers` maps."""
+    mapped = _get(data, "carriers")
+    return sorted({*shipped_roles(), *(mapped if isinstance(mapped, dict) else {})})
+
+
+def shipped_agents() -> list[str]:
+    """The agents the toolkit ships, each by the name its definition's file carries."""
+    try:
+        names = os.listdir(AGENTS_DIRECTORY)
+    except OSError:
+        return []
+    return sorted(name[:-3] for name in names if name.endswith(".md"))
+
+
+def _validate_levels(data: Block, facts: Facts) -> None:
+    """§ 57's entries, each one a level a role or a shipped agent is stated at.
+
+    The composing effort is an alternation and is answered by its marker before
+    this runs. What is here is what no marker reaches: an entry's shape, the one
+    subject it names, and that no subject is stated twice.
+    """
+    model = _get(data, LEVELS_COMPOSING_MODEL)
+    if model is not None and (not isinstance(model, str) or not model.strip()):
+        raise ConfigError(
+            LEVELS_COMPOSING_MODEL,
+            f"is {model!r}; it is `{LEVEL_STRONGEST}`, `{LEVEL_INHERIT}`, a model alias or "
+            "a model's full name (§ 57).",
+        )
+    # ⛔ A half written with no value is refused rather than read as anything: read as the
+    # default it states a value nobody wrote, and read as `inherit` it lowers a composing role
+    # by an absence, which § 57 forbids.
+    composing = _get(data, f"{LEVELS_KEY}.composing")
+    for half in LEVEL_HALVES:
+        if isinstance(composing, dict) and half in composing and composing[half] is None:
+            raise ConfigError(
+                f"{LEVELS_KEY}.composing.{half}",
+                f"is written with no value. State one, `{LEVEL_INHERIT}` included, or take "
+                "the key out to keep the default (§ 57).",
+            )
+    entries = _get(data, LEVELS_STATED)
+    if entries is None:
+        return
+    if not isinstance(entries, list):
+        raise ConfigError(
+            LEVELS_STATED,
+            f"is {entries!r}; § 57 states it as a list of entries, each naming a `role` "
+            "or an `agent` and the `model`, the `effort` or both it runs at.",
+        )
+    efforts = vocabulary(facts, f"{LEVELS_STATED}.effort", "a stated effort")
+    agents = shipped_agents()
+    roles = role_keys(data)
+    seen: set[tuple[str, str]] = set()
+    for index, entry in enumerate(entries):
+        where = f"{LEVELS_STATED}[{index}]"
+        entry = entry if isinstance(entry, dict) else {}
+        named = [part for part in LEVEL_SUBJECTS if entry.get(part) is not None]
+        if len(named) != 1:
+            raise ConfigError(
+                where,
+                f"names {' and '.join(named) or 'neither'} of `role` and `agent`. An entry "
+                "states the level of exactly one of them (§ 57).",
+            )
+        subject = named[0]
+        name = entry[subject]
+        if not isinstance(name, str) or not name.strip():
+            raise ConfigError(f"{where}.{subject}", f"is {name!r}; it is a name (§ 57).")
+        if subject == "agent" and name not in agents:
+            raise ConfigError(
+                f"{where}.agent",
+                f"names {name!r}, and the toolkit ships {', '.join(agents) or 'no agent'}. "
+                "A level stated for an agent nothing dispatches applies to nothing (§ 57).",
+            )
+        if subject == "role" and name not in roles:
+            raise ConfigError(
+                f"{where}.role",
+                f"names {name!r}, and a role's key is one of {', '.join(roles)}: the key a "
+                "shipped skill declares, or one `carriers` maps. A level stated for a role "
+                "nothing enters applies to nothing (§ 57).",
+            )
+        halves = [half for half in LEVEL_HALVES if entry.get(half) is not None]
+        if not halves:
+            raise ConfigError(
+                where,
+                "states neither a `model` nor an `effort`, so it states no level (§ 57).",
+            )
+        stated_model = entry.get("model")
+        if stated_model is not None and (
+            not isinstance(stated_model, str) or not stated_model.strip()
+        ):
+            raise ConfigError(
+                f"{where}.model",
+                f"is {stated_model!r}; it is `{LEVEL_STRONGEST}`, `{LEVEL_INHERIT}`, a "
+                "model alias or a model's full name (§ 57).",
+            )
+        effort = entry.get("effort")
+        if effort is not None and effort not in efforts:
+            raise ConfigError(
+                f"{where}.effort",
+                f"is {effort!r}; § 57 allows {' | '.join(efforts)}.",
+            )
+        if (subject, name) in seen:
+            raise ConfigError(
+                where,
+                f"states the {subject} {name!r} a second time. Two levels for one "
+                f"{subject} have no reading of which one it runs at (§ 57).",
+            )
+        seen.add((subject, name))
 
 
 # § 46's two keys whose values no marker constrains: how many critics run, and
@@ -15100,6 +15313,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     _validate_create_fields(data)
     _validate_transition_fields(data)
     _validate_carrier_routes(data, facts)
+    _validate_levels(data, facts)
     _validate_relations(data)
     _validate_commitment_writers(data, facts)
     _validate_search(data, facts)
@@ -15117,6 +15331,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     _validate_fit_check(data)
     _validate_practices(data)
     _validate_try_it(data, facts)
+    _validate_qa_batch(data)
     _validate_loop_settings(data, facts)
     _validate_merge_tiers(data)
     _validate_open_questions(data)
@@ -16939,6 +17154,8 @@ MARKED_REQUIRED_WHEN = [
     ("contract.grouping", "contract.scope", "grouping"),
     ("goal.metric", "goal.source", "metric"),
     ("merge.tiers", "merge.mode", "auto_when_proven"),
+    # § 58's one: landings are counted from a start only where a batch is asked about.
+    ("qa_batch.since", "qa_batch.asked", "on_close"),
     # § 37's two, each meaningless where the project bills nobody. ⚠️ `rates` is
     # also `# private`, which is the pairing `day_log.evidence.chat.path` below
     # already demonstrates: the condition fires, and what satisfies it is § 28's
@@ -25435,6 +25652,36 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
                         "rates": {"a-client": 1}})),
         ("a root list that is not a list", "billing.projects",
          at("billing", _a_billing_of(projects="/a-project"))),
+
+        # § 57. Each arm no marker reaches, and the one the marker does.
+        ("a composing effort outside the alternation", LEVELS_COMPOSING_EFFORT,
+         at(LEVELS_KEY, {"composing": {"effort": "highest"}})),
+        ("a composing model that is empty", LEVELS_COMPOSING_MODEL,
+         at(LEVELS_KEY, {"composing": {"model": ""}})),
+        ("a stated level that is not a list", LEVELS_STATED,
+         at(LEVELS_KEY, {"stated": {"role": "file", "effort": "high"}})),
+        ("a stated level naming neither a role nor an agent", f"{LEVELS_STATED}[0]",
+         at(LEVELS_KEY, {"stated": [{"effort": "high"}]})),
+        ("a stated level naming a role and an agent", f"{LEVELS_STATED}[0]",
+         at(LEVELS_KEY, {"stated": [{"role": "file", "agent": "critic", "effort": "high"}]})),
+        ("a stated level for an agent the toolkit does not ship", f"{LEVELS_STATED}[0].agent",
+         at(LEVELS_KEY, {"stated": [{"agent": "an-agent-nobody-ships", "effort": "high"}]})),
+        ("a stated level stating neither half", f"{LEVELS_STATED}[0]",
+         at(LEVELS_KEY, {"stated": [{"role": "file"}]})),
+        ("a stated effort outside the alternation", f"{LEVELS_STATED}[0].effort",
+         at(LEVELS_KEY, {"stated": [{"role": "file", "effort": "highest"}]})),
+        ("a stated model that is empty", f"{LEVELS_STATED}[0].model",
+         at(LEVELS_KEY, {"stated": [{"role": "file", "model": " "}]})),
+        ("a composing effort written with no value", LEVELS_COMPOSING_EFFORT,
+         at(LEVELS_KEY, {"composing": {"effort": None}})),
+        ("a composing model written with no value", LEVELS_COMPOSING_MODEL,
+         at(LEVELS_KEY, {"composing": {"model": None}})),
+        ("a stated level for a role by its skill's name and not its key",
+         f"{LEVELS_STATED}[0].role",
+         at(LEVELS_KEY, {"stated": [{"role": "file-work-item", "effort": "low"}]})),
+        ("a role stated at two levels", f"{LEVELS_STATED}[1]",
+         at(LEVELS_KEY, {"stated": [{"role": "file", "effort": "high"},
+                                    {"role": "file", "effort": "low"}]})),
         # ⚠️ The empty list is its own arm and not a spelling of the one above,
         # which is § 34's reason for the same pair: `carrier: none` is how § 37
         # says nobody is billed, so `[]` is a project that bills somebody from no
@@ -25815,13 +26062,15 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at(FIT_CHECK_KEY, {"runs": "never", "sources": [{"glob": "docs/*.md"}]})),
         ("a fit-step run value outside the alternation", FIT_CHECK_RUNS,
          at(FIT_CHECK_RUNS, "always")),
-        # § 57. Sources that are not globs match no reader, a record outside the
+        # § 59. Sources that are not globs match no reader, a record outside the
         # tree is a file no change carries, and a lookup outside its two values
         # is a query nobody ruled on.
         ("practice sources that are not a list", PRACTICES_SOURCES,
          at(PRACTICES_KEY, {"sources": "docs/*.md"})),
         ("a practice source that is not a path", f"{PRACTICES_SOURCES}[0]",
          at(PRACTICES_KEY, {"sources": [{"glob": "docs/*.md"}]})),
+        ("a practice source that leaves the tree", f"{PRACTICES_SOURCES}[0]",
+         at(PRACTICES_KEY, {"sources": ["../*.md"]})),
         ("a practices record that leaves the tree", PRACTICES_RECORD,
          at(PRACTICES_KEY, {"record": "../practices.md"})),
         ("a practices record that is no path", PRACTICES_RECORD,
@@ -25925,6 +26174,21 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
              else entry
              for entry in as_list(data.get("done"))
          ])),
+        # § 58. Each plant states one thing the batch QA facet refuses.
+        ("a batch QA asked for while nothing closes a batch", QA_BATCH_ASKED,
+         at(QA_BATCH_KEY, {"asked": "on_close", "since": "v1"})),
+        ("a batch QA asked for with no start to count landings from", QA_BATCH_SINCE,
+         at(QA_BATCH_KEY, {"asked": "on_close", "bound": {"items": 3}})),
+        ("a batch QA asking value outside the alternation", QA_BATCH_ASKED,
+         at(QA_BATCH_ASKED, "always")),
+        ("a batch bound of no items", QA_BATCH_BOUND_ITEMS,
+         at(QA_BATCH_KEY, {"asked": "never", "bound": {"items": 0}})),
+        ("a batch bound that is a boolean", QA_BATCH_BOUND_LINES,
+         at(QA_BATCH_KEY, {"asked": "never", "bound": {"changed_lines": True}})),
+        ("a size closing a batch alone that is no number", QA_BATCH_ALONE_LINES,
+         at(QA_BATCH_KEY, {"asked": "never", "closes_alone": {"changed_lines": "large"}})),
+        ("labels closing a batch alone that are not a list of names", QA_BATCH_ALONE_LABELS,
+         at(QA_BATCH_KEY, {"asked": "never", "closes_alone": {"labels": "feature"}})),
         ("a glob list stated beside a corpus carrier that reads none",
          f"{SPEC_CORPUS_KEY}.files",
          at(SPEC_CORPUS_KEY, {"carrier": "none", "absent_reason": "no corpus here",

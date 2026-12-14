@@ -4295,8 +4295,11 @@ fifteen times the tokens of a single chat. The rule is
   its own fan-out. The key is declared in § 46's fence with `none` as its default, and it is the
   first of that fence's `# unread` keys to lose the mark: the implementing role acts on every value
   of it, so a stated `auto` is obeyed rather than resolved to `none`.
-- **The web reader is the person's opt-in, per invocation.** A search query is published, so a
-  standing project setting would publish an item's text on every run that nobody chose.
+- **The web reader is the person's opt-in, per invocation, for an item's research.** A search query
+  is published, so a standing project setting would publish an item's text on every run that
+  nobody chose. A practice lookup sends a general question that carries none of it, which is why
+  [`schema.md § 59`](../plugins/mjolnir/config/schema.md#what-a-lookup-sends-and-what-it-may-not)
+  can put that one query under a setting.
 - **Measured on 2026-12-01, what a worker's shell holds.** A headless session loaded the plugin from
   the item's tree (`claude -p --plugin-dir <tree>/plugins/mjolnir --permission-mode acceptEdits`)
   and dispatched one `mjolnir:researcher` subagent, with a hook beside it that recorded every tool
@@ -4728,6 +4731,47 @@ filed as build work. The rule is
   request fits is a reading only the role can take. What a script can hold is that every citation
   exists or is well formed, that a verdict read something, and that nothing was performed.
 
+## The batch a person is asked to QA
+
+**A person was asked about every landed item or about none.** § 41 judges one deployed item when a
+person starts it, § 51's grouping QA is machine readings that ask nobody, and a project with no
+grouping has no point at which a set of landed work is complete (#584). Asking about every item
+costs too much for a typo fix, and asking about none tells the person nothing to try and records
+nothing they found. The rule is
+[`schema.md § 58`](../plugins/mjolnir/config/schema.md#58-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item).
+
+- **A batch is sized by what landed, and the project states the sizes**, at
+  [`schema.md § 58 → What the project states about a batch`](../plugins/mjolnir/config/schema.md#what-the-project-states-about-a-batch).
+  A label or a changed-line count makes one item a batch on its own, and a count or a total size
+  closes a batch of smaller ones. A project asking for batch QA and stating none of them is
+  refused, because nothing would ever close.
+- **The batch is derived and nothing keeps it**, at
+  [`schema.md § 58 → What a batch is`](../plugins/mjolnir/config/schema.md#what-a-batch-is). The
+  store § 11 resolves sits under a temporary directory on the machine this was built on and is
+  emptied overnight, and a batch takes days to fill. So the open batch is the landed items that
+  carry no verdict, read from the repository and the tracker each time.
+- **The evidence is read from the merged change's body, not from the bundle**, at
+  [`schema.md § 58 → The ask, made once`](../plugins/mjolnir/config/schema.md#the-ask-made-once).
+  § 48 binds a reading to the tree it was taken at, and after the merge that tree is gone.
+- **A verdict covers its batch whole, and an item not looked at is recorded as that**, at
+  [`schema.md § 58 → The verdict`](../plugins/mjolnir/config/schema.md#the-verdict-a-person-gives-on-each-item).
+  The read stops at the newest batch carrying a verdict, so a batch answered in part by choice
+  would leave its older items read as answered. The third verdict is what lets a whole batch be
+  recorded without one being guessed. A batch answered in part by a write that failed is a
+  different case and is read for: that batch is read to its oldest landing, what is missing is
+  reported as owed, and no later batch is recorded until it is finished. The same refusal holds
+  while a failed item's follow-up is owed, which is why an owed failure cannot fall behind a later
+  batch and out of the read.
+- **A failed item steps back on a trigger of its own**, at
+  [`schema.md § 58 → What a failed item becomes`](../plugins/mjolnir/config/schema.md#what-a-failed-item-becomes)
+  and [`schema.md § 32`](../plugins/mjolnir/config/schema.md#32-a-status-that-moves-backwards).
+  `acceptance_rejected` is a criterion failing on a deployed target, and a project that ruled it
+  ruled a different event. A project ruling no edge for `qa_rejected` has the failure filed.
+- **The carrier holds the shape and never the judgement**, at
+  [`schema.md § 58 → The batch QA carrier`](../plugins/mjolnir/config/schema.md#the-batch-qa-carrier-and-what-it-never-decides).
+  Whether an item works is the person's. What a script can hold is that a verdict names a person,
+  carries their words, covers the batch whole, and that a failure led to a step back or an item.
+
 ## The running change a person's verification is handed with
 
 **A `human_verification` check was put to a person with nothing running and no steps to follow.**
@@ -4897,40 +4941,104 @@ how the project's software is meant to be written.** Measured on an adopter, on 
 second language to a set of outgoing emails: the leg branched on one language value at the top of
 every sender, four critic passes raised test gaps and none raised the design, and the person
 rejected the open change in one line. The rule they gave reached no later item. The facet is
-[`schema.md § 57`](../plugins/mjolnir/config/schema.md#57-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against).
+[`schema.md § 59`](../plugins/mjolnir/config/schema.md#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against).
 
 - **The knowledge is kept in the project's own files**, at
-  [`schema.md § 57 → What the project states about its practices`](../plugins/mjolnir/config/schema.md#what-the-project-states-about-its-practices).
+  [`schema.md § 59 → What the project states about its practices`](../plugins/mjolnir/config/schema.md#what-the-project-states-about-its-practices).
   The person chose this on 2026-12-14 over a store outside every repository shared between
   projects and over the per-machine memory store: a committed file shows in a diff, is reviewed and
   reaches every collaborator, and the other two reach one machine.
 - **The lookup is on unless a project turns it off**, the one default on the surface that changes
   what a project stating nothing does. The person chose it the same day over a setting that is off
   by default and over an ask per item. What makes a default able to carry a query is at
-  [`schema.md § 57 → What a lookup sends`](../plugins/mjolnir/config/schema.md#what-a-lookup-sends-and-what-it-may-not):
+  [`schema.md § 59 → What a lookup sends`](../plugins/mjolnir/config/schema.md#what-a-lookup-sends-and-what-it-may-not):
   the question is the general one and names nothing of the item or the project, which is not the
   query § 47's research reader sends and is why that section's rule stands beside this one.
 - **A practice the project states is not searched over**, at the same subsection. A lookup that
   could outvote a project's own convention would make the convention advisory.
 - **Each topic is answered once, and the answer names where it came from**, at
-  [`schema.md § 57 → The practice note`](../plugins/mjolnir/config/schema.md#the-practice-note-and-what-it-has-to-carry).
+  [`schema.md § 59 → The practice note`](../plugins/mjolnir/config/schema.md#the-practice-note-and-what-it-has-to-carry).
   The note exists so that the reading leaves something the next leg can hold a design to. A note
   with no topic says why, because a role that lists topics to look diligent sends queries for
   nothing.
 - **The review reads the design, which no reader did**, at
-  [`schema.md § 57 → What the reviewing leg reads for`](../plugins/mjolnir/config/schema.md#what-the-reviewing-leg-reads-for).
+  [`schema.md § 59 → What the reviewing leg reads for`](../plugins/mjolnir/config/schema.md#what-the-reviewing-leg-reads-for).
   In the measured case four critic passes read the change and none read its structure against a
   convention, since none was handed one. A practice neither stated nor looked up grounds no
   finding, which keeps a critic's own taste from becoming a convention by being written in a review.
 - **A correction is written into the same change as the fix**, at
-  [`schema.md § 57 → A correction a person gives`](../plugins/mjolnir/config/schema.md#a-correction-a-person-gives-and-where-it-goes).
+  [`schema.md § 59 → A correction a person gives`](../plugins/mjolnir/config/schema.md#a-correction-a-person-gives-and-where-it-goes).
   The person chose it over being asked to confirm the wording and over recording only on request:
   the wording is in the diff they read before the merge, so an ask would put the same text in front
   of them twice.
 - **The carrier holds the shape and never reads a practice**, at
-  [`schema.md § 57 → The practices carrier`](../plugins/mjolnir/config/schema.md#the-practices-carrier-and-what-it-holds).
+  [`schema.md § 59 → The practices carrier`](../plugins/mjolnir/config/schema.md#the-practices-carrier-and-what-it-holds).
   What a question may not carry is held only for the shapes a pattern recognises — an item
   reference, an address, the repository's name — and the rest is the role's, since no script can
   tell a client's name from a framework's.
 - **Measured** on the carrier's own suite only. No item has run under the block, and no lookup has
   been sent.
+
+## The level a role runs at, and what the harness lets a plugin set
+
+**No role stated the model or the reasoning effort it ran at, so an item's body or a specification
+was composed at whatever the session happened to be on** (#622). Claude Code's default effort on
+its top model is `medium`, two levels under what the model maker names for the hardest work, and
+nothing downstream can tell what a body was composed at. The rule is
+[`schema.md § 57`](../plugins/mjolnir/config/schema.md#57-the-model-and-the-reasoning-effort-a-role-runs-at).
+
+**What the harness offers, per carrier**, which is what
+[`schema.md § 57 → What applies a level`](../plugins/mjolnir/config/schema.md#what-applies-a-level-place-by-place)
+rests on. Read on 2026-12-14 from Claude Code's documentation
+(`code.claude.com/docs/en`: `skills`, `sub-agents`, `model-config`, `hooks`, `workflows`), and
+measured the same day on Claude Code 2.1.326 where the row says so.
+
+| Carrier | Model | Effort | What it cannot do |
+|---|---|---|---|
+| a skill's own front matter | documented: applied for the turn when the person types the skill's name, and "when Claude runs the skill, the session keeps its model" | documented: applied for the rest of the turn | it is one value for every project that installs the plugin. A skill taken by upload accepts six keys and fails "with a hard error" on any other, these two included |
+| an agent definition's front matter | documented: an alias, a full name or `inherit` | documented | one value for every project. The documentation lists three keys a plugin's agent ignores and these two are not among them, and it does not say outright that they are honoured |
+| the arguments of a dispatch | documented: an alias only, never a full name, and it takes precedence over the definition | documented, for an agent that is not a fork | a fork keeps the whole conversation and always runs at its parent's level. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` makes the harness ignore the model, and `CLAUDE_CODE_EFFORT_LEVEL` overrides every effort setting |
+| a workflow script's agent call | documented: a model the script names counts as the dispatch's | not documented | the option's name is not documented |
+| claude.ai and Cowork | not documented as doing anything | not documented as doing anything | |
+
+- **Nothing sets the level of a role running in the session's own window from a project's
+  configuration.** Front matter is the plugin's and not the project's, and its model half is not
+  applied where one role enters the next, which is how every leg after the first is entered. So
+  the person ruled on 2026-12-14 that the composing role reads the session and asks, at
+  [`schema.md § 57 → What a role does`](../plugins/mjolnir/config/schema.md#what-a-role-does-with-its-level). The
+  alternative was composing in a dispatched agent, which can be given a level and loses the
+  conversation the body is composed from; a fork keeps the conversation and cannot be given a
+  level.
+- **Reading the level back.** Measured: the shell a role's command runs in holds `CLAUDE_EFFORT`,
+  which read `medium` in a session at the default, and holds no variable for the model. The
+  documentation states the variable for hooks; that it follows a change of effort made during a
+  session was not measured. Measured: each assistant record of a session's transcript carries
+  `message.model` and an `effort` beside the message. That is not a documented format, so the
+  carrier reads a transcript carrying neither as unread. The model is otherwise the one the
+  harness tells the session it runs on, which the role hands over.
+- **`strongest` is a family order and not an alias**, at
+  [`schema.md § 57 → strongest`](../plugins/mjolnir/config/schema.md#strongest-and-why-this-surface-names-no-model).
+  The harness's one alias that tracks releases
+  is `best`, documented as "the same model as `opus`". The model maker's selection matrix names
+  another family for "the highest available capability". The person ruled on 2026-12-14 for an
+  order of families, strongest first, held in the carrier: `fable`, `opus`, `sonnet`, `haiku`. A
+  model of a family the order does not hold is unranked and never moved away from, which is what
+  lets a newer family be used with no edit. Making a newer family the one a dispatch names is one
+  edit of that order, and that is the part of the default that can go stale.
+- **The default effort is `xhigh` and not `max`**, at
+  [`schema.md § 57 → The keys`](../plugins/mjolnir/config/schema.md#the-keys-a-level-is-stated-with). The effort guidance for the top model reads:
+  "Most of the gain in capability is already present at `high`", "step up to `xhigh` for your
+  hardest long-running coding and agentic work", and "reserve `max` for measuring the model's
+  ceiling", where it "runs slower and costs more than at `xhigh`, often for only a small gain".
+  Claude Code's own table says `max` "is prone to overthinking". The person ruled on 2026-12-14
+  for `xhigh`, and a project that wants `max` states it.
+- **A dispatch's model argument is applied to a plugin's agent.** Measured on 2026-12-14: the
+  shipped critic, dispatched with the model alias of another family than the session's and asked
+  what its own context names, named a model of that family. The dispatch took an effort argument
+  with it, and the agent's context states no effort, so whether that half was applied could not
+  be read from inside the agent. The head alias of the order is on the dispatch tool's own list
+  of models in that build.
+- **Not measured:** a dispatch's effort as the agent ran it; the question put by a filing pass
+  over a session below its level; and anything on claude.ai or Cowork. The carrier's suite holds
+  each case against planted configurations and transcripts, at
+  [`schema.md § 57 → The carrier`](../plugins/mjolnir/config/schema.md#what-the-levels-carrier-holds).

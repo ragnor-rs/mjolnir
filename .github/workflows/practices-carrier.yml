@@ -9,7 +9,7 @@ name: Practices carrier
 #
 # ⚠️ The tree and the store are the suite's own, built per run. What stays unheld is stated
 # rather than assumed away: whether a document covers a topic, what a question should ask and
-# whether a design follows a practice are readings the roles take by § 57, so nothing here
+# whether a design follows a practice are readings the roles take by § 59, so nothing here
 # judges one and nothing here sends a query.
 #
 # A workflow of its own rather than a second job of a sibling, per § 2 of
