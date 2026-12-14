@@ -39,16 +39,27 @@ run with no tracker at all, and this role still produces a body and a report. Na
 ⛔ **Then read the session against the level this role is configured at, before the request is
 read for anything.** This is a composing role, and
 [`§ 57`](../../config/schema.md#what-a-role-does-with-its-level) states the check, its exits and
-the question, cited and not restated here:
+which of this role's work runs in an agent, cited and not restated here:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role file \
   --model "<the model the harness told this session it runs on>"
 ```
 
-Exit 3 puts the `question` it printed through the harness's question tool, and the check is run
-again where the person says the session was raised. The last run's `ran_at` line and its `report`
-lines go in the reply, by step 6.
+⛔ **Nothing about the session's level is asked of the person.** On exit 3 the drafting runs in
+agents dispatched fresh (never a fork) with the `model` and `effort` arguments under `dispatch` as
+they came back. It runs in two stages, because the person's confirmation and this session's
+searches stand between them:
+
+| stage | the agent drafts, from a brief carrying | this session then |
+|---|---|---|
+| the split | the request as the person gave it, the `unavailable` entries read above, and section 1's rules | runs section 1's exempt check, and puts the split for confirmation |
+| once per confirmed item | the confirmed unit, every query and candidate the session's section 2 searches returned, and the rules of sections 2–4 | puts each question the draft raises, and writes under section 5 |
+
+An answer that changes a draft is handed to the same stage's agent again, dispatched with the same
+arguments. Where the harness does not make a dispatch, that stage's drafting runs here. The
+`ran_at` line goes in the reply by step 6, or `ran_at_session` where nothing was dispatched, with
+every `report` line.
 
 ## 0. The request is the input, and noticing is not a request
 
@@ -680,10 +691,12 @@ A go this role needs is asked for in the pass and a wait is waited out, by
 It carries:
 
 - what was resolved — the root, the configuration file, the repository and the tracker;
-- ⛔ **the model and the effort the bodies were composed at**, as the `ran_at` line of the opening
-  check states them, with where each was read from. Where that differs from the level configured,
-  the `report` line saying so and why: the person chose to go on, or a setting of the harness
-  overrode it. A half the check could not read is reported **unread**, never as the configured one
+- ⛔ **the model and the effort the bodies were composed at**, as the opening check states them:
+  its `ran_at` line where the drafting agent was dispatched, read from the dispatch's arguments,
+  and its `ran_at_session` line where nothing was dispatched or the harness refused the dispatch.
+  Where that differs from the level configured, the `report` line saying so and why: no dispatch
+  could carry a half, the harness refused the dispatch, or a setting of the harness overrode it. A
+  half the check could not read is reported **unread**, never as the configured one
   ([`§ 57`](../../config/schema.md#what-a-role-does-with-its-level));
 - every item filed or rewritten, with its identifier and title;
 - **the duplicate-search coverage**: every query with its hit count and the texts its answer says
