@@ -651,9 +651,11 @@ stands is fixed on the item before the pass ends.
 
 Then report, in the register
 [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role) states.
-The reply opens with the position statement, and what this list names goes below the outcome and
-the decisions the person makes, by
-[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+The reply opens with the position statement, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). What this list
+names takes the form and the place
+[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+for it.
 A go this role needs is asked for in the pass and a wait is waited out, by
 [`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 It carries:

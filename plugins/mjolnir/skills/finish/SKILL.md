@@ -555,10 +555,11 @@ states the rule. What this role does under it:
 - **Before the merge, the six establishments above are made exactly as they are under `ask`.** Then
   the reply names the change by its address on the host, read as
   [*The ask names the change by its address on the host*](../../config/schema.md#the-ask-names-the-change-by-its-address-on-the-host)
-  states, under **Waiting on** as the person's merge. It also quotes the reviewing leg's record
-  and the `Evidence` summary, as an ask would. ⛔ No merge call is made, the policy is not run, the
-  merge question is not asked, and nothing is recorded. The guard refuses every merge here, and its
-  refusal is the setting working. A wait is waited out, so the pass ends with the change open.
+  states, in the brackets of the `Current step` line as the person's merge. It also quotes the
+  reviewing leg's record and the `Evidence` summary, as an ask would. ⛔ No merge call is made, the
+  policy is not run, the merge question is not asked, and nothing is recorded. The guard refuses
+  every merge here, and its refusal is the setting working. A wait is waited out, so the pass ends
+  with the change open.
 - **Entered again on the change, the change's state is read first**, with the read-back below. A
   change still open is reported as still waiting, and one closed unmerged as closed. ⛔ Neither
   releases anything, so steps 9 and 10 do not run. A change the host reports merged takes step 9,
@@ -837,9 +838,11 @@ change merged in the host's web interface, or in another session.
 
 ## 11. The reply
 
-The reply opens with the position statement, and what this section lists goes below the outcome
-and the decisions the person makes, or on the change, by
-[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else).
+The reply opens with the position statement, by
+[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). What this section
+lists takes the form and the place
+[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+for it.
 A go this role needs is asked for in the pass and a wait is waited out, by
 [`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
