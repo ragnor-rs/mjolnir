@@ -145,6 +145,9 @@ A_LINE_RANGE = re.compile(r"^L\d+(?:C\d+)?(?:-L?\d+(?:C\d+)?)?$")
 HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")
 # The underline of a setext heading, which makes the line above it a heading.
 UNDERLINE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
+# The opening of a block a setext underline cannot turn into a heading: a list
+# item, a table row or a quote, under which the line is a thematic break.
+NOT_A_PARAGRAPH = re.compile(r"^ {0,3}(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)|^ {0,3}[|>]")
 EXPLICIT_ANCHOR = re.compile(r"""<a\s[^>]*?\b(?:id|name)\s*=\s*["']([^"']+)["']""", re.I)
 MARKDOWN = (".md", ".markdown")
 
@@ -1345,70 +1348,110 @@ def prose_words(text: str) -> list[tuple[int, str, int]]:
     """
     inside, _open = fences(text)
     lines = text.splitlines()
+    # ⛔ Frontmatter is the file's metadata, never its prose.
+    skipped: set[int] = set()
+    if lines and lines[0].strip() == "---":
+        for number, line in enumerate(lines[1:], 2):
+            if line.strip() in ("---", "..."):
+                skipped.update(range(1, number + 1))
+                break
     found: list[tuple[int, str, int]] = []
     segment = 0
+    paragraph: list[tuple[int, str]] = []
+
+    def flush(heading: bool) -> None:
+        if not heading:
+            found.extend(
+                (segment, word, number) for number, line in paragraph for word in line.split()
+            )
+        paragraph.clear()
+
     for number, line in enumerate(lines, 1):
-        following = lines[number] if number < len(lines) else ""
-        if (
-            number in inside
-            or FENCE.match(line)
-            or HEADING.match(line)
-            or UNDERLINE.match(line)
-            or (line.strip() and UNDERLINE.match(following))
-        ):
+        if number in skipped or number in inside or FENCE.match(line) or HEADING.match(line):
+            flush(False)
             segment += 1
-            continue
-        found.extend((segment, word, number) for word in line.split())
+        elif UNDERLINE.match(line):
+            # ⚠️ A setext underline makes the **whole paragraph** above it a
+            # heading, however many lines it wraps over; under a list item, a
+            # table row or a quote the same line is a thematic break instead.
+            flush(bool(paragraph) and not NOT_A_PARAGRAPH.match(paragraph[0][1]))
+            segment += 1
+        elif line.strip():
+            paragraph.append((number, line))
+        else:
+            flush(False)
+    flush(False)
     return found
 
 
 def copies(subject: Subject) -> list[Copy]:
     """Every maximal run of at least `copied_words` words two governed documents share.
 
-    Each window of that many words is keyed exactly, and a window two different
-    documents carry is extended forward while the next word agrees, so one copy
-    is one run however many windows it spans. A run is reported once per pair of
-    documents. ⛔ A run whose words lie inside a sentence a `quoted` entry
-    declares is left out: that copy is one the project already stated.
+    Each window of that many words is keyed exactly. For each pair of documents,
+    the first one's windows the second also carries are walked in order, and
+    each is extended forward against the **first** place the second document
+    carries it, while the next word agrees, so one copy is one run however many
+    windows it spans. The words a run covers are not matched again.
+
+    ⚠️ Matched against one place and never against every pair of places: a
+    window repeated through two documents would otherwise be paired every way,
+    and the measured cost grew fourfold with each doubling of the repetition.
+    A run is reported once per pair, in the order the first document carries
+    it. ⛔ A run whose words lie inside a sentence a `quoted` entry declares is
+    left out: that copy is one the project already stated.
     """
     size = subject.copied_words
     if size is None:
         return []
     streams: dict[str, list[tuple[int, str, int]]] = {}
-    for path in subject.set_now:
+    for path in sorted(subject.set_now):
         text = subject.read(path)
         if not isinstance(text, Exception):
             streams[path] = prose_words(text)
-    where: dict[tuple[str, ...], list[tuple[str, int]]] = {}
+    # Each window, to the places each document carries it, in order.
+    where: dict[tuple[str, ...], dict[str, list[int]]] = {}
     for path, stream in streams.items():
         for start in range(len(stream) - size + 1):
             if stream[start][0] != stream[start + size - 1][0]:
                 continue
             key = tuple(word for _segment, word, _line in stream[start:start + size])
-            where.setdefault(key, []).append((path, start))
-    shared: set[tuple[str, int, str, int]] = set()
+            where.setdefault(key, {}).setdefault(path, []).append(start)
+    starts: dict[tuple[str, str], set[int]] = {}
     for places in where.values():
-        for first, at in places:
-            for second, there in places:
-                if first < second:
-                    shared.add((first, at, second, there))
-    quoted = [flat(_text(entry.get("sentence"))) for entry in subject.quoted]
+        holders = sorted(places)
+        for index, first in enumerate(holders):
+            for second in holders[index + 1:]:
+                starts.setdefault((first, second), set()).update(places[first])
+    # Padded with a space each side, so a run lies inside a sentence word for
+    # word: a sentence carrying the run's first word as the end of a longer one
+    # does not exempt it.
+    quoted = [f" {flat(_text(entry.get('sentence')))} " for entry in subject.quoted]
     found: list[Copy] = []
-    for first, at, second, there in shared:
-        if (first, at - 1, second, there - 1) in shared:
-            continue
-        more = 0
-        while (first, at + more + 1, second, there + more + 1) in shared:
-            more += 1
-        length = size + more
-        text = " ".join(word for _segment, word, _line in streams[first][at:at + length])
-        if any(text in sentence for sentence in quoted):
-            continue
-        found.append({
-            "first": first, "first_line": streams[first][at][2],
-            "second": second, "second_line": streams[second][there][2],
-            "words": length, "text": text,
-        })
+    for (first, second), positions in sorted(starts.items()):
+        one, other = streams[first], streams[second]
+        covered = -1
+        for at in sorted(positions):
+            if at <= covered:
+                continue
+            key = tuple(word for _segment, word, _line in one[at:at + size])
+            there = where[key][second][0]
+            length = size
+            while (
+                at + length < len(one) and there + length < len(other)
+                and one[at + length][0] == one[at][0]
+                and other[there + length][0] == other[there][0]
+                and one[at + length][1] == other[there + length][1]
+            ):
+                length += 1
+            covered = at + length - 1
+            text = " ".join(word for _segment, word, _line in one[at:at + length])
+            if any(f" {text} " in sentence for sentence in quoted):
+                continue
+            found.append({
+                "first": first, "first_line": one[at][2],
+                "second": second, "second_line": other[there][2],
+                "words": length, "text": text,
+            })
     return found
 
 
@@ -1434,8 +1477,8 @@ def copy_report(subject: Subject) -> list[str]:
     ) -> tuple[int, tuple[str, str]]:
         return (-sum(copy["words"] for copy in item[1]), item[0])
 
-    def longest_first(copy: Copy) -> tuple[int, int]:
-        return (-copy["words"], copy["first_line"])
+    def longest_first(copy: Copy) -> tuple[int, int, int]:
+        return (-copy["words"], copy["first_line"], copy["second_line"])
 
     for (first, second), runs in sorted(pairs.items(), key=most_words_first):
         lines.append(
@@ -2626,6 +2669,11 @@ def self_test() -> int:
                           "document": "docs/a-document.md"}]
     check("while a quoted sentence the copy is not inside exempts nothing",
           len(copies(undeclared)) == 1, f"{copies(undeclared)}")
+    mid_word = _plant_a_copy(subject.copy(), COPY_LENGTH)
+    mid_word.quoted = [{"sentence": "x" + " ".join(A_RULE.split()[:COPY_LENGTH]) + "y",
+                        "document": "docs/a-document.md"}]
+    check("and a sentence carrying the copy only inside longer words exempts nothing",
+          len(copies(mid_word)) == 1, f"{copies(mid_word)}")
     fenced = subject.copy()
     _add(fenced, "docs/a-document.md", f"\n```\n{A_RULE}\n```\n")
     _add(fenced, "carriers/a-role/CARRIER.md", f"\n~~~\n{A_RULE}\n~~~\n")
@@ -2636,6 +2684,31 @@ def self_test() -> int:
     _add(headed, "carriers/a-role/CARRIER.md", f"\n{A_RULE}\n{'-' * 8}\n")
     check("a copy in a heading, `#` or underlined, does not appear",
           copies(headed) == [], f"{copies(headed)}")
+    setext = subject.copy()
+    wrapped_heading = f"\n{A_RULE}\nand its second line\n=====\n"
+    _add(setext, "docs/a-document.md", wrapped_heading)
+    _add(setext, "carriers/a-role/CARRIER.md", wrapped_heading)
+    check("a setext heading wrapped over two lines is a heading on both of them",
+          copies(setext) == [], f"{copies(setext)}")
+    broken = subject.copy()
+    _add(broken, "docs/a-document.md", f"\n- {A_RULE}\n---\n")
+    _add(broken, "carriers/a-role/CARRIER.md", f"\n- {A_RULE}\n---\n")
+    check("while a list item above a thematic break is still prose",
+          [copy["words"] for copy in copies(broken)] == [len(A_RULE.split()) + 1],
+          f"{copies(broken)}")
+    fronted = subject.copy()
+    fronted.text["docs/a-document.md"] = (
+        f"---\ndescription: {A_RULE}\n---\n\n" + _written(fronted, "docs/a-document.md")
+    )
+    _add(fronted, "carriers/a-role/CARRIER.md", f"\ndescription: {A_RULE}\n")
+    check("frontmatter is not prose", copies(fronted) == [], f"{copies(fronted)}")
+    repeated = subject.copy()
+    _add(repeated, "docs/a-document.md", "\n" + "x y z " * 400 + "\n")
+    _add(repeated, "carriers/a-role/CARRIER.md", "\n" + "x y z " * 400 + "\n")
+    check(
+        "a stretch repeated through two documents is one run, not one per pair of places",
+        [copy["words"] for copy in copies(repeated)] == [1200], f"{len(copies(repeated))}",
+    )
     spanning = subject.copy()
     half = len(A_RULE.split()) // 2
     _add(spanning, "docs/a-document.md", f"\n{A_RULE}\n")

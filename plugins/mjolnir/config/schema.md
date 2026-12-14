@@ -11458,8 +11458,8 @@ not a link, not a name and not a block. So the run reports the copies, and holds
 
 | what the report reads | what it leaves out |
 |---|---|
-| every governed document's prose, a word being what whitespace separates, compared exactly | a fenced block, a fence's own delimiter and a heading, each of which also ends the run, so no copy spans one |
-| a run of at least `copied_words` consecutive words that two governed documents both carry, extended for as long as the next word still agrees, so one copy is one run however long it is | a run inside one document, and a run whose words lie inside a sentence a `quoted` entry declares, since that copy is one the project already stated |
+| every governed document's prose, a word being what whitespace separates, compared exactly | the frontmatter, a fenced block, a fence's own delimiter and a heading — an underlined one on every line it wraps over — each of which also ends the run, so no copy spans one |
+| a run of at least `copied_words` consecutive words that two governed documents both carry, extended for as long as the next word still agrees against the first place the other document carries its opening words, so one copy is one run however long it is | a run inside one document, a stretch of one document already inside a reported run, and a run whose words lie inside a sentence a `quoted` entry declares word for word, since that copy is one the project already stated |
 
 Each copy is printed with both documents, both line numbers and its length in words, grouped by the
 pair of documents, the pair carrying the most words first.
