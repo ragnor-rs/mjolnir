@@ -24,6 +24,16 @@ The shared opening and reply rules are
 [`§ 7`](../../config/schema.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.
 
+Where a `levels.stated` entry raises this role, the session is read against that level before the
+diff is read, and the reading and the fixes run in an agent dispatched at it where the session
+falls short. Nothing is asked. [`§ 57`](../../config/schema.md#what-a-role-does-with-its-level)'s
+`review` row states which half the agent does and which this session keeps:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role review \
+  --model "<the model the harness told this session it runs on>"
+```
+
 Seven things are read here: the host's runs and what each of
 them mirrors, the tracker port's capabilities and what each absent one falls back to, the trailer
 rule and **this role's own** staging entry a fix commit runs under, the branch model that decides

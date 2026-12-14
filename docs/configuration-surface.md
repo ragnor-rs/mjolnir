@@ -4991,8 +4991,9 @@ rejected the open change in one line. The rule they gave reached no later item. 
   What a question may not carry is held only for the shapes a pattern recognises — an item's
   number, a key of the project's own tracker, an address, the repository's own address on its
   host — and the rest is the role's, since no script can tell a client's name from a framework's.
-- **Measured** on the carrier's own suite only. No item has run under the block, and no lookup has
-  been sent.
+- **Measured** on the carrier's own suite and on one item of this repository (#655): one lookup was
+  sent to the web reader, its finding was kept in the note, and the practice it found is the one
+  rule `.claude/practices.md` records. No project has yet stated a source a role read.
 
 ## The level a role runs at, and what the harness lets a plugin set
 
@@ -5018,12 +5019,13 @@ measured the same day on Claude Code 2.1.326 where the row says so.
 
 - **Nothing sets the level of a role running in the session's own window from a project's
   configuration.** Front matter is the plugin's and not the project's, and its model half is not
-  applied where one role enters the next, which is how every leg after the first is entered. So
-  the person ruled on 2026-12-14 that the composing role reads the session and asks, at
-  [`schema.md § 57 → What a role does`](../plugins/mjolnir/config/schema.md#what-a-role-does-with-its-level). The
-  alternative was composing in a dispatched agent, which can be given a level and loses the
-  conversation the body is composed from; a fork keeps the conversation and cannot be given a
-  level.
+  applied where one role enters the next, which is how every leg after the first is entered. So a
+  role short of its level composes in a dispatched agent, which can be given a level, and the
+  person is never asked to switch the session. The person ruled that on 2026-12-15 (#655), after
+  an ask to raise the session put the toolkit's configuration in front of the work. It is at
+  [`schema.md § 57 → What a role does`](../plugins/mjolnir/config/schema.md#what-a-role-does-with-its-level).
+  The agent loses the conversation the body is composed from, so its brief carries what the
+  conversation settled. A fork keeps the conversation and cannot be given a level.
 - **Reading the level back.** Measured: the shell a role's command runs in holds `CLAUDE_EFFORT`,
   which read `medium` in a session at the default, and holds no variable for the model. The
   documentation states the variable for hooks; that it follows a change of effort made during a
@@ -5053,7 +5055,7 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   with it, and the agent's context states no effort, so whether that half was applied could not
   be read from inside the agent. The head alias of the order is on the dispatch tool's own list
   of models in that build.
-- **Not measured:** a dispatch's effort as the agent ran it; the question put by a filing pass
-  over a session short of the top of an order; and anything on claude.ai or Cowork. The
+- **Not measured:** a dispatch's effort as the agent ran it; a filing pass drafting in an agent
+  dispatched over a session short of its level; and anything on claude.ai or Cowork. The
   carrier's suite holds each case against planted configurations and transcripts, at
   [`schema.md § 57 → The carrier`](../plugins/mjolnir/config/schema.md#what-the-levels-carrier-holds).
