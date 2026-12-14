@@ -4690,9 +4690,10 @@ with a second checkout inside each, another makes them siblings of the shared ch
 leaf is not: a tree belongs to one item, so deriving it makes the whole path a function of the item.
 
 ⛔ **The directory goes one level under the agent harness's own managed root.** A harness that
-moves a session's working directory holds that move to a location it manages and asks for every
-other path, and the ask is returned before any permission rule is read, so a project cannot clear
-it by configuring one
+moves a session's working directory holds that move to a location it manages: on `claude-code`,
+the tool's own permission check answers *allow* for a path resolving under
+`<checkout>/.claude/worktrees/` and *ask* for every other path, and the ask is returned before any
+permission rule is read, so a project cannot clear it by configuring one
 ([the measurement](../../../docs/configuration-surface.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)).
 Three properties of that reading: the test is a **prefix** one, so a directory below the managed
 root qualifies and the leaf need not sit at its top; the managed root must exist and **must not be
@@ -4784,9 +4785,9 @@ costs here is named in the refusal, a tree being the only copy of everything in 
 control does not track. ⚠️ Where the machine cannot be asked at all the removal is refused:
 unreadable is not idle, and reading it as idle removes the tree it could not clear.
 
-**A tree the harness cut for a helper is not a work tree at all.** Read as one, it is removed as
-though it were the item's, or it demands the override this section reserves for breaking another
-session's work.
+**A tree the harness cut for a helper is not a work tree at all.** Read as one, a finished helper's
+tree is removed as though it were the item's, and a live helper's instead demands the override this
+section reserves for breaking another session's work.
 
 The test is the configured directory and not a name, for the reason the process case gives. What is
 structural is each model's own answer to *where a work tree is*: the main checkout is the work tree
@@ -4819,9 +4820,11 @@ what the procedure asks of a role working under it
 ([the measurement](../../../docs/configuration-surface.md#what-a-session-standing-in-a-tree-can-run)).
 
 **The refusal is on verifiability, and never on risk or on complexity** — the one thing the refusal
-itself claims. A call whose every word is a literal runs whatever its shape, a chain that leaves
-the tree included. Text in the call that would still expand and that the guard cannot resolve by
-reading it refuses, which is the first three rows below.
+itself claims. Each run alone with every word a literal, a pipeline ran, a `;` list ran, a
+conditional ran, a `for` loop ran, a glob ran, an arithmetic expansion ran, a redirection to
+a path outside the tree ran, and a three-segment chain that `cd`s out of the tree, redirects to a
+path relative to that `cd` and reads the file back ran whole. Text in the call that would still
+expand and that the guard cannot resolve by reading it refuses, which is the first three rows below.
 What clears those three is taking the expansion away, not quoting as such: a substitution inside
 single quotes ran and the same one inside double quotes did not, and a heredoc under a quoted
 delimiter ran where a body with nothing expandable in it at all was refused under an unquoted one.
@@ -4937,7 +4940,8 @@ role is absent on the cheapest real tracker and unwritable wherever the configur
 
 ⛔ **The carrier that takes the claim writes the assignee after it, and the write is outside the
 claim.** A write left to the session is a write a session skips, and then the tracker shows a held
-item as unstarted ([the measurement](../../../docs/configuration-surface.md#the-claim-on-a-work-item)).
+item as unstarted
+([the measurement](../../../docs/configuration-surface.md#the-claim-on-a-work-item)).
 The identity is § 27's answer for the role the gate's `assignee_matches_role` names, or
 for a role the start states, and the identity the tracker authenticates as wherever that lookup
 stops. Where `assign` is unavailable or the write fails, the claim stands and the carrier says so;
@@ -5091,7 +5095,7 @@ between publishing a ref and cutting the tree — the item post-check's reads of
 the cut — so it is a property of the carrier rather than of any project, stated beside the slug's
 own bound for the same reason. The asymmetry picks the value: too long delays escalating a claim
 whose session really did die mid-cut, which costs one re-read, and too short escalates a live
-sibling to a person, the failure measured above. So it is set long.
+sibling to a person, the failure the cut window's measurement records. So it is set long.
 
 Where the ref's own creation cannot be read, the window arm declines and the reading stays
 orphaned-candidate: an unreadable creation time is not evidence that a ref is fresh, and declining
@@ -5206,8 +5210,8 @@ tracker with no `item_number` leaves the item as handed, which is that operation
 in prose is followed differently by two readers, and the two names it gives one item each **create**
 a ref, so the common arm of the test-and-set above never engages
 ([the measurement](../../../docs/configuration-surface.md#the-branch-name-a-claim-is-taken-on)).
-The divergences were length, not spelling, so the bound and what it is spent on are as much the
-rule as the character mapping is.
+The divergences that measurement records were length, not spelling, so the bound and what it is
+spent on are as much the rule as the character mapping is.
 
 What the derivation does: normalise the title, lowercase it, replace every run of characters that
 is neither a letter nor a number with one separator, and then **select whole words** up to a
@@ -5502,7 +5506,8 @@ branch_model:
 that opens a session.** The first drops the tree in the pass that merged; the second **sweeps**
 every case the first cannot reach — a change merged in the host's web interface, in another session,
 or before this rule existed. Without the sweep trees accumulate, each holding a checkout of the
-repository ([the measurement](../../../docs/configuration-surface.md#pruning-a-tree-whose-branch-has-landed)).
+repository
+([the measurement](../../../docs/configuration-surface.md#pruning-a-tree-whose-branch-has-landed)).
 Procedure with
 no key, like § 7's invocation rule and the claim above. A third carrier, on a merge the session
 makes with a bare command, is a project's to turn on, and so is a sweep that lists rather than
@@ -5522,8 +5527,8 @@ would remove the tree of an item somebody had just started. ⚠️ Where the hos
 a tree therefore reads as an orphaned candidate and is kept — the accumulation becomes a disk cost
 rather than a data one, and the person is asked.
 
-No local test reads such a landing: the commits ahead of the integration branch, `--merged`, the
-patch-ids and a comparison of the two trees each misread it.
+The commits ahead of the integration branch, `--merged` and the patch-ids each misread such a
+landing, and so does a comparison of the two trees once the integration branch has advanced.
 ⚠️ Comparing trees *is* decisive, but only in the window before the integration branch
 advances; after that it reports the opposite of what it is read as, and it is the test a reader is
 most likely to trust.
@@ -5603,10 +5608,11 @@ those calls.
 
 **What the sweep may look at at all is `tree_dir`.** A registered worktree one level under that
 directory is this project's; one anywhere else is not, however it was made. Read by nesting instead,
-a project whose `tree_dir` is inside its checkout prunes nothing, and a worktree cut by hand beside
-the checkout loses its branch and its ref.
-Neither is a tree this procedure cut, and the configured directory is the only thing that knows
-which were, so the branch-to-tree resolution
+a project whose `tree_dir` is inside its checkout reads every one of its own trees as a helper's
+and prunes nothing, and a worktree cut by hand beside the checkout reads as a candidate and loses
+its branch and its published ref on a landed verdict. A helper's tree and a hand-cut worktree are
+not trees this procedure cut, and the configured directory is the only thing that knows which
+were, so the branch-to-tree resolution
 two subsections up reads the same directory: one scope, asked by an enumeration here and by a single
 lookup there.
 
