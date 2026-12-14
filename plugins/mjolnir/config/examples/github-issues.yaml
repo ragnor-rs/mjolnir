@@ -632,13 +632,13 @@ merge:
       max_changed_lines: 200
       max_deleted_lines: 40
 
-# § 57. Items and specifications are composed at the default, the strongest model family at
-# `xhigh`. One entry shows the other direction and the other subject: the critic is dispatched at
+# § 57. Items and specifications are composed at the default, the `opus` model family at `high`.
+# One entry shows the other subject, a shipped agent: the critic is dispatched at
 # `high` whatever the session is on, and keeps the session's model.
 levels:
   composing:
-    model: strongest
-    effort: xhigh
+    model: opus
+    effort: high
   stated:
     - agent: critic
       effort: high

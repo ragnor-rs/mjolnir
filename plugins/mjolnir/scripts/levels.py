@@ -434,8 +434,10 @@ def ran_at(model: Optional[str], effort: Optional[str], transcript: Optional[str
 def model_state(stated: str, on: Optional[str]) -> str:
     """§ 57's `strongest` table, and a named model read against the session's.
 
-    A family word is held by any model of that family. A full name is held only by that name:
-    another model of its family is `differs`, which no order here ranks and `check` asks about.
+    A family word is held by any model of that family, and against a session of a family the order
+    does not hold it reads unranked, as `strongest` does, so no family alias moves a newer family
+    down. A full name is held only by that name: another model, of its family or of none the
+    order holds, is `differs`, which no order here ranks.
     """
     if stated == INHERIT:
         return INHERITED
@@ -449,11 +451,18 @@ def model_state(stated: str, on: Optional[str]) -> str:
     wanted = family_of(stated)
     if _plain(stated) == _plain(on):
         return HELD
+    if wanted is not None and family is None and _is_alias(stated):
+        return UNRANKED
     if wanted is None or family is None:
         return DIFFERS
     if wanted == family:
-        return HELD if _plain(stated) in (word for word, _ in FAMILY_WORDS) else DIFFERS
+        return HELD if _is_alias(stated) else DIFFERS
     return IS_BELOW if FAMILY_ORDER.index(family) > FAMILY_ORDER.index(wanted) else ABOVE
+
+
+def _is_alias(stated: str) -> bool:
+    """Whether a stated model is a family word rather than one model's full name."""
+    return _plain(stated) in (word for word, _ in FAMILY_WORDS)
 
 
 def effort_state(stated: str, on: Optional[str]) -> str:
@@ -534,6 +543,10 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str],
                 planned["report"].append(
                     f"No `{half}` argument: the session's {half} {why} the `{dropped}` the "
                     "dispatch would name, and a dispatch never lowers a half (§ 57).")
+            elif half in planned["arguments"] and half not in short:
+                # A half the session holds is inherited rather than named again, so a dispatch
+                # carries exactly what the session falls short of.
+                planned["arguments"].pop(half)
         planned, covered = gate(planned, ran["model"], go, role=True)
         question = planned["question"]
         arguments = planned["arguments"]
@@ -596,8 +609,18 @@ def _arguments(level: Level, session_model: Optional[str],
                               "family the carrier's order holds went unread, and the dispatch "
                               f"names `{FAMILY_ORDER[0]}` unchecked.")
     elif stated != INHERIT:
-        if stated.lower() in DISPATCH_ALIASES:
+        if (stated.lower() in DISPATCH_ALIASES and session_model
+                and family_of(session_model) is None):
+            unapplied.append(
+                f"model `{stated}` ({level['model_from']}): the session's model "
+                f"`{session_model}` is of a family the carrier's order does not hold, so the "
+                "dispatch names no model and runs on it.")
+        elif stated.lower() in DISPATCH_ALIASES:
             arguments["model"] = stated.lower()
+            if not session_model:
+                report.append("The session's model was not handed over, so whether it is of a "
+                              "family the carrier's order holds went unread, and the dispatch "
+                              f"names `{arguments['model']}` unchecked.")
         else:
             unapplied.append(
                 f"model `{stated}` ({level['model_from']}): a dispatch takes a family alias "
@@ -683,13 +706,14 @@ UNKNOWN = "a-model-of-no-family-here"
 
 
 def _holds_composing_default(reads: Configured) -> bool:
-    """A project stating nothing: the composing role at strongest and xhigh, the rest inherit."""
+    """A project stating nothing: the composing role at opus and high, the rest inherit."""
     bare = _example()
     filing = reads(bare, "role", "file")
     other = reads(bare, "role", "implement")
     agent = reads(bare, "agent", "critic")
     return (
-        (filing["model"], filing["effort"]) == (STRONGEST, "xhigh")
+        (filing["model"], filing["effort"]) == ("opus", "high")
+        and "composing" in filing["model_from"] and "composing" in filing["effort_from"]
         and (other["model"], other["effort"]) == (INHERIT, INHERIT)
         and (agent["model"], agent["effort"]) == (INHERIT, INHERIT)
     )
@@ -710,7 +734,7 @@ def _holds_stated_values(reads: Configured) -> bool:
         and (worker["model"], worker["effort"]) == (INHERIT, "high")
         and "stated[0]" in worker["effort_from"]
         and (critic["model"], critic["effort"]) == ("opus", "max")
-        and (filing["model"], filing["effort"]) == (STRONGEST, "max")
+        and (filing["model"], filing["effort"]) == ("opus", "max")
         and "composing" in filing["model_from"] and "stated[2]" in filing["effort_from"]
     )
 
@@ -743,6 +767,7 @@ def _holds_check(checker: Checker) -> bool:
     higher family, asks first where none does, dispatches nothing at or below it, never
     dispatches away from an unranked family, and asks nothing where no higher family is named."""
     default = _level(STRONGEST, "xhigh")
+    composing = _level("opus", "high")
     cases = {
         "held": (default, _ran(TOP, "xhigh")),
         "over": (default, _ran(TOP, "max")),
@@ -754,8 +779,15 @@ def _holds_check(checker: Checker) -> bool:
         "lower_level": (_level("sonnet", "low"), _ran(TOP, "xhigh")),
         "unknown": (default, _ran(UNKNOWN, "xhigh")),
         "unknown_low": (default, _ran(UNKNOWN, "medium")),
+        "default_held": (composing, _ran(LOWER, "high")),
+        "default_above": (composing, _ran(TOP, "xhigh")),
+        "default_low_model": (composing, _ran("a-sonnet-model-9", "high")),
+        "default_low_effort": (composing, _ran(LOWER, "medium")),
+        "default_head_low": (composing, _ran(TOP, "medium")),
+        "default_unknown": (composing, _ran(UNKNOWN, "high")),
+        "default_unknown_low": (composing, _ran(UNKNOWN, "medium")),
     }
-    higher = ("low_model", "low_both", "low_named")
+    higher = ("low_model", "low_both", "low_named", "default_low_model")
     got = {name: checker(level, ran, {}) for name, (level, ran) in cases.items()}
     if not all(_asks_nothing(one) for name, one in got.items() if name not in higher):
         return False
@@ -764,7 +796,10 @@ def _holds_check(checker: Checker) -> bool:
         level, ran = cases[name]
         one = got[name]
         made = one["dispatch"]
-        expected = dispatch(level, ran["model"], {})["arguments"]
+        states = {"model": one["model"], "effort": one["effort"]}
+        expected = {half: value
+                    for half, value in dispatch(level, ran["model"], {})["arguments"].items()
+                    if states[half] == IS_BELOW or (half == "model" and states[half] == DIFFERS)}
         return (one["exit"] == DISPATCHES and made is not None
                 and made["arguments"] == expected
                 and all(value in one["ran_at"] for value in expected.values())
@@ -793,13 +828,24 @@ def _holds_check(checker: Checker) -> bool:
             and not any("unchecked" in line for line in unread_model["report"])
             and _asks_nothing(mixed) and _asks_nothing(unread_model)):
         return False
+
+    def arguments_of(name: str) -> dict[str, str]:
+        made = got[name]["dispatch"]
+        return made["arguments"] if made is not None else {"model": "none dispatched"}
+
     return (
-        all(dispatches(name) for name in ("low_effort", "low_max", "unknown_low"))
+        all(dispatches(name) for name in ("low_effort", "low_max", "unknown_low",
+                                          "default_low_effort", "default_head_low",
+                                          "default_unknown_low"))
         and all(asks(name) for name in higher)
-        and "model" not in (got["unknown_low"]["dispatch"] or {"arguments": {"model": ""}})[
-            "arguments"]
-        and all(stays(name) for name in ("held", "over", "lower_level", "unknown"))
-        and got["unknown"]["model"] == UNRANKED
+        and "model" not in arguments_of("unknown_low")
+        and arguments_of("default_low_effort") == {"effort": "high"}
+        and arguments_of("default_head_low") == {"effort": "high"}
+        and arguments_of("default_unknown_low") == {"effort": "high"}
+        and all(stays(name) for name in ("held", "over", "lower_level", "unknown",
+                                         "default_held", "default_above", "default_unknown"))
+        and got["unknown"]["model"] == UNRANKED and got["default_unknown"]["model"] == UNRANKED
+        and any("does not hold" in line for line in got["default_unknown"]["report"])
     )
 
 
@@ -854,6 +900,14 @@ def _holds_go(checker: GoChecker, dispatcher: GoDispatcher) -> bool:
             and declined["question"] is None
             and declined["ran_at"] == declined["ran_at_session"]
             and declined_agent["question"] is None and declined_agent["arguments"] == {}):
+        return False
+    # Answered, the dispatch carries only the halves the session falls short of.
+    head_only = checker(default, _ran(LOWER, "xhigh"), HEAD_GO)
+    opus_only = checker(_level("opus", "high"), _ran(SONNET, "high"), Go("opus", "opus"))
+    if not (head_only["dispatch"] is not None
+            and head_only["dispatch"]["arguments"] == {"model": FAMILY_ORDER[0]}
+            and opus_only["dispatch"] is not None
+            and opus_only["dispatch"]["arguments"] == {"model": "opus"}):
         return False
     # (e)
     for one in (checker(default, _ran(SONNET, "xhigh"), Go("opus", "opus")),
@@ -983,12 +1037,18 @@ def _holds_unsettable(dispatcher: Dispatcher) -> bool:
 
 
 def _holds_dispatch(dispatcher: Dispatcher) -> bool:
-    """Inherit passes nothing, strongest names the order's head, an unranked session names none."""
+    """Inherit passes nothing, strongest names the order's head, a family alias names itself, and
+    an unranked session is named no model under either."""
     nothing = dispatcher(_level(INHERIT, INHERIT, "agent", "critic"), TOP, {})
     strongest = dispatcher(_level(STRONGEST, "xhigh", "agent", "critic"), LOWER, {})
     unranked = dispatcher(_level(STRONGEST, "xhigh", "agent", "critic"), UNKNOWN, {})
     unhanded = dispatcher(_level(STRONGEST, "xhigh", "agent", "critic"), None, {})
-    if not any("unread" in line for line in unhanded["report"]):
+    alias_unranked = dispatcher(_level("opus", "high", "agent", "critic"), UNKNOWN, {})
+    alias_lower = dispatcher(_level("opus", "high", "agent", "critic"), "a-sonnet-model-9", {})
+    alias_unhanded = dispatcher(_level("opus", "high", "agent", "critic"), None, {})
+    lowering = dispatcher(_level("haiku", "low", "agent", "critic"), TOP, {})
+    if not (any("unread" in line for line in unhanded["report"])
+            and any("unread" in line for line in alias_unhanded["report"])):
         return False
     head = strongest["question"]
     return (
@@ -996,6 +1056,12 @@ def _holds_dispatch(dispatcher: Dispatcher) -> bool:
         and head is not None and head["options"][0]["answer"] == FAMILY_ORDER[0]
         and "effort `xhigh`" in head["options"][0]["description"]
         and unranked["arguments"] == {"effort": "xhigh"}
+        and alias_unranked["arguments"] == {"effort": "high"}
+        and any("does not hold" in line and "opus" in line
+                for line in alias_unranked["unapplied"])
+        and alias_lower["arguments"] == {"model": "opus", "effort": "high"}
+        and alias_unhanded["arguments"] == {"model": "opus", "effort": "high"}
+        and lowering["arguments"] == {"model": "haiku", "effort": "low"}
     )
 
 
@@ -1169,6 +1235,17 @@ def self_test() -> int:
         got["report"] = [line for line in got["report"] if "unread" not in line]
         return got
 
+    def hides_the_unapplied(level: Level, session_model: Optional[str],
+                            environment: Mapping[str, str]) -> Dispatch:
+        got = dispatch(level, session_model, environment)
+        got["report"].extend(got["unapplied"])
+        got["unapplied"] = []
+        return got
+
+    suite.ok("a stated alias left unnamed over an unranked session, not listed as unapplied, is "
+             "caught", not _holds_dispatch(hides_the_unapplied),
+             "the dispatch check held a stated model dropped with nothing unapplied")
+
     suite.ok("a dispatch not handed the session's model that says nothing about it is caught",
              not _holds_dispatch(silent_when_unhanded),
              "the dispatch check held a head named over a model nobody read")
@@ -1182,6 +1259,29 @@ def self_test() -> int:
     suite.ok("an effort word the order does not hold read as held is caught",
              not _holds_unread(odd_effort_held, ran_at),
              "the unread check held an effort nothing ranks")
+
+    def moves_unranked_down(level: Level, session_model: Optional[str],
+                            environment: Mapping[str, str]) -> Dispatch:
+        got = dispatch(level, session_model, environment)
+        if level["model"] in DISPATCH_ALIASES and family_of(session_model) is None:
+            got["arguments"]["model"] = level["model"]
+        return got
+
+    suite.ok("a default that dispatches a family the order does not hold down to `opus` is caught",
+             not _holds_dispatch(moves_unranked_down),
+             "the dispatch check held a newer family moved down to the default's family")
+
+    def reads_unranked_as_differs(level: Level, ran: Ran,
+                                  environment: Mapping[str, str]) -> Check:
+        got = check(level, ran, environment)
+        if got["model"] == UNRANKED and level["model"] in DISPATCH_ALIASES:
+            got["exit"], got["model"] = DISPATCHES, DIFFERS
+            got["dispatch"] = dispatch(level, LOWER, environment)
+        return got
+
+    suite.ok("a default reading a family the order does not hold as differing, and dispatching "
+             "it down, is caught", not _holds_check(reads_unranked_as_differs),
+             "the check held a newer family dispatched down to `opus`")
 
     suite.ok("a dispatch pinning the order's head over a family it does not hold is caught",
              not _holds_dispatch(pins_the_head),
@@ -1297,7 +1397,7 @@ def self_test() -> int:
              "the question check held a question missing what § 57 requires")
 
     print("\nthe rule:")
-    suite.ok("a project stating nothing composes at strongest and xhigh, and nothing else moves",
+    suite.ok("a project stating nothing composes at opus and high, and nothing else moves",
              _holds_composing_default(configured))
     suite.ok("a project's lower and higher values are read, each with the place that states it",
              _holds_stated_values(configured))
@@ -1310,7 +1410,8 @@ def self_test() -> int:
              _holds_unread(check, ran_at))
     suite.ok("a level a dispatch cannot carry is named as not applied",
              _holds_unsettable(dispatch))
-    suite.ok("inherit passes nothing, strongest names the head, an unranked session names none",
+    suite.ok("inherit passes nothing, strongest names the head, an alias names itself, and an "
+             "unranked session is named no model",
              _holds_dispatch(dispatch))
     suite.ok("a dispatch on a higher family asks first, one a go covers is not asked again and "
              "is held to it, and a lower family's go never covers a higher one",
@@ -1330,7 +1431,9 @@ def self_test() -> int:
              and model_state("a-fable-model-8", TOP) == DIFFERS
              and model_state(TOP, TOP) == HELD
              and model_state(TOP + WINDOW_SUFFIX, TOP) == HELD
-             and model_state("opus" + WINDOW_SUFFIX, LOWER) == HELD)
+             and model_state("opus" + WINDOW_SUFFIX, LOWER) == HELD
+             and model_state("opus", UNKNOWN) == UNRANKED
+             and model_state("a-vendor-opus-model-9", UNKNOWN) == DIFFERS)
     suite.ok("a twin of a family and the harness alias for one are read as that family",
              family_of("a-mythos-model-9") == "fable" and family_of("best") == "opus"
              and family_of(UNKNOWN) is None and family_of(None) is None)
@@ -1402,39 +1505,46 @@ def self_test() -> int:
             code = main_cli(argv, loader=lambda _root: _example(), environment={})
         return code, printed.getvalue()
 
-    low, low_printed = run(["check", "--role", "file", "--model", LOWER, "--effort", "medium"])
-    gone, gone_printed = run(["check", "--role", "file", "--model", LOWER, "--effort", "medium",
-                              "--answer", FAMILY_ORDER[0]])
-    held, held_printed = run(["check", "--role", "file", "--model", TOP, "--effort", "xhigh"])
-    effort_only, effort_printed = run(["check", "--role", "file", "--model", TOP,
+    def read_block(text: str, key: str) -> reader.Block:
+        read: object = json.loads(text)
+        return reader.as_block(reader.as_block(reader.as_value(read)).get(key))
+
+    below = ["check", "--role", "file", "--model", SONNET, "--effort", "high"]
+    low, low_printed = run(below)
+    gone, gone_printed = run([*below, "--answer", "opus"])
+    effort_only, effort_printed = run(["check", "--role", "file", "--model", LOWER,
                                        "--effort", "medium"])
+    held, held_printed = run(["check", "--role", "file", "--model", LOWER, "--effort", "high"])
+    above, above_printed = run(["check", "--role", "file", "--model", TOP, "--effort", "xhigh"])
+    stated_for, for_printed = run(["for", "--role", "file"])
     agent_asks, _ = run(["dispatch", "--agent", "critic", "--model", LOWER])
     nobody, _ = run(["for", "--role", "a-role-nobody-has"])
-    mistyped, _ = run(["check", "--role", "file", "--model", LOWER, "--answer", "yes"])
-    expected = dispatch(configured(_example(), "role", "file"), LOWER, {},
-                        HEAD_GO)["arguments"]
-    low_read: object = json.loads(low_printed)
-    gone_read: object = json.loads(gone_printed)
-    low_block = reader.as_block(reader.as_value(low_read))
-    gone_block = reader.as_block(reader.as_value(gone_read))
-    gone_dispatch = reader.as_block(gone_block.get("dispatch"))
-    suite.ok("the command line exits 5 over a session below the composing family, printing the "
-             "question and no dispatch", low == ASKS and low_block.get("dispatch") is None
-             and bool(reader.as_block(low_block.get("question"))), f"exited {low}")
-    suite.ok("and exits 3 with `dispatch`'s own arguments once the go is handed back",
-             gone == DISPATCHES and gone_dispatch.get("arguments") == expected,
+    mistyped, _ = run([*below, "--answer", "yes"])
+    suite.ok("the command line exits 5 over a family below the composing default, printing the "
+             "question and no dispatch", low == ASKS and not read_block(low_printed, "dispatch")
+             and bool(read_block(low_printed, "question")), f"exited {low}: {low_printed}")
+    suite.ok("and exits 3 naming that family once the answer is handed back",
+             gone == DISPATCHES
+             and read_block(gone_printed, "dispatch").get("arguments") == {"model": "opus"},
              f"exited {gone}: {gone_printed}")
-    suite.ok("and exits 3 over a session short of the composing effort alone",
-             effort_only == DISPATCHES, f"exited {effort_only}")
-    suite.ok("and exits 0 over a session at the composing default", held == HOLDS,
-             f"exited {held}")
+    suite.ok("and exits 3 over the default's family short of its effort, carrying the effort alone",
+             effort_only == DISPATCHES
+             and read_block(effort_printed, "dispatch").get("arguments") == {"effort": "high"},
+             f"exited {effort_only}: {effort_printed}")
+    suite.ok("and exits 0 over a session at the composing default or above it",
+             held == HOLDS and above == HOLDS, f"exited {held} and {above}")
+    suite.ok("and `for` reads the default from `levels.composing` where nothing is stated",
+             stated_for == HOLDS and '"model": "opus"' in for_printed
+             and '"effort": "high"' in for_printed and "levels.composing" in for_printed,
+             f"exited {stated_for}: {for_printed}")
     suite.ok("and prints no question on a path naming no higher family",
              all("?" not in one and '"question": null' in one
-                 for one in (held_printed, effort_printed, gone_printed)),
+                 for one in (gone_printed, effort_printed, held_printed, above_printed))
+             and "?" not in for_printed,
              "a printed check naming no higher family carries a question")
     suite.ok("and `dispatch` exits 0 for a shipped agent a project states nothing for",
              agent_asks == HOLDS, f"exited {agent_asks}")
-    suite.ok("and refuses a role that is no role's key, and a go no option printed",
+    suite.ok("and refuses a role that is no role's key, and an answer no option printed",
              nobody == USAGE and mistyped == USAGE, f"exited {nobody}, {mistyped}")
     print()
     if suite.failed:

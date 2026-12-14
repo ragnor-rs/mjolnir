@@ -52,8 +52,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" env
 It refuses nothing and is not a stop, by
 [`§ 14`](../../config/schema.md#what-the-shell-inherits-is-a-list-of-names): a role cannot replace
 the environment it was handed. What it reports goes in the reply — a variable the project has not
-said it hands a role is either a credential to remove from the shell or a name to add to the list,
-and both of those are a person's call rather than this role's.
+said it hands a role, listed under *Held and not stated*, is either a credential to remove from the
+shell or a name to add to the list, and both of those are a person's call rather than this role's.
+A name listed under the harness's own heading is neither: the harness sets it in every session, so
+it is named in the reply as the harness's and never offered to the person to remove or to list.
 
 A batch of landed work waiting on the person's QA is named here too, before an item is taken:
 
