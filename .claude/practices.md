@@ -15,6 +15,13 @@ measurement that is recorded with it
 Looked up at:
 https://docs.github.com/en/code-security/how-tos/secure-your-secrets/customize-leak-detection/exclude-folders-and-files
 
+## Composing work starts on Opus at high, and the top family is taken only where Opus falls short
+
+the default level an item or a specification is composed at (§ 57); short means Opus at xhigh or max
+still falls short
+
+Looked up at: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+
 ## An implementation plan is kept current: a step the work shows wrong is changed in the plan first
 
 the plan a role keeps before its first edit, which the approach ask and the review read the change

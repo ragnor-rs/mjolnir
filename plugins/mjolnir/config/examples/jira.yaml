@@ -919,11 +919,11 @@ merge:
   mode: ask
 
 # § 57 at its defaults, written out so a reader sees each was considered: items and specifications
-# are composed on the strongest model family at `xhigh` (the filing role drafts in an agent
+# are composed on the `opus` model family at `high` (the filing role drafts in an agent
 # dispatched at that level wherever the session falls short, and asks nothing), and every other
 # role and every shipped agent runs at the session's own level.
 levels:
   composing:
-    model: strongest
-    effort: xhigh
+    model: opus
+    effort: high
   stated: []

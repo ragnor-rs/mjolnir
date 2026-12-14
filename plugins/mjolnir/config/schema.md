@@ -14319,8 +14319,8 @@ offers a carrier, and what a role says about the level it ran at.
 ```yaml
 levels:
   composing:
-    model: strongest                                      # default
-    effort: inherit | low | medium | high | xhigh | max   # default: xhigh
+    model: opus                                           # default
+    effort: inherit | low | medium | high | xhigh | max   # default: high
   stated:                    # absent: every role and agent keeps the default the table below gives
     - role: "<a role's key>"             # or `agent`, never both
       model: "<a model, as below>"
@@ -14329,7 +14329,7 @@ levels:
 
 | who | the level where the project states nothing |
 |---|---|
-| the composing roles: the filing role (`file`), and a specification role where [§ 36](#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here) admits one | `levels.composing`, which reads `strongest` and `xhigh` unless the project states other values |
+| the composing roles: the filing role (`file`), and a specification role where [§ 36](#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here) admits one | `levels.composing`, which reads `opus` and `high` unless the project states other values |
 | every other role, and every agent the toolkit ships | `inherit` for both, the session's own level. A project stating nothing changes only how items and specifications are composed |
 
 An entry of `stated` names one role by its key or one agent by its name, and states a `model`, an
@@ -14353,25 +14353,34 @@ levels:
 `model` nor an `effort`; an empty `model`; a half of `levels.composing` written with no value; and
 one role or one agent stated twice.
 
-### `strongest`, and why this surface names no model
+### A model is named by its family, and what `strongest` reads
 
-⛔ **This surface carries no model's name, and neither does a default.** A name pinned here becomes
-the second-best model the day a better one ships, with nothing to report it. The word is
-`strongest`, and the carrier reads it through an order of model families, strongest first, where a
-model's family is the family word its name contains.
+⛔ **This surface and its defaults carry no model's full name and no version.** A name pinned here
+becomes the second-best model the day a better one ships, with nothing to report it. The default
+names a family by its alias, `opus`, which follows that family's newest model. The carrier reads a
+model's family as the family word its name contains, and ranks families through an order, strongest
+first.
 
-| the session's model | what `strongest` reads |
+| the session's model, against a family alias such as `opus` | what it reads |
 |---|---|
-| of the family the order opens with | held |
-| of a family lower in the order | below, and the role composes in an agent dispatched on the order's head, as stated under the next heading but one |
-| of a family the order does not hold | **unranked**: held, never dispatched away from, and a dispatch names no model. A family newer than the order is used as it is, with no edit to the toolkit |
+| of that family | held |
+| of a family lower in the order | below, and the role composes in an agent dispatched on that family, as stated under the next heading but one |
+| of a family higher in the order | above: a role's check holds it, and a dispatch the role makes names no model, since a dispatch never lowers a half. An agent or a leg a project states at that alias is dispatched on it, which is the project's stated lowering |
+| of a family the order does not hold | **unranked**: held, never dispatched away from, and a dispatch names no model, which a stated alias lists as not applied. A family newer than the order is used as it is, with no edit to the toolkit |
 
-A project that wants one model states its alias or its full name, in its own configuration.
+A project may state `strongest`, which reads the order's head and is otherwise the same table: a
+session on the head holds it, one lower is below it, and an unranked one is held. ⚠️ The head is
+the highest price class, and what it costs and how it bills are the measurement's, linked below. A
+project that wants one
+model states its alias or its full name, in its own configuration; a full name is held only by that
+name.
 
-The default effort is `xhigh` and not the highest level the harness offers. The model maker's own
-guidance places most of the gain at `high`, names `xhigh` for the hardest work, and reserves the
-level above it for measuring a ceiling, where it costs more for a small and uneven gain. A project
-that wants that level states it. The readings behind both defaults, and their date, are
+The default is `opus` at `high` because an item body is work where verification matters and edge
+cases are likely, which is what the model maker's guidance gives `high` for, and is not an agent
+session that runs for hours, which is what it gives the top family for. Its guidance starts most
+work on Opus and moves to the top family only where Opus at `xhigh` or `max` still falls short, and
+calibrates effort per model, so a level read off one family's guidance says nothing of another's. A
+project that wants more states it. The readings behind the default, and their date, are
 [the measurement](../../../docs/configuration-surface.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
 
 ### What applies a level, place by place
@@ -14404,9 +14413,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role <the role's key> 
 | any other exit | the carrier failed | a stop, reported as it printed it |
 
 ⛔ **A dispatch raises and never lowers.** Its arguments are the ones `dispatch` prints for the
-role, less any half the session is already above and any half of the session that went unread.
-Such a half carries no argument, so the agent inherits the session's, and the `report` says which:
-a session of an unranked family whose model nobody read is never dispatched away from.
+role, less any half the session is already above, any half of the session that went unread, and
+any half the session already holds. Such a half carries no argument, so the agent inherits the
+session's. The `report` says which of the first two it was: a session of an unranked family whose
+model nobody read is never dispatched away from. So a session on the stated family short of the
+effort alone dispatches carrying the effort alone.
 
 ⛔ **No exit asks the person anything, and no role asks the person to change the session's model or
 effort.** The person's direction on 2026-12-15: a level is raised by launching an agent at it,
