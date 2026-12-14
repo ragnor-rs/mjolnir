@@ -1646,6 +1646,7 @@ class Grouped(TypedDict):
     value: str
     marked_current: bool
     stated: bool
+    ordered: bool
     shown: bool
     closed: Optional[int]
     done: Optional[int]
@@ -1765,6 +1766,11 @@ INITIAL = "initial"
 VALUES_COUNTED = 12
 BLOCKERS_ASKED = 40
 CANDIDATES_READ = 12
+
+# § 40's record and the two `order` values that state an order between the
+# values of its grouping, as the closing-out pass reads them.
+A_GROUPING_RECORD = "grouping"
+BY_TRACKER, BY_SEQUENCE = "tracker", "stated"
 
 # How long one call to the host, one claim's reading, and every claim's reading
 # together may take before what is left is reported unread. ⛔ A bound for
@@ -2321,7 +2327,7 @@ def _counted(
     """
     counted: Grouped = {
         "grouping": grouping, "label": label or grouping, "value": value,
-        "marked_current": current, "stated": stated, "shown": False,
+        "marked_current": current, "stated": stated, "ordered": False, "shown": False,
         "closed": None, "done": None, "bar": None, "open": None, "unplaced": 0,
         "unplaced_items": [], "landed": [], "open_items": [], "cut": False,
         "due": str(due)[:10] if due else None, "unread": None,
@@ -2383,12 +2389,59 @@ def _counted(
     return counted
 
 
+def ordered_groupings(record: Value) -> dict[str, Block]:
+    """The grouping whose values § 40's record states an order between, keyed by its name.
+
+    Empty for a record kept in a document, for one stating no order, and for a
+    project with no record: each of those leaves the closed-items reading
+    unchanged.
+    """
+    held = as_block(record)
+    if held.get("carrier") != A_GROUPING_RECORD or held.get("order") not in (
+            BY_TRACKER, BY_SEQUENCE):
+        return {}
+    name = as_text(held.get("grouping"))
+    return {name: held} if name else {}
+
+
+def in_the_order(
+    listed: Sequence[Block], undated: Sequence[Block], record: Block,
+) -> tuple[list[Block] | None, str]:
+    """`(the open values in the order the record states, why not)` for one grouping.
+
+    The order is § 40's, read the way the closing-out pass reads it: ⛔ **the
+    tracker's own order wins wherever it places every open value**, which is the
+    listing `open_groupings` answered with no value under `unplaced`. Otherwise,
+    under `order: stated`, the open values by their place in `sequence`, a value
+    matched by its value or its name, and the open ones the sequence leaves out
+    after them in the listing's order. A sequence value the listing does not hold
+    open -- closed, or not held at all -- is passed over. ⛔ **Never a sort of the
+    names.** Under `order: tracker` with a value the tracker places nowhere there
+    is no order, and the reason is returned in its place.
+    """
+    if not undated:
+        return list(listed), ""
+    if record.get("order") != BY_SEQUENCE:
+        return None, (
+            "the tracker places " + ", ".join(
+                repr(as_text(one.get("name")) or str(one.get("value"))) for one in undated)
+            + " nowhere in its order, and the record states no sequence"
+        )
+    sequence = [str(one) for one in as_list(record.get("sequence"))]
+
+    def place(one: Block) -> int:
+        names = {str(one.get("value")), as_text(one.get("name"))}
+        return next((at for at, value in enumerate(sequence) if value in names), len(sequence))
+
+    return sorted(listed, key=place), ""
+
+
 def iteration(
     groupings: Mapping[str, Block], tracker: Asks | None, *,
     stated: Mapping[str, str] | None = None, every: bool = False,
     checks: Sequence[tuple[str, str]] = (), asked: int = BLOCKERS_ASKED,
     startable: Sequence[str] = (INITIAL,), repo: str | None = None,
-    most: int = VALUES_COUNTED,
+    most: int = VALUES_COUNTED, ordered: Mapping[str, Block] | None = None,
 ) -> Iteration:
     """How far the iteration the person is working in is, and where each open item stands.
 
@@ -2397,10 +2450,13 @@ def iteration(
     * the one named on the invocation (`stated`), where the project's tracker
       marks none current (§ 4.8's `current: stated`);
     * the one the tracker marks, under `discoverable`;
-    * with neither, **every** open value is counted and the ones holding closed
-      items are shown -- the first listed where none holds any. ⛔ A value with
-      closed items is never dropped for one with none (#634): the tracker's
-      listing order is not the order work is done in.
+    * with neither, where the project's ordering record states an order between
+      this grouping's values (`ordered`, § 40's `order`), the open values are
+      counted in that order and the first is shown (#640);
+    * with none of those, **every** open value is counted and the ones holding
+      closed items are shown -- the first listed where none holds any. ⛔ A value
+      with closed items is never dropped for one with none (#634): the
+      tracker's listing order is not the order work is done in.
 
     A value counted and not shown carries `shown: False`, and `every` shows them
     all, under either `current`. ⛔ **At most `most` open values are counted**,
@@ -2473,11 +2529,13 @@ def iteration(
                                 f"{len(rest[most:])} more open {name} value(s), not counted")
                 continue
             values: list[Block] = []
+            undated: list[Block] = []
             if tracker.implements("open_groupings"):
                 listed = tracker.open_in(name)
                 if listed.performed:
                     held = as_block(as_value(listed.result))
-                    values = [*as_blocks(held.get("open")), *as_blocks(held.get("unplaced"))]
+                    undated = as_blocks(held.get("unplaced"))
+                    values = [*as_blocks(held.get("open")), *undated]
                     if held.get("at_limit"):
                         found["unread"].append(f"the open {name} values: the tracker cut its list")
                 elif given is None:
@@ -2489,6 +2547,13 @@ def iteration(
                     f"the current {name}: this tracker marks none and lists none"
                 )
                 continue
+            ranked: list[Block] | None = None
+            if given is None and name in (ordered or {}):
+                ranked, missed = in_the_order(values, undated, as_block((ordered or {})[name]))
+                if ranked is None:
+                    found["unread"].append(f"the order between the {name} values: {missed}")
+                else:
+                    values = ranked
             if given is not None:
                 # ⛔ Counted whether or not the tracker lists it as open: the value is
                 # the person's statement, and one they name is the one reported.
@@ -2521,7 +2586,14 @@ def iteration(
                     f"{len(uncounted)} more open {name} value(s), not counted: "
                     f"{', '.join(uncounted)}"
                 )
-            if given is None:
+            if given is None and ranked is not None:
+                # ⛔ The order the record states, and never the closed counts: a later value
+                # holding a landed item is still later (#640).
+                for other in others:
+                    other["ordered"] = True
+                for other in (others if every else others[:1]):
+                    other["shown"] = True
+            elif given is None:
                 under_way = [other for other in others if other["closed"]]
                 for other in (others if every else under_way or others[:1]):
                     other["shown"] = True
@@ -3024,7 +3096,12 @@ def brief(
         for view in views.values()
     ]
     iterated = iteration(configuration.groupings, tracker, stated=stated_values, every=every,
-                         checks=checks, startable=startable, repo=repo)
+                         checks=checks, startable=startable, repo=repo,
+                         ordered=ordered_groupings({
+                             # ⛔ Key by key: the block holds a private key (`dir`), and the
+                             # reader refuses a read of the block whole for that reason (§ 28).
+                             key: configuration.get(f"ordering.record.{key}")
+                             for key in ("carrier", "grouping", "order", "sequence")}))
     known: dict[str, Stood] = {}
     for value in iterated["values"]:
         for landed in value["landed"]:
@@ -3085,7 +3162,13 @@ def brief(
         kept.extend(f"not checked in `{flight['root']}`: {missed}" for missed in flight["unread"])
     for value in iterated["values"]:
         named = _value_named(value)
-        if value["shown"] and not value["stated"] and not value["marked_current"]:
+        if value["shown"] and value["ordered"] and not value["stated"]:
+            kept.append(
+                f"{named} was reported because it is the first open one in the order the "
+                "project's ordering record states: the tracker marks none current and none was "
+                "named on the invocation"
+            )
+        elif value["shown"] and not value["stated"] and not value["marked_current"]:
             kept.append(
                 f"{named} was reported because it holds closed items or is the first open one: "
                 "the tracker marks none current and none was named on the invocation"
@@ -3115,8 +3198,16 @@ def brief(
         "The claims were read through the claim carrier, which fetches the commit each claim "
         "points at and refreshes the base a claim recorded: nothing else was fetched (§ 24).",
     ]
-    if any(value["shown"] and not value["stated"] and not value["marked_current"]
+    if any(value["shown"] and value["ordered"] and not value["stated"]
            for value in iterated["values"]):
+        said.append(
+            "No current value was named for a grouping whose tracker marks none, so the first "
+            "open one in the order the ordering record states was reported. Where the person is "
+            "working in another, ask again with `--grouping-value`; `--all-values` shows every "
+            "open one (§ 24)."
+        )
+    elif any(value["shown"] and not value["stated"] and not value["marked_current"]
+             for value in iterated["values"]):
         said.append(
             "No current value was named for a grouping whose tracker marks none, so the "
             "one holding closed items was reported. Where the person is working in another, "
@@ -3778,7 +3869,8 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         lines = brief_lines(
             [found],
             {"values": [{"grouping": "sprint", "label": "Sprint", "value": "Sprint 4",
-                         "marked_current": True, "stated": False, "shown": True,
+                         "marked_current": True, "stated": False, "ordered": False,
+                         "shown": True,
                          "closed": 15, "done": 15, "bar": "Done", "open": 9, "unplaced": 0,
                          "unplaced_items": [], "landed": [], "open_items": [], "cut": False,
                          "due": "2026-12-20", "unread": None}], "unread": [], "why": []},
@@ -3975,6 +4067,81 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
                             every=True)
     check("every open value is shown where that is asked for",
           [one["shown"] for one in all_of_them["values"]] == [True] * 4, repr(all_of_them))
+    # --- the order the ordering record states between milestones (#640) -----------------
+    # GitHub's milestones as its adapter lists them: undated, so all under `unplaced`, in the
+    # host's own order. The later milestone holds a landed item, which the closed-items reading
+    # would show in place of the earlier one.
+    undated = {"open": [], "unplaced": [{"value": "1", "name": "0.3.0"},
+                                        {"value": "2", "name": "0.4.0"},
+                                        {"value": "3", "name": "0.2.0"}]}
+    milestones: dict[str, list[Value]] = {
+        "1": [{"number": 80, "state": "closed", "status": "Done"},
+              {"number": 81, "state": "open", "status": "Todo"}],
+        "2": [{"number": 82, "state": "open", "status": "Todo"}],
+        "3": [{"number": 83, "state": "open", "status": "Todo"}],
+    }
+    stated_order: dict[str, Block] = {"release": {
+        "carrier": "grouping", "grouping": "release", "order": "stated",
+        "sequence": ["0.2.0", "0.3.0", "0.4.0"]}}
+    in_order = iteration(release, _ATracker(reads, listed=undated, held=milestones),
+                         ordered=stated_order)
+    check("⛔ with a stated sequence over undated milestones, the values are counted in the "
+          "sequence's order and its first open one is shown, even where a later one holds a "
+          "landed item",
+          [(one["value"], one["shown"], one["ordered"]) for one in in_order["values"]]
+          == [("0.2.0", True, True), ("0.3.0", False, True), ("0.4.0", False, True)],
+          repr(in_order))
+    check("and nothing about the order went unread", in_order["unread"] == [], repr(in_order))
+    past = {"open": [], "unplaced": [{"value": "1", "name": "0.3.0"},
+                                     {"value": "2", "name": "0.4.0"}]}
+    gone = iteration(release, _ATracker(reads, listed=past, held=milestones), ordered={
+        "release": {**stated_order["release"],
+                    "sequence": ["x-not-held", "0.2.0", "0.3.0", "0.4.0"]}})
+    check("⛔ a sequence value the tracker does not list open -- closed, or not held at all -- "
+          "is passed over, and the next open one in the sequence is shown",
+          [(one["value"], one["shown"]) for one in gone["values"]]
+          == [("0.3.0", True), ("0.4.0", False)], repr(gone))
+    stray = {"open": [], "unplaced": [{"value": "9", "name": "0.9.0"}, *undated["unplaced"]]}
+    left_out = iteration(release, _ATracker(reads, listed=stray, held=milestones),
+                         ordered=stated_order)
+    check("an open milestone the sequence leaves out is counted after the ones it orders, "
+          "and is not the one shown",
+          [(one["value"], one["shown"]) for one in left_out["values"]]
+          == [("0.2.0", True), ("0.3.0", False), ("0.4.0", False), ("0.9.0", False)],
+          repr(left_out))
+    dated = {"open": [{"value": "1", "name": "0.3.0", "due": "2027-01-10T00:00:00Z"},
+                      {"value": "3", "name": "0.2.0", "due": "2027-02-10T00:00:00Z"}],
+             "unplaced": []}
+    by_dates = iteration(release, _ATracker(reads, listed=dated, held=milestones),
+                         ordered=stated_order)
+    check("⛔ where the tracker's dates place every open milestone, its order wins over the "
+          "sequence, as the closing-out pass reads it (§ 40)",
+          [(one["value"], one["shown"]) for one in by_dates["values"]]
+          == [("0.3.0", True), ("0.2.0", False)], repr(by_dates))
+    by_tracker = iteration(release, _ATracker(reads, listed=undated, held=milestones),
+                           ordered={"release": {**stated_order["release"], "order": "tracker"}})
+    check("⛔ `order: tracker` over a milestone the tracker places nowhere says the order went "
+          "unread and keeps the closed-items reading, never a sort of the names",
+          [(one["value"], one["shown"], one["ordered"]) for one in by_tracker["values"]]
+          == [("0.3.0", True, False), ("0.4.0", False, False), ("0.2.0", False, False)]
+          and any("the order between the release values" in one and "'0.2.0'" in one
+                  for one in by_tracker["unread"]), repr(by_tracker))
+    every_ordered = iteration(release, _ATracker(reads, listed=undated, held=milestones),
+                              ordered=stated_order, every=True)
+    check("every open milestone is shown, in the stated order, where that is asked for",
+          [(one["value"], one["shown"]) for one in every_ordered["values"]]
+          == [("0.2.0", True), ("0.3.0", True), ("0.4.0", True)], repr(every_ordered))
+    check("the order is read off a record kept in a grouping that states one, and off nothing "
+          "else",
+          ordered_groupings(stated_order["release"]) == stated_order
+          and ordered_groupings({**stated_order["release"], "order": "none"}) == {}
+          and ordered_groupings({"carrier": "document", "document": "plan.md"}) == {}
+          and ordered_groupings(None) == {}, "ordered_groupings")
+    flat = iteration({}, _ATracker(reads, listed=undated, held=milestones),
+                     ordered=stated_order)
+    check("⛔ a project planning in no grouping still reads as one, whatever the record states",
+          flat["values"] == [] and flat["unread"] == ["this project plans its items in no "
+                                                      "iteration"], repr(flat))
     version = named_one["values"][0]
     check("⛔ an item closed on the host and short of the last status is counted closed and "
           "kept apart as landed, never folded into finished or open",
@@ -4126,7 +4293,8 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
           repr(accepting["values"][0]["open_items"]))
     keyed_value: Grouped = {
         "grouping": "sprint", "label": "Sprint", "value": "4", "marked_current": True,
-        "stated": False, "shown": True, "closed": 0, "done": 0, "bar": "Done", "open": 1,
+        "stated": False, "ordered": False, "shown": True, "closed": 0, "done": 0,
+        "bar": "Done", "open": 1,
         "unplaced": 0, "unplaced_items": [], "landed": [], "cut": False, "due": None,
         "unread": None,
         "open_items": [{"item": "DLC-12", "title": None, "status": "Todo", "role": "initial",

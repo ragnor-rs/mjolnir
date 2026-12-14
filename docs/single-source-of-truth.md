@@ -3756,7 +3756,12 @@ What it holds:
   listing the tracker cut, and a tracker that lists none. Which value is the iteration is asserted
   with four open values of which only the last holds closed items, with a value named, with none
   holding any, with every one asked for under a stated and under a marked value, with sixty listed
-  against the bound, and with two groupings of which one went unread. Where an item stands is
+  against the bound, and with two groupings of which one went unread. Where the ordering record
+  states an order between a grouping's values, it is asserted over undated milestones whose
+  later one holds a landed item, with a sequence value closed or not held, with an open value
+  the sequence leaves out, with dated values whose order wins over the sequence, with
+  `order: tracker` over an undated value, with every value asked for, and with no grouping
+  planned at all. Where an item stands is
   asserted for one closed on the host and short of the last status, one closed without its work,
   an open one nothing places, one past the statuses a start accepts, one held back by a label
   check, one blocked, one whose blockers went unread and one past the bound on how many are asked;
