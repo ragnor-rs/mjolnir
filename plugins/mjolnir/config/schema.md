@@ -4303,23 +4303,24 @@ person asked where they were in the cycle.
 
 **The lines are written for a reader who was not in the session.** Measured on a second adopter:
 the lines named the item and its leg and carried neither a status nor an address, and the person
-asked for the title, each status and each full address, with the route said as steps.
+asked for the title, each status and each full address, with the route said as steps. On the
+first reply written that way they asked for each address on the line of its subject, and for what
+comes next on a line of its own.
 
 | Line | Carries |
 |---|---|
 | `Work` | The item's title, quoted as the tracker holds it. A role working no item writes what it is doing, in a few words |
-| `Item` | The item's identifier, a dash, and the status the tracker holds it in, in the tracker's own word. A role working no item writes `none` |
-| `Item URL` | The item's full address on the tracker. Omitted where the role works no item |
-| `PR` | The change's identifier, a dash, and the status the host holds it in, in the host's own word. The line's name is `PR` whatever the host calls a change. Omitted where no change exists |
-| `PR URL` | The change's full address on the host. Omitted where no change exists |
+| `Item` | The item's identifier, the status the tracker holds it in, in the tracker's own word, and the item's full address on the tracker, separated by dashes. A role working no item writes `none` and no address |
+| `PR` | The change's identifier, the status the host holds it in, in the host's own word, and the change's full address on the host, separated by dashes. The line's name is `PR` whatever the host calls a change. Omitted where no change exists |
 | `Previous steps` | The steps behind this one on this item, in order and separated by commas, each said in words a reader who does not know this procedure recognises, or `none` |
-| `Current step` | What the pass is in now, said the same way. Where it is waiting, what it is waiting on and whose that is follow in brackets: the person and the question put to them, a run on the host, an exclusive resource and the tree holding it |
+| `Current step` | What the pass is in now, said the same way, and nothing of what follows it. Where it is waiting, what it is waiting on and whose that is follow in brackets: the person and the question put to them, a run on the host, an exclusive resource and the tree holding it |
+| `Next step` | What comes after the current step and whose it is, said the same way: the step this pass or the next one enters, an act that is the person's, or that the work ends here |
 
 The lines are this table's and are stated nowhere else. A role's own file cites this subsection and
 carries no copy of them, and the table is read out of this file at run time and handed to every
 session beside the register above, so a line edited here is the line every later reply opens with.
 
-**A step is said as what was done, never as the route's own word for it.** *Claimed the item and
+**A step is said as the act itself, never as the route's own word for it.** *Claimed the item and
 cut its branch* is a step a reader outside the procedure recognises; the name
 [the route's table](#what-carries-the-item-forward-and-where-it-stops-to-ask) gives the leg may
 follow it and never stands alone.
@@ -4327,8 +4328,9 @@ follow it and never stands alone.
 **A position is a reading, never a recollection.** Each status is read from the tracker and the
 host in the pass that writes it. `Previous steps` names a step only where its record exists — a
 claim published, a change open, a review recorded at the head — and the brackets of `Current step`
-name a holder only as the refusal or the host named it. A line the role could not read says
-`unread` ([§ 11](#a-report-names-what-it-could-not-establish)).
+name a holder only as the refusal or the host named it. `Next step` names a step the route or the
+person's own stated plan gives, never one the role would like to take. A line the role could not
+read says `unread` ([§ 11](#a-report-names-what-it-could-not-establish)).
 
 **Then the goal, then the outcome, then anything the person must decide, and only then the rest.**
 The goal is a sentence or two saying what the item is for, taken from the item's own stated outcome
