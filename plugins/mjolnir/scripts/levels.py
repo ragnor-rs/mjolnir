@@ -19,11 +19,10 @@ Usage:
 `--model` is the model the harness told the session it runs on. `--effort` is read from the
 shell where it is not given, and both are read from `--transcript` where neither source answers.
 
-Exit status: 0 the level is printed, the session holds it, or the dispatch's arguments are
-printed, or the session falls short only of a level below the top of both orders, which is
-reported and not asked; 3 `check`: the session falls short of the top model family or the topmost
-effort, and the question it carries is put to the person; 4 `check`: a half of the level could not be read; 2 the configuration could not be read or
-the command line was refused.
+Exit status: 0 the level is printed, the session holds it or goes on, or the dispatch's
+arguments are printed; 3 `check`: the question it carries is put to the person; 4 `check`: a half
+of the level could not be read; 2 the configuration could not be read or the command line was
+refused. Which shortfall exits 0 and which 3 is § 57's exit table.
 """
 
 from __future__ import annotations
@@ -525,6 +524,9 @@ def _holds_check(checker: Checker) -> bool:
 
     def goes_on_reported(got: Check, *halves: str) -> bool:
         return (got["exit"] == HOLDS and got["question"] is None
+                and got["ran_at"].startswith("ran_at: model ")
+                and all(on in got["ran_at"] for on in (got["ran"]["model"], got["ran"]["effort"])
+                        if on)
                 and all(any(f"session's {half}" in line and IS_BELOW in line
                             for line in got["report"]) for half in halves))
 
@@ -652,6 +654,16 @@ def self_test() -> int:
     suite.ok("a shortfall not asked about and not reported is caught",
              not _holds_check(goes_on_silently),
              "the check held a role that went on below its level and said nothing")
+
+    def drops_ran_at(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
+        got = check(level, ran, environment)
+        if got["question"] is None and IS_BELOW in (got["model"], got["effort"]):
+            got["ran_at"] = ""
+        return got
+
+    suite.ok("a shortfall gone on unasked whose ran_at line is dropped is caught",
+             not _holds_check(drops_ran_at),
+             "the check held a role that went on below its level and said nothing it ran at")
 
     def asks_only_the_model(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
         got = check(level, ran, environment)
