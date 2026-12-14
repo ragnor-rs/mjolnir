@@ -1,6 +1,6 @@
 ---
 name: save
-description: Keeps the session's books. Use at the end of a session, when a window is about to be compacted, when one role hands to the next, or whenever asked to save, to write up what happened, or to commit what is in the tree.
+description: Leaves a session's work committed and resumable, with the tracker and memory brought current. Use at the end of a session, when a window is about to be compacted, when one role hands to the next, or whenever asked to save, to write up what happened, or to commit what is in the tree.
 argument-hint: "[<the boundary this save is taken at>]"
 ---
 
