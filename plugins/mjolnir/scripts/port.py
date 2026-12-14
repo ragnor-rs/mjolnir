@@ -494,7 +494,7 @@ class PortSpec:
         return os.path.join(SCRIPTS_DIR, self.package)
 
     def operations(self) -> dict[str, str]:
-        with open(config.SURFACE, encoding="utf-8") as handle:
+        with config.open_surface(config.SURFACE) as handle:
             return operations(handle.read(), self.section, self.prefix)
 
     def __repr__(self) -> str:  # pragma: no cover -- a failure message's shape
@@ -512,7 +512,7 @@ def surface_ports(surface_text: str | None = None) -> dict[str, PortSpec]:
     an adapter to.
     """
     if surface_text is None:
-        with open(config.SURFACE, encoding="utf-8") as handle:
+        with config.open_surface(config.SURFACE) as handle:
             surface_text = handle.read()
     declared = config.surface_facts(surface_text)["ports"]
     specs = {
@@ -2652,7 +2652,7 @@ def _slug_kinds() -> list[str]:
     and this file may name none. The two are unioned at the point of use, and
     what each one reaches is stated rather than left to be read off a run.
     """
-    with open(config.SURFACE, encoding="utf-8") as handle:
+    with config.open_surface(config.SURFACE) as handle:
         facts = config.surface_facts(handle.read())
     return sorted(
         kind
@@ -2669,7 +2669,7 @@ def _real_tracker_kinds() -> list[str]:
     the reader rather than by spelling its name here -- which is the whole point
     of the check this feeds: nothing in this file may name a tracker.
     """
-    with open(config.SURFACE, encoding="utf-8") as handle:
+    with config.open_surface(config.SURFACE) as handle:
         facts = config.surface_facts(handle.read())
     kinds = facts["enums"].get(TRACKER, [])
     return [
@@ -4679,7 +4679,7 @@ def self_test() -> int:
             failures += 1
             print(f"  FAIL  {label}{': ' + detail if detail else ''}")
 
-    with open(config.SURFACE, encoding="utf-8") as handle:
+    with config.open_surface(config.SURFACE) as handle:
         surface_text = handle.read()
 
     # ⛔ The ports come off the surface, and that read is itself through `check`:

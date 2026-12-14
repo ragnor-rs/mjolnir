@@ -22,8 +22,8 @@ sense; it predates the loop it belongs to. It is also the one role whose measuri
 this repository ships rather than procedure alone.
 
 The port those operations go through is
-[`schema.md § 3`](../plugins/mjolnir/config/schema.md#3-tracker-port); the carrier each role is
-addressed by is [`schema.md § 7`](../plugins/mjolnir/config/schema.md#7-carrier).
+[`schema.md § 3`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#3-tracker-port); the carrier each role is
+addressed by is [`schema.md § 7`](../plugins/mjolnir/config/schema/10-s7-carrier.md#7-carrier).
 
 The order was: the reader, then a long run of surface and gate work by hand, then the starting half
 as a project-local prototype, then the finishing and filing roles — and the adapter landed *after*
@@ -40,7 +40,7 @@ well before any of this.
 Nothing in the tree records that distinction and no check holds it: whether a role was invoked or
 performed by hand is a fact about a session's transcript rather than about the repository. So this
 document speaks for the instances below and for no others, per
-[`schema.md § 11`](../plugins/mjolnir/config/schema.md#a-report-names-what-it-could-not-establish) —
+[`schema.md § 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish) —
 an unstated limit reads later as coverage.
 
 ### The one item the loop ran whole on
@@ -55,14 +55,14 @@ item the loop ran whole on, and what it did not touch"*). It was filed for that 
 whole and took the claim by publishing the ref; finishing took the branch to an open change; the
 reviewing role conducted the review and drove the gate; and a second finishing pass merged it. That
 finishing is entered twice with the review between its passes, and what the second pass owes beyond
-the merge, is [`schema.md § The loop`](../plugins/mjolnir/config/schema.md#the-loop)'s.
+the merge, is [`schema.md § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#the-loop)'s.
 
 These carriers are not the whole loop. Which roles this project carries is
-[`schema.md § 7`](../plugins/mjolnir/config/schema.md#7-carrier)'s facet, and the command in the
+[`schema.md § 7`](../plugins/mjolnir/config/schema/10-s7-carrier.md#7-carrier)'s facet, and the command in the
 last section derives the set from it.
 
 Two capabilities were absent as it ran, and each took the fallback
-[`§ 3`](../plugins/mjolnir/config/schema.md#the-operations-and-what-an-absent-capability-does)
+[`§ 3`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)
 states.
 
 - `search_items` — absent from the plugin the session served rather than from this tracker. The
@@ -90,7 +90,7 @@ It was run for a real request: whether anything in this backlog
 already owns *the reader does not hold `work_item.type.values`, `work_item.template.by_type` and
 `work_item.type_branch_prefix` to each other*. The layers are the filing role's; the operation they
 go through, in both the shapes this one needed, is
-[`schema.md § 3`](../plugins/mjolnir/config/schema.md#the-operations-and-what-an-absent-capability-does)'s.
+[`schema.md § 3`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)'s.
 
 | layer | what was asked | what it reached |
 |---|---|---|
@@ -105,7 +105,7 @@ and should refuse — carried on a different key, so doing it leaves the request
 to do.
 
 **What this instance does not show**
-([`schema.md § 11`](../plugins/mjolnir/config/schema.md#a-report-names-what-it-could-not-establish)).
+([`schema.md § 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)).
 The sweep is not what caught #99 — an action-axis query reached it as well — so this measures the
 sweep *widening* coverage by 21 items, never the sweep being the only layer that could have found
 the candidate that mattered. And the layers were driven through the port by hand under this item
@@ -121,7 +121,7 @@ duplicate search the richest copy had"*) recorded it as stated-but-unexercised w
 
 A probe skills root is enough to exercise it: this project's own configuration with the two facets
 swapped in — a type over two values, and a `file` template with `by_type` and the `sections` map of
-[`schema.md § 4.4`](../plugins/mjolnir/config/schema.md#44-template) — resolves with both facets
+[`schema.md § 4.4`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#44-template) — resolves with both facets
 carried and neither in the reader's `unavailable` list. Nothing in this repository's own
 configuration was changed: a facet this project does not carry is still exercisable, and the absent
 case stays the one that runs here.
@@ -134,7 +134,7 @@ map the two types take different prefixes, so the unstopped run would have branc
 the feature's.
 
 **What this instance does not show either**
-([`schema.md § 11`](../plugins/mjolnir/config/schema.md#a-report-names-what-it-could-not-establish)).
+([`schema.md § 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)).
 The write was never entered on the passing run — the probe's tracker block still addresses this
 backlog and a probe does not write to it — so this instance says nothing about filing. And it is the
 role's prose performed and reported rather than a test asserting it.
@@ -149,11 +149,11 @@ role's prose performed and reported rather than a test asserting it.
   *high*:
   a project whose history does carry a command it no longer has, and which says nothing, counts
   every one of those turns as work. The key is
-  [`schema.md § 9`](../plugins/mjolnir/config/schema.md#9-day-log)'s.
+  [`schema.md § 9`](../plugins/mjolnir/config/schema/12-s9-day-log.md#9-day-log)'s.
 - **This project's tracker has no `in_flight` status at all**, because plain issues are open or
   closed. So *an absent status role is legitimate* is a property the toolkit's own repository runs
   on, and
-  [`schema.md § 4.2`](../plugins/mjolnir/config/schema.md#42-status--an-ordered-set-of-name-role-writer)
+  [`schema.md § 4.2`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)
   is where the roles are stated.
 - **Nothing here groups work into anything**, so this repository is the project the grouping
   facet's flat-backlog arm was written for. What is takeable next is the dependency graph and the
@@ -161,7 +161,7 @@ role's prose performed and reported rather than a test asserting it.
   than planned into. Every role in the loop runs here against a facet whose carrier
   is `none`, so *a project that plans in no grouping* is a shape the toolkit is exercised on. The
   key is
-  [`schema.md § 4.8`](../plugins/mjolnir/config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s.
+  [`schema.md § 4.8`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s.
 
 ## What the loop carries here, derived
 
@@ -180,4 +180,4 @@ What is held here is the half that needs no target at all — the shipped carrie
 and the loop's size — and the `Adoption check` run holds it.
 
 No figure it prints is copied into this document. The loop is stated once, in
-[`schema.md § The loop`](../plugins/mjolnir/config/schema.md#the-loop).
+[`schema.md § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#the-loop).

@@ -4276,7 +4276,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
     # ⛔ The one thing holding this module's reading to the surface's own
     # spelling. A block renamed on the surface would otherwise leave every
     # project's memory reading reported unavailable, in silence and green.
-    with open(config.SURFACE, encoding="utf-8") as handle:
+    with config.open_surface(config.SURFACE) as handle:
         check(
             "the block this module reads is one the surface declares",
             f"{MEMORY_KEY}.carrier" in config.surface_keys(handle.read()),

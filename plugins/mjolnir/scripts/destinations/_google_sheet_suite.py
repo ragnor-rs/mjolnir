@@ -428,7 +428,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per decision, read dow
     # ⛔ The mark, read off the surface rather than asserted in prose. What this
     # adapter's `locate` is bounded by is that mark, so a mark dropped from § 26
     # would leave the whole `locate` decision below arguing from nothing.
-    with open(_text(spec and config.SURFACE), encoding="utf-8") as handle:
+    with config.open_surface(_text(spec and config.SURFACE)) as handle:
         marked = config.surface_facts(handle.read())["private"]
     check(
         "the surface marks this kind's identifier `# private`",

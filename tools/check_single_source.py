@@ -50,6 +50,11 @@ from typing import Callable, Iterator, Optional, Sequence, TypeVar, Union
 
 SURFACE = "plugins/mjolnir/config/schema.md"
 SURFACE_NAME = os.path.basename(SURFACE)
+# ⛔ The surface is the index above and the parts in this directory beside it, read as one text in
+# the order their names sort -- `config.read_surface`'s reading, which every script shares. A
+# citation names a part and a heading within it: the code host slugs a repeated heading per file.
+PARTS = os.path.splitext(SURFACE)[0]
+PARTS_NAME = os.path.basename(PARTS)
 READER = "README.md"
 RULINGS = "docs/divergences-and-rulings.md"
 # The document that records what each gate checks, this one included.
@@ -150,7 +155,9 @@ DIRECTIVE = (BINDING, "⚠️")
 # fragment names a section of it. The path is checked, not only the fragment --
 # a fragment that resolves against a path that does not is a dead link with a
 # green gate.
-CITATION = re.compile(r"\]\((?P<path>[^)\s#]*" + re.escape(SURFACE_NAME) + r")#(?P<anchor>[^)\s]+)\)")
+SURFACE_PATH = (r"[^)\s#]*?(?:" + re.escape(SURFACE_NAME) + r"|" + re.escape(PARTS_NAME)
+                + r"/[^)\s#/]+\.md)")
+CITATION = re.compile(r"\]\((?P<path>" + SURFACE_PATH + r")#(?P<anchor>[^)\s]+)\)")
 # Any citation into a markdown heading, which is the form above widened off the
 # surface's own name: a document citing another document resolves the same way
 # and was held by nothing. ⛔ The path is **optional**, because the same rename
@@ -162,9 +169,7 @@ DOCUMENT_CITATION = re.compile(r"\]\((?P<path>[^)\s#]*\.md)?#(?P<anchor>[^)\s]+)
 # alongside one of them, for a role whose outcome is split between the surface
 # and the skill that carries it.
 OUTCOME_IN_SURFACE = re.compile(
-    r"\[schema § (?P<section>[^\]]+)\]\((?P<path>[^)#]*"
-    + re.escape(SURFACE_NAME)
-    + r")#(?P<anchor>[^)]+)\)"
+    r"\[schema § (?P<section>[^\]]+)\]\((?P<path>" + SURFACE_PATH + r")#(?P<anchor>[^)]+)\)"
 )
 OUTCOME_IN_WORK_ITEM = re.compile(r"#(?P<number>\d+), until extracted")
 # The ordinal a section label opens with, where it has one: `6`, `4.1`, and the
@@ -414,10 +419,14 @@ class Tree:
     def __init__(self, root: str):
         self.root = root
         self.text: dict[str, str] = {}
+        self.parts = sorted(
+            os.path.relpath(path, self.root).replace(os.sep, "/")
+            for path in glob.glob(self._abs(f"{PARTS}/*.md"))
+        )
         self.prose = self._glob(PROSE_GLOBS)
         self.configs = self._glob(CONFIG_GLOBS)
         self.empty_globs = [p for p in PROSE_GLOBS + CONFIG_GLOBS if not glob.glob(self._abs(p), recursive=True)]
-        for path in [SURFACE] + self.prose + self.configs:
+        for path in [SURFACE] + self.parts + self.prose + self.configs:
             self.text[path] = self._read(path)
 
     def _glob(self, patterns: list[str]) -> list[str]:
@@ -425,7 +434,7 @@ class Tree:
         for pattern in patterns:
             for path in glob.glob(self._abs(pattern), recursive=True):
                 rel = os.path.relpath(path, self.root).replace(os.sep, "/")
-                if rel != SURFACE:
+                if rel != SURFACE and rel not in self.parts:
                     found.add(rel)
         return sorted(found)
 
@@ -440,6 +449,7 @@ class Tree:
         clone = Tree.__new__(Tree)
         clone.root = self.root
         clone.text = dict(self.text)
+        clone.parts = list(self.parts)
         clone.prose = list(self.prose)
         clone.configs = list(self.configs)
         clone.empty_globs = list(self.empty_globs)
@@ -447,8 +457,34 @@ class Tree:
 
     # --- what the surface itself says ------------------------------------
 
+    @property
+    def surface(self) -> str:
+        """The surface's whole text: the index's title line, then every part in order."""
+        title = self.text[SURFACE].split("\n", 1)[0] + "\n"
+        return "\n".join([title] + [self.text[part] for part in self.parts])
+
+    def whole(self, target: str, local: str) -> Optional[str]:
+        """The anchor of the whole surface a citation of `target#local` lands on, or None.
+
+        ⛔ Resolved against the headings of the file named and nowhere else, as the host resolves
+        it: an anchor that some other part holds is not a heading of this one.
+        """
+        if target == SURFACE:
+            return local if local in {a for _, _, a in headings(self.text[SURFACE])[:1]} else None
+        if target not in self.parts:
+            return None
+        return self._part_anchors().get((target, local))
+
+    def _part_anchors(self) -> dict[tuple[str, str], str]:
+        """(part, anchor within it) -> the same heading's anchor in the whole text."""
+        names = [(SURFACE, a) for _, _, a in headings(self.text[SURFACE])[:1]]
+        for part in self.parts:
+            names.extend((part, a) for _, _, a in headings(self.text[part]))
+        found = [a for _, _, a in headings(self.surface)]
+        return dict(zip(names, found)) if len(names) == len(found) else {}
+
     def headings(self, level: int | None = None) -> Sequence[tuple[int, str, str]]:
-        found = headings(self.text[SURFACE])
+        found = headings(self.surface)
         return found if level is None else [h for h in found if h[0] == level]
 
     def anchors(self) -> set[str]:
@@ -496,7 +532,7 @@ class Tree:
         return out
 
     def outline(self) -> Sequence[tuple[int, int, str, str]]:
-        return outline(self.text[SURFACE])
+        return outline(self.surface)
 
     def section_shape(self) -> dict[str, tuple[str, list[str]]]:
         """`##` anchor -> (the section's own text, the titles of its subsections).
@@ -507,7 +543,7 @@ class Tree:
         names a heading and a list of subsections rather than a fact, and the
         motivation check reads it through its subsections rather than directly.
         """
-        lines = self.text[SURFACE].splitlines()
+        lines = self.surface.splitlines()
         marks = self.outline()
         shape: dict[str, tuple[str, list[str]]] = {}
         for i, (at, level, _title, slug) in enumerate(marks):
@@ -525,7 +561,7 @@ class Tree:
 
     def declared_keys(self) -> set[str]:
         keys = set()
-        blocks: list[str] = re.findall(r"```yaml\n(.*?)```", self.text[SURFACE], re.S)
+        blocks: list[str] = re.findall(r"```yaml\n(.*?)```", self.surface, re.S)
         for block in blocks:
             for line in block.splitlines():
                 match = re.match(r"^([a-z_][a-z0-9_]*):", line)
@@ -557,6 +593,11 @@ class Tree:
                 out.append((path, target, match.group("anchor")))
         return out
 
+    def cited(self) -> list[tuple[str, str, Optional[str]]]:
+        """(citing document, target, the anchor of the whole surface it lands on, or None)."""
+        return [(path, target, self.whole(target, found))
+                for path, target, found in self.citations()]
+
     def _document_citations(self) -> Iterator[tuple[str, str, str, re.Match[str]]]:
         """(citing document, target, anchor, the match) for every one it holds.
 
@@ -566,7 +607,7 @@ class Tree:
         keyed on the anchor alone can land on another citation or on a line that
         is not one.
         """
-        for path in [SURFACE] + list(self.prose):
+        for path in [SURFACE] + self.parts + list(self.prose):
             text = self.text.get(path, "")
             shown = shown_spans(text)
             for match in DOCUMENT_CITATION.finditer(text):
@@ -590,8 +631,10 @@ class Tree:
                 # ⚠️ A citation **of** the surface is held one check up, by the
                 # pattern scoped to its file name; what is excluded here is that
                 # one and not the surface as a citer, whose own outbound
-                # citations were held by neither reader.
-                if target == SURFACE and named:
+                # citations were held by neither reader. ⛔ A part citing another
+                # part is held here, against that part's own headings.
+                if (target == SURFACE or target in self.parts) and named \
+                        and path not in self.parts:
                     continue
                 if target in self.text:
                     yield path, target, match.group("anchor"), match
@@ -648,7 +691,6 @@ def check_every_document_has_a_role(tree: Tree) -> list[str]:
 
 
 def check_citations_resolve(tree: Tree) -> list[str]:
-    known = tree.anchors()
     found = tree.citations()
     problems = []
     if not found:
@@ -657,14 +699,15 @@ def check_citations_resolve(tree: Tree) -> list[str]:
             "citation form changed or the documents stopped citing."
         )
     for path, target, cited in found:
-        if target != SURFACE:
+        if target != SURFACE and target not in tree.parts:
             problems.append(
-                f"{path}: cites `{target}#{cited}`, which is not the surface ({SURFACE}). "
-                "The fragment resolves but the path does not — a dead link."
+                f"{path}: cites `{target}#{cited}`, which is neither the surface's index "
+                f"({SURFACE}) nor one of its parts ({PARTS}/). The path does not resolve — a "
+                "dead link."
             )
-        if cited not in known:
+        elif tree.whole(target, cited) is None:
             problems.append(
-                f"{path}: cites `{cited}`, which is not a heading of the surface."
+                f"{path}: cites `{target}#{cited}`, which is not a heading of that file."
             )
     return problems
 
@@ -678,7 +721,7 @@ def check_no_orphan_section(tree: Tree) -> list[str]:
     states nothing of its own, so what a document would be motivating is the
     subsections, and each of those is held here in its own right.
     """
-    cited = {c for _, _, c in tree.citations()}
+    cited = {c for _, _, c in tree.cited() if c}
     shape = tree.section_shape()
     problems = []
     for level, title, slug in tree.headings():
@@ -714,8 +757,8 @@ def check_no_citation_names_a_container(tree: Tree) -> list[str]:
     """
     shape = tree.section_shape()
     problems = []
-    for path, _target, cited in tree.citations():
-        own, subs = shape.get(cited, ("", []))
+    for path, _target, cited in tree.cited():
+        own, subs = shape.get(cited or "", ("", []))
         if subs and not own:
             problems.append(
                 f"{path}: cites `{cited}`, whose whole content is in its subsections, so the "
@@ -813,7 +856,8 @@ def check_outcomes_live_in_one_of_two_places(tree: Tree) -> list[str]:
                         f"{RULINGS}: ruling {ruling} names schema § {section}, "
                         f"whose § {number} is not a section of the surface."
                     )
-                elif resolved == SURFACE and section_of.get(slug) != number:
+                elif resolved in tree.parts and section_of.get(tree.whole(resolved, slug) or "") \
+                    != number:
                     problems.append(
                         f"{RULINGS}: ruling {ruling} names schema § {section} but links "
                         f"`{slug}`, which belongs to "
@@ -833,8 +877,9 @@ def check_outcomes_live_in_one_of_two_places(tree: Tree) -> list[str]:
                     "neither a numbered section of the surface nor one of its "
                     "unnumbered `##` headings."
                 )
-            elif resolved == SURFACE and unnumbered_of.get(slug) != section:
-                here = unnumbered_of.get(slug)
+            elif resolved in tree.parts \
+                    and unnumbered_of.get(tree.whole(resolved, slug) or "") != section:
+                here = unnumbered_of.get(tree.whole(resolved, slug) or "")
                 problems.append(
                     f"{RULINGS}: ruling {ruling} names schema § {section} but links "
                     f"`{slug}`, which belongs to "
@@ -900,7 +945,7 @@ def check_binding_statements_cite_the_surface(tree: Tree) -> list[str]:
                 ).replace(os.sep, "/")
                 for m in CITATION.finditer(block)
             ]
-            if SURFACE not in cited:
+            if not any(c == SURFACE or c in tree.parts for c in cited):
                 first = " ".join(statements[0].split())[:90]
                 problems.append(
                     f"{path}: a binding statement cites no section of the surface: "
@@ -943,7 +988,7 @@ def check_configurations_match_the_surface(tree: Tree) -> list[str]:
 def footprint(tree: Tree) -> list[tuple[str, int, int, int]]:
     """(path, lines, characters, directive markers) for every file the checks walk."""
     rows = []
-    for path in [SURFACE] + tree.prose:
+    for path in [SURFACE] + tree.parts + tree.prose:
         text = tree.text.get(path)
         if text is None:
             continue
@@ -963,7 +1008,8 @@ def coarse_citations(tree: Tree) -> list[tuple[str, list[str], list[tuple[str, i
     """
     shape = tree.section_shape()
     by_anchor: dict[str, dict[str, int]] = {}
-    for path, _target, cited in tree.citations():
+    for path, _target, whole in tree.cited():
+        cited = whole or ""
         own, subs = shape.get(cited, ("", []))
         if subs and own:
             by_anchor.setdefault(cited, {})
@@ -995,7 +1041,7 @@ def check_no_document_leaves_a_fence_open(tree: Tree) -> list[str]:
     disagree with it the moment either changes.
     """
     problems = []
-    for path in [SURFACE] + list(tree.prose):
+    for path in [SURFACE] + tree.parts + list(tree.prose):
         for at, closed in fences(tree.text[path]):
             if closed is not None:
                 continue
@@ -1100,7 +1146,7 @@ def check_the_footprint_covers_what_is_walked(tree: Tree) -> list[str]:
     problems = [
         f"{path}: is read by the checks and carries no footprint, so what it costs a reader "
         "is reported by nothing."
-        for path in [SURFACE] + tree.prose
+        for path in [SURFACE] + tree.parts + tree.prose
         if path not in measured
     ]
     if not measured:
@@ -1342,13 +1388,17 @@ def _plant_broken_anchor_between_documents(tree: Tree) -> Tree:
     """
     return _break_the_citation(
         tree, lambda path, _t, _a, match: match.group("path") and path != SURFACE
+        and path not in tree.parts
     )
 
 
 def _plant_broken_anchor_out_of_the_surface(tree: Tree) -> Tree:
     """The surface's own citation of a document's heading, pointed at nothing."""
     return _break_the_citation(
-        tree, lambda path, _t, _a, match: path == SURFACE and match.group("path")
+        tree, lambda path, _t, _a, match: path in tree.parts and match.group("path")
+        and not match.group("path").startswith(f"{PARTS_NAME}/")
+        and os.path.dirname(os.path.normpath(os.path.join(os.path.dirname(path),
+                                                          match.group("path")))) != PARTS
     )
 
 
@@ -1625,8 +1675,38 @@ def _plant_broken_path(tree: Tree) -> Tree:
     return tree
 
 
+def _plant_citation_of_a_missing_part(tree: Tree) -> Tree:
+    """A citation naming a part the surface does not have, its anchor one the surface holds."""
+
+    def missing(m: re.Match[str]) -> str:
+        return f"]({PARTS}/99-planted-no-such-part.md#{_named(m, 'anchor')})"
+
+    tree.text[READER] = CITATION.sub(missing, tree.text[READER], count=1)
+    return tree
+
+
+def _plant_citation_of_another_parts_anchor(tree: Tree) -> Tree:
+    """A real anchor under the wrong part: the host resolves it against that part and finds nothing.
+
+    ⛔ The fragment is a heading of the surface, so a check resolving anchors against the whole
+    text stays green on it; the citation is dead all the same.
+    """
+    first = next(CITATION.finditer(tree.text[READER]), None)
+    if first is None or len(tree.parts) < 2:
+        raise AssertionError(
+            "the front page cites no part, or the surface has one part, so this plant could not "
+            "be built -- which is a plant to rewrite, never a check that held."
+        )
+    target = os.path.normpath(os.path.join(os.path.dirname(READER), first.group("path")))
+    other = next(p for p in tree.parts if p != target.replace(os.sep, "/"))
+    tree.text[READER] = (tree.text[READER][:first.start()]
+                         + f"]({other}#{first.group('anchor')})"
+                         + tree.text[READER][first.end():])
+    return tree
+
+
 def _plant_orphan_section(tree: Tree) -> Tree:
-    tree.text[SURFACE] += "\n## 99. A planted section nothing motivates\n\nIts own text.\n"
+    tree.text[tree.parts[-1]] += "\n## 99. A planted section nothing motivates\n\nIts own text.\n"
     return tree
 
 
@@ -1637,12 +1717,12 @@ def _plant_orphan_subsection(tree: Tree) -> Tree:
     the subsection being unmotivated rather than its parent being so. A plant
     that reddens the branch next door proves nothing about this one.
     """
-    tree.text[SURFACE] += (
+    tree.text[tree.parts[-1]] += (
         "\n## 98. A planted section a document motivates\n\nIts own text.\n"
         "\n### A planted subsection nothing motivates\n\nIts own text.\n"
     )
     tree.text[READER] += (
-        f"\n\n[the planted section](plugins/mjolnir/config/{SURFACE_NAME}"
+        f"\n\n[the planted section]({tree.parts[-1]}"
         "#98-a-planted-section-a-document-motivates)\n"
     )
     return tree
@@ -1656,12 +1736,12 @@ def _plant_citation_of_a_container(tree: Tree) -> Tree:
     exercises nothing: a container nobody cites is permitted, and a citation of
     a section that states something is permitted too.
     """
-    tree.text[SURFACE] += (
+    tree.text[tree.parts[-1]] += (
         "\n## 97. A planted container\n\n### A planted subsection that states the fact\n"
         "\nIts own text.\n"
     )
     tree.text[READER] += (
-        f"\n\n[the planted container](plugins/mjolnir/config/{SURFACE_NAME}"
+        f"\n\n[the planted container]({tree.parts[-1]}"
         "#97-a-planted-container)\n"
     )
     return tree
@@ -1682,12 +1762,12 @@ def _plant_uncited_container(tree: Tree) -> Tree:
     written one level too wide, so is nothing. This was verified by disabling
     the exemption and watching the plant redden.
     """
-    tree.text[SURFACE] += (
+    tree.text[tree.parts[-1]] += (
         "\n## 96. A planted container\n\n### A planted subsection a document motivates\n"
         "\nIts own text.\n"
     )
     tree.text[READER] += (
-        f"\n\n[the planted subsection](plugins/mjolnir/config/{SURFACE_NAME}"
+        f"\n\n[the planted subsection]({tree.parts[-1]}"
         "#a-planted-subsection-a-document-motivates)\n"
     )
     return tree
@@ -1842,7 +1922,7 @@ def _plant_outcome_number_against_wrong_anchor(tree: Tree) -> Tree:
         if match is None:
             return None
         other = next(
-            a for _, _, a in headings(tree.text[SURFACE]) if a != match.group("anchor")
+            a for _, _, a in headings(tree.surface) if a != match.group("anchor")
         )
         return cell.replace(
             match.group(0),
@@ -1899,7 +1979,7 @@ def _plant_outcome_named_section_against_wrong_anchor(tree: Tree) -> Tree:
         subject = match.group("section")
         other = next(
             (slug for slug, title in elsewhere.items() if title != subject),
-            next(a for _, _, a in headings(tree.text[SURFACE]) if a != anchor(subject)),
+            next(a for _, _, a in headings(tree.surface) if a != anchor(subject)),
         )
         return cell.replace(
             match.group(0),
@@ -1914,7 +1994,7 @@ def _plant_outcome_named_section_against_wrong_anchor(tree: Tree) -> Tree:
     above, table = _outcome_table(tree)
     other = next(
         (slug for slug, title in elsewhere.items() if title != named),
-        next(a for _, _, a in headings(tree.text[SURFACE]) if a != anchor(named)),
+        next(a for _, _, a in headings(tree.surface) if a != anchor(named)),
     )
     row = (
         f"| planted | A synthesised divergence | Planted "
@@ -2093,6 +2173,9 @@ VIOLATIONS = [
      _plant_a_rule_that_classifies_nothing),
     ("citations resolve", "an anchor that does not exist", _plant_broken_anchor),
     ("citations resolve", "a valid anchor on a wrong path", _plant_broken_path),
+    ("citations resolve", "a part the surface does not have", _plant_citation_of_a_missing_part),
+    ("citations resolve", "an anchor another part holds, cited under this one",
+     _plant_citation_of_another_parts_anchor),
     # ⛔ One per citer this check reaches and the one above it does not, each
     # selecting by its own family: keyed on reader order instead, two selected
     # one citation and left a family held by nothing.

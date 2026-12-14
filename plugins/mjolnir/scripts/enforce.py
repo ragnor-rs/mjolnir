@@ -181,6 +181,14 @@ CARRIER_CLASS = "guard"
 
 SURFACE = Path(__file__).resolve().parent.parent / "config" / "schema.md"
 
+
+def _surface_text() -> str:
+    """The surface's whole text, read through the one reader of its parts (`config.read_surface`)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config  # noqa: PLC0415 -- the path is set one line up
+
+    return config.read_surface(str(SURFACE))
+
 # The subsections this script is the carrier for, by the anchors the code host
 # would give their headings. Grammar: a heading may be reworded without touching
 # this file only if its anchor survives, which is the bargain every citation of
@@ -3573,7 +3581,7 @@ def questions(surface_text: str | None = None,
         text = (
             surface_text
             if surface_text is not None
-            else Path(reader.surface_for()).read_text(encoding="utf-8")
+            else reader.read_surface(reader.surface_for())
         )
         return list(reader.surface_facts(text)["enums"].get(vocabulary) or [])
     except Exception:  # noqa: BLE001 -- any failure is a named absence to the caller
@@ -7405,7 +7413,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     # --- the surface and the carrier ---------------------------------------
     out.append("")
     out.append("This file is still the carrier the surface and the hooks name:")
-    surface = SURFACE.read_text(encoding="utf-8")
+    surface = _surface_text()
     problems = check_the_surface_still_states_this(surface)
     check("the surface still states every rule this file holds", not problems,
           "; ".join(problems))

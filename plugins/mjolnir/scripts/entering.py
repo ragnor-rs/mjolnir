@@ -39,6 +39,14 @@ PLUGIN_ROOT = HERE.parent
 CARRIER = PLUGIN_ROOT / "hooks" / "hooks.json"
 SURFACE = PLUGIN_ROOT / "config" / "schema.md"
 
+
+def _surface_text() -> str:
+    """The surface's whole text, read through the one reader of its parts (`config.read_surface`)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config  # noqa: PLC0415 -- the path is set one line up
+
+    return config.read_surface(str(SURFACE))
+
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own: the guard
 # arm is a hook, and `running` is the same reading asked of a transcript by hand.
@@ -539,7 +547,7 @@ def self_test() -> int:
     check("and the same entry under another matcher is not read as registered",
           not _plugin_entry(planted))
     try:
-        surface = SURFACE.read_text(encoding="utf-8")
+        surface = _surface_text()
     except OSError:
         surface = ""
     headings = [re.sub(r"[^\w\s-]", "", line.lstrip("#").strip().lower().replace("`", ""))

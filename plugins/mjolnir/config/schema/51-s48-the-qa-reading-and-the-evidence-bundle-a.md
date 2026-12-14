@@ -1,0 +1,152 @@
+## 48. The QA reading, and the evidence bundle a person is handed
+
+A ledger's `passing` ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from))
+says a confirmed test exited zero. It says nothing about the running work, and a reading of the diff
+cannot see behaviour. The QA critic
+([§ 45](48-s45-the-critic-and-the-reader-that-judges.md#45-the-critic-and-the-reader-that-judges-work-it-did-not-write)'s `qa` use) is the reader
+that judges the running work against each criterion, and the critic runs nothing itself. So the
+readings it judges are taken by the role that dispatches it and kept per criterion as an **evidence
+bundle**: what was run, what it executed, at which head and in which environment, with an artifact
+where the criterion is about behaviour. The bundle is what proves to a person that the item's
+criteria are met, and a criterion no reading can establish stands in it as uncovered with its reason
+([§ 15](18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded)'s rule: an uncovered criterion is allowed, and one nobody
+wrote down is not).
+
+This is no facet and no further leg of [§ The loop](03-the-loop.md#the-loop): no key states it and no `carriers`
+entry answers for it. Which role takes the readings is that role's own file, and the reviewing role
+takes them wherever the item keeps a ledger, since launching a change's test tiers is that leg's.
+
+### What a reading is
+
+A reading is one command, run in the item's tree, through the change's test tiers or against the
+running work stood up from that tree. Each one is kept with:
+
+| part | what it is |
+|---|---|
+| `text` | a digest of the criterion's wording in the ledger when the reading was taken |
+| `head`, `worktree`, `config` | § 44's binding, read before and after the run |
+| `environment` | where it ran: always `local`, the tree, the platform, and the names of the variables the command was handed |
+| `command`, `status`, `output` | the command verbatim, its exit status, and its output's tail |
+| `report` | every line of its output § 16's grammar matched, verbatim |
+| `executed`, `skipped` | the count those lines state in [§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s form, and each skip with what it wanted |
+| `artifact` | where one is named: a copy, kept in the store by its digest, of a file the run wrote outside the tree |
+| `state` | `passing` or `failing`, taken from the run |
+
+⛔ **A reading passes only where it exited zero, executed one case or more, and every skip says what
+it wanted.** § 16's executed count is the only evidence a run ran, so a command printing no
+`executed` line reads `failing`, and a bundle edited to read `passing` with no executed count is
+refused when it is read. The count is read off the lines of the output that § 16's grammar matches,
+so a runner's own output beside them is not refused, and those lines are kept: a bundle whose count
+is not what its own lines say is refused when it is read. A command driving the running work prints
+the count itself, one case per behaviour it exercised. A count stated twice settles nothing and
+reads as none. ⚠️ What that holds is the shape, never authorship, as § 44 states for the ledger: an
+edit that rewrites the lines and the count together is a consistent bundle.
+
+⛔ **A criterion reads its latest reading, and only at the state of the tree that reading was taken
+at.** A reading at an earlier head, tree or configuration is **refused**: it is reported as stale
+and named, and it never reads `passing`. A criterion reworded in the ledger since its reading reads
+stale for the same reason. Evidence over a tree that changed while the command ran is refused and
+nothing is kept, which is § 44's rule. So is an artifact written inside the tree, since writing it
+moved the tree, and an artifact the run did not write: a file holding the same bytes before the run
+as after it is evidence about an earlier state, however recently it was left. An artifact gone or
+changed in the store unseats the reading that kept it.
+
+⛔ **A criterion stands as uncovered only with a written reason**, both when it is recorded and when
+a bundle edited by hand is read. A criterion the ledger already stands as uncovered carries the
+ledger's reason here, and a bundle naming a criterion the ledger does not hold is refused.
+
+### Nothing is driven against a live environment
+
+⛔ **A reading's environment is the item's own tree and nothing else.** No reading names another
+environment, and a bundle carrying one is refused when it is read. Three things the carrier reads
+from the configuration hold it:
+
+| what | what the carrier does |
+|---|---|
+| the variables the command is handed | only [§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#what-the-shell-inherits-is-a-list-of-names)'s `environment.inherits`, and `[]` hands none, less every name § 14's report reads as credential-shaped: a reading runs in the item's tree and needs no credential, so one that would reach a live environment is not in its shell even where the role's own shell holds it |
+| a deploy target's own `command` | a reading that runs it is refused, matched on the command's text up to its first placeholder with whitespace folded, so a value filled into the placeholder does not get past it |
+| a command [§ 21](24-s21-a-command-that-could-open-a-session-on-a.md#21-a-command-that-could-open-a-session-on-a-live-machine)'s `live_guard.session_tools` says opens a session | refused unless the machine it names is one `live_guard.local_names` states |
+
+⚠️ An address written into a command some other way is not read, and nor is a deploy command that
+opens with a placeholder, which has no literal to match. What keeps a live environment out of reach
+there is the withheld credential, and a live endpoint that needs none, or a credential whose name
+does not read as one, is reachable by a command that names it. Accepting a deployed item against
+its criteria is [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)'s, and no
+reading here stands in for it.
+
+### The QA critic's pass
+
+The bundle is handed to the critic in its `qa` use as the readings it judges, with the criteria
+from the ledger. Its findings are reproduced and counted as § 45 states, and `qa.py confirm` records
+a pass only where it is the `qa` use, read at the head the tree stands at, with every probe run at
+the tree's state now and none of them counted, over a bundle holding at least one reading or
+reason. Where the findings name the critic's `agent`
+([§ 45](48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced)), the pass carries it and that digest of
+what the critic wrote. The pass is bound to § 44's binding and to a digest of the readings it
+judged, so a commit made after it unseats it,
+and so does a reading taken or a criterion uncovered after it at the same head: the critic never saw
+either.
+
+⛔ **The bundle holds only where every criterion of the ledger reads `passing` at the tree's state
+now or `uncovered` with a reason, under a QA critic's pass taken at that same state.** A criterion
+with no reading is open.
+
+### Where the bundle is kept
+
+Beside the item's ledger, in § 11's store under `qa/` and the same repository name, so every tree of
+one checkout reads one bundle and the teardown that removes a tree does not remove it. Artifacts are
+copied into a directory beside it. The bundle is never committed, for § 44's reason: a bundle
+committed into the tree it describes would move the head it is bound to.
+
+### The section the change's body carries, and the merge ask it holds
+
+The bundle is outside every tree, so the person deciding the merge reads it in the change's body.
+Every body carries an `Evidence` section. Where the item ties its criteria to tests, the section shows those
+too, and the merge ask holds them, by
+[§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them). Like the open-items section, its heading is procedure's
+and no key states it. ⛔ **The section is rendered from the ledger and the bundle, and never written
+by hand**: one row per criterion of the ledger, in its order, with the ledger's wording, the
+reading at the tree's state now, the command, the executed count and the artifact, or the reason a
+criterion stands uncovered. Its first line names the head it was read at, whether the QA critic's
+pass is confirmed there, and whether the bundle holds. Where the item keeps no ledger, the section
+says that in one line. The list of criteria is the ledger's, so the section is no second statement
+of them.
+
+⛔ **The finishing role's merge ask is not put where the bundle predates the change's head.** That
+covers four cases, and § 55 adds two where the item ties its criteria to tests (a tie that does not
+hold, and a named test's latest run taken at another state):
+
+- a criterion's latest reading taken at an earlier head, tree or configuration;
+- a QA critic's pass that is not confirmed at the tree's state now over the readings it judged:
+  none recorded, one taken before the head, tree or configuration moved, and one followed by a
+  reading it never saw;
+- a tree standing anywhere but the head the host reports for the change, or carrying anything
+  beyond that head;
+- a body whose section is not what the ledger and the bundle render now.
+
+The last case is how the section and the ledger cannot disagree. The section runs from its heading
+to the next heading at its own level or above, so text under a subheading inside it is part of the
+section. It is compared line by line with the render, with line endings, trailing whitespace and
+the blank lines around it folded, and nothing else. A hand edit, text added under a subheading, and
+a section left over from an earlier head all differ from the render, and each withdraws the ask
+until the section is rendered again. Rendering replaces the whole section, subheadings included.
+Rendering again does not cure a stale bundle: the render shows the readings as stale, and they are
+taken again at the head. An open, failing or uncovered criterion withdraws nothing. It is shown in
+the section, and the person reads it there.
+
+⚠️ The comparison is made by the finishing role before it asks, not by a host gate. A gate runs
+with what a checkout holds, and the bundle is outside every checkout.
+
+### What the QA carrier holds, and what it never decides
+
+`plugins/mjolnir/scripts/qa.py` is the one carrier. `take` runs one reading and keeps it, refusing a
+command that would reach a live environment. `uncover` refuses a blank reason. `confirm` records the
+QA critic's pass. `read` reports every criterion's evidence at the tree's state now and exits zero
+only where the bundle holds. `render` prints the body's section, or writes it into a body file in
+place of the one there, before the open-items section where there is none. `ask` reads a body and
+the change's head and exits zero only where the merge ask may be put. `path` says where the bundle
+is kept and `form` prints the format. Whether a
+reading exercises the behaviour its criterion names, whether a criterion is about behaviour and so
+owes an artifact, and whether one truly has no reading are the QA critic's and the person's to
+judge. The carrier holds the shape, the binding, the count a pass cannot stand without, and the
+environment.

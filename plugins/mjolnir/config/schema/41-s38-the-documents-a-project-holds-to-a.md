@@ -1,0 +1,288 @@
+## 38. The documents a project holds to a checkable property
+
+```yaml
+documents:
+  carrier: list | none             # required; absent_reason
+  files: ["*.md", "docs/**/*.md"]  # required_when: documents.carrier = list
+  entry_points: ["README.md"]      # required_when: documents.carrier = list
+  graph:                           # required_when: documents.carrier = list
+    - document: "docs/architecture.md"
+      named_as: "architecture"               # how prose names it, where that is not its path
+      may_name: ["docs/requirements.md"]     # the enforced row; `[]` may name nothing, `null` unenforced
+      derived_from: ["docs/requirements.md"] # recorded and held acyclic, never read against the text
+  forbidden: []                    # required_when: documents.carrier = list
+  quoted: []                       # required_when: documents.carrier = list
+  exempt_targets: ["site/**"]      # link targets the build writes and no index holds; omitted, none
+  box_diagrams:                    # optional: absent holds no diagram, as today
+    held: true                     # a boolean; `false` holds no diagram
+    exempt: []                     # `[]` where no block is exempt
+  absent_reason: "…"               # required where the carrier is none
+```
+
+The vocabulary an entry of `graph` and of `forbidden` draws on, stated under the key it belongs to —
+the device [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes) and
+[§ 34](37-s34-the-files-that-carry-a-version-and-what.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes) already use, because a
+member of a list sits at no path a marker can reach:
+
+```yaml
+documents:
+  graph:
+    document:     "<the document, relative to the code root>"
+    named_as:     "<an expression a mention of it matches, where prose does not use its path>"
+    may_name:     ["<each document this one's text may name>"]
+    derived_from: ["<each document this one's content flowed in from>"]
+  forbidden:
+    pattern:        "<the name or pattern that may not appear in a governed document>"
+    reason:         "<what its appearance would mean>"
+    stable_because: "<what keeps the forbidden thing from being reworded into something else>"
+    covers:         ["<a glob of governed documents the entry holds>"]  # omitted where it holds every one
+    exempt:                                                             # omitted where none is exempt
+      glob:   "<a glob of governed documents the entry does not hold>"
+      reason: "<why a document it matches may carry the forbidden thing>"
+  quoted:
+    sentence: "<the sentence quoted back at the document it came from>"
+    document: "<the document it is quoted against>"
+  box_diagrams:
+    exempt:
+      document: "<the document the block is in>"
+      block:    "<an expression the fenced block's own text matches>"
+      reason:   "<why this block is not held to the alignment rule>"
+```
+
+This states what a project's prose documents are held to. It declares no document's content, no
+heading, no wording and no style, each being
+[the boundary](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s middle column read
+against prose: what varies between projects is a graph, a file set and a list of names, which is the
+shape [§ 34](37-s34-the-files-that-carry-a-version-and-what.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes) is carried on —
+the two implementations this facet was read out of arrive already written as data.
+
+This is a facet and no further leg of [§ The loop](03-the-loop.md#the-loop). Nothing is added to that list, no
+`carriers` key answers for it and no role enters it: what is carried is a block of configuration and
+the check that consumes it, which is the shape [§ 15](18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded),
+[§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran) and
+[§ 20](23-s20-the-sections-a-pull-request-body-must.md#20-the-sections-a-pull-request-body-must-carry) already have. A role would have to be on the
+closed list, and [§ 36](39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here) would
+refuse it.
+
+### The three kinds of check, and the one that is admitted with a warning
+
+Two kinds work and one does not, the division both implementations arrived at independently. A
+project states which of its own rules are forbidding and which sentences it quotes, and the kind
+each check is decides what its green is worth.
+
+| the kind | what it holds | when it is sound | what it fails on |
+|---|---|---|---|
+| **computed** | the property is **derived** — a table's cells counted, a link resolved, a codepoint looked for | always, the derivation being independent of how the document is worded | nothing a reword reaches; this is the kind the facet's own checks are |
+| **forbidding** | a name or a pattern **must not appear** | where the forbidden thing is stable — a deleted module's name, a word a rule bans | a forbidden thing that was renamed rather than removed, which is what `stable_because` is asked for |
+| **quoting** | a sentence is **quoted back** at the file it came from | ⛔ **never** | it goes red on an innocent reword, and green when the claim is reworded into its opposite |
+
+A quoted sentence is compared with the whitespace flattened on both sides, because a document is
+wrapped: a sentence that is there spans a line break, and a raw comparison reports it gone — which
+this kind then reads as the claim having been reworded away.
+
+⛔ **A `quoted` entry is admitted and warned about, rather than refused.** Both failure modes are
+named in the warning, because the one that matters is invisible: a project that has written one is
+told that its green says nothing about the claim, not that its configuration is malformed. Refused
+outright, a project already carrying such a check could not state what holds its documents at all,
+and the check would move back out of the facet into a script nobody compares against it.
+
+The kind is stated and never derived from what the entry looks like. A pattern and a quoted sentence
+are the same string to a reader.
+
+### Which documents a forbidding entry holds
+
+A forbidding entry holds every governed document unless it states otherwise, in one of two ways.
+`covers` narrows it to the governed documents its globs match; `exempt` lists globs the entry
+does not hold, each with the `reason` a document it matches may carry the forbidden thing. A
+document that defines a ban names the banned thing, so an entry with no scope fails the very
+document that states it.
+
+An entry stating neither key holds every governed document, and that is the whole of the default.
+The globs are the governed set's own (`*` stops at a separator, `**` crosses one), and a document an
+entry holds is one `covers` matches, or any governed document where `covers` is omitted, and no
+`exempt` glob matches.
+
+⛔ **A scope matching nothing is a red, not a scope that holds nothing.** A `covers` glob that
+matches no governed document, an `exempt` glob that matches no document the entry would otherwise
+hold, and exemptions that together take out every document the entry covers are each reported by the
+check. An exemption carries its reason, and `covers: []` and `exempt: []` are refused at load: an
+empty `covers` would hold no document while reading as holding some, and the absent key is how an
+entry says it holds every one or exempts none.
+
+### The two edges, and which of them is enforced
+
+`derived_from` records where content flowed in, and is never checked against the text. A document
+that does not name what it was built from is correct, so the edge obliges no citation. What is held
+about it is that the record is complete — every governed document has a row — and that the declared
+graph stays acyclic.
+
+⛔ **`may_name` is what is enforced, and it is enforced in both directions**: a document may name
+only what its row allows, and it must name all of it — without the second,
+a row stating an edge the text dropped stays green for ever.
+
+An empty `may_name` row may name nothing at all: a filename appearing in such a document is an edge
+running the wrong way.
+
+`may_name: null` is a third state: the edge is not enforced for that document. One of the two
+projects this facet was read out of governs a document set and declares no reference graph at all,
+so under two states its only options were to list every edge its text happens to carry or to be red
+for ever. `[]` is a decision that this document may name nothing; `null` is the absence of a
+decision, and the run reports how many rows carry it. A project where every row is `null` is told
+the graph half holds nothing.
+
+How a mention is recognised is `named_as`, and a path is only the default. One of the same two
+projects refers to each of its eight role carriers by its slug and never by its filename, so every
+row of its graph would otherwise read as an edge the text dropped — thirty of them. A row stating
+`named_as` is matched by that expression instead; a row stating none is matched by its path, at a
+path boundary, and a link to it resolves either way.
+
+The default form requires a path boundary. The same project carries a root `CLAUDE.md`, a
+`tech/CLAUDE.md` and a `main_website-CLAUDE.md`, and recognises the first with three lookbehinds of
+its own; a plain substring test reports an edge to the root file from every document that
+names either of the others. The boundary reproduces all three, so no key is declared for them.
+
+The graph a machine walks and the statement a person maintains are one thing, read from one place,
+which is why the rows are configuration rather than a table inside a document.
+
+⛔ **Every governed document is a declared node, and a tracked file the globs match that no row
+declares is a stop**, not a skip: a new store of prose is the thing that quietly becomes a second
+authority. A declared document that is not on disk is the same stop from the other side.
+
+Every governed document is an entry point or reachable from one by `may_name` edges. A document
+nothing names and nothing addresses is a document no reader arrives at.
+
+`entry_points` is a list and not one root. Reachability from a single document is false of a set
+whose members are addressed by name from outside the prose: this repository's role carriers are each
+named by the harness that loads them and by no document. Every document declared an entry point is
+one nothing has to name, so a project that declares them all has turned the check off and can read
+that off its own configuration.
+
+### The property a renderer reads differently from its author
+
+A document's own block structure is held, as a computed check. The defect is the absence of a
+delimiter row under a line that begins a table, so there is no name and no pattern to ban.
+
+| what is held | what the defect renders as |
+|---|---|
+| a table's rows agree about how many cells they carry | a row short of a cell silently takes the next column's value |
+| an escaped `\|` is a cell's own character, and the closing `\|` is optional | ⚠️ neither is a defect: both were measured reported as ragged rows that render exactly as written |
+| a line of pipes has a table above it, or a delimiter row under it | a row separated from its own table by a blank line renders as a paragraph with its pipes showing |
+| no document leaves a fence open | everything after the opening is read as code, and every check over that text stops seeing prose |
+
+On this repository, a ruling appended after the blank line that ends a table was answered
+`<p>| 32 | … |</p>` by the host's own renderer while every check over that document was green.
+
+### A link resolves to something the repository holds
+
+Every relative link in a governed document resolves, as a computed check: the target against the
+index, and a fragment against the headings of the document it lands in. A link to a file that is
+gone and a link into a heading that was renamed each render as a working link, and no other check
+here reads either.
+
+| what a link carries | what it is held to |
+|---|---|
+| a relative path, or one opening with `/` for the repository's root | a file, or a directory above one, that the index holds — ⚠️ the index and not the disk, since a file nobody added is a target the host does not serve |
+| a fragment, on a markdown target or on none | a heading of that document, slugged the way the host slugs it with its `-1` suffix on a repeat, or an anchor the document writes |
+| an address with a scheme, or one opening with `//` | ⛔ nothing: it is **not fetched**, since a network read would make the verdict a fact about the day the run happened |
+| a line range, or a fragment on a file that is not markdown | nothing: the host answers both and no heading carries either |
+
+A destination a renderer shows rather than follows is not a link — one inside a fence, a code span
+or a comment — since prose that documents a link's own syntax would otherwise be refused.
+
+`exempt_targets` names the targets a link may reach that no index holds, as globs: a file the build
+writes is the case it exists for. It may be omitted, which defaults to *nothing exempt*, the
+strictest reading available. A project that states nothing is held on every link.
+
+### A box diagram's edges, held where a project turns the check on
+
+A diagram drawn in box characters is held to its own alignment, as a computed check. The defect is a
+corner or a junction whose arm meets nothing — a box's right edge one column off from the corner
+above it, a horizontal run that stops short of the corner it was drawn to — and it is no name and no
+pattern, so no forbidding entry can express it.
+
+| what is held | what is not read |
+|---|---|
+| every **junction** — a character carrying both a horizontal and a vertical arm: a corner, a tee, a cross — is red where an arm lands on a space, past the block's edge, on either column of a wide character, or on a line that does not reach back | a straight run (`─`, `│` and their dashed and heavy forms) and a half line, either of which may end where the drawing does; and an arm landing on text, which is a line drawn to a label — `tree`'s own output puts each nested `└` under the first letter of its parent's name |
+| inside a fenced block that carries a box-drawing character at all | a block drawn only in ASCII (`+`, `-`, `\|`), and a box character written in running prose |
+| columns measured by **display width**: a wide character counts two, a combining mark or a format character counts none, and a tab advances to the next multiple of eight | a character's code point count, which is what a misaligned box is usually drawn against; and an ambiguous-width character's East Asian rendering — `→`, `▶` and the box characters themselves count one, as a terminal outside an East Asian locale draws them |
+
+The red names the line and the column of the junction, and what its arm met. On twelve diagram
+blocks in other repositories three were red, two of them a vertical line one column to the right of
+the tee or corner it hangs from and the third a bracket's end pointing at the gap between two words
+— and none of the twelve, `tree`-shaped listings among them, was red for a reason its author would
+not call a misalignment.
+
+Which character is a junction is read off the character's own Unicode name and never listed: the
+box-drawing block names each character by its arms — `UP`, `DOWN`, `LEFT`, `RIGHT`, and `VERTICAL`
+and `HORIZONTAL` for the pairs — so a light, heavy, double, arc or mixed form is read by the same
+rule.
+
+The check is the project's to turn on, by `box_diagrams.held: true`, and a project that states no
+`box_diagrams` block holds no diagram — a key directly under `documents` that is not required, as
+`exempt_targets` is, since a required key would refuse every existing configuration for a check none
+of them asked for. `held: false` and the block absent are the same answer, and the run says no
+diagram is held rather than reporting the diagrams as aligned.
+
+A block is exempted by a row of `exempt`, and the row names the block by its own text — an
+expression searched in the fenced block's content, inside the document the row names — never by a
+line number, which every edit above the block moves. `reason` is required, for `forbidden`'s reason:
+an exemption whose reason nobody wrote down is one nobody can tell from a misaligned diagram
+somebody silenced.
+
+⛔ **An exemption that matches no block is a red, and so is one whose expression does not compile.**
+The first would silently cover whatever is drawn there next; the second can never be evaluated,
+which is never *matches nothing*.
+
+### Every check carries a violation it reddens on
+
+⛔ **A check ships with a recorded violation, and the suite asserts the red rather than claiming
+it.** The violation is written first: an assertion written before its break tends to match only the
+break its author imagined.
+
+One plant per branch that does real work, not one per check: one violation per check let two checks
+ship with almost no teeth — one testing a citation's fragment while discarding its path, the other
+testing for a bare substring where the rule is about naming a section — and both passed their
+plants.
+
+A plant that reddens the check by another route certifies nothing, so the plant's own text is read
+against the mechanism it is meant to reach rather than against the colour of the run.
+
+### What a red says, and what stays in a project's own script
+
+⛔ **When a check goes red, the assertion is as likely to be wrong as the document.** A check
+force-fixed in the direction of the document rewrites correct prose to satisfy a wrong assertion,
+and nothing afterwards records that this is what happened.
+
+A project's own domain-specific computed checks stay in that project's own script, and this facet
+neither carries them nor names them. What a shared mechanism can hold is the graph, the file set,
+the links, the forbidden names, a document's block structure and its box diagrams' alignment;
+whether a project's five request shapes each have a home in its layout is a property of that
+project's subject matter, and a key pointing at a command that answers it would satisfy
+[§ 36](39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#why-a-utility-has-no-home-on-this-surface-from-either-direction)'s letter and deliver
+nothing. A project's document rules are expressible here to the extent that they are the things
+above.
+
+How the shared check reaches a project's host is the install step's, which writes it as a gate
+wherever this facet is carried
+([§ What the toolkit installs](62-what-the-toolkit-installs-into-a-project.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out)).
+
+### `carrier: none`, and the configurations this key refuses
+
+A project whose prose nothing holds states `carrier: none` with its reason, and gets no check. The
+reader names it among what is unavailable, with the consequence rather than the key alone. A reader
+asked what holds a document then answers *nothing is stated* rather than *the documents are
+consistent*. ⚠️ **`graph: []` is the wrong spelling of it**: that reads as a project that governs
+documents and has not written its rows yet.
+
+Stated as a list, the block states every key and none is defaulted, `exempt_targets` and
+`box_diagrams` excepted, each for the reason its own subsection states —
+[the link check's](#a-link-resolves-to-something-the-repository-holds) and
+[the diagram check's](#a-box-diagrams-edges-held-where-a-project-turns-the-check-on).
+`forbidden: []` and `quoted: []` are a project forbidding and quoting nothing, written; `files`,
+`entry_points` and `graph` carry no empty form, a governed set with nothing in it being a check that
+never fires while reading as one that does.
+
+⛔ **This key is required of every project, so a configuration that does not state it is refused** —
+[§ 1](04-s1-roots.md#the-surface-is-resolved-beside-the-configuration)'s own case: the absent form is stated here
+and in every shipped example, and configurations outside this repository are refused until each
+writes the key.

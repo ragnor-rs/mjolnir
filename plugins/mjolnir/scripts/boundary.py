@@ -73,6 +73,14 @@ CARRIER_CLASS = "guard"
 PLUGIN = Path(__file__).resolve().parent.parent
 SURFACE = PLUGIN / "config" / "schema.md"
 
+
+def _surface_text() -> str:
+    """The surface's whole text, read through the one reader of its parts (`config.read_surface`)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config  # noqa: PLC0415 -- the path is set one line up
+
+    return config.read_surface(str(SURFACE))
+
 # The section this script holds, and the subsections it is the carrier for, by
 # the anchors the code host would give their headings. Grammar: a heading may be
 # reworded without touching this file only if its anchor survives, which is the
@@ -1723,7 +1731,7 @@ def self_test() -> int:
 
     out.append("")
     out.append("This file is still the carrier the surface and the hooks name:")
-    surface = SURFACE.read_text(encoding="utf-8")
+    surface = _surface_text()
     problems = check_the_surface_still_states_this(surface)
     check("the surface still states this section and every arm", not problems,
           "; ".join(problems))
@@ -1761,7 +1769,7 @@ def self_test() -> int:
                   bool(reads_the_comments(roles[name].replace(owed, ""))))
     check("and the surface still carries the rule they cite",
           COMMENTS_RULE[1:] in [_anchor(line.lstrip("# ")) for line in
-                                SURFACE.read_text(encoding="utf-8").splitlines()
+                                _surface_text().splitlines()
                                 if line.startswith("#")])
 
     out.append("")

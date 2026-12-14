@@ -2,8 +2,8 @@
 
 One module per `host.runs.kind`. A module here states a `KIND` and an `ADAPTER`
 and **is** an install; the rule and its reasoning are
-[`schema.md § 3`](../../config/schema.md#the-trackerless-adapter-and-a-kind-with-no-implementation),
-which [`§ 29`](../../config/schema.md#29-the-hosts-run-operations) holds this port
+[`schema.md § 3`](../../config/schema/06-s3-tracker-port.md#the-trackerless-adapter-and-a-kind-with-no-implementation),
+which [`§ 29`](../../config/schema/32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations) holds this port
 to rather than restating -- and this package points at rather than copying.
 
 Three things true of this directory and stated nowhere else:

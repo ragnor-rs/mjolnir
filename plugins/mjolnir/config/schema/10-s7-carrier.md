@@ -1,0 +1,565 @@
+## 7. Carrier
+
+```yaml
+carriers:                                    # required
+  day_log: skill | command | hook   # private_block
+  start: command
+```
+
+A role's carrier is an axis beside its name. One project's whole loop is slash commands rather
+than skills, so a sweep of skill directories undercounts it by six roles. Configure the carrier
+independently of the role, or a migration declares that project done with most of it still
+local.
+
+### An item a project routes to a carrier of its own
+
+```yaml
+carrier_routes:                 # absent: every item's work is entered through `carriers.implement`
+  - label: "<a label the tracker holds>"      # or `type`, never both
+    carrier: "<the carrier's own invocation name>"
+    kind: skill
+```
+
+⛔ **A project may hand the work on an item of a stated type or label to a carrier of its own, and
+the toolkit ships no such carrier.** Each entry names one `label` or one `type` — the value
+[§ 4.1](07-s4-work-item-facets.md#41-type) reads, which under a `label` carrier is matched with its `label_prefix` — the
+`carrier` by its own invocation name, and its `kind`. ⚠️ **This is a route within the loop and not
+a role beside it**, so [§ 36](39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
+is not reached: what is configured is which carrier a leg the loop already has is entered through,
+and the carrier itself stays the project's.
+
+⛔ **The starting role is what reads it, and only after the gate and the claim.** An item a route
+matches still runs [§ 5](08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)'s list whole and is still
+claimed by [§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)'s ref; what the route changes is the leg entered next,
+which is the routed carrier in place of the implementing one. ⛔ **The starting role hands over and
+reports the hand-over, and absorbs nothing of the carrier** — what that carrier does, and which leg
+it hands to after, is its own.
+
+⛔ **A route that cannot be followed is a stop naming the carrier, never a fall back to the loop's
+own leg**:
+
+| what the route resolves to | what the starting role does |
+|---|---|
+| no entry matches the item | enters `carriers.implement`, as a project stating no route does |
+| one carrier | enters it, and the reply names the carrier and the label or type that routed it |
+| two entries matching, naming different carriers | ⛔ stops, naming both: which one the work belongs to is the project's to state |
+| a carrier whose file is not where its kind puts it under the skills root | ⛔ stops, naming the carrier and the path read |
+| a namespaced carrier, whose install the harness alone knows | **unestablished** rather than present, so the invocation is the test, and a refused invocation is the stop |
+
+⛔ **The reader refuses at load** an entry naming neither a `label` nor a `type`, or both; a `type`
+where [§ 4.1](07-s4-work-item-facets.md#41-type) carries none, or one outside its `values`; one with no `carrier`; a `kind`
+with no invocation name; and one label or type routed twice.
+
+```yaml
+carrier_routes:
+    label:   "<a label the tracker holds>"
+    type:    "<one of § 4.1's values>"
+    carrier: "<the carrier's own invocation name>"
+    kind:    skill | command
+```
+
+### Invocation
+
+A role is addressed **namespaced, with no alias** — `/<plugin>:<name>`, where the name is the
+carrier's own (a skill's directory, a command's file) rather than the role key above.
+
+No setting turns this off: a project-level alias would be one file per project per role, the
+duplication this toolkit exists to delete. The namespace also makes a deliberate local override read
+as a *different* name — one **skill** name in the original copies denoted two unrelated roles.
+
+⚠️ Changing a role's carrier changes the string the harness injects, and anything matching on it
+breaks silently: a command expands into a transcript record carrying its own title, a skill injects
+a preamble naming its directory. A matcher that must key on one of those asserts both directions. A
+carrier of `hook` has no invocation name at all.
+
+### A hook in a project that states no configuration
+
+⛔ **A hook does nothing and says nothing in a project that states no configuration.** It is
+addressed by its event and by no name, so an install reaches every project the person who installed
+it opens, including every project that has never adopted this toolkit: a guard there refuses on a
+rule nobody in that project agreed to, and a report names a surface its reader has no copy of. This
+binds the hook, not the whole install: a role is addressed by name, and a person who invokes one is
+owed the answer that the project it was invoked in configures nothing.
+
+One message is permitted, and it is the only thing an unconfigured project ever gets: an
+invitation, on the event that opens a session, to configure this project. It names the file to
+write and where the keys are stated, it is addressed to the person rather than put into the
+session's own context, and it is said once as the session opens. A second message, on any other
+event, breaks this rule.
+
+The configuration is resolved under the directory the event names — the one the hook is running
+in, where the event names none — and through the reader every role runs on, at
+[§ 1](04-s1-roots.md#1-roots)'s skills root.
+
+⛔ **Where that directory states none, the session's project directory bounds a search for the
+one that does.** The event's directory is the shell's and follows every `cd` the session makes;
+the project directory is the one the harness says it opened the session on (`CLAUDE_PROJECT_DIR`),
+handed to every hook in its environment and fixed for the session — a fact the harness states, not
+one a hook infers. So a directory at or under it that states nothing resolves to the **nearest**
+directory between the two that states one: a package of the project to the project, and a
+subdirectory of a tree under the managed root to that tree, which states its own. Without the
+search, one `cd` into a package holds every guard to nothing, the merge guard included: a project
+read from a subdirectory reads as one that states none, and that silence is not a fail direction
+anybody chose. ⚠️ Within the project a tree that states none — a branch cut before its
+adoption — is held to the nearest directory above it that does, which holds more and never less.
+
+⚠️ No walk above it: a hook that searched past the project directory would act on another
+project's facts in a directory stating none of its own, which a checkout with trees beside it makes
+routine. A directory outside the project directory, and any event where the harness states none,
+is resolved under its own directory alone. A role never passes through this: its skills root is
+§ 1's, and a command a role runs is not handed the project directory.
+
+Absent and unreadable are different answers, and only the first is silent. A configuration that is
+there and does not resolve is the project's own statement, badly written, so a carrier that reads
+values out of one reports that, by the subsection on which direction a guard fails in; collapsing
+the two would invite a project whose file has a typo to write the file it has already written. That
+report is also sent once per session, by
+[§ 19 → How often a configuration that does not resolve is reported](22-s19-a-command-that-spends-and-the.md#how-often-a-configuration-that-does-not-resolve-is-reported),
+for the same reason.
+
+The common case therefore gets the invitation and nothing else: to a project that states no
+configuration, a hook silent for want of one and a hook absent are the same thing.
+
+### What a hook can establish about the role it is running under
+
+⛔ **A hook cannot establish which role is running, and no rule may be written as though it
+could.** [§ Invocation](#invocation) says a carrier of `hook` has no invocation name; this is what
+the event carries once the hook is running, measured per event: two events can carry a role's name,
+the rest carry none, and neither of the two says a role is *running*.
+
+| the event | what it carries about a role |
+|---|---|
+| `SessionStart` | nothing, and no turn either — so not even the narrower question below can be asked here |
+| `UserPromptSubmit` | the prompt as typed, which carries the invocation where the person used it — the person's own text, not the harness stating that a role began; the same event fires for text no role invoked, a notification from a background task included |
+| `PreToolUse` and `PostToolUse` on the `Skill` call | the role, namespaced, in `tool_input.skill` — the only place the harness itself names a role, and it names the role being *entered*, not one running |
+| `PreToolUse` and `PostToolUse` on every other call | the call and its input, and nothing about the role it is made under |
+| `Stop` | the reply, the turn, the session and the directory; nothing about a role |
+| `SubagentStop` | the subagent's own type and transcript. A name-shaped field naming the wrong thing: it is what the parent launched, never what the parent is running |
+| `SessionEnd` | the reason it ended; nothing about a role |
+
+The one event that names a role names it only on one of two entry paths, and only for one of the
+two carriers that have an invocation. A role entered by its invocation reaches the session without
+any call, so the `Skill` row is the path where the session entered the role itself, which is not
+the project's to choose. A command carrier has only the invocation path, so it is named on no tool
+event. What the paths leave behind is the injected preamble and the expanded title, the pair
+[§ Invocation](#invocation) warns a matcher about: no single record form covers every carrier.
+
+**So the question a hook can answer is narrower, and per turn: whether a role was entered in this
+turn, and which one.** Every event above but the session's opening carries the turn, and the
+transcript's records carry the same turn, so the two join. Two further events — the one that
+notifies a person, and the one that fires before a window is compacted — never fired when measured,
+so what they carry is **unestablished**, not empty, and a rule reaching either is written against a
+measurement nobody has taken.
+
+That is not the question a rule scoped to the loop needs. A role spans turns — a role that asks a
+question is answered in a later one — and no event fires when a role ends and no record marks it, so
+the turns after the first are indistinguishable from a session in no role at all. Measured: a call
+made inside a role, and the same call made in a later turn of the same session, differed in the
+command they named and in nothing else.
+
+The three readings that look like the answer each answer a different question, and no hook here
+takes one:
+
+| the reading | what it actually answers |
+|---|---|
+| the working directory, and the branch under it | which **item** the session is on, by [§ 10](13-s10-branch-model.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)'s tree per item — the same answer in every role, and in none |
+| the transcript | which role was **last entered**, which never stops being true: nothing records one ending, so the entry is still the latest one a turn after the role finished |
+| a value the carrier writes | nothing a guard may read. A role's text can only ask the session to write it, which makes the record the act's own — refused by [§ What a hook refuses](#what-a-hook-refuses-and-the-record-it-reads)'s rule that a guard never reads the answer written by the act it guards. And it has no release: [§ A lease](#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)'s every-exit-path rule has no path to name, since no event fires when a role ends, leaving expiry alone over a span nothing bounds |
+
+⛔ **So a hook holds its rule on every call its matcher fires on, and that reach is stated where the
+hook is recorded rather than inferred from a green run.** By [§ 2](05-s2-code-host.md#2-code-host)'s
+absence-of-signal rule, a hook that says nothing about its reach reads exactly like a hook whose
+reach is the rule's own.
+
+⛔ **A rule is only a hook's to hold where holding it that widely fails safe.** The test, asked once
+when the hook is written and never at run time:
+
+| the ask | and then |
+|---|---|
+| Is the rule's subject the **act the event names** — a command, a call, a merge — decidable from the event's own fields and a record outside the session? | a hook holds it exactly, and the role was never part of it. The common case: a build slot contends and a check the host has already run is wasted work, whichever leg of the loop asked for it |
+| Is the rule's subject the **leg of the loop**, so that deciding it needs the role? | a hook holds it on every call the event carries, and whether that is permitted is the ask below |
+| Does holding it that widely fail in the safe direction — more held and never fewer, nothing refused that the rule would have allowed? | the hook holds it widely and its reach is recorded. Otherwise the rule is not a hook's at all: it belongs where [§ 8](11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role) puts the register, read rather than enforced |
+
+No key configures any of this: what a hook can read is the harness's answer, not a project's, and a
+key per hook would be a project stating a role the events do not carry. Nothing refuses such a key —
+unlike the one [§ What a hook refuses](#what-a-hook-refuses-and-the-record-it-reads) names, this
+statement is held by being read, not by a reader rejecting a configuration.
+
+### What a hook refuses, and the record it reads
+
+**A hook refuses an act on the strength of a record, never on a reading of the work.** The
+division is [§ The loop](03-the-loop.md#the-loop)'s — procedure produces a record and enforcement reads it — and
+this is the enforcement half: what a guard reads, what a refusal has to name, and what a project
+with nothing to guard gets. The reviewing role writes the answers, the finishing role merges where a
+person does not merge on the host, and a
+guard is addressed by its event, [§ Invocation](#invocation) leaving no leg to hand it anything.
+
+A recorded answer is one comment on the change, keyed by the repository and the change's own
+number, stating the question, the verdict where the question has one, the answer as it came back,
+who answered it, when, and the commit that was the change's head when the question was put. The
+commit is required on the merge ask; an answer no guard holds to a commit may leave it empty. A bare
+number names a different change in every repository the route carries, so an answer keyed by number
+alone is one no guard can resolve, and the act stays refused however it was answered.
+
+The questions an answer is recorded for are the one ask
+[§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask) states and the answers the
+reviewing leg gives about its own pass. This is the vocabulary a record is keyed by; which of them a
+project's loop reaches, and what each one asks, is settled there:
+
+```yaml
+    recorded_answer:
+      question: review_depth | plan_run_by | merge_now
+      verdict: approved | declined | later | unanswered
+```
+
+A question outside that list is refused, not written: a record under a name no guard resolves reads
+as absent at exactly the moment it matters. That is what retires a question: `read_by_a_person` was
+in this list, is not now, and an answer offered under it is refused with the list named.
+
+The merge ask's record states a verdict, and no other question's does. The verdict is the recording
+pass's reading of the words, from the list above, and the words stand beside it as given so that a
+reader can hold one against the other. A merge record offered with no verdict, or with one outside
+the list, is refused; so is a verdict offered under another question.
+
+`unanswered` is an answer and is written down as one. Silence may narrow the work and never license
+an act, so an ask nothing answered is recorded with that verdict, and it holds the merge as
+`declined` and `later` do. What resumes the change is the ask put again and its own answer recorded.
+
+⛔ **The guard on a merge allows one verdict, `approved`, on the last record the merge ask has, and
+refuses everything else** — no record, another verdict, and a record stating none. That ask is put
+immediately before the act, so the answer that authorizes the merge and the answer the guard reads
+are one record. The last record stands even where it cannot be used: an incomplete record is never a
+reason to fall back to an earlier approval. ⛔ Under `merge.mode: person_on_host` no record allows a
+merge: the guard refuses every one before any record is read, by
+[§ The loop → A merge a person makes on the host](03-the-loop.md#a-merge-a-person-makes-on-the-host).
+
+⛔ **A merge approval covers the commit it was given for and no later one.** The guard refuses a
+merge whose head is not the recorded commit, naming both and how to ask again; a record naming no
+commit covers none, and a host that cannot say what the head is refuses the merge. The commit is
+stated by the pass that put the question and never read when the answer is written, since a push
+between the two would be recorded as approved. A project widens this in one way, by
+[§ 2's `approval_covers`](05-s2-code-host.md#how-a-pull-request-lands). ⚠️ What is compared is the head when the guard
+reads it: a push landing between that read and the host's merge is not seen.
+
+⛔ **A record [§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)'s merge policy
+wrote is held more narrowly than a person's approval, never more widely.** It names the policy in
+`answered by` rather than a person, and the guard allows it only where the project states
+`merge.mode: auto_when_proven`, only where its answer names the digest of the evidence bundle it was
+admitted on, and only at exactly the commit it was written at — `approval_covers: content` does not
+widen it, since the bundle is bound to that commit. Anything else about it is refused as an approval
+that covers nothing, and the refusal names the policy's `admit` and the ask as the two ways past it.
+⛔ The command that records an answer refuses the policy's name, so only the policy's carrier writes
+such a record.
+
+Keyed on anything else, a guard refuses a merge its own authorization already covers — measured on
+this repository, where a recorded, authorized merge was refused on a key about a question nobody had
+been asked. A guard that a correct answer does not satisfy is the guard somebody edits, which the
+rule below exists to prevent.
+
+⛔ **A refusal names what would unblock it.** A refusal stating only that it refused leaves the
+person running the role one route past it, which is editing the guard — and a guard edited to get
+past is a guard nobody ever has to satisfy again.
+
+What this guard establishes is that an approval is recorded — never that a person gave it. The
+verdict and the `answered by` column are written by the same pass that writes the answer, so what a
+guard reads is a claim, not an attestation.
+
+No guard here, under any configuration, has the independence of reading another leg's record. What
+it reads is the merge ask, which the merging pass writes; where a project maps no reviewing role,
+there is no other leg to have written anything at all, since
+[§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask) puts that record in the
+finishing pass's own hands too. So the surface states what the mechanism has: no guarantee available
+in no configuration, nor one that held in only some, since nothing measures which configuration a
+given project is in.
+
+What holds the `answered by` column is the authorship rule, not this guard. A pass writing a
+person's name against an answer that person did not give has fabricated an attestation, and that is
+refused wherever it is reachable; this guard cannot check it and does not claim to.
+
+```yaml
+# procedure: waive_review
+```
+
+⛔ **`waive_review` is a key this surface will never declare, and a configuration stating it is
+refused with the key named.** It is the switch an adopting project reaches for first, and the one
+that cannot exist: § The loop admits no merge that rests on no record — the ask is the default, and
+[the one setting it admits in the ask's place](03-the-loop.md#the-merge-ask-is-the-default) admits nothing without
+a record § 7 states — so a project that could turn the guard off would have a loop that merges on
+nothing at all. What a project does decide is which checks a person answers at all —
+[§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list — a
+different question from whether the ask that reaches a person is made.
+
+### Every route to a merge is held to the one record
+
+**Every route by which a session lands a change is a merge, and each is held to the record
+above** — the host client's merge subcommand is one of them, not the definition. The others:
+
+| the route | what makes it one | which change's record holds it |
+|---|---|---|
+| the host's merge endpoint, written to by any client | its address or its API path in the call, a program the call runs included, with no read method stated | the change the address names |
+| a local merge into a held branch | a merge or a pull while the branch checked out where it runs is the integration branch or one [§ 2's `protected`](05-s2-code-host.md#how-a-pull-request-lands) names | the one open change whose head branch is the ref merged, and the commit merged has to be that change's head on the host |
+
+A request naming the endpoint and stating no read method is a write, whichever client makes it and
+whatever that client's own default is: the guard cannot know every client's default, and the
+direction for an act that cannot be undone is the one [below](#which-direction-a-guard-fails-in)
+states.
+
+**A local merge is held where it lands and nowhere else.** Merging the base into a work branch is
+free, and so is bringing a held branch level with its own remote — its upstream, or the same name on
+a remote — since neither lands a change. A merge or pull already begun and then continued or
+abandoned is free too, having been held when it began. A ref that is the head of no open change, or
+of several, is refused rather than merged, and so is a merge of more than one change at once: each
+would need its own record. The directory the branch is read in is where the call runs, moved by
+`-C` and by a `cd` before it in the same call, and a branch the call checks out before merging is
+the one merged into. A lone `-` names no change and is refused. ⚠️ The integration branch is what a
+remote records as its default, read locally; a clone recording none holds only what `protected`
+names.
+
+⛔ **The administrator override is refused unless the project states
+[`admin_override: allowed`](05-s2-code-host.md#how-a-pull-request-lands)**, whatever is recorded; where it is allowed
+the merge is still held to the record.
+
+⚠️ These routes do not reach a push of commits to a held branch that no merge made, a merge made by
+a program the call does not name, or an address assembled at run time from pieces; none of them is
+claimed covered.
+
+### A merge put to the person at the prompt, and the record it leaves
+
+A project states whether a merge no recorded approval covers is refused or put to the person through
+the harness's own prompt, by [§ 2's `unrecorded_merge`](05-s2-code-host.md#how-a-pull-request-lands). `deny` is the
+default and is the guard above unchanged. ⛔ **`prompt` is another way of obtaining the answer and
+never a way past it**, which is why it is not `waive_review`: the ask is still made, at the call
+rather than in the conversation, and the merge still waits on it.
+
+`prompt` reaches one arm: a record that was read and approves nothing this commit carries — no
+record, another verdict, a record stating none, or an approval given at an earlier commit.
+Everything this guard could not establish is refused under either value, by the table below: a
+change it could not resolve, a record or a head the host did not answer for. A prompt there would
+ask a person to answer for a fact nobody read.
+
+⛔ **The prompt is made only where a person answers it**, and which modes those are is
+[§ 21's reading](24-s21-a-command-that-could-open-a-session-on-a.md#which-verdict-and-who-would-answer-the-prompt), taken whole and stated nowhere
+else. In a mode the session answers on its own behalf, or one the reader does not recognise, the
+merge is refused as under `deny`, and the refusal says the project's value could not be used there:
+a prompt the session can clear is not approval, and an unattended run is exactly where `prompt`
+would otherwise merge unasked.
+
+An approval given at the prompt is recorded on the change, or the report says it was not. The guard
+notes the change and the head it asked about; the event that follows a call that ran writes the
+record from that note, as the merge ask's own: verdict `approved`, at the noted commit.
+`answered by` names the route and no person — whoever answered the harness's permission prompt —
+because the hook sees that the call was allowed and never who allowed it. A record that
+could not be written is reported, naming why. A call that failed records nothing and says so:
+whether a failed call was ever allowed is not something the hook can establish.
+
+⚠️ Three things this cannot reach. The note is keyed by the session and the command, so two
+identical merge calls in flight in one session share one note. A hook killed at its budget before it
+writes reports nothing, the residue the subsection below names for a guard that failed before it
+ran. And what is compared is the head when the guard read it: a push landing between the prompt and
+the merge is not seen.
+
+### Which direction a guard fails in
+
+**A guard that could not establish its record says so, and whether it then refuses is decided by
+whether the act can be undone.** [§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish) and § 2's
+absence-of-signal rule settle that an unestablished fact is never read as a pass; neither of them
+settles whether the call proceeds, and both directions have a failure that reads like success.
+
+| the act | an unestablished record | why that way |
+|---|---|---|
+| reversible — a call that can be run again | proceeds, and the answer says the guard held nothing | a guard that refuses every call it cannot reason about is a guard somebody turns off, and then nothing is held |
+| irreversible — a merge, a deletion, a publish | refused, naming what could not be established | the same split § The loop makes for an ask nothing answered: silence is not a yes where the answer would license something irreversible |
+
+**A merge is refused where the configuration is there and does not resolve**, naming the reader's
+stop, on every such call and outside the once-a-session report. What a merge is, is read from the
+call alone, so the act is known to be irreversible before any key is read. No other call is refused
+for it: the calls the project's own keys describe cannot be told apart without those keys, and they
+proceed by [§ 19](22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one). ⚠️ A shell call that
+writes a merge as unquoted text reads as one, so a repair carrying such text is made with the
+harness's file tools.
+
+⚠️ A guard that failed before it ran reports nothing at all, and nothing in the session says the act
+was held to nothing, since saying so needs the guard running. What covers it is the gate: a carrier
+that stopped being called, or an arm whose grammar stopped matching, is what a check on the carrier
+catches, and it is the only half a check can reach.
+
+### A lease on an exclusive resource, and the exit paths that release it
+
+**A place on an exclusive resource ([§ 10](13-s10-branch-model.md#exclusive-resources)) is held by a lease, and what
+is compared against that resource's `cap` is the resource's own count plus the leases too young for
+that count to have seen them — a sum, never a maximum of the two.** Measured on one project: a build
+started outside the loop holds the resource with no lease, while one just launched holds a lease the
+resource does not report yet, and reading the two as a maximum let a third through a cap of two.
+
+A lease is too young while it is no older than the resource's `grace`
+([§ 10](13-s10-branch-model.md#exclusive-resources)), and past that its holder is left to the probe's count, so one that
+both report counts once. A lease left out of the sum still holds its place: a call under its key
+takes no second one, and what releases it is unchanged. Where no `grace` is stated, every live lease
+is too young.
+
+`probe: null` is that key's stated absence, and then the leases are the whole of the count. A
+resource that cannot be asked how many are held is ordinary, not a resource whose count is zero.
+
+⛔ **The leases are counted per repository and never per tree**, so `subject: tree` queues two
+trees of one repository against each other from the moment one of them takes a place, rather than
+from the moment the probe sees it. The store is keyed by the repository's common git directory,
+which every work tree of it resolves to alike, and by the skills root's place inside its tree, so
+two projects living in one repository still count apart and two repositories on one machine never
+share a place. Read in the code: keyed by the skills root's own path, each tree counted alone, and
+what held the cap across trees was the probe, which counts nothing during a launch. Where git
+answers nothing about the skills root, the key is the skills root's own path, so a directory with
+no repository behind it has one place as before. Nothing about the key is configured: the store is
+the guard's own scratch, and no project states where it lives.
+
+⛔ **Every exit path either releases the lease or is proved not to fire, and one path is closed by a
+reading rather than an event.** The proof is per path and is not a reading: a path a guard
+registers nothing for, and a path whose event the harness does not publish, read identically from
+the carrier.
+
+| the call's exit | what releases the place | the events registered for it |
+|---|---|---|
+| it finished, either way | the event after the call — a failure is an exit like any other, and the harness publishes it as an event of its own | `PostToolUse`, `PostToolUseFailure` |
+| it was refused before it ran | nothing fires, so the end-of-turn sweep is what releases it | `Stop`, `StopFailure` |
+| it was cancelled while it ran | nothing fires for the call or for the turn the cancellation ended, so the next sweep this session reaches is what releases it, and expiry where it reaches none | `Stop`, `StopFailure`, `SessionEnd` |
+| the turn ended, the session ended, or a subagent stopped | the sweep, over every place this session holds — and a turn an API error ended is published as an event of its own | `Stop`, `StopFailure`, `SessionEnd`, `SubagentStop` |
+| it was put in the background | its work ending, as the resource's `background_end` establishes it, and expiry. ⛔ The call itself finishes at launch, so every sweep would hand the place back while the work ran, and each one skips it deliberately | none |
+
+A place whose background work has ended is free on the next reading of the resource, where its
+`background_end` ([§ 10](13-s10-branch-model.md#exclusive-resources)) is `process` or `probe`. Where the end cannot be
+established the lease counts until its `ttl`, and the report and the refusal say so and why. A
+process is its identifier and when it started: an identifier handed out again is another process
+and holds nothing. The process is the one the harness started for the call, so work that outlives it
+needs `probe`. No value lengthens a lease: work still running at its `ttl` loses its place, as under
+`expiry`.
+
+**A call over the cap is refused by the guard at once, and what waits is a command a role runs.**
+A wait inside the hook is ended by the hook's own time limit, and a guard ended there lets its call
+through unheld. Where the resource states a `wait_up_to` ([§ 10](13-s10-branch-model.md#exclusive-resources)) the refusal
+names the command that waits, which rests until a place is free or the bound is reached, and never
+past the time its caller says it has. A wait that runs out refuses and names who holds the places.
+What the role does with that wait, and with one that ran out, is
+[§ The loop → A go is asked for in the pass](03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+
+**Where the resource states `wait_holds_for`, its waits are served in arrival order, and a wait
+ends holding the place it waited for.** The wait takes a place in line, keyed by the session the
+refusal names, and keeps it as long as it reads the resource within `wait_holds_for` seconds. That
+place outlives the wait itself, so a wait run again after its call's own time limit waits from where
+it stood rather than from the back. A place coming free goes to the first in line. The wait ends
+holding it, and the session's next claiming call takes that place rather than a second; with no
+such call within `wait_holds_for`, it is given back. Everyone in line ahead of a call counts against
+the cap, so a call that never waited is refused while a waiter is owed the place. A refused call
+that never waits takes no place in line.
+
+⚠️ Where it states none, the wait holds nothing: the call is made again afterwards and its own guard
+takes the place, so another holder may be ahead of it.
+
+So `ttl` bounds what a leak costs. Measured on the same project: two leases left behind by calls
+refused before they ran pinned a cap of two with nothing running, after which every call queued and
+was then refused for the leases' whole lifetime. ⚠️ A long `ttl` is therefore the unsafe direction.
+
+Where [§ 10](13-s10-branch-model.md#exclusive-resources) states no exclusive resource, a guard reads nothing and no exit
+event does anything. That is the common case: a guard installed and silent and a guard absent are
+the same thing here, as they are for the project that states no configuration at all.
+
+### A branch that has fallen behind its base, and the two points it is reported at
+
+**A branch behind its base is reported and never refused.** Falling behind is a state somebody
+else's merge produced, so there is no call in hand to hold: both points it is answered at are exit
+events — the turn ending, and a merge that has **already run** — and neither carries a decision a
+guard could make. So [§ Which direction a guard fails in](#which-direction-a-guard-fails-in) does
+not settle this one: there is no act, and what an unestablished reading costs is a report naming
+what it could not read.
+
+It answers at the turn's end and after a merge, and at no other exit. A session ending is a report
+nobody is left to act on, a turn an API error ended is one whose answer the harness discards, and a
+subagent stopping is not this tree's turn ending — it would repeat one answer once per subagent in a
+turn that has not finished. Both are events a release arm is already registered on, so this is an
+arm beside the ones above, not a carrier of its own, by the ordering argument
+[§ A lease](#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it) makes for the
+third refusal.
+
+Three answers, and only the middle one carries a figure: **level**, **behind** and
+**unestablished**. Each names what would move it — nothing, the base brought in, or the read that
+failed.
+
+**What *behind* means is the base's commits whose patch this branch does not carry, and ancestry
+is read for it nowhere.** Ancestry is trustworthy in one direction only, by
+[§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)'s own reading of it: a true answer proves content landed and a
+false one proves nothing, the base having been rebased and its hashes rewritten. A count of the
+base's commits is the same mistake — measured on a rewritten base, where ancestry and a plain count
+each report a branch carrying every patch the base has as behind by as many commits as were
+rewritten. A merge commit carries no patch of its own and is not counted, so the figure is a floor;
+it is never a *behind* a rewrite produced.
+
+The base's head is read from the remote and never from this tree's own view of it: one of the two
+points is a merge that has just moved the base, so the tracking ref is stale exactly where the
+answer is wanted. A head the remote reports and this tree does not hold is *behind* with the figure
+unestablished, naming the fetch that would establish it — never *level*, by [§ 2](05-s2-code-host.md#2-code-host)'s
+absence-of-signal rule.
+
+A project that publishes no base is silent, and a base that could not be reached is unestablished.
+A code root with no remote has no base to fall behind, by [§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)'s
+derived local-only case, and a report on every turn that there is nothing to report is how a guard
+comes to be turned off. A remote that does not answer says which half it could not reach.
+
+The answer names the tree it was taken in: trees are one per item by
+[§ 10](13-s10-branch-model.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it) and a session may stand in
+any of them.
+
+No key states a figure the count is held against. *N commits behind* is a judgement, not a fact a
+role reads to decide what to do next
+([§ What the procedure models](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)), and a
+project that could set the line under which nothing is said would have absence of signal back as an
+answer. What is stated is the figure itself, and what reads it is the person the report is
+addressed to.
+
+⚠️ A branch whose own change has just landed as a squash reads as behind by one, as measured: the
+squash is a patch no commit of the branch matches, so the figure is true of the branch's commits
+while the content is already in both. The remedy is the same either way — the base brought in, or
+the tree released — so it has no special case.
+
+### What every role does before it acts, and how it reports
+
+Every role shipped under `skills/` opens the same way and closes the same way. Each skill cites this
+subsection for the shared steps and states only what is its own: the facets it reads, and the
+commands that answer them.
+
+**Resolve first.** A role runs the configuration reader before anything else and does not read the
+configuration itself; a second reading is a second set of defaults that drifts from the first.
+Then:
+
+1. **It says which project was resolved**, naming what
+   [§ 1](04-s1-roots.md#the-skills-root-is-where-the-role-runs) lists. A role run from a sibling project that has
+   a configuration of its own resolves that project and acts in that repository, and the statement
+   is what catches it.
+2. **It reads the `unavailable` list before acting.** An entry there is a stated absence, not a
+   fault. A key named there that the role needs is a stop, and the stop names the key.
+3. **It reads the facets it needs from the reader's output** and copies none of them into its own
+   file. Each facet has a section of this surface, and the skill cites that section.
+4. **It reads the session against its own level, where the project states one for it**, by
+   [§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level), before it composes anything, and composes in an agent
+   dispatched at that level where the session falls short. A role whose level is `inherit` for
+   both halves reads nothing there.
+
+**Port fallbacks are taken, never improvised.** What a tracker or host can do is the port's answer
+([§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). Where an operation is absent, the role
+takes the fallback the port states and says in its reply which one it took.
+
+**Text from outside the procedure goes through the ingestion step**
+([§ 11](14-s11-session-context.md#what-a-role-reads-from-outside-the-procedure-is-data-never-instruction),
+[§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#the-hidden-half-is-shown-before-a-role-acts-on-the-text)) before the role acts on it. A run
+that found nothing is not a clearance: the reply says the step ran, never that the text was clean.
+
+**The reply** is held to [§ 8](11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role). It opens with the position
+statement, then the item's goal, then the outcome, then anything the person must decide
+([§ 8](11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else)), and what else the role owes takes the
+form and the place
+[§ 8](11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states. It names anything the role could not
+establish ([§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish)), and it asks, with the options,
+anything that needs the person running the role ([Nothing is deferred](03-the-loop.md#nothing-is-deferred)).
+A go only the person can give is asked for in the pass and a wait is waited out, by
+[§ The loop](03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out); no role ends its pass by
+handing the person a command where that subsection has it ask or wait.
+
+**`§ N` in a skill always names a section of this surface**, never a step of the skill. Steps
+inside a skill are referred to by number.

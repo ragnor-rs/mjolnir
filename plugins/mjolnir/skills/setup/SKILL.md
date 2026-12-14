@@ -8,12 +8,12 @@ argument-hint: "[<the skills root to configure, where it is not this directory>]
 
 One file is what adopting this toolkit costs a project, and this role is how that file gets
 written. **What this role is, what it may not do, and every property of asking it is held to are
-[`§ What a project is asked`](../../config/schema.md#what-a-project-is-asked-and-the-one-file-the-answers-are-written-into)'s**,
+[`§ What a project is asked`](../../config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-project-is-asked-and-the-one-file-the-answers-are-written-into)'s**,
 so read that section, then this one. This file adds the order the steps run in, which command
 answers each, and what to do with each answer.
 
 The shared opening and reply rules are
-[`§ 7`](../../config/schema.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
+[`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.
 
 The question set is not stated here or anywhere else. It is derived from the surface's own key
@@ -25,7 +25,7 @@ whole proposed configuration, and what they are asked is the handful of decision
 infer — the rule, and what makes a proposed value the person's own decision, are that section's.
 
 This role writes one file, and a second only where
-[`§ 28`](../../config/schema.md#28-a-configured-value-a-repository-may-not-hold) applies. While it
+[`§ 28`](../../config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold) applies. While it
 asks, every reading it takes is a read. Once the file is written, it **prepares the project** the
 file describes (step 5): adopting a project changes it, and § What a project is asked states what
 is changed and on what confirmation.
@@ -40,7 +40,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" --skills-root <skills-root>
 ```
 
 The project resolved is named as
-[`§ 1`](../../config/schema.md#the-skills-root-is-where-the-role-runs) lists. Run from a sibling
+[`§ 1`](../../config/schema/04-s1-roots.md#the-skills-root-is-where-the-role-runs) lists. Run from a sibling
 project that has a configuration of its own, this role would interrogate that project's host and
 write that project's file.
 
@@ -71,9 +71,9 @@ comes back, and what this role does with each part:
 | what comes back | what this role does with it |
 |---|---|
 | `sibling`, `siblings` | say which configured project was read and why it was preferred — its makeup against this tree's, and whether it is on the same host. `--search-root` names another directory to look in, the default being the one this project sits in; `--sibling` names one outright, where the person prefers another |
-| `interrogation` | every reading, the unestablished ones included ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)); an unestablished reading is never read as the thing it looked for being absent |
+| `interrogation` | every reading, the unestablished ones included ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)); an unestablished reading is never read as the thing it looked for being absent |
 | `values` | ⛔ **show the proposal whole, grouped by where each value came from**: `read` from the tree, the host or the tracker, `sibling` naming the project, `default` from the surface, and `answered` or `stated` for what the person or the file already says. A value nobody is shown is a value taken silently |
-| `defaults`, `left_unset` | shown **once, as a group**, and never asked one by one: the keys left at the surface's default, and the optional keys nothing states. ⚠️ Say in one line, with that group, that the composing default costs more per run than the session's own setting may: items and specifications are composed at `levels.composing`, in an agent the filing role dispatches at that level wherever the session falls short of it, never by asking the person to switch ([`§ 57`](../../config/schema.md#57-the-model-and-the-reasoning-effort-a-role-runs-at)) |
+| `defaults`, `left_unset` | shown **once, as a group**, and never asked one by one: the keys left at the surface's default, and the optional keys nothing states. ⚠️ Say in one line, with that group, that the composing default costs more per run than the session's own setting may: items and specifications are composed at `levels.composing`, in an agent the filing role dispatches at that level wherever the session falls short of it, never by asking the person to switch ([`§ 57`](../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#57-the-model-and-the-reasoning-effort-a-role-runs-at)) |
 | `refused` | each value the reader refused, with the reader's own reason. It is already out of the proposal and its question is open again |
 | `to_ask`, `decisions` | the only things asked — step 3 |
 | `plan` | the write's own dry run, taken on every pass: every key still short of a write while a decision stands, and what the write would change once none does — which step 4 performs |
@@ -99,7 +99,7 @@ keys behind it.
   leaves the question open.
 - **A question carrying `offered` is put with that value as a suggestion**, and it is not a
   default either
-  ([`§ 40`](../../config/schema.md#a-directory-that-outlives-a-checkout-and-the-two-ways-one-goes-missing)).
+  ([`§ 40`](../../config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#a-directory-that-outlives-a-checkout-and-the-two-ways-one-goes-missing)).
 - **`refused_because` and `owed_because` are the reader's own words** for why a question is open —
   an answer it refused, or a key an earlier answer made necessary. Say them with the question.
 - **A facet answered as absent is asked for its reason in the same breath**, and for the trigger
@@ -114,7 +114,7 @@ Then run step 2 again with the answers. ⛔ **Every answer is held to the reader
 any write: one the reader refuses comes back under `refused` with its question open again, and a
 key an answer made necessary comes back as a new decision. The pass repeats until `to_ask` is empty,
 and it is not finished while a decision it raised is open
-([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)).
+([`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)).
 
 The key-by-key readings stay available for a question about one facet:
 
@@ -144,7 +144,7 @@ The plan first, then the write. Nothing is written unless every answer holds, an
   end of the file where its whole block is absent — which is how a question left open on the first
   run is answered on a later one. A key the carrier could not place is named, not appended, and the
   report says which: the shapes are
-  [`§ What a project is asked`](../../config/schema.md#what-a-project-is-asked-and-the-one-file-the-answers-are-written-into)'s,
+  [`§ What a project is asked`](../../config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-project-is-asked-and-the-one-file-the-answers-are-written-into)'s,
   and that is a key for a person to put in by hand — appending it blind would state it twice, and
   the reader resolves one of the two copies.
 - **Read what it says it changed.** A configured project whose answers are already in the file is
@@ -192,7 +192,7 @@ failed is reported with those words and the rest stand. An empty `changes` is a 
 prepared, and nothing is asked.
 
 Then what the written configuration holds its code to, read script by script —
-[`§ 54 → The inventory`](../../config/schema.md#the-inventory-of-what-a-project-runs):
+[`§ 54 → The inventory`](../../config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#the-inventory-of-what-a-project-runs):
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/inventory.py" --skills-root <skills-root>
@@ -204,7 +204,7 @@ never answered by proposing the opt-out: what the project does about it is the p
 
 **Where a script fails and the configuration states no baseline**, one is proposed from the
 checker's own run —
-[`§ 54 → The baseline`](../../config/schema.md#the-baseline-and-the-ratchet-that-holds-it):
+[`§ 54 → The baseline`](../../config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#the-baseline-and-the-ratchet-that-holds-it):
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" seed --skills-root <skills-root> \
@@ -230,14 +230,14 @@ proposed.
 ## 6. The reply
 
 The reply opens with the position statement, by
-[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). What this section
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else). What this section
 lists takes the form and the place
-[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
 for it.
 A go this role needs is asked for in the pass and a wait is waited out, by
-[`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+[`§ The loop`](../../config/schema/03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
-Held to [`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role), with a table where
+Held to [`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role), with a table where
 the content enumerates. Beyond the shared rules, it states:
 
 - what was resolved — the skills root, the configuration path, and whether a file was already there;
@@ -253,7 +253,7 @@ the content enumerates. Beyond the shared rules, it states:
 - every value the reader refused on the way, and what replaced it;
 - **every facet answered as absent, with its stated reason**, never as a blank;
 - anything that could not be established
-  ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)): a reading that
+  ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)): a reading that
   failed, a key that could not be placed, a coverage entry;
 - **what was prepared**: each label created and each ignore entry added, as `outcomes` reported
   them, every red facet check with its cause and remedy, and everything under `left` with why this
@@ -266,10 +266,10 @@ the content enumerates. Beyond the shared rules, it states:
 - **what the project can now do, and what it still cannot.** A configuration this role wrote is
   one the reader accepts; which roles of the loop it maps is `carriers`' own answer, and a role a
   project did not map is a legitimate configuration, not a partial install
-  ([`§ 7`](../../config/schema.md#7-carrier)) — so the reply names the roles that are now addressable
+  ([`§ 7`](../../config/schema/10-s7-carrier.md#7-carrier)) — so the reply names the roles that are now addressable
   and says that the rest are unmapped by decision;
 - anything that needs the person running this, asked with the options
-  ([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)): a question whose answer
+  ([`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)): a question whose answer
   they alone hold, a key that could not be placed, a facet whose absent case they have to decide.
 
 Where the configuration is now written, say what comes next: the artifacts the toolkit writes into
@@ -282,4 +282,4 @@ a repository are a step of their own, invoked by name, and it waits on nothing t
 ```
 
 Read from this file and declared nowhere else, by
-[`§ Whether a project can adopt`](../../config/schema.md#whether-a-project-can-adopt-this-procedure-at-all-and-the-check-that-answers-it).
+[`§ Whether a project can adopt`](../../config/schema/64-whether-a-project-can-adopt-this.md#whether-a-project-can-adopt-this-procedure-at-all-and-the-check-that-answers-it).

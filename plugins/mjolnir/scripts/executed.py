@@ -361,7 +361,7 @@ CHECKS = [
 def reported(subject: Subject) -> list[str]:
     out: list[str] = []
     # ⛔ Which tree answered, and with which commands, first.
-    # [§ 10](../config/schema.md#which-tree-a-verdict-belongs-to) requires a run
+    # [§ 10](../config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to) requires a run
     # to state the tree its verdict belongs to, and this is the first carrier
     # here to run a *project's* command rather than a git call -- so a command
     # talking to a service bound to another tree's stack would otherwise answer
@@ -628,7 +628,7 @@ def _two_commands(where: str) -> tuple[str, reader.Block]:
     running and the reading, not the strings.
 
     ⚠️ **The seam these stand at, named rather than assumed**
-    ([§ The loop](../config/schema.md#what-earns-a-test-and-what-makes-its-red-believable)):
+    ([§ The loop](../config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable)):
     a command string, a working directory, and the bytes it printed on standard
     output. ⛔ They are a **fake and not a mock** -- real commands answering as
     the thing they replace, which is a project's own command, so a change to how

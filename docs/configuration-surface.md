@@ -12,7 +12,7 @@ Projects are referred to as A–F throughout. Naming them is forbidden here.
 ## The survey found nine roles, not eight
 
 The loop's statement is
-[`schema.md § The loop`](../plugins/mjolnir/config/schema.md#the-loop), and among the roles it
+[`schema.md § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#the-loop), and among the roles it
 carries is one this survey could not read as a role at all: the subsection below,
 which the survey found in every project's tooling and in no project's implementation. Of the nine
 it *could* read, gating is a genuine ninth role rather than a variant.
@@ -26,26 +26,26 @@ role.
 
 **What the date needed, and what one copy does not support.** The estimate already had a facet and
 the date had none, so the role that owns both could state where one of them goes and not the other;
-[`schema.md § 4.5`](../plugins/mjolnir/config/schema.md#45-due-date) is that carrier, and it is
+[`schema.md § 4.5`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#45-due-date) is that carrier, and it is
 deliberately narrower than the copy it was taken from. It says where a date is written and not what
 the date is: the one derivation measured runs from the item's priority through a four-row table that
 no second project was found to have, so a facet absorbing the arithmetic would have generalised one
 project's habit. Priority has a carrier of its own
-([`§ 4.6`](../plugins/mjolnir/config/schema.md#46-priority), below), and the division holds: the
+([`§ 4.6`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#46-priority), below), and the division holds: the
 table is one project's.
 
 **Why the gate's own checks are not a third ordered list.** The readiness gate and what counts as
 done are configured lists because the copies of *those* roles diverge: the five starting copies
 share no single check (below), and the two statements of done could not be configured as each
 other
-([`schema.md § 13`](../plugins/mjolnir/config/schema.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)).
+([`schema.md § 13`](../plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)).
 Gating has one copy, so there is nothing yet to diverge from. What that copy checks is the facets
 the surface already states — the type against the template, the estimate against its own rungs, the
 dependencies, what policy bars from an item — plus two judgements no key can carry: whether an
 acceptance condition is answerable without asking anyone, and whether the body leaves a question
 open where a decision belongs. The one genuinely per-project input, what bar a dependency has to
 have reached, is already
-[`schema.md § 5`](../plugins/mjolnir/config/schema.md#5-readiness-gate--an-ordered-predicate-list)'s
+[`schema.md § 5`](../plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)'s
 rule.
 
 ### The tenth role every copy named and none of them wrote
@@ -57,7 +57,7 @@ sits in the excluded-turn list of **each day-log script the survey read** — th
 projects that carry one — classified there as the tooling's own upkeep, exactly as the save it
 mirrors is, so those scripts already deducted the minutes of a role no project had written down.
 That settles whether it is work: the classification is those scripts', it predates the role, and
-[`schema.md § 24`](../plugins/mjolnir/config/schema.md#24-session-restore--the-readings-a-pass-is-resumed-from)
+[`schema.md § 24`](../plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md#24-session-restore--the-readings-a-pass-is-resumed-from)
 changes nothing about it.
 
 It is the strongest case for extracting a role, and the weakest evidence base of any role here:
@@ -98,7 +98,7 @@ uncarried. What neither touches is the landings, which are the integration branc
 the instance above, where what the session read is itself on the record.
 
 The route is stated, with each leg and what enters it, in
-[`schema.md § The loop → What carries the item forward`](../plugins/mjolnir/config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask).
+[`schema.md § The loop → What carries the item forward`](../plugins/mjolnir/config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask).
 
 ### Three rulings a verified loop could not pass, and what each one kept
 
@@ -123,7 +123,7 @@ reproduced on this repository, and no project here has yet run a loop that retur
 Project B reads as the shallowest adopter at depth 2 and is actually the second deepest: a sweep
 of skill directories finds two files, and the other six roles are slash commands. That undercount
 recurring at migration time — the project declared done with six roles still local — is what
-forced [`schema.md § 7`](../plugins/mjolnir/config/schema.md#7-carrier).
+forced [`schema.md § 7`](../plugins/mjolnir/config/schema/10-s7-carrier.md#7-carrier).
 
 This also bites inside a skill. A command expands into a transcript record carrying its own
 title; a skill injects a preamble naming its directory. Anything matching on those strings
@@ -137,14 +137,14 @@ implementing leg. That was reported by the adopter's audit and is not re-verifie
 answers were weighed:
 
 - a map from a label or type to a carrier the project names;
-- an exemption through [`schema.md § 30`](../plugins/mjolnir/config/schema.md#30-the-changes-that-do-not-go-through-the-loop);
+- an exemption through [`schema.md § 30`](../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop);
 - leaving the hand-over to the person.
 
 The map was ruled for. § 30 classifies a change by the paths it touches, so it has no reading of
 an item before any path exists. Leaving it to the person makes every such item start the wrong
 leg first.
 
-The map does not contradict [`schema.md § 36`](../plugins/mjolnir/config/schema.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here),
+The map does not contradict [`schema.md § 36`](../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here),
 because what it configures is which carrier a leg the loop already has is entered through, and
 the toolkit still ships no such carrier.
 
@@ -164,7 +164,7 @@ The reverse also happens, and a name-keyed merge produces nonsense on it:
   command in one project and a skill in another, so reconciling it against the command alone leaves
   the skill copy local in a project declared migrated. A name-keyed merge of this entry is wrong
   however many copies there are. The roles are named apart in
-  [`schema.md § The loop`](../plugins/mjolnir/config/schema.md#the-loop), and what the one basename
+  [`schema.md § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#the-loop), and what the one basename
   does to the readiness check — which cannot answer for it and says so — is the
   `ambiguous:` entry in that check's own vocabulary.
 - **One name, a subset role.** A bookkeeping carrier can be the *commit third* of the role with
@@ -188,7 +188,7 @@ who ordered the work; a mechanical path-based sweep where no judgement is needed
 procedure itself, which owns only the initial state and the in-flight one.
 
 Hence `(name, role, writer)` and the refusal in
-[`schema.md § 4.2`](../plugins/mjolnir/config/schema.md#42-status--an-ordered-set-of-name-role-writer).
+[`schema.md § 4.2`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer).
 That design turns what read as three contradictory bookkeeping skills into three correct
 configurations of one mechanism — the strictest of them being the project whose tracker
 credential is a person's own account, where every write reads as that person speaking, which is
@@ -201,7 +201,7 @@ completion that some reason about explicitly and others do not have.
 ## The axes, and why each is independent
 
 The axes are stated in
-[`schema.md § The loop`](../plugins/mjolnir/config/schema.md#the-loop). The measurements that forced
+[`schema.md § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#the-loop). The measurements that forced
 each to be independent:
 
 1. **Work-item tracker.** Four models were in play — GitHub Projects in three projects, Jira in
@@ -212,7 +212,7 @@ each to be independent:
    because the next project to adopt this may have no tracker on its first day.
 2. **Code host.** The same host in all six, including both projects whose cards are elsewhere —
    which is precisely why it is a separate axis. The host's own runs later forced a facet inside
-   the axis, [`schema.md § 2`](../plugins/mjolnir/config/schema.md#2-code-host): one project's
+   the axis, [`schema.md § 2`](../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host): one project's
    guard, keyed on job names, refused a build on the strength of a check that only validated a
    title — two unrelated workflows had named their job identically — and the same project measured
    a conflicted pull request producing **zero** runs, which reads as green to anything that treats
@@ -251,7 +251,7 @@ each to be independent:
      available, nothing on the host enforces the convention the history implies, and the branch
      deletion that *looks* like the host's job is nobody's until a project says whose it is.
 
-   Hence [`schema.md § 2 → How a pull request lands`](../plugins/mjolnir/config/schema.md#how-a-pull-request-lands),
+   Hence [`schema.md § 2 → How a pull request lands`](../plugins/mjolnir/config/schema/05-s2-code-host.md#how-a-pull-request-lands),
    which also rules what the host's own setting is for: read from the host as a constraint on the
    stated method, never restated as a second copy of it. The facet does not make the landed reading
    cheaper: that reading keeps both of its tests, for the reason the section gives.
@@ -263,7 +263,7 @@ each to be independent:
    replacing one that did, and a run that never reports is the absence-of-signal case this same
    section already refuses to read as green. So where the jobs run is stated, an installer writes
    it, and the statement is held to the workflow files —
-   [`schema.md § 2 → Where the host's jobs run`](../plugins/mjolnir/config/schema.md#where-the-hosts-jobs-run).
+   [`schema.md § 2 → Where the host's jobs run`](../plugins/mjolnir/config/schema/05-s2-code-host.md#where-the-hosts-jobs-run).
 
    Two further measurements on the same account:
 
@@ -288,7 +288,7 @@ each to be independent:
    under a different owner, not a submodule. Its skills write the root explicitly into every git
    call and stop if the directory is absent, because a fresh clone of the outer repository does
    not have it. The failure mode behind
-   [`schema.md § 1`](../plugins/mjolnir/config/schema.md#1-roots):
+   [`schema.md § 1`](../plugins/mjolnir/config/schema/04-s1-roots.md#1-roots):
    a skill that takes the top level of the repository it is installed in commits the engagement
    notes and never touches the code; a host CLI call inheriting the working directory addresses
    the wrong repository. Both fail quietly, having done something plausible first.
@@ -297,7 +297,7 @@ each to be independent:
    own verdict set, which makes the grain of this axis per repository rather than per project —
    [`build-surface.md § A verdict is a command, a root, and a condition`](build-surface.md#a-verdict-is-a-command-a-root-and-a-condition)
    has the measurement and
-   [`schema.md § 1 → A project's code is not always one repository`](../plugins/mjolnir/config/schema.md#a-projects-code-is-not-always-one-repository)
+   [`schema.md § 1 → A project's code is not always one repository`](../plugins/mjolnir/config/schema/04-s1-roots.md#a-projects-code-is-not-always-one-repository)
    is the shape it forced. The root is still configured rather than inferred, and still stated in
    every call; what changes is how many of them there are.
 
@@ -314,7 +314,7 @@ each to be independent:
    | a key on this surface | inside the file the key is needed to find |
 
    So it is stated as a definition rather than configured —
-   [`schema.md § 1 → The skills root is where the role runs`](../plugins/mjolnir/config/schema.md#the-skills-root-is-where-the-role-runs).
+   [`schema.md § 1 → The skills root is where the role runs`](../plugins/mjolnir/config/schema/04-s1-roots.md#the-skills-root-is-where-the-role-runs).
    A key declaring it would carry `"."` in every configuration and be read by nothing — worse than
    absent, because a project that pointed it at a subdirectory would be ignored in silence. The
    costs are stated in that section: the naming requirement is a statement rather than a stop, and
@@ -326,7 +326,7 @@ each to be independent:
    title, never a transliteration. One writes the day log in a technical register for itself;
    another writes it in a business register for a reader outside the build. Three settings, not
    one — hence
-   [`schema.md § 8`](../plugins/mjolnir/config/schema.md#8-language-register-audience--per-artifact-not-per-project).
+   [`schema.md § 8`](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project).
    A seventh setting in the same axis is measured rather than stated by any project:
    [prose width](#prose-width-is-a-habit-and-the-habits-differ).
 
@@ -342,7 +342,7 @@ each to be independent:
    requirement of the person the replies are written to, recorded on
    [#79](https://github.com/ragnor-rs/mjolnir/issues/79) in their own words. Why that settles it as
    *procedure* rather than as a setting is the rule's own, at
-   [`schema.md § 8 → The reply to the person running a role`](../plugins/mjolnir/config/schema.md#the-reply-to-the-person-running-a-role),
+   [`schema.md § 8 → The reply to the person running a role`](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role),
    which this document does not restate.
 6. **Branch model.** Four of the six cut a working tree per work item; two never do. Even the
    two that do not are not indifferent to it: one of them carries a day-log caveat — already in
@@ -356,7 +356,7 @@ each to be independent:
    starting role states the opposite rule in its own words, naming the dated incident that forced
    it: a `git checkout` in the shared clone switched it off the branch another session was
    mid-flight on. See
-   [`schema.md § 10`](../plugins/mjolnir/config/schema.md#10-branch-model).
+   [`schema.md § 10`](../plugins/mjolnir/config/schema/13-s10-branch-model.md#10-branch-model).
 
    The measurements that gave § 10 its shape rather than merely its existence:
 
@@ -371,7 +371,7 @@ each to be independent:
      having had a shared checkout switched off a branch a second session was mid-flight on. Both
      are `kind: worktree`, so a single routing rule stated as procedure would have been one
      project's policy imposed on the other — hence `work_in_shared_checkout` and
-     [`schema.md § 10 → Where the work happens`](../plugins/mjolnir/config/schema.md#where-the-work-happens).
+     [`schema.md § 10 → Where the work happens`](../plugins/mjolnir/config/schema/13-s10-branch-model.md#where-the-work-happens).
    - **A tree is released, not just created, and the release is read from the same place.** The
      extracted mechanism ends with teardown — drop what the tree held, then remove the tree, on
      the merge as the signal — and two of the projects run it from a hook that surveys trees and
@@ -381,7 +381,7 @@ each to be independent:
      data.** The merge is only one of the two moments a tree stops being wanted: a change merged in
      the host's web interface, in another session, or before any rule existed leaves a tree nothing
      is watching, and the trees then accumulate until somebody notices — the count is in
-     [`schema.md § 10 → Pruning a tree whose branch has landed`](../plugins/mjolnir/config/schema.md#pruning-a-tree-whose-branch-has-landed),
+     [`schema.md § 10 → Pruning a tree whose branch has landed`](../plugins/mjolnir/config/schema/13-s10-branch-model.md#pruning-a-tree-whose-branch-has-landed),
      which is also where both carriers are stated. The measurements came from different projects
      and pointed at different halves of one rule — what *landed* means, what makes a tree
      disposable, and how long a kept verdict is good for — which is why the subsection reads as four
@@ -391,7 +391,7 @@ each to be independent:
      four paths in the second it built for the main checkout. Git no longer listed them, so
      neither carrier above reached them, and the cause is a build tool's that no ordering of the
      release prevents — hence
-     [`schema.md § 10 → A directory under tree_dir that is no longer a tree`](../plugins/mjolnir/config/schema.md#a-directory-under-tree_dir-that-is-no-longer-a-tree),
+     [`schema.md § 10 → A directory under tree_dir that is no longer a tree`](../plugins/mjolnir/config/schema/13-s10-branch-model.md#a-directory-under-tree_dir-that-is-no-longer-a-tree),
      which removes an entry only where it holds no file.
    - **`regenerable` is the one key that half needs, and it is a key for the reason `claimed_by`
      is.** What a rebuild writes again is a build directory in one project, a dependency cache in
@@ -403,13 +403,13 @@ each to be independent:
      another branch's code, and that an idle stack is not an unused one; another found a capacity
      hook resolving its project root relatively, which made a session in a tree blind to a build
      running outside it. Neither failure announces itself — hence
-     [`schema.md § 10 → Which tree a verdict belongs to`](../plugins/mjolnir/config/schema.md#which-tree-a-verdict-belongs-to).
+     [`schema.md § 10 → Which tree a verdict belongs to`](../plugins/mjolnir/config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to).
    - **Exclusivity is a list with a cap, not a name.** Two projects cap two different resources
      each: a local application instance at **one** and a build daemon's slots at **two** in one,
      a single service stack at **one** and the same build cap of **two** in the other. A scalar
      naming one exclusive resource would have been wrong on both, and a facet implying a cap of
      one would have halved the build capacity of both — hence the list in
-     [`schema.md § 10 → Exclusive resources`](../plugins/mjolnir/config/schema.md#exclusive-resources).
+     [`schema.md § 10 → Exclusive resources`](../plugins/mjolnir/config/schema/13-s10-branch-model.md#exclusive-resources).
    - **What holds a place differs too.** One project's ticket belongs to the **working tree**, so
      two sessions in one tree share a place and two trees queue against each other; another takes
      a ticket **per call**, explicitly so that releasing one build does not release its sibling.
@@ -425,7 +425,7 @@ each to be independent:
      first boot, or the new stack silently rebinds the shared checkout's volumes. The setup does
      not generalise and stays behind the `mechanics` pointer; the **placement** is a path, and the
      two measurements differ in the value rather than in the steps — so it is a key,
-     [`schema.md § 10 → Where a tree is created`](../plugins/mjolnir/config/schema.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it).
+     [`schema.md § 10 → Where a tree is created`](../plugins/mjolnir/config/schema/13-s10-branch-model.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it).
      The value is ruled rather than left to each project: one level under the agent harness's own
      managed directory, the only placement a session is moved into without a person answering a
      prompt the project cannot configure away. It stays a key — the depth is the rule, the
@@ -459,7 +459,7 @@ wider column with a quarter of its lines just over.
 
 So a single shared number would have been one habit imposed on four projects that never chose it,
 and the absent case is the **commoner** of the two rather than a degenerate one — which is why
-[`schema.md § 8 → Prose line width`](../plugins/mjolnir/config/schema.md#prose-line-width) makes
+[`schema.md § 8 → Prose line width`](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#prose-line-width) makes
 `prose_width` configuration with absence meaning no wrapping at all.
 
 The same measurement does *not* support a second setting for bodies. It covers files, because
@@ -469,7 +469,7 @@ from a count, and the rule there is procedure.
 ## The tracker port
 
 The operation list itself, and what the procedure does where an operation is unavailable, are
-[`schema.md § 3 → The operations`](../plugins/mjolnir/config/schema.md#the-operations-and-what-an-absent-capability-does).
+[`schema.md § 3 → The operations`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does).
 What follows is the measurement behind that list: the shapes the three implementations give these
 operations, which is why none of them could be assumed.
 
@@ -488,7 +488,7 @@ refused there rather than reported, because this is the one search the filing ro
 
 `set_field` is likewise outside the survey. It serves the gating role: of the two values that role
 writes, the estimate reaches the item as a label on the copy measured, and the date
-([`schema.md § 4.5`](../plugins/mjolnir/config/schema.md#45-due-date)) reaches it as a field, which
+([`schema.md § 4.5`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#45-due-date)) reaches it as a field, which
 no operation carried. Two of the implementations perform the write, and each shapes a value by the
 field's own type rather than by what the
 value is — a column's type on the board, and a site-wide field catalogue on the issue tracker,
@@ -508,7 +508,7 @@ what the **copies** did and no copy was measured writing one.
 | `checklist_item_delete` | n/a | n/a | **impossible** — reword and tick instead |
 
 Three of these measurements each forced a property of the port, stated in
-[`schema.md § 3`](../plugins/mjolnir/config/schema.md#3-tracker-port):
+[`schema.md § 3`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#3-tracker-port):
 
 - Closing being declarative on one tracker (a keyword on merge), webhook-automated on another
   (where the procedure must *not* do it by hand) and absent on the third is why `link_for_close`
@@ -524,13 +524,13 @@ Three of these measurements each forced a property of the port, stated in
 
 Every impossibility in that table is a property of the tracker's interface rather than of the
 project using it, which is the measurement behind
-[`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema.md#who-declares-a-capability).
+[`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#who-declares-a-capability).
 No comment action, no short-id field, no label at creation time — each of those is one tracker's
 API and not one project's choice, and no configuration a project writes can reach any of them.
 
 The four Trello cells are properties of the **interface** a project's copy used, not of the
 tracker: under
-[`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema.md#who-declares-a-capability),
+[`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#who-declares-a-capability),
 measured against a live Trello through a different interface and read against the published
 reference — the detail is [below](#what-building-the-card-implementation-established) — three of
 the four reproduce on that second interface and one does not: **comments exist**. None of the four
@@ -548,7 +548,7 @@ write no project's copy took: `read_comments`, `read_vocabulary`, `read_closing_
 `create_label`. No copy's measurement stands behind
 them, so the table records what each implementation in `plugins/mjolnir/scripts/adapters/` does.
 An absence is that implementation's, declared in its module with the reason
-([`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema.md#who-declares-a-capability)),
+([`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#who-declares-a-capability)),
 and § 3's stated fallback is what a role gets there.
 
 | Operation | GitHub Issues | GitHub Projects | Jira | Trello |
@@ -579,7 +579,7 @@ write half is that table's `link_dependency` row and the Jira reference section 
 § 5 carries a blocker predicate in the shared library, and without a statement of **where a blocker
 is recorded** a tracker that cannot be asked is indistinguishable from a tracker with nothing to
 report. The rule is
-[`schema.md § 3 → An edge is a relation`](../plugins/mjolnir/config/schema.md#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it)
+[`schema.md § 3 → An edge is a relation`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it)
 and the operations are `link_dependency` and `read_blockers`.
 
 | Tracker | How a dependency reads back | Source |
@@ -589,7 +589,7 @@ and the operations are `link_dependency` and `read_blockers`.
 | Trello | **absent.** There is no relation object to read, there being none to write either, so § 5's blocker predicate reports *unanswered* on this tracker. Never *no blockers*: a prose edge in two card descriptions is readable by a person and is not a verdict a gate may pass on | the published reference |
 
 The absence is why the predicate's stated behaviour is *unanswered* rather than a pass —
-[`schema.md § 5`](../plugins/mjolnir/config/schema.md#5-readiness-gate--an-ordered-predicate-list)
+[`schema.md § 5`](../plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)
 is where that is stated. A gate that treated *cannot be asked* as *nothing to report* would start
 every item on that tracker whose dependency had not landed, which is § 2's absence-of-signal rule
 arriving at a readiness gate. Which implementations carry a capability is declared by implementing
@@ -634,7 +634,7 @@ is why the live half of a run through this port is a write and not a report.
 ### What building the card implementation established
 
 *Established*, not measured, per
-[`schema.md § 11 → A report names what it could not establish`](../plugins/mjolnir/config/schema.md#a-report-names-what-it-could-not-establish)
+[`schema.md § 11 → A report names what it could not establish`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)
 — the implementation behind `kind: trello` speaks the tracker's HTTP interface with a key and a
 token, and this repository's shell holds neither, so nothing below was established by running the
 adapter. Two weaker sources were used instead and are **named per row**, because they do not agree
@@ -660,7 +660,7 @@ everywhere:
 | what a refusal looks like | 429 with the limit named, at 300 requests per 10 seconds per key and 100 per token; the key and the token travel as query parameters, which is why every failure message here names them rather than quoting the call it made | the published reference |
 
 Where the two sources disagree the adapter follows the reference, under
-[`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema.md#who-declares-a-capability),
+[`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#who-declares-a-capability),
 which makes a capability the adapter's own fact. An operation declared absent that in fact exists
 leaves a role taking a stated fallback for ever with nothing reporting it; one declared present that
 does not exist comes back as a failed operation naming the call. The second is visible and the first
@@ -680,7 +680,7 @@ real pull request number.
 ### What building the issue implementation established
 
 *Established*, not measured, for the same reason —
-[`schema.md § 11 → A report names what it could not establish`](../plugins/mjolnir/config/schema.md#a-report-names-what-it-could-not-establish)
+[`schema.md § 11 → A report names what it could not establish`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)
 — the implementation behind `kind: jira` speaks the
 tracker's own HTTP interface with an account and a token, and this repository's shell holds
 neither. Two weaker sources were used and are **named per row**, because they do not answer the
@@ -698,7 +698,7 @@ same questions:
 | what a state is | a status the item is **in** and a transition that leads there, and a transition's `name` is a separate field from the `to.name` it leads to. So a status word is matched on what a move leads to; matching the verb would match the wrong half on every workflow whose verbs differ from its states | a live site |
 | which statuses an item can reach | what the workflow offers **for that item's type**: on one project defining nine statuses, one type offered three of them and another all nine. So a word the project states and this item cannot reach has two readings — a vocabulary the tracker lacks, or a move this workflow does not allow from here — and neither is assumed | a live site |
 | what a move can carry | the fields a transition offers, asked for with `expand=transitions.fields` and keyed by the field's id, each with its type and, where it has them, the values it takes; the move's own write takes them under `fields` beside the transition's id. So a field the project states for a move is held to that offer before the write, and one the move does not offer is refused rather than sent. A resolution on a move to a finished status is the case one adopter's workflow was recorded as needing, and no move carrying one has been run | the published reference |
-| which types an item can have | nine available on one project with six in use, against a branch-prefix vocabulary of five — the case behind `type_branch_prefix` being a map rather than a boolean ([`schema.md § 4.1`](../plugins/mjolnir/config/schema.md#41-type)). And a type is **required at creation**: there is no filing without one, which is the one place this tracker forces a question the code-host trackers leave open | a live site |
+| which types an item can have | nine available on one project with six in use, against a branch-prefix vocabulary of five — the case behind `type_branch_prefix` being a map rather than a boolean ([`schema.md § 4.1`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#41-type)). And a type is **required at creation**: there is no filing without one, which is the one place this tracker forces a question the code-host trackers leave open | a live site |
 | what a dependency's two sides are called | the link type reads `inward: is blocked by` / `outward: blocks`, and the call's `inwardIssue` is the item that **blocks** — the inversion this survey's own row named, now with both halves in hand. Read the wording and the dependency is filed the wrong way round, and nothing in the answer says so | a live site |
 | how a dependency reads back | the entry an item carries names the *other* side, so an entry holding `inwardIssue` means this item **is blocked by** it. Which is why the adapter's direction is held by a round trip rather than by reading the call: the write and the read are two separate chances to invert it | a live site |
 | whether an estimate exists on this tracker | a native composite field, holding a duration as text (`2h`) and mirrored as seconds, with a value on the large majority of one real project's items — and the values come from a closed ladder of size classes mapping to hours rather than being free numbers, so `estimate` here is *(native field, hours, a closed set)*. What the sprint answers is the **gate** and not the carrier: an item with no estimate still starts, which is a statement about the readiness list. Reading that as the carrier being absent is how a configuration comes to claim a project sizes nothing while its own board sizes nearly every item | a live site |
@@ -712,7 +712,7 @@ same questions:
 
 A transport is a *seam*, so a guard inside it is a guard a substituted transport walks straight
 past — the standard being
-[`schema.md § What earns a test`](../plugins/mjolnir/config/schema.md#what-earns-a-test-and-what-makes-its-red-believable),
+[`schema.md § What earns a test`](../plugins/mjolnir/config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable),
 where a guard's red has to be believable rather than merely present. With the address and the
 credential resolved inside the transport, both guards would be walked
 past. A site carrying a path and a shell holding no token both read as *the call went out and the
@@ -721,7 +721,7 @@ handed an address and a credential rather than reading either — so a guard on 
 every transport is held by, the substituted one included.
 
 The same standard,
-[`schema.md § What earns a test`](../plugins/mjolnir/config/schema.md#what-earns-a-test-and-what-makes-its-red-believable),
+[`schema.md § What earns a test`](../plugins/mjolnir/config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable),
 holds the port contract's suite: it registers a double against a kind nothing is installed for,
 and a kind chosen out of the set the surface states runs out once every kind is implemented,
 leaving the block unasserted while reporting a failure nobody could fix. So the kind is **derived**
@@ -736,7 +736,7 @@ repository's own roles are handed holds neither.
 ## What is an ordered list of named checks rather than procedure
 
 No count is given, for the reason [`schema.md § The
-loop`](../plugins/mjolnir/config/schema.md#the-loop) gives for the axes: a number in this heading
+loop`](../plugins/mjolnir/config/schema/03-the-loop.md#the-loop) gives for the axes: a number in this heading
 would have gone wrong when what counts as done was added, while the gate stayed green.
 
 ### The readiness gate
@@ -748,7 +748,7 @@ branch for that fix version existing on the remote, and has no state check at al
 eight checks including the item's position in a priority queue.
 
 A fixed sequence would be wrong for every one of them — hence the ordered predicate list in
-[`schema.md § 5`](../plugins/mjolnir/config/schema.md#5-readiness-gate--an-ordered-predicate-list),
+[`schema.md § 5`](../plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list),
 each of whose three rules traces to one copy: *the list runs whole* is one copy's own statement
 that an item with four problems should hear about four, not be bounced once per round trip; the
 two-bar dependency check is the copy that distinguished a code dependency (satisfied on the
@@ -762,7 +762,7 @@ flagged.
 The sets differ in membership, not merely in length. One project's heaviest exclusion is a
 scope-of-engagement rule no other project has, and it is the one that does most of the cutting
 there — hence the named, extensible list in
-[`schema.md § 9`](../plugins/mjolnir/config/schema.md#9-day-log), whose default set is a
+[`schema.md § 9`](../plugins/mjolnir/config/schema/12-s9-day-log.md#9-day-log), whose default set is a
 decision rather than the only possible one.
 
 ### A green gate is not a definition of done
@@ -794,9 +794,9 @@ human-answered it would stop every completion for a hand-over nobody needed — 
 turns off.
 
 Hence the ordered list and its per-check answerer, in
-[`schema.md § 13`](../plugins/mjolnir/config/schema.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check).
+[`schema.md § 13`](../plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check).
 And hence the refusal of a check the host already runs
-([`§ 17 → A local check the host already runs`](../plugins/mjolnir/config/schema.md#a-local-check-the-host-already-runs-is-a-misconfiguration)):
+([`§ 17 → A local check the host already runs`](../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#a-local-check-the-host-already-runs-is-a-misconfiguration)):
 every check in the table above is mirrored by no workflow at all — a hand test on the running
 application, an acceptance suite needing it up, and a checklist carried on the pull request —
 which is the shape the facet was derived from. A check that *is* mirrored needs no entry, because
@@ -808,13 +808,13 @@ says nothing about the rest.
 
 ## Which item is next is read, never derived
 
-[`schema.md § 12`](../plugins/mjolnir/config/schema.md#12-ordering) is the thinnest facet on the
+[`schema.md § 12`](../plugins/mjolnir/config/schema/15-s12-ordering.md#12-ordering) is the thinnest facet on the
 surface, and it rests on two shapes, not a count across the six projects.
 
 - **One surveyed copy of the starting role checks an item's position in a priority queue** — the
   eight-check copy named in the readiness-gate section above. A gate whose input is a convention is
   the shape this document catches, and that check's input is a facet of its own
-  ([`schema.md § 4.6`](../plugins/mjolnir/config/schema.md#46-priority)) rather than anything this
+  ([`schema.md § 4.6`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#46-priority)) rather than anything this
   ordering supplies: the two are different questions, which is why a project may configure either
   without the other and why neither reads the other's key.
 - **This repository's own ordering is a row table in a document outside every tree**, in the agent
@@ -824,27 +824,27 @@ surface, and it rests on two shapes, not a count across the six projects.
 
 The two have nothing in common but their output, which is why the facet is a pointer. A tracker
 query answers it on one project and a document answers it on another, so an operation on the port
-([`schema.md § 3`](../plugins/mjolnir/config/schema.md#3-tracker-port)) would oblige every adapter
+([`schema.md § 3`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#3-tracker-port)) would oblige every adapter
 to answer a question its tracker does not hold — and a rule in the procedure would have the toolkit
 ordering somebody's work, which is the one judgement here that is never the toolkit's.
 
 A project with no ordering is not a
 project whose next item is the first row of whatever the tracker listed: that reading turns
 *nobody decided* into *this was decided*, which is
-[`schema.md § 2`](../plugins/mjolnir/config/schema.md#2-code-host)'s absence-of-signal rule one
+[`schema.md § 2`](../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host)'s absence-of-signal rule one
 store over. So `carrier: none` makes a role ask for an item by number, and the plain-issues
 example is written that way rather than given a query to look tidy.
 
 ## The work-item facets, and the absent case
 
-Issue type ([`schema.md § 4.1`](../plugins/mjolnir/config/schema.md#41-type)), status
-([`§ 4.2`](../plugins/mjolnir/config/schema.md#42-status--an-ordered-set-of-name-role-writer)),
-estimate ([`§ 4.3`](../plugins/mjolnir/config/schema.md#43-estimate)), template
-([`§ 4.4`](../plugins/mjolnir/config/schema.md#44-template)), priority
-([`§ 4.6`](../plugins/mjolnir/config/schema.md#46-priority)), code root
-([`§ 4.7`](../plugins/mjolnir/config/schema.md#47-code-root)) and the grouping a set of items is
+Issue type ([`schema.md § 4.1`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#41-type)), status
+([`§ 4.2`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)),
+estimate ([`§ 4.3`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#43-estimate)), template
+([`§ 4.4`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#44-template)), priority
+([`§ 4.6`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#46-priority)), code root
+([`§ 4.7`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#47-code-root)) and the grouping a set of items is
 planned into
-([`§ 4.8`](../plugins/mjolnir/config/schema.md#48-grouping--what-a-set-of-items-is-planned-into))
+([`§ 4.8`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into))
 are each per-project, and each was carried by a different mechanism depending on the project.
 Each but status has a real absent case of its own — which is where the schema's
 absence-is-a-configuration rule comes from: a procedure that treats absence as an unset value
@@ -870,7 +870,7 @@ fails on a project that is correctly configured.
   under the wrong prefix and a branch name is the thing nobody goes back and corrects. Another
   fails a free-prose description however clear, because the structure is what makes it checkable.
   Hence the semantic-section map in
-  [`schema.md § 4.4`](../plugins/mjolnir/config/schema.md#44-template).
+  [`schema.md § 4.4`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#44-template).
 - **Priority** — three projects carry one, between them over two carriers; a fourth parses a tier
   and writes it nowhere; two have no convention at all. A carries a four-value prefixed label axis
   on its board:
@@ -916,7 +916,7 @@ fails on a project that is correctly configured.
 
   Its carrier is the one thing that does not generalise, which is why no key was added for it: the
   grouping is a file in a tree, and a tree is the tracker
-  [`schema.md § 3`](../plugins/mjolnir/config/schema.md#the-trackerless-adapter-and-a-kind-with-no-implementation)
+  [`schema.md § 3`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-trackerless-adapter-and-a-kind-with-no-implementation)
   declines to grow an adapter for. What the measurement supplies is every key *except* the
   carrier — the kind, how the current one is found, the acceptance, the closer, and whether the
   close reaches the items — and the carrier arrives when those items move onto a real tracker.
@@ -935,9 +935,9 @@ fails on a project that is correctly configured.
   the finding that made this a facet rather than two more predicates: the check states a
   field and nothing else, so the sprint and the fix version are spelled in the gate and no second
   project can adopt that gate without renaming its own fields. That is the indirection
-  [`§ 4.2`](../plugins/mjolnir/config/schema.md#42-status--an-ordered-set-of-name-role-writer) was
+  [`§ 4.2`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer) was
   built to keep out of the procedure, one layer up — and
-  [`§ 5`](../plugins/mjolnir/config/schema.md#5-readiness-gate--an-ordered-predicate-list)
+  [`§ 5`](../plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)
   refuses that exact pair with the field named.
 
   The absent case is not the exceptional one. A flat backlog ordered by its blockers and a tier
@@ -954,7 +954,7 @@ used. This one is read by a check that asks whether work ranking above an item i
 two measured axes answer that two ways: one ranks by a four-value list whose colours happen to run
 green to red, and another by a single label whose absence covers everything else. Hence the ordered
 `values` list and the rule that an item carrying none is unranked rather than lowest, both in
-[`schema.md § 4.6`](../plugins/mjolnir/config/schema.md#46-priority) — and hence the refusal there
+[`schema.md § 4.6`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#46-priority) — and hence the refusal there
 rather than a check reporting itself unanswered forever on a project that configured it with no
 axis to read.
 
@@ -984,9 +984,9 @@ of the first two, and the split falls where the thing being described stops gene
 | what happens on contention | no | procedure |
 | which direction a guard fails in | no | procedure, and the one of these that is not obvious |
 
-[`schema § 10 → Exclusive resources`](../plugins/mjolnir/config/schema.md#exclusive-resources)
+[`schema § 10 → Exclusive resources`](../plugins/mjolnir/config/schema/13-s10-branch-model.md#exclusive-resources)
 declares all of them, and
-[`schema § 7 → A lease on an exclusive resource`](../plugins/mjolnir/config/schema.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)
+[`schema § 7 → A lease on an exclusive resource`](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)
 states what a guard does with them. The capacity rule measured on one project is *busy daemons plus
 leases too young to have registered one, capped at two* — so a facet with `cap` and `subject` and
 nothing else describes a lease nobody can take, there being no way to ask how many are held and no
@@ -996,13 +996,13 @@ way to know which call is asking.
 that reads like success, and which of them is wrong is decided by the act rather than by the
 project. A guard that refuses every call it could not reason about is a guard somebody turns off,
 and then nothing is held at all — the
-same argument [`schema § 13`](../plugins/mjolnir/config/schema.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)
+same argument [`schema § 13`](../plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)
 makes for not demanding a person everywhere. A guard that allows an act it could not reason about is
 only wrong where the act cannot be undone, and there the rule already exists: **silence is not a
 yes where the answer would license something irreversible**, which
-[`schema § The loop`](../plugins/mjolnir/config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
+[`schema § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
 states for an ask nothing answered and
-[`schema § 7 → Which direction a guard fails in`](../plugins/mjolnir/config/schema.md#which-direction-a-guard-fails-in)
+[`schema § 7 → Which direction a guard fails in`](../plugins/mjolnir/config/schema/10-s7-carrier.md#which-direction-a-guard-fails-in)
 applies to a guard. A project that could configure this would be choosing whether its own merges
 happen unread.
 
@@ -1013,7 +1013,7 @@ and that no review can silence. They are not two halves of one design: the secon
 satisfied, so it is argued with, and a guard that is argued with is a guard nobody has to satisfy
 again. The first is the one extracted, and what it needs that nothing stated is the record's own
 form — which is why
-[`schema § 7 → What a hook refuses, and the record it reads`](../plugins/mjolnir/config/schema.md#what-a-hook-refuses-and-the-record-it-reads)
+[`schema § 7 → What a hook refuses, and the record it reads`](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)
 fixes the keying rather than leaving it to whichever role wrote the answer. The measured failure
 there is specific: that project's recorder keys the answer by repository and number, so a question
 that named the change ambiguously recorded nothing and left the merge blocked however it was
@@ -1038,7 +1038,7 @@ Neither the second nor the third instance names a script a guard could recognise
 command is an ordinary invocation of the runner that also runs its cheap suites; the third's are
 invoked exactly like the free unit tests beside them — same command prefix, adjacent names, same
 runner. So the decision rests on the arguments, and `args_match` is not sugar on a command name:
-[`schema § 19`](../plugins/mjolnir/config/schema.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
+[`schema § 19`](../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
 declares it beside `command` for that reason, and a facet with `command` alone would describe one of
 the three.
 
@@ -1059,7 +1059,7 @@ same command differently scoped, run deliberately several times a week, so an ap
 re-ask per session would be an approval nobody would keep; another project's spend is a release to a
 metered environment, where an answer given inside a session is a go for an act that reaches a live
 system. The parse varies in no project at all, which is why
-[`schema § 19 → The command position`](../plugins/mjolnir/config/schema.md#the-command-position-and-why-the-whole-call-is-not-one)
+[`schema § 19 → The command position`](../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one)
 states it as procedure — and a guard that greps the raw command refuses a text edit whose prose
 contains a script path, as that guard's own header records.
 
@@ -1072,7 +1072,7 @@ written from the idea: the verdict rule, the inversion and the four closed direc
 line somebody was taught by a failure.
 
 **What the verdict depends on is not the command but who would answer the prompt**
-([`schema § 21 → Which verdict`](../plugins/mjolnir/config/schema.md#which-verdict-and-who-would-answer-the-prompt)):
+([`schema § 21 → Which verdict`](../plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md#which-verdict-and-who-would-answer-the-prompt)):
 a mode a person answers gets an ask, a mode that answers its own prompts gets a refusal, and an
 unrecognised mode is read as the second. A guard that always asks enforces nothing in a run nobody
 is watching, and a guard that always denies is one somebody turns off.
@@ -1090,7 +1090,7 @@ is watching, and a guard that always denies is one somebody turns off.
 **Why the two lists are not one key.** The allowlist is a file on a machine and `local_names` is a
 line in a repository, and the test that decides which a name belongs in is whether the name
 identifies *another* machine: a loopback name does not, and everything else does
-([`schema § 21 → The machines named`](../plugins/mjolnir/config/schema.md#the-machines-named-are-the-ones-that-are-not-live)).
+([`schema § 21 → The machines named`](../plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md#the-machines-named-are-the-ones-that-are-not-live)).
 Collapsing them into one configured list would put somebody's infrastructure into a repository
 anybody can clone, which is the one thing this facet is organised to prevent; collapsing them
 the other way — a file for both — would make a loopback name a per-machine fact that every new
@@ -1099,13 +1099,13 @@ checkout has to be told.
 **Why the absence of the file makes the guard stricter rather than quieter.** A machine where
 nobody has written the list yet is one where every name that list would have cleared reads as live,
 so a half-set-up machine is safe by default and the remedy is visible in the refusal
-([`schema § 21 → The four ways it fails closed`](../plugins/mjolnir/config/schema.md#the-four-ways-it-fails-closed)).
+([`schema § 21 → The four ways it fails closed`](../plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md#the-four-ways-it-fails-closed)).
 That is the opposite of how a missing configuration file usually reads.
 
 ## One rule that is procedure everywhere
 
 The estimate/measurement separation in
-[`schema.md § 4.3`](../plugins/mjolnir/config/schema.md#43-estimate) — a bound written before
+[`schema.md § 4.3`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#43-estimate) — a bound written before
 the work against a measurement written after, with a number never moving between them — is
 stated by one project and true in all of them: the single rule the survey found already
 universal.
@@ -1127,7 +1127,7 @@ single rule that two state:
 
 No role reads any of them: each is advice a careful reviewer would give in any of the six, held
 where one project's sessions can reach it and no other's. Hence the statement as procedure in
-[`schema.md § The loop → What earns a test`](../plugins/mjolnir/config/schema.md#what-earns-a-test-and-what-makes-its-red-believable).
+[`schema.md § The loop → What earns a test`](../plugins/mjolnir/config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable).
 
 A further rule in that subsection is not a row above, because no file of the six carried it: what a
 test is **derived from** was settled against the published work
@@ -1136,7 +1136,7 @@ subsection's inventory.
 
 **Why the surface, and not either of the two homes it was weighed against.** The discipline is read
 by two legs — the implementing one and the reviewing role — and
-[`schema.md § The loop`](../plugins/mjolnir/config/schema.md#the-loop) already settles what follows:
+[`schema.md § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#the-loop) already settles what follows:
 a rule read by two roles and written in one of their skills is a second authority for the other.
 Promoting these rules into the reviewing role's own text is therefore the option with a precedent
 against it — ruling 11's reasoning. A
@@ -1175,7 +1175,7 @@ The second compares the suite with the **change**: a pull request touching the s
 carries neither a new case nor a register row fails, and the escape is a section of that same
 document reading *what is deliberately not covered, and why*. Its rule is the one the facet keeps:
 an uncovered change is allowed; an uncovered change nobody wrote down is not
-([`schema.md § 15`](../plugins/mjolnir/config/schema.md#15-end-to-end-coverage-recorded)).
+([`schema.md § 15`](../plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded)).
 
 Its stated limit is one an adopter inherits. It judges one tree, so a
 change to the container or deployment trees passes unremarked and a reviewer stands in for it
@@ -1196,11 +1196,11 @@ conventions sit on, one section up. *Does the register still describe the suite*
 change covered* are neither, and asking them needs no stack, no credential, no indexed material
 and no money. So the facet states the five values and the procedure holds the agreement between
 them, authoring none of it
-([`schema.md § 15`](../plugins/mjolnir/config/schema.md#15-end-to-end-coverage-recorded)).
+([`schema.md § 15`](../plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded)).
 
 **Why it is a host check rather than a local one.** A command the host already runs is refused as a
 local check by
-[`schema.md § 17`](../plugins/mjolnir/config/schema.md#a-local-check-the-host-already-runs-is-a-misconfiguration),
+[`schema.md § 17`](../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#a-local-check-the-host-already-runs-is-a-misconfiguration),
 and this one belongs on the host for the reason the measurement gives: it is the cheap half of a
 tier whose expensive half cannot run there at all. The suite itself is the opposite case — a
 command no workflow mirrors, which is what that facet states and what a `done:` list's `local`
@@ -1224,7 +1224,7 @@ The dependency arrives two ways, and the split decides who can answer the tier a
 
 So «the host cannot run this tier» is false here, which is why this is not the unrunnable-tier
 axis one tier down: the host usually *can*, and the defect is that it says so whether or not it did
-([`schema.md § 16`](../plugins/mjolnir/config/schema.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)).
+([`schema.md § 16`](../plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)).
 
 **What it cost, in the one consumer where it was priced.** Three suites covering that project's
 money rules are gated on a single environment variable, and without it they abort as *skipped*
@@ -1244,7 +1244,7 @@ tree declares. The rule stops at one floor rather than becoming a percentage: a 
 reddens on the count being wrong, which is a defect in the declaration rather than in the tier, and
 a check that reddens on a figure nobody maintains is the check somebody turns off. What the rule is
 therefore held to is the surface's
-([`schema.md § 16`](../plugins/mjolnir/config/schema.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)).
+([`schema.md § 16`](../plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)).
 
 **Why it generalises and the commands do not.** How many cases a tree holds and what a run printed
 are each one project's command, written in that project's own runner; *did anything execute* is
@@ -1254,7 +1254,7 @@ same boundary the local-check and unrunnable-tier facets sit on.
 
 **Why it is a host check rather than a local one.** For the reason the register one
 above is: a command the host already runs is refused as a local check by
-[`schema.md § 17`](../plugins/mjolnir/config/schema.md#a-local-check-the-host-already-runs-is-a-misconfiguration),
+[`schema.md § 17`](../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#a-local-check-the-host-already-runs-is-a-misconfiguration),
 and this is the cheap half — two numbers — of a tier whose expensive half is the run itself. And
 the honesty it adds is pointed at the **host's** verdict, where the four-valued rules already
 landed stop: a job whose every step ran and whose suite executed zero cases satisfies all of their
@@ -1290,7 +1290,7 @@ in scope runs**. <https://github.com/nesquikm/dev-process-toolkit>
 
 ## The window is a resource the loop spends
 
-[`schema.md § 11`](../plugins/mjolnir/config/schema.md#11-session-context) is the only section of
+[`schema.md § 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#11-session-context) is the only section of
 the surface derived from measurements taken outside these six projects as well as inside them.
 
 ### What the published measurements establish
@@ -1323,7 +1323,7 @@ moment the tree changes, silently and green. The gate prints each file's footpri
 run's output instead, as of [#91](https://github.com/ragnor-rs/mjolnir/issues/91).
 
 A single role runs to thousands of tokens and carries dozens of ⛔ and ⚠️ markers, and there is
-one per leg the loop names ([`schema.md § The loop`](../plugins/mjolnir/config/schema.md#the-loop)).
+one per leg the loop names ([`schema.md § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#the-loop)).
 A window largely spent on procedure before a line of anyone's code is read is what § 11 exists to
 notice, and the harness vendor's own guidance is that an over-long instructions file is not read
 selectively — it is ignored wholesale. <https://code.claude.com/docs/en/best-practices>
@@ -1343,8 +1343,16 @@ to hundreds of thousands of tokens, or grepped a heading and read a slice whose 
 cutting the rule off or running into the next one. Since
 [#666](https://github.com/ragnor-rs/mjolnir/issues/666) a citation is followed through the
 surface's reader, which
-[`schema.md § 11`](../plugins/mjolnir/config/schema.md#a-citation-of-this-surface-is-read-through-its-reader)
+[`schema.md § 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-citation-of-this-surface-is-read-through-its-reader)
 states. Its index run is where the surface's size is read, rather than a figure written here.
+
+A reader without that reader still opened one file of about 275k tokens for any citation, and so
+did a person reading it on the code host. Since
+[#677](https://github.com/ragnor-rs/mjolnir/issues/677) the surface is an index, `schema.md`, over
+one part file per section under `schema/`, and a citation names the part that holds its heading:
+opening a citation's target opens that section rather than the whole. The index lists each part
+with its size and its subsections and states no rule; every script reads the parts back as one
+text, which is how the derivations that read the surface came out the same across the split.
 
 ### Why there is no threshold on the surface
 
@@ -1360,9 +1368,9 @@ convention, which this repository calls a defect. The test a key must pass is wh
 run-time reading to enforce it against; § 11's own in-tree rule passes it on three keys the reader
 already holds. The qualitative rules are stated instead, and the one live reading goes where
 something already reads it: the spend guard's own bar at
-[`schema § 19 → What an approval is per`](../plugins/mjolnir/config/schema.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs),
+[`schema § 19 → What an approval is per`](../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs),
 which reports a resume priced above it and reports no figure where the harness gave none, and
-[`schema § 24 → The window's own reading`](../plugins/mjolnir/config/schema.md#the-windows-own-reading),
+[`schema § 24 → The window's own reading`](../plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md#the-windows-own-reading),
 the role that restores a session, for the context half of the same payload. Both arms are written
 around that payload carrying nothing, for the reason below.
 
@@ -1384,7 +1392,7 @@ machine running this toolkit is as likely to be behind as current.
   payload lands in a file and the question is answered in two commands.
 - What the probe measured is a version, not a contract, so the arms read the fields where they are
   present, and a reading that arrives later is reported with no edit. The rule is
-  [`schema § 24 → The window's own reading`](../plugins/mjolnir/config/schema.md#the-windows-own-reading)
+  [`schema § 24 → The window's own reading`](../plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md#the-windows-own-reading)
   rather than anything stated here.
 
 ### What a compaction leaves behind, and what it does not take
@@ -1400,7 +1408,7 @@ its full input.
 - So a compaction costs the window and not the evidence. A file a session wrote before a
   compaction is as replayable after one as before it — the difference between *lost* and *out of
   the window*;
-  [`schema § 24 → What a load may not assume survived`](../plugins/mjolnir/config/schema.md#what-a-load-may-not-assume-survived)
+  [`schema § 24 → What a load may not assume survived`](../plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md#what-a-load-may-not-assume-survived)
   is where that is a rule.
 - The replay's limit is the first call, not the compaction. A file the session wrote whole is in
   the record with its content; a file it only ever *edited* is in the record as a set of
@@ -1419,7 +1427,7 @@ its full input.
 
 ### Why `committed` is a key of its own, and not implied by `dir`
 
-Under [`§ 10`](../plugins/mjolnir/config/schema.md#10-branch-model)'s `worktree` model the
+Under [`§ 10`](../plugins/mjolnir/config/schema/13-s10-branch-model.md#10-branch-model)'s `worktree` model the
 teardown removes everything git does not have, and a per-item plan is exactly what a tree holds
 and the repository does not. So an in-tree store and an uncommitted store are safe in opposite
 cases, and a single path key could not say which was intended.
@@ -1433,7 +1441,7 @@ nothing, and a session that knows better depends on a store no key names.
 
 ### Why the read-side rule lives here rather than beside the write-side one
 
-[`§ 3`](../plugins/mjolnir/config/schema.md#3-tracker-port) bars facts from reaching a card. The
+[`§ 3`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#3-tracker-port) bars facts from reaching a card. The
 read side is a different question with a different blast radius, and it spans three ports rather
 than one — the tracker, the host's review and check surfaces, and whatever a role fetches — so
 stating it under the tracker would have made two of the three a special case of the first.
@@ -1442,7 +1450,7 @@ The published incident is a code-host one: payloads written into pull request ti
 and issue comments drove three separate agents into exfiltrating repository secrets back through
 the host itself, with no attacker-controlled server involved.
 <https://labs.cloudsecurityalliance.org/research/csa-research-note-comment-control-github-prompt-injection-20/> That is the measurement; the
-rule it forced is [`§ 11`](../plugins/mjolnir/config/schema.md#11-session-context)'s. The
+rule it forced is [`§ 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#11-session-context)'s. The
 toolkit's own gate holds the other half of the same shape, by
 [#50](https://github.com/ragnor-rs/mjolnir/issues/50)'s ruling: a workflow is granted no scope it
 does not need and its checkout persists no credential — a rule about what a run may hold, not a
@@ -1452,7 +1460,7 @@ claim that every run holds nothing.
 
 What a role may *believe* is one leg of three. The other two — what it holds while it reads, and
 what may leave with it — are
-[`§ 14`](../plugins/mjolnir/config/schema.md#14-what-a-role-holds-and-what-may-cross-the-boundary),
+[`§ 14`](../plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#14-what-a-role-holds-and-what-may-cross-the-boundary),
 a section of their own for three reasons.
 
 The belief rule was already cited by a role and by this document, so moving it would have broken
@@ -1488,7 +1496,7 @@ was written for, and the quoting limit on the imperative half is unchanged.
 A review of the hook arm found two defects, each a shape the next command-reading guard will reach
 for. The git subcommand was found by dropping every word beginning with `-` and reading the next
 one, which left `-C`'s value where the subcommand should be — so no `git -C <root> push` was ever
-outward, though [§ 1](../plugins/mjolnir/config/schema.md#1-roots) requires that form of every git
+outward, though [§ 1](../plugins/mjolnir/config/schema/04-s1-roots.md#1-roots) requires that form of every git
 call in this procedure; the green plant passed either way. And an argument to a flag that *can*
 name a file was read as a path unconditionally, so `-F title=hello` and `-d name=value` failed to
 open and the hook falsely reported that a body could not be read, on two of the commonest outward
@@ -1511,7 +1519,7 @@ stated what it hands a role.
 
 ## Bounding the window at the call, and what the harness gives a hook to do it with
 
-[`schema.md § 22`](../plugins/mjolnir/config/schema.md#22-what-enters-the-window-bounded-where-the-call-is-made)
+[`schema.md § 22`](../plugins/mjolnir/config/schema/25-s22-what-enters-the-window-bounded-where-the.md#22-what-enters-the-window-bounded-where-the-call-is-made)
 is the enforcing half of the section above.
 
 The [findings recorded above](#what-the-published-measurements-establish) rank what hurts a window
@@ -1524,7 +1532,7 @@ answering before a call may refuse it or replace its arguments outright; a hook 
 may replace what the call returned. The fourth is the event that fires before a window is
 summarised: registered in every arm of the measurement recorded in the project store for this
 repository, it never fired, so what it carries is unestablished rather than empty, and
-[`schema.md § 7`](../plugins/mjolnir/config/schema.md#what-a-hook-can-establish-about-the-role-it-is-running-under)
+[`schema.md § 7`](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under)
 states that a rule reaching it would be written against a measurement nobody has taken. So nothing
 here refuses a compaction, and the arms that ship are the three that answer on a call.
 
@@ -1567,7 +1575,7 @@ with text alone would leave every oversized result whole with one more message b
 ## The revision key never moved, and the markers took its job
 
 What the surface now states is at
-[`schema.md § The file itself`](../plugins/mjolnir/config/schema.md#the-file-itself): the key is
+[`schema.md § The file itself`](../plugins/mjolnir/config/schema/02-the-file-itself.md#the-file-itself): the key is
 retired, a configuration still declaring it is refused, and a retirement is marked `# retired:`.
 This section carries the measurement behind it.
 
@@ -1629,7 +1637,7 @@ belongs in a clause with the prose beside it saying why.
 ## The boundary that was carved out six times
 
 What the surface now states is at
-[`schema.md § What the procedure models`](../plugins/mjolnir/config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls):
+[`schema.md § What the procedure models`](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls):
 the test for a candidate key, what a configured command or path carries, and four worked cases.
 This section carries the measurement behind it, taken on this repository's own backlog rather than
 on the six projects the surface was derived from.
@@ -1651,7 +1659,7 @@ The copies disagreed. #61 bars *detecting* a manifest, #66 bars a tool name ente
 *at all*, #60 bars a *taxonomy* imposed on adopters, and #13 bars *build steps* while keeping a
 script path — so none of them answered whether a manifest name may appear in a role's text, or
 whether a command flag may be buried in a `mirrors` string. Both are answered at
-[`schema.md § What the procedure models`](../plugins/mjolnir/config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls),
+[`schema.md § What the procedure models`](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls),
 the second by ruling that the procedure matches nothing inside a command string, so the question is
 where a fact is readable rather than which tokens are forbidden.
 
@@ -1668,7 +1676,7 @@ finds a key for two of the three and nothing at all for the third, and nothing s
 third is a missing facet or the boundary working as designed. An absence nobody can classify
 invites an item per local command, which grows the surface in the one direction the boundary
 exists to prevent — so the statement is a test a reader runs, with the cases worked in the open:
-[`schema.md § What the procedure models`](../plugins/mjolnir/config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls).
+[`schema.md § What the procedure models`](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls).
 
 ## Four checks behind one workflow name, and the tolerance that hid it
 
@@ -1697,7 +1705,7 @@ that would land. A configuration no section of the surface stated therefore load
 meaning stated only in a docstring. A tolerance is a shape that works until somebody states the
 other one, and the two then disagree about where a command's job and its filter live. Both are
 closed at
-[`schema.md § 2 → A workflow whose jobs mirror more than one command`](../plugins/mjolnir/config/schema.md#a-workflow-whose-jobs-mirror-more-than-one-command),
+[`schema.md § 2 → A workflow whose jobs mirror more than one command`](../plugins/mjolnir/config/schema/05-s2-code-host.md#a-workflow-whose-jobs-mirror-more-than-one-command),
 which states the nested form, refuses the list, and rules what the collision argument behind the
 workflow key does and does not reach.
 
@@ -1718,12 +1726,12 @@ so.
 The three answers sit where each fact belongs:
 
 - **The compound is a matching rule and nothing a project states**, so it is the guard's, at
-  [`schema.md § 18 → What may be guarded`](../plugins/mjolnir/config/schema.md#what-may-be-guarded-and-the-two-ways-a-refusal-stands-down).
+  [`schema.md § 18 → What may be guarded`](../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#what-may-be-guarded-and-the-two-ways-a-refusal-stands-down).
   This repository's own facet still never joins commands with `&&`; the rule reaches a project that
   already does.
 - **Which tasks a suite covers is the project's fact**, and no derivation from a runner's name can
   supply it. So it is a list beside the `mirrors` it parts, at
-  [`schema.md § 2 → A command that runs other commands`](../plugins/mjolnir/config/schema.md#a-command-that-runs-other-commands-and-the-parts-its-run-answers-for).
+  [`schema.md § 2 → A command that runs other commands`](../plugins/mjolnir/config/schema/05-s2-code-host.md#a-command-that-runs-other-commands-and-the-parts-its-run-answers-for).
   Its other consumer, `host_checks.py`, reads a part as the command, so a role is not told to run a
   part locally that the guard then refuses.
 - **The database is the call's own fact.** A configuration names the variable and never its value,
@@ -1744,7 +1752,7 @@ sentence, shown to the person rather than to the session. One session implementi
 the line four times in a row under one group of ten shell calls.
 
 The cadence is the guard's rule and nothing a project states, so it is at
-[`schema.md § 18 → How often an answer that holds the call to nothing is said`](../plugins/mjolnir/config/schema.md#how-often-an-answer-that-holds-the-call-to-nothing-is-said):
+[`schema.md § 18 → How often an answer that holds the call to nothing is said`](../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#how-often-an-answer-that-holds-the-call-to-nothing-is-said):
 said where it is first given and again where it changes, per session and per tree, with a refusal
 never among the answers that go quiet. What is remembered is the last answer and not every answer,
 because a tree that is edited, pushed and edited again has returned to an answer the person should
@@ -1763,7 +1771,7 @@ all would carry.
 `edited` is the type that matters. That gate reads the pull request body, and a body corrected in
 place pushes no commit — so without the type the check stays red until an unrelated push lands. The
 residue sat in a comment in the workflow file, which is what
-[`schema.md § 2`](../plugins/mjolnir/config/schema.md#2-code-host) says `checks` exists to prevent:
+[`schema.md § 2`](../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host) says `checks` exists to prevent:
 every consumer reads it and none carries the facts itself.
 
 That workflow needs a second event kind as well — findings arrive when a review is submitted, with
@@ -1772,14 +1780,14 @@ better than a type. Two gaps of one shape in one entry made the key worth extend
 annotating.
 
 The rules are at
-[`schema.md § 2 → What a trigger states`](../plugins/mjolnir/config/schema.md#what-a-trigger-states-the-event-the-types-of-it-and-the-ref);
+[`schema.md § 2 → What a trigger states`](../plugins/mjolnir/config/schema/05-s2-code-host.md#what-a-trigger-states-the-event-the-types-of-it-and-the-ref);
 the arguments that settled each question:
 
 | Question | Settled | The argument |
 |---|---|---|
 | Where types live | **Inside the pattern** — `pull_request(edited) -> *` | A workflow with two events gives each its own list, so a key beside `triggers` is a second list aligned by position. And § 17's `counts_when` is stated in this same form on an entry that has no such sibling, so the alternative gives one mapping two vocabularies |
 | What an omitted clause means | **The workflow's event block states no `types:` key** | Read as *the host's default set* it is uncheckable: the defaults differ per event, this surface carries none of them, and the table that would supply them is a second statement of the host's vocabulary. Read as *the file states no filter* the comparison is one the workflow file answers by itself |
-| Whether the facet should hold types at all | **Yes, extended** | Neither guard needed one when this was settled: #33's asked whether the host already runs a command, and the finishing role asks whether a run exists for *this commit*, which a run fired by `edited` is. The already-run guard reads one now, where no run exists yet and it asks whether the next push reaches the change ([§ 18](../plugins/mjolnir/config/schema.md#18-the-guard-on-a-command-the-host-has-already-run)). What needs one most is the consumer that writes a **verifier** rather than data — the drift check at [`§ 2 → The facet against the host's own definitions`](../plugins/mjolnir/config/schema.md#the-facet-against-the-hosts-own-definitions), which compares the clause against the workflow's own `types:` key in both directions. A facet that could not express the types would leave it reporting drift on a correct entry, green on one it had proved incomplete, or the dimension undeterminable, and each of the three is worse than the key being richer |
+| Whether the facet should hold types at all | **Yes, extended** | Neither guard needed one when this was settled: #33's asked whether the host already runs a command, and the finishing role asks whether a run exists for *this commit*, which a run fired by `edited` is. The already-run guard reads one now, where no run exists yet and it asks whether the next push reaches the change ([§ 18](../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)). What needs one most is the consumer that writes a **verifier** rather than data — the drift check at [`§ 2 → The facet against the host's own definitions`](../plugins/mjolnir/config/schema/05-s2-code-host.md#the-facet-against-the-hosts-own-definitions), which compares the clause against the workflow's own `types:` key in both directions. A facet that could not express the types would leave it reporting drift on a correct entry, green on one it had proved incomplete, or the dimension undeterminable, and each of the three is worse than the key being richer |
 
 The extension stops at the event vocabulary. The third event that workflow wanted is one no
 workflow file may name at all —
@@ -1797,7 +1805,7 @@ that illustrates the form.
 Two of a migration project's workflows filter on the paths they *ignore* and on nothing else — run
 on everything except a list — where `paths` stated only the including form. Neither entry could
 carry its filter, and every consumer read both as running on every change. The rule is
-[`schema.md § 2 → The two senses a path filter states`](../plugins/mjolnir/config/schema.md#the-two-senses-a-path-filter-states-and-why-they-are-one-key);
+[`schema.md § 2 → The two senses a path filter states`](../plugins/mjolnir/config/schema/05-s2-code-host.md#the-two-senses-a-path-filter-states-and-why-they-are-one-key);
 what is here is the measurement.
 
 The error was in the safe direction. An entry with no filter reads as covering every change, so the
@@ -1833,7 +1841,7 @@ The drift check compares the sense before the globs, because two filters listing
 opposite senses agree on every character and cover complementary sets of changes.
 
 Two shapes stay unestablished rather than compared, both on
-[`schema.md § 2 → The facet against the host's own definitions`](../plugins/mjolnir/config/schema.md#the-facet-against-the-hosts-own-definitions)'s
+[`schema.md § 2 → The facet against the host's own definitions`](../plugins/mjolnir/config/schema/05-s2-code-host.md#the-facet-against-the-hosts-own-definitions)'s
 own list of what leaves a dimension unestablished. An event block stating both of the host's path
 keys: the host rejects such a file itself, so the entry beside it may correctly state a run that
 never starts, which key the project meant is not a comparison's to pick, and reading the half the
@@ -1854,7 +1862,7 @@ names the sense. Nothing in that repository was written, and until it is, those 
 describe their runs as covering every change.
 ## A section one role writes and another runs
 
-The facet is [`schema § 20`](../plugins/mjolnir/config/schema.md#20-the-sections-a-pull-request-body-must-carry);
+The facet is [`schema § 20`](../plugins/mjolnir/config/schema/23-s20-the-sections-a-pull-request-body-must.md#20-the-sections-a-pull-request-body-must-carry);
 what is here is the measurement behind it and the questions it settles.
 
 **What was found.** One project in the migration set carries a workflow of its own, separate from
@@ -1929,7 +1937,7 @@ every tree cut before the marker.
 
 **Why the tree's surface wins.** Three rules would each have cleared the measured failure, and they
 are not equivalent. The third is the rule —
-[`schema.md § 1 → The surface is resolved beside the configuration`](../plugins/mjolnir/config/schema.md#the-surface-is-resolved-beside-the-configuration).
+[`schema.md § 1 → The surface is resolved beside the configuration`](../plugins/mjolnir/config/schema/04-s1-roots.md#the-surface-is-resolved-beside-the-configuration).
 
 | Candidate | What it does to the measurement | Why not |
 |---|---|---|
@@ -1957,8 +1965,8 @@ a write leaving the project, so a session making none hears nothing from it: the
 a different cause.
 
 The fix is the surface writing a list's membership as the list, the shape
-[`schema.md § 9`](../plugins/mjolnir/config/schema.md#9-day-log)'s streams and exclusions already
-had and which [`schema.md § 23`](../plugins/mjolnir/config/schema.md#23-session-bookkeeping--which-thirds-a-project-runs)
+[`schema.md § 9`](../plugins/mjolnir/config/schema/12-s9-day-log.md#9-day-log)'s streams and exclusions already
+had and which [`schema.md § 23`](../plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md#23-session-bookkeeping--which-thirds-a-project-runs)
 states as a rule: a membership written that way is **unread** by a reader older than the key
 instead of misread by it, and unread is the direction that fails safe. The reader derives the two
 facts apart, and a refusal names which of them is missing.
@@ -1971,7 +1979,7 @@ that an older reader will *not* read beats one it will read wrongly.
 An adopter carries no second copy of the surface. A project that consumes the plugin has nothing
 for the resolution to find, so the installed copy is read — at whatever commit the checkout serving
 it stands on, the one state the rule at
-[`schema.md § 1 → The surface is resolved beside the configuration`](../plugins/mjolnir/config/schema.md#the-surface-is-resolved-beside-the-configuration)
+[`schema.md § 1 → The surface is resolved beside the configuration`](../plugins/mjolnir/config/schema/04-s1-roots.md#the-surface-is-resolved-beside-the-configuration)
 cannot reach; the last subsection of this section measures that case. For the shipping project's
 own primary checkout the two answers coincide, that root and the installed path being one
 directory, so the suite's assertion about this repository holds the resolution's *report*.
@@ -1995,7 +2003,7 @@ project configured nothing* read the same, and three of the four guards produced
 the project had written every one of their keys; nothing reported the version skew as a skew. The
 rule removes the state **for a tree**, and naming the resolved surface among what a role reports
 makes the remaining case visible when it happens —
-[`schema.md § 1 → The surface is resolved beside the configuration`](../plugins/mjolnir/config/schema.md#the-surface-is-resolved-beside-the-configuration).
+[`schema.md § 1 → The surface is resolved beside the configuration`](../plugins/mjolnir/config/schema/04-s1-roots.md#the-surface-is-resolved-beside-the-configuration).
 For an adopter the state stands (the subsection below), and the answer a guard sends is where it is
 made visible.
 
@@ -2018,13 +2026,13 @@ Measured 2026-10-30, a day after the role-to-person facet landed:
 No install step ran and no session was restarted: the surface those files are held to moved under
 them. There is no second copy to prefer, so a project that consumes the surface is always held to
 the commit the install serves
-([`schema.md § 1 → The surface is resolved beside the configuration`](../plugins/mjolnir/config/schema.md#the-surface-is-resolved-beside-the-configuration)).
+([`schema.md § 1 → The surface is resolved beside the configuration`](../plugins/mjolnir/config/schema/04-s1-roots.md#the-surface-is-resolved-beside-the-configuration)).
 One of the five was edited hours after the break, and the session editing it was never told that
 the file no longer resolved.
 
 The answer named no key for the whole window, while the reader it had called knew which one. A
 guard's answer therefore carries the reader's own stop
-([`schema.md § 19`](../plugins/mjolnir/config/schema.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)),
+([`schema.md § 19`](../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)),
 the only half a check here can hold: the configurations are files no check in this repository can
 open.
 
@@ -2049,7 +2057,7 @@ Taken 2026-11-05 against a configured project three required keys short of resol
 The cost is linear in the guarded calls a session makes, so it charged most the session doing the
 most work — against a state the surface creates every time a key is newly marked `# required`, and
 calls one line to answer rather than a migration
-([`schema § 29`](../plugins/mjolnir/config/schema.md#29-the-hosts-run-operations)). Until that line
+([`schema § 29`](../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations)). Until that line
 was written, every project the install reaches heard four messages per shell command.
 
 The defect was the cadence, not the direction. Failing open is right, and so is carrying the
@@ -2058,7 +2066,7 @@ sentences for one fact: they differed in a prefix and a section citation, the en
 carried none, and four messages leave the reader to work out that they add up to every guard
 installed. The cadence and the consolidation are therefore one rule — a per-guard claim would have
 kept the four sentences and only thinned them
-([`schema § 19 → How often a configuration that does not resolve is reported`](../plugins/mjolnir/config/schema.md#how-often-a-configuration-that-does-not-resolve-is-reported)).
+([`schema § 19 → How often a configuration that does not resolve is reported`](../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#how-often-a-configuration-that-does-not-resolve-is-reported)).
 
 The rule does not change the state: a project whose configuration the installed surface has just
 invalidated still has every call held to nothing until somebody writes the key, and is now told
@@ -2073,14 +2081,14 @@ role* case [above](#name-and-role-diverge-in-both-directions) and the reason the
 *(role, carrier)* read out of the body rather than the directory name.
 
 That forced a key naming which thirds a project runs, at
-[`schema.md § 23`](../plugins/mjolnir/config/schema.md#23-session-bookkeeping--which-thirds-a-project-runs),
+[`schema.md § 23`](../plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md#23-session-bookkeeping--which-thirds-a-project-runs),
 and the measured commit-third-only project **has a tracker**, so the question is not derivable from
 the tracker axis, the carrier axis, or anything else on the surface: a project with a board and a
 backlog can have a bookkeeping carrier that commits and does nothing else, and that is a
 configuration, not an adoption that stopped halfway.
 
 The order the thirds run in is procedure, not part of the key: the rule is at
-[`schema.md § 23`](../plugins/mjolnir/config/schema.md#23-session-bookkeeping--which-thirds-a-project-runs),
+[`schema.md § 23`](../plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md#23-session-bookkeeping--which-thirds-a-project-runs),
 and every copy already ran in that sequence, so there was no divergence to rule on.
 
 ### Staging is per role, measured inside one project
@@ -2095,7 +2103,7 @@ carriers**:
 
 Neither is a mistake, so a single value cannot express that project without making one of its two
 roles wrong. The key is
-[`schema.md § 6 → What staging is per`](../plugins/mjolnir/config/schema.md#what-staging-is-per-and-the-two-rules-that-hold-regardless),
+[`schema.md § 6 → What staging is per`](../plugins/mjolnir/config/schema/09-s6-commit-behaviour.md#what-staging-is-per-and-the-two-rules-that-hold-regardless),
 with one entry per role that commits.
 
 The split does not touch the pair of rules that hold regardless; the strict copy of the `all`
@@ -2107,11 +2115,11 @@ A window is summarised without being asked, long before a session ends, and what
 is unrecoverable from inside the session — the measurements are
 [above](#the-window-is-a-resource-the-loop-spends). That makes a compaction a save point like any
 other:
-[`schema.md § 23 → When a save is owed`](../plugins/mjolnir/config/schema.md#when-a-save-is-owed-and-the-boundary-it-names).
+[`schema.md § 23 → When a save is owed`](../plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names).
 
 The event that fires before a window is compacted is one of two that **never fired** in the
 measurement that built
-[`schema.md § 7`'s table](../plugins/mjolnir/config/schema.md#what-a-hook-can-establish-about-the-role-it-is-running-under),
+[`schema.md § 7`'s table](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under),
 so what it carries is unestablished. The role therefore takes the boundary when it notices one, the
 artifact names which boundary it was, and the cost — a compaction nobody saved before costs the
 window — is stated on the surface.
@@ -2125,7 +2133,7 @@ other check's —
 The memory third of the bookkeeping role had no store on the surface. Where it writes was found by
 reading the memory step of every copy that carries one and where this project's own store lives,
 and the answer is why the facet is not a path key:
-[`schema.md § 25`](../plugins/mjolnir/config/schema.md#25-the-memory-store-and-the-tree-a-save-may-refresh-it-from).
+[`schema.md § 25`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#25-the-memory-store-and-the-tree-a-save-may-refresh-it-from).
 
 ### What the copies' memory steps say, read rather than assumed
 
@@ -2150,7 +2158,7 @@ anything saved lands where the main checkout never reads it.
 
 That repair is what `carrier: path` is for, not what `derived` plus `any_tree` is — the first
 question the refusal at
-[`schema.md § 25 → write_from`](../plugins/mjolnir/config/schema.md#write_from-and-the-pair-of-outcomes-a-refusal-is-one-half-of)
+[`schema.md § 25 → write_from`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#write_from-and-the-pair-of-outcomes-a-refusal-is-one-half-of)
 raises. A project that has linked its trees' directories has *made the store pinnable*: it names
 that one path, every tree writes it, and the link is how the harness's own loader comes to agree
 with the pin. The refused pair is the other case — a project that has done nothing, where *wherever
@@ -2173,12 +2181,12 @@ would ever read. Nothing announced either half; the save reports success.
 **A moved or renamed checkout is the same failure without a tree**, so the facet is not scoped to
 the worktree branch model: the derived name changes with the path, and the old store is
 orphaned.
-[`schema.md § 24`](../plugins/mjolnir/config/schema.md#what-a-load-may-not-assume-survived)
+[`schema.md § 24`](../plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md#what-a-load-may-not-assume-survived)
 already lists a moved checkout among what a load must not assume survived, and this is what it
 breaks. A store outside the tree is also outside `.gitignore`, so the argument that two copies are
 safe where both are ignored does not reach it — these facts are neither committed nor ignored, and a
 reader assumes a project's memory is in the project.
-[`schema.md § 25 → Why a project cannot simply be told to write a path`](../plugins/mjolnir/config/schema.md#why-a-project-cannot-simply-be-told-to-write-a-path)
+[`schema.md § 25 → Why a project cannot simply be told to write a path`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#why-a-project-cannot-simply-be-told-to-write-a-path)
 is where all three of those land.
 
 ### Why two carriers rather than one path key
@@ -2190,7 +2198,7 @@ disagree. The value for a project in that position states that the harness decid
 procedure must not guess.
 
 The two carriers differ in kind, not degree, and the table at
-[`schema.md § 25 → The carriers`](../plugins/mjolnir/config/schema.md#the-carriers-and-what-each-of-them-closes)
+[`schema.md § 25 → The carriers`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#the-carriers-and-what-each-of-them-closes)
 is the comparison: a pinned store closes the hazard by construction and owes the project one thing
 to keep true, while a derived store closes nothing by construction and has every open half it leaves
 reported instead. Neither is the better configuration in general; which one a project gets is a
@@ -2202,7 +2210,7 @@ this repository's own gate: every configuration here is held to carrying every t
 surface declares, so an optional block is one three of the five shipped examples could not write.
 The absent case is `carrier: none` with a reason, as every other facet's is, and it is not a second
 statement of the thirds list because the reader refuses every disagreement between the two —
-[`schema.md § 25 → The carrier and the third have to agree`](../plugins/mjolnir/config/schema.md#the-carrier-and-the-third-have-to-agree-in-both-directions).
+[`schema.md § 25 → The carrier and the third have to agree`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#the-carrier-and-the-third-have-to-agree-in-both-directions).
 
 No key under this block carries a default. A marked default is applied by creating whatever
 blocks it needs to land in, so `# default: main_tree` on `write_from` wrote a `memory` block into
@@ -2214,7 +2222,7 @@ store it does not configure.
 One project's prose holds the rule: run the bookkeeping role from the main checkout and reach into
 the tree with an explicit path. It is correct and unenforceable. `write_from` is that rule made a
 value, and it buys the **pair of outcomes** at
-[`schema.md § 25 → write_from`](../plugins/mjolnir/config/schema.md#write_from-and-the-pair-of-outcomes-a-refusal-is-one-half-of):
+[`schema.md § 25 → write_from`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#write_from-and-the-pair-of-outcomes-a-refusal-is-one-half-of):
 either the one store was written, or the third refused and the reply names it. A third that quietly
 wrote nothing reads exactly like one that wrote.
 
@@ -2232,7 +2240,7 @@ a tree's own store.
 The store's shape where one exists is one file per fact plus an index file loaded at session start.
 The per-fact files are safe under parallel trees — two sessions rarely write the same fact — and the
 index is not, being the file every session reads and rewrites.
-[`schema.md § 25 → The index`](../plugins/mjolnir/config/schema.md#the-index-is-the-one-file-two-sessions-contend-on)
+[`schema.md § 25 → The index`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#the-index-is-the-one-file-two-sessions-contend-on)
 makes the write an append under a lock rather than a read, an edit and a write back.
 
 The outcome assertion — many sessions writing at once, every entry still present — **passes with no
@@ -2258,10 +2266,10 @@ the source and not only for a label.
 
 So the entry form carries the fact, its provenance, what it was established from, and the premise it
 rests on, and the admission runs before anything is written:
-[`schema.md § 25 → What may enter the store`](../plugins/mjolnir/config/schema.md#what-may-enter-the-store-and-what-a-reader-does-with-what-is-in-it).
+[`schema.md § 25 → What may enter the store`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#what-may-enter-the-store-and-what-a-reader-does-with-what-is-in-it).
 Two of those four earn their place from a direction this surface already names: a recalled fact
 reflects what was true when it was written
-([`schema.md § 24`](../plugins/mjolnir/config/schema.md#24-session-restore--the-readings-a-pass-is-resumed-from)),
+([`schema.md § 24`](../plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md#24-session-restore--the-readings-a-pass-is-resumed-from)),
 so an entry that does not say what would falsify it obliges its reader to invent the check — and a
 repeated fact rendered identically to a measured one becomes a measured one by being read twice.
 
@@ -2284,13 +2292,13 @@ not one of them has been through the rule.
 It is a **third** cost by the way it fails: the index's contention loses work and a moved checkout
 orphans it, both of which a reader eventually notices, while an unprovenanced fact reads exactly
 like a provenanced one forever. The table at
-[`schema.md § 25 → The carriers`](../plugins/mjolnir/config/schema.md#the-carriers-and-what-each-of-them-closes)
+[`schema.md § 25 → The carriers`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#the-carriers-and-what-each-of-them-closes)
 states the three.
 
 The read-time check meets the same wall from the other side. A reading written for the entry
 form alone refuses a store-shaped entry as a file that is not one YAML document — true, and it tells
 its reader nothing about what they are holding. The rules that replaced it are at
-[`schema.md § 25 → What a reader does with a store whose admission never ran`](../plugins/mjolnir/config/schema.md#what-a-reader-does-with-a-store-whose-admission-never-ran),
+[`schema.md § 25 → What a reader does with a store whose admission never ran`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#what-a-reader-does-with-a-store-whose-admission-never-ran),
 and each of them fails in the direction that under-claims.
 
 **The layout the carrier reads.** The store this
@@ -2306,14 +2314,14 @@ of a foreign shape*, not a list of keys not to read.
 
 ### Reporting a fact stale rather than restating it
 
-The read-time half [`schema.md § 24`](../plugins/mjolnir/config/schema.md#24-session-restore--the-readings-a-pass-is-resumed-from)
+The read-time half [`schema.md § 24`](../plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md#24-session-restore--the-readings-a-pass-is-resumed-from)
 already stated — a recalled fact is checked or reported unchecked — had nowhere to put the answer. A
 reading that can only ever say *unchecked* renders **nothing checked it** and **checked, and still
 true** identically, and a fact whose premise has gone has no way of being reported at all except in
 the prose of whoever happened to notice.
 
 [`schema.md § 25 → The standing a recalled fact is reported
-under`](../plugins/mjolnir/config/schema.md#the-standing-a-recalled-fact-is-reported-under) is where
+under`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#the-standing-a-recalled-fact-is-reported-under) is where
 that lands. One decision in it is **not** symmetric: *current* over an entry stating no premise is
 refused and *stale* over the same entry is not. The two answers do not cost the same. A reader who
 has found the fact wrong has found that out whatever the entry says, and treating it as stale
@@ -2329,7 +2337,7 @@ outside it — the same split the admission carries.
 The facet above says where a project's memory store is; this section measures what is in one,
 together with the project's own instructions file — the two stores a migration leaves standing when
 it deletes a project's loop carriers and writes its configuration. The ruling is
-[`schema.md § What a project already holds`](../plugins/mjolnir/config/schema.md#what-a-project-already-holds-that-states-the-loop-and-what-adopting-it-does-to-that);
+[`schema.md § What a project already holds`](../plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md#what-a-project-already-holds-that-states-the-loop-and-what-adopting-it-does-to-that);
 what follows is the measurement it was taken on.
 
 **Measured 2026-11-24, on project E.** As in [`build-surface.md`](build-surface.md), these are
@@ -2344,17 +2352,17 @@ A 1,139-line file, and the loop is in it four times over:
 |---|---|
 | three loop invocations in their **bare** form, `/<name>` with no namespace | twice: a status blockquote at the head, and the tracker section 77 lines down |
 | the carrier directory, **by path** | the same tracker section, naming the three roles again as its own files |
-| the gating rule, in its own words — *refuses an issue with any open blocker* | a sentence of its own, which is [`schema.md § 5`](../plugins/mjolnir/config/schema.md#5-readiness-gate--an-ordered-predicate-list)'s `no_open_blockers` restated |
-| the status vocabulary and two label conventions, as document bullets rather than as keys | four lines of the same section — which are [`schema.md § 4.2`](../plugins/mjolnir/config/schema.md#42-status--an-ordered-set-of-name-role-writer)'s ordered set and [`§ 4.6`](../plugins/mjolnir/config/schema.md#46-priority)'s carrier and values |
+| the gating rule, in its own words — *refuses an issue with any open blocker* | a sentence of its own, which is [`schema.md § 5`](../plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)'s `no_open_blockers` restated |
+| the status vocabulary and two label conventions, as document bullets rather than as keys | four lines of the same section — which are [`schema.md § 4.2`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)'s ordered set and [`§ 4.6`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#46-priority)'s carrier and values |
 
 The third row makes this a second authority rather than a stale link. A path that no longer
 resolves is discoverable; a gating rule stated in prose beside a configured one is two statements
 of a predicate, and the prose copy is the one a session reads first — which is why the file is held
 as a governed document
-([`schema.md § What each store owes`](../plugins/mjolnir/config/schema.md#what-each-store-owes-and-why-the-two-are-mechanically-different)).
+([`schema.md § What each store owes`](../plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md#what-each-store-owes-and-why-the-two-are-mechanically-different)).
 The first row has a second reader: the day log's ritual list matches the bare form for ever while
 the document is rewritten to the namespaced one —
-[`schema.md § The invocation changes`](../plugins/mjolnir/config/schema.md#the-invocation-changes-and-the-two-surfaces-move-in-opposite-directions).
+[`schema.md § The invocation changes`](../plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md#the-invocation-changes-and-the-two-surfaces-move-in-opposite-directions).
 
 ### The store, read whole: 23 entries, of which 17 are rulings
 
@@ -2362,33 +2370,33 @@ One file per fact plus the index, with a row in the index for every file and no 
 misses. Entries are classified against the homes that exist now, since a disposition is only sound
 against a surface somebody can open. The three dispositions, and the rule that the subject is the
 whole store, are
-[`schema.md § Every ruling in those stores is classified`](../plugins/mjolnir/config/schema.md#every-ruling-in-those-stores-is-classified-and-the-subject-is-the-whole-store).
+[`schema.md § Every ruling in those stores is classified`](../plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md#every-ruling-in-those-stores-is-classified-and-the-subject-is-the-whole-store).
 
 | the entry, by its content | class | disposition |
 |---|---|---|
-| work is not done until committed, pushed, reviewed, green and merged — with *fixed locally* and *committed to a branch* named as in progress | the loop | **configuration**: [`§ 13`](../plugins/mjolnir/config/schema.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s ordered `done:` list, whose entries are the states this names as near misses |
+| work is not done until committed, pushed, reviewed, green and merged — with *fixed locally* and *committed to a branch* named as in progress | the loop | **configuration**: [`§ 13`](../plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s ordered `done:` list, whose entries are the states this names as near misses |
 | a manual pass on the running application is required before a merge, a green gate not being sufficient | the loop | **configuration**: a `done:` check whose `answered_by` is a person, same section |
-| a class of change commits straight to the integration branch and skips the loop | the loop | **configuration**: [`§ 30`](../plugins/mjolnir/config/schema.md#30-the-changes-that-do-not-go-through-the-loop)'s `classes` and its destination |
+| a class of change commits straight to the integration branch and skips the loop | the loop | **configuration**: [`§ 30`](../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop)'s `classes` and its destination |
 | a reviewing tool's confidence cut hides real findings clustered under it | the loop | **promoted, already stated** — and more strictly: the reviewing role separates *real* from *firing*, makes a reproduction the score, and carries both into a delegation |
-| finishing one item does not authorise starting the next | the loop | **promoted, already stated**: [`§ The loop`](../plugins/mjolnir/config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s route ends at the merge and claims nothing past it, and *an approval is per act* is [`§ 19`](../plugins/mjolnir/config/schema.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)'s |
-| assert values, never key sets | review | **promoted**: [`§ What earns a test`](../plugins/mjolnir/config/schema.md#what-earns-a-test-and-what-makes-its-red-believable) |
+| finishing one item does not authorise starting the next | the loop | **promoted, already stated**: [`§ The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s route ends at the merge and claims nothing past it, and *an approval is per act* is [`§ 19`](../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)'s |
+| assert values, never key sets | review | **promoted**: [`§ What earns a test`](../plugins/mjolnir/config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable) |
 | a fixture thinner than the production shape tests the fixture | review | **promoted**: the same subsection |
-| a message may claim a specific cause only where the layer below reported that cause | review | **promoted, already stated** for a role's own report — a precondition's failure is never folded into the conclusion ([`§ 2`](../plugins/mjolnir/config/schema.md#reading-a-runs-answer-and-what-a-failure-is)) and a report names what it could not establish ([`§ 11`](../plugins/mjolnir/config/schema.md#a-report-names-what-it-could-not-establish)) — and **deliberately local** for the artifact the project ships |
-| an absolute in an acceptance condition becomes the thing measured against later | review | **promoted**: [`§ What an acceptance condition is written as`](../plugins/mjolnir/config/schema.md#what-an-acceptance-condition-is-written-as) |
+| a message may claim a specific cause only where the layer below reported that cause | review | **promoted, already stated** for a role's own report — a precondition's failure is never folded into the conclusion ([`§ 2`](../plugins/mjolnir/config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)) and a report names what it could not establish ([`§ 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)) — and **deliberately local** for the artifact the project ships |
+| an absolute in an acceptance condition becomes the thing measured against later | review | **promoted**: [`§ What an acceptance condition is written as`](../plugins/mjolnir/config/schema/03-the-loop.md#what-an-acceptance-condition-is-written-as) |
 | text the user typed and the system silently capped must be said to be capped | review | **deliberately local**: the same report rule as above, applied to a product's own output rather than a role's |
-| structure a provider already reports is read rather than asked for | review | **deliberately local**: the same shape as *detect what is detectable, and read nothing twice* ([`§ What a project is asked`](../plugins/mjolnir/config/schema.md#what-a-project-is-asked-and-the-one-file-the-answers-are-written-into)), applied to a model's output |
+| structure a provider already reports is read rather than asked for | review | **deliberately local**: the same shape as *detect what is detectable, and read nothing twice* ([`§ What a project is asked`](../plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-project-is-asked-and-the-one-file-the-answers-are-written-into)), applied to a model's output |
 | a schema migration's version is chosen against the order branches merge in | technology | **deliberately local**, and generalising to no other project of the six |
 | an applied migration is immutable, a comment change included | technology | **deliberately local**, same |
 | re-read the shared tracker's list immediately before filing, because other projects' sessions file into it | the toolkit | **promoted**: the filing role's window, in its duplicate check |
-| every item filed here carries at least the second priority value, and the first is never lowered | the toolkit | **configuration**, and already written: [`§ 4.6`](../plugins/mjolnir/config/schema.md#46-priority)'s values and writer, in this repository's own file |
+| every item filed here carries at least the second priority value, and the first is never lowered | the toolkit | **configuration**, and already written: [`§ 4.6`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#46-priority)'s values and writer, in this repository's own file |
 | a missing facet is its own item; a question inside an open one is an edit to that item | the toolkit | **promoted, already stated**: the filing role's **parent** relationship, whose default is a check item on the parent rather than a new item |
-| this toolkit names no technology and no project | the toolkit | **promoted, already stated**: [`§ What the procedure models`](../plugins/mjolnir/config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls), and the sweep that holds it |
-| the project's whole build state, as one 1,952-line entry with a *resume here* heading | not a ruling | **configuration**: [`§ 11`](../plugins/mjolnir/config/schema.md#11-session-context)'s artifact, living in the memory store instead of where that facet puts it |
+| this toolkit names no technology and no project | the toolkit | **promoted, already stated**: [`§ What the procedure models`](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls), and the sweep that holds it |
+| the project's whole build state, as one 1,952-line entry with a *resume here* heading | not a ruling | **configuration**: [`§ 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#11-session-context)'s artifact, living in the memory store instead of where that facet puts it |
 | parked ideas nobody has scheduled, and *do not open an item for one unasked* | not a ruling, plus one | the queue is **deliberately local**; the rule in it is **already stated** — filing is entered by a person, by § The loop's own table |
 | a product requirement about which layer owns localisation | not a ruling | **deliberately local** |
 | which of two service accounts a local run uses, with a live credential written out in full | not a ruling | **deliberately local** — and ⚠️ the one entry that makes the carrier's *neither committed nor ignored* a security property rather than a tidiness one |
 | a retrieval floor that is relative rather than absolute, with one sentence about a test that encoded the bug | not a ruling, plus one | **deliberately local**; the sentence is **promoted** already, as *a test is read off what was asked for* |
-| that this project's loop is being replaced by this toolkit, naming the carrier directory it deletes | not a ruling | ⚠️ **the entry whose premise the migration itself removes**, reported under [`§ 25`](../plugins/mjolnir/config/schema.md#the-standing-a-recalled-fact-is-reported-under)'s standing rather than rewritten into a claim |
+| that this project's loop is being replaced by this toolkit, naming the carrier directory it deletes | not a ruling | ⚠️ **the entry whose premise the migration itself removes**, reported under [`§ 25`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#the-standing-a-recalled-fact-is-reported-under)'s standing rather than rewritten into a claim |
 
 ### The fourth class, which a reading scoped to the loop does not surface at all
 
@@ -2408,7 +2416,7 @@ finding.
 Both inputs move: the store is live, and so is the surface the dispositions name. Three of the
 sections the table sends a ruling to are newer than the question it answers, and the figures in the
 item that raised that question are not repeated here
-([`schema.md § An artifact states what is true now`](../plugins/mjolnir/config/schema.md#an-artifact-states-what-is-true-now)).
+([`schema.md § An artifact states what is true now`](../plugins/mjolnir/config/schema/03-the-loop.md#an-artifact-states-what-is-true-now)).
 
 A disposition above holds as of the date at the head of this section and is re-derived, not quoted,
 by whoever classifies the next store. The form — the three dispositions, and that a homeless ruling
@@ -2416,7 +2424,7 @@ is named — is procedure, is on the surface, and needs no re-deriving.
 
 ### What the forbidding kind cannot hold here, and why no entry is written for this repository
 
-[`schema.md § 38`](../plugins/mjolnir/config/schema.md#38-the-documents-a-project-holds-to-a-checkable-property)'s
+[`schema.md § 38`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#38-the-documents-a-project-holds-to-a-checkable-property)'s
 `forbidden` is what holds the instructions-file half in an adopting project. This repository writes
 no such entry for itself. Swept over the 21 governed documents, a pattern for the bare form of every
 loop name matches exactly one line — a measurement in a role's own carrier, stating that one
@@ -2431,7 +2439,7 @@ stated as that project's.
 ## The day log's destination port
 
 The destination began as one key: a directory, in the section that measures a day. That is the
-shape [`schema.md § 26`](../plugins/mjolnir/config/schema.md#26-the-day-logs-destination-port)
+shape [`schema.md § 26`](../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#26-the-day-logs-destination-port)
 replaced; what follows is the argument for the replacement.
 
 The surveyed copies all wrote a file, and a directory addresses a file store completely. None of the
@@ -2449,7 +2457,7 @@ reasons below is about files being insufficient.
   express and an operation can.
 - **A store that is not a file has no directory.** A spreadsheet, a document or a worklog is
   addressed by an identifier and a tab, and the artifact store's own `dir`
-  ([`schema.md § 11`](../plugins/mjolnir/config/schema.md#the-store-and-when-an-in-tree-store-is-safe))
+  ([`schema.md § 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe))
   cannot carry one either.
 - **The day-log role's own rules were written in one carrier's vocabulary.** *A redo deletes the
   file and writes a new one* is how a file is rebuilt whole; a spreadsheet row is replaced, and a
@@ -2464,7 +2472,7 @@ The contract finds an operation list by its table's column headers and refuses a
 appending a second table with those headers to the surface and asking for the list comes back
 refused, the operation list stated more than once and the tables free to disagree. That refusal is
 correct, and it made a second port impossible while the section the contract read was a constant —
-[`schema.md § 26 → Which section`](../plugins/mjolnir/config/schema.md#which-section-a-ports-operation-list-is-read-from)
+[`schema.md § 26 → Which section`](../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#which-section-a-ports-operation-list-is-read-from)
 is the shape that resolved it, chosen over a sibling module.
 
 A second copy of the contract per port would be a second place a fallback could be defaulted — the
@@ -2475,7 +2483,7 @@ Two near-miss spellings of the marker come back **dropped**, not refused — a c
 colon, which is indistinguishable from English prose, and a capitalised keyword, matched
 case-sensitively like every other clause there. What catches a marker lost that way is the contract,
 not the reader
-([`schema.md § 26 → Which section`](../plugins/mjolnir/config/schema.md#which-section-a-ports-operation-list-is-read-from)):
+([`schema.md § 26 → Which section`](../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#which-section-a-ports-operation-list-is-read-from)):
 its section's table then belongs to no port, which is refused as an operation list nothing reads.
 The reader's inventory comparison catches it only where the surface is left declaring no port at
 all; with another port still declared the inventory is non-empty and that comparison is silent.
@@ -2483,7 +2491,7 @@ all; with another port still declared the inventory is non-empty and that compar
 ### Where the directory went, and why it is still not required
 
 The directory key moved under the kind it was always addressing —
-[`schema.md § 26 → What each kind`](../plugins/mjolnir/config/schema.md#what-each-kind-of-destination-block-carries).
+[`schema.md § 26 → What each kind`](../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#what-each-kind-of-destination-block-carries).
 It is deliberately unmarked, as § 3 leaves the three state-mapping keys in its per-kind blocks:
 whether a project needs a destination at all is the carrier axis's question, so an absent directory
 is a decision this reader cannot tell from an oversight.
@@ -2491,7 +2499,7 @@ is a decision this reader cannot tell from an oversight.
 The reader reports it instead, as it does an unset evidence script: a project mapping the day-log
 carrier and stating no directory for the file kind gets the key in `unavailable`, and the role says
 what it could not record —
-[`schema.md § 11 → A report names what it could not establish`](../plugins/mjolnir/config/schema.md#a-report-names-what-it-could-not-establish).
+[`schema.md § 11 → A report names what it could not establish`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish).
 
 The conditional marker does not fit. The kind defaults to the file kind, so a condition on that kind
 fires for every configuration — including one that writes no `day_log` block at all, which the
@@ -2501,7 +2509,7 @@ refuse a project that maps no day-log carrier, the one project certain not to ne
 ### The grain, and the address
 
 One entry per day per project, which the skills root already decides —
-[`schema.md § 26 → One entry per day`](../plugins/mjolnir/config/schema.md#one-entry-per-day-and-the-day-belongs-to-one-project).
+[`schema.md § 26 → One entry per day`](../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#one-entry-per-day-and-the-day-belongs-to-one-project).
 One entry per day across projects, with the project named inside the entry, loses to a rule the day
 log already carries: the entry is the two values and nothing else, which a project name inside it
 would be the first thing to break. A shared timesheet, the first store two projects would write to,
@@ -2509,14 +2517,14 @@ is answered by the store partitioning, not by the entry growing a third value.
 
 A destination block carries an address and never a credential, so this surface declares no key for
 one —
-[`schema.md § 26 → The store's address`](../plugins/mjolnir/config/schema.md#the-stores-address-and-what-may-not-be-written-beside-it).
+[`schema.md § 26 → The store's address`](../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#the-stores-address-and-what-may-not-be-written-beside-it).
 That bounds what may be written in the block, not which kinds may exist: the credential is named in
 `environment.inherits` and carried by the shell, exactly as a tracker kind behind a service does it.
 
 ### The spreadsheet kind, and the three things it had to settle that a directory never did
 
 The kind was stated for the reading half of this port —
-[`schema.md § 26 → The destination's operations`](../plugins/mjolnir/config/schema.md#the-destinations-operations-and-what-each-absence-does).
+[`schema.md § 26 → The destination's operations`](../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#the-destinations-operations-and-what-each-absence-does).
 A directory answers a period by being listed and parsed per entry; a spreadsheet already holds a
 column of figures against a column of days, which is what a period's consumer sums. The
 descriptions ride in a column of their own and are not a period's line items, which are stated at a
@@ -2525,7 +2533,7 @@ grain the day log is deliberately below.
 **The sheet's shape is the project's.** A person who already keeps a timesheet has their own header
 words in their own order, so the kind configures a mapping from the surface's three roles to the
 sheet's own words and resolves it against the tab's header row —
-[`schema.md § 26 → What each kind`](../plugins/mjolnir/config/schema.md#what-each-kind-of-destination-block-carries).
+[`schema.md § 26 → What each kind`](../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#what-each-kind-of-destination-block-carries).
 Every way that resolution fails is a refusal naming the key: a word the sheet does not carry, a word
 two of its columns carry, two roles landing on one column. A fixed layout would refuse every sheet
 that already exists, and a looser mapping fails without a refusal: a figure written into whichever
@@ -2538,7 +2546,7 @@ parse what it is given and the read asks for what was *entered*, not what is dis
 the hours cell is therefore an unreadable day, never the number it currently shows.
 
 **Nothing holds a spreadsheet against two writers**, and that is reported —
-[`schema.md § 26 → What each kind`](../plugins/mjolnir/config/schema.md#what-each-kind-of-destination-block-carries).
+[`schema.md § 26 → What each kind`](../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#what-each-kind-of-destination-block-carries).
 The file kind makes *one entry per day* a property of the file system by opening
 exclusively; a spreadsheet has no such call and the host publishes no compare-and-swap. So the write
 reads the day back and **fails naming both rows** where it finds two, and a person removes one.
@@ -2567,7 +2575,7 @@ the range, the tab and the operation.
 The readiness library carried `assignee_matches_role` with no configured source for it to read, and
 the gating role said so: presence and correspondence are two questions, and only the first was
 answerable. What closed it is
-[`schema.md § 27`](../plugins/mjolnir/config/schema.md#27-the-role-to-person-map).
+[`schema.md § 27`](../plugins/mjolnir/config/schema/30-s27-the-role-to-person-map.md#27-the-role-to-person-map).
 
 The survey found the same map in four places, in four kinds of store — a sibling reference file, a
 project instructions file, a memory index section, and a memory fact — none aware of the others.
@@ -2599,7 +2607,7 @@ more configured command for every project that keeps its map as data already.
 ### The shortcut one copy names outright
 
 Never resolve a role by asking who the current user is —
-[`schema.md § 27`](../plugins/mjolnir/config/schema.md#27-the-role-to-person-map). One of the four
+[`schema.md § 27`](../plugins/mjolnir/config/schema/30-s27-the-role-to-person-map.md#27-the-role-to-person-map). One of the four
 copies states it flatly: asking the tracker answers *who is running the skill*, not *who holds the
 role*. The two coincide exactly while one person runs everything — the state every project in the
 survey was in — and the check then silently becomes *assigned to whoever is asking*, green on every
@@ -2631,7 +2639,7 @@ all five had the archive, every copy reading one private source on the machine t
 
 The end state the migration's acceptance item named — *only their chat patterns, calendars and
 exclusions local* — had no mechanism behind it, and
-[`schema.md § 28`](../plugins/mjolnir/config/schema.md#28-a-configured-value-a-repository-may-not-hold)
+[`schema.md § 28`](../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold)
 is now that mechanism, including why a tracked file carrying those values would invert the payoff.
 
 ### Three shapes, and why the one that shipped is neither of the first two
@@ -2652,13 +2660,13 @@ surface change rather than a line in a list.
 
 What shipped is the overlay with both of the pointer form's disciplines — the project names the
 keys, and the surface marks which keys may be named
-([`schema.md § 28`](../plugins/mjolnir/config/schema.md#28-a-configured-value-a-repository-may-not-hold)).
+([`schema.md § 28`](../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold)).
 Without the list a missing layer is silent; without the marks the list is the first shape again.
 
 ### What was measured while the facet was built
 
 Three ordering and shape rules of
-[`schema.md § 28`](../plugins/mjolnir/config/schema.md#28-a-configured-value-a-repository-may-not-hold)
+[`schema.md § 28`](../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold)
 rest on these measurements:
 
 - **Requiredness against the list.** Enforcing requiredness before reading the list refused the
@@ -2671,7 +2679,7 @@ rest on these measurements:
   been defended by hand and the accessor path was not looked at.
 
 The direction not closed
-([`schema.md § 28`](../plugins/mjolnir/config/schema.md#28-a-configured-value-a-repository-may-not-hold)):
+([`schema.md § 28`](../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold)):
 a reader older than a mark reads the tracked file alone, and that splits by requiredness. A reader
 one commit behind **refused** the migrated example — *is empty*, against the conditional marker on
 `day_log.evidence.chat.path` — the archive address being a key it requires and the list being
@@ -2685,7 +2693,7 @@ role holds the part that lands in a day, refusing a `chat` stream whose patterns
 Every entry point on this surface assumed an item exists, and nothing said what a project does with
 the changes that should never have one — though both projects measured were already doing it. What
 closed it is
-[`schema.md § 30`](../plugins/mjolnir/config/schema.md#30-the-changes-that-do-not-go-through-the-loop).
+[`schema.md § 30`](../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop).
 
 A pull request opened for a one-line correction to a documentation file was refused in four words:
 *this is a change too small for a pr*. The rule written down afterwards split behavioural change —
@@ -2694,7 +2702,7 @@ files and typo or accuracy fixes, and offered one test for a hard case: *could a
 about correctness*.
 
 Two things make that a configured fact, ruled in
-[`schema.md § 30`](../plugins/mjolnir/config/schema.md#30-the-changes-that-do-not-go-through-the-loop).
+[`schema.md § 30`](../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop).
 The repository's own history already did it that way before the rule existed, and the session
 followed a generic branch-first instruction over it — a convention readable by a person and by
 nothing shipped, the same shape `tree_dir` was extracted for. And the cost: a branch, three gate
@@ -2709,13 +2717,13 @@ through the loop. That project also keeps one-line-fix commits on release branch
 all.
 
 So the gate there cannot tell a deliberate bypass from a missed item —
-[`schema.md § 30`](../plugins/mjolnir/config/schema.md#30-the-changes-that-do-not-go-through-the-loop)
+[`schema.md § 30`](../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop)
 — and the day log, the session summary and the hours breakdown all read commits.
 
 The axis that separated the two was neither size nor risk. Some of the unticketed tooling work was
 **larger** than the ticketed product changes beside it, so *under N lines* would have exempted the
 wrong half of that release. No key states a size and the decision is handed no count —
-[`schema.md § 30 → Why the axis is kind`](../plugins/mjolnir/config/schema.md#why-the-axis-is-kind-and-never-size):
+[`schema.md § 30 → Why the axis is kind`](../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#why-the-axis-is-kind-and-never-size):
 the reader takes the changed paths and a kind, so a change wholly inside a class answers the same
 way at one line and at two hundred files. The signature holds the rule; the refused spellings only
 catch the habit.
@@ -2726,7 +2734,7 @@ One divided the question by the files a change touches, the other by whether a u
 result, and the two do not line up — the second project's tooling lives beside its product code, so
 no path glob expresses its rule. So a class carries path globs, change kinds, or both, and where it
 states both they are a **conjunction** —
-[`schema.md § 30 → What a class is`](../plugins/mjolnir/config/schema.md#what-a-class-is-and-the-conjunction-that-makes-it-one).
+[`schema.md § 30 → What a class is`](../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#what-a-class-is-and-the-conjunction-that-makes-it-one).
 
 The case that argues for the whole facet is a change touching one exempt path and one that is not
 (same section). It reads as documentation to every rule asking *does this change touch the docs*,
@@ -2741,7 +2749,7 @@ A glob crosses a directory separator here, and the two-star form every other too
 A class decided by its kind leaves a question the changed paths cannot settle, and the two projects
 answer it differently: the first would put a hard case to a person, the second takes that round
 trip on no commit in its measured history. So who answers is configuration —
-[`schema.md § 30 → Who decides`](../plugins/mjolnir/config/schema.md#who-decides-a-case-the-paths-do-not-settle)
+[`schema.md § 30 → Who decides`](../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#who-decides-a-case-the-paths-do-not-settle)
 — asking is the default, and a class stating paths alone reaches neither arm.
 
 Under a project that carries a kind-decided class, a change whose kind nobody has stated is
@@ -2752,13 +2760,13 @@ The first project commits an exempt change to the integration branch, which `§ 
 from what the remote advertises as its default. The second sends a release's tooling work to that
 release's branch. So the key exists for the second case and is null for the first, and it names a
 branch, never a working directory —
-[`schema.md § 30 → Where an exempt change goes`](../plugins/mjolnir/config/schema.md#where-an-exempt-change-goes-and-the-one-role-it-runs):
+[`schema.md § 30 → Where an exempt change goes`](../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#where-an-exempt-change-goes-and-the-one-role-it-runs):
 an exempt change has no item, no claim and no tree cut for it.
 
 ## A status that moves backwards, in three of six projects and ruled in two
 
 Every status ladder the survey read runs one way, and every writer on it advances
-([`schema.md § 4.2`](../plugins/mjolnir/config/schema.md#42-status--an-ordered-set-of-name-role-writer)).
+([`schema.md § 4.2`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)).
 A sweep of all six projects' process copies for a move in the other direction found one in **three**
 of them, and only two of the three state it as a rule:
 
@@ -2775,7 +2783,7 @@ vocabulary for a reverse edge to move through at all.
 Three projects with one case each, in three different roles, answered three different ways: a
 project's answer is a function of *what happened*, not of where the item sits, so the edge is keyed
 on the trigger and carries its own writer —
-[`schema.md § 32`](../plugins/mjolnir/config/schema.md#32-a-status-that-moves-backwards).
+[`schema.md § 32`](../plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards).
 
 A's case also settles the writer, which § 4.2 had nowhere to say: the status's forward writer is
 the deploy, and the person sending it back is the one who ordered the work. So a reverse edge's
@@ -2791,7 +2799,7 @@ the item back on a failed run, and one states that a failed release is not repai
 anything backwards.
 
 The criterion is what a project's work was measured *doing*, ruled or not
-([`schema.md § 32`](../plugins/mjolnir/config/schema.md#32-a-status-that-moves-backwards)). Two
+([`schema.md § 32`](../plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)). Two
 near-miss criteria each drop a case:
 
 | Criterion | What it wrongly excludes |
@@ -2842,10 +2850,10 @@ Every clause of the provisional ruling but the one about a script survived. Held
 | verify, rather than reading the exit status | **5 of 7** say so in their own words, three of them from an incident |
 | report what was rebuilt, and what failed with its log tail | **7 of 7** |
 | hosts, services, secrets and build steps stay local | **nothing contradicted it** |
-| and tier selection with them | ⛔ **replaced rather than confirmed** — [`§ 31`](../plugins/mjolnir/config/schema.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) states which tiers a project has, what each needs, whether it is asked for, how its cases are selected and which targets refuse it; each tier's own **command** is what stayed local |
+| and tier selection with them | ⛔ **replaced rather than confirmed** — [`§ 31`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) states which tiers a project has, what each needs, whether it is asked for, how its cases are selected and which targets refuse it; each tier's own **command** is what stayed local |
 
 The boundary clause is
-[`schema.md § What the procedure models`](../plugins/mjolnir/config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls).
+[`schema.md § What the procedure models`](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls).
 Every host address, service name, credential path, image reference, container name, queue, health
 endpoint and suite invocation in all seven is the project's own, and no two projects' are alike.
 
@@ -2858,23 +2866,23 @@ it is named for. The build side found the same
 ([*Where a deploy lives*](build-surface.md#where-a-deploy-lives)); the carrier side adds a third
 shape: a target a project rules **a person performs**, a decision stated beside its reason (the act
 spends a version for ever), not the absent case of a capability. Hence
-[`schema.md § 33 → The three shapes a target is reached by`](../plugins/mjolnir/config/schema.md#the-three-shapes-a-target-is-reached-by).
+[`schema.md § 33 → The three shapes a target is reached by`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-three-shapes-a-target-is-reached-by).
 
 Five of seven ask for a go on every target, including every staging environment in the survey; the
 two that make a target free to run name a stack the session is the only user of. So *not
 production* is not the test, and a key naming what is live would be silent on the target nobody has
 thought about — the key is written in the negative, as in
-[`§ 21`](../plugins/mjolnir/config/schema.md#the-machines-named-are-the-ones-that-are-not-live), at
-[`§ 33 → Which target, and what makes one live`](../plugins/mjolnir/config/schema.md#which-target-and-what-makes-one-live).
+[`§ 21`](../plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md#the-machines-named-are-the-ones-that-are-not-live), at
+[`§ 33 → Which target, and what makes one live`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#which-target-and-what-makes-one-live).
 Liveness decides whether the ask is put at all, the only test
-[`§ The loop`](../plugins/mjolnir/config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
+[`§ The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
 admits for one, and it reads the two free targets as their copies state them, *fine to run freely*.
-[`§ 29`](../plugins/mjolnir/config/schema.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go)'s
+[`§ 29`](../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go)'s
 refusal stays unconditional beside it: it sits on the operation and reads no facet. No target in the
 survey is both dispatching and not live.
 
 The go has to name something a gate can read back — the binding at
-[`schema.md § 29 → A dispatch is the only write`](../plugins/mjolnir/config/schema.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go).
+[`schema.md § 29 → A dispatch is the only write`](../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go).
 Four of the seven state what the question must carry (the version, the flags, the target, the
 batch), and in one the record is written only when the answer names the version, with a guard
 refusing the act without it. That project's act is a tag push, not a dispatch, so the binding is a
@@ -2884,7 +2892,7 @@ Six write nothing before the go; one advances a long-lived branch first, because
 asserts the released commit is contained in that branch and refuses otherwise, with the version
 already spent. That copy names the window it opens and rules out moving the branch back as a
 repair, so the surface places the write outside the preflight and asks for the window to be named:
-[`§ 33 → What runs before the target is confirmed`](../plugins/mjolnir/config/schema.md#what-runs-before-the-target-is-confirmed-and-what-it-may-not-do).
+[`§ 33 → What runs before the target is confirmed`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-runs-before-the-target-is-confirmed-and-what-it-may-not-do).
 The thing about to be invoked is established first, measured by two copies from opposite ends: a
 secrets file absent, which one stops on and points at a template; and a workflow present on the
 dispatched ref and absent from the host's own registry, which the host refuses with a message
@@ -2892,14 +2900,14 @@ naming neither the ref nor the file.
 
 The tracker write, absent from the provisional ruling, is in six of the seven carriers and is now
 stated in
-[`schema.md § 33`](../plugins/mjolnir/config/schema.md#33-the-deploy-targets-and-what-reaching-one-invokes).
+[`schema.md § 33`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes).
 Each writes exactly one forward edge, and three projects write two different ones from two targets
 — so the status a deploy advances to is a property of the target, which is the second reason the
 facet is a list.
 
 The role an item must already hold is derived, and the derivation is right for all seven: the
 status immediately before the advance in
-[`§ 4.2`](../plugins/mjolnir/config/schema.md#42-status--an-ordered-set-of-name-role-writer)'s own
+[`§ 4.2`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)'s own
 order, including in the project whose ladder has no deployed status and whose one target steps an
 item straight from code landed to finished. A project whose batch is drawn from further back would
 make it a key; none was found.
@@ -2910,7 +2918,7 @@ No copy advances an item on its status alone, and two name the failure: a card t
 code never reached the branch. Each narrows the status list by a test of its own — owned commits on
 the integration branch, a fix version with the commits verified in the log, a milestone, a commit
 list — so
-[`schema.md § 33 → The batch`](../plugins/mjolnir/config/schema.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)
+[`schema.md § 33 → The batch`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)
 makes the narrowing a command and states what it is asked, not how it answers.
 
 Two of the seven narrow by a *range* rather than by membership. A batch computed from *what changed
@@ -2919,13 +2927,13 @@ back out of a later role, its code in the branch for weeks, is in no batch and n
 Both copies describe the symptom without reaching the cause: one's table carries a row for *a merged
 pull request in neither the list nor a later one*, with an instruction to say it out loud. Hence the
 rule at
-[`§ 33 → The batch`](../plugins/mjolnir/config/schema.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong),
+[`§ 33 → The batch`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong),
 and the limit beside it: nothing here checks the command, which is
-[`§ 12`](../plugins/mjolnir/config/schema.md#12-ordering)'s position for its own.
+[`§ 12`](../plugins/mjolnir/config/schema/15-s12-ordering.md#12-ordering)'s position for its own.
 
 ### What the reading settles about the trigger that was left out
 
-[`§ 32`](../plugins/mjolnir/config/schema.md#32-a-status-that-moves-backwards) leaves out a deploy
+[`§ 32`](../plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards) leaves out a deploy
 that fails after the advance was already written. The state is unreachable by construction: every
 one of the six that advances an item writes the advance after the deploy it advances on has been
 verified. One states the prohibition outright — a card is never moved back a column by that skill —
@@ -2941,14 +2949,14 @@ one of two halves, because it was pointed at the wrong configuration. A containe
 was mid-load and refusing every request, its liveness check deliberately saying nothing about
 readiness. A suite exited zero having deselected the cases that needed material. Three incidents in
 three projects, one shape, which makes
-[`§ 33 → What a deploy verifies`](../plugins/mjolnir/config/schema.md#what-a-deploy-verifies-and-what-it-reports)
+[`§ 33 → What a deploy verifies`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-a-deploy-verifies-and-what-it-reports)
 a rule rather than three cautions.
 
 A command finishing is not a step finishing, stated by three copies about work a command queues and
 exits ahead of, each with its own reading to judge progress by. The report names what it
 could not establish — every skipped scenario, every item left behind, every step still running, and
 what the deploy left standing — which is
-[`§ 11`](../plugins/mjolnir/config/schema.md#a-report-names-what-it-could-not-establish)'s rule with
+[`§ 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)'s rule with
 this role's own list under it.
 
 Whether the target list is a project's or a code root's is
@@ -2960,8 +2968,8 @@ settles which subset of a grouping a target advances.
 ### Which repository an act is in, and why it is not the list's own axis
 
 The list is the project's and the repository is the entry's, at
-[`§ 33 → Which repository a target's act happens in`](../plugins/mjolnir/config/schema.md#which-repository-a-targets-act-happens-in)
-against [`§ 1`](../plugins/mjolnir/config/schema.md#a-projects-code-is-not-always-one-repository)'s
+[`§ 33 → Which repository a target's act happens in`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#which-repository-a-targets-act-happens-in)
+against [`§ 1`](../plugins/mjolnir/config/schema/04-s1-roots.md#a-projects-code-is-not-always-one-repository)'s
 code roots. The two readings already here answer it.
 
 What rules out nesting is the axis. The build side read what each project's deploy resolves against
@@ -2970,12 +2978,12 @@ and found a directory in none of them
 classification, since it counts projects and this one counts carriers. A list keyed on the directory
 would be keyed on the one axis no project's targets divide on, and every fact measured is a
 target's, as
-[`§ 33`](../plugins/mjolnir/config/schema.md#33-the-deploy-targets-and-what-reaching-one-invokes)
+[`§ 33`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)
 states.
 
 Nesting would also owe a second rule. `name` is the word a deploy is asked for by, so two roots'
 lists would still have to hold their names apart across the project —
-[`§ 1`](../plugins/mjolnir/config/schema.md#a-command-root-is-not-a-code-root)'s rule for a command
+[`§ 1`](../plugins/mjolnir/config/schema/04-s1-roots.md#a-command-root-is-not-a-code-root)'s rule for a command
 root's name, for the same reason: one name answering in two places resolves into whichever
 repository was read first.
 
@@ -2986,7 +2994,7 @@ workflow of its own. Its instructions state that no skill on its route drives th
 repository, so its dispatch is by hand: [ruling (26)](divergences-and-rulings.md#4-the-rulings).
 
 The key makes four references resolve per repository, each held in the table at
-[`§ 33 → Which repository a target's act happens in`](../plugins/mjolnir/config/schema.md#which-repository-a-targets-act-happens-in).
+[`§ 33 → Which repository a target's act happens in`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#which-repository-a-targets-act-happens-in).
 Reproduced on the shipped two-root example, which carries three targets:
 
 | what was read | what it answered before | the probe |
@@ -2998,13 +3006,13 @@ Reproduced on the shipped two-root example, which carries three targets:
 
 Without the last row the deploying role could not run on that project: its preflight resolves the
 entry's command through the reader, and
-[`§ 1`](../plugins/mjolnir/config/schema.md#a-command-root-is-not-a-code-root) states a command root
+[`§ 1`](../plugins/mjolnir/config/schema/04-s1-roots.md#a-command-root-is-not-a-code-root) states a command root
 relative to one repository, so with two carrying the block the reader refuses a project-level read
 rather than answering with the first. The value that resolves the call was in no file
 this repository ships.
 
 Two shipped examples each stated a
-[`§ 31`](../plugins/mjolnir/config/schema.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)
+[`§ 31`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)
 tier refused on a target name their own `deploy` did not carry. A tier refused on a word nothing
 deploys to reads as refused somewhere and runs against every target, so that facet's entries are
 resolved against § 33's own names.
@@ -3012,9 +3020,9 @@ resolved against § 33's own names.
 ## Publishing a release: the two writers, and the precondition that holds a target
 
 The reading behind
-[`§ 33 → Publishing a grouping`](../plugins/mjolnir/config/schema.md#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target)
+[`§ 33 → Publishing a grouping`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target)
 and the two operations it rests on in
-[`§ 3`](../plugins/mjolnir/config/schema.md#the-operations-and-what-an-absent-capability-does): the
+[`§ 3`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does): the
 same seven carriers read for what a release writes that is not an item.
 
 ### One act or two, decided by the writers rather than by the shape
@@ -3023,8 +3031,8 @@ Two. One carrier's version is marked released by hand — the step is a link han
 every release — while the items in that version are advanced programmatically in the same minute.
 One half's writer is a person and the other's is the procedure, and a single operation cannot carry
 two writers: the surface states a writer per status
-([`§ 4.2`](../plugins/mjolnir/config/schema.md#42-status--an-ordered-set-of-name-role-writer)) and a
-writer per grouping ([`§ 4.8`](../plugins/mjolnir/config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s
+([`§ 4.2`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)) and a
+writer per grouping ([`§ 4.8`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s
 `closed_by`), and folding the acts together would oblige one of those keys to be ignored. The
 deploying role is the one that closes a grouping, and it asks as `deploy`.
 
@@ -3042,7 +3050,7 @@ grouping still writes `none` on a target not scoped to it.
 ### The precondition: a key, and the two shapes that make it one
 
 The precondition is stated, not derived:
-[`§ 33 → Publishing a grouping`](../plugins/mjolnir/config/schema.md#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target).
+[`§ 33 → Publishing a grouping`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target).
 In both measured shapes the required role coincides with the role the advance is made from: one
 project's release may carry only items a person has already accepted, and another's live deploy
 refuses to run while any item with commits on the integration branch has not reached the
@@ -3051,14 +3059,14 @@ project with a ladder a precondition it never ruled; a project whose statuses ma
 publishes as it does today.
 
 The key changes the consequence, not the role.
-[`§ 33 → The batch`](../plugins/mjolnir/config/schema.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s
+[`§ 33 → The batch`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s
 rule for an item outside the advance's role is *named and not advanced*, with the deploy going
 ahead; this one holds the whole target and names every item short of the role, because a release is
 a set and a person needs to know everything it is waiting on.
 
 The procedure cannot produce the state: § 4.2 maps the role to a status written by the person who
 ordered the work, or by a lower environment's own deploy. It is
-[`§ 13`](../plugins/mjolnir/config/schema.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s
+[`§ 13`](../plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s
 `answered_by` one state later.
 
 One carrier's gate has a known hole it names itself: an item whose change is confined to a shared
@@ -3071,13 +3079,13 @@ reads exactly like one held by nothing.
 
 The publishing set is the grouping's items where a target names one and the batch's own candidates
 where it does not — the two arms at
-[`§ 33 → Publishing a grouping`](../plugins/mjolnir/config/schema.md#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target),
+[`§ 33 → Publishing a grouping`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target),
 which is why the precondition is independent of the grouping key. The second arm is the carrier
 whose gate reads *items with commits on the integration branch*, on a project that plans in
 no grouping at all.
 
 The batch stays the only source of candidates for the advance, as
-[`§ 33 → The batch`](../plugins/mjolnir/config/schema.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)
+[`§ 33 → The batch`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)
 rules: the grouping narrows, and an item the grouping holds that the batch never named is reported,
 not advanced. An unread grouping and an empty one are the same list, so the report carries which of
 the two it was.
@@ -3087,23 +3095,23 @@ the two it was.
 Reading a grouping's membership rides a query on every tracker that has one — a milestone's issue
 listing, a board read filtered on a field's value, a bounded query on the field a project names — so
 it is one of the two operations at
-[`§ 3`](../plugins/mjolnir/config/schema.md#the-operations-and-what-an-absent-capability-does).
+[`§ 3`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does).
 Marking one released does not: a grouping held in a field's value, the commonest carrier in the
 survey, is not an object anything can close, and a board's iteration rolling over is a date passing
 rather than an act. So the set is readable wherever a tracker's grouping has a query, and the mark
 only where the grouping is a native object with a state of its own. No count is given here, for
 the reason at
-[`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema.md#who-declares-a-capability):
+[`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#who-declares-a-capability):
 each implementation declares what it does by implementing it.
 
 Implementations that cannot mark one declare the mark absent rather than implementing it against an
 iteration's dates or a label that cannot be closed;
-[`schema.md § 3`](../plugins/mjolnir/config/schema.md#the-operations-and-what-an-absent-capability-does)
+[`schema.md § 3`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)
 states what an absence does.
 
 A carrier a given tracker has no object for is refused with the key named rather than reported
 absent —
-[`§ 4.2`](../plugins/mjolnir/config/schema.md#42-status--an-ordered-set-of-name-role-writer)'s rule
+[`§ 4.2`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)'s rule
 for a status word a tracker cannot hold. *This tracker cannot do it at all* takes § 3's fallback and
 the run carries on; *this project wrote something this tracker has nowhere to put* stops with the
 key.
@@ -3113,7 +3121,7 @@ key.
 
 Turning landed work into a released version is a role of its own, not the deploying role's terminal
 third; the facet is
-[`schema.md § 34`](../plugins/mjolnir/config/schema.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes).
+[`schema.md § 34`](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes).
 
 A deploy names a target environment and is refused without an explicit go for a live one; a release
 names a version and is refused without landed work to carry it. Different preconditions alone do not
@@ -3127,7 +3135,7 @@ make two roles; what the copies carry decides it.
 The deciding fact is the second row's middle cell. Every other process fact in the surveyed copies
 arrives as prose a role performs; this one arrives as an ordered list of
 `(path, kind, pattern, replace, optional)`, so what varies between projects is a file list, which
-[`schema.md § What the procedure models`](../plugins/mjolnir/config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls)
+[`schema.md § What the procedure models`](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)
 makes configuration.
 
 One copy is thin evidence for a facet, as ruling (31) states for the grouping axis. It is admissible
@@ -3141,20 +3149,20 @@ one key that copy does not write, and its source is a different measurement
 The same rules file carries three switches beside the file list: whether the release has a
 user-facing audience, whether it publishes packages, and whether CI owns the changelog. The audience
 is not a key: the audience and register of an artifact a role writes are
-[`schema.md § 8`](../plugins/mjolnir/config/schema.md#8-language-register-audience--per-artifact-not-per-project)'s,
+[`schema.md § 8`](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)'s,
 per artifact.
 
 `changelog_ci_owned` changes what the procedure does: a role that wrote a file CI also writes
 produces a conflict on every release. It is a project's statement about ownership, not a reading of
 the file, because a changelog CI writes and one nobody writes look identical in a tree:
-[`schema.md § 34 → The changelog CI owns`](../plugins/mjolnir/config/schema.md#the-changelog-ci-owns-which-inverts-the-role).
+[`schema.md § 34 → The changelog CI owns`](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-changelog-ci-owns-which-inverts-the-role).
 
 `publishes_packages` decides whether the release is the person's act, the only test
-[`schema.md § The loop`](../plugins/mjolnir/config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
+[`schema.md § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
 admits for an ask — the reasoning the deploy survey measured on the carrier that hands its act to
 a person because it spends a version for ever. The tag is not what the ask is about, since a tag
 can be moved and a published artifact cannot:
-[`schema.md § 34 → What a release publishes`](../plugins/mjolnir/config/schema.md#what-a-release-publishes-and-what-this-section-does-not-carry).
+[`schema.md § 34 → What a release publishes`](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#what-a-release-publishes-and-what-this-section-does-not-carry).
 
 ### The flag with a measurement behind it, and the default that inverts § 33's
 
@@ -3164,13 +3172,13 @@ project it came from, and a release that errors on it cannot be cut.
 Its absent reading is the strict one, the opposite of `not_live`'s. There, a key read as absent
 would make a live target not live, silently; here, a file a project does not have and did not mark
 stops the release with the file named, which is loud. See
-[`schema.md § 34 → The files a version is written in`](../plugins/mjolnir/config/schema.md#the-files-a-version-is-written-in-and-the-two-kinds-of-edit),
+[`schema.md § 34 → The files a version is written in`](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-files-a-version-is-written-in-and-the-two-kinds-of-edit),
 and for the deploy side
-[`schema.md § 33 → Which target`](../plugins/mjolnir/config/schema.md#which-target-and-what-makes-one-live).
+[`schema.md § 33 → Which target`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#which-target-and-what-makes-one-live).
 
 The copy spells its named capture in its own stack's dialect, and the expression here is the
 carrier's engine's — the rule
-[`schema.md § 8`](../plugins/mjolnir/config/schema.md#8-language-register-audience--per-artifact-not-per-project)
+[`schema.md § 8`](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)
 states for a branch slug. The expression is compiled at the load, so a dialect mismatch is refused
 where it is written.
 
@@ -3179,14 +3187,14 @@ where it is written.
 The edit is all of it or none of it: a release with half its files bumped is worse than a release
 not cut, because the half that moved is what every later reader believes. The surveyed copy makes no
 such guarantee — its edits run in sequence and a failure part way leaves the tree mixed:
-[`schema.md § 34 → The files a version is written in`](../plugins/mjolnir/config/schema.md#the-files-a-version-is-written-in-and-the-two-kinds-of-edit).
+[`schema.md § 34 → The files a version is written in`](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-files-a-version-is-written-in-and-the-two-kinds-of-edit).
 
 The carrier does not promise atomicity against a crash, and its report says so: the write loop can
 be interrupted between two files. What is closed is a release that was never going to work being
 carried out part of the way.
 
 Which work a release carries is read by
-[`schema.md § 33 → The batch`](../plugins/mjolnir/config/schema.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s
+[`schema.md § 33 → The batch`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s
 rule, not a second command
 ([the reading above](#the-batch-and-the-two-assemblies-that-lose-an-item)); closing whatever the
 release corresponds to is the grouping axis's question — the surveyed copy closed a release and an
@@ -3204,13 +3212,13 @@ code developed after the release reported itself as the release, and nothing tol
 as before. It is the one key in the facet whose evidence is this repository's rather than an
 adopter's. The suffix goes inside the capture because only a capture is what a cut reads the current
 version out of:
-[`schema.md § 34 → The development version a cut is followed by`](../plugins/mjolnir/config/schema.md#the-development-version-a-cut-is-followed-by).
+[`schema.md § 34 → The development version a cut is followed by`](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-development-version-a-cut-is-followed-by).
 
 ## The live data step: two copies, and the four stops they already carry
 
 The seven carriers re-read for the one step inside a deploy that writes irreversibly to a live store
 give the facet at
-[`schema.md § 35`](../plugins/mjolnir/config/schema.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under).
+[`schema.md § 35`](../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under).
 
 Two of the seven perform such a write. The shape of the absence in the rest is what made the key a
 target's rather than a project's:
@@ -3225,7 +3233,7 @@ target's rather than a project's:
 
 The two copies agree on the sequence — dump → verify → *(rehearse)* → confirm → write — and disagree
 on three of its four stops, which makes each of the three a key. The facet performs the sequence at
-[`schema.md § 35 → The ordering`](../plugins/mjolnir/config/schema.md#the-ordering-and-what-the-role-reports).
+[`schema.md § 35 → The ordering`](../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#the-ordering-and-what-the-role-reports).
 
 ### The size assertion that was the wrong strictness
 
@@ -3238,7 +3246,7 @@ dump back enumerates every table the store holds.
 
 So the facet carries two keys and no size, and the verdict is an exit status —
 [`schema.md § 35 → The backup is verified by a
-command`](../plugins/mjolnir/config/schema.md#the-backup-is-verified-by-a-command-and-never-by-the-artifact-it-wrote).
+command`](../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#the-backup-is-verified-by-a-command-and-never-by-the-artifact-it-wrote).
 A project that wants the size test states it inside its own verification command.
 
 The same copy's dump runs whether or not the release carries anything to apply, with no override,
@@ -3258,7 +3266,7 @@ the target is not live, and declined that limit: what licenses the absence is th
 why, where every go on that write reads it — and the go on such a step has to say there is no
 backup, so an approval of a write nothing can recover from is one that said so —
 [`schema.md § 35 → A step that takes no
-backup`](../plugins/mjolnir/config/schema.md#a-step-that-takes-no-backup-and-the-go-that-says-so).
+backup`](../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#a-step-that-takes-no-backup-and-the-go-that-says-so).
 
 ### A rehearsal one copy has for everything and the other has for nothing
 
@@ -3269,7 +3277,7 @@ this is expected.
 
 So the rehearsal is a key, not a step —
 [`schema.md § 35 → A rehearsal the project may not
-have`](../plugins/mjolnir/config/schema.md#a-rehearsal-the-project-may-not-have-and-what-reading-it-is-for).
+have`](../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#a-rehearsal-the-project-may-not-have-and-what-reading-it-is-for).
 Both copies agree on the reading: C's text says the guarded variant must report no divergence and
 that a guard which aborts stops the deploy, a verdict that exists only once it is read.
 
@@ -3283,7 +3291,7 @@ behalf of the person whose store is about to change.
 So the go is the procedure's own recorded ask, never the command's prompt, and a configured command
 carrying its own answer is refused where it is written —
 [`schema.md § 35 → Who performs the
-apply`](../plugins/mjolnir/config/schema.md#who-performs-the-apply-and-the-go-that-is-never-the-commands-own-prompt).
+apply`](../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#who-performs-the-apply-and-the-go-that-is-never-the-commands-own-prompt).
 C also states the standing rule the `apply_by` key exists for: the live writes are the operator's,
 and its carrier performs them only under an explicit go for that deploy. Both readings are a
 project's to state, so the key has two values.
@@ -3291,7 +3299,7 @@ project's to state, so the key has two values.
 Both copies put their confirmation before the dump, where neither the verified dump nor the
 rehearsal's output exists — their question is *shall this deploy happen*; the facet adds *shall this
 write happen, given what the rehearsal said*. The test is
-[`schema.md § The loop`](../plugins/mjolnir/config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s
+[`schema.md § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s
 and nothing else: the act is the person's, and the evidence is new.
 
 No `answered_by` key sits beside the step: it would make the one unconditional rail configurable,
@@ -3307,7 +3315,7 @@ asks that the order chosen be stated in the confirmation.
 
 So `order` is a configured default the go names —
 [`schema.md § 35 → Where the step falls against the
-invocation`](../plugins/mjolnir/config/schema.md#where-the-step-falls-against-the-invocation-which-the-go-names).
+invocation`](../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#where-the-step-falls-against-the-invocation-which-the-go-names).
 The role may not decide it by reading the pending writes: whether new code hard-requires a schema is
 knowledge of that project's code, the boundary's middle column.
 
@@ -3323,7 +3331,7 @@ it cannot state, read against the block rather than run:
 | several writes against one store, some owed before the image and some after | one `apply` holds one write, so the rest are performed outside the procedure and outside every rail on it |
 
 So the block is a list of steps, each step's phases placed on their own side —
-[`schema.md § 35 → Several steps on one target`](../plugins/mjolnir/config/schema.md#several-steps-on-one-target-and-the-side-each-phase-falls-on).
+[`schema.md § 35 → Several steps on one target`](../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#several-steps-on-one-target-and-the-side-each-phase-falls-on).
 A placement is admitted only where it never runs *dump → verify → rehearse → go → write* backwards,
 refused at the load and again at the write. Each write keeps its own go after its own evidence, and
 a stop names every write made and not made. A single block with no `sides` is the facet the two
@@ -3334,7 +3342,7 @@ copies state.
 Neither copy forbids editing a write that has already been applied, and the facet does. Both warn
 about re-applying one — B's confirmation says a non-idempotent write may error on a second run and
 that skipping it is safe. This is the position [`schema.md
-§ 33`](../plugins/mjolnir/config/schema.md#33-the-deploy-targets-and-what-reaching-one-invokes)
+§ 33`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)
 takes for the one of its three review classes that came from no copy: a rule with no project's
 experience behind it.
 
@@ -3343,7 +3351,7 @@ editing it leaves every later reader believing a state the store never passed th
 set is the project's to print, by the device the ordering axis uses for its own queue, read from
 live targets only, since a store the session is the only user of can be rebuilt:
 [`schema.md § 35 → A record of the store's
-state`](../plugins/mjolnir/config/schema.md#a-record-of-the-stores-state-is-never-rewritten). A
+state`](../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#a-record-of-the-stores-state-is-never-rewritten). A
 command that could not be run leaves the change reported unchecked rather than passed, (10)'s
 absence-of-signal rule.
 
@@ -3366,7 +3374,7 @@ copy under another name would still be found.
 
 Only the count produced the second row, which is why the count is a property of the class at
 [`schema.md
-§ 36`](../plugins/mjolnir/config/schema.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
+§ 36`](../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
 rather than a step somebody remembers. A line figure reads like a measurement, and one of the two
 figures claimed for the second skill is right.
 
@@ -3383,7 +3391,7 @@ fails by reporting the argument as wrong.
 
 The two candidates land on opposite sides of the de-duplication test and get the same answer, which
 retires the test as an admission rule, at [`schema.md § 36 → Why a utility has no
-home`](../plugins/mjolnir/config/schema.md#why-a-utility-has-no-home-on-this-surface-from-either-direction):
+home`](../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#why-a-utility-has-no-home-on-this-surface-from-either-direction):
 
 | | the de-duplication test | the per-project values in it | the answer |
 |---|---|---|---|
@@ -3392,12 +3400,12 @@ home`](../plugins/mjolnir/config/schema.md#why-a-utility-has-no-home-on-this-sur
 
 So the first one is the instructive case: the de-duplication properties find a candidate, and
 [`schema.md
-§ 36`](../plugins/mjolnir/config/schema.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
+§ 36`](../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
 makes the loop what admits one. The editor skill has nothing per-project in it, so there is no
 configuration for this toolkit to carry, and what would be shared is a file. For the browser skill,
 a name for a command each project writes would have satisfied the boundary and delivered nothing,
 which [`schema.md § 36 → Why a utility has no
-home`](../plugins/mjolnir/config/schema.md#why-a-utility-has-no-home-on-this-surface-from-either-direction)
+home`](../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#why-a-utility-has-no-home-on-this-surface-from-either-direction)
 forecloses. Length did not decide it either: the skill with nothing per-project in it is the longer,
 127 lines against 47.
 
@@ -3408,7 +3416,7 @@ deliverables and renders it with every value checked, and it covers more than on
 reads other projects' outputs. It is the only role surveyed with that shape. Its deliverables half
 is carried as the billing role's second item shape, whose lines are the hours breakdown's, by
 [`schema.md § 37 → The two item
-shapes`](../plugins/mjolnir/config/schema.md#the-two-item-shapes-and-where-a-deliverable-line-comes-from).
+shapes`](../plugins/mjolnir/config/schema/40-s37-the-projects-a-billing-period-is.md#the-two-item-shapes-and-where-a-deliverable-line-comes-from).
 
 ### Why it reads as not belonging, which is the position that had to be overridden
 
@@ -3425,8 +3433,8 @@ copy, and leaving it there asks no project for a key and keeps a rate and a clie
 the repository.
 
 What overrides it is the role list, at
-[`schema.md § The loop`](../plugins/mjolnir/config/schema.md#the-loop) and read as [`schema.md
-§ 36`](../plugins/mjolnir/config/schema.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
+[`schema.md § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#the-loop) and read as [`schema.md
+§ 36`](../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
 reads it. The role was already named apart on it, and the list is what admits a skill; leaving this
 one out would reopen both rulings. A utility that read two projects would still be refused; this
 role is admitted because the route needs a leg there, not for how many projects it reads.
@@ -3434,9 +3442,9 @@ role is admitted because the route needs a leg there, not for how many projects 
 ### What made the extraction possible, measured rather than assumed
 
 The seam is a port — [`schema.md
-§ 26`](../plugins/mjolnir/config/schema.md#26-the-day-logs-destination-port), and the operation
+§ 26`](../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#26-the-day-logs-destination-port), and the operation
 list at [`schema.md § 26 → The destination's
-operations`](../plugins/mjolnir/config/schema.md#the-destinations-operations-and-what-each-absence-does).
+operations`](../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#the-destinations-operations-and-what-each-absence-does).
 Without it a cross-project consumer would compose a directory per project and read files out of it,
 a second resolver of somebody else's configuration:
 
@@ -3454,9 +3462,9 @@ an entry.
 ### The two values that may not enter the toolkit, and the mark that was already there
 
 A rate and a client's identity are held by [`schema.md § 37 → The
-rate`](../plugins/mjolnir/config/schema.md#the-rate-and-what-this-surface-holds-about-a-client),
+rate`](../plugins/mjolnir/config/schema/40-s37-the-projects-a-billing-period-is.md#the-rate-and-what-this-surface-holds-about-a-client),
 resolved through [`schema.md
-§ 28`](../plugins/mjolnir/config/schema.md#28-a-configured-value-a-repository-may-not-hold).
+§ 28`](../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold).
 The destination port states that hours, rates and a client's identity reach no key of it; the one
 key it marks is the spreadsheet kind's identifier, which names a store and is none of those.
 
@@ -3472,14 +3480,14 @@ No role reads the client to decide what to do next, so it is told rather than co
 
 The second row above is unreadable by the role it exists for, which is the mark working —
 [`schema.md
-§ 28`](../plugins/mjolnir/config/schema.md#28-a-configured-value-a-repository-may-not-hold): the
+§ 28`](../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold): the
 reader's report replaces such a value with a marker. A run against a project whose `private.keys`
 names `billing.rates` printed `rates: "<private: private.source>"`, while `Config.billing` over the
 same project resolved the real mapping. A role that reads the key and may not parse the file has no
 route to a rate.
 
 So the value is read inside a process, per [`schema.md § 28 → The
-pointer`](../plugins/mjolnir/config/schema.md#28-a-configured-value-a-repository-may-not-hold): a
+pointer`](../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold): a
 role that needs one names the key and runs the carrier that resolves it.
 [`day_log.py`](../plugins/mjolnir/scripts/day_log.py) reads `day_log.attribute_to` that way, and
 [`billing.py`](../plugins/mjolnir/scripts/billing.py) reads the rate that way, with outputs whose
@@ -3498,7 +3506,7 @@ written.
 ### The row the port cannot answer, found by running the chain
 
 Each root's answer is stated at [`schema.md § 37 → What the list
-names`](../plugins/mjolnir/config/schema.md#what-the-list-names-and-what-resolves-each-entry).
+names`](../plugins/mjolnir/config/schema/40-s37-the-projects-a-billing-period-is.md#what-the-list-names-and-what-resolves-each-entry).
 Each arm below was driven against what its row describes. Only the second is § 26's stated
 fallback; the first is § 1's reader refusing and the third is a capability working and its call
 failing:
@@ -3512,7 +3520,7 @@ failing:
 
 The empty store is the green side, and the unreachable one cannot be collapsed into it — [`schema.md
 § 26 → The destination's
-operations`](../plugins/mjolnir/config/schema.md#the-destinations-operations-and-what-each-absence-does),
+operations`](../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#the-destinations-operations-and-what-each-absence-does),
 which separates a failed call from an empty answer. Each row is named by its subject, never by its
 position, since an ordinal breaks silently when a row is added.
 
@@ -3521,8 +3529,8 @@ addresses a store, and asking it comes back performed with nothing in it — ind
 the store nobody has written to. So the carrier is read from § 7's block before the store is asked.
 
 `rates` is the first `# private` key whose shape is a **mapping** — [`schema.md
-§ 28`](../plugins/mjolnir/config/schema.md#28-a-configured-value-a-repository-may-not-hold),
-[`schema.md § The file itself`](../plugins/mjolnir/config/schema.md#the-file-itself). The setup
+§ 28`](../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold),
+[`schema.md § The file itself`](../plugins/mjolnir/config/schema/02-the-file-itself.md#the-file-itself). The setup
 role's router reads a bare value, a list and a mapping, both halves of each entry, because a
 client's name is as much the value as the rate beside it.
 
@@ -3531,7 +3539,7 @@ client's name is as much the value as the rate beside it.
 One project holds its documents to a declared reference graph and another classifies the checks
 themselves, and the item asking for the extraction carried both as line figures — 489 and roughly
 2,400. Both were counted, as
-[`schema.md § 36`](../plugins/mjolnir/config/schema.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
+[`schema.md § 36`](../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
 requires:
 
 | what was claimed | what the count says |
@@ -3547,12 +3555,12 @@ carrying this repository's own rule.
 
 ### The admission question, which had to be answered before any of it was built
 
-The closed list at [`schema.md § The loop`](../plugins/mjolnir/config/schema.md#the-loop) admits
+The closed list at [`schema.md § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#the-loop) admits
 **roles** and says nothing about a facet, as
-[`schema.md § 36`](../plugins/mjolnir/config/schema.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
+[`schema.md § 36`](../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
 states. Five sections already carry per-project facts whose only consumer is a check or a hook, and
 none is on that list, so
-[`schema.md § 38`](../plugins/mjolnir/config/schema.md#38-the-documents-a-project-holds-to-a-checkable-property)
+[`schema.md § 38`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#38-the-documents-a-project-holds-to-a-checkable-property)
 is carried on § 34's reason: the per-project values arrive already written as data. The item's
 framing as a role is refused rather than honoured: nothing is added to the loop, no `carriers` key
 answers for this, and no role enters it.
@@ -3562,7 +3570,7 @@ answers for this, and no role enters it.
 The implementation this property came from holds reachability from a single document. That is
 false of this repository: each role carrier is loaded by name by the harness and named by no
 document, so a single-root reading reports every one unreachable, which is why
-[`schema.md § 38 → The two edges`](../plugins/mjolnir/config/schema.md#the-two-edges-and-which-of-them-is-enforced)
+[`schema.md § 38 → The two edges`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-two-edges-and-which-of-them-is-enforced)
 states a list of entry points. No count is written for it, since it is the length of the carrier
 directory and changes with the loop. A project that states every document an entry point has
 turned the check off and can read that off its own configuration.
@@ -3571,7 +3579,7 @@ turned the check off and can read that off its own configuration.
 
 The check's first pass over this repository's documents produced one failure, and the assertion
 was what was wrong — the reading
-[`schema.md § 38 → What a red says`](../plugins/mjolnir/config/schema.md#what-a-red-says-and-what-stays-in-a-projects-own-script)
+[`schema.md § 38 → What a red says`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#what-a-red-says-and-what-stays-in-a-projects-own-script)
 exists to force. A cell carrying `` `high \| medium \| low` `` was reported as a row with two cells
 too many: the pipes are escaped, the document renders as written, and the count was of the raw
 character. The source implementation has the same defect. A pipe after a literal doubled backslash
@@ -3580,7 +3588,7 @@ character. The source implementation has the same defect. A pipe after a literal
 ### Three plants that certified nothing, each found by disabling the mechanism
 
 Every arm was verified by breaking the thing it names and watching the suite redden —
-[`schema.md § 38 → Every check carries a violation`](../plugins/mjolnir/config/schema.md#every-check-carries-a-violation-it-reddens-on)
+[`schema.md § 38 → Every check carries a violation`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#every-check-carries-a-violation-it-reddens-on)
 states. Three plants did not survive it:
 
 | the plant | why it certified nothing |
@@ -3602,7 +3610,7 @@ branches are split, and every one of the facet's thirty-eight planted violations
 
 A forbidding entry with no scope holds every governed document, including the one that defines the
 ban, which has to name the banned thing to define it. So
-[`schema.md § 38 → Which documents a forbidding entry holds`](../plugins/mjolnir/config/schema.md#which-documents-a-forbidding-entry-holds)
+[`schema.md § 38 → Which documents a forbidding entry holds`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#which-documents-a-forbidding-entry-holds)
 lets an entry narrow itself with `covers` and take documents out with `exempt`, each exemption
 carrying its reason. Both keys are omitted rather than defaulted to an empty list: the absent key
 keeps the unscoped meaning, while an empty list would read as a decision and hold nothing, the
@@ -3621,7 +3629,7 @@ thing: the governed set, the graph, the forbidden names and a document's own blo
 rest are computed properties of that project's subject matter — whether its five request shapes
 each have a home in its layout, whether its predicate vocabulary's width is stated where the
 extraction stage holds it — and
-[`schema.md § 38 → What a red says`](../plugins/mjolnir/config/schema.md#what-a-red-says-and-what-stays-in-a-projects-own-script)
+[`schema.md § 38 → What a red says`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#what-a-red-says-and-what-stays-in-a-projects-own-script)
 leaves every one in that project's own script. A key pointing at a command that answers such a
 question would satisfy the boundary's letter and leave the project writing the whole procedure.
 
@@ -3630,7 +3638,7 @@ question would satisfy the boundary's letter and leave the project writing the w
 Each project's rules were written as a `documents` block in a temp skills root — neither repository
 touched — read by the shipped reader and run by the shipped carrier over that project's own index.
 Two keys of
-[`schema.md § 38 → The two edges`](../plugins/mjolnir/config/schema.md#the-two-edges-and-which-of-them-is-enforced)
+[`schema.md § 38 → The two edges`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-two-edges-and-which-of-them-is-enforced)
 come from that run:
 
 | what the drive found | what it cost |
@@ -3658,11 +3666,11 @@ a fact the surface already carries:
 |---|---|
 | `root`, a path the corpus hangs under | **no root.** § 38 states its governed set as glob lists against repository-relative paths and carries none, so a `root` beside globs would make every glob relative to a second thing — and the two spellings of one path would be free to disagree. The item notices the absence and still asks for the key |
 | `load_bearing`, the part read whole | **carried as asked**, with `[]` legitimate and the corpus's own list refused empty — § 38's division between a marker's question and a shape rule's |
-| `ref_for_version`, how a version names a ref | **already there.** [`schema.md § 4.8`](../plugins/mjolnir/config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s `ref_prefix` is a ref named after a grouping's own value, and [`schema.md § 5`](../plugins/mjolnir/config/schema.md#5-readiness-gate--an-ordered-predicate-list)'s `grouping_ref_exists` already composes it. A key here would be two records of one branch-naming scheme |
+| `ref_for_version`, how a version names a ref | **already there.** [`schema.md § 4.8`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s `ref_prefix` is a ref named after a grouping's own value, and [`schema.md § 5`](../plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)'s `grouping_ref_exists` already composes it. A key here would be two records of one branch-naming scheme |
 
 So the facet carries a carrier, two glob lists and one key naming which of § 4.8's groupings the
 corpus hangs off —
-[`schema.md § 39 → The ref is the grouping's`](../plugins/mjolnir/config/schema.md#the-ref-is-the-groupings-and-this-facet-declares-none).
+[`schema.md § 39 → The ref is the grouping's`](../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md#the-ref-is-the-groupings-and-this-facet-declares-none).
 It is a rule of the reader rather than a marked condition, because its requiredness turns on how
 many groupings a project carries, which is `work_item.code_root`'s reason for the same choice.
 
@@ -3672,7 +3680,7 @@ Refusing every grouping whose `kind` is not `version` would refuse this reposito
 example, which names its releases with the tracker's milestones and cuts a branch per release, so
 `kind` is `milestone` and a ref is named after it. `kind` says what a grouping is to the plan and
 `ref_prefix` says that a ref carries its value; this facet needs only the second —
-[`schema.md § 39 → The ref is the grouping's`](../plugins/mjolnir/config/schema.md#the-ref-is-the-groupings-and-this-facet-declares-none).
+[`schema.md § 39 → The ref is the grouping's`](../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md#the-ref-is-the-groupings-and-this-facet-declares-none).
 What not reading `kind` gives up: a `ref_prefix` on a time box gets the corpus read at
 an iteration's branch and nothing refuses it.
 
@@ -3680,7 +3688,7 @@ an iteration's branch and nothing refuses it.
 
 The item names two — the version's own ref, and the fallback where that branch does not exist yet.
 The third is a branch on the remote and not in this clone, so there is no object to read;
-[`schema.md § 39 → The fallback`](../plugins/mjolnir/config/schema.md#the-fallback-is-correct-and-it-is-the-one-thing-here-that-must-be-said-out-loud)
+[`schema.md § 39 → The fallback`](../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md#the-fallback-is-correct-and-it-is-the-one-thing-here-that-must-be-said-out-loud)
 keeps it apart from the fallback.
 
 | the outcome | what it means | the wrong answer it is not |
@@ -3699,7 +3707,7 @@ role's call, not the carrier's.
 file's own uncommitted text are digested before and after a read taken from a third branch with a
 dirty tree, and compared. The read takes the version's copy and not the uncommitted one, which is
 what
-[`schema.md § 39 → Which copy governs`](../plugins/mjolnir/config/schema.md#which-copy-governs-and-why-the-working-tree-is-never-it)
+[`schema.md § 39 → Which copy governs`](../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md#which-copy-governs-and-why-the-working-tree-is-never-it)
 is for.
 
 On a dirty tree git refuses a plain `git checkout` that would overwrite the local change, so a
@@ -3711,7 +3719,7 @@ checkout succeeds, and the suite asserts that the clean tree really was clean.
 
 The reading resolves two candidates and no third: the remote-tracking ref and the local branch —
 what
-[`schema.md § 39 → The ref is the grouping's`](../plugins/mjolnir/config/schema.md#the-ref-is-the-groupings-and-this-facet-declares-none)
+[`schema.md § 39 → The ref is the grouping's`](../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md#the-ref-is-the-groupings-and-this-facet-declares-none)
 means by a ref composed from a prefix. The composed name as a bare revision would be a third
 candidate, and two defects:
 
@@ -3729,7 +3737,7 @@ remote's heads.
 
 No outcome carries a verdict about whether the request contradicts the corpus, that reading being
 the filing role's by
-[`schema.md § 39 → the absent case`](../plugins/mjolnir/config/schema.md#carrier-none-and-the-two-answers-it-must-not-collapse-into-one).
+[`schema.md § 39 → the absent case`](../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md#carrier-none-and-the-two-answers-it-must-not-collapse-into-one).
 The suite collects every answer it takes and makes the claim once over the set, with the reached
 set asserted beside it, since a collector nothing fed would make the claim vacuously true.
 
@@ -3744,7 +3752,7 @@ function that produces the resolved set, rather than with the facet's own glob a
 One adopter loads its version's specification at start and again while implementing. The answer is
 a list of roles and not a second read: `while_working.roles` names which of the starting and
 implementing roles run the same command, at the same ref, for the item they hold —
-[`schema.md § 39 → The roles that read it while the work is done`](../plugins/mjolnir/config/schema.md#the-roles-that-read-it-while-the-work-is-done-and-what-narrows-their-read).
+[`schema.md § 39 → The roles that read it while the work is done`](../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md#the-roles-that-read-it-while-the-work-is-done-and-what-narrows-their-read).
 
 | what was weighed | what the surface says, and why |
 |---|---|
@@ -3772,7 +3780,7 @@ the six projects here there has only ever been one copy of this role.
 | a superseded plugin carrying it as five skills plus a brainstorm front end | **confirmed.** Six carriers, 902 lines — 337, 195, 143, 114, 63 and 50 — in a third-party repository, not in any project here |
 
 The one copy has had two carriers and never two copies: first a slash command, now a skill. That
-is [§ 7](../plugins/mjolnir/config/schema.md#7-carrier)'s axis moving under a
+is [§ 7](../plugins/mjolnir/config/schema/10-s7-carrier.md#7-carrier)'s axis moving under a
 role that stayed put, and why a sweep keyed on either carrier alone reports a different number
 from a sweep keyed on the role.
 
@@ -3813,7 +3821,7 @@ procedures that share a sentence of description.
 
 Reconciling them would mean adopting one and configuring the other away — a copy with a
 configuration wrapper, the shape
-[`schema.md § 36`](../plugins/mjolnir/config/schema.md#why-a-utility-has-no-home-on-this-surface-from-either-direction)
+[`schema.md § 36`](../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#why-a-utility-has-no-home-on-this-surface-from-either-direction)
 refuses from both ends.
 
 The plugin's residue is mostly its own machinery. 126 of its principal skill's 337 lines are about
@@ -3825,13 +3833,13 @@ the branch gate are its own.
 ### The part with nothing per-project in it
 
 Three rules generalise, all about the *source* rather than the document. They are stated at
-[`schema.md § 11`](../plugins/mjolnir/config/schema.md#what-a-source-establishes-and-the-hole-a-distillation-reads-over),
+[`schema.md § 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#what-a-source-establishes-and-the-hole-a-distillation-reads-over),
 and come from one of the two implementations: the project skill carries them as a pass its own
 text calls mandatory, and the plugin carries no source-validation step — it interviews a person, so
 there is no export to parse and no referenced artifact to look for.
 
 Their per-project values are none, which
-[`schema.md § 36`](../plugins/mjolnir/config/schema.md#why-a-utility-has-no-home-on-this-surface-from-either-direction)
+[`schema.md § 36`](../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#why-a-utility-has-no-home-on-this-surface-from-either-direction)
 makes the sign that a shared file is wanted — except that these are not a utility: the filing role
 already reads a request somebody else wrote and distils it into an item, so the leg that owes them
 exists. They ship as procedure on that leg.
@@ -3850,34 +3858,34 @@ The project that depended on the superseded plugin keeps its specification in th
 None of that depends on this toolkit authoring it. The entries move onto a real tracker and the
 documents stay documents under that project's own migration item, and the two things that bear on
 such a corpus are both carried: what *holds* it is
-[§ 38](../plugins/mjolnir/config/schema.md#38-the-documents-a-project-holds-to-a-checkable-property),
+[§ 38](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#38-the-documents-a-project-holds-to-a-checkable-property),
 and which *copy* of it governs a given item is
 [the corpus facet](#the-specification-corpus-a-block-of-three-keys-one-of-which-was-already-carried)
 the filing role reads. What is dropped is the authoring.
 
 The filing role reads a specification corpus it did not author, at the ref the item's grouping
 names
-([`schema.md § 39`](../plugins/mjolnir/config/schema.md#39-the-specification-corpus-and-which-copy-of-it-governs))
+([`schema.md § 39`](../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md#39-the-specification-corpus-and-which-copy-of-it-governs))
 — so what a spec-writing leg would produce is already consumed by a leg that never needed one. A
 project carrying no corpus files its items unchanged — that facet's absent case, and the test a
-leg of [§ The loop](../plugins/mjolnir/config/schema.md#the-loop) has to pass.
+leg of [§ The loop](../plugins/mjolnir/config/schema/03-the-loop.md#the-loop) has to pass.
 
 ## The ordering record: the leg the route consumed and no leg produced
 
 The closing-out role is this repository's own prototype promoted, and it is the one candidate so
-far admitted to [`schema.md § The loop`](../plugins/mjolnir/config/schema.md#the-loop)'s closed
+far admitted to [`schema.md § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#the-loop)'s closed
 list rather than ruled a facet, on the test
-[`schema.md § 36`](../plugins/mjolnir/config/schema.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
+[`schema.md § 36`](../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
 states.
 
 | what the list's test asks | the answer for this candidate |
 |---|---|
-| does the **route** need a leg here? | **yes, and the gap is readable off the surface.** [`§ 12`](../plugins/mjolnir/config/schema.md#12-ordering) is read by the starting role to decide which item to offer, and no leg of the route wrote one. A route that consumes an ordering and never maintains it reads a stale answer on its first act |
+| does the **route** need a leg here? | **yes, and the gap is readable off the surface.** [`§ 12`](../plugins/mjolnir/config/schema/15-s12-ordering.md#12-ordering) is read by the starting role to decide which item to offer, and no leg of the route wrote one. A route that consumes an ordering and never maintains it reads a stale answer on its first act |
 | is the reason statable, and the same one every time? | **yes**: it is the leg after a batch lands, the same way filing is the leg before a gate. It is not *this thing has several copies* — the candidate has exactly one copy, in this repository |
 | would a facet and a check do instead? | **no.** The pass makes **writes** that are judgement — which item goes where in an order — and § 38's own argument is that what a facet carries is a graph, a file set or a list that arrives already written as data. An order of work does not: nothing derives it |
 
 The facet it needed came with it: what a project differs on is *where the order is kept*, and
-that is [`schema.md § 40`](../plugins/mjolnir/config/schema.md#40-the-record-a-projects-ordering-is-kept-in-and-what-brings-one-into-existence)
+that is [`schema.md § 40`](../plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#40-the-record-a-projects-ordering-is-kept-in-and-what-brings-one-into-existence)
 — a role on the list, with one block of configuration under it.
 
 The de-duplication test is silent here. One copy is what ruled the browser skill out two sections
@@ -3893,23 +3901,23 @@ to answer:
 | what the prototype held | what it is now |
 |---|---|
 | a filename glob for the ordering document | `ordering.record.document` — **one** document and not a glob. The glob was there because the prototype could not be told the name, and it carried a refusal for *several matched* that the key makes unreachable |
-| the directory, composed from a home directory and the working tree's own path | `ordering.record.dir`, marked `# private`. The composition was a second implementation of the harness's own rule, which is exactly what [`§ 25`](../plugins/mjolnir/config/schema.md#the-carriers-and-what-each-of-them-closes) forbids a role to do about the memory store |
+| the directory, composed from a home directory and the working tree's own path | `ordering.record.dir`, marked `# private`. The composition was a second implementation of the harness's own rule, which is exactly what [`§ 25`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#the-carriers-and-what-each-of-them-closes) forbids a role to do about the memory store |
 | the baseline's filename, beside the document | **procedure, and deliberately not a key.** A key would let a project point the record and its baseline at different places, which reads as a pass that found no drift. Its *directory* is `ordering.record.dir`, which is why that key is required under the grouping carrier too — the baseline needs a place to stand whichever carrier the record is on |
 | the row table's grammar — an integer label places, a non-integer retires | **procedure, and the `document` carrier's.** A project that could reword it is a project whose ordering the shared role cannot read, which is the whole of what the carrier is for |
 
 The tiers an ordering may carry already came out of
-[`§ 4.6`](../plugins/mjolnir/config/schema.md#46-priority) through the shipped reader rather than a
+[`§ 4.6`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#46-priority) through the shipped reader rather than a
 constant, so that is not a key of this facet. The three that are deliberately not keys are stated
 together at
-[`§ 40 → The one directory`](../plugins/mjolnir/config/schema.md#the-one-directory-why-it-is-marked-and-what-is-not-a-key-here).
+[`§ 40 → The one directory`](../plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#the-one-directory-why-it-is-marked-and-what-is-not-a-key-here).
 
 ### The second carrier came from the trackers rather than from this project
 
 This repository runs on plain issues with no board, so the only carrier it can measure is a
 document, and a facet read off it alone would have shipped a path key — the reading
-[`§ 40 → The two carriers`](../plugins/mjolnir/config/schema.md#the-two-carriers-and-the-one-thing-neither-of-them-is)
+[`§ 40 → The two carriers`](../plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#the-two-carriers-and-the-one-thing-neither-of-them-is)
 refuses. The grouping carrier is read off
-[`§ 4.8`](../plugins/mjolnir/config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s own
+[`§ 4.8`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s own
 survey: one measured tracker holds a time box and a release scope as two fields, and the order of
 work is kept in the first of them.
 
@@ -3918,7 +3926,7 @@ groupings has one it orders work in and one it does not, so a carrier word alone
 role choosing, invisibly on the item.
 
 A third measured shape is carried by neither carrier
-([`§ 40 → The two carriers`](../plugins/mjolnir/config/schema.md#the-two-carriers-and-the-one-thing-neither-of-them-is)).
+([`§ 40 → The two carriers`](../plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#the-two-carriers-and-the-one-thing-neither-of-them-is)).
 One surveyed board's order is the position of a card in a list, written by whoever drags it:
 neither a grouping nor a document, and nothing here reads or writes it. That project states
 `ordering.carrier: command` with `ordering.record.carrier: none` — the one combination that shows the
@@ -3926,7 +3934,7 @@ two keys are different questions — and the shipped Trello example is written t
 
 ### Why `derived` is not one of the carriers, measured against the store that has it
 
-[`§ 25`](../plugins/mjolnir/config/schema.md#25-the-memory-store-and-the-tree-a-save-may-refresh-it-from)
+[`§ 25`](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#25-the-memory-store-and-the-tree-a-save-may-refresh-it-from)
 carries a `derived` carrier for the memory store and this facet carries none. Under `derived` the
 procedure composes no path and resolves nothing inside the store, and the memory facet survives
 that because the harness itself does the reading. There is no second reader here: the closing-out
@@ -3935,7 +3943,7 @@ inside — and the prototype's answer to that was to guess the harness's layout,
 
 ### The private layer's absence is not a load-time refusal, measured
 
-[`§ 28`](../plugins/mjolnir/config/schema.md#28-a-configured-value-a-repository-may-not-hold) states
+[`§ 28`](../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold) states
 that a `source` which does not open is refused, which might read as a clone without the untracked
 file being unable to read its configuration at all. Measured, it is not: with this project's
 private file moved aside, the whole mirrored gate set returns the same verdict on every check as
@@ -3952,7 +3960,7 @@ ordering document's directory is the first value here for which that is false.
 
 The prototype reached the host directly — one client call for the repository and two GraphQL
 queries — and two of those reads and one write had no operation on
-[`§ 3`](../plugins/mjolnir/config/schema.md#the-operations-and-what-an-absent-capability-does)'s
+[`§ 3`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)'s
 closed list:
 
 | what the pass needs | what answered it before | what answers it now |
@@ -3960,10 +3968,10 @@ closed list:
 | the open set and each item's tier | a GraphQL query over every issue | `search_items`, which already states both states and the fields |
 | the whole relation graph | the same query's `blockedBy` edges | `read_blockers`, asked per item — the adapter is free to batch, and the **role** no longer names a tracker's word for the relation |
 | the change that closed a landed item, and its commit | a second GraphQL query | **`read_closing_change`**, new: `link_for_close`'s own read after the fact |
-| an ordering that does not exist yet, where it is a grouping | nothing — the prototype has no such arm | **`create_grouping`**, new: the one write about a grouping made before any item is in it, which is what [`§ 39 → An ordering that does not exist yet`](../plugins/mjolnir/config/schema.md#an-ordering-that-does-not-exist-yet-and-the-one-act-that-is-the-persons) makes the bootstrap on that carrier |
+| an ordering that does not exist yet, where it is a grouping | nothing — the prototype has no such arm | **`create_grouping`**, new: the one write about a grouping made before any item is in it, which is what [`§ 39 → An ordering that does not exist yet`](../plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#an-ordering-that-does-not-exist-yet-and-the-one-act-that-is-the-persons) makes the bootstrap on that carrier |
 
 Neither new operation is implemented by every adapter
-([`§ 3 → The operations`](../plugins/mjolnir/config/schema.md#the-operations-and-what-an-absent-capability-does)).
+([`§ 3 → The operations`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)).
 The closing-change read is implemented on both GitHub kinds, where an item *is* an issue on the
 host that holds the change, and absent on the other two: a Trello card holds no reference to a
 change in either direction, and what a Jira item shows is written by a code-host integration
@@ -3971,14 +3979,14 @@ somebody installed. The grouping create is implemented on plain issues alone, th
 an object; everywhere else the grouping is a field's value, which nothing creates. The release mark
 is not absent on that argument everywhere: where a Jira grouping's field holds versions, the value
 names a version object, which `mark_grouping_released` marks by
-[`schema.md § 3`](../plugins/mjolnir/config/schema.md#the-operations-and-what-an-absent-capability-does)'s
+[`schema.md § 3`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)'s
 rule for it.
 
 ### The prototype's own rule the promotion kept, and the one it had to make general
 
 The prototype already left no audit trail — its carrier says the ordering document states what is
 true now and that everything about a pass goes in the reply — and
-[`§ 40 → What a pass may not do`](../plugins/mjolnir/config/schema.md#what-a-pass-may-not-do-whatever-the-carrier)
+[`§ 40 → What a pass may not do`](../plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#what-a-pass-may-not-do-whatever-the-carrier)
 states that rule on the surface. No gate reaches a document outside every tree, which is why the
 rule is written there.
 
@@ -3991,9 +3999,9 @@ either carrier, no tracker bumping an item's own modification time when a relati
 ## The stage between a deploy and a release, measured where there is no copy of it
 
 This is the one role whose facet was derived from no shipped carrier:
-[`schema.md § 41`](../plugins/mjolnir/config/schema.md#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)
+[`schema.md § 41`](../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)
 is the facet, and
-[`schema.md § 41 → Its own role`](../plugins/mjolnir/config/schema.md#its-own-role-and-the-two-grounds-that-rule-it-apart-from-the-reviewing-one)
+[`schema.md § 41 → Its own role`](../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#its-own-role-and-the-two-grounds-that-rule-it-apart-from-the-reviewing-one)
 is the ruling that separates it from the reviewing one. It had exactly one artefact behind it.
 
 | what was there | and what that costs |
@@ -4002,22 +4010,22 @@ is the ruling that separates it from the reviewing one. It had exactly one artef
 | **One recorded run of it against that consumer's deployed target**, carrying a scenario count and, inside it, one tier **held** rather than run — a form submission there would have reached real recipients | a reading that is a **precondition** and not a verdict, which is why the facet makes a skip name itself rather than fold into a pass |
 
 So each key answers a question one of the surface's existing sections leaves open —
-[`schema.md § 41`](../plugins/mjolnir/config/schema.md#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)
+[`schema.md § 41`](../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)
 states all four, and
-[`schema.md § 41 → The four buckets`](../plugins/mjolnir/config/schema.md#what-the-criteria-are-read-from-and-the-four-buckets-one-falls-in)
+[`schema.md § 41 → The four buckets`](../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#what-the-criteria-are-read-from-and-the-four-buckets-one-falls-in)
 states what each criterion they are read for owes the record:
 
 | the key | what already existed, and what it did not answer |
 |---|---|
-| `verify.identity` | [`schema.md § 33`](../plugins/mjolnir/config/schema.md#33-the-deploy-targets-and-what-reaching-one-invokes) states what a target **is** and what reaching it invokes. It states nothing about reading what a target is **serving**, which a judgement is about: the facet keys a command per target and holds the keys to that list |
-| `verify.baseline` | [`§ 31`](../plugins/mjolnir/config/schema.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) states what a tier needs before it can run. The before-and-after comparison is not a tier by that section's own test — it selects no set of cases — so its two inputs had nowhere to be stated |
+| `verify.identity` | [`schema.md § 33`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes) states what a target **is** and what reaching it invokes. It states nothing about reading what a target is **serving**, which a judgement is about: the facet keys a command per target and holds the keys to that list |
+| `verify.baseline` | [`§ 31`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) states what a tier needs before it can run. The before-and-after comparison is not a tier by that section's own test — it selects no set of cases — so its two inputs had nowhere to be stated |
 | `verify.breakpoints` | Surface by the test that admits a facet at all: a **shared role** reads it to decide what to hand over. A project-local list would have left the one question a person is asked keyed on a value no role could reach |
-| `verify.browser` | Nothing said what instrument takes a screenshot on a target or how it gets past the target's gate. One adopter's pre-release pass on a gated staging target, with no browser tool in the session, improvised a headless browser in a temporary directory and found four facts by trial before the first reading: the browser library's built-in credentials hung on the gate, only one of the platform's two frontend hostnames was an allowed origin, a fixed mobile bar was missing from full-page captures, and a test account's quota covered about one run. Each is a fact about the target, so the key states the instrument, the origin and the allowed-origins command once, and names the gate's credential variable rather than valuing it ([`schema.md § 41 → `browser``](../plugins/mjolnir/config/schema.md#browser-and-how-a-screenshot-reaches-a-gated-target)) |
+| `verify.browser` | Nothing said what instrument takes a screenshot on a target or how it gets past the target's gate. One adopter's pre-release pass on a gated staging target, with no browser tool in the session, improvised a headless browser in a temporary directory and found four facts by trial before the first reading: the browser library's built-in credentials hung on the gate, only one of the platform's two frontend hostnames was an allowed origin, a fixed mobile bar was missing from full-page captures, and a test account's quota covered about one run. Each is a fact about the target, so the key states the instrument, the origin and the allowed-origins command once, and names the gate's credential variable rather than valuing it ([`schema.md § 41 → `browser``](../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#browser-and-how-a-screenshot-reaches-a-gated-target)) |
 
 ### The two wrong readings of a deployed commit, and why neither is a key
 
 Both are refused by the mechanism rather than by a setting —
-[`schema.md § 41 → `identity``](../plugins/mjolnir/config/schema.md#identity-and-the-two-readings-of-a-deployed-commit-that-are-wrong).
+[`schema.md § 41 → `identity``](../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#identity-and-the-two-readings-of-a-deployed-commit-that-are-wrong).
 The facet states one command per target and the role has nowhere else to read from:
 
 | the reading | why it is wrong |
@@ -4030,7 +4038,7 @@ The facet states one command per target and the role has nowhere else to read fr
 
 Measured against the port: an accepting role asking as the status's own writer is not a way
 through.
-[`§ 4.2`](../plugins/mjolnir/config/schema.md#42-status--an-ordered-set-of-name-role-writer)
+[`§ 4.2`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)
 closes the set an ask may be made as to the procedure and the deploy, and the measured
 configuration maps the `accepted` status to the person who ordered the work, so:
 
@@ -4041,7 +4049,7 @@ configuration maps the `accepted` status to the person who ordered the work, so:
 
 There is no writer the role could ask as, and the record it produces carries a standing rather than
 a status word —
-[`schema.md § 41 → What the role records`](../plugins/mjolnir/config/schema.md#what-the-role-records-and-what-it-may-not-record). The suite beside the carrier asserts both arms and the green side with
+[`schema.md § 41 → What the role records`](../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#what-the-role-records-and-what-it-may-not-record). The suite beside the carrier asserts both arms and the green side with
 them — a role the procedure does write is not refused — so the four refusals are about this role
 rather than about every move being barred.
 
@@ -4054,26 +4062,26 @@ new request for that work, so the work drops out of every list. The gap was foun
 role texts, and nothing there was run.
 
 - **Where the step runs is the project's choice, and running nowhere is the default**, at
-  [`schema.md § 42 → The three points`](../plugins/mjolnir/config/schema.md#the-three-points-and-what-each-one-reads).
+  [`schema.md § 42 → The three points`](../plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md#the-three-points-and-what-each-one-reads).
   Reading the code on every item costs something on every item. A project whose items are filed
   against the code as it stands has nothing to buy with it, and a default that ran everywhere would
   change every adopter's loop under it.
 - **The finding is per bullet and a built bullet must cite something real**, at
-  [`schema.md § 42 → The finding`](../plugins/mjolnir/config/schema.md#the-finding-and-what-it-has-to-carry).
+  [`schema.md § 42 → The finding`](../plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md#the-finding-and-what-it-has-to-carry).
   An item half built and an item not built read alike at the item level, and the failure the step
   exists against is a role that believes the work is done without being able to point at where. A
   bullet nobody could check is kept apart from one the code fails, because reading the first as the
   second is the confident wrong answer.
 - **The step offers and never acts**, at
-  [`schema.md § 42 → What a finding does`](../plugins/mjolnir/config/schema.md#what-a-finding-does-and-what-it-never-does).
+  [`schema.md § 42 → What a finding does`](../plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md#what-a-finding-does-and-what-it-never-does).
   Whether the cited code answers a bullet is a judgement, and a judgement that closes items on its
   own is one nobody can audit afterwards. `on_finding` decides only whether the role stops to ask.
 - **A closed duplicate with absent work is offered for reopening beside filing anew**, at
-  [`schema.md § 42 → A closed item whose work is absent`](../plugins/mjolnir/config/schema.md#a-closed-item-whose-work-is-absent).
+  [`schema.md § 42 → A closed item whose work is absent`](../plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md#a-closed-item-whose-work-is-absent).
   Reopening keeps the item's history and filing anew starts clean. Neither is wrong in general, so
   the person chooses.
 - **The carrier holds the shape and never reads the code**, at
-  [`schema.md § 42 → The carrier`](../plugins/mjolnir/config/schema.md#the-carrier-and-what-it-holds).
+  [`schema.md § 42 → The carrier`](../plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md#the-carrier-and-what-it-holds).
   Which code answers a bullet is a reading only the role can take. What a script can hold is that
   every citation exists, that the verdict is derived rather than written, and that nothing was
   performed.
@@ -4088,17 +4096,17 @@ against a misreading of one is work they would have refused before it was writte
 by reading that skill against the shipped surface, and nothing was run.
 
 - **The ask is the project's to add, and asking nothing is the default**, at
-  [`schema.md § 43 → The ask`](../plugins/mjolnir/config/schema.md#the-ask-and-what-it-carries).
+  [`schema.md § 43 → The ask`](../plugins/mjolnir/config/schema/46-s43-the-persons-go-on-the-approach-before.md#the-ask-and-what-it-carries).
   The loop's test is whether the act is the person's. Where a project states that its person signs
   off the approach, it is; where it does not, the approach stays the route's own business, and a
   default that asked would put a stop on every adopter's every item.
 - **The answer is kept on the item and read back before the first edit**, at
-  [`schema.md § 43 → The record`](../plugins/mjolnir/config/schema.md#the-record-and-what-the-leg-reads-before-it-writes).
+  [`schema.md § 43 → The record`](../plugins/mjolnir/config/schema/46-s43-the-persons-go-on-the-approach-before.md#the-record-and-what-the-leg-reads-before-it-writes).
   No change exists yet for a record to live on, and an answer kept in a reply is one the next pass
   cannot read. Only an approval read back lets the leg write: a decline, no record, an edited record
   and unread comments each hold it, because none of them is the answer as it was given.
 - **The carrier refuses an answer the route gave itself**, at
-  [`schema.md § 43 → What the carrier holds`](../plugins/mjolnir/config/schema.md#what-the-carrier-holds-and-what-it-never-decides).
+  [`schema.md § 43 → What the carrier holds`](../plugins/mjolnir/config/schema/46-s43-the-persons-go-on-the-approach-before.md#what-the-carrier-holds-and-what-it-never-decides).
   An unattended run is exactly where nobody receives the question. A record it wrote for itself
   would turn the ask into a formality, so it stops instead, the way § 21's guard denies a prompt
   the session could clear on its own behalf.
@@ -4113,14 +4121,14 @@ write-up of its long-running harness (*Effective harnesses for long-running agen
 requirements as a JSON list that all start failing and may only be flipped to passing. Proof-or-Stop
 (arXiv:2607.14890) accepts "tested" and "done" only with fresh evidence bound to the code state.
 The rule is
-[`schema.md § 44`](../plugins/mjolnir/config/schema.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from).
+[`schema.md § 44`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from).
 
 - **The ledger is JSON, and every criterion opens `stated`**, at
-  [`schema.md § 44 → What the ledger holds`](../plugins/mjolnir/config/schema.md#what-the-ledger-holds).
+  [`schema.md § 44 → What the ledger holds`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#what-the-ledger-holds).
   The harness above chose JSON because models corrupt it less often than Markdown. A ledger that
   opened with its criteria assumed met would hold before anything was run.
 - **A state is the evidence's, and evidence is bound to the state of the tree**, at
-  [`schema.md § 44 → Evidence`](../plugins/mjolnir/config/schema.md#evidence-and-the-state-of-the-tree-it-is-bound-to).
+  [`schema.md § 44 → Evidence`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#evidence-and-the-state-of-the-tree-it-is-bound-to).
   The carrier writes a state only from the exit code of the criterion's own test, run by the
   carrier, so no role reaches `passing` by saying so; a person editing the file by hand is
   outside what a format can hold, and the section says so. Evidence read at a state other than the
@@ -4131,18 +4139,18 @@ The rule is
   hard criteria untestable is the cheapest way to close an item, and the reason is what lets a
   person dispute that.
 - **The iteration count is in the file and the file is never reopened**, at
-  [`schema.md § 44 → The iteration count`](../plugins/mjolnir/config/schema.md#the-iteration-count-kept-outside-every-window).
+  [`schema.md § 44 → The iteration count`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#the-iteration-count-kept-outside-every-window).
   A count kept in a session resets at every compaction, and reopening the ledger would reset it by
   another route. A store resolved differently in another window would too, which the section states
   rather than claims away: the ledger is kept where the item asked for it, beside the save artifact,
   and is exactly as durable as that store.
 - **It is kept outside every tree and never committed**, at
-  [`schema.md § 44 → Where it is kept`](../plugins/mjolnir/config/schema.md#where-it-is-kept).
+  [`schema.md § 44 → Where it is kept`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#where-it-is-kept).
   Teardown removes a tree. A ledger committed into the tree it describes would move the head its
   own evidence is bound to.
 - **The carrier holds the shape, the binding and the count, and never whether a test encodes its
   criterion**, at
-  [`schema.md § 44 → What the ledger's carrier holds`](../plugins/mjolnir/config/schema.md#what-the-ledgers-carrier-holds-and-what-it-never-decides).
+  [`schema.md § 44 → What the ledger's carrier holds`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#what-the-ledgers-carrier-holds-and-what-it-never-decides).
   Whether a test checks what a criterion says is a reading only a critic can take, and whether a
   criterion truly has no test form is the person's to dispute. A script can hold that the state
   came from exit codes, that the evidence still describes the tree, and that the count only grows.
@@ -4155,10 +4163,10 @@ outside sources shaped the remedy. Anthropic's *Harness design for long-running 
 separate evaluator, tuned to be sceptical, is a stronger lever against an agent's positive skew
 about its own work than asking the writer to be self-critical. A gan-style harness rule adds that
 a critic which proposes a fix and then grades it is grading itself. The rule is
-[`schema.md § 45`](../plugins/mjolnir/config/schema.md#45-the-critic-and-the-reader-that-judges-work-it-did-not-write).
+[`schema.md § 45`](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#45-the-critic-and-the-reader-that-judges-work-it-did-not-write).
 
 - **One role with four uses, not four roles**, at
-  [`schema.md § 45 → The four uses`](../plugins/mjolnir/config/schema.md#the-four-uses). The
+  [`schema.md § 45 → The four uses`](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#the-four-uses). The
   contract, the tests, the running behaviour and the diff are judged by the same kind of reader
   under the same rules. Four definitions would be four tool lists to hold and four formats to
   count, and one of them would drift. The diff use has a dispatcher today, because it carries what
@@ -4168,7 +4176,7 @@ a critic which proposes a fix and then grades it is grading itself. The rule is
   § 48. The contract use has two: the implementing role before it opens that ledger, and the
   filing role over a grouping's proposed criteria (§ 51).
 - **Read-only by its tool list**, at
-  [`schema.md § 45 → Read-only by its tool list`](../plugins/mjolnir/config/schema.md#read-only-by-its-tool-list-never-by-an-instruction).
+  [`schema.md § 45 → Read-only by its tool list`](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#read-only-by-its-tool-list-never-by-an-instruction).
   The reviewing role had already measured that verifiers told not to write planted files anyway,
   and that containment held only through the tool list. Measured on 2026-12-01 with the shipped
   definition: a headless session ran as `mjolnir:critic` (plugin loaded from the item's tree,
@@ -4179,10 +4187,10 @@ a critic which proposes a fix and then grades it is grading itself. The rule is
   naming no tool list inherits every tool, which is why the check refuses a missing list as well as
   a list naming a writer.
 - **A critic critiques and never fixes**, at
-  [`schema.md § 45 → A critic critiques and never fixes`](../plugins/mjolnir/config/schema.md#a-critic-critiques-and-never-fixes).
+  [`schema.md § 45 → A critic critiques and never fixes`](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-critic-critiques-and-never-fixes).
   The format carries no field for a fix, so a finding carrying one is refused rather than edited.
 - **A reproduction is the score**, at
-  [`schema.md § 45 → A finding counts only where it was reproduced`](../plugins/mjolnir/config/schema.md#a-finding-counts-only-where-it-was-reproduced).
+  [`schema.md § 45 → A finding counts only where it was reproduced`](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced).
   A confidence cut would have read *no issues* on a file carrying fourteen reproduced defects, and
   three of five independent readers once agreed on a finding that was false. So a finding counts
   only where its probe ran in the item's tree, at the state being judged, and exited as the finding
@@ -4195,12 +4203,12 @@ a critic which proposes a fix and then grades it is grading itself. The rule is
   belongs where the gate runs. The cost is that a critic cannot check its own probe before handing
   it over, and a probe that does not reproduce reads as unreproduced rather than as wrong.
 - **One critic per point unless a project says otherwise**, at
-  [`schema.md § 45 → How many critics run`](../plugins/mjolnir/config/schema.md#how-many-critics-run).
+  [`schema.md § 45 → How many critics run`](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#how-many-critics-run).
   Every new setting defaults to the old behaviour, and the old behaviour is one delegated read.
   The section names the key without declaring it, as § The loop does for the merge setting, so that
   a configuration stating a count is reported rather than silently obeyed or silently dropped.
 - **The carrier holds the shape and the count, and never the judgement**, at
-  [`schema.md § 45 → What the critic's carrier holds`](../plugins/mjolnir/config/schema.md#what-the-critics-carrier-holds-and-what-it-never-decides).
+  [`schema.md § 45 → What the critic's carrier holds`](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#what-the-critics-carrier-holds-and-what-it-never-decides).
   Whether a finding is right is a reading. What a script can hold is that the tool list reads
   only, that nothing carries a fix, and that a counted finding stands on an exit status taken at
   the state being judged.
@@ -4214,7 +4222,7 @@ found that the order a test is written in moves nothing, and that what the test 
 moves a great deal. A test generated from the statement of intent, in a context that has not seen
 the code, is the measured lever. So the remedy separates the contexts and leaves the order alone.
 The rule is
-[`schema.md § 44 → The test a criterion is read by`](../plugins/mjolnir/config/schema.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it).
+[`schema.md § 44 → The test a criterion is read by`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it).
 
 - **The writer holds no tool that reads.** It is the subagent `mjolnir:test-writer`, whose only tool
   is `Write`. An instruction not to read the code would be the same kind of containment § 45's
@@ -4227,7 +4235,7 @@ The rule is
 - **A state is read off one test, whose red was observed.** `failing` needs the criterion's
   registered test, its red seen and a test critic's confirmation, and `passing` needs that same
   test green at the head. A red taken where the behaviour is absent is the
-  [§ What earns a test](../plugins/mjolnir/config/schema.md#what-earns-a-test-and-what-makes-its-red-believable)
+  [§ What earns a test](../plugins/mjolnir/config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable)
   rule that a test is proved to bite, made a precondition rather than advice.
 - **The order stays the implementing leg's.** A test written before the work reddens at the head. A
   test written after it reddens at the base, which is written out with `git archive`, so no work
@@ -4262,7 +4270,7 @@ proven change merges unasked. The roles that act on most of them do not exist ye
 declared first anyway, because every later item reads one of them, setup has to reach each, and a
 key a configuration states that the surface does not declare is reported rather than read. The rule
 is
-[`schema.md § 46`](../plugins/mjolnir/config/schema.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps).
+[`schema.md § 46`](../plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps).
 
 - **Every default is today's behaviour**, by the person's ruling that old behaviour is the default
   for every new setting. The reader's suite holds it directly: a configuration stating none of the
@@ -4272,13 +4280,13 @@ is
   default would have left setup asking questions with one answer and the plan's values undeclared.
   Accepting every value silently would have let a project state `merge.mode: auto_when_proven` and
   see nothing say that it did nothing, which
-  [`§ 11`](../plugins/mjolnir/config/schema.md#a-report-names-what-it-could-not-establish) forbids.
+  [`§ 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish) forbids.
   The mark sits on the key, so the role that starts reading a key removes it in the same change,
   and no list in the reader can go on calling a key unread after its reader has landed.
 - **`goal.budget` is § The loop's bound on returns**, by the same ruling, not a second counter for
   the Stop hook. Two figures that both default to three would be the same fact stated twice. So the
   budget carries no mark: a stated budget is read, and the count it is held to is
-  [`§ 44`](../plugins/mjolnir/config/schema.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s
+  [`§ 44`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s
   iteration count, which a new window does not reset. Zero is refused, since it would forbid the
   returns rather than bound them.
 - **The empty arm is spelled `none`, never `off`.** The configuration is YAML, and a YAML 1.1
@@ -4289,12 +4297,12 @@ is
 
 No role reads `contract`, `critics`, `goal.on_spent`, `orchestration.item` or
 `orchestration.milestone`. `orchestration.research` is read by the
-implementing role, by [`schema.md § 47`](../plugins/mjolnir/config/schema.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to),
+implementing role, by [`schema.md § 47`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to),
 and `merge.mode` is read by the finishing role through
-[`schema.md § 49`](../plugins/mjolnir/config/schema.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
+[`schema.md § 49`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
 Under `person_on_host` it is also read by the merge guard, which refuses every merge, and by the
 sweep, which releases what a merge on the host landed, by
-[`schema.md § The loop → A merge a person makes on the host`](../plugins/mjolnir/config/schema.md#a-merge-a-person-makes-on-the-host). `contract.grouping` is held only to being written where the scope is a
+[`schema.md § The loop → A merge a person makes on the host`](../plugins/mjolnir/config/schema/03-the-loop.md#a-merge-a-person-makes-on-the-host). `contract.grouping` is held only to being written where the scope is a
 grouping. Whether it names a grouping the project carries is unchecked, because the scope it serves
 resolves to `none`.
 
@@ -4309,10 +4317,10 @@ using sub-agents and structured notes for long tasks. And Anthropic's account of
 research system records the costs: vague briefs made subagents misread and duplicate each other,
 early versions spawned fifty subagents for simple questions, and multi-agent runs cost about
 fifteen times the tokens of a single chat. The rule is
-[`schema.md § 47`](../plugins/mjolnir/config/schema.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to).
+[`schema.md § 47`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to).
 
 - **Off by default, and sized by the estimate under `auto`**, at
-  [`schema.md § 47 → When workers run`](../plugins/mjolnir/config/schema.md#when-workers-run-and-how-many).
+  [`schema.md § 47 → When workers run`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#when-workers-run-and-how-many).
   The token cost is why the default is the old behaviour and why `auto` runs workers only in the
   upper half of a project's estimate ladder. The fifty-subagent failure is why the carrier caps the
   code readers at three and runs one reader per other slice, rather than leaving the lead to size
@@ -4322,7 +4330,7 @@ fifteen times the tokens of a single chat. The rule is
 - **The web reader is the person's opt-in, per invocation, for an item's research.** A search query
   is published, so a standing project setting would publish an item's text on every run that
   nobody chose. A practice lookup sends a general question that carries none of it, which is why
-  [`schema.md § 59`](../plugins/mjolnir/config/schema.md#what-a-lookup-sends-and-what-it-may-not)
+  [`schema.md § 59`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#what-a-lookup-sends-and-what-it-may-not)
   can put that one query under a setting.
 - **Measured on 2026-12-01, what a worker's shell holds.** A headless session loaded the plugin from
   the item's tree (`claude -p --plugin-dir <tree>/plugins/mjolnir --permission-mode acceptEdits`)
@@ -4332,10 +4340,10 @@ fifteen times the tokens of a single chat. The rule is
   `mjolnir:load` through the `Skill` tool, and the skill's text arrived with every script path
   already absolute. Each recorded payload carried `agent_type: mjolnir:researcher` and an
   `agent_id`. So the plan carries the scripts directory and the skills root as absolute paths, at
-  [`schema.md § 47 → What a brief carries`](../plugins/mjolnir/config/schema.md#what-a-brief-carries), and the guard keys on the
+  [`schema.md § 47 → What a brief carries`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#what-a-brief-carries), and the guard keys on the
   agent type.
 - **Measured the same day, what holds a worker's shell**, at
-  [`schema.md § 47 → A worker writes nothing`](../plugins/mjolnir/config/schema.md#a-worker-writes-nothing-and-what-holds-it-to-that).
+  [`schema.md § 47 → A worker writes nothing`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#a-worker-writes-nothing-and-what-holds-it-to-that).
   The shipped worker, asked to run one read
   and three writes into the item's tree (a file, a branch, a work tree), ran the read and declined
   the three writes on its definition's instruction, so the hook was never reached. A probe copy of
@@ -4345,18 +4353,18 @@ fifteen times the tokens of a single chat. The rule is
   rewrote one measurement command on its own, adding `; echo exit=$?`, which is the drift that
   makes the guard refuse a chained command whatever it chains.
 - **The plan is kept before any worker runs, and the research is bound to the tree**, at
-  [`schema.md § 47 → The plan, then the research, then the implementation plan`](../plugins/mjolnir/config/schema.md#the-plan-then-the-research-then-the-implementation-plan).
+  [`schema.md § 47 → The plan, then the research, then the implementation plan`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#the-plan-then-the-research-then-the-implementation-plan).
   The lead writing its plan first is the research system's own practice: a context that is lost
   shows what was asked of whom. The research is refused where the tree moved since the plan,
   because nothing but a worker was meant to be running, and no worker writes.
 - **The fresh context is the documents, not a new process**, at
-  [`schema.md § 47 → The implementing leg starts from the documents`](../plugins/mjolnir/config/schema.md#the-implementing-leg-starts-from-the-documents).
+  [`schema.md § 47 → The implementing leg starts from the documents`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#the-implementing-leg-starts-from-the-documents).
   The implementing role reads the
   research and the implementation plan, never the workers' transcripts. Running the implementing
   leg itself in a separate process is a carrier choice for the whole item, and § 47 leaves it to
   the section that states one.
 - **The carrier holds the shape, the order and the binding, and never the findings**, at
-  [`schema.md § 47 → What the research carrier holds`](../plugins/mjolnir/config/schema.md#what-the-research-carrier-holds-and-what-it-never-decides).
+  [`schema.md § 47 → What the research carrier holds`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#what-the-research-carrier-holds-and-what-it-never-decides).
   Whether a worker found the right thing is a reading. What a script can hold is that the worker's
   shell ran nothing that writes, that the plan was kept first, and that the research describes the
   tree the implementation starts from.
@@ -4365,9 +4373,9 @@ fifteen times the tokens of a single chat. The rule is
 
 The `Stop` hook's goal arm reads `goal.source`, `goal.metric` and `goal.budget`, so the first two
 lost their `# unread` mark in the change that taught the hook to read them. The rule is
-[`schema.md § The loop`](../plugins/mjolnir/config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s
+[`schema.md § The loop`](../plugins/mjolnir/config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s
 third reading that makes a return, with the keys in
-[`§ 46`](../plugins/mjolnir/config/schema.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps).
+[`§ 46`](../plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps).
 Three questions the declared keys and the review left open were put to the person on 2026-12-01.
 
 - **A metric is short while its command exits non-zero.** § 46 declared a command printing a
@@ -4404,15 +4412,15 @@ cannot see behaviour. Two outside sources shaped the remedy. Anthropic's evaluat
 app, its API and its database, and its findings were specific enough to act on directly. The
 *Agentic Agile-V* evidence bundle (arXiv:2605.20456) ties each requirement to the commands that
 showed it and their results. The rule is
-[`schema.md § 48`](../plugins/mjolnir/config/schema.md#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed).
+[`schema.md § 48`](../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed).
 
 - **The critic judges and the dispatching role runs**, at
-  [`schema.md § 48 → The QA critic's pass`](../plugins/mjolnir/config/schema.md#the-qa-critics-pass).
+  [`schema.md § 48 → The QA critic's pass`](../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass).
   A QA critic that drove the app itself would need a shell, and a shell can write, which would undo
   § 45's containment. So the reviewing role, which already launches the change's tiers, takes the
   readings, and the critic reads the bundle they make.
 - **The executed count is what a pass stands on**, at
-  [`schema.md § 48 → What a reading is`](../plugins/mjolnir/config/schema.md#what-a-reading-is).
+  [`schema.md § 48 → What a reading is`](../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#what-a-reading-is).
   § 16 already measured that an exit status says nothing about whether a case ran. A reading that
   exited zero with no `executed` line, or with a count of zero, reads `failing`, and a bundle
   edited to read otherwise is refused. The count is read off the lines § 16's grammar matches,
@@ -4423,7 +4431,7 @@ showed it and their results. The rule is
   `refused`, since the bundle is what a person is shown as proof, and a proof about another head is
   not one.
 - **No live environment, held by what the carrier can read**, at
-  [`schema.md § 48 → Nothing is driven against a live environment`](../plugins/mjolnir/config/schema.md#nothing-is-driven-against-a-live-environment).
+  [`schema.md § 48 → Nothing is driven against a live environment`](../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#nothing-is-driven-against-a-live-environment).
   The environment is always the item's tree. The command is handed only § 14's stated variables,
   less every name § 14's report reads as credential-shaped, and a deploy invocation or a § 21
   session command naming a machine not stated local is refused. A deploy target's `requires` was
@@ -4432,12 +4440,12 @@ showed it and their results. The rule is
   ⚠️ An endpoint named another way, and needing no credential, is still reachable, and § 48 says
   so rather than claiming a containment it does not have.
 - **Kept beside the ledger, criteria by the ledger's ids**, at
-  [`schema.md § 48 → Where the bundle is kept`](../plugins/mjolnir/config/schema.md#where-the-bundle-is-kept).
+  [`schema.md § 48 → Where the bundle is kept`](../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#where-the-bundle-is-kept).
   The bundle carries no copy of a criterion's wording, only a digest per reading. The list of
   criteria is the ledger's, so there is no second statement of it that could disagree. The
   change's body and the accepting role each read it, as the next section records.
 - **The carrier holds the shape, the binding and the count, and never the judgement**, at
-  [`schema.md § 48 → What the QA carrier holds`](../plugins/mjolnir/config/schema.md#what-the-qa-carrier-holds-and-what-it-never-decides).
+  [`schema.md § 48 → What the QA carrier holds`](../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#what-the-qa-carrier-holds-and-what-it-never-decides).
   Whether a reading exercises the behaviour its criterion names is a reading of text, which is the
   critic's. What a script can hold is that the reading ran at this head, executed something, and
   reached no environment it can see is live.
@@ -4452,21 +4460,21 @@ serhii-lyzun/ai-code-review#20, CodyTVWeber/Public-AI#3). Low-risk lanes are cla
 rules, and an agent never approves its own change (the First AI Movers enterprise guide). A host
 counts a bot's review as a review, so the separation has to be held outside it (Cycles, *When coding
 agents press merge*). The rule is
-[`schema.md § 49`](../plugins/mjolnir/config/schema.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
+[`schema.md § 49`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
 
 - **Tiers are deterministic rules over what the host lists**, at
-  [`schema.md § 49`](../plugins/mjolnir/config/schema.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
+  [`schema.md § 49`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
   Paths, lines changed and lines deleted, read from the change's file list, and nothing judged. A
   renamed file's old path is held to the tier too, since a rename out of a guarded directory is a
   change to that directory. The bounds are spelled `max_changed_lines` and `max_deleted_lines`
   rather than `max_lines`, which § 30 already marks as procedure and the reader refuses as a leaf
   anywhere in a configuration.
 - **Every reading is taken, then the fall-back names them all**, at
-  [`schema.md § 49 → What the policy reads`](../plugins/mjolnir/config/schema.md#what-the-policy-reads).
+  [`schema.md § 49 → What the policy reads`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#what-the-policy-reads).
   A policy that stopped at the first reading that did not admit would ask the person with one reason
   where there were three, which is the gate's rule of running whole arriving at the merge.
 - **The critic's separation is read off the harness, not off the findings**, at
-  [`schema.md § 49 → The critic is not the implementing session`](../plugins/mjolnir/config/schema.md#the-critic-is-not-the-implementing-session).
+  [`schema.md § 49 → The critic is not the implementing session`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-critic-is-not-the-implementing-session).
   The findings file is written by the dispatching role, which is often the implementing session, so
   nothing in it can say a critic wrote it. The harness reports each subagent's end to a
   `SubagentStop` hook with the agent's id and type. That record is written by the harness's event,
@@ -4484,15 +4492,15 @@ agents press merge*). The rule is
   the whole of it. Both fall back to the ask, at the cost of asking about a path-filtered workflow
   that legitimately did not run.
 - **The record names the policy and is held more narrowly than a person's**, at
-  [`schema.md § 49 → The record the policy writes`](../plugins/mjolnir/config/schema.md#the-record-the-policy-writes)
+  [`schema.md § 49 → The record the policy writes`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-record-the-policy-writes)
   and
-  [`schema.md § 7 → What a hook refuses`](../plugins/mjolnir/config/schema.md#what-a-hook-refuses-and-the-record-it-reads).
+  [`schema.md § 7 → What a hook refuses`](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads).
   The guard reads one record either way, which is what keeps #300's closing of every unguarded route
   intact. A policy record is allowed only where the project states the setting, only naming a bundle
   digest, and only at its exact head, and the record command refuses the policy's name so a session
   cannot type one.
 - **The carrier writes nothing it did not read, and decides nothing about the tiers**, at
-  [`schema.md § 49 → What the policy's carrier holds`](../plugins/mjolnir/config/schema.md#what-the-policys-carrier-holds-and-what-it-never-decides).
+  [`schema.md § 49 → What the policy's carrier holds`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#what-the-policys-carrier-holds-and-what-it-never-decides).
   `decide` and `admit` are two subcommands rather than one so that a person can see what the policy
   would do before a setting is stated, with nothing written. The hook that records a critic's ending
   never stops a subagent, since a hook failing there would stop work over a record no role has asked
@@ -4512,9 +4520,9 @@ whose verdict is local, means the policy admits nothing, by design rather than b
 The bundle above was kept outside every tree and shown to nobody. The merge ask quoted the
 reviewing role's record, and the accepting role read criteria off the item's body, which is a
 second list beside the ledger's. The rule is
-[`schema.md § 48 → The section the change's body carries`](../plugins/mjolnir/config/schema.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds),
+[`schema.md § 48 → The section the change's body carries`](../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds),
 with the accepting half at
-[`schema.md § 41`](../plugins/mjolnir/config/schema.md#what-the-criteria-are-read-from-and-the-four-buckets-one-falls-in).
+[`schema.md § 41`](../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#what-the-criteria-are-read-from-and-the-four-buckets-one-falls-in).
 
 - **A section rendered, not written, and compared with a fresh render.** `qa.py render` produces
   the section from the ledger and the bundle at the tree's state now, and `qa.py ask` compares the
@@ -4556,10 +4564,10 @@ the remedy. Anthropic's *Harness design for long-running apps* runs a planner, a
 evaluator as a loop. *Proof-or-Stop* runs plan, execute, review and gate. And agent teams are
 experimental while dynamic workflows are a research preview, so a project must be able to keep the
 stable path. The rule is
-[`schema.md § 50`](../plugins/mjolnir/config/schema.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it).
+[`schema.md § 50`](../plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it).
 
 - **Off by default, and acted on at every value**, at
-  [`schema.md § 50 → When it runs`](../plugins/mjolnir/config/schema.md#when-it-runs-and-through-what).
+  [`schema.md § 50 → When it runs`](../plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#when-it-runs-and-through-what).
   The key was declared in § 46's fence with an `# unread` mark. It loses the mark in the change that
   teaches the starting role to read it, so a stated `subagents` or `workflow` is obeyed rather than
   resolved to `none`, and a project stating nothing runs the loop exactly as before.
@@ -4572,7 +4580,7 @@ stable path. The rule is
   `agent_type: workflow-subagent` and an `agent_id`, and so did its `SubagentStart` and
   `SubagentStop`. The session's own `Workflow` call carried neither key. So a guard that reads the
   agent tells a leg from the session that owns it, at
-  [`schema.md § 50 → What the hooks see`](../plugins/mjolnir/config/schema.md#what-the-hooks-see-from-inside-a-leg).
+  [`schema.md § 50 → What the hooks see`](../plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#what-the-hooks-see-from-inside-a-leg).
 - **Measured the same day, a typed agent inside a workflow.** The same probe with
   `agentType: 'mjolnir:researcher'` recorded `agent_type: mjolnir:researcher` on every payload. The
   shipped worker declined the write it was asked for, on its definition's instruction, so the hook
@@ -4586,7 +4594,7 @@ stable path. The rule is
   `Agent` tool and no question tool, loaded or deferred. So a leg cannot dispatch the critic, the
   test writer or a research worker, and cannot ask the person. That is why § 50 has a leg return
   each one as a dispatch or an ask, and has the pipeline dispatch the shipped readers alone, at
-  [`schema.md § 50 → What a leg holds`](../plugins/mjolnir/config/schema.md#what-a-leg-holds-and-what-is-dispatched-for-it).
+  [`schema.md § 50 → What a leg holds`](../plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#what-a-leg-holds-and-what-is-dispatched-for-it).
   It is also why the merge ask is the session's and never a leg's.
 - **Measured on 2026-12-01 and 2026-12-02, one item carried from the claim to the merge ask.** A
   private scratch repository, built for this from the shipped examples and stating
@@ -4609,24 +4617,24 @@ stable path. The rule is
     as the reply's last line rather than through the question tool. That the question tool is
     reached from the session owning a pipeline is the one part not measured.
 - **The goal is the `Stop` hook's own reading**, at
-  [`schema.md § 50 → The goal, and the returns`](../plugins/mjolnir/config/schema.md#the-goal-and-the-returns).
+  [`schema.md § 50 → The goal, and the returns`](../plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#the-goal-and-the-returns).
   A second derivation would be a second count. The hook's reading already counts a return in the
   ledger, so the pipeline calls it and maps its answer. The reading gained one key, `stop`, so a
   spent budget is told from a goal that could not be read without matching the report's words.
 - **The stages are the item's, each carried by a leg that already exists**, at
-  [`schema.md § 50 → The stages`](../plugins/mjolnir/config/schema.md#the-stages-and-the-leg-that-carries-each).
+  [`schema.md § 50 → The stages`](../plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#the-stages-and-the-leg-that-carries-each).
   The item names research, contract, tests, implementation, the gate, the critics and the goal.
   Research, the contract and the tests are already steps of the implementing role, and the critics
   are the reviewing role's, so a stage of their own would be a second statement of each. The
   absent-leg rules are § The loop's, unchanged, so an unmapped role drops its leg here as it does
   there.
 - **The pipeline writes no record of its own**, at
-  [`schema.md § 50 → The records a run leaves`](../plugins/mjolnir/config/schema.md#the-records-a-run-leaves).
+  [`schema.md § 50 → The records a run leaves`](../plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#the-records-a-run-leaves).
   The item asks that every record the hooks read be present after a run. A record the pipeline
   wrote would be one no hook reads, so what `records` reads is what the legs leave when no
   pipeline runs. A record the host could not answer for is unread, for § 11's reason.
 - **One statement of what each leg is told**, at
-  [`schema.md § 50 → What the pipeline carrier holds`](../plugins/mjolnir/config/schema.md#what-the-pipeline-carrier-holds-and-what-it-never-decides).
+  [`schema.md § 50 → What the pipeline carrier holds`](../plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#what-the-pipeline-carrier-holds-and-what-it-never-decides).
   The leg prompts are in `orchestrate.py`, printed by `leg` and handed to the workflow as its
   arguments. The script carries the order, the reader list and the bounds, and its suite holds
   that it carries no leg's prompt.
@@ -4638,10 +4646,10 @@ outside sources shaped the rest. Anthropic's *Harness design for long-running ap
 means before any code exists, and finds that a planner expanding the request into a full
 specification prevents under-scoping. The workflows documentation states that a workflow takes no
 input once it runs. The rule is
-[`schema.md § 51`](../plugins/mjolnir/config/schema.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set).
+[`schema.md § 51`](../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set).
 
 - **Off by default, at every key**, at
-  [`schema.md § 51 → The settings`](../plugins/mjolnir/config/schema.md#the-settings-and-a-project-stating-none).
+  [`schema.md § 51 → The settings`](../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#the-settings-and-a-project-stating-none).
   `contract.scope` and `orchestration.milestone` were declared in § 46's fence with an `# unread`
   mark. Each loses it in the change that teaches the roles to read it. The width is new, and its
   default of one is today's behaviour of one item at a time, per the person's ruling that every new
@@ -4649,13 +4657,13 @@ input once it runs. The rule is
   marked for one value: § 46's mark is per key, and the item's own contract is the ledger § 44 had
   no role opening.
 - **The agreement is bound to the criteria as answered**, at
-  [`schema.md § 51 → The grouping's contract`](../plugins/mjolnir/config/schema.md#the-groupings-contract-agreed-before-its-items-are-filed).
+  [`schema.md § 51 → The grouping's contract`](../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#the-groupings-contract-agreed-before-its-items-are-filed).
   A contract the person agreed to and the route then reworded would read as agreed while saying
   something else. So the record keeps a digest of the criteria beside the answer, and a rewrite
   drops both the answer and every QA reading. The giver's name is held to `approach.py`'s test for a
   route recording its own answer, which already rules out the same act on § 43's ask.
 - **A chain of workflows rather than one**, at
-  [`schema.md § 51 → The run`](../plugins/mjolnir/config/schema.md#the-run-a-chain-of-workflows-split-at-every-ask).
+  [`schema.md § 51 → The run`](../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#the-run-a-chain-of-workflows-split-at-every-ask).
   A merge ask, a question or a stop cannot be answered inside a workflow, so each link ends where
   every item it carries reaches its first ask, and the session puts the asks before the next link.
   The link's script is item.js's own pipeline function, copied byte for byte, because a workflow
@@ -4665,18 +4673,18 @@ input once it runs. The rule is
   it. The ordering is read for every link rather than once per run, so a link never
   starts an item an earlier link landed.
 - **The grouping's QA is its own record, not a ledger**, at
-  [`schema.md § 51 → The grouping's QA`](../plugins/mjolnir/config/schema.md#the-groupings-qa).
+  [`schema.md § 51 → The grouping's QA`](../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#the-groupings-qa).
   A ledger is keyed by an item, and a grouping is not one: a ledger written for a pseudo-item would
   be read by the `Stop` hook's goal arm for no item at all. So the readings are kept in the
   grouping's record, under § 44's binding and § 48's live-environment refusal, and `qa-read`
   reports every criterion. One with neither evidence nor reason is open, never omitted.
 - **Deploy, release and acceptance stay the person's**, at
-  [`schema.md § 51 → What stays the person's`](../plugins/mjolnir/config/schema.md#what-stays-the-persons).
+  [`schema.md § 51 → What stays the person's`](../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#what-stays-the-persons).
   Each is a role that asks its own go. A run reaching any of them would be a run deciding when a
   release ships, which the item rules out. The plan lays them out carried by nobody, and the
   suite fails on a link script naming any of their skills.
 - **What the carrier holds**, at
-  [`schema.md § 51 → What the milestone carrier holds`](../plugins/mjolnir/config/schema.md#what-the-milestone-carrier-holds-and-what-it-never-decides).
+  [`schema.md § 51 → What the milestone carrier holds`](../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#what-the-milestone-carrier-holds-and-what-it-never-decides).
   The criteria's wording is the person's and the contract critic's, and an item's done is its own
   pipeline's. So `milestone.py` writes none of either.
 
@@ -4697,7 +4705,7 @@ launched and was run by hand outside the loop. One adopter kept the precondition
 `identity` compared with the head, but nothing connected the two facets. The same adopter's suite
 already had a machine-checkable preflight, its conftest hard-exiting on a bot or database mismatch,
 and it ran only after the paid run had started. The rule is
-[`schema.md § 31 → How a need is established`](../plugins/mjolnir/config/schema.md#how-a-need-is-established-before-a-suite-is-launched).
+[`schema.md § 31 → How a need is established`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#how-a-need-is-established-before-a-suite-is-launched).
 
 - **`deploy` reuses § 41's `identity`.** § 41 already defines what "the target serves this commit"
   reads from, and the two readings of it that are wrong. A second command for the same fact would
@@ -4727,31 +4735,31 @@ whether the work exists, not whether it should. Measured on 2026-12-10 while fil
 request contradicted a standing ruling, and the conflict surfaced only because a keyword search
 happened to return the item that recorded the refusal. A request worded differently would have been
 filed as build work. The rule is
-[`schema.md § 52`](../plugins/mjolnir/config/schema.md#52-whether-a-request-fits-the-projects-design-judged-before-it-is-filed).
+[`schema.md § 52`](../plugins/mjolnir/config/schema/55-s52-whether-a-request-fits-the-projects.md#52-whether-a-request-fits-the-projects-design-judged-before-it-is-filed).
 
 - **Off by default, and the sources are the project's**, at
-  [`schema.md § 52 → What the project states`](../plugins/mjolnir/config/schema.md#what-the-project-states).
+  [`schema.md § 52 → What the project states`](../plugins/mjolnir/config/schema/55-s52-whether-a-request-fits-the-projects.md#what-the-project-states).
   A project that states nothing files as before. What a project's design lives in differs per
   project (a ruling log, a surface, a decision directory, a corpus), so the sources are globs the
   project names rather than a list of kinds this surface would have to guess at. A step that runs
   with nothing to read is refused, because its verdict would look like a judgement of the design
   while resting on the code alone.
 - **A verdict that turns a request down or reshapes it cites where**, at
-  [`schema.md § 52 → The verdict`](../plugins/mjolnir/config/schema.md#the-verdict-and-what-each-one-has-to-carry). It follows § 42's rule that a
+  [`schema.md § 52 → The verdict`](../plugins/mjolnir/config/schema/55-s52-whether-a-request-fits-the-projects.md#the-verdict-and-what-each-one-has-to-carry). It follows § 42's rule that a
   `built` must point somewhere. A path is held to be a file, a ruling to appear in the record it
   names, and a section or an item to its form. Whether the cited text actually
   forbids the request is the role's reading, and the carrier holds only that the reading points at
   something.
 - **Anything but `proceed` is one question to the person**, at
-  [`schema.md § 52 → What a verdict does`](../plugins/mjolnir/config/schema.md#what-a-verdict-does-and-what-it-never-does). Filing over a conflict and dropping a
+  [`schema.md § 52 → What a verdict does`](../plugins/mjolnir/config/schema/55-s52-whether-a-request-fits-the-projects.md#what-a-verdict-does-and-what-it-never-does). Filing over a conflict and dropping a
   request are both decisions about work somebody asked for, and neither belongs to the role. A run
   that cannot reach a person stops.
 - **It extends the three existing steps and replaces none of them**, at
-  [`schema.md § 52 → How it sits beside the three steps`](../plugins/mjolnir/config/schema.md#how-it-sits-beside-the-three-steps-it-extends).
+  [`schema.md § 52 → How it sits beside the three steps`](../plugins/mjolnir/config/schema/55-s52-whether-a-request-fits-the-projects.md#how-it-sits-beside-the-three-steps-it-extends).
   It was added beside them rather than folded into one, because each keeps a subject of its own
   and none of them compared the request with the decisions the project already took.
 - **The carrier holds the shape and never reads the design**, at
-  [`schema.md § 52 → The fit carrier`](../plugins/mjolnir/config/schema.md#the-fit-carrier-and-what-it-holds). Whether a
+  [`schema.md § 52 → The fit carrier`](../plugins/mjolnir/config/schema/55-s52-whether-a-request-fits-the-projects.md#the-fit-carrier-and-what-it-holds). Whether a
   request fits is a reading only the role can take. What a script can hold is that every citation
   exists or is well formed, that a verdict read something, and that nothing was performed.
 
@@ -4762,23 +4770,23 @@ person starts it, § 51's grouping QA is machine readings that ask nobody, and a
 grouping has no point at which a set of landed work is complete (#584). Asking about every item
 costs too much for a typo fix, and asking about none tells the person nothing to try and records
 nothing they found. The rule is
-[`schema.md § 58`](../plugins/mjolnir/config/schema.md#58-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item).
+[`schema.md § 58`](../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#58-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item).
 
 - **A batch is sized by what landed, and the project states the sizes**, at
-  [`schema.md § 58 → What the project states about a batch`](../plugins/mjolnir/config/schema.md#what-the-project-states-about-a-batch).
+  [`schema.md § 58 → What the project states about a batch`](../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#what-the-project-states-about-a-batch).
   A label or a changed-line count makes one item a batch on its own, and a count or a total size
   closes a batch of smaller ones. A project asking for batch QA and stating none of them is
   refused, because nothing would ever close.
 - **The batch is derived and nothing keeps it**, at
-  [`schema.md § 58 → What a batch is`](../plugins/mjolnir/config/schema.md#what-a-batch-is). The
+  [`schema.md § 58 → What a batch is`](../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#what-a-batch-is). The
   store § 11 resolves sits under a temporary directory on the machine this was built on and is
   emptied overnight, and a batch takes days to fill. So the open batch is the landed items that
   carry no verdict, read from the repository and the tracker each time.
 - **The evidence is read from the merged change's body, not from the bundle**, at
-  [`schema.md § 58 → The ask, made once`](../plugins/mjolnir/config/schema.md#the-ask-made-once).
+  [`schema.md § 58 → The ask, made once`](../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#the-ask-made-once).
   § 48 binds a reading to the tree it was taken at, and after the merge that tree is gone.
 - **A verdict covers its batch whole, and an item not looked at is recorded as that**, at
-  [`schema.md § 58 → The verdict`](../plugins/mjolnir/config/schema.md#the-verdict-a-person-gives-on-each-item).
+  [`schema.md § 58 → The verdict`](../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#the-verdict-a-person-gives-on-each-item).
   The read stops at the newest batch carrying a verdict, so a batch answered in part by choice
   would leave its older items read as answered. The third verdict is what lets a whole batch be
   recorded without one being guessed. A batch answered in part by a write that failed is a
@@ -4787,12 +4795,12 @@ nothing they found. The rule is
   while a failed item's follow-up is owed, which is why an owed failure cannot fall behind a later
   batch and out of the read.
 - **A failed item steps back on a trigger of its own**, at
-  [`schema.md § 58 → What a failed item becomes`](../plugins/mjolnir/config/schema.md#what-a-failed-item-becomes)
-  and [`schema.md § 32`](../plugins/mjolnir/config/schema.md#32-a-status-that-moves-backwards).
+  [`schema.md § 58 → What a failed item becomes`](../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#what-a-failed-item-becomes)
+  and [`schema.md § 32`](../plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards).
   `acceptance_rejected` is a criterion failing on a deployed target, and a project that ruled it
   ruled a different event. A project ruling no edge for `qa_rejected` has the failure filed.
 - **The carrier holds the shape and never the judgement**, at
-  [`schema.md § 58 → The batch QA carrier`](../plugins/mjolnir/config/schema.md#the-batch-qa-carrier-and-what-it-never-decides).
+  [`schema.md § 58 → The batch QA carrier`](../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#the-batch-qa-carrier-and-what-it-never-decides).
   Whether an item works is the person's. What a script can hold is that a verdict names a person,
   carries their words, covers the batch whole, and that a failure led to a step back or an item.
 
@@ -4804,26 +4812,26 @@ running change first, so the person's test was the first time anyone ran it. Thi
 2026-12-11 (#601). A project carried a target that was not live, and its tiers never stood that
 target up. When the person asked for the running system, the session started it, but it ran only
 the reads before handing over steps that also covered writes and refusals. The rule is
-[`schema.md § 53`](../plugins/mjolnir/config/schema.md#53-the-running-change-a-persons-verification-is-handed-with).
+[`schema.md § 53`](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#53-the-running-change-a-persons-verification-is-handed-with).
 
 - **The target is one of § 33's, named rather than described again**, at
-  [`schema.md § 53 → What the project states`](../plugins/mjolnir/config/schema.md#what-the-project-states-1).
+  [`schema.md § 53 → What the project states`](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#what-the-project-states).
   The deploy list already says how a target is reached and whether it is live, so this facet names
   one by its `name` and adds only what the hand-over needs: the services and their addresses, and
   steps every run includes. A live target and a dispatch are refused, because the first is somebody
   else's act and the second stands nothing up in the change's tree.
 - **The procedure's run comes first and is written onto the change**, at
-  [`schema.md § 53 → What the finishing role does with it`](../plugins/mjolnir/config/schema.md#what-the-finishing-role-does-with-it).
+  [`schema.md § 53 → What the finishing role does with it`](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#what-the-finishing-role-does-with-it).
   The person repeats the same steps beside what the run observed. A step the run could not take is
   named as not run, because a check put as though every step had run is the hand-over this facet
   replaces.
 - **The release already stops a stack and refuses while one is up**, at
-  [`schema.md § 10 → The resource a tree started`](../plugins/mjolnir/config/schema.md#the-resource-a-tree-started-and-the-removal-it-holds).
+  [`schema.md § 10 → The resource a tree started`](../plugins/mjolnir/config/schema/13-s10-branch-model.md#the-resource-a-tree-started-and-the-removal-it-holds).
   A stop command of this facet's own would restate § 10's `teardown`, which the release already
   runs, under a different convention for where it runs. So the facet names no stop, and requires
   `teardown` and `resource_up` beside a target instead.
 - **The steps are the change's, and the carrier holds only that the record is complete**, at
-  [`schema.md § 53 → The try-it carrier`](../plugins/mjolnir/config/schema.md#the-try-it-carrier-and-what-it-holds).
+  [`schema.md § 53 → The try-it carrier`](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#the-try-it-carrier-and-what-it-holds).
   Which steps exercise a change is a reading of the change. What a script can hold is that:
   - a write records its restoration;
   - a step not run carries its reason;
@@ -4838,10 +4846,10 @@ skills and hooks run inside a role's own leg. A type error in any of them fails 
 reads the failure as the step's answer. On 2026-12-10 the person ruled three things (#589): Python
 goes first and the checker is a key per language, the check is on by default and skipping it is a
 recorded opt-out, and only the code mjolnir runs is in scope, never the application's. The rule is
-[`schema.md § 54`](../plugins/mjolnir/config/schema.md#54-the-static-type-check-the-code-mjolnir-runs-is-held-to).
+[`schema.md § 54`](../plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#54-the-static-type-check-the-code-mjolnir-runs-is-held-to).
 
 - **Unwritten is refused wherever the configuration calls Python**, at
-  [`schema.md § 54 → The keys`](../plugins/mjolnir/config/schema.md#the-keys-and-when-the-facet-must-be-stated).
+  [`schema.md § 54 → The keys`](../plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#the-keys-and-when-the-facet-must-be-stated).
   The alternative was a report that let every role keep running. On 2026-12-11 the person chose
   the refusal (#590): a warning beside a running role reads as a configuration that has no check
   to run, which is the silent default the ruling forbids. The cost is that every adopter whose
@@ -4857,21 +4865,21 @@ recorded opt-out, and only the code mjolnir runs is in scope, never the applicat
   `settings.local.json` would make the same configuration load for one person and be refused for
   the next.
 - **The facet and its `done:` check are refused apart**, at
-  [`schema.md § 54 → The done check`](../plugins/mjolnir/config/schema.md#the-done-check-that-reads-it).
+  [`schema.md § 54 → The done check`](../plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#the-done-check-that-reads-it).
   A checker nothing reads would look like a check the project runs, and a check with nothing to
   run would be answered by nothing. A command a host run already mirrors is answered by that run,
   so the local check never repeats a verdict the host already gave.
 - **Setup proposes the checker the tree already configures**, at
-  [`schema.md § 54 → What setup proposes`](../plugins/mjolnir/config/schema.md#what-setup-proposes).
+  [`schema.md § 54 → What setup proposes`](../plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#what-setup-proposes).
   It proposes the default, mypy `--strict`, only where the tree configures no checker. A sibling's
   entry is never carried, because its paths are the sibling's. The opt-out is never proposed,
   because it is the person's decision and comes with their reason.
 - **The carrier holds the exit and never judges the code**, at
-  [`schema.md § 54 → The type-check carrier`](../plugins/mjolnir/config/schema.md#the-type-check-carrier-and-what-it-holds).
+  [`schema.md § 54 → The type-check carrier`](../plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#the-type-check-carrier-and-what-it-holds).
   A red checker and a checker that could not start are both unanswered. A checker that is not
   installed must not read as one that found nothing.
 - **One reading lists every script mjolnir runs, each with its verdict**, at
-  [`schema.md § 54 → The inventory`](../plugins/mjolnir/config/schema.md#the-inventory-of-what-a-project-runs)
+  [`schema.md § 54 → The inventory`](../plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#the-inventory-of-what-a-project-runs)
   (#591). It covers the configuration's commands, the project's own skill scripts and its harness
   hooks, so the question "how much of this is untyped" has one answer and a migration onto the
   check has a starting set. The verdict is per script, which the `done:` check's one exit per
@@ -4879,7 +4887,7 @@ recorded opt-out, and only the code mjolnir runs is in scope, never the applicat
   lines to scripts. A red run whose output names no file reads as unattributed: guessing which
   script failed would turn a reading nobody took into a pass.
 - **A project with failing scripts turns the check on with a baseline**, at
-  [`schema.md § 54 → The baseline`](../plugins/mjolnir/config/schema.md#the-baseline-and-the-ratchet-that-holds-it)
+  [`schema.md § 54 → The baseline`](../plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#the-baseline-and-the-ratchet-that-holds-it)
   (#592). Otherwise its only choices were to opt out or to fix everything before the first change.
   This repository moved onto its own gate the same way (#490–#497). The ratchet reads the
   checker's error lines file by file, because the baselined files keep the run red. For the same
@@ -4900,33 +4908,33 @@ criterion.** A change touching a judged tree passed wherever its diff carried a 
 exemption, whether or not that case exercised what the item asked for. § 48 read a criterion in
 the item's own tree only, so the stood-up end-to-end tier was never tied to a criterion, and a
 feature could ship with every unit test green and no scenario exercising it (#583). The rule is
-[`schema.md § 55`](../plugins/mjolnir/config/schema.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them).
+[`schema.md § 55`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them).
 
 - **The ties live beside the ledger, keyed by its criterion ids**, not in the item's body, at
-  [`schema.md § 55 → The record`](../plugins/mjolnir/config/schema.md#the-record-and-what-the-ties-carrier-holds). The
+  [`schema.md § 55 → The record`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#the-record-and-what-the-ties-carrier-holds). The
   ledger is the one statement of an item's criteria (§ 44), so a second list in the body would be
   free to disagree with it. The cost is that an item keeping no ledger ties nothing, and a project
   stating `contract.scope: none` behaves as it did before.
 - **A named test is held to a suite that can run it**, through a § 31 entry's `named` glob and
   command, rather than to a test list of its own, at
-  [`schema.md § 55 → What a suite states`](../plugins/mjolnir/config/schema.md#what-a-suite-states-to-run-the-tests-an-item-names). A test is held where a suite would run it, which
+  [`schema.md § 55 → What a suite states`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#what-a-suite-states-to-run-the-tests-an-item-names). A test is held where a suite would run it, which
   is the claim a tie makes. An end-to-end scenario is also held to a register row, so a tie
   cannot name a scenario the register has stopped describing.
 - **The requirement is the register's own rule carried to the criterion**, at
-  [`schema.md § 55 → What a criterion names`](../plugins/mjolnir/config/schema.md#what-a-criterion-names-and-what-refuses-it):
+  [`schema.md § 55 → What a criterion names`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#what-a-criterion-names-and-what-refuses-it):
   on a change § 15 judges, a criterion names a scenario or a written reason. It applies only where
   a suite states `named`, so a project carrying a register and stating nothing new is asked for
   nothing. A criterion naming only unit tests needs the
   reason too, since the gap the item closes is the missing scenario.
 - **The run belongs to the reviewing leg's launch**, not to a role of its own, at
-  [`schema.md § 55 → The run`](../plugins/mjolnir/config/schema.md#the-run-of-exactly-the-named-tests). That keeps ruling 50
+  [`schema.md § 55 → The run`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#the-run-of-exactly-the-named-tests). That keeps ruling 50
   ([divergences and rulings](divergences-and-rulings.md)) as it stands. A command § 19 says spends
   is not run by the carrier, and neither is an opt-in suite, for the reason § 31's preflights are
   not: the spend guard reads the
   harness's calls, and a command a carrier runs is not one of them. So a spending suite reads `not
   run` here, which the evidence section shows.
 - **The person sees the ties in the evidence section, and a broken tie withdraws the ask**, at
-  [`schema.md § 55 → What the person is shown`](../plugins/mjolnir/config/schema.md#what-the-person-deciding-the-merge-is-shown).
+  [`schema.md § 55 → What the person is shown`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#what-the-person-deciding-the-merge-is-shown).
   A test not run or failing withdraws nothing, as an open criterion withdraws nothing under § 48:
   the person deciding the merge reads it there.
 - **Measured** on the carrier's own suite only, in a repository and with suites it builds. No
@@ -4937,23 +4945,23 @@ feature could ship with every unit test green and no scenario exercising it (#58
 **Every run a change was verified by was taken at that change's head, and nothing ran at a
 release's.** A release combines several merges, so the code it releases is code no run measured
 whole, and #586 reads a record taken at another head as stale (#611). The rule is
-[`schema.md § 56`](../plugins/mjolnir/config/schema.md#56-the-runs-a-release-takes-at-the-head-it-releases).
+[`schema.md § 56`](../plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases).
 
 - **Ruling 50 is revisited rather than replaced**, at
-  [`schema.md § 56 → The runs`](../plugins/mjolnir/config/schema.md#the-runs-and-the-launch-they-go-through). The launch stays an
+  [`schema.md § 56 → The runs`](../plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#the-runs-and-the-launch-they-go-through). The launch stays an
   arm and gains a second caller, the release, through the same reading of needs and the same
   suite commands. A deploy-owned launcher stays declined: the deploying role reads the release's
   record before marking a grouping released and launches nothing at a target.
 - **The smoke tier is a tier the project names, and every suite of it states a command**, at
-  [`schema.md § 56 → What a project states`](../plugins/mjolnir/config/schema.md#what-a-project-states). A suite whose verdict is a
+  [`schema.md § 56 → What a project states`](../plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#what-a-project-states). A suite whose verdict is a
   host workflow carries no § 16 count, so a release reading it would read it as not run every
   time. The release launches it, which is what makes the head its own.
 - **A run that did not pass refuses the release before anything is written**, at
-  [`schema.md § 56 → What refuses the release`](../plugins/mjolnir/config/schema.md#what-refuses-the-release). That includes a run
+  [`schema.md § 56 → What refuses the release`](../plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#what-refuses-the-release). That includes a run
   that could not run, one that executed nothing, and runs from another head. The cutting role's
   plan holds the gate, so the files and the tag never move over a refused run.
 - **The record is the carrier's, per version**, at
-  [`schema.md § 56 → The carrier`](../plugins/mjolnir/config/schema.md#what-the-release-runs-carrier-holds). Each run carries its
+  [`schema.md § 56 → The carrier`](../plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#what-the-release-runs-carrier-holds). Each run carries its
   head and its executed count, which is what a later reader of a release's evidence reads.
 - **Measured** on the carrier's own suite only, against a repository and suites it builds. No
   project states `at_release` yet.
@@ -4965,38 +4973,38 @@ how the project's software is meant to be written.** Measured on an adopter, on 
 second language to a set of outgoing emails: the leg branched on one language value at the top of
 every sender, four critic passes raised test gaps and none raised the design, and the person
 rejected the open change in one line. The rule they gave reached no later item. The facet is
-[`schema.md § 59`](../plugins/mjolnir/config/schema.md#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against).
+[`schema.md § 59`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against).
 
 - **The knowledge is kept in the project's own files**, at
-  [`schema.md § 59 → What the project states about its practices`](../plugins/mjolnir/config/schema.md#what-the-project-states-about-its-practices).
+  [`schema.md § 59 → What the project states about its practices`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#what-the-project-states-about-its-practices).
   The person chose this on 2026-12-14 over a store outside every repository shared between
   projects and over the per-machine memory store: a committed file shows in a diff, is reviewed and
   reaches every collaborator, and the other two reach one machine.
 - **The lookup is on unless a project turns it off**, the one default on the surface that changes
   what a project stating nothing does. The person chose it the same day over a setting that is off
   by default and over an ask per item. What makes a default able to carry a query is at
-  [`schema.md § 59 → What a lookup sends`](../plugins/mjolnir/config/schema.md#what-a-lookup-sends-and-what-it-may-not):
+  [`schema.md § 59 → What a lookup sends`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#what-a-lookup-sends-and-what-it-may-not):
   the question is the general one and names nothing of the item or the project, which is not the
   query § 47's research reader sends and is why that section's rule stands beside this one.
 - **A practice the project states is not searched over**, at the same subsection. A lookup that
   could outvote a project's own convention would make the convention advisory.
 - **Each topic is answered once, and the answer names where it came from**, at
-  [`schema.md § 59 → The practice note`](../plugins/mjolnir/config/schema.md#the-practice-note-and-what-it-has-to-carry).
+  [`schema.md § 59 → The practice note`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#the-practice-note-and-what-it-has-to-carry).
   The note exists so that the reading leaves something the next leg can hold a design to. A note
   with no topic says why, because a role that lists topics to look diligent sends queries for
   nothing.
 - **The review reads the design, which no reader did**, at
-  [`schema.md § 59 → What the reviewing leg reads for`](../plugins/mjolnir/config/schema.md#what-the-reviewing-leg-reads-for).
+  [`schema.md § 59 → What the reviewing leg reads for`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#what-the-reviewing-leg-reads-for).
   In the measured case four critic passes read the change and none read its structure against a
   convention, since none was handed one. A practice neither stated nor looked up grounds no
   finding, which keeps a critic's own taste from becoming a convention by being written in a review.
 - **A correction is written into the same change as the fix**, at
-  [`schema.md § 59 → A correction a person gives`](../plugins/mjolnir/config/schema.md#a-correction-a-person-gives-and-where-it-goes).
+  [`schema.md § 59 → A correction a person gives`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#a-correction-a-person-gives-and-where-it-goes).
   The person chose it over being asked to confirm the wording and over recording only on request:
   the wording is in the diff they read before the merge, so an ask would put the same text in front
   of them twice.
 - **The carrier holds the shape and never reads a practice**, at
-  [`schema.md § 59 → The practices carrier`](../plugins/mjolnir/config/schema.md#the-practices-carrier-and-what-it-holds).
+  [`schema.md § 59 → The practices carrier`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#the-practices-carrier-and-what-it-holds).
   What a question may not carry is held only for the shapes a pattern recognises — an item's
   number, a key of the project's own tracker, an address, the repository's own address on its
   host — and the rest is the role's, since no script can tell a client's name from a framework's.
@@ -5011,10 +5019,10 @@ was composed at whatever the session happened to be on** (#622). Claude Code's d
 `medium` on each of its current model families, read on 2026-12-15, one level under the `high` the
 model maker gives work where verification matters, and nothing downstream can tell what a body was
 composed at. The rule is
-[`schema.md § 57`](../plugins/mjolnir/config/schema.md#57-the-model-and-the-reasoning-effort-a-role-runs-at).
+[`schema.md § 57`](../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#57-the-model-and-the-reasoning-effort-a-role-runs-at).
 
 **What the harness offers, per carrier**, which is what
-[`schema.md § 57 → What applies a level`](../plugins/mjolnir/config/schema.md#what-applies-a-level-place-by-place)
+[`schema.md § 57 → What applies a level`](../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-applies-a-level-place-by-place)
 rests on. Read on 2026-12-14 from Claude Code's documentation
 (`code.claude.com/docs/en`: `skills`, `sub-agents`, `model-config`, `hooks`, `workflows`), and
 measured the same day on Claude Code 2.1.326 where the row says so.
@@ -5033,7 +5041,7 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   role short of its level composes in a dispatched agent, which can be given a level, and the
   person is never asked to switch the session. The person ruled that on 2026-12-15 (#655), after
   an ask to raise the session put the toolkit's configuration in front of the work. It is at
-  [`schema.md § 57 → What a role does`](../plugins/mjolnir/config/schema.md#what-a-role-does-with-its-level).
+  [`schema.md § 57 → What a role does`](../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level).
   The agent loses the conversation the body is composed from, so its brief carries what the
   conversation settled. A fork keeps the conversation and cannot be given a level.
 - **A dispatch on a family above the session's asks first** (#662). The drafting pass measured
@@ -5042,7 +5050,7 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   budget. The person ruled on 2026-12-15 that a dispatch naming a family above the session's needs
   their go, and that an effort raise on the session's own family does not. The question is the
   carrier's, carries no figure and links the pricing page, at
-  [`schema.md § 57 → What a role does`](../plugins/mjolnir/config/schema.md#what-a-role-does-with-its-level).
+  [`schema.md § 57 → What a role does`](../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level).
 - **Reading the level back.** Measured: the shell a role's command runs in holds `CLAUDE_EFFORT`,
   which read `medium` in a session at the default, and holds no variable for the model. The
   documentation states the variable for hooks; that it follows a change of effort made during a
@@ -5051,7 +5059,7 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   carrier reads a transcript carrying neither as unread. The model is otherwise the one the
   harness tells the session it runs on, which the role hands over.
 - **The default is `opus` at `high`**, at
-  [`schema.md § 57 → The keys`](../plugins/mjolnir/config/schema.md#the-keys-a-level-is-stated-with).
+  [`schema.md § 57 → The keys`](../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#the-keys-a-level-is-stated-with).
   The person ruled it on 2026-12-15 (#663), on these readings of the same day:
   - [Choosing a model](https://platform.claude.com/docs/en/about-claude/models/choosing-a-model):
     "Most workloads start with Claude Opus 5.5". Move to the top family only "if your evals at
@@ -5072,7 +5080,7 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   session that runs for hours. `opus` is a family alias, so it follows that family's newest model
   and names no version.
 - **`strongest` is a family order and not an alias**, at
-  [`schema.md § 57 → A model is named by its family`](../plugins/mjolnir/config/schema.md#a-model-is-named-by-its-family-and-what-strongest-reads).
+  [`schema.md § 57 → A model is named by its family`](../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#a-model-is-named-by-its-family-and-what-strongest-reads).
   The harness's one alias that tracks releases is `best`, documented as "the same model as
   `opus`". The person ruled on 2026-12-14 for an order of families, strongest first, held in the
   carrier: `fable`, `opus`, `sonnet`, `haiku`. A project may state `strongest`, which reads the
@@ -5094,4 +5102,4 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   a live session, and an answer handed back across its later dispatches; and anything on claude.ai
   or Cowork. The
   carrier's suite holds each case against planted configurations and transcripts, at
-  [`schema.md § 57 → The carrier`](../plugins/mjolnir/config/schema.md#what-the-levels-carrier-holds).
+  [`schema.md § 57 → The carrier`](../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-the-levels-carrier-holds).

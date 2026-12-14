@@ -66,6 +66,14 @@ CARRIER_CLASS = "guard"
 
 SURFACE = Path(__file__).resolve().parent.parent / "config" / "schema.md"
 
+
+def _surface_text() -> str:
+    """The surface's whole text, read through the one reader of its parts (`config.read_surface`)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config  # noqa: PLC0415 -- the path is set one line up
+
+    return config.read_surface(str(SURFACE))
+
 # The subsections this script is the carrier for, by the anchors the code host
 # would give their headings. Grammar: a heading may be reworded without touching
 # this file only if its anchor survives, which is the bargain every citation of
@@ -1131,7 +1139,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
     out.append("")
     out.append("The surface still states every rule this carrier performs:")
-    text = SURFACE.read_text(encoding="utf-8")
+    text = _surface_text()
     problems = check_the_surface_still_states_this(text)
     check("every subsection cited is a heading of the surface", not problems,
           "; ".join(problems)[:200])

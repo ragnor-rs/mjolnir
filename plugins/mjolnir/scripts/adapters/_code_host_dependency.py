@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The code host's own dependency relation, for the implementations that reach it.
 
-[`schema.md § 3 → An edge is a relation`](../../config/schema.md#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it)
+[`schema.md § 3 → An edge is a relation`](../../config/schema/06-s3-tracker-port.md#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it)
 makes a dependency between two work items a port operation with a form stated per
 tracker. Two kinds here answer it through the **same** host: plain issues, and a
 board, which holds no relation of its own because a card is a view over an issue

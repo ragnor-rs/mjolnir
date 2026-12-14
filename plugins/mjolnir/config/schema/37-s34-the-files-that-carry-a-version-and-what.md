@@ -1,0 +1,190 @@
+## 34. The files that carry a version, and what cutting a release writes
+
+```yaml
+release:
+  carrier: list | none         # required; absent_reason
+  files:                       # required_when: release.carrier = list
+    - path: "<the build file the version is declared in>"
+      kind: regex
+      pattern: 'version = "(?P<version>\d+\.\d+\.\d+(?:-SNAPSHOT)?)"'
+      replace: 'version = "{version}"'
+    - path: "<the changelog>"
+      kind: changelog
+    - path: "<a file quoting the current version to a reader>"
+      kind: regex
+      pattern: 'Latest: \*\*v(?P<version>\d+\.\d+\.\d+(?:-SNAPSHOT)?)'
+      replace: 'Latest: **v{version}'
+      optional: true
+  publishes_packages: false    # required_when: release.carrier = list
+  changelog_ci_owned: false    # required_when: release.carrier = list
+  development:                 # optional: absent, a cut writes the version cut and nothing after it
+    suffix: "-SNAPSHOT"        # required in the block; a non-empty string
+    next: given | major | minor | patch   # required in the block
+  absent_reason: "…"           # required where the carrier is none
+```
+
+The vocabulary an entry of `files` draws on, stated under the key it belongs to — the device
+[§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards) and
+[§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes) already use, because a member of a
+list sits at no path a marker can reach:
+
+```yaml
+release:
+  files:
+    path:     "<the file, relative to the code root>"
+    kind:     regex | changelog
+    pattern:  "<a regular expression carrying a version capture, where the kind is `regex`>"
+    replace:  "<the matched span's replacement, `{version}` standing for the version being cut>"
+    optional: false            # omitted, the file must exist — stated below, not marked
+```
+
+[§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes) states what a target is; this section
+states where a version is written. The two are different roles and the preconditions are the test: a
+deploy names a target environment and is refused without an explicit go for a live one, while a
+release names a version and is refused without landed work to carry it. The ruling is recorded
+against the copy this facet was read out of
+([the measurement](../../../../docs/configuration-surface.md#the-release-half-one-copy-that-arrives-as-data)).
+
+It states no version scheme, no build file's syntax, no tag format, no package registry and no
+publishing command. The one exception is `development.next`'s increment rules, which a project
+opts into and which apply only to three dotted numbers. Each is
+[the boundary](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s middle column read
+against this role: the one copy this facet was extracted from arrives already written as data, so
+what varies here is a project's file list and not its process.
+
+The facet is absent-capable rather than required, which is where it differs from § 33's list. A
+project that ships continuously cuts no version at all, and `carrier: none` with a stated reason is
+how it says so. ⚠️ **`files: []` is the wrong spelling of that**: it reads as a project that cuts
+releases and has not found the files yet.
+
+### The files a version is written in, and the two kinds of edit
+
+A version is written once, in as many files as carry it, and those files are configuration. The role
+is handed `(path, kind, pattern, replace)` and performs the edit without reading what the file is
+for.
+
+| `kind` | what the edit is | what the entry states |
+|---|---|---|
+| `regex` | the matched span becomes `replace`, with `{version}` standing for the version being cut | `pattern` and `replace` |
+| `changelog` | the version's section is inserted at the head of the entries | neither |
+
+The list is ordered, and the order is the project's. Nothing here derives it: a project whose readme
+quotes a version its build file declares has a file that must be edited after the one it quotes.
+
+Where a changelog's entry goes is positional and this section declares no key for it: the entry is
+inserted above the first thing in the file that looks like an entry of the same level, and after
+whatever precedes it where there is none — with a blank line between. A heading abutting the line
+above it is a heading the renderer does not read as one, and a file whose last line carries no
+newline is otherwise run into by the entry. ⛔ **A changelog already carrying the version being cut
+is a stop naming it** — a release somebody started, which nothing here merges into. One observation
+is behind the level the insert looks for; the trigger for stating a key is a project whose changelog
+keeps its entries at another level.
+
+⛔ **A key an entry states that its kind never reads is refused with its own name, in both
+directions** — a key the kind wants and the entry leaves out, and a key the entry carries and the
+kind never looks at (a `pattern` beside a `changelog` entry). A key this section declares on no
+entry is refused the same way, by the rule [§ 1](04-s1-roots.md#a-command-root-is-not-a-code-root) states for a
+named root's blocks.
+
+`pattern` carries a capture named `version`, and a pattern without one is refused where
+it is written. The capture is what the role reads the *current* version out of — a pattern that
+matches the version without capturing it leaves the role able to write a version and unable to say
+which one it replaced.
+
+The expression is the carrier's own engine's, so the spelling of a named capture is
+`(?P<version>…)`. The copy this facet was read out of wrote the same capture in its own stack's
+spelling, which this surface translates rather than accepts — the rule
+[§ 8](11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project) states for a slug. It is compiled
+at the load, so an expression no engine can parse is refused where it is written.
+
+⛔ **A pattern matching nothing in the file it names is a stop, and it stops before any file is
+written.** A release with half
+its files bumped is worse than a release not cut, because the half that moved is what every later
+reader believes.
+
+An entry that says nothing about `optional` names a file that must exist. The key's parent is a
+list, so there is no path a default marker could hang on — § 33's position for its own `none` — and
+the reader says in as many words that it is reading a value this section states.
+
+The strict direction is the opposite of § 33's ruling on `not_live`. There, a key read as absent
+would make a live target not live and the failure is silent; here, a file this project does not have
+and did not mark gets the release stopped with the file named, which is loud. The permissive reading
+would let a path typo pass as a file that happens not to exist; one of three files in the copy
+surveyed is absent in that project outright.
+
+### The development version a cut is followed by
+
+Between two cuts the files that carry a version still name the last release, so code developed
+after it reports itself as that release. `development` states the step that closes the gap: after
+the tag, every `regex` file is written with the next version and the suffix appended
+(`0.3.0-dev` after a cut of `0.2.0`). **Absent, a cut writes the version cut and nothing after
+it**, which is what a cut did before the key existed.
+
+| `next` | the version the step writes, before the suffix |
+|---|---|
+| `given` | the one the person running the release hands in; with none handed in, the step stops and asks for it |
+| `major`, `minor`, `patch` | the version the files carry, with that part incremented and the parts after it zeroed |
+
+⛔ **The next version is never derived silently.** A version handed in is written whatever `next`
+states, and the report names which of the two produced it. An increment rule applies only to a
+version of three dotted numbers; any other scheme stops and asks for the version to be handed in. A
+version handed in that is not after the one the files carry is a stop, and so is one already ending
+in the suffix, which the step appends itself. Only three dotted numbers are compared. For any other
+scheme, whether the version handed in is after the current one is reported as not established and
+the version is written: no rule here orders a scheme the project has not stated.
+
+**The suffix is accepted inside each pattern's `version` capture**:
+`"version": "(?P<version>\d+\.\d+\.\d+(?:-dev)?)"`. A capture that takes the suffix in is what
+lets a cut read a file between two releases. The file reads as `0.3.0-dev`, and the cut writes
+`0.3.0` over the whole span, which drops the suffix. ⛔ **A pattern whose capture would not read
+back the version the step writes is a stop before any file is written**: the step composes every
+file's new text and reads each pattern over it first. A file left carrying a version its own
+pattern cannot read is a file the next cut would refuse. A suffix matched *outside* the capture,
+as in `(?P<version>\d+\.\d+\.\d+)(-SNAPSHOT)?`, is tolerated by a cut and stops this step.
+
+What the step does not write follows from the same rule as the cut's: every `regex` file moves
+together or none does, a file that cannot be opened for writing stops it before any is written, a
+file marked optional and missing is skipped, and **the changelog gains no entry**, since nothing was
+released. A file quoting the current version to a reader moves too, so between two cuts it quotes
+the development version. Files carrying a version that already ends in the suffix are a
+stop: the step follows a cut, and a tree already between two releases has had it.
+
+### The changelog CI owns, which inverts the role
+
+⛔ **Where `changelog_ci_owned` is true this role does not write the changelog, and says so rather
+than skipping silently.** It is an absence that changes what the procedure *does*: a role that wrote
+the file anyway would produce a conflict on every release. A release whose reply does not mention
+the changelog reads as a release that wrote one.
+
+The key is a project's statement about who owns the file and not a reading of the file. A changelog
+CI writes and a changelog nobody writes look identical in a tree, and [§ 2](05-s2-code-host.md#2-code-host)'s rule
+that absence of signal is not an answer is why this is configured rather than inferred.
+
+A `changelog` entry stated beside `changelog_ci_owned: true` is refused where it is written, which
+is earlier than meeting the contradiction with a version already spent.
+
+### What a release publishes, and what this section does not carry
+
+⛔ **`publishes_packages` decides whether the release is the person's act**, which is
+[§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s only admitted test for an
+ask. A published package version cannot be reused, so the go is asked for per release, for this
+release, with a previous one clearing nothing — the reasoning
+[§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#the-three-shapes-a-target-is-reached-by) states for the one surveyed target that spends a
+version for ever.
+
+The tag is not what the ask is about. A tag can be moved and a published artifact cannot, so a
+project that publishes nothing reaches no ask here — not a claim that a tag is reversible, only that
+the irreversibility this surface asks about is measured on the registry rather than on the ref.
+
+Three things this section does not carry:
+
+- **The audience and the register the changelog entry is written in** are
+  [§ 8](11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)'s, per artifact, and this facet
+  states no default for them.
+- **Closing whatever the release corresponds to** is
+  [§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s question. In the copy surveyed a
+  release and an iteration closed together, one to one — one project's coincidence, so this facet
+  carries no vocabulary for the subset a release closes and the role reports what it did not close.
+- **Which work a release carries** is read where a deploy's batch is read, by
+  [§ 33 → The batch](36-s33-the-deploy-targets-and-what-reaching-one.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s rule: the
+  tracker's answer and the project's own command, neither alone.

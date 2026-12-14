@@ -3957,7 +3957,7 @@ def write(skills_root: str, answers: Block, *, dry_run: bool = False) -> Written
     the resolved value untouched.
     """
     surface = config.surface_for(skills_root)
-    with open(surface, encoding="utf-8") as handle:
+    with config.open_surface(surface) as handle:
         surface_text = handle.read()
 
     answer: Written = {
@@ -4918,7 +4918,7 @@ def propose(
     a question from being put whose answer the write would refuse.
     """
     surface = config.surface_for(skills_root)
-    with open(surface, encoding="utf-8") as handle:
+    with config.open_surface(surface) as handle:
         surface_text = handle.read()
     facts = config.surface_facts(surface_text)
     given: Block = config.as_block(_copied(answers or {}))
@@ -5924,7 +5924,7 @@ def state(skills_root: str) -> State:
     to whoever invokes a role in a project configuring nothing.
     """
     surface = config.surface_for(skills_root)
-    with open(surface, encoding="utf-8") as handle:
+    with config.open_surface(surface) as handle:
         surface_text = handle.read()
     configured = config.configured(skills_root)
     answers: Block = {}
@@ -6016,7 +6016,7 @@ def self_test() -> int:
         if not held:
             failures.append(label)
 
-    with open(config.SURFACE, encoding="utf-8") as handle:
+    with config.open_surface(config.SURFACE) as handle:
         surface_text = handle.read()
     declared = inventory(surface_text)
 
@@ -6998,7 +6998,7 @@ def self_test() -> int:
               a_sibling_block())
     alike_name = "the-sibling-built-alike"
 
-    with open(config.SURFACE, encoding="utf-8") as handle:
+    with config.open_surface(config.SURFACE) as handle:
         every_key = questions(handle.read())
 
     def on_the_menu(decision: Decision) -> list[Value]:
@@ -7334,7 +7334,7 @@ def self_test() -> int:
           f"chose {proposed_missing['sibling']!r}; said {proposed_missing['report']!r}")
 
     # Every key of the surface is accounted for on the way out.
-    with open(config.SURFACE, encoding="utf-8") as handle:
+    with config.open_surface(config.SURFACE) as handle:
         the_surface = handle.read()
     the_facts = config.surface_facts(the_surface)
 
@@ -7788,7 +7788,7 @@ def _main(argv: list[str] | None) -> int:
 
     try:
         surface = config.surface_for(root)
-        with open(surface, encoding="utf-8") as handle:
+        with config.open_surface(surface) as handle:
             surface_text = handle.read()
     except OSError as exc:
         print(exc, file=sys.stderr)

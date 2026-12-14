@@ -1,0 +1,78 @@
+## 12. Ordering
+
+```yaml
+ordering:
+  carrier: command | none                    # required; absent_reason
+  command: "<prints the takeable items, most takeable first>"   # when carrier is command
+  absent_reason: "…"           # required when carrier is none
+```
+
+Which item a role takes when its invocation names none.
+
+**The procedure derives no ordering and invents none.** Every store it could derive one from
+answers a different question: a priority tier states importance and not sequence, a dependency graph
+states which items *may* be taken rather than which of them to take, and a backlog's own listing is
+whatever the tracker sorted by. Which item to take next is never the toolkit's judgement.
+
+**So the ordering is read from wherever the project already keeps it, through a command
+the procedure runs and does not interpret.** The contract is the output: the command prints the
+takeable items, **most takeable first, one identifier per line**. Blank lines are not items. The
+order is taken as given and never re-sorted.
+
+`command` is a command the procedure runs as given, never a path it prefixes with anything. It is
+run from the skills root, like every path on this surface (§ 1), and the procedure reads its output
+rather than its exit status beyond failure.
+
+**`carrier: none` is an answer and not a stop.** A project that keeps no ordering has a role that,
+invoked with nothing, **says exactly that and asks for an item by number** — never a silent fallback
+to whatever the tracker happened to list first, by § 2's rule that absence of signal is not an
+answer. The same answer covers a command that failed: an ordering that could not be read is reported
+as unread, per [§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish).
+
+**Why a command and not an operation on the port.** § 3's operations are a closed set of things
+every tracker is asked for, and this is a fact about a tracker on one project and about a document
+on another — the ordering measured here lives outside every tracker and every tree.
+
+**An ordering is not a gate.** § 5 asks whether *this* item may start; this says which item to offer
+first, and a project may configure either without the other. So a gate's `queue_position` does not
+read this facet: `carrier: none` here is an *answer*, so a check reading it would stop meaning
+anything on a project that keeps no ordering, where § 5 refuses the same gap in [`§
+4.6`](07-s4-work-item-facets.md#46-priority) outright. That check compares the priority § 4.6 carries.
+
+### A start with nothing named, and the plan the person stated
+
+The ordering answers which item is most takeable. It cannot answer what the person said the session
+is for. [§ 24](27-s24-session-restore--the-readings-a-pass-is.md#the-plan-a-person-stated-for-the-next-session) records that plan as free text in the
+person's words, and a plan may name an item, a set of items, or work that is no item at all, such as
+a release. Before this subsection only the restoring role read the plan. A start with nothing named
+read the ordering alone and claimed its first free candidate, even where the recorded plan named
+other work. That was measured on 2026-12-11 (#595): the plan named a set of items and then a
+release, and the start claimed an item outside the set, cut its tree, and had to give the claim
+back.
+
+⛔ **A start with nothing named reads the recorded plan before it reads the ordering**, through the
+same reading the restoring role uses. A tree whose branch has no plan reads the main checkout's, as
+§ 24 states. It is procedure with no key. Four cases follow, and every one is settled before the
+readiness gate, so a start that stops at any of them leaves no ref, no assignee and no tree:
+
+| Case | What the start does |
+|---|---|
+| An item is named on the invocation | Takes that item. Naming it already chose it, so the plan is not read against it |
+| No plan is recorded | Proceeds on the ordering exactly as above, and its reply says in one line that no plan is recorded |
+| The plan could not be read | Reports it unread and asks for an item by its identifier. ⛔ It is never read as *no plan*: the start cannot tell whether the ordering's choice agrees with a plan it could not read. A skills root git places no repository at is this case, since whether a plan is recorded there could not be asked |
+| A plan is recorded | Reads the ordering after it, shows the plan, when the person stated it, and the ordering's candidates, then puts one question before any claim. An ordering that could not be read is named, and the question offers no candidate of it |
+
+⛔ **Whether the ordering's first candidate serves the plan is the person's call, and the start
+does not make it.** The plan is the person's words, and deciding that a step such as *finish the
+upkeep* is or is not served by a given item is a judgement about those words. So the question
+offers up to four answers: take the item a step of the plan names, take the ordering's first
+candidate, take an item the person names, or do other work the plan names, in which case nothing is
+claimed. Where the plan's item is the ordering's first candidate the first two are one answer.
+
+The plan's item is the first identifier a step names that the ordering offers, and it is the
+recommended answer. A step's text can name what is no takeable item: a change, an item blocked or
+closed, a token that only looks like a key. The ordering is what lists the takeable items, so an
+identifier it does not offer is named in the report and never recommended. Where the ordering could
+not be read there is nothing to check against: the first identifier named is recommended and said to
+be unchecked. Whether that step is already done is not something the carrier reads, so the start
+says so where a reading shows it, as the restoring role marks a step.
