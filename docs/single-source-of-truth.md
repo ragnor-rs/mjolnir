@@ -3715,6 +3715,26 @@ What it holds:
   output. Directories and symlinks are both in the snapshot, since a narrower one passes a module
   creating the store it could not find, or planting a link. The exemption passes vacuously in the
   fixture measured.
+- **What a person needs to choose the work, against real repositories.** A bare repository and a
+  clone carrying four claims: one landed by a squash, one with an open change and nobody in it, one
+  in a sibling work tree another session occupies, and one published with no work, no tree and no
+  change. The session stands on the default branch, where the position reading names no item, and
+  is told all four with each one's holder. A claim whose status could not be asked stays in the
+  list as unread, a listing of open changes that failed is named beside what the other listings
+  found, and a branch naming no item is not listed. The next item is the ordering's first candidate
+  no claim holds, a held candidate is passed over and named, an ordering that could not be read is
+  unread, and the remote's refs are compared before and after so naming an item is shown to claim
+  nothing. The iteration is asserted through a stand-in port in each of its arms: no grouping
+  planned, a value the tracker marks current, several marked at once, a call that did not go
+  through, a listing of open values, and a tracker that lists none.
+- **That the opening is written for a reader outside the procedure.** Every line the carrier writes
+  for the two fixtures above is searched for the procedure's own words, with what sits between
+  backticks or quotes left out as the tracker's and git's data. A planted line using two of the
+  words is caught, and a title quoting one is not. The opening for a repository with nothing in
+  flight is held to eight lines.
+- **The record, which is the one write.** A record missing a reading's section is refused with each
+  missing one named, the form the carrier prints is itself taken, a whole record is written under
+  the repository's git directory, and the clone's status is the same before and after.
 - **That two runs of the same invocation agree**, asserted on the serialised answer of each
   **reading** rather than on a field of it, which forbids a clock reading or a run's own identifier
   from reaching a report. The hook arm is not among them: it is in the writes-nothing sweep and in
@@ -3737,6 +3757,12 @@ What it holds:
   the cost of the surface not carrying the list, which
   [`docs/configuration-surface.md`](configuration-surface.md#the-tenth-role-every-copy-named-and-none-of-them-wrote)
   states.
+- **The opening's calls to the host and the tracker.** The listing of open changes, an item's
+  title and the port's own grouping operations are each handed to the suite as a stand-in, so the
+  host's client, its answer's shape and a live tracker's grouping are unheld here. So is whether
+  another session occupies a work tree, which is the claim carrier's reading and is held, as far as
+  it is, by that carrier's suite. And whether a role says the opening's lines as they came back is
+  a property of a reply, which no run reads.
 - **The store the harness keeps its records in.** The derivation is the harness's own convention
   rather than a published contract, and the suite asserts it against the rule it implements rather
   than against the harness: a convention that changes is reported by the sweep as a store it could
