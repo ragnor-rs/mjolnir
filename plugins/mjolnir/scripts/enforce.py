@@ -2209,6 +2209,8 @@ WORKTREE_KIND = "worktree"
 EXEMPT_DESTINATION = "loop_exempt.destination"
 COMMIT_VERB = "commit"
 CUT_FLAGS = ("-b", "-B", "-c", "-C", "--create", "--force-create")
+TRACK_FLAGS = ("-t", "--track")
+DETACH = "--detach"
 SHARED_READ = ["rev-parse", "--is-bare-repository", "--absolute-git-dir", "--git-common-dir"]
 START_ROUTE = ("Take the item through the starting role (`start`), which publishes its claim and "
                "cuts its tree, and do the work in that tree; a change § 30 exempts is committed to "
@@ -2259,6 +2261,17 @@ def shared_checkout_acts(command: str, cwd: str, git: GitRun | None = None) -> l
                     switched[key] = cut
                     found.append({"act": "cut", "dir": here, "branch": cut})
                     break
+                # ⚠️ A detached HEAD is recorded as no branch, so a commit
+                # after it is the detached-HEAD refusal and not the branch
+                # checked out before the call; `-t` names the branch it
+                # creates by the remote ref's name less the remote.
+                if DETACH in rest or (verb == "switch" and "-d" in rest):
+                    switched[key] = ""
+                    break
+                tracked = _flag_value(rest, *TRACK_FLAGS)
+                if tracked and "/" in tracked:
+                    switched[key] = tracked.split("/", 1)[1]
+                    break
                 named = _positionals(rest, set(NEW_BRANCH_FLAGS))
                 if named and (verb == "switch" or runner(
                         here, ["rev-parse", "--verify", "-q", f"refs/heads/{named[0]}"])[0] == 0):
@@ -2266,7 +2279,7 @@ def shared_checkout_acts(command: str, cwd: str, git: GitRun | None = None) -> l
                 break
             if verb == COMMIT_VERB:
                 if key in switched:
-                    branch: str | None = switched[key]
+                    branch: str | None = switched[key] or None
                 else:
                     code, current = runner(here, ["symbolic-ref", "--short", "-q", "HEAD"])
                     branch = current if code == 0 and current else None
@@ -2275,13 +2288,15 @@ def shared_checkout_acts(command: str, cwd: str, git: GitRun | None = None) -> l
     return found
 
 
-def _shared_checkout(directory: str, git: GitRun) -> bool | None:
-    """Whether `directory` is a repository's main working tree; None where unread.
+def _shared_checkout(directory: str, root: str, git: GitRun) -> bool | None:
+    """Whether `directory` is the main working tree of the code root's repository.
 
-    ⛔ Git's own record and not a path compared with the configuration: the main
-    tree's git directory is the common one, and a linked tree's is its own under
-    it. Both are canonicalised, since a relative answer is relative to the
-    directory git ran in. A bare repository has no working tree to hold.
+    None where unread. ⛔ Which tree is the main one is git's own record: its git
+    directory is the common one, and a linked tree's is its own under it. Both
+    are canonicalised, since a relative answer is relative to the directory git
+    ran in. Whose repository it is, is the configuration's: a scratch repository
+    a session makes elsewhere is no project's shared checkout. A bare repository
+    has no working tree to hold.
     """
     code, printed = git(directory, SHARED_READ)
     lines = printed.splitlines()
@@ -2292,7 +2307,17 @@ def _shared_checkout(directory: str, git: GitRun) -> bool | None:
     base = os.path.abspath(directory)
     own = os.path.realpath(os.path.join(base, lines[1].strip()))
     common = os.path.realpath(os.path.join(base, lines[2].strip()))
-    return own == common
+    return own == common and os.path.dirname(common) == os.path.realpath(root)
+
+
+def _a_tag(directory: str, source: str, git: GitRun) -> bool:
+    """Whether a push's source names a tag and no local branch, so it updates no branch."""
+    if not source or source == "HEAD":
+        return False
+    name = source.removeprefix("refs/tags/")
+    if git(directory, ["rev-parse", "--verify", "-q", f"refs/heads/{name}"])[0] == 0:
+        return False
+    return git(directory, ["rev-parse", "--verify", "-q", f"refs/tags/{name}"])[0] == 0
 
 
 def _claim_published(directory: str, remote: str, branch: str, git: GitRun) -> bool:
@@ -2319,7 +2344,8 @@ def shared_checkout_guard(config: Reading, command: str, cwd: str, *,
         destination = str(config.get(EXEMPT_DESTINATION) or "")
     except Exception:  # noqa: BLE001 -- an unread setting holds nothing here
         return {}
-    if kind != WORKTREE_KIND:
+    root = str(getattr(config, "code_root", "") or "")
+    if kind != WORKTREE_KIND or not root:
         return {}
     runner = git if git is not None else _run_git
     protected = config.get(PROTECTED)
@@ -2327,10 +2353,11 @@ def shared_checkout_guard(config: Reading, command: str, cwd: str, *,
     for found in shared_checkout_acts(command, cwd, git=runner):
         acts.append((found["act"], found["dir"], found["branch"], ""))
     for push in pushes(command, cwd, git=runner):
-        for _source, updated, _plus in push["updates"]:
-            acts.append((PUSH, push["dir"], updated, push["remote"]))
+        for source, updated, _plus in push["updates"]:
+            if not _a_tag(push["dir"], source, runner):
+                acts.append((PUSH, push["dir"], updated, push["remote"]))
     for act, directory, branch, remote in acts:
-        shared = _shared_checkout(directory, runner)
+        shared = _shared_checkout(directory, root, runner)
         if shared is False:
             continue
         if shared is None:
@@ -4973,6 +5000,16 @@ def _a_config(resources_stated: list[Value], repo: str | None = "an-owner/a-repo
     }, root)
 
 
+A_REPO = "/a-repo"
+
+
+def _a_config_at_kind(kind: str, root: str) -> _Loaded:
+    """`_a_config` stating a branch model kind, at a code root."""
+    loaded = _a_config([], root=root)
+    as_block(loaded.data["branch_model"])["kind"] = kind
+    return loaded
+
+
 def _a_resource(**overrides: Value) -> Block:
     entry: Block = {
         "name": "a-held-thing",
@@ -7329,7 +7366,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append("Under the worktree model, the shared checkout takes no commit, push or cut "
                    "on a branch with no claim:")
-        cutting = _a_config([])
+        cutting = _a_config([], root=A_REPO)
         as_block(cutting.data["branch_model"])["kind"] = WORKTREE_KIND
         claimed = {"refs/remotes/origin/a-prefix/7-a-thing": A_HEAD,
                    "refs/remotes/a-remote/a-prefix/7-a-thing": A_HEAD}
@@ -7368,11 +7405,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                  "git commit -m 'a message'", "a-base"),
                 ("a fast-forward push of the integration branch", "git push a-remote a-base",
                  "a-base"),
-                ("a commit with no git act this arm reads", "git status && git log -1",
+                ("a call making no commit, push or cut", "git status && git log -1",
                  "an-unclaimed-branch")):
             check(f"{label} in the shared checkout is free",
                   shared_call(command, branch=branch) == {})
-        destined = _a_config([], repo="an-owner/a-repository")
+        destined = _a_config([], root=A_REPO)
         as_block(destined.data["branch_model"])["kind"] = WORKTREE_KIND
         destined.data["loop_exempt"] = {"classes": [], "destination": "a-docs-branch"}
         check("an exempt change committed to § 30's stated destination is free",
@@ -7386,7 +7423,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("a push where the checkout could not be read is refused, saying so",
               denied(answered) and "could not be read" in reason(answered),
               reason(answered)[:200])
-        in_place = _a_config([])
+        in_place = _a_config([], root=A_REPO)
         as_block(in_place.data["branch_model"])["kind"] = "in_place"
         check("under `in_place` the arm holds nothing",
               shared_call("git switch -c an-unclaimed-branch && git commit -m 'a message'",
@@ -7397,6 +7434,29 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("a force push the direction admits is still refused in the shared checkout",
               denied(answered) and SHARED_CHECKOUT_CITATION in reason(answered),
               reason(answered)[:200])
+        tagged = dict(claimed, **{"refs/tags/a-tag": A_HEAD})
+        check("a tag pushed from the integration branch updates no branch, and is free",
+              shared_call("git tag a-tag && git push a-remote a-tag", branch="a-base",
+                          commits=tagged) == {})
+        check("and a branch named like a tag is still read as the branch",
+              denied(shared_call("git push a-remote a-tag", commits=dict(
+                  tagged, **{"refs/heads/a-tag": A_HEAD}))))
+        check("the main tree of another repository is no project's shared checkout",
+              shared_call("git -C ../a-scratch commit -m 'a message'",
+                          project=_a_config_at_kind(WORKTREE_KIND, "/a-scratch-elsewhere")) == {})
+        check("and a configuration naming no code root holds nothing",
+              shared_call("git commit -m 'a message'",
+                          project=_a_config_at_kind(WORKTREE_KIND, "")) == {})
+        for command in ("git switch --detach && git commit -m 'a message'",
+                        "git checkout --detach && git commit -m 'a message'",
+                        "git switch -d && git commit -m 'a message'"):
+            answered = shared_call(command, branch="a-base")
+            check(f"`{command}` on the integration branch: refused as a commit on no branch",
+                  denied(answered) and "no branch checked out" in reason(answered),
+                  reason(answered)[:200])
+        check("a branch checked out by `-t` is followed to its published name",
+              shared_call("git checkout -t origin/a-prefix/7-a-thing && git commit -m 'a message'",
+                          branch="a-base") == {})
         for stated, method_command, refused_here in (
                 ("squash", "gh pr merge 7 --merge", True),
                 ("rebase", "gh pr merge 7 -m", True),

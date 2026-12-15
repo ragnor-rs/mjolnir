@@ -81,8 +81,7 @@ routes by this table, read in order, first match wins:
 
 A role on this route names this section and carries no copy of the table.
 
-Under `kind: worktree`, the shared checkout is held at the call: a commit, push or cut there on a
-branch that has no claim, and that is neither held nor § 30's destination, is refused by
+Under `kind: worktree`, the shared checkout is held at the call by
 [§ 7](10-s7-carrier.md#a-commit-in-the-shared-checkout-with-no-claim-held-at-the-call).
 
 **What this key routes is an item's work, and `never` is scoped to that.** A change

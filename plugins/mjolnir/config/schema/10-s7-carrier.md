@@ -407,10 +407,12 @@ any of those steps.
 | one whose ref is on the remote — a published claim | free |
 | any other | refused, sending the session to the starting role |
 
-**The shared checkout is git's own record, never a path compared with the configuration.** The
-shared checkout is the tree whose git directory is the common one, so a call that `-C`s into it
-from an item's tree is held as well. A linked tree takes any branch. Under `kind: in_place`, or
-with no kind stated, the rule holds nothing.
+**The shared checkout is the main working tree of the code root's own repository.** Git's record
+says which tree is the main one: its git directory is the common one. A call that `-C`s into it
+from an item's tree is held as well. A linked tree takes any branch, and so does the main tree of
+any other repository, such as a scratch one a session makes. Under `kind: in_place`, or with no kind
+stated, the rule holds nothing. A push of a tag updates no branch and is not read as one. A commit
+made after a detach in the same call is read as a commit with no branch checked out.
 
 Where the checkout could not be read, a commit or a cut proceeds, because each can be undone, and a
 push is refused naming the read, because a push publishes. That follows the rule
