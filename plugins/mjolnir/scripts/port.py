@@ -185,6 +185,7 @@ CREATE_GROUPING = "create_grouping"
 
 # § 3's read of what a merge will close, which the comparison below is made over.
 CLOSING_LIST = "read_closing_list"
+LINK_FOR_CLOSE = "link_for_close"
 
 # The operation a writer refusal is reported against where the caller named none.
 # ⛔ § 4.2's guard is shared by three directions now -- the advance, § 32's step
@@ -659,9 +660,14 @@ class Adapter:
         operations: dict[str, object] | None = None,
         *,
         binder: Callable[[config.Config], object] | None = None,
+        state_only: bool = False,
     ):
         self.operations: dict[str, object] = dict(operations or {})
         self._binder = binder
+        # ⛔ The tracker's fact, stated where its operations are: whether open and closed are
+        # its only record of where an item stands, so a closing reference completes the item
+        # (§ 41 → A criterion only a deploy target can answer).
+        self.state_only = state_only
 
     def implements(self, operation: str) -> bool:
         return operation in self.operations
@@ -1494,6 +1500,103 @@ class Port:
             result=result,
         )
 
+    # -- a criterion only a deploy target can answer (§ 41)
+
+    def status_writer(self, role: str) -> str | None:
+        """Who writes `role`'s status for an item whose change landed, or `None` where none does.
+
+        The status's one `writer`, or under `writers` the `rest` class's (§ 4.2): the class an
+        item carrying a change falls in where no `paths` class names it, which is the item a held
+        criterion is on.
+        """
+        status = self._mapped_status(role)
+        if status is None:
+            return None
+        writer = status.get("writer")
+        if isinstance(writer, str):
+            return writer
+        for entry in config.as_blocks(status.get("writers")):
+            if entry.get("rest") is True:
+                named = entry.get("writer")
+                return named if isinstance(named, str) else None
+        return None
+
+    def state_is_the_record(self) -> bool:
+        """Whether open and closed are this tracker's only record of where an item stands."""
+        return self.adapter is not None and self.adapter.state_only
+
+    def held_unread(self, item: object) -> tuple[list[str] | None, str]:
+        """The criteria held on the item and not yet read passing, or `None` where unread.
+
+        ⛔ An empty list where the tracker cannot read comments: nothing can be held on one, since
+        `held.py hold` refuses to write a hold no role could read back. A tracker that can and did
+        not answer is `None`, never an empty list.
+        """
+        import held  # noqa: E402 -- the record's one reader, imported where it is read
+
+        if self.adapter is None or not self.adapter.implements("read_comments"):
+            return [], ""
+        outcome = self.invoke("read_comments", item)
+        if not outcome.performed:
+            return None, outcome.detail
+        listed = _members((_mapping(outcome.result) or {}).get("comments"))
+        identity: str | None = None
+        if self.adapter.implements("read_identity"):
+            who = self.invoke("read_identity")
+            login = (_mapping(who.result) or {}).get("login") if who.performed else None
+            identity = login if isinstance(login, str) and login else None
+        record = held.parse(listed or [], identity)
+        return [f"{one['id']} ({one['criterion']})" for one in record["unread"]], ""
+
+    def closing_reference(self, item: object) -> Outcome:
+        """The item's closing reference, or why it is withheld (§ 41).
+
+        ⛔ Asked apart from `link_for_close`, which only composes: a caller learning the
+        reference's form asks that operation of an item that does not exist.
+        """
+        withheld = self._closing_withheld(item)
+        return withheld if withheld is not None else self.invoke(LINK_FOR_CLOSE, item)
+
+    def _closing_withheld(self, item: object) -> Outcome | None:
+        """The withheld closing reference, where open/closed is the record and a hold is unread."""
+        if not self.state_is_the_record():
+            return None
+        unread, why = self.held_unread(item)
+        if unread is None:
+            return Outcome(
+                LINK_FOR_CLOSE, performed=False, failed=True,
+                detail=f"Whether a criterion only a deploy target can answer is held on item "
+                f"{item} could not be read ({why}), so no closing reference is given until it is "
+                "(§ 41 → A criterion only a deploy target can answer).",
+            )
+        if not unread:
+            return None
+        return Outcome(
+            LINK_FOR_CLOSE, performed=False, refused=True,
+            detail=f"Withheld: item {item} holds {', '.join(unread)}, which only a deploy target "
+            "answers, and open/closed is this tracker's only record. The body carries no closing "
+            "reference, and the reading of the last one closes the item (§ 41 → A criterion only "
+            "a deploy target can answer).",
+        )
+
+    def _terminal_held(self, role: str, args: tuple[object, ...]) -> Outcome | None:
+        """The refusal of the last status while a held criterion is unread, to every writer."""
+        if role != TERMINAL_ROLE or not args:
+            return None
+        unread, why = self.held_unread(args[0])
+        if unread == []:
+            return None
+        return Outcome(
+            "set_state", performed=False, refused=True, to_role=role,
+            detail=(f"Refused: whether item {args[0]} holds a criterion only a deploy target "
+                    f"answers could not be read ({why}), so it is not moved to its last status."
+                    if unread is None else
+                    f"Refused: item {args[0]} holds {', '.join(unread)}, which only a deploy "
+                    "target answers and nothing has read passing, so no writer moves it to its "
+                    "last status.")
+            + " (§ 41 → A criterion only a deploy target can answer)",
+        )
+
     # -- the one operation the surface guards with more than a capability
 
     def _typing(self) -> config.Block:
@@ -2028,6 +2131,9 @@ class Port:
         )
         if refusal is not None:
             return refusal
+        held = self._terminal_held(role, args)
+        if held is not None:
+            return held
         # ⛔ The resolved status word is handed to the adapter, which is the
         # whole point of asking for a role: the caller names a **role**, this
         # layer turns it into the one status word the project mapped to it, and
@@ -2709,6 +2815,14 @@ class Port:
             }
         read = _record(outcome.result)
         meant = {str(one).strip().lstrip("#").casefold() for one in intended}
+        # ⛔ An item whose closing reference § 41 withholds is not meant, so text that would
+        # close it reads as an extra and stops the merge, naming that text.
+        withheld: dict[str, str] = {}
+        for one in sorted(meant):
+            answer = self._closing_withheld(one)
+            if answer is not None:
+                withheld[one] = answer.detail
+        meant -= set(withheld)
         listed = [_text(one) for one in _listed(read["listed"])]
         said = [_record(one) for one in _listed(read["mentions"])]
         kept = (
@@ -2730,10 +2844,13 @@ class Port:
         unique: dict[str, None] = dict.fromkeys(possible)
         for item in unique:
             if item.casefold() not in meant:
+                key = item.strip().lstrip("#").casefold()
                 extra.append({
                     "item": item,
                     "text": responsible(item),
-                    "why": "a closing phrase names it"
+                    "why": withheld[key]
+                    if key in withheld
+                    else "a closing phrase names it"
                     if responsible(item)
                     else "the host lists it and no text here names it, so it is "
                     "linked on the change itself",
@@ -2754,8 +2871,10 @@ class Port:
             "failed": False,
             "extra": extra,
             "missing": missing,
+            "withheld": [{"item": one, "why": why} for one, why in withheld.items()],
             "detail": f"{len(extra)} item(s) the merge may close and nobody meant, "
-            f"{len(missing)} meant and not certain to close.",
+            f"{len(missing)} meant and not certain to close"
+            + (f", {len(withheld)} meant and withheld under § 41." if withheld else "."),
         }
 
     # -- what this configuration cannot do, as a report and never as a fault
@@ -5123,6 +5242,102 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
         and all(one["detail"] for one in unreadable_list),
         f"answered {unreadable_list!r}",
     )
+    _held_criteria_arms(spec, stated, check)
+
+
+def _held_criteria_arms(spec: PortSpec, stated: dict[str, str], check: _Check) -> None:
+    """§ 41's held criterion, as the port holds it: the reference, the comparison, the advance.
+
+    Each arm is derived from the item's acceptance statement: the host does not close an item at
+    the merge where open/closed is the only record, a text closing it stops the merge, and no
+    writer moves it to its last status while a criterion is unread.
+    """
+    import held
+
+    if not {LINK_FOR_CLOSE, "read_comments", "read_identity", "set_state",
+            CLOSING_LIST} <= set(stated):
+        return
+    hold = held.render_hold([{"id": "c1", "criterion": "the rerun answers on the target",
+                              "target": "a target", "reader": held.READER, "author": ""}])
+    passed = held.render_reading({"id": "c1", "verdict": held.PASS, "reading": "it did",
+                                  "by": "the accepting role"})
+
+    def tracker(state_only: bool, comments: list[dict[str, str]] | None,
+                writer: str = DEPLOY) -> Port:
+        def _comments(_item: object) -> object:
+            if comments is None:
+                raise HostUnavailable("a reason the host gave")
+            return {"comments": comments}
+
+        def _closes(change: object, *_landing: object) -> object:
+            return {"change": change, "base": "b", "default_branch": "b", "closes_on_merge": True,
+                    "listed": ["7"], "mentions": [{"item": "7", "where": "body", "source": None,
+                                                   "text": "Closes #7"}]}
+
+        def _link(item: object) -> str:
+            return f"Closes #{item}"
+
+        def _write(item: object, status: object) -> dict[str, object]:
+            return {"number": item, "state": status}
+
+        def _identity() -> dict[str, object]:
+            return {"login": "builder"}
+
+        configuration = _with_statuses([{"name": "open", "role": "initial", "writer": PROCEDURE},
+                                        {"name": "closed", "role": TERMINAL_ROLE, "writer": writer}])
+        return Port(configuration, spec, stated=stated, adapter=Adapter({
+            LINK_FOR_CLOSE: _link,
+            "read_comments": _comments,
+            "set_state": _write,
+            "read_identity": _identity,
+            CLOSING_LIST: _closes,
+        }, state_only=state_only))
+
+    holding = [{"author": "builder", "body": hold}]
+    read = [*holding, {"author": "builder", "body": passed}]
+    withheld = tracker(True, holding).closing_reference(7)
+    check("a state-only tracker withholds the closing reference while a held criterion is unread",
+          not withheld.performed and withheld.refused and "c1" in withheld.detail,
+          withheld.detail)
+    check("the reference is given once the criterion reads passing, and on a board throughout",
+          tracker(True, read).closing_reference(7).result == "Closes #7"
+          and tracker(False, holding).closing_reference(7).result == "Closes #7")
+    unknown = tracker(True, None).closing_reference(7)
+    check("a hold that could not be read gives no reference", unknown.failed, unknown.detail)
+    stopped = tracker(True, holding).closing_against(9, ["7"])
+    check("a body closing a withheld item stops the merge and names the text",
+          stopped["matches"] is False
+          and [one["item"] for one in _records_at(stopped, "extra")] == ["7"]
+          and "Withheld" in _text(_records_at(stopped, "extra")[0]["why"])
+          and _records_at(stopped, "withheld")[0]["item"] == "7",
+          f"answered {stopped!r}")
+    check("the same body matches once the criterion reads passing",
+          tracker(True, read).closing_against(9, ["7"])["matches"] is True)
+    for state_only in (True, False):
+        refused = tracker(state_only, holding).advance_to(TERMINAL_ROLE, 7, as_writer=DEPLOY)
+        check(f"no writer, the deploy's included, moves a held item to its last status "
+              f"({'state-only' if state_only else 'a board'})",
+              not refused.performed and refused.refused and "c1" in refused.detail,
+              refused.detail)
+    check("the last status is written once every held criterion reads passing",
+          tracker(False, read).advance_to(TERMINAL_ROLE, 7, as_writer=DEPLOY).performed)
+    check("an unreadable hold refuses the last status",
+          tracker(False, None).advance_to(TERMINAL_ROLE, 7, as_writer=DEPLOY).refused)
+    spoofed = [*holding, {"author": "outsider", "body": hold},
+               {"author": "outsider", "body": passed}]
+    check("a look-alike reading from another identity clears nothing",
+          tracker(True, spoofed).closing_reference(7).refused)
+    check("a look-alike hold from another identity holds nothing",
+          tracker(True, [{"author": "outsider", "body": hold}]).closing_reference(7).performed)
+    check("composing the reference's form reads no hold",
+          tracker(True, None).invoke(LINK_FOR_CLOSE, 7).result == "Closes #7")
+    split = Port(_with_statuses([{"name": "closed", "role": TERMINAL_ROLE, "writers": [
+        {"writer": "automation", "rest": True}, {"writer": PROCEDURE, "empty": True}]}]),
+        spec, stated=stated, adapter=Adapter())
+    check("the last status's writer for a landed change is read off the `rest` class",
+          split.status_writer(TERMINAL_ROLE) == "automation")
+    check("an advance to another role reads no hold",
+          tracker(False, None, PROCEDURE).advance_to("initial", 7).performed)
 
 
 def _hold_registration(check: _Check, spec: PortSpec) -> None:

@@ -19,6 +19,15 @@
   `summary` line precondition 6 printed: the head it was read at, whether the QA pass is confirmed,
   and whether the bundle holds. Every criterion that is not passing is named in the ask with its
   reading. The proof is the section, so the ask does not restate its rows.
+- **The ask names every criterion held on the item**, by
+  [`§ 41`](../../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge),
+  as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/held.py" read --item <the item>` prints it under
+  `ask`: the criterion, the target it is read on, and the role that reads it. Where that role is
+  `no role this project maps`, the ask says nothing reads it after the merge and names nothing as
+  covered. Exit 1 is the hold unread, and the ask says so rather than naming none.
+- **The ask is not put while the body's plan reads as not run**: `held.py plan --body <the body
+  file>` exiting 4 withdraws it, naming each line it printed, since a body edited after the
+  reviewing role's `plan_run_by` record is not read again by that record.
 - ⛔ **The ask names each design decision the summary states**, by
   [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
 - **The item's own move after the merge is asked in the same message where it is the person's.**
