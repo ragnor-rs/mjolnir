@@ -197,11 +197,12 @@ survive a reboot. A second clone of the same remote is a second repository here.
 ### What the ledger's carrier holds, and what it never decides
 
 `plugins/mjolnir/scripts/ledger.py` is the one carrier. `init` opens the ledger and refuses to
-reopen one. `classify` writes the form a criterion is read in. `brief` composes what the test writer is
-handed and gives back the criterion's own earlier paths, `writer` holds the writer's tool list,
-`test` registers a criterion's test on its observed red, and `confirm` records the test critic's pass
-over it. `record` runs the confirmed test, or the check, in the tree, binds what came back and takes the state from
-its exit code. `uncover` refuses a blank reason. `iterate` counts. `read` reports
+reopen one. `classify` writes the form a criterion is read in. `brief` composes what the test
+writer is handed and gives back the criterion's own earlier paths, `writer` holds the writer's tool
+list, `test` registers a criterion's test on its observed red, and `confirm` records the test
+critic's pass over it. `record` runs the confirmed test, or the check, in the tree, binds what came
+back and takes the state from its exit code. `uncover` refuses a blank reason. `iterate` counts.
+`read` reports
 every criterion's reading at the tree's state now and exits zero only where every criterion is
 `passing` on fresh evidence or `uncovered` with a reason; a ledger that does not hold to the format
 exits as unreadable rather than as open. `path` says where the item's ledger is kept, and `form`
