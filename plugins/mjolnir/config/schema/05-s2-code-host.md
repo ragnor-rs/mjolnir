@@ -395,10 +395,9 @@ exists for this command and this change; this one answers what the run it named 
 
 **An environment failure is not a finding.** A run that could not start, an absent credential, a
 service the runner cannot reach: each is a fact about where the check ran. Their remedies are
-opposite — one is fixed in the diff, the other outside it — and in a log they look alike. A failure
-whose remedy is a file the repository holds is a finding however it shows, by
-[§ Nothing is deferred](03-the-loop.md#nothing-is-deferred). A role says which it has, and **an
-environment failure consumes no fix cycle**.
+opposite — one is fixed in the diff, the other outside it — and in a log they look alike. Which
+failure is a finding however it shows is [§ Nothing is deferred](03-the-loop.md#nothing-is-deferred)'s.
+A role says which it has, and **an environment failure consumes no fix cycle**.
 
 **A cap of three fix cycles on the pass, then stop and ask**, with the options and what each
 costs. **The cap counts the pass and not a particular red answer**: scoped to one answer, a loop

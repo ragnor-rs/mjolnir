@@ -1510,13 +1510,13 @@ forms added for it were swept over the turn-final reply of every turn in every l
 
 | form | newly red | reading |
 |---|---|---|
-| a `Still open` or `Not done` heading or label, qualifier allowed, not answered by an absence | 55 | about 5 read as honest reports: a save naming an artifact the project keeps no place for, a stopped start listing the steps it never reached, a judgement not to write something. The rest are work or a person's go listed instead of done or asked — the person's ruling of 2026-12-14 |
+| a `Still open` or `Not done` heading or label, a list item's included, qualifier allowed, not answered by an absence that defers nothing | 58 | the two honest senses measured are carved and planted: a save naming an artifact the project keeps no place for, and a stopped start listing the steps it never reached. About 3 honest reports remain red — a judgement not to write something, a reading that could not be taken. The rest are work or a person's go listed instead of done or asked: the person's ruling of 2026-12-14, and the one form held past this arm's safe direction |
 | a piece of work, its noun the subject, *still open* | 2 | both parkings. The bare noun list reddened 8, 6 of them states — a fix version, a check run |
 | *would make … work/pass/run … again* | 1 | the measured reply |
-| *would fix it* | 4 | all parkings. A line naming an option or a cost is carved, as the asking form |
+| *would fix it* | 4 | all parkings. An option row or item naming a cost is carved, as the asking form, and so is a hypothesis reported as tested (*whether … would fix it*) |
 | *you could* with a repository act | 0 | the measured shape. *You can* is not read: 12 replies used it to tell the person how to act |
 
-Over 3335 replies, 320 were red before and 381 after, and no reply red before turned green.
+Over 3383 replies, 322 were red before and 387 after, and no reply red before turned green.
 `Remaining` and `Outstanding` were swept as headings and not added: 2 hits, a report of fixes and a
 backlog table, and none.
 

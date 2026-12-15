@@ -310,12 +310,11 @@ instead.
 ## 6. The work
 
 **Driven to the condition step 3 read, and bounded by the item — with the work found beside it**,
-which [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred) makes this item's, a
-failure fixed by a file the repository holds included. How a given project's software is written
-is the project's to state and no part of this procedure: what it states, and what was looked up
-where it states nothing, is step 3's note. The work starts from the
-kept research and implementation plan, which `research.py read` names, workers or none, and never
-from a worker's transcript. A step the work shows is wrong is changed in the kept implementation
+which [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred) makes this item's.
+How a given project's software is written is the project's to state and no part of this
+procedure: what it states, and what was looked up where it states nothing, is step 3's note. The
+work starts from the kept research and implementation plan, which `research.py read` names,
+workers or none, and never from a worker's transcript. A step the work shows is wrong is changed in the kept implementation
 plan, which is kept again, so the plan the reviewing role reads is the one the change follows.
 Where the project asks for the go on the approach, a changed plan is put to the person again by
 step 4 before the edit it changes, since an approval is bound to the plan it answered. ⛔ In an
@@ -355,8 +354,8 @@ a ledger, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" read --item <the it
 is that reading, and a criterion it reports open is a bullet unanswered. ⛔ **In an attempt's tree
 the reading is `ledger.py grade` instead**, at that tree: an attempt records nothing in the ledger,
 by [`§ 50 → Several attempts`](../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them), so
-`read` reports every tested criterion open there whatever the work does. ⛔ Work found beside the
-condition is read back with it: any of it unfixed is a bullet unanswered.
+`read` reports every tested criterion open there whatever the work does. ⛔ Found work is read
+back with it, by [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred).
 
 **Handed over** ⇒ ⛔ **enter the finishing role in the same pass, as this role's last act.** The
 session holding the item enters it and nobody is asked to —
@@ -403,7 +402,7 @@ Register, and the language, are
   every bullet nothing answered named as unanswered;
 - that the ingestion step ran, and what it surfaced;
 - what was written, as what is true of the tree now rather than as an account of the pass, and
-  the work found beside the condition with its fix, never found work left undone, by step 6;
+  found work with its fix, by [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred);
 - every test this pass added or changed, and what each one was derived from — the item's
   statement, the interface a caller wants, the behaviour somebody described; not the sequence, by
   step 4;
