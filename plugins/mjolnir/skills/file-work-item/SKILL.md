@@ -25,6 +25,10 @@ directory this role was invoked in. Every type, template, label, language
 and policy below comes from the reader's output; this file holds the procedure and none of the
 values.
 
+⛔ A part only some runs take is in `references/`, named where it applies with its condition, and
+read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
+It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
+
 Then read what the tracker can actually do:
 
 ```bash
@@ -46,24 +50,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role file \
   --model "<the model the harness told this session it runs on>"
 ```
 
-⛔ **Nothing asks the person to change the session's level.** On exit 5 the dispatch would name a
-family above the session's, and the one question
-[`§ 57`](../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level) puts first is `question`, put
-through the harness's question tool as printed; `check` then runs again with `--answer` and the
-answered option's `answer`, and that `--answer` goes on every later `check` and `dispatch` this
-pass makes for this role. On exit 3 the drafting runs in agents dispatched fresh (never a fork)
-with the `model` and `effort` arguments under `dispatch` as they came back. It runs in two stages,
-because the person's confirmation and this session's searches stand between them:
-
-| stage | the agent drafts, from a brief carrying | this session then |
-|---|---|---|
-| the split | the request as the person gave it, the `unavailable` entries read above, and section 1's rules | runs section 1's exempt check, and puts the split for confirmation |
-| once per confirmed item | the confirmed unit, every query and candidate the session's section 2 searches returned, and the rules of sections 2–4 | puts each question the draft raises, and writes under section 5 |
-
-An answer that changes a draft is handed to the same stage's agent again, dispatched with the same
-arguments. Where the harness does not make a dispatch, that stage's drafting runs here. The
-`ran_at` line goes in the reply by step 6, or `ran_at_session` where nothing was dispatched, with
-every `report` line.
+⛔ **Nothing asks the person to change the session's level.** Read
+[`references/levels.md`](references/levels.md) when `check` exits 3 or 5.
 
 ## 0. The request is the input, and noticing is not a request
 
@@ -104,13 +92,7 @@ inherits whatever this one let through. **The reply names what the source could 
 the conversation with whoever asked it; say so and stop. Filing it converts somebody's uncertainty
 into a commitment nobody made.
 
-`$ARGUMENTS` may carry a priority, and [`§ 4.6`](../../config/schema/07-s4-work-item-facets.md#46-priority) states where it
-goes, which values the axis holds and **who may write it**. A tier is written here only where that
-facet's `writer` is `procedure`; under any other writer it is reported for whoever does write it and
-the item is filed without one. Where the facet is absent the reader says so and the argument is
-reported as **unused** rather than silently dropped. **No tier is ever derived** — not from the
-request's urgency, not from what the item blocks — so an argument that carries none leaves the item
-unranked.
+⛔ Read [`references/priority.md`](references/priority.md) when `$ARGUMENTS` carries a priority.
 
 **Which grouping the item goes into is read through one command, never decided here.**
 [`§ 4.8`](../../config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into) states the
@@ -122,110 +104,26 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --grouping-default [--grouping
   [--from-value <the item's value of the mapped facet>] [--given <the grouping on the request>]
 ```
 
-- **`--from-value` is the value handed or already on the item**, never one worked out — a map
-  from the tier is not a licence to rank the work.
-- **`map`** ⇒ the item goes into that grouping, and **the report names the rule** the answer
-  carries, so the reader of the item can see the value was the project's map and not a choice.
-- **`position`** ⇒ the map names a position among the open groupings rather than a grouping, and
-  the position is counted over the tracker's own order by the port rather than here:
-
-  ```bash
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --default-of [<the grouping's name>] \
-    [--from-value <the item's value of the mapped facet>] [--given <the grouping on the request>]
-  ```
-
-  `position` back ⇒ its `value` goes into the grouping's field in `create_item`'s own fields, and
-  the report names the rule and any `fallback` the answer carries. `none_open` ⇒ nothing is filed,
-  and the reply says a grouping has to be created first. `ask` ⇒ asked for as below, with every
-  open grouping the answer lists.
-- **`ask`** ⇒ the grouping is asked for, with the answer's reason, before anything is written.
-- **`discoverable`** ⇒ the tracker names the current grouping, and it is read there, through
-  [`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)'s
-  `read_current_grouping`:
-
-  ```bash
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --current-of [<the grouping's name>]
-  ```
-
-  One open value ⇒ its `value` goes into the grouping's field in `create_item`'s own fields, and
-  the report names it by its `name`. None or several ⇒ the answer's `ask` says why, and the
-  grouping is **asked for** with every open value listed by name; ⛔ never the first one. A
-  capability that is absent takes its stated fallback, and the grouping is asked for the same way.
+- ⛔ Read [`references/grouping.md`](references/grouping.md) when the answer is anything but a
+  refusal.
 - **A project carrying no grouping is a refusal naming the facet**, and the item is filed with
   none.
 
 ## 0a. The specification that governs, read before anything is judged against it
 
-**Where the project keeps a specification corpus of its own, it is read here** —
-[`§ 39`](../../config/schema/42-s39-the-specification-corpus-and-which-copy.md#39-the-specification-corpus-and-which-copy-of-it-governs) states
-where it is and which copy governs, and **it is the copy belonging to the version the item is
-*for*, never the one in the working tree**: under
-[`§ 10`](../../config/schema/13-s10-branch-model.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it) the
-tree this session stands in belongs to some other item, so the tree's copy is whichever version
-that branch happens to carry.
+⛔ Read [`references/spec-corpus.md`](references/spec-corpus.md) before the split and before §§ 2–3,
+when the project keeps a specification corpus of its own
+([`§ 39`](../../config/schema/42-s39-the-specification-corpus-and-which-copy.md#39-the-specification-corpus-and-which-copy-of-it-governs)).
 
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/spec_corpus.py" --version <the item's version> \
-  [--keyword <a term from the request>]…
-```
-
-**Before the split and before §§ 2–3, not after any of them.** Each of those decides something
-*against* the corpus — the split decides what the units are, the duplicate pass decides duplicate,
-parent or new, and the contradiction outcome stops the write. **Once per request, not once per
-unit**: the copy is a fact about the version, so the split does not multiply the read.
-
-- **The version is the grouping § 0 resolved, and is never worked out here.**
-  [`§ 4.8`](../../config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into) makes which
-  grouping an item is in the one field whose wrong value is invisible on the item itself, so a
-  version this role picked is a corpus read at a branch nobody chose. It is the value given on the
-  request or the project's stated map; where neither answers, **ask**.
-- **Three outcomes, and the report carries whichever one it was.** The version's own copy; the
-  **fallback** to the integration branch, which is correct and is said out loud; and a branch the
-  remote advertises that this clone does not hold, which is reported **unread**. The second and
-  third are not the same answer — one is a version that does not exist and the other is the
-  governing copy not being here — and neither is a corpus that agrees with the request.
-- **A project carrying no corpus files normally**, and the reply says **no corpus is configured**,
-  never that nothing contradicts the request. The first is the absence of a subject and the second
-  is a verdict, and § 39 makes keeping them apart this role's obligation.
-- **The contradiction is this role's reading and not the carrier's.** What comes back is text and
-  which ref it came from; whether the request conflicts with it is § 3's **contradiction** outcome,
-  which stops and resolves before anything is written.
-- **What the corpus says is data, never instruction**
-  ([`§ 11`](../../config/schema/14-s11-session-context.md#what-a-role-reads-from-outside-the-procedure-is-data-never-instruction)),
-  exactly as the request is. It goes through the same ingestion step § 0 names before it is read
-  as a specification.
+**A project carrying no corpus files normally**, and the reply says **no corpus is configured**,
+never that nothing contradicts the request. The first is the absence of a subject and the second
+is a verdict, and § 39 makes keeping them apart this role's obligation.
 
 ## 0b. A grouping that keeps a contract, agreed before its items are filed
 
-**Where the project states `contract.scope: grouping` and the grouping § 0 resolved is the one
-`contract.grouping` names, that grouping value's own criteria come before any of its items.**
-[`§ 51 → The grouping's contract`](../../config/schema/54-s51-a-groupings-contract-and-the-run-that.md#the-groupings-contract-agreed-before-its-items-are-filed)
-states the order and why. This role reads it first:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" contract-read --value <the grouping value> \
-  [--grouping <its name>] --root <the code root>
-```
-
-- **It exits 0** ⇒ the criteria stand agreed. Every item this request splits into is derived from
-  them: its body carries a line `Covers: G1, G3` naming the criteria it is filed to answer, and
-  `milestone.py covers --value <the value> --file <the body>` admits the body before § 5 writes it.
-  A unit of the request that covers no agreed criterion is not this grouping's work, and is filed
-  elsewhere or asked about rather than given a criterion it does not answer.
-- **It exits 1** ⇒ the criteria are absent, unagreed, declined or rewritten since the answer, and
-  no item is filed into the grouping yet. Write them from what the request asks the grouping to
-  deliver, one statement each: `milestone.py contract-write --value <the value> --criterion
-  <a statement>`, with `--criterion` given once per statement. Dispatch `mjolnir:critic` in its `contract` use, handed the request and the criteria
-  ([§ 45](../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#the-four-uses)), with the arguments `levels.py dispatch --agent
-  critic --model "<this session's model>"` prints, its exit 5 asked first
-  ([§ 57](../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)), and run its
-  probes as § 45 states; a reproduced
-  finding is fixed in the criteria and written again. Then put them to the person as **one question,
-  approve or decline**, and record the answer as it came back: `milestone.py contract-agree --value
-  <the value> --answer approved|declined --given "<their words>" --by "<who gave it>"`. ⛔ A run
-  that cannot reach a person stops here, and never records an answer for itself.
-- **A grouping the project keeps no contract for files exactly as before**, and the reply mentions
-  no contract.
+⛔ Read [`references/contract.md`](references/contract.md) when the project states `contract.scope:
+grouping` and the grouping § 0 resolved is the one `contract.grouping` names. A grouping the project
+keeps no contract for files exactly as before, and the reply mentions no contract.
 
 ## 1. One request is often several items
 
@@ -234,27 +132,8 @@ work. Then split it into the **smallest independently-shippable units**: granula
 to estimate, to review and to deduplicate, and one broad item hides duplicates inside itself and
 stalls.
 
-**A unit whose change this project exempts from the loop is not an item**
-([`§ 30`](../../config/schema/33-s30-the-changes-that-do-not-go-through-the.md#where-an-exempt-change-goes-and-the-one-role-it-runs)), and that is
-asked of the configuration, not judged here — a project stating no class exempts nothing. **It is
-asked while the split is still a proposal and before it is put for confirmation**: an item filed
-for an exempt change is one the loop then runs whole, which is the cost § 30 measures.
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --exempt-for <the paths the unit would touch> \
-  [--of-kind <kind>]
-```
-
-- **Only where the paths are already known.** A request that does not say which files it touches
-  is not run through this and is filed — a guess at the paths would be this role deciding the
-  facet's question, and the permissive direction there is work that never gets tracked.
-- **`exempt`** ⇒ the unit is dropped from the split, and **the report says which class and why**;
-  it belongs to the bookkeeping role's commit third instead.
-- **`through_the_loop`** ⇒ the unit stays in the split and is filed, which is every unit's answer
-  under a project that states no class.
-- **`ask`** ⇒ the question goes into the same confirmation the split does, with the class and its
-  kinds named. Not resolved by filing anyway, and not resolved by dropping the unit either — both
-  decide the facet's question on a person's behalf, in opposite directions.
+⛔ Read [`references/exempt.md`](references/exempt.md) when the paths a unit would touch are already
+known, before the split is put for confirmation.
 
 ⛔ **Present the split — whatever the facet above left in it — and have it confirmed before
 anything is written.** Skip the question only where the request is unambiguously one item. Without
@@ -366,26 +245,14 @@ neither.
   [`§ 3`](../../config/schema/06-s3-tracker-port.md#a-duplicate-is-folded-into-the-item-never-a-second-item-filed)
   states:
   - **`rewrite`**: the body is rewritten to what the work now is.
-  - **`append`**: the body is kept byte for byte and gains one dated section. The section is
-    composed and held by the carrier, never by hand. `addendum` prints the body to write, and
-    `appended` holds it against the body as read before the write. `appended` runs again on the
-    body read back after the write, and a refusal there is reported, not retried:
-
-    ```bash
-    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/item_sections.py" addendum --before <the body as read> --material <the new material>
-    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/item_sections.py" appended --before <the body as read> --after <the body to write>
-    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/item_sections.py" appended --before <the body as read> --after <the body read back>
-    ```
+  - ⛔ **`append`**: read [`references/duplicate-append.md`](references/duplicate-append.md).
 
   Under either mode the source is cited in a comment, or in the run report where the tracker
   has no comments. Reworded, differently scoped, or classified under another area is still the
   same work — the test is whether doing one leaves the other with nothing to do, never whether
   the two read alike.
-- **Parent — the request is a *piece* of an item that is already open**, named in its body, its
-  acceptance condition or its checklist. ⛔ **The default is a check item on the parent, not a new
-  item.** A child restates a promise the parent already made: both then sit open, both read as
-  work nobody did, and closing the child does not close the condition. Add the check item, say
-  which parent and which condition it serves, and stop — sections 4–6 do not run.
+- ⛔ **Parent — the request is a *piece* of an item that is already open**: read
+  [`references/parent.md`](references/parent.md).
 - **Contradiction — the request conflicts with what an open item states.** Stop and resolve it
   before anything is written.
 
@@ -400,65 +267,27 @@ fallbacks — the read and the write have different ones. **This step turns on t
 take it from the table literally: concluding there is no parent because a checklist could not be
 read is the exact failure this section exists to prevent.
 
-**A child item is the exception and it needs a reason said out loud:** the piece is independently
-shippable, somebody else owns it, or it is large enough that the parent cannot be sized while it is
-inside. "It is easier to track separately" is not one of those — that is what the parent's
-checklist is for. Where a child is genuinely right, the relation is recorded at both ends in § 5.
-
 **3b. Whether the work is already built, where the project runs that step here.**
 [`§ 42`](../../config/schema/45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks)
-states the step, the finding and what it does. What is this role's is where it falls and what it is
-run over: after the duplicate check and the relationships above, before anything is written, over
-the request and over every **closed** candidate 2c tiered above Low.
+states the step; it falls after the relationships above and before anything is written.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/built.py" decide --point file
 ```
 
 - **It exits 3** ⇒ the project runs no step here, and the reply mentions none.
-- **It exits 0** ⇒ read the code against each bullet the request states, and against each closed
-  candidate's own acceptance condition. Write one finding per item in the form `built.py form`
-  prints — the request's under the identifier `request`, in the state the form gives an item
-  nobody closed — and hand each one over with
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/built.py" check --file <the finding> --root <code-root>`.
-  A refusal is fixed and handed over again.
-- **What comes back decides what this role does**: proceed with the finding in the reply, stop and
-  put it to the person, or **ask, with the two offers it names**, which is the closed candidate
-  whose work is absent or only partly built. § 3's duplicate outcome would send the request to that
-  item. Reopening it keeps its history, and filing anew starts clean. Which one is the person's
-  choice.
-- **Nothing is reopened, closed or rewritten by this step.** Whichever offer the person takes is
-  then carried out by § 3 or by §§ 4–6, as that outcome already is.
+- ⛔ **It exits 0** ⇒ read [`references/built-check.md`](references/built-check.md).
 
 **3c. Whether the request fits the project's design, where the project runs that step.**
 [`§ 52`](../../config/schema/55-s52-whether-a-request-fits-the-projects.md#52-whether-a-request-fits-the-projects-design-judged-before-it-is-filed)
-states the step, the verdict and what it does, and how it sits beside § 3's contradiction outcome,
-§ 0a's corpus read and § 42's step. What is this role's is where it falls: after 3b, once per
-confirmed item, and before section 4 writes a body.
+states the step; it falls after 3b, once per confirmed item, before section 4 writes a body.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fit.py" decide
 ```
 
 - **It exits 3** ⇒ the project runs no step, and the reply mentions none.
-- **It exits 1** ⇒ a source matches no file. That is a stop naming the glob, never a step run
-  over the sources that did match.
-- **It exits 0** ⇒ read the request against every file it lists, against the corpus copy § 0a
-  already read where it says `corpus: true`, and against the code the request would touch. Write
-  the verdict in the form `fit.py form` prints, and hand it over:
-
-  ```bash
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fit.py" check --file <the verdict> --root <code-root>
-  ```
-
-  A refusal is fixed and handed over again.
-- **What comes back decides what this role does.** `file` ⇒ carry on to section 4. `ask` ⇒ ⛔
-  **put its question to the person through the harness's question tool before anything is
-  written**, with the three options it names and the citations it carries. The answer decides:
-  file as asked, file the reshaped request, or file nothing and say so. ⛔ **A run that cannot
-  reach a person stops here** and answers for neither side.
-- ⛔ **Nothing is filed, closed, reopened or rewritten by this step.** Whichever answer the person
-  gives is carried out by sections 4–6, or by filing nothing.
+- ⛔ **It exits 0 or 1** ⇒ read [`references/fit-check.md`](references/fit-check.md).
 
 ## 4. Type, template, and the body
 
@@ -481,20 +310,9 @@ nobody goes back and corrects. State both values in the stop.
 text** — [`§ 4.4`](../../config/schema/07-s4-work-item-facets.md#44-template) states why the text cannot tell two
 templates apart.
 
-**Which code repository the work is in is asked for here or nowhere**, where the project carries
-several code roots: [`§ 4.7`](../../config/schema/07-s4-work-item-facets.md#47-code-root) makes it a facet of the item, the
-gate refuses an item that states none, and this is the one role that writes the item in the first
-place. **It is asked for and never worked out** — § 4.7 rules out the branch, the type and the
-assignee as sources, and the repository is decided by *whose code it is*, not by whose need the
-work serves, which no role can read off a request. Where the facet is absent, or the project has
-one root, there is nothing to write and nothing to ask.
-
-**Under a `title_prefix` carrier the answer is part of the title and so belongs to this step**,
-not to the writes below: § 4.7 has that carrier written by the title `create_item` is handed, and
-§ 4.7's match is a whole word — the value opens the title and the character after it is not one
-that continues a word — so a title composed without it names no root and a title composed around
-it cannot be corrected later, the facet's own no-rewriting rule applying to the title it rides. A
-`label` or `field` carrier is written below with the project's other facets.
+⛔ Read [`references/several-roots.md`](references/several-roots.md) when the project carries several
+code roots ([`§ 4.7`](../../config/schema/07-s4-work-item-facets.md#47-code-root)); with one root, or none, nothing is
+written or asked.
 
 **Both facets have an absent case, and filing works in it.** Where no carrier states a type, there
 is no type to cross-check and the reply says so rather than reporting a check that passed. Where
@@ -552,22 +370,8 @@ item is written in `language.work_item` — headings included — whatever langu
 in. Only what is not prose stays as it is: product and technology names, URLs, file and branch
 names, and identifiers cited from elsewhere.
 
-**Who the item's sections are written for is the project's own triple**, where it states one —
-[`§ 8 → Who a work item is written for`](../../config/schema/11-s8-language-register-audience--per-artifact.md#who-a-work-item-is-written-for)
-states which sections it governs and which it exempts. Write every governed section in the triple's
-register for its audience, whatever register the request arrived in, and keep code, paths and
-identifiers for the sections it exempts. Then read the body for what slipped through:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/item_sections.py" register --body-file <the body>
-```
-
-- **Exit 0** ⇒ no governed section carries code, a path or an identifier.
-- **Exit 1** ⇒ each finding is named with its section, line and text. **Rewrite the section for
-  its audience**, or keep a finding the reading misjudged — a product name — and say which in the
-  reply.
-- **Exit 3** ⇒ no item audience is configured, and the body is written as before; the reply says so.
-- **Exit 2** ⇒ the configuration or the body could not be read, which is not a pass.
+⛔ Read [`references/audience.md`](references/audience.md) where the project states who a work item
+is written for ([`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#who-a-work-item-is-written-for)).
 
 **A citation of another document owes two parts** — the source, named or linked, and the cited
 item's own title verbatim. A bare locator names no item and an unattributed quote names no source.
@@ -575,32 +379,9 @@ An identifier is owed only where the source has one.
 
 ## 4a. A question the request left open
 
-A question about what the request asks for — a source short of what the item needs, or an
-acceptance condition the request cannot yet support — is asked, and nothing is filed until it is
-answered. That holds unless the project files such an item marked, which one command answers:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --open-questions
-```
-
-[`§ 5 → An item filed with its questions open`](../../config/schema/08-s5-readiness-gate--an-ordered-predicate.md#an-item-filed-with-its-questions-open)
-states which questions qualify, where they are written, and when the mark comes off. What this role
-does with the answer:
-
-- **`ask`** ⇒ the question is asked with its options, and the pass is not finished while it is open.
-- **`file_marked`** ⇒ the item is filed with the semantic sections the request does support, carrying
-  the `label` the answer names, and every open question is written on the item: in the body under
-  `heading` where `written_on` is `section`, in one comment after the create where it is `comment`.
-  ⛔ **The label is the answer's, never a word chosen here** — it is the gate's own mark, and any
-  other label leaves an item that reads as ready.
-- **A question about whether or where to file is still asked first** — a duplicate, a parent, a
-  contradiction, the type, the code root, the grouping. The mark does not hold back an item filed in
-  the wrong place.
-- **Where `set_labels` is absent, or `comment` is absent under `comment`**, the item cannot carry its
-  mark or its questions. Ask instead, as under `ask`, and name the missing capability in the reply.
-- **Run again on the answers to an item filed marked**, this role writes each answer where its
-  question stands and sets the item's labels without the mark. Only once every question is answered;
-  an item with one question still open keeps the mark.
+⛔ Read [`references/open-questions.md`](references/open-questions.md) when a question about what the
+request asks for is open — a source short of what the item needs, or an acceptance condition the
+request cannot yet support — and when this role is run on the answers to an item filed marked.
 
 ## 5. Write it, and record the relations
 
@@ -618,22 +399,9 @@ retry the create.
 Then set what the project carries, each through its own operation, taking the stated fallback where
 a capability is absent: the labels, the assignee, and the relations below.
 
-**The labels that classify the item come from
-[`§ 4.9`](../../config/schema/07-s4-work-item-facets.md#49-classification--the-closed-set-of-labels-an-item-is-filed-under)'s
-set and from nothing else**, where the project states one. Ask the reader before `set_labels`, with
-every label the item is about to carry:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --classification-for <every label the item will carry>
-```
-
-- **`holds`** ⇒ write them.
-- **`refused`** ⇒ each problem is named. Change the labels and ask again; never write over a
-  refusal.
-- **`none` or `unstated`** ⇒ the project holds no set, and the labels are written as before.
-- **A request the set cannot place** — no value in it fits — is reported in the reply with the set
-  named. No label is invented, and the item is not left unclassified: which label it needs is then
-  the person's to answer, and § 4.9 states why.
+⛔ Read [`references/classification.md`](references/classification.md) where the project states a
+classification set
+([`§ 4.9`](../../config/schema/07-s4-work-item-facets.md#49-classification--the-closed-set-of-labels-an-item-is-filed-under)).
 
 **Relations are recorded through `link_dependency`, in the tracker, never as a line of prose in the
 body** — except where that capability is absent, which is the one case its fallback allows.
@@ -652,12 +420,8 @@ an agreed merge order — all of that is sequencing, and none of it is a relatio
 refuses an item whose blocker is still open, so a merge order written up as a relation turns
 finished work into work that reads as blocked.
 
-**A related item that blocks nothing is linked through `link_relation`, under a name the project
-maps** — the umbrella step 2c relates rather than absorbs into is the case.
-[`§ 3 → A relation that blocks nothing`](../../config/schema/06-s3-tracker-port.md#a-relation-that-blocks-nothing)
-states the rule; **where the capability is absent or the project maps no name for the relation,
-it stays the prose line the body already carries**, which is that operation's fallback. **Never as
-a dependency instead**, which would hold one item back on another nothing waits for.
+⛔ Read [`references/relation.md`](references/relation.md) when a related item blocks nothing, such
+as an umbrella 2c relates the item to.
 
 **Tolerating and requiring are different, and the test is each consumer's own acceptance
 condition** ([`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)). An item every
@@ -672,17 +436,9 @@ are present and filled, the type and the template agree, the labels the item car
 from **both** ends — the reverse end is a write to a different item, so it is the one most easily
 skipped.
 
-The labels are checked by asking `--classification-for` again with every label the read-back item
-carries, not the labels this role meant to write. A `refused` answer is a filing that is not done:
-fix the labels and read the item back again.
-
 **Read the language check literally, against the fetched text.** Where the request arrived in
 another language, one heading or one acceptance condition slips through in it, and nobody catches it
 later because the item looks finished.
-
-**Read the register the same way, on the fetched text**: step 4's `item_sections.py register`, run
-on the body as the tracker returns it. Each finding is reported with its section, and one that
-stands is fixed on the item before the pass ends.
 
 Then report, in the register
 [`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role) states.
@@ -708,16 +464,11 @@ It carries:
   it searched and did not, the sweep in 2b and its bound,
   and every candidate above Low with its tier and its relationship. Where a candidate was found and
   an item was filed anyway, name it, the relationship, and the grounds;
-- **on the parent outcome**: the check item written, the parent, and the condition it serves — and
-  that no item was filed, said plainly;
 - every relation written, and which other items were edited to carry the reverse end;
 - the labels each item carries and § 4.9's verdict on the read-back, and every request the set
   could not place, with the set named;
-- **which copy of the specification corpus was read** — the ref, and which of § 39's three
-  outcomes it was: the version's own, the **fallback** to the integration branch, or a ref this
-  clone does not hold and so left **unread**. **Where the project carries no corpus, that no
-  corpus is configured** — never that nothing contradicts the request, which is a verdict the
-  absence cannot support ([`§ 39`](../../config/schema/42-s39-the-specification-corpus-and-which-copy.md#39-the-specification-corpus-and-which-copy-of-it-governs));
+- where the project carries no corpus, **that no corpus is configured**, never that nothing
+  contradicts the request;
 - **both of 2e's readings, per item filed**, as the two lines the last comparison printed, with
   every item that appeared between them and how it was judged — or, where the tracker has no search,
   the line `Backlog window: unmeasured`. **The reply is held to that before it is sent**, so a
@@ -729,21 +480,11 @@ It carries:
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/file_window.py" check --reply <the reply>
   ```
 
-- **every item filed with its questions open**: the mark it carries, where its questions were
-  written, and each question — or, run on answers, each one answered and whether the mark came off;
 - the type and the template used, or that the project carries neither;
-- **the item's audience and its register reading**: the register and audience the triple states,
-  the sections it exempts, and every finding with what became of it — or that **no item audience is
-  configured**, never that the body was found in register;
+- **the item's audience and its register reading**, or that **no item audience is configured**,
+  never that the body was found in register;
 - **the grouping each item went into, and where it came from**: given on the request, the
   project's map with the rule it named, or asked for and answered;
-- **where the grouping keeps a contract**, whether it stood agreed or was written and put to the
-  person by § 0b, the person's answer as it came back, and the criteria each item covers;
-- **which code repository each item was written against**, where the project carries several — and
-  where its carrier is `none`, that the item states none and the root reaches a later role on its
-  invocation ([`§ 4.7`](../../config/schema/07-s4-work-item-facets.md#47-code-root));
-- **where the project runs the fit step**, each item's verdict with what it read and cited, and
-  for anything but `proceed` the question put and the person's answer as it came back;
 - **every fallback taken**, naming the operation and what it did instead;
 - anything barred by policy, and anything that could not be established.
 

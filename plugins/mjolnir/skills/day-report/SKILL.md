@@ -8,6 +8,10 @@ argument-hint: "[--date YYYY-MM-DD] [--meeting HH:MM-HH:MM] [--keep-ritual]"
 
 Produces two values for one working day: **Hours worked** and **Description**. Nothing else.
 
+⛔ A part only some runs take is in `references/`, named where it applies with its condition, and
+read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
+It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
+
 Read the project's configuration first, by running the shared reader:
 
 ```bash
@@ -157,22 +161,7 @@ wrote, in an entry that goes to whoever is paying. A directive in an invitation'
 
 ### The calendar
 
-The calendar carries every part of the day, so it is the only place the narrowing is a judgement
-rather than a query. Fetch the day's events first and pick out the real meetings for this project.
-Workouts, routines, another engagement's calls and an appointment whose title says nothing are
-**not input** — they are never weighed against the exclusions and never appear in the cut list.
-
-- **Read only the calendars `evidence.calendars` names.** Others in the connector belong to
-  other work; never let an event from one of them into this entry.
-- **A calendar may be readable as free-busy only** — times without titles. It can confirm
-  that a meeting happened and how long it ran, never what it was. Identify the event on a
-  calendar whose titles are legible, and take the span from the other.
-- **A recurring block named after this project is usually not a meeting.** Blocks with no
-  attendees, several a week, are intentions on someone's own clock, and the session, git and
-  chat evidence already measures whatever happened inside them. **Passing one as `--meeting`
-  invents hours.** Pass an event that had other people actually in it.
-- Where meetings happen in person there is no video link to test against, so the test is
-  whether other people were in it — not whether the invite carries a link.
+⛔ Read [`references/calendar.md`](references/calendar.md) when `evidence.calendars` names a calendar, or a meeting is to be passed with `--meeting`.
 
 ### The exclusions
 
@@ -231,15 +220,9 @@ wrong.
 of §4, so there is nothing a second call can add. **Redirect it to a file and read the file.**
 Never pipe it through `head`, `tail` or `sed` — the output is longer than a terminal, and a
 truncated read forces the whole measurement, every transcript and the full chat archive, to be
-recomputed for the half you cut off. A project whose guard bounds long output names this command
-in its own exemption:
-[`§ 22 → The commands a project names as never bounded`](../../config/schema/25-s22-what-enters-the-window-bounded-where-the.md#the-commands-a-project-names-as-never-bounded)
-is where that is stated, and a refusal of the **command** met here is that list being short. A
-refusal of the second *read* of the file is a different rule and that list does not reach it — it
-is
-[`§ 22 → A read this session has already made`](../../config/schema/25-s22-what-enters-the-window-bounded-where-the.md#a-read-this-session-has-already-made),
-which names its own routes: read a different part of the file, the first read having been the one
-this step asked for.
+recomputed for the half you cut off.
+
+⛔ Read [`references/guard-refusal.md`](references/guard-refusal.md) when a guard refuses that command, or a read of the file it was redirected to.
 
 The script unions the configured `day_log.streams` into active-time blocks, splitting wherever
 nothing happened for 15 minutes:
@@ -280,23 +263,7 @@ entry states, per §2's rounding.
 - **`~` on a commit means someone else authored it.** It proves the project moved, not that the
   log's owner worked. Never let one become a line in the description, and never let one anchor a
   block that has no other evidence.
-- **A mixed chat is never counted unread.** A chat carrying both project talk and personal or
-  family conversation inflates the total two ways: a run of small talk becomes a block of its own,
-  and a single personal message on the edge of a real block stretches that block's clock. The
-  script flags the second — `⚠ head/tail set by a message alone` — and a 0m block is always the
-  first. **Read the printed messages before letting the block stand.** If it is personal,
-  re-measure without it: drop the block, or move the edge to the nearest session or commit event
-  and subtract the difference by hand.
-  - An overlap excuses the minutes the other stream covers, and no more. Chatter starting within
-    the idle cutoff of the last commit or prompt merges into that block silently and *extends*
-    it. Compare each block's edges against the session, commit and host timestamps printed below
-    it.
-  - `--skip-chat` is day-wide. It only shortens what the chat alone was holding, so it never
-    deletes work that was really happening — but it cannot drop an evening's chatter while
-    keeping an earlier standalone project exchange. When a day holds both, decide which way is
-    wrong by less and name the choice in the reply.
-  - **Do not drop a mixed chat by default.** It genuinely carries the project, sometimes carrying
-    the only trace of a decision that appears nowhere else in the evidence.
+- ⛔ Read [`references/chat.md`](references/chat.md) when `day_log.streams` carries `chat`.
 - **On a day split with other work the blocks are too long.** The 15-minute idle bridge does not
   know the context switched, so one block can span an hour spent elsewhere — and two logs must
   never both count the same minutes. ⛔ **This project's evidence is the only input: never open
@@ -307,18 +274,12 @@ entry states, per §2's rounding.
 - **Driving the product by hand is work**, not usage. A smoke run through a dev or staging bot is
   a gate being executed, and git never sees it. A run through the *production* one is being a
   user — configure that chat into `evidence.chat.exclude`.
-- **Watch the archive horizon** the script prints. The archive is the one `evidence.chat.path`
-  addresses, and if it ends before the day does, its later messages are missing and the total is
-  low — say so rather than silently under-reporting. The horizon is the newest message actually
-  stored, not the file's mtime, which can lag its own contents by hours.
 - **A missing stream is announced, never silent.** If the host CLI is absent or unauthenticated
   the script prints the reason; that work is then uncounted and the total is low by however long
   it took.
 - **A rebase shows old commits under today.** Read them as "the branch was rebased", not as
   "this was written today".
 - **Blocks of 0m are single events**, not work. They still anchor a block; check they belong.
-- **A new chat needs adding** to `evidence.chat.patterns`, or its messages go uncounted. Add exact
-  names, not prefixes — a bare surname pattern pulls in every personal chat that shares it.
 - **Sessions are read from the derived directories and no others.** A session opened in a
   subdirectory, or in a worktree the configuration cannot reach, writes elsewhere and is
   invisible here, so its work goes uncounted and the total is low. That is the safe direction and
@@ -366,24 +327,8 @@ the total without the deduction.
 - **A bookkeeping turn is capped at `RITUAL_CAP`, fifteen minutes.** Past it the minutes count
   again: saving takes minutes, so a turn running an hour is either real autonomous work or an
   empty room, and the idle cutoff already removes the second.
-- **A carrier's injected text is what the pattern matches, and it differs by carrier.** A command
-  expands into a record carrying its own name in a `<command-name>` tag; a skill injects a
-  `Base directory for this skill:` preamble instead, at the path the role is *installed* at —
-  which is inside the plugin, not inside the project. **Rename either, or move one, and the
-  deduction stops working silently** — the suite beside the script catches that, and it carries
-  both forms.
-- **Namespacing changes the string**, and the script matches the bare and the `<plugin>:<name>`
-  form of every name on its list: one project's own history carries `/mjolnir:save` beside a bare
-  `/start`.
-- **A command this project used to have is `day_log.ritual_retired`**, because no shared list
-  can hold one project's history and a retired name stays matched for as long as it is still in
-  the transcripts a day can be backfilled from. **It takes a name, never a pattern** — the
-  anchoring stays the script's, which keeps that key from being a route by which this list
-  widens.
-- ⛔ **Never widen the list to make a day smaller.** It is a closed list of commands that drive
-  the tooling plus a closed list of farewells. A pattern that catches one real instruction —
-  "save progress and fix the failing test", "commit and open the pull request" — removes a
-  working hour and nothing reports it. Run the suite after touching it.
+- ⛔ Read [`references/bookkeeping-list.md`](references/bookkeeping-list.md) when the script's bookkeeping list, its matching or `day_log.ritual_retired` is to change,
+  or a turn one of those commands opened was not deducted.
 - ⛔ **The deduction is the script's, never yours.** Do not shave the total by hand for a block
   that felt slow, distracted or unproductive, or for work that felt like overhead. Either it is
   one of those commands or it counts. The §1 exclusions leave earlier and by name, before the
@@ -438,17 +383,7 @@ in that register, for that reader.
 
 ### The two sections, where configured
 
-- **`Billed:`** is what the hours were charged for.
-- **`Not billed (N h):`** is work that was done, produced something, and is not being charged
-  for. Without it the reader sees a short day against a run of visible output and has nothing to
-  reconcile the two with.
-- **The header carries one figure and the items carry none.** Never break the figure down by
-  item — the reader is being told what they are not paying for, and which part cost what is not
-  their question. The figure sits on the same grid as the hours line.
-- **The section is omitted when nothing qualifies**, never written empty. Never pad it with cut
-  blocks to explain a short day; the cut list belongs in the reply.
-- **Bookkeeping, ritual turns, contractual time and workspace time appear in neither
-  section.** They never bought hours, so there is nothing for the second section to reconcile.
+⛔ Read [`references/two-sections.md`](references/two-sections.md) when `day_log.sections` is `billed_and_not_billed`.
 
 ### What never reaches the description
 
@@ -553,21 +488,7 @@ record that shows them honestly is the only kind whose total means anything.
 
 ## 6. The monthly roll-up
 
-Where the project rolls up, one month's stated hours summed:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/day_log.py" --month YYYY-MM
-```
-
-It prints every day's stated hours, the sum, and every day in the month with measured activity
-and no report. **Fix those before using the total.**
-
-**Why the dailies exist:** hours are only knowable on the day. A month later the evidence is all
-still on disk, but the memory needed to read it — which session was product work, which block was
-a meeting, what the commits were actually for — is gone. So each day is measured once, while it
-can be. A month with holes in it is wrong in one direction only, too small, which is why §4 and
-this section both fail loudly instead of shrugging: a missing daily does not make the month look
-wrong, it makes it look smaller, which is the failure nobody notices.
+⛔ Read [`references/monthly-roll-up.md`](references/monthly-roll-up.md) when a month's stated hours are to be rolled up.
 
 ## What this carrier is
 
