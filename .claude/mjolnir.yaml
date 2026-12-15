@@ -1564,8 +1564,7 @@ documents:
         unit_tokens: 2000
     baseline:
       - {file: "plugins/mjolnir/skills/day-report/SKILL.md", lines: 495, tokens: 7875}
-      - {file: "plugins/mjolnir/skills/deploy/SKILL.md", lines: 763, tokens: 12369}
-      - {file: "plugins/mjolnir/skills/deploy/SKILL.md", unit: "4-the-batch-what-the-item-side-of-it-is-and-what-the-changes-owe", lines: 130, tokens: 2201}
+      - {file: "plugins/mjolnir/skills/deploy/SKILL.md", lines: 471, tokens: 7481}
       - {file: "plugins/mjolnir/skills/file-work-item/SKILL.md", lines: 499, tokens: 7197}
       - {file: "plugins/mjolnir/skills/finish/SKILL.md", lines: 499, tokens: 7622}
       - {file: "plugins/mjolnir/skills/gate-work-item/SKILL.md", lines: 413, tokens: 6373}
