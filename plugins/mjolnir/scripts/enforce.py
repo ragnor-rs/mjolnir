@@ -5747,7 +5747,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # ⛔ § 41: the record that the plan was run reads the body first, and a plan line that
         # left the plan or stands unticked refuses it. Derived from the item's own statement.
         whole_plan = "## Test plan\n\n- [x] ran the suite\n"
-        for label, plan_body, expected in (
+        for plan_label, plan_body, plan_exit in (
             ("a whole, ticked plan is recorded as run", whole_plan, 0),
             ("a plan line moved under an uncollected heading refuses the record",
              whole_plan + "\n## After deploy\n\n- [ ] rerun on the target\n", 2),
@@ -5763,13 +5763,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                     return (1, "no answer") if body is None else (0, body)
                 return 0, "an-address"
 
-            said, status = write_record("an-owner/a-repository#7", PLAN_QUESTION,
+            plan_said, plan_status = write_record("an-owner/a-repository#7", PLAN_QUESTION,
                                         "the reviewing role", "the reviewing role", "x",
                                         run=_viewed)
-            check(f"{PLAN_QUESTION}: {label}",
-                  status == expected
-                  and any("comment" in one for one in posted) == (expected == 0),
-                  said[:200])
+            check(f"{PLAN_QUESTION}: {plan_label}",
+                  plan_status == plan_exit
+                  and any("comment" in one for one in posted) == (plan_exit == 0),
+                  plan_said[:200])
 
         # --- the merge guard ----------------------------------------------
         out.append("")

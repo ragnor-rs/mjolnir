@@ -178,8 +178,8 @@ def _rows(body: str, columns: Sequence[str]) -> list[dict[str, str]]:
         if not stripped.startswith(PIPE):
             reading = False
             continue
-        cells = [one.strip().replace(PIPE_ESCAPED, PIPE)
-                 for one in re.split(r"(?<!\\)\|", stripped.strip(PIPE))]
+        split: list[str] = re.split(r"(?<!\\)\|", stripped.strip(PIPE))
+        cells = [one.strip().replace(PIPE_ESCAPED, PIPE) for one in split]
         if tuple(cells) == tuple(columns):
             reading = True
             continue
@@ -265,15 +265,18 @@ def plan(body: str, collected: Iterable[str] = ()) -> Plan:
             continue
         found = HEADING.match(line)
         if found:
-            level = len(found.group(1))
-            stack = [one for one in stack if one[0] < level]
+            marks: str = found.group(1)
+            title: str = found.group(2)
+            stack = [one for one in stack if one[0] < len(marks)]
             order += 1
-            stack.append((level, order, found.group(2).strip()))
+            stack.append((len(marks), order, title.strip()))
             continue
         task = TASK.match(line)
         if not task or any(_bare(one[2]) in configured for one in stack):
             continue
-        lines.append((tuple(stack), task.group("text").strip(), task.group("mark") == " "))
+        said: str = task.group("text")
+        mark: str = task.group("mark")
+        lines.append((tuple(stack), said.strip(), mark == " "))
     if not lines:
         return {"heading": None, "outside": [], "unticked": []}
     sections = {one for path, _line, _unrun in lines for one in path}
@@ -308,7 +311,7 @@ def plan_refusal(found: Plan) -> Optional[str]:
         parts.append("a plan line is unticked: " + "; ".join(found["unticked"]))
     if not parts:
         return None
-    return " ".join(parts) + (
+    return " ".join(parts).rstrip(".") + (
         f". A criterion only a deploy target can answer is held on the item, never moved out of "
         f"the plan ({CITATION}).")
 
@@ -536,8 +539,8 @@ def main(argv: Sequence[str]) -> int:
     sub = parser.add_subparsers(dest="arm")
     holding = sub.add_parser("hold")
     holding.add_argument("--item", required=True)
-    holding.add_argument("--criterion", action="append", default=[])
-    holding.add_argument("--on", action="append", default=[])
+    holding.add_argument("--criterion", action="append")
+    holding.add_argument("--on", action="append")
     reads = sub.add_parser("read")
     reads.add_argument("--item", required=True)
     closes = sub.add_parser("closing")
@@ -550,7 +553,7 @@ def main(argv: Sequence[str]) -> int:
     records.add_argument("--by", required=True)
     planning = sub.add_parser("plan")
     planning.add_argument("--body", required=True)
-    planning.add_argument("--heading", action="append", default=[],
+    planning.add_argument("--heading", action="append",
                           help="a heading the project configures (§ 20); read from the "
                                "configuration where none is given")
     args = parser.parse_args(argv, namespace=_Arguments())
