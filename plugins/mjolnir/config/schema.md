@@ -311,6 +311,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - `browser`, and how a screenshot reaches a gated target
   - What the role records, and what it may not record
   - The machine half is launched elsewhere, and the handover is what is left
+  - A criterion only a deploy target can answer, and what holds it past the merge
   - What a failing criterion does, and the step this facet does not invent
   - `carrier: none`, and the two shapes of that absence
 - 42. Whether the work is already built, and where a role asks
