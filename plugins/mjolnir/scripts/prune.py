@@ -167,6 +167,8 @@ MainCheckout = Callable[[str], str]
 Landed = Callable[[str, str], "list[str]"]
 # Whether the host records a merged change for a branch: `(True, "")`, or `(False|None, why)`.
 Confirmed = Callable[[str], "tuple[Optional[bool], str]"]
+# Whether § 7 routes the item a branch names to the person: True, False, or None where unread.
+Person = Callable[[str], Optional[bool]]
 Stopper = Callable[
     [str, str, Optional[str], str, str, Optional[Path], Seconds], "list[str]"
 ]
@@ -697,6 +699,7 @@ def sweep(
     on_landed: Landed | None = None,
     forward: Callable[[str], "Forward"] | None = None,
     confirm: Confirmed | None = None,
+    person: Person | None = None,
 ) -> Report:
     """Remove every tree whose branch has landed, and report what was kept and why.
 
@@ -797,6 +800,7 @@ def sweep(
                     listing=listing,
                     ahead=_ahead(root, teardown, resource_up, lambda: budget - (clock() - started)),
                     landed=landed if asking else None,
+                    person=person,
                 )
             )
         except Exception as error:  # noqa: BLE001 -- one tree's failure is not the sweep's
@@ -1185,6 +1189,7 @@ def _decide(
     listing: bool = False,
     ahead: Ahead | None = None,
     landed: Callable[[str, str], None] | None = None,
+    person: Person | None = None,
 ) -> Verdict:
     """One tree, in the order § 10 states -- and the order is part of the rule.
 
@@ -1252,6 +1257,19 @@ def _decide(
             else "nothing could be read about its claim"
         )
         missing = list(held.liveness.unestablished) if held.liveness else []
+        live = held.liveness is not None and held.liveness.live
+        # ⛔ § 7's route to the person, asked only of a claim nothing shows work behind: such a
+        # claim is the person's, so it is said to nobody as a question. An unread route keeps the
+        # claim's own reading and names what it lost.
+        theirs = person(tree.branch) if person is not None and not live else False
+        if theirs:
+            return kept(
+                f"its branch `{tree.branch}` is the person's to write by hand, and nothing is "
+                "committed to it yet",
+                unestablished=missing,
+            )
+        if theirs is None:
+            missing.append(f"whether `{tree.branch}` is an item the person writes by hand")
         # ⛔ **Live is the reading that owes a person nothing, and the line is § 10's own.** A
         # branch somebody is working is the ordinary state of a tree and narrating it on every
         # session open is how a channel stops being read. An **orphaned candidate** is a person's
@@ -1489,6 +1507,7 @@ class Sweeper(Protocol):
         on_landed: Landed | None = ...,
         forward: Callable[[str], Forward] | None = ...,
         confirm: Confirmed | None = ...,
+        person: Person | None = ...,
     ) -> Report: ...
 
 
@@ -1593,6 +1612,7 @@ def answer(payload: Block, *, run: Sweeper | None = None) -> dict[str, str]:
             on_landed=on_landed,
             forward=forward,
             confirm=confirm,
+            person=persons_of(loaded.skills_root),
         )
     except Exception as error:  # noqa: BLE001 -- nothing here may interrupt a session
         return {"systemMessage": (
@@ -1601,6 +1621,23 @@ def answer(payload: Block, *, run: Sweeper | None = None) -> dict[str, str]:
         )}
     said = report.message()
     return {"systemMessage": said} if said else {}
+
+
+def persons_of(skills_root: str) -> Person:
+    """Whether § 7 routes the item a branch names to the person, read off the item.
+
+    ⚠️ A tracker read on the event that opens a session, made only for a tree whose claim
+    nothing shows work behind; it is bounded by the tracker call's own timeout, and a read cut
+    short is unread rather than either answer.
+    """
+
+    def theirs(branch: str) -> bool | None:
+        item = claim.item_in_branch(branch)
+        if item is None:
+            return False
+        return claim.route_of(item, skills_root=skills_root).person
+
+    return theirs
 
 
 def person_merges(view: RootView) -> bool:
@@ -3188,6 +3225,27 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             "and the report says which reading kept it, rather than that it was skipped",
             any("has not landed" in v.reason for v in report.kept),
             report.report(),
+        )
+        # ⛔ § 7's route to the person: the same claim, with nothing behind it, is the person's
+        # and is put to nobody, where the same tree read as nobody's is said unprompted.
+        asked = [v for v in report.kept if v.attention]
+        theirs = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [],
+                       person=lambda _branch: True)
+        suite.ok(
+            "⛔ a claim with nothing behind it on an item the person writes by hand is kept as "
+            "theirs, and said to nobody unprompted",
+            bool(asked) and Path(tree).exists()
+            and any("by hand" in v.reason and not v.attention for v in theirs.kept)
+            and "2-in-flight" not in theirs.message(),
+            theirs.report(),
+        )
+        unread = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [],
+                       person=lambda _branch: None)
+        suite.ok(
+            "⛔ a route that went unread keeps the claim's own reading and names what it lost",
+            any(v.attention and any("by hand" in u for u in v.unestablished)
+                for v in unread.kept),
+            unread.report(),
         )
         # ⛔ The arm § 10 cares about most: a branch whose landing could not be *established* reads
         # exactly like one that has not landed, and only one of the two is a sentence a reader can

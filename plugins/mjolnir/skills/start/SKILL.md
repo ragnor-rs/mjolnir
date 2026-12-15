@@ -363,8 +363,7 @@ A go this role needs is asked for in the pass and a wait is waited out, by
 [`§ The loop`](../../config/schema/03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
 The reply is held to
-[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role), with a table where the
-content enumerates.
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role), tabled where it enumerates.
 
 - what was resolved — the root, the configuration file, the repository; **and where the project
   carries several code roots, which one this item named and what on the item named it**, since the
@@ -463,12 +462,13 @@ label the item carries and its type, ⚠️ **quoted**:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --route-for "<each label>" "<the type>"
 ```
 
-What each answer means — no route, one carrier, two, and a carrier that is not there — is
+What each answer means is
 [`§ 7 → An item a project routes`](../../config/schema/10-s7-carrier.md#an-item-a-project-routes-to-a-carrier-of-its-own)'s,
-⛔ **cited and not restated**. What is this role's: a routed item is **handed over** — the carrier
-addressed by the name the answer gives, and the reply naming it and what routed it — ⛔ **and
-nothing of that carrier is absorbed here**, what it does and where it hands next being its own.
-⛔ **A stop is a stop**, and never the implementing role entered in the routed carrier's place.
+⛔ **cited and not restated**. A routed item is **handed over** — the carrier addressed by the name
+the answer gives, the reply naming it and what routed it — ⛔ **and nothing of it is absorbed
+here**. ⛔ **A stop is a stop**, and never the implementing role entered in the carrier's place.
+⛔ Read [`references/person-route.md`](references/person-route.md) when the answer's `kind` is
+`person`: the pass enters nothing and ends on the person's brief.
 
 ⛔ **So there is no hand-back here**: no *ready to start?*, no *shall I begin?*, and no reply whose
 last line offers the work rather than reporting it under way. The reply register forbids it too

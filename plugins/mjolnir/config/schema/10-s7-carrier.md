@@ -20,8 +20,10 @@ carrier_routes:                 # absent: every item's work is entered through `
     kind: skill
 ```
 
-⛔ **A project may hand the work on an item of a stated type or label to a carrier of its own, and
-the toolkit ships no such carrier.** Each entry names one `label` or one `type` — the value
+⛔ **A project may hand the work on an item of a stated type or label to a carrier of its own, or
+to the person, and the toolkit ships no carrier for it.** A route to the person states `kind:
+person` and names no `carrier`; [the subsection below](#an-item-routed-to-the-person) states what
+each role does on it. Every other entry names one `label` or one `type` — the value
 [§ 4.1](07-s4-work-item-facets.md#41-type) reads, which under a `label` carrier is matched with its `label_prefix` — the
 `carrier` by its own invocation name, and its `kind`. ⚠️ **This is a route within the loop and not
 a role beside it**, so [§ 36](39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
@@ -42,21 +44,51 @@ own leg**:
 |---|---|
 | no entry matches the item | enters `carriers.implement`, as a project stating no route does |
 | one carrier | enters it, and the reply names the carrier and the label or type that routed it |
+| the person | enters nothing, and ends on the person's working brief, [below](#an-item-routed-to-the-person) |
 | two entries matching, naming different carriers | ⛔ stops, naming both: which one the work belongs to is the project's to state |
 | a carrier whose file is not where its kind puts it under the skills root | ⛔ stops, naming the carrier and the path read |
 | a namespaced carrier, whose install the harness alone knows | **unestablished** rather than present, so the invocation is the test, and a refused invocation is the stop |
 
 ⛔ **The reader refuses at load** an entry naming neither a `label` nor a `type`, or both; a `type`
-where [§ 4.1](07-s4-work-item-facets.md#41-type) carries none, or one outside its `values`; one with no `carrier`; a `kind`
-with no invocation name; and one label or type routed twice.
+where [§ 4.1](07-s4-work-item-facets.md#41-type) carries none, or one outside its `values`; one with no `carrier`, or a
+route to the person naming one; a `kind` with no invocation name; and one label or type routed
+twice.
 
 ```yaml
 carrier_routes:
     label:   "<a label the tracker holds>"
     type:    "<one of § 4.1's values>"
     carrier: "<the carrier's own invocation name>"
-    kind:    skill | command
+    kind:    skill | command | person
 ```
+
+### An item routed to the person
+
+⛔ **On an item a route gives to the person, the person does the work by hand, and every leg around
+it runs as it does for any item except the three this subsection names.** Sessions may review such
+an item and never author it.
+
+- **The start.** § 5's list runs whole and § 10's claim is taken by the same command: the ref
+  published, the tree cut under `tree_dir`, the assignee written and the status advanced. Neither
+  `carriers.implement` nor a pipeline is entered, and the starting pass writes nothing into the
+  tree. Its reply ends on the person's working brief, which `claim.py brief` prints: the tree's
+  path, the branch and the branch it was cut from, the upstream as read, the build and check
+  commands the project configures as configured (or that it configures none), how to commit and
+  how to push to the claim branch — the first push naming the remote branch — and that the
+  finishing role is entered on the tree when the person is done, and what it then does.
+- **The claim, read later.** A claim with no commit of its own reads `orphaned-candidate` or
+  `provisional` by § 10's table. On such an item the load and the sweep report it as **the
+  person's** instead, and neither offers it to a session to resume or release. Once the person
+  commits, the claim reads `live` as any other. The Stop hook's goal arm hands nothing back on such
+  an item, so a pass ending on the brief spends no return.
+- **The legs after.** The person's own invocation enters the finishing role. The finishing role
+  writes no commit of its own: where the tree holds uncommitted changes it names the paths and
+  asks the person to commit them. The reviewing role records its findings and fixes none, and a
+  return goes to the person rather than to the implementing leg.
+
+Which route an item is on is read from the item itself, by `claim.py route`, and never from a
+reply or a session's memory: a reader that cannot reach the tracker reports the route unread and
+reads the claim as § 10's table does.
 
 ### Invocation
 

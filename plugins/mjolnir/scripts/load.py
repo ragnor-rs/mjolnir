@@ -1723,6 +1723,8 @@ Titles = Callable[[str], "tuple[Optional[str], Optional[str]]"]
 Changes = Callable[[str, str], "tuple[Optional[dict[str, Change]], Optional[str]]"]
 Statuses = Callable[[str, str, str, Optional[str]], "carrier.Status"]
 Occupants = Callable[[str], "Optional[list[tuple[int, str]]]"]
+# Whether § 7 routes an item to the person: True, False, or None where it went unread.
+Persons = Callable[[str], "Optional[bool]"]
 Orderer = Callable[[str], "tuple[Optional[list[str]], str]"]
 # What a start of one item would stop on: (why the project's own checks hold it,
 # in the opening's words, the open items it waits on, why that went unread).
@@ -1740,6 +1742,10 @@ HELD_ELSEWHERE = "held_elsewhere"
 UNPUBLISHED = "unpublished"
 STARTING = "starting"
 POSSIBLY_ABANDONED = "possibly_abandoned"
+# § 7's route to the person: a claim that would read `starting` or
+# `possibly_abandoned` on an item the person writes by hand is theirs, and is put
+# to nobody as an orphan.
+PERSONS = "persons"
 LANDED = "landed"
 HOLDER_UNREAD = "unread"
 
@@ -2081,6 +2087,7 @@ def in_flight(
     titles: Titles | None = None, changes: Changes | None = None,
     status: Statuses | None = None, occupants: Occupants | None = None,
     timeout: float = CLAIM_TIMEOUT, budget: float = CLAIMS_BUDGET,
+    persons: Persons | None = None,
 ) -> InFlight:
     """Every item with a published claim, a working copy or an open change, in one repository.
 
@@ -2193,6 +2200,16 @@ def in_flight(
         else:
             landed = held.liveness is not None and held.liveness.landed
             holder, said, missing = _held_by(held, copy, change, mine, ask_occupants)
+            # ⛔ Asked only of a claim nothing shows work behind, and never in place of
+            # the claim's own reading: an unread route keeps that reading (§ 7).
+            if holder in (STARTING, POSSIBLY_ABANDONED) and item is not None and persons:
+                theirs = persons(item)
+                if theirs:
+                    holder, said = PERSONS, (
+                        "yours: you are writing it by hand, and nothing is committed to it yet"
+                    )
+                elif theirs is None:
+                    missing.append("whether it is an item you write by hand")
             if missing and holder not in (THIS_SESSION, ANOTHER_SESSION):
                 said += "; part of this could not be checked"
         title, untitled = (None, "no item is named in its branch") if item is None else (
@@ -2206,6 +2223,15 @@ def in_flight(
             "holder": holder, "said": said, "unestablished": missing,
         })
     return {"root": root, "checked": checked, "unread": unread, "why": why, "items": items}
+
+
+def persons_from(skills_root: str | Path) -> Persons:
+    """Whether § 7 routes an item to the person, read off the item by the claim carrier."""
+
+    def theirs(item: str) -> Optional[bool]:
+        return carrier.route_of(item, skills_root=skills_root).person
+
+    return theirs
 
 
 def titles_from(tracker: Asks | None, skills_root: str | Path) -> Titles:
@@ -3128,7 +3154,8 @@ def brief(
         ) or None
     flights = [
         in_flight(view.code_root, tree_dir=tree_dir, prefixes=prefixes, key=key, here=here,
-                  titles=titled, changes=changes, occupants=occupants)
+                  titles=titled, changes=changes, occupants=occupants,
+                  persons=persons_from(configuration.skills_root))
         for view in views.values()
     ]
     iterated = iteration(configuration.groupings, tracker, stated=stated_values, every=every,
@@ -3682,6 +3709,23 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
               all(one["title"] == f"the title of {one['item']}" for one in found["items"])
               and [one["change"] for one in found["items"] if one["item"] == "41"]
               == [{"number": 7, "state": "open", "url": None}], repr(found["items"]))
+        # § 7's route to the person: the same claim on 43 is theirs, and 41's is untouched, its
+        # change being work behind it. ⛔ An unread route keeps the abandoned reading.
+        by_hand = in_flight(clone, tree_dir="trees", prefixes=("feature",), titles=titled,
+                            changes=one_change, occupants=in_the_second, here=clone,
+                            persons=lambda item: True)
+        theirs = {one["item"]: one for one in by_hand["items"]}
+        check("⛔ a claim with nothing behind it on an item the person writes by hand is "
+              "theirs, and is not put to them as possibly abandoned",
+              theirs["43"]["holder"] == PERSONS and "by hand" in theirs["43"]["said"]
+              and theirs["41"]["holder"] == HELD_ELSEWHERE, repr(theirs))
+        unread_route = in_flight(clone, tree_dir="trees", prefixes=("feature",), titles=titled,
+                                 changes=one_change, occupants=in_the_second, here=clone,
+                                 persons=lambda item: None)
+        kept = {one["item"]: one for one in unread_route["items"]}["43"]
+        check("⛔ a route that went unread keeps the claim's own reading and names what it lost",
+              kept["holder"] == POSSIBLY_ABANDONED
+              and any("by hand" in why for why in kept["unestablished"]), repr(kept))
         mine = in_flight(clone, tree_dir="trees", titles=titled, changes=one_change,
                          occupants=in_the_second, here=second)
         check("the item whose working copy the session stands in is this session's",
