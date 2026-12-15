@@ -116,7 +116,8 @@ the answer could not be recorded and the check was put again: three prompts for 
 
 ⛔ **The running change is put back as it was found before any check a person answers is put.**
 Whatever a role's own plan run or tests stopped, started or changed in it — a stack, a service,
-their data — is returned to the state it was in before the run, and that state is read back.
+their data — is returned to the state it was in before the run, and that state is read back. A
+target the try-it carrier starts for the check is that state, and stays up as above.
 
 ⛔ **A step the session is refused is handed to the person on its own, before the check, and is
 never part of the check's question.** The role names the step, why it is needed and how to confirm
@@ -124,9 +125,8 @@ it, and asks once. It then reads the result back itself, and only a reading show
 was found lets the check be put, once. A reading showing the step not done puts the step again, not
 the check.
 
-The enforcement carrier holds the shipped text to the second rule: a sentence that folds a setup
-step into the question of a check a person answers reddens its suite, as one bundling such a check
-with the merge ask does.
+The enforcement carrier holds the shipped text, not a question composed at run time: a skill
+sentence folding a setup step into a person-answered check's question reddens its suite.
 
 ### The try-it carrier, and what it holds
 

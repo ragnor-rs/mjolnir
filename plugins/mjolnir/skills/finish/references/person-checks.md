@@ -10,10 +10,10 @@
 - ⛔ **Before any such check is put, the running change is back as this pass and the review found
   it**, by
   [`§ 53`](../../../config/schema/56-s53-the-running-change-a-persons.md#the-running-change-as-the-role-found-it-and-a-step-it-cannot-take).
-  Read the state the plan run or its tests left, and return it. A step the session is refused,
-  such as starting a stopped stack, is put to the person on its own, once, with how to confirm it.
-  Its result is read back before the check is put, and it is never part of the check's question. A
-  step not done is put again, and the check is not.
+  Read the state the plan run or its tests left, and return it; a try-it target stays up. A step
+  the session is refused, such as starting a stopped stack, is put to the person on its own, once,
+  with how to confirm it. Its result is read back before the check is put, and it is never part of
+  the check's question. A step not done is put again, and the check is not.
 - ⛔ **`human_verification` is put only after this role has exercised the running change itself**,
   where the project names a target for it.
   [`§ 53`](../../../config/schema/56-s53-the-running-change-a-persons.md#53-the-running-change-a-persons-verification-is-handed-with)

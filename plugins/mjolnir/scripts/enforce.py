@@ -2434,31 +2434,39 @@ def bundled_skill_lines() -> list[str]:
 # § 53 → The running change as the role found it: a step the session is refused is put to the
 # person on its own, never inside a person-answered check's question (#732).
 SETUP_WORDS = re.compile(
-    r"\b(?:re)?start\w*|\b(?:bring|stand|spin)\w* (?:\w+ )?up\b|"
-    r"\brebuild\w*|\breset\w*|\b(?:re)?launch\w*|\brepair\w*|\breinstall\w*",
+    r"\b(?:re)?start(?:ing)?\b|\b(?:bring|stand|spin)(?:ing)? (?:\w+ )?up\b|"
+    r"\brebuild(?:ing)?\b|\breset(?:ting)?\b|\b(?:re)?launch(?:ing)?\b|\brepair(?:ing)?\b|"
+    r"\breinstall(?:ing)?\b",
     re.IGNORECASE)
 FOLDING_WORDS = re.compile(
     r"\b(?:in|inside|within|into|part of) (?:the|its|that|this|one) "
-    r"(?:`[^`]+` |check'?s? )?question\b|"
-    r"\bfold\w*|\b(?:and|then) (?:then )?(?:check|verify|look at|confirm|answer)\b",
+    r"(?:`[^`]+` |check'?s? )?question\b|\bfold(?:s|ed|ing)?\b|"
+    r"(?P<sequence>\b(?:and|then) (?:then )?(?:check|verify|look at|confirm|answer)\b)",
     re.IGNORECASE)
 
 
 def folded_steps(text: str) -> list[str]:
     """Every sentence in `text` that folds a setup step into a person-answered check's question.
 
-    A sentence naming such a check, a setup act and a folding phrase, with no negation in the few
-    words before the fold -- the shape `bundled_asks` reads for the merge ask.
+    A sentence naming such a check and a setup act, with a folding phrase no negation stands
+    within a few words before in its own clause -- the shape `bundled_asks` reads for the merge
+    ask. Every fold in the sentence is read, so a negated one does not clear a later one; a
+    sequencing phrase folds only after a setup act in the same clause.
     """
     checks = [name for name in questions(vocabulary=DONE_VOCABULARY) if name in questions()]
     found: list[str] = []
     for paragraph in re.split(r"\n\s*\n", text):
         for sentence in re.split(r"(?<=[.!?])\s+", " ".join(paragraph.split())):
-            folded = FOLDING_WORDS.search(sentence)
-            if (folded and SETUP_WORDS.search(sentence)
-                    and any(name in sentence for name in checks)
-                    and not NEGATING_WORDS.search(sentence[:folded.start()])):
+            if not (SETUP_WORDS.search(sentence) and any(name in sentence for name in checks)):
+                continue
+            for folded in FOLDING_WORDS.finditer(sentence):
+                clause = re.split(r"[;:]", sentence[:folded.start()])[-1]
+                if NEGATING_WORDS.search(clause):
+                    continue
+                if folded.group("sequence") and not SETUP_WORDS.search(clause):
+                    continue
                 found.append(sentence)
+                break
     return found
 
 
@@ -6945,6 +6953,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             "Fold the restart of the containers into the `human_verification` question.",
             "Ask the person to restart the services inside the `checklist_ticked` question.",
             "Where the stack is down, put `human_verification` as: bring it up, then verify.",
+            # A negated fold early in the sentence does not clear a later one.
+            "The step is not folded into the check; ask the person to restart the stack and "
+            "then verify in `human_verification`.",
         ):
             check(f"the planted {prose[:40]!r} reddens", bool(folded_steps(prose)),
                   repr(folded_steps(prose)))
@@ -6953,7 +6964,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             "its own before `human_verification`, and is never part of the check's question.",
             "Put `human_verification` on its own once the stack reads as started again.",
             "`human_verification` is put only after this role has exercised the running change.",
-            "Ask the person to start the stack, read it back, and then put the merge ask.",
+            "Ask the person to start the stack, read it back, and only then put "
+            "`human_verification`.",
+            # Ordinary sequencing after no setup act, and an inflection naming no step.
+            "Put `human_verification` once the stack reads as started, and then confirm the "
+            "answer is recorded.",
         ):
             check(f"the conforming {prose[:40]!r} stays green", not folded_steps(prose),
                   repr(folded_steps(prose)))
