@@ -69,3 +69,11 @@ issue 640: GitHub orders milestones only by due date or completeness; this repos
 and 0.4.0 are undated, so the ordering record states their sequence (§ 40 order: stated)
 
 Looked up at: https://docs.github.com/en/rest/issues/milestones#list-milestones
+
+## A client waiting on GitHub reads it on a fixed schedule, never in its own watch
+
+issue 695: settle and conclusion read once a pass at LIST_SECONDS, serially, and keep the budget §
+29 states
+
+Looked up at:
+https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api

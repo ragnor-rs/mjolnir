@@ -1644,16 +1644,19 @@ costs. **The cap counts the pass and not a particular red answer**: scoped to on
 that turns each red into a different red is unbounded. An environment failure is the one thing that
 consumes no cycle, because its remedy is not in the diff.
 
-**Never sleep, and watch rather than poll.** The host's own client blocks until the runs settle,
-which costs nothing and cannot miss a transition between two polls. A sleep long enough to be worth
-writing is refused at the start of a command anyway, so a role that polls is a role that spins. ⚠️
-**One window has no client to block in**: between a push and the host creating a run, there is no
-run to watch. Measured on this repository, it lasted up to sixteen minutes. So [§
-29](#the-run-operations-and-what-each-absence-does)'s `settle` re-lists the commit's runs at its
-implementation's stated interval while a run that reaches the change does not exist yet, and watches
-once it does. ⛔ That pacing is the operation's, bounded and stated where its calls are. A role's own
-re-listing loop is the poll this rule refuses, and its failures are silent: a watcher that cannot
-reach the host reads as *no runs yet*.
+**Never sleep, and never wait in a loop of the role's own.** The wait is [§
+29](#the-run-operations-and-what-each-absence-does)'s `settle` or `conclusion`, asked to wait. A
+sleep long enough to be worth writing is refused at the start of a command anyway, so a role that
+polls is a role that spins. ⛔ **The operation's pacing is the only one**, bounded and stated where
+its calls are, and it spends requests: every read is one against the limits every session on the
+machine shares, under one account. So the operation reads the host on a fixed schedule, at its
+implementation's stated interval, and keeps the request budget § 29 states. ⚠️ It does not wait in
+the host's own watching client either, which reads the host every three seconds and is not free:
+measured on this repository, one session was refused by the host while thousands of requests
+remained, and the read refused was the merge guard's. The window between a push and the host
+creating a run lasted up to sixteen minutes, so a wait is that many minutes of reads either way. A
+role's own re-listing loop is the poll this rule refuses, and its failures are silent: a watcher
+that cannot reach the host reads as *no runs yet*.
 
 **An up-to-date verdict is not a run.** A job reporting nothing to do and a cached pass have both
 answered about an earlier state; by the rule above that is *no answer* for this commit, and the
@@ -8732,8 +8735,8 @@ the reader's refusal naming this key, which is one line to answer.
 |---|---|---|
 | `merge_state` | whether **one change** conflicts with its base, as one of [§ 2](#a-changes-merge-state-is-read-before-its-runs)'s merge readings and never as the host's own words, a state the host has not computed yet being read again inside the operation before it is handed back as such — and, whatever the reading, the change's page as the host states it, as `url`, empty where the host states none, which [§ The loop](#the-ask-names-the-change-by-its-address-on-the-host) reads | the merge state is reported **unread**, which is not *clean*: the role says so, and an empty listing that follows is reported as possibly the conflict rather than as precondition 2 unmet |
 | `runs_for_ref` | every run the host made **for one commit**, each named by the workflow [§ 2](#2-code-host)'s `checks` is keyed on — and, given the change, its merge state at that commit read first and carried beside the listing, a view of another head read again and then answered as uncomputed | the role has **no answer** about which runs exist, so [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s precondition 2 is reported unanswered — never as *no run exists*, which is the same absence rule one key over |
-| `conclusion` | one run's own answer, as one of [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s four readings and never as the host's conclusion word — and the wait is asked for here, a run the host has not concluded being answered by the host's own blocking client rather than by a poll. Given the change and asked to wait, its merge state is read before the wait, and anything but *not conflicting* is handed back with the reading withheld and nothing watched | preconditions 3 and 4 are reported unanswered and the run is reported **unread**: not green, not failed, and not something to wait for |
-| `settle` | for one change's head, whether **every run [§ 2](#2-code-host)'s `checks` says reaches the change** exists and has concluded, and each run's reading — the change's merge state read first, which workflows reach it read off the facet against the change's own base and paths, and every run's conclusion and step count read from one listing of the commit's runs rather than a request per run. Asked to wait, it holds until every reached workflow has a run and every run has concluded, or its bound passes: a run that exists is watched by the host's own blocking client, and only the window before the host has created a reached run is re-listed at the implementation's stated interval, the host offering no client that blocks on a run not yet made. A conflicting or closed change is handed back at once, an uncomputed one is read again, and a head the host reports ahead of the commit asked about is said at once rather than waited out. Only a run of the change's own event answers for a reached workflow, and a reached workflow with no such run is named, and a wait that ran out says so — never a listing reported whole | the role lists with `runs_for_ref`, compares the listing against what [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s `covers` reports reached, and reads each run with `conclusion` — and reports any reached workflow with no run as precondition 2 **unanswered**, never as green over the runs that were listed |
+| `conclusion` | one run's own answer, as one of [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s four readings and never as the host's conclusion word — and the wait is asked for here, a run the host has not concluded being read again at the implementation's stated interval until it concludes or the wait's bound passes, a wait that ran out saying so. Given the change and asked to wait, its merge state is read before the wait, and anything but *not conflicting* is handed back with the reading withheld and nothing waited on | preconditions 3 and 4 are reported unanswered and the run is reported **unread**: not green, not failed, and not something to wait for |
+| `settle` | for one change's head, whether **every run [§ 2](#2-code-host)'s `checks` says reaches the change** exists and has concluded, and each run's reading — the change's merge state read first, which workflows reach it read off the facet against the change's own base and paths, and every run's conclusion and step count read from one listing of the commit's runs rather than a request per run. Asked to wait, it holds until every reached workflow has a run and every run has concluded, or its bound passes, re-reading at the implementation's stated interval: a pass asks only whether every run exists and has concluded, and the conclusions and step counts are read once, when the wait ends. A conflicting or closed change is handed back at once, an uncomputed one is read again, and a head the host reports ahead of the commit asked about is said at once rather than waited out. Only a run of the change's own event answers for a reached workflow, and a reached workflow with no such run is named, and a wait that ran out says so — never a listing reported whole | the role lists with `runs_for_ref`, compares the listing against what [§ 2](#reading-a-runs-answer-and-what-a-failure-is)'s `covers` reports reached, and reads each run with `conclusion` — and reports any reached workflow with no run as precondition 2 **unanswered**, never as green over the runs that were listed |
 | `log` | the text one run printed, for the reading a conclusion cannot carry — and **how much of it came back out of how much there was**, since a log returned in part and reported as a log reads as the whole of what the run printed | the role has no log, so a failure stays undivided between an environment failure and a finding, and anything a log would have verified is reported **unverified** rather than taken off a conclusion |
 | `dispatch` | one run started by hand: the workflow, the ref it is against, and the typed inputs it takes. ⚠️ A dispatch's ref is the named kind — a branch or a tag — the opposite form from the listing's, and a host kind's shape rather than this port's choice | nothing is started, and the role **names what the operator must run by hand** — the workflow, the ref and every input — and reports no run made. ⛔ A deploy is never reported as performed |
 
@@ -8749,6 +8752,17 @@ is the never-started reading, so reading the first as the second would report *t
 run* about a run that may have executed everything. A run the host has not concluded, where the
 wait was not asked for, is precondition 4. ⛔ Neither is a verdict and neither is a red
 ([§ 11](#a-report-names-what-it-could-not-establish)).
+
+⛔ **A wait and a sweep each keep a stated request budget**, because every session on a machine
+spends the one account's limits together. Measured on this repository: one session was refused
+while 4,428 of 5,000 requests remained, and the read refused was the merge guard's.
+
+| What reads the host | The budget it keeps |
+|---|---|
+| one wait, `settle` or `conclusion` asked to wait | **at most 23 requests in any 60 seconds**, for a commit of up to 100 runs and a change of up to 100 files, and 4 a minute once the host's view of the change has caught up with its head. A pass is one serial read on a fixed schedule, at most one every 30 seconds, so a minute holds at most two. A pass makes at most 7 requests: one change view, four more only while the view still describes the head before a push, one comparison of the two heads, and one listing per 100 runs. Once per wait, the change's base and its paths are read (2 requests) and the full reading is taken at the end (one request per 15 runs, so 7). Two passes and both of those once is 2 × 7 + 2 + 7 = 23. `conclusion` makes one request a pass |
+| one sweep at a session's start | **at most one request, plus one per tree its local readings leave undecided and one per tree read as landed.** The host's activity listing is read once for the whole sweep, never once per tree, since it is not filtered by branch. The undecided trees each need their branch's change listing, and a landed tree needs the confirmation of its merge before its removal |
+
+A wait never asks the host's own watching client, which reads the host every three seconds.
 
 ⛔ Every operation but `dispatch` writes nothing on the host. An implementation whose merge state,
 listing, conclusion or log makes a call that writes is a defect in that implementation, and is held

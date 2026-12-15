@@ -659,6 +659,9 @@ def _landed(root: str | Path, remote: str, tree_dir: str | Path | None = None) -
     return read
 
 
+# ⛔ One read of the host's activity listing for the whole sweep, never one per tree: the listing
+# is not filtered by ref, so each tree's `claim.status` asked the same request again (issue 695).
+@claim.one_activity_read()
 def sweep(
     root: str | Path,
     regenerable: list[str],
@@ -2319,6 +2322,85 @@ def _landed_world(tmp: str) -> tuple[str, str, str]:
     claim.git(work, "commit", "--quiet", "-m", "the work, squashed")
     claim.git(work, "push", "--quiet", "origin", "main")
     return work, branch, tree
+
+
+def _activity_once(suite: Suite) -> None:
+    """Issue 695: nine trees on the remote, and the host's activity listing asked once a sweep.
+
+    ⛔ The host is a counting `gh` first on `PATH` and the remote reads as the code host, so the
+    calls counted are the ones `claim.status` makes for real. The readings each tree gets inside
+    the sweep's extent are held against the ones it gets outside it, read one tree at a time.
+    """
+    print("\nthe sweep reads the host's activity listing once, however many trees it holds:")
+    with tempfile.TemporaryDirectory() as tmp:
+        _origin, work = _world(tmp)
+        branches = [f"feature/{number}-open" for number in range(1, 10)]
+        for number, branch in enumerate(branches, 1):
+            claim.take(work, branch, str(Path(_trees(tmp)) / f"{number}-open"))
+        events = [
+            {"ref": claim.REFS_PREFIX + branch, "activity_type": "branch_creation",
+             "actor": {"login": "a-worker"}, "timestamp": "2026-12-15T10:00:00Z"}
+            for branch in branches
+        ]
+        bin_dir, log = Path(tmp) / "bin", Path(tmp) / "gh.log"
+        bin_dir.mkdir()
+        listing = Path(tmp) / "activity.json"
+        listing.write_text(json.dumps(events))
+        fake = bin_dir / "gh"
+        fake.write_text(
+            "#!/bin/sh\n"
+            f"printf '%s\\n' \"$*\" >> '{log}'\n"
+            "case \"$*\" in\n"
+            f"  *activity*) cat '{listing}' ;;\n"
+            "  *) printf '[]' ;;\n"
+            "esac\n"
+        )
+        fake.chmod(0o755)
+
+        def asked() -> int:
+            text = log.read_text() if log.exists() else ""
+            log.write_text("")
+            return sum("/activity" in line for line in text.splitlines())
+
+        was_url, was_path = claim.remote_url, os.environ.get("PATH", "")
+        claim.remote_url = lambda _root, _remote: "https://github.com/an-owner/a-repo.git"
+        os.environ["PATH"] = f"{bin_dir}{os.pathsep}{was_path}"
+        try:
+            alone = [claim.status(work, b, "origin", tree_dir=_trees(tmp)).report()
+                     for b in branches]
+            asked_alone = asked()
+            with claim.one_activity_read():
+                held = [claim.status(work, b, "origin", tree_dir=_trees(tmp)).report()
+                        for b in branches]
+            asked_held = asked()
+            report = sweep(work, [], "never", tree_dir=_trees(tmp),
+                           occupants=lambda _p: [], listing=True)
+            asked_sweep = asked()
+            after = claim.status(work, branches[0], "origin", tree_dir=_trees(tmp)).report()
+            asked_after = asked()
+        finally:
+            claim.remote_url = was_url
+            os.environ["PATH"] = was_path
+        suite.ok(
+            "⛔ read one tree at a time, each tree asks the host's activity listing again",
+            asked_alone == len(branches),
+            f"asked {asked_alone} times",
+        )
+        suite.ok(
+            "a sweep over nine trees on the remote asks the activity listing once",
+            asked_sweep == 1 and len(report.verdicts) == len(branches),
+            f"asked {asked_sweep} times over {len(report.verdicts)} verdicts",
+        )
+        suite.ok(
+            "and every tree's reading inside the held extent is the one it gets alone",
+            asked_held == 1 and held == alone and all("a-worker" in text for text in held),
+            f"asked {asked_held} times",
+        )
+        suite.ok(
+            "and the listing is held only inside the extent: a later reading asks again",
+            asked_after == 1 and after == alone[0],
+            f"asked {asked_after} times",
+        )
 
 
 class _NeverRemoves:
@@ -4816,6 +4898,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         "⛔ and it reddens when the timeout stops covering this module's own budget",
         bool(check_the_carrier_still_calls_this(carrier.replace('"timeout": 60', '"timeout": 10'))),
     )
+
+    _activity_once(suite)
 
     print()
     if suite.failures:
