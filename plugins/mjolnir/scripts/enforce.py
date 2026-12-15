@@ -211,6 +211,7 @@ ARM_ANCHORS = {
                "reported-at"),
     "prompt": "a-merge-put-to-the-person-at-the-prompt-and-the-record-it-leaves",
     "history": "which-way-a-branchs-history-moves-held-at-the-call",
+    "filing": "an-item-created-by-hand-outside-the-filing-role-held-at-the-call",
 }
 
 RECORD_CITATION = "schema § 7 → What a hook refuses, and the record it reads"
@@ -2385,6 +2386,124 @@ def shared_checkout_guard(config: Reading, command: str, cwd: str, *,
     return {}
 
 
+# --- an item created by hand (§ 7) -----------------------------------------
+#
+# ⛔ The filing role's own create is never seen here: the port makes its client
+# call inside its own process, so the hook reads `port.py --invoke create_item`
+# and nothing that writes. What reaches this arm is a create a session wrote by
+# hand, which skips the duplicate search, the grouping and the classification.
+
+FILING_CITATION = "schema § 7 → An item created by hand, outside the filing role, held at the call"
+# Each client's create, as the words that follow the client's own name.
+FILING_CLIENTS: dict[str, tuple[tuple[str, ...], ...]] = {
+    "gh": (("issue", "create"), ("project", "item-create")),
+    "jira": (("issue", "create"),),
+    "acli": (("jira", "workitem", "create"),),
+}
+FILING_VALUE_FLAGS = {"--repo", "-R", "--hostname", "--owner"}
+HELP_FLAGS = {"--help", "-h"}
+ISSUES_API = re.compile(
+    r"^(?:https?://[^/]+/(?:api/v3/)?|/)?repos/[^/]+/[^/]+/issues/?(?:\?.*)?$")
+FILING_MUTATIONS = ("createIssue", "addProjectV2DraftIssue")
+# ⚠️ A create endpoint by its address, ending where the collection does: an
+# address under it -- one item, its comments -- is not a create.
+FILING_URL = re.compile(
+    r"https?://[^\s'\"]+?/(?:(?:api/v3/)?repos/[^/\s'\"]+/[^/\s'\"]+/issues"
+    r"|rest/api/(?:\d+|latest)/issue(?:/bulk)?|1/cards)/?(?=$|[?\s'\"])"
+)
+CREATE_METHOD = "POST"
+BODY_FLAGS = {"-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "--json",
+              "-F", "--form", "--form-string"}
+# `-d` inside a cluster of short flags, as in `-sd @a-body.json`.
+CLUSTERED_BODY = re.compile(r"^-[A-Za-z]*d")
+# A body a request sends as its query string instead, which leaves it a read.
+GET_FLAGS = {"-G", "--get"}
+# ⛔ The flags whose value is text the request carries rather than its address:
+# an address standing there is quoted, not requested (§ 7).
+QUOTING_FLAGS = BODY_FLAGS | {"-H", "--header", "-e", "--referer", "-b", "--body", "-t",
+                              "--title", "-m", "--message", "-f", "--field", "--raw-field",
+                              "--input", "-o", "--output", "-u", "--user"}
+# HTTPie and its kin post wherever a data item is given, with no method stated;
+# `key==value` is a query parameter and `Name:value` a header, neither a body.
+HTTPIE_CLIENTS = {"http", "https", "xh", "xhs"}
+DATA_ITEM = re.compile(r"^[^-=:\s][^=:\s]*(?::=|=(?!=))")
+
+
+def _states_a_create(name: str, words: list[str]) -> bool:
+    """Whether a request in these words states a `POST`, by a method or by a body.
+
+    ⚠️ The opposite default from `_states_a_read`: a request stating nothing
+    reads the collection, which is a call roles make often.
+    """
+    for index, word in enumerate(words):
+        flag, sign, inline = word.partition("=")
+        if word.upper() == CREATE_METHOD or word == f"-X{CREATE_METHOD}":
+            return True
+        if flag in REQUEST_METHOD_FLAGS:
+            value = inline if sign else (words[index + 1] if index + 1 < len(words) else "")
+            if value.upper() == CREATE_METHOD:
+                return True
+    stated_body = any(word.partition("=")[0] in BODY_FLAGS
+                      or (CLUSTERED_BODY.match(word) and not word.startswith("--"))
+                      or (name in HTTPIE_CLIENTS and DATA_ITEM.match(word))
+                      for word in words)
+    sent_as_query = any(word in GET_FLAGS for word in words)
+    return bool(stated_body) and not sent_as_query and not _states_a_read(words)
+
+
+def _request_targets(arguments: list[str]) -> Iterator[str]:
+    """The create endpoints this request is addressed to, never one its text quotes."""
+    for index, word in enumerate(arguments):
+        found = FILING_URL.match(word)
+        if found and (index == 0 or arguments[index - 1].partition("=")[0]
+                      not in QUOTING_FLAGS):
+            yield found.group(0)
+
+
+def _filing_in(called: str, arguments: list[str]) -> str | None:
+    """The create this one command position makes, as the call spelled it, or None."""
+    name = os.path.basename(called)
+    leading = _positionals(arguments, FILING_VALUE_FLAGS)
+    for form in FILING_CLIENTS.get(name, ()):
+        if tuple(leading[:len(form)]) == form and not HELP_FLAGS & set(arguments):
+            return " ".join([name, *form])
+    if name == "gh":
+        raw = _positionals(arguments, API_VALUE_FLAGS)
+        if raw[:1] == ["api"]:
+            method = _flag_value(arguments, *METHOD_FLAGS)
+            writes = (method.upper() == CREATE_METHOD if method
+                      else any(w.partition("=")[0] in FIELD_FLAGS for w in arguments))
+            if writes and any(ISSUES_API.match(path) for path in raw[1:]):
+                return "gh api " + next(p for p in raw[1:] if ISSUES_API.match(p))
+            if raw[1:2] == ["graphql"]:
+                for mutation in FILING_MUTATIONS:
+                    if any(mutation in word for word in arguments):
+                        return f"gh api graphql {mutation}"
+    for target in _request_targets(arguments):
+        if _states_a_create(name, arguments):
+            return f"{name} {CREATE_METHOD} {target}"
+    return None
+
+
+def filing_guard(config: Reading, command: str) -> Block:
+    """Refuse a tracker create a session writes by hand, else `{}` (§ 7).
+
+    Read at every command position of the call, a listed launcher's included, so
+    the words of a create inside a search pattern or a message are not one.
+    """
+    launchers = position.launchers_of(config)
+    for segment in position.segments(command, launchers):
+        for called, arguments in position.command_chain(segment, launchers):
+            made = _filing_in(called, arguments)
+            if made:
+                return _deny(
+                    f"This command creates a work item by hand (`{made}`), outside the filing "
+                    f"role, so the item skips its duplicate search, grouping and classification "
+                    f"({FILING_CITATION}). File it through the filing role, whose create is the "
+                    f"port's `create_item`, from the project whose tracker the item belongs in.")
+    return {}
+
+
 def _person_refusal(what: str) -> Block:
     """The refusal for any merge a session attempts under `person_on_host`.
 
@@ -3802,6 +3921,9 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
                      host: HostRun | None, runs: HostRunIn | None, code: TreeRead | None,
                      git: GitRun | None, change: ChangeRead | None = None) -> Block:
     """`guard_answer`'s arms, over a configuration resolved to the root the call addresses."""
+    filed = filing_guard(loaded, command)
+    if filed:
+        return filed
     asked: dict[str, str] = {}
     refused = merge_guard(loaded, command, host=host, asked=asked,
                           mode=str(payload.get(live.PERMISSION_MODE) or ""),
@@ -7476,6 +7598,62 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                   (denied(answered) and stated in reason(answered)
                    and HISTORY_CITATION in reason(answered)) if refused_here
                   else answered == {}, reason(answered)[:200])
+
+        out.append("")
+        out.append("An item created by hand, outside the filing role, is refused (§ 7):")
+
+        def filing_call(command: str) -> Block:
+            return guard_answer(_call(command), config=_a_config([]), now=1000.0,
+                                store=fresh("filing"), host=_a_host(comments=[]))
+
+        issues = "repos/an-owner/a-repository/issues"
+        for refused_call in (
+                "gh issue create --repo an-owner/a-repository --label bug --title a-title",
+                "gh issue -R an-owner/a-repository create --title a-title",
+                "gh project item-create 1 --owner an-owner --title a-title",
+                "jira issue create -tTask -s a-summary",
+                "acli jira workitem create --summary a-summary",
+                f"gh api {issues} -f title=a-title",
+                f"gh api -X POST /{issues} --input a-body.json",
+                "gh api graphql -f query='mutation { createIssue(input: {}) { issue { id } } }'",
+                f"curl -X POST https://api.github.invalid/{issues} -d @a-body.json",
+                f"curl -s https://api.github.invalid/{issues} --json @a-body.json",
+                "curl -XPOST https://a-site.invalid/rest/api/3/issue -H a-header",
+                "curl --request POST 'https://a-site.invalid/rest/api/2/issue/bulk'",
+                "curl -d name=a-card 'https://api.trello.invalid/1/cards?idList=a-list'",
+                "http POST https://a-site.invalid/rest/api/3/issue summary=a-summary",
+                "http https://a-site.invalid/rest/api/3/issue summary=a-summary",
+                f"gh api https://api.github.invalid/{issues} -f title=a-title",
+                f"curl -sd @a-body.json https://api.github.invalid/{issues}",
+                "env GH_REPO=an-owner/a-repository gh issue create --title a-title",
+                "git status && gh issue create --title a-title"):
+            answered = filing_call(refused_call)
+            check(f"`{refused_call[:60]}` is refused, naming the filing role",
+                  denied(answered) and FILING_CITATION in reason(answered)
+                  and "filing role" in reason(answered), reason(answered)[:200])
+        for allowed_call in (
+                "python3 plugins/mjolnir/scripts/port.py --invoke create_item --argument a-body",
+                "gh issue list --repo an-owner/a-repository",
+                "gh issue view 738 --json title",
+                "gh issue comment 738 --body a-comment",
+                f"gh api {issues}",
+                f"gh api {issues} --jq '.[].number'",
+                f"gh api -X PATCH {issues}/7 -f state=closed",
+                f"gh api {issues}/7/comments -f body=a-comment",
+                f"curl -s https://api.github.invalid/{issues}",
+                f"curl -X POST https://api.github.invalid/{issues}/7/comments -d @a-body.json",
+                "curl -G https://a-site.invalid/rest/api/3/issue -d fields=summary",
+                "http https://a-site.invalid/rest/api/3/issue fields==summary",
+                f"gh api {issues}/7/comments -F 'body=see https://api.github.invalid/{issues}'",
+                f"gh pr create -d --title a-title --body 'see https://api.github.invalid/{issues}'",
+                f"curl -d @a-body.json -H 'Link: https://api.github.invalid/{issues}' "
+                "https://a-site.invalid/a-hook",
+                "gh issue create --help",
+                "grep -rn 'gh issue create' plugins",
+                "git commit -m 'gh issue create is refused'"):
+            answered = filing_call(allowed_call)
+            check(f"`{allowed_call[:60]}` creates nothing and is not refused",
+                  not denied(answered), reason(answered)[:200])
 
         out.append("")
         out.append("Every call in a command is read, whatever comes before it:")
