@@ -230,6 +230,17 @@ the table is handed to every session as the one above is.
 pipeline step, a stage, a tier or a section of a document is a number or a name the reader outside
 the build cannot resolve, so *step 6* is written *step 6, schedule extraction*.
 
+⛔ **No item, change or branch is named by its number alone in anything put to the person** — a
+question's text and its options, a reply, or what a carrier prints for a role to pass on. An item
+carries its title and a change its title and the item it is for, each quoted as the tracker or the
+host holds it; a title that could not be read is said to be unread. The position statement meets
+it by its own lines: `Work` titles what `Item` numbers, and `PR` gives the change's address.
+Measured on this toolkit: a
+start's question offered *Take 4* and echoed a plan's *doing 59*, and the person had to ask what
+each was. The question is held to it before it is put: `scripts/named_work.py`, matched before the
+question tool, refuses one naming work by number with no title anywhere in it. That is a reading of
+whether a referent is identified, not a judgement of the prose around it.
+
 **What separates `Notes` from the record is one test: whether the person would act differently, or
 believe something false, without the line.** What passes it stays in `Notes`, stated whole — a row
 that failed, a predicate nothing could answer, a fallback taken, a reading that went unread
