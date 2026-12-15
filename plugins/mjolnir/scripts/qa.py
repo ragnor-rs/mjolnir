@@ -32,7 +32,7 @@ Usage:
                                                    first edit, handed to every QA critic
     qa.py [--skills-root S] confirm --item N --findings F [--root R]
                                                    record the QA critic's pass over the bundle
-    qa.py [--skills-root S] go --item N --answer keep|carry --by WHO [--root R]
+    qa.py [--skills-root S] at-cap --item N --answer keep|carry --by WHO [--root R]
                                                    the person's answer at the pass cap
     qa.py [--skills-root S] read --item N [--root R]
                                                    every criterion's evidence at the tree's state now
@@ -113,7 +113,7 @@ FORM: reader.Block = {
                      "a reading taken or a criterion uncovered since unseats it",
         "settled": "[{id, answer, record, taken}]: the answers the person gave before the first "
                    "edit, s1, s2, ..., written by `settle` and handed to every QA critic by `read`",
-        "passes": "[{head, counted, taken} | {head, go, by, taken}]: each QA critic's pass that "
+        "passes": "[{head, counted, taken} | {head, answer, by, taken}]: each QA critic's pass that "
                   "refused on a firing finding, and each answer the person gave at the cap",
     },
     "criterion": {
@@ -164,7 +164,7 @@ KEPT_KEYS = {"dormant": ("id", "claim", "dormancy"), "answered": ("id", "claim",
 SETTLED_KEYS = {"id", "answer", "record", "taken"}
 SETTLED_ID = re.compile(r"^s[1-9][0-9]*$")
 PASS_KEYS = {"head", "counted", "taken"}
-GO_KEYS = {"head", "go", "by", "taken"}
+ANSWER_KEYS = {"head", "answer", "by", "taken"}
 KEEP, CARRY = "keep", "carry"
 GOES = (KEEP, CARRY)
 # § 46's `qa_passes`: the QA critic's passes on one head that may refuse before the person is asked.
@@ -425,10 +425,10 @@ def _passes(value: reader.Block) -> None:
             raise QAError(f"{where} is not a mapping ({CITATION}).")
         _digest(entry.get("head"), ledger.SHA, f"{where}'s `head`")
         _text(entry.get("taken"), f"{where}'s `taken`")
-        if "go" in entry:
-            _keys(entry, GO_KEYS, where)
-            if entry.get("go") not in GOES:
-                raise QAError(f"{where}'s answer {entry.get('go')!r} is not one of "
+        if "answer" in entry:
+            _keys(entry, ANSWER_KEYS, where)
+            if entry.get("answer") not in GOES:
+                raise QAError(f"{where}'s answer {entry.get('answer')!r} is not one of "
                               f"{', '.join(GOES)} ({CITATION}).")
             _text(entry.get("by"), f"{where}'s `by`")
             continue
@@ -694,9 +694,9 @@ def at_cap(bundle: reader.Block, head: str) -> tuple[int, reader.Block | None]:
     for entry in reader.as_blocks(bundle.get("passes")):
         if entry.get("head") != head:
             continue
-        if entry.get("go") == KEEP:
+        if entry.get("answer") == KEEP:
             count, carry = 0, None
-        elif entry.get("go") == CARRY:
+        elif entry.get("answer") == CARRY:
             carry = entry
         else:
             count += 1
@@ -706,8 +706,8 @@ def at_cap(bundle: reader.Block, head: str) -> tuple[int, reader.Block | None]:
 def _cap_stop(count: int, cap: int, head: str) -> str:
     return (f"{count} QA critic passes at {head[:12]} refused with none confirmed, and the cap is "
             f"{cap} (`{PASSES_KEY}`, § 46): stop and ask the person whether to keep going "
-            f"(`qa.py go --answer {KEEP}`) or to carry the open findings to the merge ask, which "
-            f"discloses them (`qa.py go --answer {CARRY}`)")
+            f"(`qa.py at-cap --answer {KEEP}`) or to carry the open findings to the merge ask, which "
+            f"discloses them (`qa.py at-cap --answer {CARRY}`)")
 
 
 def confirm(path: str, item: str, root: str, config: str, findings: reader.Block,
@@ -799,8 +799,8 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
     return reader.as_block(bundle.get("confirmed"))
 
 
-def go(path: str, item: str, root: str, answer: str, by: str,
-       cap: int = DEFAULT_PASSES) -> reader.Block:
+def answer_at_cap(path: str, item: str, root: str, answer: str, by: str,
+                  cap: int = DEFAULT_PASSES) -> reader.Block:
     """Record the person's answer at the pass cap: `keep` opens `cap` more passes, `carry` confirms.
 
     ⛔ Refused before the cap is reached, since nothing was asked, and refused
@@ -822,7 +822,7 @@ def go(path: str, item: str, root: str, answer: str, by: str,
         if count < cap:
             raise QAError(f"{count} QA critic passes at {head[:12]} refused, below the cap of {cap}; "
                           f"nothing was asked, so there is no answer to record ({CITATION}).")
-        entry: reader.Block = {"head": head, "go": answer, "by": by,
+        entry: reader.Block = {"head": head, "answer": answer, "by": by,
                                "taken": ledger._now()}  # noqa: SLF001
         bundle["passes"] = [*reader.as_blocks(bundle.get("passes")), entry]
         save(path, bundle)
@@ -1038,10 +1038,10 @@ def section(answer: reader.Block | None) -> str:
     tests = {reader.as_text(entry.get("id")): entry for entry in reader.as_blocks(tied.get("criteria"))}
     lines = [f"Rendered from the criteria ledger and the evidence bundle ({CITATION}) at `{at}`; "
              f"{passed}. {holds}", ""]
-    kept = disclosed(critic_reading)
-    if kept:
+    kept_findings = disclosed(critic_reading)
+    if kept_findings:
         lines += ["Kept on the QA critic's pass rather than refused on:", "",
-                  *[f"- {_flat(line)}" for line in kept], ""]
+                  *[f"- {_flat(line)}" for line in kept_findings], ""]
     if tied:
         refused_ties = reader.as_texts(tied.get("refused"))
         lines[-1:] = [f"The tests tied to the criteria (§ 55): "
@@ -1245,7 +1245,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
     sub.add_parser("form")
-    for name in ("path", "take", "uncover", "settle", "confirm", "go", "read", "render", "ask"):
+    for name in ("path", "take", "uncover", "settle", "confirm", "at-cap", "read", "render", "ask"):
         command = sub.add_parser(name)
         command.add_argument("--item", required=True)
         command.add_argument("--root", default=".", help="the tree the item's work is in")
@@ -1274,7 +1274,7 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="the answer the person gave, in their words")
             command.add_argument("--record", required=True,
                                  help="where it was given: the approach record, the question")
-        if name == "go":
+        if name == "at-cap":
             command.add_argument("--answer", required=True, choices=GOES)
             command.add_argument("--by", required=True, help="the person who answered")
     return parser
@@ -1325,8 +1325,8 @@ def main(argv: list[str]) -> int:
         if chosen == "settle":
             _print(settle(path, item, _arg(args, "answer") or "", _arg(args, "record") or ""))
             return 0
-        if chosen == "go":
-            _print(go(path, item, root, _arg(args, "answer") or "", _arg(args, "by") or "", cap))
+        if chosen == "at-cap":
+            _print(answer_at_cap(path, item, root, _arg(args, "answer") or "", _arg(args, "by") or "", cap))
             return 0
         ident = _arg(args, "criterion") or ""
         if chosen == "take":
@@ -1650,7 +1650,7 @@ def self_test() -> int:
                                              qa_pass(firing_one, dormant_one)), "['f1']")
         check_that("⛔ beside a dormant finding, a firing one still refuses, and only it is named",
                    ok and "f2" not in detail, detail)
-        ok, detail = refused(lambda: go(path_nine, "9", repo, KEEP, "the person"), "below the cap")
+        ok, detail = refused(lambda: answer_at_cap(path_nine, "9", repo, KEEP, "the person"), "below the cap")
         check_that("an answer at the cap before the cap is reached is refused", ok, detail)
         nine_pass = confirm(path_nine, "9", repo, config, qa_pass(dormant_one, answered_one))
         check_that("a pass whose every counted finding is dormant or answered confirms",
@@ -1679,16 +1679,16 @@ def self_test() -> int:
         ok, detail = refused(lambda: confirm(path_nine, "9", repo, config, qa_pass()),
                              "the cap is 3")
         check_that("⛔ past the cap, a pass is refused before it is judged", ok, detail)
-        ok, detail = refused(lambda: go(path_nine, "9", repo, CARRY, "the implementing role"),
+        ok, detail = refused(lambda: answer_at_cap(path_nine, "9", repo, CARRY, "the implementing role"),
                              "names the route")
         check_that("an answer at the cap the route gave itself is refused", ok, detail)
-        go(path_nine, "9", repo, KEEP, "the person")
+        answer_at_cap(path_nine, "9", repo, KEEP, "the person")
         ok, detail = refused(lambda: confirm(path_nine, "9", repo, config, qa_pass(firing_one)),
                              "refused pass 1 of 3")
         check_that("the person's keep opens as many passes again as the cap", ok, detail)
         for _ in range(2):
             refused(lambda: confirm(path_nine, "9", repo, config, qa_pass(firing_one)), "")
-        go(path_nine, "9", repo, CARRY, "the person")
+        answer_at_cap(path_nine, "9", repo, CARRY, "the person")
         carried_pass = confirm(path_nine, "9", repo, config, qa_pass(firing_one, dormant_one))
         check_that("the person's carry confirms with the firing findings kept as carried",
                    reader.as_blocks(carried_pass.get("carried")) == [
@@ -1701,10 +1701,10 @@ def self_test() -> int:
         check_that("`qa_passes` is read from the configuration, its default where none is stated",
                    passes_cap(_Shim(resolved, {"qa_passes": 2})) == 2
                    and passes_cap(_Shim(resolved, {})) == DEFAULT_PASSES, "")
-        check_that("`settle` and `go` run from the command line",
+        check_that("`settle` and `at-cap` run from the command line",
                    _quiet(lambda: main(["--skills-root", project, "settle", "--item", "9",
                                         "--root", repo, "--answer", "a", "--record", "b"])) == 0
-                   and _quiet(lambda: main(["--skills-root", project, "go", "--item", "9",
+                   and _quiet(lambda: main(["--skills-root", project, "at-cap", "--item", "9",
                                             "--root", repo, "--answer", KEEP,
                                             "--by", "the agent"])) == 1, "")
         nine_bundle = load(path_nine, "9")
@@ -1716,7 +1716,7 @@ def self_test() -> int:
              {"confirmed": {key: value for key, value in nine_confirmed.items()
                             if key != "carried_by"}}, "carry"),
             ("an answer at the cap that is neither keep nor carry",
-             {"passes": [{"head": head, "go": "maybe", "by": "p", "taken": "t"}]}, "maybe"),
+             {"passes": [{"head": head, "answer": "maybe", "by": "p", "taken": "t"}]}, "maybe"),
             ("a settled answer whose id is not s1, s2, ...",
              {"settled": [{"id": "x", "answer": "a", "record": "r", "taken": "t"}]}, "'x'"),
         ):

@@ -266,8 +266,7 @@ These are established before the merge, because each is cheap now and expensive 
      --head <the change's head commit> --root <work-root>
    ```
 
-   ⛔ **Only an exit of 0 lets the ask be put**, and the ask names each line it prints under
-   `disclosed`. Read
+   ⛔ **Only an exit of 0 lets the ask be put.** Read
    [`references/evidence-withdrawn.md`](references/evidence-withdrawn.md) when it exits 1 or 2.
 
 **Then the project's merge policy, where it states one, and before the ask.**

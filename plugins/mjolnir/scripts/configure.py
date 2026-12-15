@@ -2188,6 +2188,11 @@ ANSWERED_BY: dict[str, Answer] = {
         "reviewing role's delegated read of the diff among them? Unstated, one (§ 45). "
         + UNREAD_NOTE,
     ),
+    "qa_passes": ask(
+        "How many QA critic passes may refuse on one commit before the reviewing role "
+        "stops and asks you whether to keep going or to carry the open findings to the "
+        "merge ask? Unstated, three (§ 46, § 48).",
+    ),
     "goal.source": ask(
         "What is the goal a failed reading is counted against: the item's acceptance "
         "condition alone, or a figure a command prints beside it? Unstated, the "

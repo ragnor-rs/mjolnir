@@ -254,11 +254,6 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" decide
 - ⛔ Read [`references/approach.md`](references/approach.md) when it exits 0: the ask, the
   record bound to the plan it answered, and the read that alone lets this role write.
 
-**Each answer the person gives before the first edit is kept for the QA critic**, that answer
-named and where it was given, by
-[`§ 48`](../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass):
-`qa.py settle --item <the item> --answer "<the answer>" --record "<where>" --root <work-root>`.
-
 **On a return, and wherever the person corrects the design in the session, the correction is
 recorded with the fix this role writes for it** — [`§ 59 → A correction a person gives`](../../config/schema/65-s59-the-practices-a-projects-software-is.md#a-correction-a-person-gives-and-where-it-goes)
 states what counts as one and how it is worded:

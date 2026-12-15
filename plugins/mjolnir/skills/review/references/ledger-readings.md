@@ -35,7 +35,7 @@
    ([§ 48](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)).
    ⛔ Where `confirm` says the pass cap is reached, stop and ask the person, naming each open
    finding, whether to keep going or to carry them to the merge ask, and record the answer with
-   `qa.py go --item <the item> --answer keep|carry --by <who answered> --root <work-root>`.
+   `qa.py at-cap --item <the item> --answer keep|carry --by <who answered> --root <work-root>`.
 3. **Run exactly the tests the item names**, as part of this step's launch, where the item ties
    its criteria ([`§ 55`](../../../config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them)):
 

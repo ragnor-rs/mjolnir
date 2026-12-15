@@ -18,7 +18,8 @@
 - **The ask points at the change's `Evidence` section**, by its link on the change, and quotes the
   `summary` line precondition 6 printed: the head it was read at, whether the QA pass is confirmed,
   and whether the bundle holds. Every criterion that is not passing is named in the ask with its
-  reading. The proof is the section, so the ask does not restate its rows.
+  reading. The proof is the section, so the ask does not restate its rows. It does name each line
+  `qa.py ask` printed under `disclosed`: a finding the QA pass kept rather than refused on.
 - **The ask names every criterion held on the item**, by
   [`§ 41`](../../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge),
   as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/held.py" read --item <the item>` prints it under

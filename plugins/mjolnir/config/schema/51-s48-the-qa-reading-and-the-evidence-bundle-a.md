@@ -80,41 +80,40 @@ The bundle is handed to the critic in its `qa` use as the readings it judges, wi
 from the ledger and the person's settled answers. Its findings are reproduced and counted as § 45
 states, and `qa.py confirm` records a pass only where it is the `qa` use, read at the head the tree
 stands at, with every probe run at the tree's state now and none of them counted firing, over a
-bundle holding at least one reading or reason.
+bundle holding at least one reading or reason. Where the findings name the critic's `agent`
+([§ 45](48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced)), the pass carries it and that digest of
+what the critic wrote. The pass is bound to § 44's binding and to a digest of the readings it
+judged, so a commit made after it unseats it, and so does a reading taken or a criterion uncovered
+after it at the same head: the critic never saw either.
 
-⛔ **A dormant finding that reproduced is kept on the pass and does not refuse it**, in the words §
-44 uses for the test use: a critic can always name one more, so a pass waiting on none never comes.
-Nor does a finding that names a settled answer it contradicts, which is kept on the pass as
+⛔ **A dormant finding that reproduced is kept on the pass and does not refuse it**, in the words
+§ 44 uses for the test use: a critic can always name one more, so a pass waiting on none never
+comes. Nor does a finding that names a settled answer it contradicts, which is kept on the pass as
 answered, with that answer's record. Each one kept is named in the `Evidence` section and in the
 merge ask, so the person reads it there. Neither is chased with a fix or a reading taken again.
 
 **The settled answers are the person's answers given before the first edit**, § 43's record among
 them. The implementing role keeps each one with `qa.py settle`, naming where it was given, and
-`qa.py read` prints them, so the brief that hands a QA critic the bundle hands it them too. ⚠️ The
-carrier holds their shape. Whether an answer was the person's, and given before the first edit, is
-the role's to keep true.
+`qa.py read` prints them, so the brief that hands a QA critic the bundle hands it them too.
+⚠️ The carrier holds their shape. Whether an answer was the person's, and given before the first
+edit, is the role's to keep true.
 
 ⛔ **A probe reproduces a finding against the running work or an artifact a reading kept**, never
 against the text of the command a reading ran or of the bundle. A probe that searches the reading's
 own script still reproduces after the reading is fixed in substance, so what it counts is the text
 and not the defect.
 
-⛔ **The QA critic's passes that refuse on one head are bounded by `qa_passes`**
-([§ 46](49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps),
-default 3). Each pass refused on a firing finding is recorded in the bundle against the head. Once
-that many have refused at one head, `confirm` refuses the next before judging it, and the reviewing
-role stops and asks the person, naming the open findings, whether to keep going or to carry them to
-the merge ask. The answer is recorded with `qa.py go`, which refuses one the route gave itself, by
+⛔ **The QA critic's passes that refuse on one head are bounded by `qa_passes`** (§ 46, default 3).
+Each pass refused on a firing finding is recorded in the bundle against the head. Once that many
+have refused at one head, `confirm` refuses the next before judging it, and the reviewing role
+stops and asks the person, naming the open findings, whether to keep going or to carry them to the
+merge ask. The answer is recorded with `qa.py at-cap`, which refuses one the route gave itself, by
 § 43's reading. `keep` allows as many passes again. `carry` lets the next pass confirm with its
 firing findings kept as carried, under the person's name, and a merge policy admits no change whose
 pass carries one. The stop is a bound, like a spent return budget, and not a design question
 ([§ The loop](03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it)).
-A fix moves the head, and a pass at the new head starts its own count. A fix cycle is § 2's to count. Where the findings name the critic's `agent`
-([§ 45](48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced)), the pass carries it and that digest of
-what the critic wrote. The pass is bound to § 44's binding and to a digest of the readings it
-judged, so a commit made after it unseats it,
-and so does a reading taken or a criterion uncovered after it at the same head: the critic never saw
-either.
+A fix moves the head, and a pass at the new head starts its own count: a fix cycle is § 2's to
+count.
 
 ⛔ **The bundle holds only where every criterion of the ledger reads `passing` at the tree's state
 now or `uncovered` with a reason, under a QA critic's pass taken at that same state.** A criterion
@@ -172,13 +171,12 @@ with what a checkout holds, and the bundle is outside every checkout.
 `plugins/mjolnir/scripts/qa.py` is the one carrier. `take` runs one reading and keeps it, refusing a
 command that would reach a live environment. `uncover` refuses a blank reason. `settle` keeps one of
 the person's answers. `confirm` records the QA critic's pass, or the refused pass it counts against
-the cap, and `go` records the person's answer at the cap. `read` reports every criterion's evidence at the tree's state now and exits zero
-only where the bundle holds. `render` prints the body's section, or writes it into a body file in
-place of the one there, before the open-items section where there is none. `ask` reads a body and
-the change's head and exits zero only where the merge ask may be put, printing under `disclosed`
-each finding the pass kept. `path` says where the bundle
-is kept and `form` prints the format. Whether a
-reading exercises the behaviour its criterion names, whether a criterion is about behaviour and so
-owes an artifact, and whether one truly has no reading are the QA critic's and the person's to
-judge. The carrier holds the shape, the binding, the count a pass cannot stand without, and the
-environment.
+the cap, and `at-cap` records the person's answer at the cap. `read` reports every criterion's evidence
+at the tree's state now and exits zero only where the bundle holds. `render` prints the body's
+section, or writes it into a body file in place of the one there, before the open-items section
+where there is none. `ask` reads a body and the change's head and exits zero only where the merge
+ask may be put, printing under `disclosed` each finding the pass kept. `path` says where the bundle
+is kept and `form` prints the format. Whether a reading exercises the behaviour its criterion names,
+whether a criterion is about behaviour and so owes an artifact, and whether one truly has no reading
+are the QA critic's and the person's to judge. The carrier holds the shape, the binding, the count a
+pass cannot stand without, and the environment.
