@@ -53,7 +53,8 @@ configuration from, at any depth, and every CI definition that runs them. A crit
 already answers is read by that check rather than by a test written again
 ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#the-form-a-criterion-is-read-in)). The names are the tools' own; a project whose
 enforcement lives elsewhere names it in `sources`, and a project naming any source is read from
-what it names alone.
+what it names alone. Those files are something to read, so they run the step under `lookup: never`
+too.
 
 ⛔ **The step runs unless the project states nothing to read and `lookup: never`.** A project stating
 no block at all therefore gets the lookup, which is the one default on this surface that changes

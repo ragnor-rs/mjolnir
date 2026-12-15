@@ -773,9 +773,18 @@ def brief(ledger: reader.Block, ident: str, interface: str, root: str,
         raise LedgerError(f"the writer is handed one path or more to write ({CITATION}).")
     tree = top(root)
     own = _own_paths(entry)
+    others: set[str] = set()
+    for other in reader.as_blocks(ledger.get("criteria")):
+        if other.get("id") != ident:
+            others |= _own_paths(other)
     write: list[reader.Value] = []
     for given in paths:
         relative = _inside(root, given)
+        if relative in others:
+            raise LedgerError(
+                f"{relative} is a path another criterion's brief or test holds; a path is one "
+                f"criterion's, so giving it back never removes another's test ({CITATION})."
+            )
         if os.path.lexists(os.path.join(tree, relative)) and relative not in own:
             raise LedgerError(
                 f"{relative} already exists and is not a path this criterion's own brief or test "
@@ -1121,7 +1130,9 @@ def classify(path: str, item: str, ident: str, form: str, command: str | None = 
         ledger = load(path, item)
         entry = _criterion(ledger, ident)
         previous = entry.get("form")
-        if previous != form or form != TEST_FORM:
+        # ⛔ A first classification as `test` keeps what the criterion already holds: a test
+        # registered before it was classified is still the test that reads it.
+        if form != TEST_FORM or previous not in (None, TEST_FORM):
             for dropped in ("test", "check", "evidence", "reason"):
                 entry.pop(dropped, None)
             entry["state"] = STATED
@@ -1979,7 +1990,23 @@ def self_test() -> int:
         check_that("giving back a registered test's file drops the registration",
                    "test" not in reader.as_blocks(load(forms, "9").get("criteria"))[0]
                    and not os.path.exists(os.path.join(root, "n1.sh")))
+        classify(forms, "9", "c3", TEST_FORM)
+        ok, said = refused(lambda: hand_out(forms, "9", "c3", "x", root, ["n1.sh"]),
+                           "another criterion's")
+        check_that("⛔ a path another criterion's brief holds is briefed to no second criterion, "
+                   "so giving it back never removes another's test", ok, said)
         os.remove(forms)
+        early = item_file(store, repository_key(root), "10")
+        init(early, "10", ["registered before it was classified"])
+        plant("n3.sh", "exit 1\n")
+        n3 = file_digests(root, ["n3.sh"])
+        register_test(early, "10", "c1", root, n3, "sh n3.sh",
+                      observe_red(root, config, n3, "sh n3.sh"))
+        classify(early, "10", "c1", TEST_FORM)
+        check_that("a first classification as `test` keeps a test registered before it",
+                   "test" in reader.as_blocks(load(early, "10").get("criteria"))[0])
+        os.remove(early)
+        os.remove(os.path.join(root, "n3.sh"))
 
         print("\nThe iteration count, across windows:")
         check_that("the first iteration counts one", iterate(path, "7") == 1)

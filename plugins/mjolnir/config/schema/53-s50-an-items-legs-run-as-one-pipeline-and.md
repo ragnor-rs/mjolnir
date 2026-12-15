@@ -148,21 +148,22 @@ one attempt whatever the setting says, and `plan` names why.
 Where several run, the first pass goes in this order. Every later pass runs in the claim tree alone:
 
 1. **The tests leg**, in the claim tree: the implementing leg up to its tests and not past them. It
-   leaves every criterion with a confirmed test or uncovered with its reason
-   ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)), so every attempt is
-   graded by the same tests.
+   classifies every criterion and leaves each with a confirmed test, a check the repository
+   already runs, or uncovered with its reason
+   ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#the-form-a-criterion-is-read-in)), so every attempt is
+   graded by the same tests and checks.
 2. **The cut**, `orchestrate.py cut`: one tree per attempt, from the claim tree's head, with every
    registered test file laid over it. ⛔ A claim tree holding any other work beyond its head is
-   refused, and so is a criterion with neither a confirmed test nor a reason.
+   refused, and so is a criterion with neither a confirmed test, a check nor a reason.
 3. **One implementing leg per attempt**, run side by side, each told its own tree and told to change
    neither the ledger nor a test file. Since an attempt records nothing, its hand-over is read with
    `ledger.py grade` at its tree, never with `ledger.py read`.
 4. **The settling**, `orchestrate.py settle`. It grades every attempt by running each confirmed test
-   in that attempt's tree (`ledger.py grade`, which records nothing). The attempt holding the most
+   and each check in that attempt's tree (`ledger.py grade`, which records nothing). The attempt holding the most
    criteria wins, and on a tie the lowest-numbered one does. Its work is carried into the claim tree
    as a diff from the base, leaving out the laid tests. ⛔ Every attempt tree is then removed, the
-   winner's included, and the removal is read back. Each confirmed test is then recorded once in the
-   claim tree, so the goal reads the carried work rather than a ledger nothing wrote to. The
+   winner's included, and the removal is read back. Each confirmed test and each check is then
+   recorded once in the claim tree, so the goal reads the carried work rather than a ledger nothing wrote to. The
    settling runs whatever the attempts returned, and the winner's own return is the one the pipeline
    goes on with. A settling that refuses keeps the trees for the person, and `orchestrate.py
    discard` removes them, carrying nothing.

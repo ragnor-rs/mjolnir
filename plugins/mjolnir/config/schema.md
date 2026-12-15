@@ -438,7 +438,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - Which carriers are classified, and where each classification lives
   - The word, and why it is not `readiness`
 - 59. The practices a project's software is written to, collected, looked up and read against
-  [65-s59-the-practices-a-projects-software-is.md](schema/65-s59-the-practices-a-projects-software-is.md) · 14.8 KB
+  [65-s59-the-practices-a-projects-software-is.md](schema/65-s59-the-practices-a-projects-software-is.md) · 14.9 KB
   - What the project states about its practices
   - What a lookup sends, and what it may not
   - The practice note, and what it has to carry

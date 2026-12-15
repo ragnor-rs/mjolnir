@@ -167,14 +167,20 @@ def decide(resolved: reader.Config, root: str) -> reader.Block:
     patterns = reader.as_texts(resolved.get(reader.PRACTICES_SOURCES) or [])
     stated_record = resolved.get(reader.PRACTICES_RECORD)
     record = _inside(root, stated_record, "the record") if isinstance(stated_record, str) else None
-    if not patterns and record is None and lookup == NEVER:
+    # ⛔ Where the project names no source, the checks the repository already runs
+    # are read instead of nothing: a criterion one of them answers is a check, not a
+    # test somebody writes again (§ 44). They are something to read, so they run the step.
+    enforced = enforcement(root) if not patterns else []
+    if not patterns and record is None and lookup == NEVER and not enforced:
         return {
             "runs": False,
             "sources": [],
             "record": None,
             "files": [],
+            "enforcement": [],
             "lookup": False,
             "reason": "`practices` names no source and no record and states `lookup: never`, "
+            "and the repository tracks no lint or CI configuration, "
             f"so no role reads a practice and no reply mentions one ({CITATION}).",
         }
     resolved_sources: list[reader.Block] = []
@@ -195,10 +201,6 @@ def decide(resolved: reader.Config, root: str) -> reader.Block:
     record_exists = record is not None and os.path.isfile(os.path.join(root, record))
     if record is not None and record_exists and record not in files:
         files.append(record)
-    # ⛔ Where the project names no source, the checks the repository already runs
-    # are read instead of nothing: a criterion one of them answers is a check, not a
-    # test somebody writes again (§ 44).
-    enforced = enforcement(root) if not patterns else []
     return {
         "runs": True,
         "sources": [*resolved_sources],
@@ -787,6 +789,11 @@ def self_test() -> int:
             os.makedirs(os.path.join(repository, "docs"))
             with open(os.path.join(repository, "docs", "a.md"), "w", encoding="utf-8") as handle:
                 handle.write("# A\n")
+            quiet = decide(_resolved("practices:\n  sources: []\n  lookup: never\n"), repository)
+            check_that("⛔ with no source, no record and `lookup: never`, the repository's own "
+                       "checks still run the step and are listed",
+                       quiet["runs"] is True and quiet["enforcement"] == [
+                           ".github/workflows/lint.yml", "web/.stylelintrc.json"], f"{quiet}")
             named = decide(_resolved("practices:\n  sources: [\"docs/*.md\"]\n"), repository)
             check_that("a project naming its sources lists no enforcement beside them",
                        named["enforcement"] == [], f"{named}")
