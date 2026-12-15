@@ -645,8 +645,7 @@ what was true when it was taken. A **configured limit**, such as § 38's size ce
 follow a file's edits. A **figure a carrier prints** is read the moment it is wanted.
 
 The surface's index is the measured case: each entry carried its part's size, so every change to
-the surface rewrote it. The checker's check 15 refuses a size or a line count stated beside a file
-of this repository on an undated line.
+the surface rewrote it.
 
 ### What an acceptance condition is written as
 

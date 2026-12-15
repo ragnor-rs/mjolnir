@@ -113,7 +113,7 @@ renumbered every reference below, and the run stayed green.
 | 12 | `ruling ordinals are unique and contiguous` | Every ruling's ordinal names one row, and every ordinal from one to the largest stated names a row | the first column of every rulings table, one in a ruling's own `###` unit included, not the order its rows are written in | computed |
 | 13 | `the index lists every part as it stands` | The index is byte for byte the parts' render: each one's heading, file and `###` headings, in order | the index against every part | computed |
 | 14 | `no leg asks a design question after the first edit` | No leg asks with options or the question tool after the first edit; both citers cite the rule | implement, review, first finishing pass | forbidding |
-| 15 | `no artifact carries a figure computed from the repository's files` | No undated size or line count beside a file of this repository | every document | forbidding |
+| 15 | `no artifact carries a figure computed from the repository's files` | No undated size or line count beside a file of this repository | every document with a role | forbidding |
 
 Check 2 runs in the direction nobody checks by hand: a section added to the schema with nothing
 recording why it has that shape fails the build when it is added. It holds **every level the

@@ -1431,11 +1431,45 @@ def check_no_leg_asks_a_design_question_after_the_first_edit(tree: Tree) -> list
 FIGURE_PART = f"{PARTS}/03-the-loop.md"
 FIGURE_ANCHOR = "a-figure-computed-from-the-repositorys-own-files-is-read-when-wanted-never-kept"
 SIZE_FIGURE = re.compile(
-    r"\b\d[\d,]*(?:\.\d+)?\s?(?:KB|kB|MB|bytes|tokens|lines)\b|\b\d[\d,]*-line\b")
+    r"\b\d[\d,]*(?:\.\d+)?k?\s?(?:KB|kB|MB|bytes|tokens|lines)\b|\b\d[\d,]*-line\b")
 FILE_NAMED = re.compile(r"\]\(([^)\s#]+)|`([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)`")
 ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 # How far apart a figure and the file it is about may sit, on one line, in one cell and sentence.
 FIGURE_REACH = 40
+
+
+def _figure_units(text: str) -> Iterator[tuple[int, str]]:
+    """(first line index, text) for every table row and every paragraph outside a fence.
+
+    A paragraph is joined across its wrap, so a figure and its file a wrap apart are one sentence.
+    """
+    lines = text.splitlines()
+    fenced = {index for begin, end in fences(text)
+              for index in range(begin, len(lines) if end is None else end + 1)}
+    start, held = 0, []
+    for index, line in enumerate(lines + [""]):
+        row = line.lstrip().startswith("|")
+        if index in fenced or not line.strip() or row or line.lstrip().startswith("#"):
+            if held:
+                yield start, " ".join(" ".join(held).split())
+                held = []
+            if row and index not in fenced:
+                yield index, line
+            continue
+        if not held:
+            start = index
+        held.append(line)
+
+
+def _names_a_file_here(tree: Tree, path: str, target: str) -> bool:
+    """Whether a link or a backticked path names a file of this repository.
+
+    ⛔ A bare name is read beside the document only: `README.md` in a sentence about another
+    project names that project's file, so only a path with a directory in it is read from the root.
+    """
+    local = os.path.normpath(os.path.join(os.path.dirname(path), target))
+    candidates = [local] + ([target] if "/" in target else [])
+    return any(t in tree.text or os.path.exists(tree._abs(t)) for t in candidates)
 
 
 def check_no_artifact_carries_a_figure_computed_from_the_repositorys_files(
@@ -1443,38 +1477,44 @@ def check_no_artifact_carries_a_figure_computed_from_the_repositorys_files(
     """No document states a size of a file of this repository beside the file, undated.
 
     ⛔ Here because the surface's index carried each part's size, so every edit to a part rewrote
-    the index and two changes in flight conflicted on it (issue 723). ⚠️ Lexical: a figure stated
-    without naming its file beside it ("the carriers run 69 to 381 lines") passes, which the
-    loop's rule binds and review holds. A line carrying an ISO date is a recorded measurement.
+    the index and two changes in flight conflicted on it (issue 723). Read per sentence of a
+    paragraph joined across its wrap, and per table row, where the figure may sit in the cell
+    next to the file's. ⚠️ Lexical: a figure stated without naming its file beside it ("the
+    carriers run 69 to 381 lines") passes, which the loop's rule binds and review holds. A
+    sentence carrying an ISO date is a recorded measurement.
     """
     problems = []
     for path in [SURFACE] + tree.parts + tree.prose:
-        text = tree.text.get(path, "")
-        # ⛔ Fences only: `shown_lines` covers inline code too, and a backticked path is one of
-        # the two ways a line names the file its figure is about.
-        fenced = {index for begin, end in fences(text)
-                  for index in range(begin, len(text.splitlines()) if end is None else end + 1)}
-        for index, line in enumerate(text.splitlines()):
-            if index in fenced or ISO_DATE.search(line) or not SIZE_FIGURE.search(line):
-                continue
-            for named in FILE_NAMED.finditer(line):
-                target = named.group(1) or named.group(2)
-                local = os.path.normpath(os.path.join(os.path.dirname(path), target))
-                if not any(t in tree.text or os.path.exists(tree._abs(t)) for t in (local, target)):
+        for start, unit in _figure_units(tree.text.get(path, "")):
+            # ⚠️ `str()` because `re.split` is typed `list[str | Any]`, which strict typing refuses.
+            for sentence in (str(part) for part in SENTENCE_END.split(unit)):
+                if ISO_DATE.search(sentence) or not SIZE_FIGURE.search(sentence):
                     continue
-                for figure in SIZE_FIGURE.finditer(line):
-                    start, end = (named.end(), figure.start()) if figure.start() >= named.end() \
-                        else (figure.end(), named.start())
-                    gap = line[start:end]
-                    if len(gap) <= FIGURE_REACH and "|" not in gap and ". " not in gap:
-                        problems.append(
-                            f"{path}: line {index + 1} states `{figure.group(0)}` of "
-                            f"`{target}`, a figure computed from a file of this repository that "
-                            f"moves with every edit to it. Read it when wanted, by "
-                            f"{FIGURE_PART}#{FIGURE_ANCHOR}, or date it as a measurement."
-                        )
-                        break
+                found = _figure_beside_a_file(tree, path, sentence)
+                if found:
+                    problems.append(
+                        f"{path}: line {start + 1} states `{found[0]}` of `{found[1]}`, a figure "
+                        f"computed from a file of this repository that moves with every edit to "
+                        f"it. Read it when wanted, by {FIGURE_PART}#{FIGURE_ANCHOR}, or date it "
+                        "as a measurement."
+                    )
     return problems
+
+
+def _figure_beside_a_file(tree: Tree, path: str, sentence: str) -> tuple[str, str] | None:
+    """The first figure within reach of a file of this repository named in the sentence."""
+    for named in FILE_NAMED.finditer(sentence):
+        target = named.group(1) or named.group(2)
+        if not _names_a_file_here(tree, path, target):
+            continue
+        for figure in SIZE_FIGURE.finditer(sentence):
+            start, end = (named.end(), figure.start()) if figure.start() >= named.end() \
+                else (figure.end(), named.start())
+            gap = sentence[start:end]
+            # One cell boundary is the cell beside the file's; two are another column's.
+            if len(gap) <= FIGURE_REACH and gap.count("|") <= 1:
+                return figure.group(0), target
+    return None
 
 
 CHECKS = [
@@ -2525,6 +2565,26 @@ def _plant_a_line_count_of_a_tracked_file(tree: Tree) -> Tree:
     return tree
 
 
+def _plant_a_line_count_across_a_wrap(tree: Tree) -> Tree:
+    """The file and its figure in one sentence, the wrap falling between them."""
+    path = DESIGN_QUESTION_CITERS[1]
+    tree.text[path] += "\nThe checker, `tools/check_single_source.py`, is\n2,700 lines long.\n"
+    return tree
+
+
+def _plant_a_size_in_the_cell_beside_the_file(tree: Tree) -> Tree:
+    path = DESIGN_QUESTION_CITERS[1]
+    tree.text[path] += "\n| file | size |\n|---|---|\n| `tools/check_single_source.py` | 412 lines |\n"
+    return tree
+
+
+def _plant_a_bare_name_about_another_project(tree: Tree) -> Tree:
+    """A figure about another project's file that shares a name with one here."""
+    path = DESIGN_QUESTION_CITERS[1]
+    tree.text[path] += "\nThe adopter's own `README.md` ran 1,139 lines.\n"
+    return tree
+
+
 def _plant_a_dated_measurement(tree: Tree) -> Tree:
     """A size of a file of this repository, recorded with the date it was measured."""
     tree.text[FIGURE_PART] += ("\nMeasured 2026-12-15: [the first part](00-the-configuration-"
@@ -2623,6 +2683,10 @@ VIOLATIONS = [
      "an index entry carrying a size", _plant_an_index_entry_carrying_a_size),
     ("no artifact carries a figure computed from the repository's files",
      "a line count beside a tracked file", _plant_a_line_count_of_a_tracked_file),
+    ("no artifact carries a figure computed from the repository's files",
+     "a line count a wrap away from its file", _plant_a_line_count_across_a_wrap),
+    ("no artifact carries a figure computed from the repository's files",
+     "a size in the cell beside its file", _plant_a_size_in_the_cell_beside_the_file),
 ]
 
 
@@ -2665,6 +2729,8 @@ EXEMPTIONS = [
      _plant_an_ask_before_the_first_edit),
     ("no artifact carries a figure computed from the repository's files", "a dated measurement",
      _plant_a_dated_measurement),
+    ("no artifact carries a figure computed from the repository's files",
+     "a bare name about another project", _plant_a_bare_name_about_another_project),
     ("ruling ordinals are unique and contiguous", "a ruling's form shown inside a fence",
      _plant_a_ruling_shown_inside_a_fence),
     ("outcomes live in the surface or a work item", "a ruling's form shown inside a fence",
