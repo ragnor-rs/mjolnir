@@ -3228,24 +3228,24 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         )
         # ⛔ § 7's route to the person: the same claim, with nothing behind it, is the person's
         # and is put to nobody, where the same tree read as nobody's is said unprompted.
-        asked = [v for v in report.kept if v.attention]
-        theirs = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [],
+        asked_first = [v for v in report.kept if v.attention]
+        person_report = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [],
                        person=lambda _branch: True)
         suite.ok(
             "⛔ a claim with nothing behind it on an item the person writes by hand is kept as "
             "theirs, and said to nobody unprompted",
-            bool(asked) and Path(tree).exists()
-            and any("by hand" in v.reason and not v.attention for v in theirs.kept)
-            and "2-in-flight" not in theirs.message(),
-            theirs.report(),
+            bool(asked_first) and Path(tree).exists()
+            and any("by hand" in v.reason and not v.attention for v in person_report.kept)
+            and "2-in-flight" not in person_report.message(),
+            person_report.report(),
         )
-        unread = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [],
+        unread_report = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [],
                        person=lambda _branch: None)
         suite.ok(
             "⛔ a route that went unread keeps the claim's own reading and names what it lost",
             any(v.attention and any("by hand" in u for u in v.unestablished)
-                for v in unread.kept),
-            unread.report(),
+                for v in unread_report.kept),
+            unread_report.report(),
         )
         # ⛔ The arm § 10 cares about most: a branch whose landing could not be *established* reads
         # exactly like one that has not landed, and only one of the two is a sentence a reader can

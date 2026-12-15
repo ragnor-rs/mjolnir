@@ -20648,13 +20648,14 @@ def self_test() -> int:
     # violation the route exists against -- an item the person writes by hand
     # handed to the implementing leg -- and it reddens this arm.
     by_hand: Block = {"label": PLANTED_ROUTE_LABEL, "kind": PERSON_KIND}
-    for label, routes, wanted in [
+    person_cases: list[tuple[str, list[Value], str]] = [
         ("an item a label routes to the person is the person's, never the loop's",
          [by_hand], f"{PERSON_KIND} None None"),
         ("a route to the person beside a carrier's route for the same item is a stop",
          [by_hand, {"label": "another label", "carrier": "another", "kind": "skill"}],
          f"stop {ROUTES_KEY}"),
-    ]:
+    ]
+    for label, routes, wanted in person_cases:
         answered = _routed(routes, [PLANTED_ROUTE_LABEL, "another label"], written=False)
         check(label, answered == wanted, f"answered {answered!r}")
     design: Block = {"label": PLANTED_ROUTE_LABEL, "carrier": PLANTED_CARRIER, "kind": "skill"}

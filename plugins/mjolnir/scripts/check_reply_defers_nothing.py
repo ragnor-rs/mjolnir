@@ -1716,12 +1716,12 @@ def _goal_suite() -> int:
     ledger.init(path, "7", ["the export carries the field"])
     # ⛔ The same open goal, read twice: the person's route hands nothing back and spends no
     # return, and the route unread keeps the hand-back it would otherwise be.
-    theirs = goal_reading(root, person=lambda _item: True)
+    by_hand_goal = goal_reading(root, person=lambda _item: True)
     check("an open goal on an item the person writes by hand blocks nothing and says nothing",
-          theirs == {} and iterations(path) in (None, 0), (theirs, iterations(path)))
-    unread = goal_reading(root, person=lambda _item: None)
+          by_hand_goal == {} and iterations(path) in (None, 0), (by_hand_goal, iterations(path)))
+    unread_goal = goal_reading(root, person=lambda _item: None)
     check("⛔ and with its route unread the same goal is handed back",
-          unread.get("block") is True, unread)
+          unread_goal.get("block") is True, unread_goal)
 
     print("\nAsserting a stop over agents the session dispatched spends no return:")
     import entering  # noqa: PLC0415 -- the path is set at the top of this suite

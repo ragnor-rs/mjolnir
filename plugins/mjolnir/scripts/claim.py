@@ -1908,9 +1908,8 @@ def _words_from_tracker(skills_root: str | Path) -> WordsReader:
             raise ClaimError(str(refused)) from refused
         if not answered.performed:
             raise ClaimError(str(answered.detail))
-        held = answered.result if isinstance(answered.result, Mapping) else {}
-        nested = held.get("fields")
-        places = [held, nested] if isinstance(nested, Mapping) else [held]
+        held = config.as_block(config.as_value(answered.result))
+        places = [held, config.as_block(held.get("fields"))]
         words: list[str] = []
         for place in places:
             for key in ROUTE_FIELDS:

@@ -3711,21 +3711,23 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
               == [{"number": 7, "state": "open", "url": None}], repr(found["items"]))
         # § 7's route to the person: the same claim on 43 is theirs, and 41's is untouched, its
         # change being work behind it. ⛔ An unread route keeps the abandoned reading.
-        by_hand = in_flight(clone, tree_dir="trees", prefixes=("feature",), titles=titled,
-                            changes=one_change, occupants=in_the_second, here=clone,
-                            persons=lambda item: True)
-        theirs = {one["item"]: one for one in by_hand["items"]}
+        person_flight = in_flight(clone, tree_dir="trees", prefixes=("feature",),
+                                  titles=titled, changes=one_change,
+                                  occupants=in_the_second, here=clone,
+                                  persons=lambda item: True)
+        person_items = {one["item"]: one for one in person_flight["items"]}
         check("⛔ a claim with nothing behind it on an item the person writes by hand is "
               "theirs, and is not put to them as possibly abandoned",
-              theirs["43"]["holder"] == PERSONS and "by hand" in theirs["43"]["said"]
-              and theirs["41"]["holder"] == HELD_ELSEWHERE, repr(theirs))
+              person_items["43"]["holder"] == PERSONS
+              and "by hand" in person_items["43"]["said"]
+              and person_items["41"]["holder"] == HELD_ELSEWHERE, repr(person_items))
         unread_route = in_flight(clone, tree_dir="trees", prefixes=("feature",), titles=titled,
                                  changes=one_change, occupants=in_the_second, here=clone,
                                  persons=lambda item: None)
-        kept = {one["item"]: one for one in unread_route["items"]}["43"]
+        unread_43 = {one["item"]: one for one in unread_route["items"]}["43"]
         check("⛔ a route that went unread keeps the claim's own reading and names what it lost",
-              kept["holder"] == POSSIBLY_ABANDONED
-              and any("by hand" in why for why in kept["unestablished"]), repr(kept))
+              unread_43["holder"] == POSSIBLY_ABANDONED
+              and any("by hand" in why for why in unread_43["unestablished"]), repr(unread_43))
         mine = in_flight(clone, tree_dir="trees", titles=titled, changes=one_change,
                          occupants=in_the_second, here=second)
         check("the item whose working copy the session stands in is this session's",
