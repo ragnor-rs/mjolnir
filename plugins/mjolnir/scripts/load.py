@@ -4262,7 +4262,7 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
             return _AnAnswer({"items": self.held.get(value, []), "at_limit": False,
                               "state": "closed" if value in self.closed else "open"})
 
-    unlisted = iteration(release, _Unlisted({"0.1.0"}, {
+    sequence_read = iteration(release, _Unlisted({"0.1.0"}, {
         "0.1.0": [{"number": 86, "state": "closed", "status": "Done"}],
         "0.2.0": [{"number": 87, "state": "open", "status": "Todo"}],
         "0.3.0": [{"number": 88, "state": "closed", "status": "Done"},
@@ -4272,10 +4272,10 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
     check("⛔ with the open listing unread, a stated sequence is read value by value as the "
           "closing-out pass reads it: a value whose own read is closed is passed over, the "
           "next one is shown, and the listing is said as unread",
-          [(one["value"], one["shown"], one["ordered"]) for one in unlisted["values"]]
+          [(one["value"], one["shown"], one["ordered"]) for one in sequence_read["values"]]
           == [("0.1.0", False, True), ("0.2.0", True, True), ("0.3.0", False, True)]
           and any("the ordering record's sequence was read" in one
-                  for one in unlisted["unread"]), repr(unlisted))
+                  for one in sequence_read["unread"]), repr(sequence_read))
     every_ordered = iteration(release, _ATracker(reads, listed=undated, held=milestones),
                               ordered=stated_order, every=True)
     check("every open milestone is shown, in the stated order, where that is asked for",
