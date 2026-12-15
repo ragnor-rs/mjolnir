@@ -83,7 +83,6 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 import port  # noqa: E402
-import throttle  # noqa: E402
 
 from adapters import _code_host_closing as closing_reading  # noqa: E402
 from adapters import _code_host_comments as conversation  # noqa: E402
@@ -229,7 +228,7 @@ def _subprocess_gh(args: list[str], parse: bool) -> Value:
     except subprocess.CalledProcessError as error:
         stderr: object = error.stderr
         printed: object = error.stdout
-        _refuse_a_throttle(shown, f"{printed or ''}\n{stderr or ''}")
+        port.refuse_a_throttle(shown, str(printed or ""), str(stderr or ""))
         raise port.HostUnavailable(
             f"`{shown}` failed: {str(stderr).strip() or 'no stderr'}"
         ) from None
@@ -252,20 +251,6 @@ def _subprocess_gh(args: list[str], parse: bool) -> Value:
         ) from None
 
 
-def _refuse_a_throttle(shown: str, printed: str) -> None:
-    """Raise `port.HostThrottled` where a failed call's printed text is a rate-limit refusal.
-
-    ⛔ Never the host not answering: the host answered with a refusal that lifts
-    after a wait, and `Port.invoke` reports it `throttled` with that wait. The
-    calls here print no headers, so the wait is GitHub's floor.
-    """
-    found = throttle.reading(printed)
-    if found is not None:
-        raise port.HostThrottled(
-            f"`{shown}` was refused for a rate limit: {found.said or 'the host gave no line'}",
-            found.wait,
-            found.source,
-        )
 
 
 # The named seam, as the implementations after this one have. ⚠️ Added later than
@@ -400,7 +385,7 @@ def _label_exists(repo: str, label: str) -> bool:
     # *absent*, which is the reading that invents an answer.
     if NOT_FOUND in done.stderr:
         return False
-    _refuse_a_throttle(f"gh api repos/{repo}/labels/{label}", f"{done.stdout}\n{done.stderr}")
+    port.refuse_a_throttle(f"gh api repos/{repo}/labels/{label}", done.stdout, done.stderr)
     raise port.HostUnavailable(
         f"`gh api repos/{repo}/labels/{label}` failed with neither a label nor a "
         f"`404`: {done.stderr.strip() or 'no stderr'}. Whether this repository has "

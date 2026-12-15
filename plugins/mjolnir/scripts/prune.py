@@ -1741,7 +1741,7 @@ def confirmed_merge(
 
 def _printed(proc: "subprocess.CompletedProcess[str]") -> str:
     """What the client printed: its body where it answered, both streams where it did not."""
-    return proc.stdout if proc.returncode == 0 else f"{proc.stdout}\n{proc.stderr}"
+    return proc.stdout if proc.returncode == 0 else throttle.refused_text(proc.stdout, proc.stderr)
 
 
 def _unread(printed: str, unread: str) -> str:
@@ -1752,10 +1752,7 @@ def _unread(printed: str, unread: str) -> str:
     rather than at once.
     """
     found = throttle.reading(printed)
-    if found is None:
-        return unread
-    return (f"{unread}: the host refused the read for a rate limit (“{found.said}”), and the "
-            f"wait is {throttle.stated(found)}")
+    return unread if found is None else throttle.noted(unread, found)
 
 
 def merged_on_host(

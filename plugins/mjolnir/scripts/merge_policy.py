@@ -192,16 +192,20 @@ def tier_reading(tiers: list[reader.Block], files: list[reader.Block]) -> Readin
 
 def run_host(args: list[str]) -> tuple[int, str]:
     """One call to the host's client; a failure to run it is an exit status, never a raise."""
+    # ⛔ An `api` call asks for the response's headers, where the host states how
+    # long a refusal for a rate limit lasts; they are taken out of a body that answered.
+    included = args[:1] == ["api"]
+    sent = ["api", "--include", *args[1:]] if included else args
     try:
-        done = subprocess.run(["gh", *args], capture_output=True, text=True, check=False,
+        done = subprocess.run(["gh", *sent], capture_output=True, text=True, check=False,
                               timeout=HOST_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired) as error:
         return 1, f"{type(error).__name__}: {error}"
     # ⛔ Standard error too where the call failed: it is where the client prints
     # the host's own line, a refusal for a rate limit's among them.
     if done.returncode != 0:
-        return done.returncode, f"{done.stdout}\n{done.stderr}"
-    return done.returncode, done.stdout
+        return done.returncode, throttle.refused_text(done.stdout, done.stderr)
+    return done.returncode, throttle.body_of(done.stdout) if included else done.stdout
 
 
 def _unanswered(printed: str, unread: str, what: str) -> str:

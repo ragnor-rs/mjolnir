@@ -1139,15 +1139,16 @@ def _fetched_under(printed: str) -> tuple[list[day_log.HostRow], Optional[str]]:
     def refused(command: list[str], **_keywords: object) -> "subprocess.CompletedProcess[str]":
         return subprocess.CompletedProcess(command, 1, "", printed)
 
-    held = (shutil.which, subprocess.run)
+    held_which: object = shutil.which
+    held_run: object = subprocess.run
     setattr(shutil, "which", a_client)
     setattr(subprocess, "run", refused)
     try:
         return day_log._fetch_host(  # noqa: SLF001
             ["an-owner/a-name"], dt.datetime(2026, 10, 1, tzinfo=dt.timezone.utc))
     finally:
-        setattr(shutil, "which", held[0])
-        setattr(subprocess, "run", held[1])
+        setattr(shutil, "which", held_which)
+        setattr(subprocess, "run", held_run)
 
 
 def _in_comment(source: str, position: int) -> bool:

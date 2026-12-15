@@ -1904,10 +1904,9 @@ def open_changes(root: str, remote: str) -> tuple[Optional[dict[str, Change]], O
         # ⛔ A refusal for a rate limit is unread like any failure and named as one,
         # with the wait its answer states: never *did not answer*, which reads as a
         # call to make again at once.
-        found = throttle.reading(f"{proc.stdout}\n{proc.stderr}")
-        if found is not None:
-            return None, (f"the host refused the list for a rate limit (“{found.said}”), and "
-                          f"the wait is {throttle.stated(found)}")
+        refused = throttle.reading(throttle.refused_text(proc.stdout, proc.stderr))
+        if refused is not None:
+            return None, throttle.noted("the host's list of open changes went unread", refused)
         return None, "the host did not answer"
     try:
         parsed: object = json.loads(proc.stdout or "[]")
@@ -4555,7 +4554,9 @@ def _listed_under(printed: str) -> tuple[Optional[dict[str, Change]], Optional[s
     def refused(command: list[str], **_keywords: object) -> object:
         return subprocess.CompletedProcess(command, 1, "", printed)
 
-    held = (carrier.remote_url, carrier.host_slug, shutil.which, subprocess.run)
+    held = (carrier.remote_url, carrier.host_slug)
+    held_which: object = shutil.which
+    held_run: object = subprocess.run
     setattr(carrier, "remote_url", a_remote)
     setattr(carrier, "host_slug", a_slug)
     setattr(shutil, "which", a_client)
@@ -4565,8 +4566,8 @@ def _listed_under(printed: str) -> tuple[Optional[dict[str, Change]], Optional[s
     finally:
         setattr(carrier, "remote_url", held[0])
         setattr(carrier, "host_slug", held[1])
-        setattr(shutil, "which", held[2])
-        setattr(subprocess, "run", held[3])
+        setattr(shutil, "which", held_which)
+        setattr(subprocess, "run", held_run)
 
 
 def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom

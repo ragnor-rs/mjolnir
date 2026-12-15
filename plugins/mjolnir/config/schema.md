@@ -3970,11 +3970,11 @@ writes a merge as unquoted text reads as one, so a repair carrying such text is 
 harness's file tools.
 
 **A read the host refused for a rate limit, or one stopped at its bound, is an unestablished record
-named as which it was.** A refusal names the rate limit, the wait the refused answer states — its
-`retry-after`, else its reset, else a minute — and the re-run; a read stopped at its bound names the
-bound in seconds and the re-run. Neither is *the host did not answer* and neither is an empty
-answer, so a merge is refused by the irreversible row and a reversible call proceeds, saying which
-read it could not make.
+named as which it was.** A refusal names the rate limit, the wait the refused answer states — read
+as [§ 29](#the-run-operations-and-what-each-absence-does) states it — and the re-run; a read stopped
+at its bound names the bound in seconds and the re-run. Neither is *the host did not answer* and
+neither is an empty answer, so a merge is refused by the irreversible row and a reversible call
+proceeds, saying which read it could not make.
 
 ⛔ **A guard never waits.** A hook ended at its own time limit lets its call through unheld, which is
 [ruling 56](../../../docs/divergences-and-rulings.md)'s reason, so the guard makes one host call per

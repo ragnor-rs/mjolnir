@@ -1389,8 +1389,13 @@ def patch_lines(diff: str) -> list[str] | None:
 
 
 def same_content(slug: str, base: str, approved: str, head: str,
-                 run: HostRun | None = None) -> tuple[bool, str]:
-    """(whether both commits carry one change against the base, why not where not)."""
+                 run: HostRun | None = None) -> tuple[bool | None, str]:
+    """(whether both commits carry one change against the base, why not where not).
+
+    ⛔ None where either diff went unread -- stopped at its bound, refused for a rate
+    limit, or failed: an unread comparison is no answer that the two differ, and
+    the caller refuses it as unestablished rather than asking a person again.
+    """
     runner = run if run is not None else _run_host
     read: list[list[str]] = []
     for commit in (approved, head):
@@ -1402,12 +1407,12 @@ def same_content(slug: str, base: str, approved: str, head: str,
                 HOST_TIMEOUT,
             )
         except subprocess.TimeoutExpired:
-            return False, _timed_out(what, HOST_TIMEOUT)
+            return None, _timed_out(what, HOST_TIMEOUT)
         except Exception as error:  # noqa: BLE001 -- any failure is a named absence
-            return False, f"{type(error).__name__} while reading what {commit} changes"
+            return None, f"{type(error).__name__} while reading what {commit} changes"
         lines = patch_lines(out) if code == 0 else None
         if code != 0:
-            return False, _throttled(out, what) or f"the host did not say {what}"
+            return None, _throttled(out, what) or f"the host did not say {what}"
         if lines is None:
             return False, f"what {commit} changes includes a binary file the diff does not show"
         if not any(lines):
@@ -1466,7 +1471,8 @@ def _run_host(args: list[str], timeout: int) -> tuple[int, str]:
     proc = subprocess.run(["gh", *sent], capture_output=True, timeout=timeout)
     printed = proc.stdout.decode("utf-8", errors="replace")
     if proc.returncode != 0:
-        return proc.returncode, f"{printed}\n{proc.stderr.decode('utf-8', errors='replace')}"
+        return proc.returncode, throttle.refused_text(
+            printed, proc.stderr.decode("utf-8", errors="replace"))
     return proc.returncode, throttle.body_of(printed) if included else printed
 
 
@@ -1949,6 +1955,13 @@ def held_to_record(config: Reading, slug: str, number: str, *, host: HostRun | N
             same, why = same_content(slug, base, approved, head, run=host)
             if same:
                 return {}
+            if same is None:
+                return _deny(
+                    f"This command merges {slug}#{number} at {head}, and whether it carries the "
+                    f"change approved at {approved} could not be established: {why}. ⛔ Refused "
+                    "rather than allowed: a merge is not undone, and an unread comparison is not "
+                    f"one that differs ({RECORD_CITATION})."
+                )
         return _unapproved(config, slug, number, head, mode, asked,
             f"This command merges {slug}#{number} at {head}, and the answer to "
             f"`{MERGE_QUESTION}` recorded on it was given at {approved}: {why} "
@@ -2423,7 +2436,7 @@ def _run_host_in(args: list[str], root: str, timeout: int) -> tuple[int, str]:
     # ⛔ Standard error too where the call failed: it holds the host's own line,
     # a refusal for a rate limit's and *no change open*'s alike.
     if proc.returncode != 0:
-        return proc.returncode, f"{proc.stdout}\n{proc.stderr}"
+        return proc.returncode, throttle.refused_text(proc.stdout, proc.stderr)
     return proc.returncode, proc.stdout
 
 
@@ -3796,14 +3809,23 @@ def write_record(address: str, question: str, given: str, by: str, at: str,
             f"again ({RECORD_CITATION}).",
             WRITE_UNKNOWN,
         )
+    except OSError as error:
+        # ⛔ The client never started, so nothing was sent: a refusal naming why,
+        # never a traceback.
+        return (
+            f"Refused: the host's client could not be run to record on {slug}#{number} "
+            f"({type(error).__name__}: {error}). ⛔ Nothing was recorded, so a guard reading this "
+            "change still has no answer to read. Run `record` again once the client runs.",
+            1,
+        )
     finally:
         os.unlink(path)
     if code != 0:
-        found = throttle.reading(printed)
-        if found is not None:
+        refused = throttle.reading(printed)
+        if refused is not None:
             return (
                 f"Refused: the host refused the record for {slug}#{number} for a rate limit "
-                f"(“{found.said}”), and the wait is {throttle.stated(found)}. ⛔ Nothing was "
+                f"(“{refused.said}”), and the wait is {throttle.stated(refused)}. ⛔ Nothing was "
                 "recorded, so a guard reading this change still has no answer to read. Run "
                 "`record` again once that wait has passed.",
                 1,
@@ -5806,6 +5828,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check(f"{label}: refused even there, naming both commits",
                   denied(answered) and A_HEAD in reason(answered)
                   and A_LATER_HEAD in reason(answered), repr(answered)[:200])
+        # ⛔ An unread comparison is no answer that the two differ: refused as
+        # unestablished even where the project puts an unrecorded merge to a person,
+        # and never answered by asking the question again.
+        prompting = _a_config([])
+        as_block(prompting.data["host"])["landing"] = {
+            "approval_covers": COVERS_CONTENT, "unrecorded_merge": UNRECORDED_PROMPT}
+        answered = merging(prompting, head=A_LATER_HEAD,
+                           diffs={A_LATER_HEAD: moved[A_LATER_HEAD]})
+        check("an unread comparison is refused as unestablished, never put to a person again",
+              denied(answered) and "could not be established" in reason(answered)
+              and "Put the question" not in reason(answered), repr(answered)[:200])
         # ⛔ The stand-in above cannot reach what the real runner does to the bytes,
         # so the runner itself is asked, against a client that prints both endings.
         client = fresh("client")
@@ -5930,7 +5963,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         def stopped_client(command: list[str], **_keywords: object) -> object:
             raise subprocess.TimeoutExpired(command, HOST_TIMEOUT)
 
-        held_run = subprocess.run
+        held_run: object = subprocess.run
         setattr(subprocess, "run", stopped_client)
         try:
             with contextlib.redirect_stdout(printed_out), contextlib.redirect_stderr(printed_err):

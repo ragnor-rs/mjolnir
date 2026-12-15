@@ -239,14 +239,13 @@ def _through(client: _Client, host: _Host) -> object:
             return host(
                 args, parse=parse, timeout=timeout, tolerate_exit=tolerate_exit, writes=writes
             )
-        held = implementation.subprocess
         setattr(implementation, "subprocess", client)
         try:
             return implementation._client(
                 args, parse=parse, timeout=timeout, tolerate_exit=tolerate_exit, writes=writes
             )
         finally:
-            setattr(implementation, "subprocess", held)
+            setattr(implementation, "subprocess", subprocess)
 
     return transport
 
@@ -1987,7 +1986,6 @@ def self_test() -> int:
         events.clear()
         refused_watch = _Client({watch: [_Printed(1, "", PRIMARY_LIMIT)]}, events)
         failed_run = _Client({watch: [_Printed(1, "X a-workflow failed", "")]}, events)
-        held_client = implementation.subprocess
         try:
             setattr(implementation, "subprocess", failed_run)
             failed_watch = message(lambda: implementation._client(
@@ -1998,7 +1996,7 @@ def self_test() -> int:
                 ["run", "watch", SECOND_RUN], parse=False, timeout=5, tolerate_exit=True,
                 writes=False))
         finally:
-            setattr(implementation, "subprocess", held_client)
+            setattr(implementation, "subprocess", subprocess)
         check(
             "a failed run's watch, exiting 1 with no limit named, still reads as ended",
             failed_watch == "", failed_watch,

@@ -214,7 +214,7 @@ CHANGE_EVENT = "pull_request"
 LIST_SECONDS = 30
 
 # What `settle` ends on where the host's refusal for a rate limit outlasts its
-# bound, and the key its doubling wait is held under. ⛔ A reading of its own and
+# bound, and the key a run's watch holds its doubling wait under. ⛔ A reading of its own and
 # never `timed_out`: the runs were not waited on to the bound, the host refused
 # to be asked.
 THROTTLED = "throttled"
@@ -417,7 +417,7 @@ def _client(
         # limit returns at once, and read as a watch that ended it sends the
         # caller straight back to the host. A failed run's watch names no limit
         # and still reads as ended.
-        _refuse_a_throttle(shown, done.stdout + "\n" + done.stderr)
+        port.refuse_a_throttle(shown, done.stdout, done.stderr)
         if not tolerate_exit:
             raise port.HostUnavailable(
                 f"`{shown}` failed: {done.stderr.strip() or 'no stderr'}"
@@ -440,19 +440,16 @@ def _client(
     # ⚠️ The query interface can answer a rate limit with a success status and
     # the limit in its `errors`, so a body carrying errors is read for one too.
     if isinstance(answer, dict) and answer.get("errors"):
-        _refuse_a_throttle(shown, done.stdout)
+        port.refuse_a_throttle(shown, "", _error_lines(answer))
     return answer
 
 
-def _refuse_a_throttle(shown: str, printed: str) -> None:
-    """Raise `port.HostThrottled` where what a call printed is a rate-limit refusal."""
-    found = throttle.reading(printed)
-    if found is not None:
-        raise port.HostThrottled(
-            f"`{shown}` was refused for a rate limit: {found.said or 'the host gave no line'}",
-            found.wait,
-            found.source,
-        )
+def _error_lines(answer: config.Block) -> str:
+    """The query interface's own error messages and types, one to a line: never the data beside them."""
+    lines: list[str] = []
+    for error in config.as_blocks(answer.get("errors")):
+        lines.append(" ".join(config.as_text(error.get(key)) for key in ("type", "message")))
+    return "\n".join(lines)
 
 
 def _writes(args: list[str]) -> bool | None:
@@ -1303,10 +1300,16 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
     stated_kind = str(kind).strip() or None
     deadline = _clock() + WATCH_SECONDS
     reach: config.Block | None = None
+    # ⛔ One doubling per read, cleared once that read answers: a repeat refusal of
+    # the same read lengthens its wait, and a later refusal of another starts at
+    # the answer's own wait or the floor.
     backoff = throttle.Backoff()
+    asking = "merge"
     while True:
         try:
+            asking = "merge"
             merge = _merge_reading(repo, number, sha)
+            backoff.clear(asking)
             state = str(merge["merge_state"])
             if state == "uncomputed" and _moved_past(repo, sha, merge.get("head")):
                 return {
@@ -1323,11 +1326,15 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
                     "settled": False, "ended": state, "unanswered": UNANSWERED[state],
                 }
             if reach is None:
+                asking = "facts"
                 base, paths = _change_facts(repo, number)
+                backoff.clear(asking)
                 reach = host_checks.reaching(
                     _configuration(), CHANGE_EVENT, base, stated_kind, paths
                 )
+            asking = "listing"
             listed = _suites(repo, sha)
+            backoff.clear(asking)
             # ⛔ Only a run of the change's own event answers for a reached workflow:
             # the same workflow run by another trigger for this commit is listed and
             # read, and never stands in for the run the facet said reaches the change.
@@ -1347,6 +1354,7 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
                 # timeout fired before the bound and the wait came back as a failed
                 # call rather than as the timeout it was. Measured by review.
                 remaining = math.ceil(deadline - _clock()) + 1
+                asking = "watch"
                 try:
                     # ⛔ The host's own blocking client, its exit status discarded as
                     # `conclusion` discards it: a run that failed is an answer.
@@ -1361,7 +1369,7 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
                 except port.HostUnavailable:
                     if _clock() < deadline:
                         raise
-                backoff.clear(THROTTLED)
+                backoff.clear(asking)
                 continue
             break
         except port.HostThrottled as refused:
@@ -1372,7 +1380,7 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
             # would carry past the bound is not slept towards: the answer ends
             # `throttled` with the wait named, never `timed_out` and never a
             # listing.
-            paused = backoff.wait(THROTTLED, throttle.Throttle(refused.wait, refused.source, ""))
+            paused = backoff.wait(asking, throttle.Throttle(refused.wait, refused.source, ""))
             if not waited:
                 raise
             if _clock() + paused >= deadline:

@@ -667,7 +667,9 @@ def host_record(root: str | Path, remote: str, branch: str) -> Holder:
         return Holder(unestablished=["the host's own client is not installed here"])
 
     proc = subprocess.run(
-        ["gh", "api", f"repos/{slug}/activity?per_page=100"],
+        # ⛔ With the response's headers, where the host states how long a refusal
+        # for a rate limit lasts; they are taken out of a body that answered.
+        ["gh", "api", "--include", f"repos/{slug}/activity?per_page=100"],
         capture_output=True,
         text=True,
     )
@@ -675,7 +677,7 @@ def host_record(root: str | Path, remote: str, branch: str) -> Holder:
         return Holder(unestablished=[
             host_unread(proc, "the host's record of the ref could not be read")])
     try:
-        events: object = json.loads(proc.stdout)
+        events: object = json.loads(throttle.body_of(proc.stdout))
     except json.JSONDecodeError:
         return Holder(unestablished=["the host's record of the ref did not parse"])
 
@@ -703,11 +705,8 @@ def host_unread(proc: "subprocess.CompletedProcess[str]", unread: str) -> str:
     reading stays unestablished, as every failure here does, and says it was the
     limit and how long it lasts, so a reader waits rather than calling again.
     """
-    found = throttle.reading(f"{proc.stdout}\n{proc.stderr}")
-    if found is None:
-        return unread
-    return (f"{unread}: the host refused the read for a rate limit (“{found.said}”), and the "
-            f"wait is {throttle.stated(found)}")
+    found = throttle.reading(throttle.refused_text(proc.stdout, proc.stderr))
+    return unread if found is None else throttle.noted(unread, found)
 
 
 def moment(stamp: str | None) -> "datetime | None":
@@ -2898,7 +2897,9 @@ def _hold_throttled_reads(suite: Suite) -> None:
     """A host read refused for a rate limit stays unestablished and names the limit and its wait."""
     print("\nhost reads refused for a rate limit:")
     module = sys.modules[__name__]
-    held = (remote_url, host_slug, shutil.which, subprocess.run)
+    held = (remote_url, host_slug)
+    held_which: object = shutil.which
+    held_run: object = subprocess.run
 
     def a_remote(_root: str | Path, _remote: str) -> str:
         return "a-remote"
@@ -2925,8 +2926,8 @@ def _hold_throttled_reads(suite: Suite) -> None:
         finally:
             setattr(module, "remote_url", held[0])
             setattr(module, "host_slug", held[1])
-            setattr(shutil, "which", held[2])
-            setattr(subprocess, "run", held[3])
+            setattr(shutil, "which", held_which)
+            setattr(subprocess, "run", held_run)
         said = "; ".join(holder.unestablished)
         suite.ok(f"{label}: the ref's record stays unestablished, naming the limit and its wait",
                  holder.actor is None and "rate limit" in said and "60 s" in said, said)

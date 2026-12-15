@@ -261,6 +261,22 @@ class HostThrottled(HostUnavailable):
         self.source = source
 
 
+def refuse_a_throttle(shown: str, stdout: str, stderr: str) -> None:
+    """Raise `HostThrottled` where a failed call's own refusal is one for a rate limit.
+
+    ⛔ The one place every GitHub transport turns a refusal into the throttled
+    failure, read off `throttle.refused_text` -- the header blocks and standard
+    error, never a body.
+    """
+    found = throttle.reading(throttle.refused_text(stdout, stderr))
+    if found is not None:
+        raise HostThrottled(
+            f"`{shown}` was refused for a rate limit: {found.said or 'the host gave no line'}",
+            found.wait,
+            found.source,
+        )
+
+
 class AbsentForShape(Exception):
     """The operation is absent for the shape of facet this configuration hands it.
 

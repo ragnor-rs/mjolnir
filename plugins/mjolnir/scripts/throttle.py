@@ -105,7 +105,9 @@ def _headers(text: str) -> dict[str, str]:
     """
     found: dict[str, str] = {}
     for match in HEADER.finditer(text):
-        found[match.group("name").lower()] = match.group("value").strip()
+        name: str = match.group("name")
+        value: str = match.group("value")
+        found[name.lower()] = value.strip()
     return found
 
 
@@ -116,9 +118,21 @@ def _whole(value: str | None) -> int | None:
     return int(value)
 
 
+def _own_lines(text: str) -> list[str]:
+    """The lines that can be the client's or the host's own about the answer, stripped.
+
+    ⛔ A JSON document's line -- opening with a bracket, a brace or a quote -- is a
+    body's, whose words are other people's: a comment naming a rate limit is no
+    refusal. Callers hand `reading` no body at all (`refused_text`); this holds
+    where one is handed anyway.
+    """
+    lines = [line.strip() for line in text.splitlines()]
+    return [line for line in lines if line and not line.startswith(("[", "{", '"'))]
+
+
 def _said(text: str) -> str:
     """The host's own line about the refusal: the one naming the limit, else the status."""
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    lines = _own_lines(text)
     chosen = next((line for line in lines if NAMED.search(line)), None)
     if chosen is None:
         chosen = next((line for line in lines if REFUSED.search(line)), "")
@@ -136,7 +150,7 @@ def reading(text: str, now: float | None = None) -> Throttle | None:
     statuses = [match.group("a") or match.group("b") for match in REFUSED.finditer(text)]
     headers = _headers(text)
     refused = bool(statuses)
-    named = bool(NAMED.search(text))
+    named = any(NAMED.search(line) for line in _own_lines(text))
     spent = headers.get("x-ratelimit-remaining") == "0"
     if not (named or "429" in statuses or (refused and (spent or "retry-after" in headers))):
         return None
@@ -191,6 +205,28 @@ def refusal(what: str, throttle: Throttle, again: str) -> str:
     )
 
 
+def refused_text(stdout: str, stderr: str) -> str:
+    """What a failed call printed that is the host's own: the header blocks and standard error.
+
+    ⛔ **Never a body.** A body carries other people's words -- a comment, a run's
+    log, a diff -- and one naming a rate limit is no refusal; read whole, a
+    paginated read failing on its second page for a bad gateway would read as a
+    throttle with an invented wait, and a failed run whose step names the limit
+    as a refused watch. So `reading` is handed only what the client printed about
+    the answer: the header blocks `--include` put on standard output, and
+    standard error, where the client prints the host's own line.
+    """
+    heads = "".join(HEAD_BLOCK.findall(stdout))
+    return f"{heads}\n{stderr}"
+
+
+def noted(unread: str, throttle: Throttle) -> str:
+    """An unread reading's reason with the refusal for a rate limit and its wait named after it."""
+    said = f" (“{throttle.said}”)" if throttle.said else ""
+    return (f"{unread}: the host refused the read for a rate limit{said}, and the wait is "
+            f"{stated(throttle)}")
+
+
 def body_of(printed: str) -> str:
     """What `gh api --include` printed, with every header block taken out."""
     return HEAD_BLOCK.sub("", printed)
@@ -220,8 +256,15 @@ def self_test() -> int:
               found is not None and found.said == text, repr(found))
     check("a 429 naming no limit is a throttle", reading("gh: Too Many Requests (HTTP 429)")
           is not None)
-    check("the query interface's error type is a throttle",
-          reading('{"errors":[{"type":"RATE_LIMITED","message":"x"}]}') is not None)
+    check("the query interface's error type, handed over as its line, is a throttle",
+          reading("RATE_LIMITED API rate limit exceeded") is not None)
+    page = 'HTTP/2.0 200 OK\r\n\r\n[{"body":"we hit the rate limit"}]'
+    failed = "gh: HTTP 502 (Bad Gateway)"
+    check("a body's words naming a limit, beside a failure that is not one, are no throttle",
+          reading(f"{page}\n{failed}") is None, repr(reading(f"{page}\n{failed}")))
+    check("and the body is never handed over: only the header blocks and standard error",
+          refused_text(page, failed) == f"HTTP/2.0 200 OK\r\n\r\n\n{failed}",
+          repr(refused_text(page, failed)))
     for label, text in (
         ("a credential refused", "gh: Resource not accessible by integration (HTTP 403)"),
         ("a change not found", "gh: Not Found (HTTP 404)"),
