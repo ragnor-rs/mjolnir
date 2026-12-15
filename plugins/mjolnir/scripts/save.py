@@ -1566,7 +1566,7 @@ def _an_example_whose_carrier_is(carrier: str) -> Block | None:
 
 
 def _resolved(data: Block) -> config.Config:
-    with open(config.SURFACE, encoding="utf-8") as handle:
+    with config.open_surface(config.SURFACE) as handle:
         facts = config.surface_facts(handle.read())
     return config._resolve(data, config.EXAMPLES, facts, False)
 
@@ -1686,7 +1686,7 @@ def _memory_arms(check: _Check) -> None:
     # residue `BOUNDARIES` carries is closed here rather than restated. Found by
     # review on this change: the surface named all three standings while the
     # comment beside them said it named none.
-    with open(config.SURFACE, encoding="utf-8") as handle:
+    with config.open_surface(config.SURFACE) as handle:
         surface_said = handle.read()
     for word in STANDINGS + PROVENANCE:
         check(
@@ -2478,7 +2478,7 @@ def self_test() -> int:
     # spelling. A block renamed on the surface would otherwise leave every
     # project's memory third reported unavailable, in silence and green -- which
     # is the exact shape the availability question replaced.
-    with open(config.SURFACE, encoding="utf-8") as handle:
+    with config.open_surface(config.SURFACE) as handle:
         surface_text = handle.read()
     check(
         "the block this module reads is one the surface declares",

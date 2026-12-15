@@ -3,7 +3,7 @@
 Contents: the exempt-class question asked of the configuration, and its three answers.
 
 **A unit whose change this project exempts from the loop is not an item**
-([`§ 30`](../../../config/schema.md#where-an-exempt-change-goes-and-the-one-role-it-runs)), and that is
+([`§ 30`](../../../config/schema/33-s30-the-changes-that-do-not-go-through-the.md#where-an-exempt-change-goes-and-the-one-role-it-runs)), and that is
 asked of the configuration, not judged here — a project stating no class exempts nothing. **It is
 asked while the split is still a proposal and before it is put for confirmation**: an item filed
 for an exempt change is one the loop then runs whole, which is the cost § 30 measures.

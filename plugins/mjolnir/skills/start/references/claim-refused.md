@@ -6,7 +6,7 @@
 - **Refused as held on the tracker** ⇒ no ref claims the item, but the tracker reads it as somebody
   else's, as under way, as this claim's own past its first status, or could not be read, and the
   refusal names which —
-  [`§ 10 → What the tracker says before a claim is taken`](../../../config/schema.md#what-the-tracker-says-before-a-claim-is-taken)
+  [`§ 10 → What the tracker says before a claim is taken`](../../../config/schema/13-s10-branch-model.md#what-the-tracker-says-before-a-claim-is-taken)
   states the reading, which runs whatever `readiness` lists. Auto-picked: skip it, name it with
   what the tracker said, and take the next candidate. Named: stop and put it to the person, through
   the harness's question tool, with three options — leave it, take it over keeping the existing
@@ -23,14 +23,14 @@
   stated too: it is what the work-tree reading is keyed on, so a filter asked without it cannot see
   that a candidate is held in a tree right here. ⛔ **The filter is advisory even when it is asked
   correctly**: only one of the two ways of missing is a question a filter can be fixed to answer
-  ([`§ 10`](../../../config/schema.md#the-branch-name-a-claim-is-taken-on)). The attempt is the
+  ([`§ 10`](../../../config/schema/13-s10-branch-model.md#the-branch-name-a-claim-is-taken-on)). The attempt is the
   authority.
 - `claim.py name` answers what a start would call the branch, for a reply that needs the name
   before the claim exists. It is the same derivation and not a second one.
 - **A refusal reading `provisional` is read again, never asked about.** A start publishes its ref
   before it cuts its tree, so that reading is what a sibling a minute into its own start looks like
   from here — the carrier says which it is in the refusal itself
-  ([`§ 10`](../../../config/schema.md#the-claim-on-a-work-item)). Re-run the same attempt; a second
+  ([`§ 10`](../../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item)). Re-run the same attempt; a second
   provisional answer means the sibling is working and the item is simply taken, which the bullet
   above already disposes of.
 - ⛔ **An orphaned claim is not takeable by this role**, which is not the same thing as stopping

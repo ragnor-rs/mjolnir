@@ -7,7 +7,7 @@ alike any more, and the lines that differ are the corrections you paid for once 
 everywhere else. You find out which copy is wrong when it is already wrong.
 
 mjolnir is that process as **one shared procedure over per-project configuration** —
-[every role of the loop](plugins/mjolnir/config/schema.md#the-loop), from filing a work item to the
+[every role of the loop](plugins/mjolnir/config/schema/03-the-loop.md#the-loop), from filing a work item to the
 day's log, reading whatever differs between your projects out of one file you write once.
 
 Installed as a Claude Code plugin. **No clone, no submodule, no symlink, and no copy of the
@@ -21,7 +21,7 @@ procedure in your project.** Adopting it in the next project costs that one file
 A second plugin, `mjolnir-orchestration@mjolnir`, is optional. It carries the workflow scripts that
 run an item's legs as one pipeline and a grouping's items as a set, and you need it only if your
 configuration starts one of those workflows. Which settings do is stated once, in
-[§ 50](plugins/mjolnir/config/schema.md#where-the-workflow-ships-and-what-runs-it), which also says
+[§ 50](plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#where-the-workflow-ships-and-what-runs-it), which also says
 why it ships apart from the core: so the core still installs where a plugin carrying workflows is
 refused.
 
@@ -34,7 +34,7 @@ refused.
   [stated once](plugins/mjolnir/config/schema.md).
 - **The loop carries the item, so you are not the one holding it.** The session that starts an item
   finishes it, the pass that finishes it reviews it, and each leg is entered on a stated condition
-  rather than on being asked — [§ The loop](plugins/mjolnir/config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask).
+  rather than on being asked — [§ The loop](plugins/mjolnir/config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask).
 - **It refuses rather than hopes.** A claim on a work item is a published ref that git itself
   refuses to duplicate; a merge is read back from the host's state, never from an exit status; an
   absent tracker capability has a stated fallback instead of an improvisation.
@@ -59,16 +59,16 @@ file, that file. Every row below is checkable in the tree it links.
 | | |
 |---|---|
 | **It models the process you already run** | Filing, gating, starting, finishing, reviewing, logging a day. There is no spec artifact to adopt, no phase to pass through, and no persona to learn |
-| **Your tracker stays your tracker** | Your statuses, your labels, your ordering, your definition of done — read through a port with a stated fallback for every capability your tracker lacks, rather than replaced by a board of its own ([`§ 3`](plugins/mjolnir/config/schema.md#3-tracker-port)) |
-| **Your timesheet stays your timesheet** | Where a day's hours land is a port too, with a store you name and the same stated fallback per capability it lacks — so what measures a day and what reads a period back out of it share one contract instead of a filename convention, and the hours never reach your repository, your tracker or a commit ([`§ 26`](plugins/mjolnir/config/schema.md#26-the-day-logs-destination-port)) |
-| **The half you cannot commit, not committed** | A chat thread's name, a calendar, a person, a path on somebody's machine — your repository may be one those values cannot be written in, and the answer is not to git-ignore the procedure with them. Name the keys you resolve from a file you do not track, and the rest of your configuration stays in review; a layer that is missing is named rather than read as an empty list, and a value never reaches a report ([`§ 28`](plugins/mjolnir/config/schema.md#28-a-configured-value-a-repository-may-not-hold)) |
+| **Your tracker stays your tracker** | Your statuses, your labels, your ordering, your definition of done — read through a port with a stated fallback for every capability your tracker lacks, rather than replaced by a board of its own ([`§ 3`](plugins/mjolnir/config/schema/06-s3-tracker-port.md#3-tracker-port)) |
+| **Your timesheet stays your timesheet** | Where a day's hours land is a port too, with a store you name and the same stated fallback per capability it lacks — so what measures a day and what reads a period back out of it share one contract instead of a filename convention, and the hours never reach your repository, your tracker or a commit ([`§ 26`](plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#26-the-day-logs-destination-port)) |
+| **The half you cannot commit, not committed** | A chat thread's name, a calendar, a person, a path on somebody's machine — your repository may be one those values cannot be written in, and the answer is not to git-ignore the procedure with them. Name the keys you resolve from a file you do not track, and the rest of your configuration stays in review; a layer that is missing is named rather than read as an empty list, and a value never reaches a report ([`§ 28`](plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold)) |
 | **Absence is a configuration, not a failure** | No board, no estimate, no item template, no due date, no priority axis, no iteration, version or milestone to plan work into, no tracker at all — each is a stated answer the procedure runs on, with the reason recorded where the key would have been |
-| **Nothing of it lives in your repository** | One file you write. No vendored copy, no templates directory, nothing to re-sync when the procedure improves. Where something only your host or your git can read has to be a file, the toolkit writes it rather than asking you to: marked as generated, re-derived from your configuration, and taken back out when you stop asking for it. [What an install may do](plugins/mjolnir/config/schema.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out) is stated before anything writes one |
-| **Your commands, run and reported** | What counts as done is an ordered list of checks you name, each with who answers it ([`§ 13`](plugins/mjolnir/config/schema.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)), and which item is next comes from a command you configure ([`§ 12`](plugins/mjolnir/config/schema.md#12-ordering)). Your build, your suites, your ordering argument |
-| **A pass that proves nothing is not a pass** | Say what each local check's verdict establishes, the command that defeats a cached one, what it needs before it can run, and which changes its verdict is the one to read for — and a replayed pass, an unmet precondition or a condition nothing could establish is reported rather than counted ([`§ 17`](plugins/mjolnir/config/schema.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)). A project whose host runs nothing still has a definition of done that can be asked |
-| **Your documents, held to something other than attention** | Which documents you keep, which may name which, what each was built from, and the names that may appear in none of them — read from your configuration and held in both directions, so a reference added without a row and a row whose reference the text dropped are each a failure. Your own domain checks stay in your own script: what is shared is the graph, the forbidden list and the blocks a renderer reads differently from their author ([`§ 38`](plugins/mjolnir/config/schema.md#38-the-documents-a-project-holds-to-a-checkable-property)) |
-| **The version of the spec that governs, not the one checked out** | Your specification has a copy per version, and a session files work from whatever branch it happens to be standing on. Say which files are the corpus and which grouping names its branch, and a new item is checked against the copy belonging to *its* version — read at that ref, nothing checked out, and the fallback to your integration branch said out loud rather than passed off as the governing copy ([`§ 39`](plugins/mjolnir/config/schema.md#39-the-specification-corpus-and-which-copy-of-it-governs)). Keep your spec in a wiki and you write one line saying so |
-| **Your repository's shape, not a tidier one** | Two package roots and no manifest at the top. One command name that means a check in one of them and a fixer in the other. A linter that only reproduces the host's finding when it is reached through a container. Name the directory each command runs in — or the form that reaches it — and no role changes directory, guesses a package manager flag, or answers about the wrong root ([`§ 1`](plugins/mjolnir/config/schema.md#a-command-root-is-not-a-code-root)). Where your commands all run at the root, you write none of it |
+| **Nothing of it lives in your repository** | One file you write. No vendored copy, no templates directory, nothing to re-sync when the procedure improves. Where something only your host or your git can read has to be a file, the toolkit writes it rather than asking you to: marked as generated, re-derived from your configuration, and taken back out when you stop asking for it. [What an install may do](plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out) is stated before anything writes one |
+| **Your commands, run and reported** | What counts as done is an ordered list of checks you name, each with who answers it ([`§ 13`](plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)), and which item is next comes from a command you configure ([`§ 12`](plugins/mjolnir/config/schema/15-s12-ordering.md#12-ordering)). Your build, your suites, your ordering argument |
+| **A pass that proves nothing is not a pass** | Say what each local check's verdict establishes, the command that defeats a cached one, what it needs before it can run, and which changes its verdict is the one to read for — and a replayed pass, an unmet precondition or a condition nothing could establish is reported rather than counted ([`§ 17`](plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)). A project whose host runs nothing still has a definition of done that can be asked |
+| **Your documents, held to something other than attention** | Which documents you keep, which may name which, what each was built from, and the names that may appear in none of them — read from your configuration and held in both directions, so a reference added without a row and a row whose reference the text dropped are each a failure. Your own domain checks stay in your own script: what is shared is the graph, the forbidden list and the blocks a renderer reads differently from their author ([`§ 38`](plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#38-the-documents-a-project-holds-to-a-checkable-property)) |
+| **The version of the spec that governs, not the one checked out** | Your specification has a copy per version, and a session files work from whatever branch it happens to be standing on. Say which files are the corpus and which grouping names its branch, and a new item is checked against the copy belonging to *its* version — read at that ref, nothing checked out, and the fallback to your integration branch said out loud rather than passed off as the governing copy ([`§ 39`](plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md#39-the-specification-corpus-and-which-copy-of-it-governs)). Keep your spec in a wiki and you write one line saying so |
+| **Your repository's shape, not a tidier one** | Two package roots and no manifest at the top. One command name that means a check in one of them and a fixer in the other. A linter that only reproduces the host's finding when it is reached through a container. Name the directory each command runs in — or the form that reaches it — and no role changes directory, guesses a package manager flag, or answers about the wrong root ([`§ 1`](plugins/mjolnir/config/schema/04-s1-roots.md#a-command-root-is-not-a-code-root)). Where your commands all run at the root, you write none of it |
 
 So it is not a spec-driven kit. It ships no spec format, no test taxonomy and no opinion about your
 architecture. What it does is make the loop *around* that work the same in every project, and hold
@@ -100,7 +100,7 @@ Either way that one file is the whole of what adoption costs you — there is no
 nothing to keep up to date — and a file you wrote yourself is edited key by key on a later run,
 never re-rendered, so your own comments about your own facts survive. Where your host or your git
 can read nothing but a file, the toolkit writes that file itself, under
-[rules stated before anything writes one](plugins/mjolnir/config/schema.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out):
+[rules stated before anything writes one](plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out):
 marked as generated, byte-identical on a second run, and removed again when your configuration stops
 asking for it.
 
@@ -108,7 +108,7 @@ asking for it.
 — in the file your agent reads every session, or in the memory it keeps about your repository — that
 description does not stop being read when the local copies go, and the toolkit cannot reach it to
 take it out. What is owed there, ruling by ruling, and which half of it a check can hold at all, is
-[stated rather than left to you to discover](plugins/mjolnir/config/schema.md#what-a-project-already-holds-that-states-the-loop-and-what-adopting-it-does-to-that).
+[stated rather than left to you to discover](plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md#what-a-project-already-holds-that-states-the-loop-and-what-adopting-it-does-to-that).
 
 **Versions are tagged.** An install takes the tree at its default branch. Each tagged version, and
 what it carries, is listed in [`CHANGELOG.md`](CHANGELOG.md).
@@ -116,7 +116,7 @@ what it carries, is listed in [`CHANGELOG.md`](CHANGELOG.md).
 ## What you type
 
 Skills are addressed **namespaced, with no alias** — the rule, and why it is procedure rather than
-a setting, is [`schema.md § 7`](plugins/mjolnir/config/schema.md#invocation).
+a setting, is [`schema.md § 7`](plugins/mjolnir/config/schema/10-s7-carrier.md#invocation).
 
 | | |
 |---|---|
@@ -144,7 +144,7 @@ tree to `implement`, which hands the finished branch to `finish`, which enters `
 change, which comes back to `finish` for the merge. Each hand-off happens on a stated condition
 rather than on being asked, and the one place it stops to ask you is stated too — the merge, which
 is yours —
-[§ The loop](plugins/mjolnir/config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask).
+[§ The loop](plugins/mjolnir/config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask).
 **Past the merge you type again**: a deploy is a decision about *when*, so nothing starts one for
 you, and what it then carries is derived rather than remembered.
 
@@ -171,11 +171,11 @@ you, and what it then carries is derived rather than remembered.
 | [`plugins/mjolnir/skills/billing-report/`](plugins/mjolnir/skills/billing-report/) | Bill a period's hours as line items: the projects a period spans read from configuration, each one's hours read back through its own destination port, every figure naming the entry it came from, and the rate resolved from outside the repository by a process that prints neither it nor the money |
 | [`plugins/mjolnir/skills/hours-breakdown/`](plugins/mjolnir/skills/hours-breakdown/) | Break a given total of hours down over the work a period shipped: the total taken from the invocation and never measured, the changes read off the integration branch's history, the item each names read through the reference the tracker port composes, the parts summing back by construction to the total at the configured resolution, and a run given no total offering the day log's sum and stopping |
 | [`plugins/mjolnir/config/`](plugins/mjolnir/config/) | The configuration surface: the schema, and a whole example per tracker including a deliberately trackerless one |
-| [`plugins/mjolnir/scripts/`](plugins/mjolnir/scripts/) | What a role runs on rather than reimplements: the configuration reader, the one port contract behind [`schema.md § 3`](plugins/mjolnir/config/schema.md#3-tracker-port), [`§ 26`](plugins/mjolnir/config/schema.md#26-the-day-logs-destination-port) and [`§ 29`](plugins/mjolnir/config/schema.md#29-the-hosts-run-operations) alike, and the carriers that ship with the surface and run in an adopting project. Which they are is what the directory says, and each one's reach is recorded in [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md) — so no list of them is carried here |
-| [`plugins/mjolnir/scripts/adapters/`](plugins/mjolnir/scripts/adapters/) | One implementation of the tracker port per tracker, installed by being there, per [`schema.md § 3`](plugins/mjolnir/config/schema.md#3-tracker-port). Which kinds are built is what the directory says, so no list of them is carried here |
-| [`plugins/mjolnir/scripts/destinations/`](plugins/mjolnir/scripts/destinations/) | The same, for where a day's time-log entry is recorded — a second port behind the same contract, per [`schema.md § 26`](plugins/mjolnir/config/schema.md#26-the-day-logs-destination-port). Which directory holds a port's implementations is a marker on the line stating its kind, so neither the toolkit nor this table carries a list |
-| [`plugins/mjolnir/scripts/runs/`](plugins/mjolnir/scripts/runs/) | The same again, for what a role *does* with the host's runs, per [`schema.md § 29`](plugins/mjolnir/config/schema.md#29-the-hosts-run-operations) — which states the operations, so no list of them is carried here either. No role invokes a host client for any of them, and a dispatch is refused without an approval that names it |
-| [`plugins/mjolnir-orchestration/`](plugins/mjolnir-orchestration/) | The optional second plugin: the workflow scripts that run an item's legs as one pipeline and one link of a grouping's chain, kept out of the core so the core installs where a plugin carrying workflows is refused, per [`schema.md § 50`](plugins/mjolnir/config/schema.md#where-the-workflow-ships-and-what-runs-it) and [`§ 51`](plugins/mjolnir/config/schema.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set) |
+| [`plugins/mjolnir/scripts/`](plugins/mjolnir/scripts/) | What a role runs on rather than reimplements: the configuration reader, the one port contract behind [`schema.md § 3`](plugins/mjolnir/config/schema/06-s3-tracker-port.md#3-tracker-port), [`§ 26`](plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#26-the-day-logs-destination-port) and [`§ 29`](plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations) alike, and the carriers that ship with the surface and run in an adopting project. Which they are is what the directory says, and each one's reach is recorded in [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md) — so no list of them is carried here |
+| [`plugins/mjolnir/scripts/adapters/`](plugins/mjolnir/scripts/adapters/) | One implementation of the tracker port per tracker, installed by being there, per [`schema.md § 3`](plugins/mjolnir/config/schema/06-s3-tracker-port.md#3-tracker-port). Which kinds are built is what the directory says, so no list of them is carried here |
+| [`plugins/mjolnir/scripts/destinations/`](plugins/mjolnir/scripts/destinations/) | The same, for where a day's time-log entry is recorded — a second port behind the same contract, per [`schema.md § 26`](plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#26-the-day-logs-destination-port). Which directory holds a port's implementations is a marker on the line stating its kind, so neither the toolkit nor this table carries a list |
+| [`plugins/mjolnir/scripts/runs/`](plugins/mjolnir/scripts/runs/) | The same again, for what a role *does* with the host's runs, per [`schema.md § 29`](plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations) — which states the operations, so no list of them is carried here either. No role invokes a host client for any of them, and a dispatch is refused without an approval that names it |
+| [`plugins/mjolnir-orchestration/`](plugins/mjolnir-orchestration/) | The optional second plugin: the workflow scripts that run an item's legs as one pipeline and one link of a grouping's chain, kept out of the core so the core installs where a plugin carrying workflows is refused, per [`schema.md § 50`](plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#where-the-workflow-ships-and-what-runs-it) and [`§ 51`](plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set) |
 | [`docs/configuration-surface.md`](docs/configuration-surface.md) | Why the surface has this shape — the measurements behind it, taken by reading every copy of every process role across the six projects |
 | [`docs/build-surface.md`](docs/build-surface.md) | The same, for the half the roles do not carry: what the six projects build, check and deploy with, and why so little of it is on the surface |
 | [`docs/divergences-and-rulings.md`](docs/divergences-and-rulings.md) | Every divergence found between the old copies and which behaviour was kept, including where a ruling overrode a stated counter-argument |
@@ -192,7 +192,7 @@ you, and what it then carries is derived rather than remembered.
 | [`plugins/mjolnir/hooks/`](plugins/mjolnir/hooks/) | The hook carriers, and what each calls under [`plugins/mjolnir/scripts/`](plugins/mjolnir/scripts/): a `SessionStart` hook putting the rules nothing mechanical reads into the session, a `Stop` hook holding a role's reply to the register, a `PreToolUse` hook refusing a command that would carry a credential onto a surface outside the project, and the guard halves below. Which they are is what the file says, so no count of them is carried here |
 | [`plugins/mjolnir/scripts/context.py`](plugins/mjolnir/scripts/context.py) | The context half: a guard that bounds what a call would put into the session's window at the call rather than afterwards — refusing the command whose output your configuration says nothing bounds and naming the bounded form, rewriting the arguments where you stated a flag that bounds it and telling the session it did, replacing a result longer than the size you stated with the path its full text was written to beside a head and a tail, and refusing a read of a file this session has already read and that has not changed since; and a command you named as never bounded is neither refused nor replaced, the read arm being keyed on a path rather than on a command |
 | [`plugins/mjolnir/scripts/enforce.py`](plugins/mjolnir/scripts/enforce.py) | The enforcement half: a guard that refuses a merge whose last recorded answer on the change is not an approval, naming what would unblock it; a lease that holds a place on whatever your configuration says contends, given back on every exit path that fires and expiring on the one that cannot; and the command that writes the record the guard reads |
-| [`plugins/mjolnir/scripts/install.py`](plugins/mjolnir/scripts/install.py) | The install half: the step that writes the artifacts only your host and your git can read, and takes them back out. What it may do, and what it refuses rather than improvise, is [the rule](plugins/mjolnir/config/schema.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out) — no copy of it is carried here — with what the step's own suite reaches, and what it leaves alone, in [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md#the-install-half-what-the-toolkit-writes-into-a-project) |
+| [`plugins/mjolnir/scripts/install.py`](plugins/mjolnir/scripts/install.py) | The install half: the step that writes the artifacts only your host and your git can read, and takes them back out. What it may do, and what it refuses rather than improvise, is [the rule](plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out) — no copy of it is carried here — with what the step's own suite reaches, and what it leaves alone, in [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md#the-install-half-what-the-toolkit-writes-into-a-project) |
 | [`plugins/mjolnir/scripts/live.py`](plugins/mjolnir/scripts/live.py) | The live half: a guard that holds a command your configuration says opens a session on another machine, naming the segment, the machine it reaches and the file a name is cleared in — putting it to you where you would answer the prompt and refusing it outright where the session would answer for itself, and passing in silence where the machine is one you named as not live |
 | [`plugins/mjolnir/scripts/spend.py`](plugins/mjolnir/scripts/spend.py) | The spend half: a guard that puts a command your configuration says costs money to you on every invocation — or refuses it outright where you said so — naming the segment that spends and what you said it costs, and reading the command's own position in the call rather than the text of it, so a path mentioned in an edit is not a call of anything; and the one price the harness states before a turn runs, reported against a bar you set and reported as *no figure* where it gave none |
 
@@ -277,62 +277,62 @@ tree. Its exceptions are in the script, and what it deliberately leaves to a rev
 
 **Nothing is deferred**: a role that cannot answer a question asks, with the options stated, and no
 change merges carrying an item raised against it —
-[the completeness rule](plugins/mjolnir/config/schema.md#nothing-is-deferred). Held by the
+[the completeness rule](plugins/mjolnir/config/schema/03-the-loop.md#nothing-is-deferred). Held by the
 `Nothing deferred` workflow; what it leaves to a reviewer is in
 [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md#the-gate-on-the-change-nothing-is-deferred)
 — a comment finding, a `None.` that is not true, and the closing half of the rule.
 
 **Prose wraps at the width this repository's own configuration states, and nothing written to the
-host is wrapped** — [the width rule](plugins/mjolnir/config/schema.md#prose-line-width). The files
+host is wrapped** — [the width rule](plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#prose-line-width). The files
 half is held by the `Prose width` workflow and the bodies half by nobody:
 [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md#prose-line-width-held-on-the-gate-for-files-and-nowhere-for-bodies).
 
 **An artifact states what is true now, and carries no record of the pass that wrote it unless
 somebody asked for one** —
-[the audit-trail rule](plugins/mjolnir/config/schema.md#an-artifact-states-what-is-true-now). Held
+[the audit-trail rule](plugins/mjolnir/config/schema/03-the-loop.md#an-artifact-states-what-is-true-now). Held
 on the lines a change adds by the `No audit trail` workflow; what that cannot reach is in
 [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md#an-artifact-states-what-is-true-now-held-on-the-lines-a-change-adds).
 
 **The only author is the authenticated user**, here and in every project the toolkit drives —
-[the authorship rule](plugins/mjolnir/config/schema.md#authorship-is-procedure-not-configuration).
+[the authorship rule](plugins/mjolnir/config/schema/09-s6-commit-behaviour.md#authorship-is-procedure-not-configuration).
 A `commit-msg` hook takes a tool's trailer out of the message as it is written, below the model,
 where a setting that is not reliably honoured and an instruction no compaction survives both leak;
 it decides by the **address**, not a display name —
-[§ 6 → The rail](plugins/mjolnir/config/schema.md#the-rail-under-the-authorship-rule-and-the-three-halves-it-cannot-reach).
+[§ 6 → The rail](plugins/mjolnir/config/schema/09-s6-commit-behaviour.md#the-rail-under-the-authorship-rule-and-the-three-halves-it-cannot-reach).
 A fresh clone has no git hook, and the install step tells you which gap you have rather than
 reporting a rail that is not there.
 
 **Who *holds* a role is looked up, and never answered by asking who is running**: you point at the
 map you already keep, and the toolkit holds **no name, no handle and no account id** —
-[the role-to-person rule](plugins/mjolnir/config/schema.md#27-the-role-to-person-map). The survey
+[the role-to-person rule](plugins/mjolnir/config/schema/30-s27-the-role-to-person-map.md#27-the-role-to-person-map). The survey
 behind it found the same map in four stores, each carrying the argument against copying in its own
 words — [the measurement](docs/configuration-surface.md#the-role-to-person-map-four-stores-and-one-pointer).
 
 **Which of your changes skip the loop entirely is yours to state, and nothing infers it** — so a
 one-line documentation fix need not pay for a branch, three gate jobs and a merge. Stating nothing
 sends everything through the loop; the
-[exemption rule](plugins/mjolnir/config/schema.md#30-the-changes-that-do-not-go-through-the-loop) is
+[exemption rule](plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop) is
 where this is stated.
 The axis is what a change is, never its size: in one measured release the
 unticketed tooling work was *larger* than the ticketed product changes beside it —
 [the measurement](docs/configuration-surface.md#the-changes-that-never-entered-the-loop-and-the-rule-nobody-had-written).
 
 **A role's reply to the person running it has a fixed register** —
-[the register rule](plugins/mjolnir/config/schema.md#the-reply-to-the-person-running-a-role) — and
+[the register rule](plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role) — and
 opens by saying
-[where the item stands](plugins/mjolnir/config/schema.md#where-the-item-stands-said-before-anything-else)
+[where the item stands](plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else)
 on the route, with
-[what follows in a fixed form](plugins/mjolnir/config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes).
+[what follows in a fixed form](plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes).
 It is held in the session by a hook, since a reply is not a file:
 [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md#the-reply-defers-nothing-held-in-the-session-not-on-the-gate).
 
 **A guard refuses an act on the strength of a record, never on a reading of the work** — where a
 hook is installed, a merge with no recorded approval is refused, naming what would unblock it. The
-[enforcement rule](plugins/mjolnir/config/schema.md#what-a-hook-refuses-and-the-record-it-reads) is
+[enforcement rule](plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads) is
 stated with
-[which direction a guard fails in](plugins/mjolnir/config/schema.md#which-direction-a-guard-fails-in)
+[which direction a guard fails in](plugins/mjolnir/config/schema/10-s7-carrier.md#which-direction-a-guard-fails-in)
 and
-[the lease](plugins/mjolnir/config/schema.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)
+[the lease](plugins/mjolnir/config/schema/10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)
 — what no check can reach is in
 [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md#the-enforcement-half-a-guard-that-refuses-and-a-place-that-comes-back).
 
@@ -340,11 +340,11 @@ and
 the command wherever it sits in the call — behind an assignment, behind an elevation wrapper,
 inside a substitution, in a later segment of a chain — and puts it to you with your own figure; a
 session nobody is watching gets no answer, and then the call does not run. The
-[spend rule](plugins/mjolnir/config/schema.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
+[spend rule](plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
 is stated with
-[the command position](plugins/mjolnir/config/schema.md#the-command-position-and-why-the-whole-call-is-not-one)
+[the command position](plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one)
 and
-[what an approval is per](plugins/mjolnir/config/schema.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)
+[what an approval is per](plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)
 — what no check can reach is in
 [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md#the-spend-half-a-call-put-to-somebody-and-the-one-price-stated-beforehand).
 
@@ -353,12 +353,12 @@ are *not* live are named in a file outside every working tree, and on a machine 
 yet every name reads as live. You get the ask where you would answer it, and the call is refused
 outright where the session would answer for itself, because a prompt a session can clear for itself
 is not approval. The
-[live rule](plugins/mjolnir/config/schema.md#21-a-command-that-could-open-a-session-on-a-live-machine)
+[live rule](plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md#21-a-command-that-could-open-a-session-on-a-live-machine)
 is stated with
-[which verdict](plugins/mjolnir/config/schema.md#which-verdict-and-who-would-answer-the-prompt),
-[the machines named](plugins/mjolnir/config/schema.md#the-machines-named-are-the-ones-that-are-not-live)
+[which verdict](plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md#which-verdict-and-who-would-answer-the-prompt),
+[the machines named](plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md#the-machines-named-are-the-ones-that-are-not-live)
 and
-[the four ways it fails closed](plugins/mjolnir/config/schema.md#the-four-ways-it-fails-closed);
+[the four ways it fails closed](plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md#the-four-ways-it-fails-closed);
 what no check can reach is in
 [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md#the-live-half-a-session-put-to-somebody-and-the-names-that-clear-one).
 
@@ -366,14 +366,14 @@ what no check can reach is in
 nothing bounds is rewritten with your flag, or refused with your bounded form named; a result
 longer than your stated size arrives as a path, a head and a tail; and a file already read and
 unchanged is not read twice. The
-[context rule](plugins/mjolnir/config/schema.md#22-what-enters-the-window-bounded-where-the-call-is-made)
+[context rule](plugins/mjolnir/config/schema/25-s22-what-enters-the-window-bounded-where-the.md#22-what-enters-the-window-bounded-where-the-call-is-made)
 is stated with
-[the three arms](plugins/mjolnir/config/schema.md#the-three-arms-and-the-one-that-rewrites-rather-than-refuses)
+[the three arms](plugins/mjolnir/config/schema/25-s22-what-enters-the-window-bounded-where-the.md#the-three-arms-and-the-one-that-rewrites-rather-than-refuses)
 and
-[a read already made](plugins/mjolnir/config/schema.md#a-read-this-session-has-already-made),
-[the commands never bounded](plugins/mjolnir/config/schema.md#the-commands-a-project-names-as-never-bounded)
+[a read already made](plugins/mjolnir/config/schema/25-s22-what-enters-the-window-bounded-where-the.md#a-read-this-session-has-already-made),
+[the commands never bounded](plugins/mjolnir/config/schema/25-s22-what-enters-the-window-bounded-where-the.md#the-commands-a-project-names-as-never-bounded)
 and
-[why every unestablished fact proceeds](plugins/mjolnir/config/schema.md#why-every-unestablished-fact-here-proceeds)
+[why every unestablished fact proceeds](plugins/mjolnir/config/schema/25-s22-what-enters-the-window-bounded-where-the.md#why-every-unestablished-fact-here-proceeds)
 — what no check can reach is in
 [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md#the-context-half-a-call-bounded-where-it-is-made-and-what-comes-back).
 
@@ -382,12 +382,12 @@ harness names its memory store after the session's directory, so a per-item tree
 one. A store you pin is written from any tree with its index appended **under a lock**; a store the
 harness derives has the memory step refuse from a tree and name the checkout — never a write
 nobody sees. The
-[memory rule](plugins/mjolnir/config/schema.md#25-the-memory-store-and-the-tree-a-save-may-refresh-it-from)
+[memory rule](plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#25-the-memory-store-and-the-tree-a-save-may-refresh-it-from)
 is stated with
-[the carriers](plugins/mjolnir/config/schema.md#the-carriers-and-what-each-of-them-closes),
-[write_from](plugins/mjolnir/config/schema.md#write_from-and-the-pair-of-outcomes-a-refusal-is-one-half-of)
+[the carriers](plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#the-carriers-and-what-each-of-them-closes),
+[write_from](plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#write_from-and-the-pair-of-outcomes-a-refusal-is-one-half-of)
 and
-[what may enter](plugins/mjolnir/config/schema.md#what-may-enter-the-store-and-what-a-reader-does-with-what-is-in-it)
+[what may enter](plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#what-may-enter-the-store-and-what-a-reader-does-with-what-is-in-it)
 — what no check can reach is in
 [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md#the-memory-store-the-write-decision-and-the-two-arms-on-the-index).
 
@@ -396,7 +396,7 @@ and
 Whoever is deciding whether to adopt the toolkit. Every claim above is checkable in this
 repository, by reading the surface it links or by running the gate that holds it, and a measurement
 is cited where it lives rather than copied here. The reply register
-[§ 8](plugins/mjolnir/config/schema.md#the-reply-to-the-person-running-a-role) fixes does not reach
+[§ 8](plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role) fixes does not reach
 this page, whose reader is chosen; a page's prose is held by whoever writes it.
 
 ## License

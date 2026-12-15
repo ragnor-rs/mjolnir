@@ -204,6 +204,48 @@ PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SURFACE = os.path.join(PLUGIN_ROOT, "config", "schema.md")
 EXAMPLES = os.path.join(PLUGIN_ROOT, "config", "examples")
 
+
+def surface_parts(index: str) -> list[str]:
+    """The part files of the surface whose index is `index`, in reading order.
+
+    The parts sit in the directory beside the index named as the index is without its
+    extension, and their names sort into the surface's order. A copy with no such directory is
+    one file, and has no parts.
+    """
+    parts = os.path.splitext(index)[0]
+    if not os.path.isdir(parts):
+        return []
+    return sorted(os.path.join(parts, n) for n in os.listdir(parts) if n.endswith(".md"))
+
+
+def read_surface(index: str | None = None) -> str:
+    """The surface's whole text: every part in order, the first carrying the surface's title.
+
+    ⛔ Every reader that parses the surface for a rule, a key or a heading reads it through this
+    and never opens the index, which lists the parts and states nothing. A copy carrying no parts
+    -- an older one a skills root ships, or one a self-test plants -- is read as it stands.
+    """
+    path = SURFACE if index is None else index
+    parts = surface_parts(path)
+    if not parts:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+    pieces = []
+    for part in parts:
+        with open(part, encoding="utf-8") as handle:
+            pieces.append(handle.read())
+    return "\n".join(pieces)
+
+
+def open_surface(index: str | None = None) -> io.TextIOWrapper:
+    """`read_surface` as a stream, for a reader written against an open file.
+
+    The stream is the type `open` hands back, decoding and translating line endings as `open`
+    does, so a reader that opens another file under the same name reads the same type there.
+    """
+    text = read_surface(index).encode("utf-8")
+    return io.TextIOWrapper(io.BytesIO(text), encoding="utf-8")
+
 # The tree the plugin sits in. Where the plugin is installed into a project
 # that is itself configured -- this toolkit building itself is the case that
 # matters -- the self-test holds that configuration too. An adopter who
@@ -5222,7 +5264,7 @@ class Config:
             return []
         import configure  # the inventory's own module; it imports this one
 
-        with open(self.surface, encoding="utf-8") as handle:
+        with open_surface(self.surface) as handle:
             surface_text = handle.read()
         return configure.undeclared(surface_text, self.data, self.facts)
 
@@ -9822,6 +9864,12 @@ def _validate_budget(data: Block, facts: Facts) -> None:
         for key in targets:
             _a_size(entry[key], f"{at}.{key}", "a target")
 
+    if "reseed" in block and (not isinstance(block["reseed"], str) or not block["reseed"].strip()):
+        raise ConfigError(
+            f"{where}.reseed",
+            f"must be non-empty text naming where the person's ruling on the re-seed is recorded "
+            f"({BUDGET_SECTION}). Leave it out where no re-seed was ruled.",
+        )
     baseline = block["baseline"]
     if not isinstance(baseline, list):
         raise ConfigError(f"{where}.baseline", f"must be a list, `[]` where no file or unit "
@@ -17128,7 +17176,7 @@ def load(skills_root: str = ".", *, check_paths: bool = True) -> Config:
     self-test below turns it off for them.
     """
     surface = surface_for(skills_root)
-    with open(surface, encoding="utf-8") as handle:
+    with open_surface(surface) as handle:
         facts = surface_facts(handle.read())
 
     path = os.path.join(skills_root, CONFIG_PATH)
@@ -17157,7 +17205,7 @@ def load_text(text: str, skills_root: str, *, check_paths: bool = False,
     writer reading back an edit it has not written yet needs.
     """
     surface = surface_for(skills_root)
-    with open(surface, encoding="utf-8") as handle:
+    with open_surface(surface) as handle:
         facts = surface_facts(handle.read())
     data = _load_yaml(text, CONFIG_PATH)
     if not isinstance(data, dict):
@@ -17792,7 +17840,7 @@ def _surface_without(marker: re.Pattern[str]) -> str:
     exactly what the reader looks for, so a reader that stopped looking would
     pass the plant.
     """
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         out = []
         for line in handle.read().splitlines():
             body, hash_, comment = line.partition("#")
@@ -17812,7 +17860,7 @@ def _surface_without_procedure() -> str:
     disappear. A reader that had quietly grown a list of its own would go on
     refusing with the surface silent.
     """
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         return "\n".join(
             line
             for line in handle.read().splitlines()
@@ -17829,7 +17877,7 @@ def _surface_without_retirements() -> str:
     that only compares it against this reader's own list, which is the shape
     `MARKED_REQUIRED`'s comment names one marker class over.
     """
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         return "\n".join(
             line
             for line in handle.read().splitlines()
@@ -18207,7 +18255,7 @@ def self_test() -> int:
             if found is None:
                 continue
             for value, is_reported in ((a_stale, True), ("/srv/a-place", False)):
-                with open(SURFACE, encoding="utf-8") as handle:
+                with open_surface(SURFACE) as handle:
                     facts = surface_facts(handle.read())
                 held_config = _resolve(copy.deepcopy(found), EXAMPLES, facts, False)
                 # Listed against a layer that is not there, then not listed at all.
@@ -18339,7 +18387,7 @@ def self_test() -> int:
             # restated-fact class this change is otherwise about. The anchor half
             # is each carrier's own `ARM_ANCHORS` check.
             cited_heading = INERT_CITATION.split("→")[-1].strip()
-            with open(surface_for("."), encoding="utf-8") as handle:
+            with open_surface(surface_for(".")) as handle:
                 surface_text = handle.read()
             check("the answer cites a heading the surface still carries",
                   f"\n### {cited_heading}\n" in surface_text,
@@ -18652,7 +18700,7 @@ def self_test() -> int:
     # Both directions, and the difference is named rather than reported as a
     # count: a marker added to the surface and a marker dropped from it are
     # different problems with different fixes.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         surface = surface_facts(handle.read())
     for label, marked_set, stated_marks in (
         ("required", set(surface["required"]), set(MARKED_REQUIRED)),
@@ -18754,7 +18802,7 @@ def self_test() -> int:
             ("a key the surface declares nowhere", f"required_when: {on}_no_such = {value}"),
             ("a value outside that key's own set", f"required_when: {on} = no-such-value"),
         ):
-            with open(SURFACE, encoding="utf-8") as handle:
+            with open_surface(SURFACE) as handle:
                 text = handle.read().replace(f"required_when: {on} = {value}", planted)
             try:
                 surface_facts(text)
@@ -18788,7 +18836,7 @@ def self_test() -> int:
                 "accepted",
             ),
         ):
-            with open(SURFACE, encoding="utf-8") as handle:
+            with open_surface(SURFACE) as handle:
                 text = handle.read().replace(f"required_when: {on} = {value}", planted)
             try:
                 surface_facts(text)
@@ -18820,7 +18868,7 @@ def self_test() -> int:
     # And the marker put somewhere it is read nowhere. A plant for this branch
     # because the branch exists to make a silently-ignored marker impossible,
     # which is only true while something asserts it is not ignored.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         misplaced = handle.read().replace(
             "  kind: github                               # required",
             "  kind: github                               # required; absent_reason",
@@ -20137,7 +20185,7 @@ def self_test() -> int:
         # which is the half a load-time rule cannot cover: a project keeping no
         # record and a project nobody asked read identically otherwise, and the
         # project's own reason is the only thing that tells them apart.
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             shape = surface_facts(handle.read())
         told = _resolve(unmapped, EXAMPLES, shape, False).unavailable()
         check(
@@ -20321,7 +20369,7 @@ def self_test() -> int:
         _unscope_contract(absent_grouping)
         stopped = None
         try:
-            with open(SURFACE, encoding="utf-8") as handle:
+            with open_surface(SURFACE) as handle:
                 _resolve(absent_grouping, EXAMPLES, surface_facts(handle.read()), False)
         except ConfigError as error:
             stopped = str(error)
@@ -20372,7 +20420,7 @@ def self_test() -> int:
             f"refused on {loaded_absent!r}",
         )
         if loaded_absent is None:
-            with open(SURFACE, encoding="utf-8") as handle:
+            with open_surface(SURFACE) as handle:
                 shape = surface_facts(handle.read())
             reported = _resolve(stated_absent, EXAMPLES, shape, False)
             check(
@@ -20418,7 +20466,7 @@ def self_test() -> int:
             f"refused on {refused_all_absent!r}",
         )
         if refused_all_absent is None:
-            with open(SURFACE, encoding="utf-8") as handle:
+            with open_surface(SURFACE) as handle:
                 shape = surface_facts(handle.read())
             told = _resolve(all_absent, EXAMPLES, shape, False).unavailable()
             check(
@@ -20856,7 +20904,7 @@ def self_test() -> int:
             PRIVATE_SOURCE_PATH,
         ),
     ):
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             marked = f"{handle.read()}\n```yaml\n{fence}\n```\n"
         try:
             surface_facts(marked)
@@ -20877,7 +20925,7 @@ def self_test() -> int:
         ("this facet's own block", f"{PRIVATE_KEY}:  # private_block\n  carrier: file",
          PRIVATE_KEY),
     ):
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             marked = f"{handle.read()}\n```yaml\n{fence}\n```\n"
         try:
             surface_facts(marked)
@@ -20999,7 +21047,7 @@ def self_test() -> int:
               reported == BRANCH_RULES_PATH, f"reported {reported!r}")
     # ⛔ Every committing role asks before its commit, read off the carriers the
     # skills declare against the roles § 6's block gives a staging entry to.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         committing = sorted({
             path.split(".")[2] for path in surface_facts(handle.read())["declared"]
             if path.startswith("commit.staging.")
@@ -21357,7 +21405,7 @@ def self_test() -> int:
     # project still writes it, *and* must be gone from the surface -- a key this
     # reader refuses while the surface still asks for it would make every
     # configuration that follows the surface unreadable.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         surface_text = handle.read()
     surface_declared = surface_keys(surface_text)
 
@@ -21466,7 +21514,7 @@ def self_test() -> int:
         # must **parse**, which is the direction a guard widened to everything
         # fails in.
         procedure_marker = f"# procedure: {MARKED_PROCEDURE[0]}"
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             surface_text = handle.read()
         for label, planted, outcome in (
             ("the colon dropped", f"# procedure {MARKED_PROCEDURE[0]}", "refused"),
@@ -21526,7 +21574,7 @@ def self_test() -> int:
     # reader declares none -- and a surface stating two operation lists with one
     # port declared has one table read for both, which is the refusal § 26 says
     # the parameter exists to keep.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         surface_text = handle.read()
 
     # The whole class stripped. ⛔ The clause is removed by the reader's own
@@ -21671,7 +21719,7 @@ def self_test() -> int:
     # Every marked default is applied. Nothing used to assert this: emptying
     # `_set_default` left the whole suite green, because every example spells
     # its defaults out and so exercises the one path the defaults do not take.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         marked_defaults = surface_facts(handle.read())["defaults"]
     check("the surface marks defaults for this reader to apply", bool(marked_defaults))
     for path, marked_value in sorted(marked_defaults.items()):
@@ -22044,7 +22092,7 @@ def self_test() -> int:
     # § 4.8's stated default from the green side: it loads, the map answers with
     # the rule named, a value given wins, and what the map does not cover is
     # asked for -- never the map's other value, never a blank written as one.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         default_facts = surface_facts(handle.read())
     defaulted = _resolve(_a_stated_default(_a_valid_example()), EXAMPLES, default_facts, False)
     for label, kwargs, source, value in (
@@ -22177,7 +22225,7 @@ def self_test() -> int:
     # caller for it: the filing role first and always, the working roles after
     # it, and the narrowing as written -- or `None` where none is stated, which
     # is not the same as a narrowing to nothing.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         corpus_facts = surface_facts(handle.read())
     corpus_cases: tuple[tuple[str, Value | _Absent, list[str], list[str] | None], ...] = (
         ("a corpus with no working roles is read at filing alone", _ABSENT,
@@ -22207,7 +22255,7 @@ def self_test() -> int:
     # ⛔ And the surface that has lost the scope keys from its entry fence: this
     # reader names them optional, so a fence without them is refused rather than
     # left to make every other key read as the whole of an entry.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         surface_text = handle.read()
     unscoped_surface = re.sub(
         r"\n    covers: .*\n    exempt: .*\n      glob: .*\n      reason: .*\n", "\n",
@@ -22575,7 +22623,7 @@ def self_test() -> int:
     # each rule rather than this assertion. Measured by review on the change that
     # added the second of them; widening the arm to descendants is a change to
     # every key's assertion and is not this one's to make.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         marked_facts = surface_facts(handle.read())
     for path in sorted(marked_facts["required"]):
         unmarked = marked_facts.copy()
@@ -22612,7 +22660,7 @@ def self_test() -> int:
         os.makedirs(shipped)
         os.makedirs(os.path.join(shipper, ".claude"))
         own_surface = os.path.join(shipped, "schema.md")
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             installed_text = handle.read()
         struck, landed = _surface_without_marker(installed_text, "host.kind")
         check(
@@ -22647,6 +22695,50 @@ def self_test() -> int:
             load_refused is None,
             f"refused on {load_refused!r}",
         )
+
+        # The same copy shipped as this surface is laid out: an index naming no rule, and the
+        # text in parts beside it. The index is still what resolves, and the parts are what is
+        # read -- an index read alone states no key, and every one would read as unstated.
+        title, body = struck.split("\n", 1)
+        second_at = body.index("\n## ", body.index("\n## ") + 1)
+        split_dir = os.path.splitext(own_surface)[0]
+        os.makedirs(split_dir)
+        for name, text in (("00-first.md", body[:second_at + 1]),
+                           ("01-rest.md", body[second_at + 1:])):
+            with open(os.path.join(split_dir, name), "w", encoding="utf-8") as handle:
+                handle.write(text)
+        with open(own_surface, "w", encoding="utf-8") as handle:
+            handle.write(f"{title}\n\n- [first](schema/00-first.md)\n- [rest](schema/01-rest.md)\n")
+        with open(os.path.join(split_dir, "00-first.md"), "r+", encoding="utf-8") as handle:
+            first = handle.read()
+            handle.seek(0)
+            handle.write(f"{title}\n{first}")
+        check(
+            "a skills root that ships a split surface resolves to its index",
+            surface_for(shipper) == own_surface,
+            f"resolved {surface_for(shipper)!r}",
+        )
+        check(
+            "a split surface is read from its parts",
+            surface_parts(own_surface) == [os.path.join(split_dir, "00-first.md"),
+                                           os.path.join(split_dir, "01-rest.md")]
+            and surface_facts(read_surface(own_surface))["required"]
+            == surface_facts(struck)["required"],
+            f"parts {surface_parts(own_surface)!r}",
+        )
+        try:
+            load(shipper, check_paths=False)
+            load_refused = None
+        except ConfigError as error:
+            load_refused = error.key
+        check(
+            "a tree is held to the split surface it ships, not the installed one",
+            load_refused is None,
+            f"refused on {load_refused!r}",
+        )
+        for name in os.listdir(split_dir):
+            os.remove(os.path.join(split_dir, name))
+        os.rmdir(split_dir)
 
         # And the must-stay-red side, which is what makes the arm above a
         # measurement rather than a configuration that happens to load: the same
@@ -23020,7 +23112,7 @@ def self_test() -> int:
     def choosing(*handed: str, **overrides: Value | _Absent) -> Block | str:
         deploying = _a_valid_example()
         deploying["deploy"] = [_a_deploy_target(**overrides)]
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             facts = surface_facts(handle.read())
         try:
             return _resolve(deploying, EXAMPLES, facts, False).deploy_target(
@@ -23118,7 +23210,7 @@ def self_test() -> int:
     def stepping(*handed: str, **overrides: Value | _Absent) -> Value:
         deploying = _a_valid_example()
         deploying["deploy"] = [_a_deploy_target(**overrides)]
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             facts = surface_facts(handle.read())
         try:
             read = _resolve(deploying, EXAMPLES, facts, False).live_data_step(
@@ -23185,7 +23277,7 @@ def self_test() -> int:
         stating_entry = _block_at(_get(collected, "deploy"), _a_target_stating(COMMAND_ROOT_REF))
         stating_entry["command"] = "ship {choose:scope}"
         stating_entry["choices"] = [_a_choice()]
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             collected_config = _resolve(collected, EXAMPLES, surface_facts(handle.read()), False)
         resolved_target = collected_config.deploy_target(_text_at(stating_entry, "name"))
         direct = collected_config.root(_text_at(stating_entry, DEPLOY_CODE_ROOT)).command(
@@ -23202,7 +23294,7 @@ def self_test() -> int:
     def batching(*handed: str, commit: str | None = None, **overrides: Value | _Absent) -> Block | str:
         deploying = _a_valid_example()
         deploying["deploy"] = [_a_deploy_target(**overrides)]
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             facts = surface_facts(handle.read())
         try:
             return _resolve(deploying, EXAMPLES, facts, False).deploy_batch(
@@ -23413,7 +23505,7 @@ def self_test() -> int:
         "no example states a deploy target",
     )
     if deploying_example is not None:
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             resolved_config = _resolve(
                 deploying_example, EXAMPLES, surface_facts(handle.read()), False
             )
@@ -23624,7 +23716,7 @@ def self_test() -> int:
     # that read that as permitting anything would accept every malformed block
     # above. ⚠️ Planted on the derived set rather than on the surface's text,
     # which is where § 34's sibling arm plants its own.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         stepless = surface_facts(handle.read())
     stepless["declared"] = {
         path for path in stepless["declared"]
@@ -23666,7 +23758,7 @@ def self_test() -> int:
         "no example states a live data step",
     )
     if stepping_example is not None:
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             resolved_config = _resolve(
                 stepping_example, EXAMPLES, surface_facts(handle.read()), False
             )
@@ -23749,7 +23841,7 @@ def self_test() -> int:
     # that as permitting anything would accept every malformed entry above.
     # ⚠️ Planted on the derived set rather than on the surface's text, which is
     # where `_code_roots`' sibling arm plants its own.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         fileless = surface_facts(handle.read())
     fileless["declared"] = {
         path for path in fileless["declared"] if not path.startswith("release.files.")
@@ -23785,7 +23877,7 @@ def self_test() -> int:
         "no example states a file that carries a version",
     )
     if releasing_example is not None:
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             resolved_config = _resolve(
                 releasing_example, EXAMPLES, surface_facts(handle.read()), False
             )
@@ -23822,7 +23914,7 @@ def self_test() -> int:
         # pattern rather than to the constant alone: `VERSION_CAPTURE` is the one
         # name here with nothing on the surface to be read off, so what ties the
         # two together is this arm.
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             surface_shown = handle.read()
         check(
             "the surface's own example pattern carries the capture this reader requires",
@@ -24155,7 +24247,7 @@ def self_test() -> int:
         "no example states a judgement on a deploy target",
     )
     if judging_example is not None:
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             resolved_config = _resolve(
                 judging_example, EXAMPLES, surface_facts(handle.read()), False
             )
@@ -24197,7 +24289,7 @@ def self_test() -> int:
             None,
         )
         if no_judgement is not None:
-            with open(SURFACE, encoding="utf-8") as handle:
+            with open_surface(SURFACE) as handle:
                 unjudged_config = _resolve(
                     no_judgement, EXAMPLES, surface_facts(handle.read()), False
                 )
@@ -24218,7 +24310,7 @@ def self_test() -> int:
             )
 
     print("\n§ 4.4, the sections a project declares, against a surface without the fence:")
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         unfenced = surface_facts(handle.read())
     unfenced["declared"] = {
         path for path in unfenced["declared"] if not path.startswith(f"{DECLARED}.")
@@ -24242,7 +24334,7 @@ def self_test() -> int:
     # is about rather than a configuration: with no key declared under
     # `body_sections` an entry could be held to nothing, and a reader reading that
     # as permitting anything would accept every malformed entry above.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         sectionless = surface_facts(handle.read())
     stating_a_section = _a_body_section_of()(_a_valid_example())
     sectionless["declared"] = {
@@ -24259,7 +24351,7 @@ def self_test() -> int:
     # answerable -- so a surface keeping the fence and losing the alternation is
     # a state that arm cannot reach, and without this one a reader would hold a
     # step's placement to nothing while reporting green.
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         wordless = surface_facts(handle.read())
     wordless["enums"] = {
         path: value for path, value in wordless["enums"].items()
@@ -24287,7 +24379,7 @@ def self_test() -> int:
         "no example states a body section",
     )
     if stating_example is not None:
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             resolved_config = _resolve(
                 stating_example, EXAMPLES, surface_facts(handle.read()), False
             )
@@ -24310,7 +24402,7 @@ def self_test() -> int:
         for each in shipped_examples
         for entry in as_list(each.get("body_sections"))
     }
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         stated_places = vocabulary(
             surface_facts(handle.read()), "body_sections.when", "where a step falls"
         )
@@ -24471,7 +24563,7 @@ def self_test() -> int:
         failures += 1
         print("  FAIL  no example carries § 1's collection, so the per-root refusal is unasserted")
     else:
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             narrowing_facts = surface_facts(handle.read())
         target_names = [
             _text_at(target, "name")
@@ -24665,7 +24757,7 @@ def self_test() -> int:
 
 
 def facts_for(path: str) -> list[str]:
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         return surface_facts(handle.read())["enums"].get(path, [])
 
 
@@ -24712,7 +24804,7 @@ def _default_applied(path: str) -> Value:
             raise TypeError(f"{path}: {part} holds no block")
         node = below
     node.pop(parts[-1], None)
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     return _resolve(data, EXAMPLES, facts, False).get(path)
 
@@ -28594,7 +28686,7 @@ def _rule_on(
         _must_block(data.get("commit", {})).pop("branch_rules", None)
     else:
         _block_under(data, "commit")["branch_rules"] = copy.deepcopy(list(rules))
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     return _resolve(data, EXAMPLES, facts, False).commit_rule_for(paths, branch, ahead)
 
@@ -28622,7 +28714,7 @@ def _answer_on(paths: Sequence[object], kind: str | None = None, *,
     node["classes"] = copy.deepcopy(PLANTED_CLASSES) if classes is None else list(classes)
     node["borderline"] = borderline or BORDERLINE_ASKS
     node["destination"] = destination
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     return _resolve(data, EXAMPLES, facts, False).exempt_for(paths, kind)
 
@@ -28645,7 +28737,7 @@ def _tier_read(
     data = _a_valid_example()
     if mutate is not None:
         data = mutate(data)
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     return _resolve(data, EXAMPLES, facts, False).tier(tier, against_target)
 
@@ -29398,7 +29490,7 @@ def _refused_or_reported(data: Block) -> list[str]:
     """What `unavailable()` reports for `data`, or the one refusal it raised."""
     if not data:
         return ["no example carries the halves this fixture is built from"]
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     try:
         return _resolve(data, EXAMPLES, facts, False).unavailable()
@@ -29433,7 +29525,7 @@ def _committed(ready_writer: str | None, **values: Value) -> Mutation:
 
 def _commitment_of(ready_writer: str | None, **values: Value) -> Block:
     """What `--commitment` answers for an example `_committed` reshaped."""
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     data = _committed(ready_writer, **values)(_a_valid_example())
     return _resolve(data, EXAMPLES, facts, False).commitment()
@@ -29570,7 +29662,7 @@ def _a_workflow_the_example_states() -> str:
     branch accepts, and a literal is one example away from being refused there
     instead — green under a key that says nothing about the arm planted for.
     """
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     stated = sorted(_workflows_anywhere(_a_valid_example(), facts))
     if not stated:
@@ -29669,7 +29761,7 @@ def _surface_advance_outcomes() -> dict[str, bool]:
     and `yes` or `no` in the last -- so the suite compares the carrier's literal
     with what the surface states rather than with a third copy written here.
     """
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         text = handle.read()
     start = text.find("### What an advance requires, and what holds it")
     if start < 0:
@@ -29893,7 +29985,7 @@ def _unread_suite(check: _Check) -> None:
         else:
             check(f"{label} is refused, with the key named", False, "loaded")
 
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         surface = handle.read()
     marks: tuple[tuple[str, str], ...] = (
         ("the mark on a key with no default", "planted: a | b  # unread"),
@@ -30308,7 +30400,7 @@ def _surface_step_outcomes() -> list[str]:
     two cells -- so the suite compares the carrier's literal with the surface
     rather than with a third copy written here.
     """
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         text = handle.read()
     start = text.find("### What runs after a verified deploy, and what a failed step leaves standing")
     if start < 0:
@@ -30685,7 +30777,7 @@ def _a_grouping_the_example_plans_in() -> str:
     something: the green arms below would then assert nothing while still
     reading as green, which is the one shape this module may not fail in.
     """
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     data = _a_valid_example()
     groupings, collection = _groupings(data, facts)
@@ -31260,7 +31352,7 @@ def _said(data: Block) -> str:
     of both entries, were asserted by nothing at all.
     """
     try:
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             facts = surface_facts(handle.read())
         _resolve(data, EXAMPLES, facts, False)
     except ConfigError as error:
@@ -31276,7 +31368,7 @@ def _refused(data: Block, *, check_paths: bool = False, facts: Facts | None = No
     stops happening when the surface stops stating it.
     """
     if facts is None:
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             facts = surface_facts(handle.read())
     try:
         _resolve(data, EXAMPLES, facts, check_paths)
@@ -31294,7 +31386,7 @@ def _refusal_said(data: Block) -> str:
     question. ⚠️ Two rules refusing on one key is exactly where it is worth
     asking -- the key is then no evidence about which of them fired.
     """
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     try:
         _resolve(data, EXAMPLES, facts, False)
@@ -31358,7 +31450,7 @@ def _with_marks(data: Block, count: int, **stated: Value) -> Block:
 def _open_questions_suite(check: Callable[[str, bool, str], None]) -> None:
     """§ 5's open questions: the default, the mark resolved off the gate, the refusals."""
     print("\n§ 5's open questions, filed under the gate's own mark:")
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
 
     def answered(data: Block) -> Block:
@@ -31436,7 +31528,7 @@ def _calling(data: Block, command: str) -> Block:
 def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
     """§ 54: stated wherever the configuration calls Python, and read by `done:`."""
     print("\n§ 54, the static type check the code mjolnir runs is held to:")
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
 
     # ⛔ The rule's subject: Python called and nothing stated. Read as having no
@@ -31679,7 +31771,7 @@ def _untracked_in_tree_suite(check: Callable[[str, bool, str], None]) -> None:
         return ""
 
     private_file, people_file = "private.yaml", "people.yaml"
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     with tempfile.TemporaryDirectory() as scratch:
         main = os.path.join(scratch, "main")
@@ -31782,7 +31874,7 @@ def _looked_up(role: str, mapping: Value, *, key: str = "handle", written: bool 
         }
     else:
         data[PEOPLE_KEY] = dict(carrier="file", source=source, key=key, **keys)
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     with tempfile.TemporaryDirectory() as root:
         if written:
@@ -31874,7 +31966,7 @@ def _routed(routes: list[Value], values: list[str | _Held], *, written: bool = T
     data = _with_typed_routes(_a_valid_example(), routes)
     labels = [_planted_type_label(data) if isinstance(value, _Held) else value
               for value in values]
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     with tempfile.TemporaryDirectory() as scratch:
         root = os.path.join(scratch, root_name)
@@ -31936,7 +32028,7 @@ def _resolved_privately(listed: list[str], values: Value, *, written: bool = Tru
             "source": source,
             "keys": list(listed),
         }
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     with tempfile.TemporaryDirectory() as root:
         if written:
@@ -31983,7 +32075,7 @@ def _moved_blocks(rows: Sequence[Value], *, values: Value = None, keep: Iterable
         else {"carrier": carrier, "source": PLANTED_PRIVATE_FILE, "keys": list(keys),
               "blocks": list(rows)}
     )
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     with tempfile.TemporaryDirectory() as root:
         if written:
@@ -32014,7 +32106,7 @@ def _reported_privately(listed: list[str]) -> Block:
         "source": PLANTED_PRIVATE_FILE,
         "keys": list(listed),
     }
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     report = _resolve(data, EXAMPLES, facts, False).to_dict()
     rendered = json.dumps(report)
@@ -32172,7 +32264,7 @@ def _grouping_stop(data: Block) -> str:
     reads it no further forward than before it fired.
     """
     try:
-        with open(SURFACE, encoding="utf-8") as handle:
+        with open_surface(SURFACE) as handle:
             _resolve(data, EXAMPLES, surface_facts(handle.read()), False).grouping()
     except ConfigError as error:
         return str(error)
@@ -32183,7 +32275,7 @@ def _grouping_or_refused(data: Block, name: str | None = None) -> str:
     """`grouping <name>` where § 4.8's lookup answers, `stop <key>` where not."""
     if not data:
         return "no example carries the shape this fixture is built from"
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     try:
         resolved = _resolve(data, EXAMPLES, facts, False).grouping(name)
@@ -32277,7 +32369,7 @@ def configure_undeclared(data: Block, facts: Facts) -> list[str]:
     """What the report of keys the surface declares nowhere names for `data`."""
     import configure  # the inventory's own module; it imports this one
 
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         return configure.undeclared(handle.read(), data, facts)
 
 
@@ -32300,7 +32392,7 @@ def _a_collection_carrying(carrier: str, mapping: Block, **keys: Value) -> Block
 
 def _resolved_or_refused(data: Block, values: list[str]) -> str:
     """`root <slug>` where § 4.7's resolution answers, `stop <key>` where it does not."""
-    with open(SURFACE, encoding="utf-8") as handle:
+    with open_surface(SURFACE) as handle:
         facts = surface_facts(handle.read())
     try:
         config = _resolve(data, EXAMPLES, facts, False)

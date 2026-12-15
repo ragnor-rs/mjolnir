@@ -6,22 +6,22 @@ open items, the `Evidence` section and the outward check on the body.
 
 ## 3. The commit
 
-Entirely [`§ 6`](../../../config/schema.md#6-commit-behaviour)'s — staging, the message mechanism, the
+Entirely [`§ 6`](../../../config/schema/09-s6-commit-behaviour.md#6-commit-behaviour)'s — staging, the message mechanism, the
 style, and the authorship rule that
-[binds every author field](../../../config/schema.md#authorship-is-procedure-not-configuration).
+[binds every author field](../../../config/schema/09-s6-commit-behaviour.md#authorship-is-procedure-not-configuration).
 
 The message is held by a rail as well as by the rule,
-[`§ 6 → The rail`](../../../config/schema.md#the-rail-under-the-authorship-rule-and-the-three-halves-it-cannot-reach):
+[`§ 6 → The rail`](../../../config/schema/09-s6-commit-behaviour.md#the-rail-under-the-authorship-rule-and-the-three-halves-it-cannot-reach):
 a `commit-msg` hook takes tool attribution out of the message as it is written. It is not a reason
 to write the message any other way, and it reaches nothing in step 5 below.
 
 The staging mode read is this role's own entry and never another role's
-([`§ 6`](../../../config/schema.md#what-staging-is-per-and-the-two-rules-that-hold-regardless)). This
+([`§ 6`](../../../config/schema/09-s6-commit-behaviour.md#what-staging-is-per-and-the-two-rules-that-hold-regardless)). This
 commit rides an item's branch into a pull request, which is why this role's entry is usually the
 stricter one.
 
 Then ask what the branch admits, with the staged paths, before the commit
-([`§ 6 → What a commit may contain on a given branch`](../../../config/schema.md#what-a-commit-may-contain-on-a-given-branch),
+([`§ 6 → What a commit may contain on a given branch`](../../../config/schema/09-s6-commit-behaviour.md#what-a-commit-may-contain-on-a-given-branch),
 which states every verdict and what each one does):
 
 ```bash
@@ -36,7 +36,7 @@ is true, and where it is false the push is not made, which is a stop naming the 
 The reply names every path it left out. A `stop` is a stop of this pass, with those paths named.
 
 A dirty tree here is **derived** from the branch model rather than configured, which is § 6's
-derivation over [`§ 10`](../../../config/schema.md#10-branch-model)'s key. Report what was found,
+derivation over [`§ 10`](../../../config/schema/13-s10-branch-model.md#10-branch-model)'s key. Report what was found,
 state plainly that nothing was stashed or moved, and leave it alone.
 
 ## 4. The push, and the upstream hazard
@@ -57,10 +57,10 @@ git -C <work-root> rev-parse --abbrev-ref --symbolic-full-name @{upstream}
 ## 5. The pull request
 
 The rules are [`§ 6 → The pull request title and
-body`](../../../config/schema.md#the-pull-request-title-and-body) — the summary and the driven test
+body`](../../../config/schema/09-s6-commit-behaviour.md#the-pull-request-title-and-body) — the summary and the driven test
 plan, the closing reference being whatever the port's `link_for_close` says, what the title opens
 with, the language and register, the authorship rule, and the body being held to [*Nothing is
-deferred*](../../../config/schema.md#nothing-is-deferred). What this file carries is the shape those
+deferred*](../../../config/schema/03-the-loop.md#nothing-is-deferred). What this file carries is the shape those
 rules leave open.
 
 The body carries no generated-by marker and credits no tool, and this role is the only thing holding
@@ -68,7 +68,7 @@ that. The rail under step 3 is a `commit-msg` hook, no git hook is given a pull 
 the host offers no equivalent — so the marker is not written here.
 
 What the title opens with is read through the one consumer, never composed by eye. The form is
-[`§ 2`](../../../config/schema.md#what-a-pull-request-title-opens-with)'s and the gate that refuses a
+[`§ 2`](../../../config/schema/05-s2-code-host.md#what-a-pull-request-title-opens-with)'s and the gate that refuses a
 title reads the same derivation; its refusal lands on the host as a red check on the change.
 
 ```bash
@@ -87,7 +87,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/title_form.py" render --item <the item's 
 
 **The base is the branch the claim was cut from**, asked of the same derivation that cut it and
 passed as the pull request's base rather than left to the host's default —
-[`§ 10`](../../../config/schema.md#the-claim-on-a-work-item):
+[`§ 10`](../../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item):
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" integration-branch --repo-root <code-root> \
@@ -99,13 +99,13 @@ touched, which the diff already states better. One paragraph, where one will do.
 
 **The test plan is driven, not published.** Every line is something that was actually run, carrying
 its verdict and the tree it ran in, which is
-[`§ 10`](../../../config/schema.md#which-tree-a-verdict-belongs-to)'s rule: a check run where another
+[`§ 10`](../../../config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to)'s rule: a check run where another
 tree's build is bound answers about code this branch does not contain, in the direction that
 passes. A step that was not run is written as not run.
 
 ⛔ **A check a `host.checks` workflow mirrors is answered by the host's run on the pushed commit,
 and its line quotes that run** — the workflow, the commit and the conclusion `settle` read — never
-a local run of the same command. [`§ 18`](../../../config/schema.md#18-the-guard-on-a-command-the-host-has-already-run)
+a local run of the same command. [`§ 18`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)
 refuses that local run before the push as well as after it, since the host answers for it once the
 code is pushed. A local line is written only for a command no workflow mirrors, or for a run that
 section's escape admits.
@@ -116,7 +116,7 @@ on the change the host can report unresolved — and the gate refuses the merge 
 section carries what the count returned.
 
 **The `Evidence` section is rendered into the body, never written by hand**, by
-[`§ 48`](../../../config/schema.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds).
+[`§ 48`](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds).
 Write the rest of the body to a file first, then:
 
 ```bash
@@ -127,7 +127,7 @@ Where the item keeps no ledger, the section says so in one line. Where it keeps 
 are taken later by the reviewing role, which renders the section again.
 
 The body goes through the outward check before it is written, which is
-[`§ 14`](../../../config/schema.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)'s
+[`§ 14`](../../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)'s
 refusal. A driven test plan quotes what was actually run, and a command that was actually run
 carried whatever the shell handed it.
 

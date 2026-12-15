@@ -17,7 +17,8 @@ Usage:
     surface.py ANCHOR [--root DIR]
     surface.py --self-test
 
-ANCHOR is a bare anchor, `#` and an anchor, or a whole link target ending in `schema.md#` and one.
+ANCHOR is a bare anchor, `#` and an anchor, or a whole link target: `schema.md#` and an anchor of the
+whole surface, or a part's own path (`schema/NN-name.md#`) and an anchor within that part.
 
 Exit status: 0 printed; 1 the anchor names no heading of the surface, or a path that is not the
 surface, and nothing is printed but the refusal; 2 the command line was refused.
@@ -50,6 +51,8 @@ UNRESOLVED = 1
 USAGE = 2
 
 SURFACE_NAME = os.path.basename(config.SURFACE)
+# The directory the parts sit in, beside the index, named as the index is without its extension.
+PARTS_NAME = os.path.splitext(SURFACE_NAME)[0]
 # The gate this reader must agree with, where the plugin sits in the repository that ships it.
 GATE = os.path.join(config.REPO_ROOT, "tools", "check_single_source.py")
 
@@ -176,15 +179,28 @@ def children(found: list[Unit], unit: Unit) -> list[Unit]:
     return out
 
 
-def wanted(given: str) -> tuple[Optional[str], str]:
-    """(the anchor a citation names, or None, and why not) from any spelling a citation uses."""
+def wanted(given: str, parts: dict[tuple[str, str], str]) -> tuple[Optional[str], str]:
+    """(the anchor a citation names, or None, and why not) from any spelling a citation uses.
+
+    `parts` maps (a part's file name, an anchor within it) to the anchor of the whole surface, so a
+    citation of a part resolves to the heading it lands on in that part and nowhere else.
+    """
     spelled = given.strip()
     path, hashed, fragment = spelled.rpartition("#")
     if not hashed:
         return spelled, ""
-    if path and os.path.basename(path) != SURFACE_NAME:
-        return None, f"`{given}` names `{path}`, which is not the surface ({SURFACE_NAME})"
-    return fragment, ""
+    if not path or os.path.basename(path) == SURFACE_NAME:
+        return fragment, ""
+    part = os.path.basename(path)
+    if os.path.basename(os.path.dirname(path)) == PARTS_NAME and part.endswith(".md"):
+        if not any(name == part for name, _ in parts):
+            return None, f"`{given}` names `{part}`, which is no part of the surface"
+        whole = parts.get((part, fragment))
+        if whole is None:
+            return None, (f"`#{fragment}` names no heading of the part `{part}`. No nearer heading "
+                          f"is read in its place; `surface.py` with no anchor prints every one.")
+        return whole, ""
+    return None, f"`{given}` names `{path}`, which is not the surface ({SURFACE_NAME})"
 
 
 def unit_text(text: str, name: str) -> tuple[Optional[str], str]:
@@ -229,22 +245,32 @@ def index_text(text: str) -> str:
     return "\n".join(index_line(raw, u) for u in units(text) if u.heading.level in (2, 3))
 
 
-def read_surface(root: str) -> tuple[str, str]:
-    """(the path `config.surface_for` resolves for `root`, its text)."""
+def read_surface(root: str) -> tuple[str, str, dict[tuple[str, str], str]]:
+    """(the path `config.surface_for` resolves for `root`, its parts' text, its parts' anchors).
+
+    The whole text is `config.read_surface`'s. The anchors map (a part's file name, an anchor
+    within that part) to the anchor of the same heading in the whole text: the code host slugs a
+    repeated heading per file, so the two differ where a heading repeats in another part.
+    """
     path = config.surface_for(root)
-    with open(path, encoding="utf-8") as handle:
-        return path, handle.read()
+    text = config.read_surface(path)
+    names: list[tuple[str, str]] = []
+    for part in config.surface_parts(path):
+        with open(part, encoding="utf-8") as handle:
+            names.extend((os.path.basename(part), h.anchor) for h in outline(handle.read()))
+    whole = [h.anchor for h in outline(text)]
+    return path, text, (dict(zip(names, whole)) if len(names) == len(whole) else {})
 
 
 def run(root: str, given: Optional[str], out: io.TextIOBase | None = None) -> int:
     """Print the index or one unit of `root`'s surface; the exit status."""
     stream = out if out is not None else sys.stdout
-    path, text = read_surface(root)
+    path, text, parts = read_surface(root)
     if given is None:
         print(f"surface: {path}", file=stream)
         print(index_text(text), file=stream)
         return PRINTED
-    name, why = wanted(given)
+    name, why = wanted(given, parts)
     printed, missing = unit_text(text, name) if name is not None else (None, why)
     if printed is None:
         print(f"surface: {path}", file=sys.stderr)
@@ -285,18 +311,20 @@ def disagreements(gate_marks: list[tuple[int, int, str, str]], ours: list[Headin
 
 
 def cited_anchors(skills: Path) -> list[str]:
-    """Every distinct anchor a role carrier cites the surface at, from the tree now.
+    """Every distinct citation of the surface a role carrier makes, as written there.
 
-    ⛔ A role is its skill file and its references (`config.role_files`): an anchor cited only from
-    a reference is cited by the role all the same, and a reading of SKILL.md alone drops it.
+    ⛔ A role is its skill file and its references (`config.role_files`): a citation made only from
+    a reference is made by the role all the same, and a reading of SKILL.md alone drops it. A
+    citation names the index (`schema.md#…`) or one part (`schema/NN-name.md#…`); each is kept
+    from the file name on, which is what the reader is handed.
     """
     found: set[str] = set()
-    pattern = re.compile(re.escape(SURFACE_NAME) + r"#([^)\s`]+)")
+    pattern = re.compile(r"(" + re.escape(SURFACE_NAME) + r"|" + re.escape(PARTS_NAME)
+                         + r"/[^)\s`/#]+\.md)#([^)\s`]+)")
     for skill in sorted(skills.glob(f"*/{config.SKILL_FILE}")):
         for path in config.role_files(str(skill.parent)):
             for match in pattern.finditer(Path(path).read_text(encoding="utf-8")):
-                name: str = match.group(1)
-                found.add(name)
+                found.add(f"{match.group(1)}#{match.group(2)}")
     return sorted(found)
 
 
@@ -347,7 +375,7 @@ def self_test() -> int:
             failures.append(f"{name}: {detail}")
 
     root = config.REPO_ROOT
-    path, text = read_surface(root)
+    path, text, parts = read_surface(root)
     lines = text.splitlines()
     raw = text.splitlines(keepends=True)
     read = _gate_outline(text)
@@ -371,21 +399,26 @@ def self_test() -> int:
     # Every anchor the skills cite prints exactly the unit the gate's outline bounds.
     cited = cited_anchors(Path(config.PLUGIN_ROOT) / "skills")
     check("the skills cite the surface", bool(cited), "no citation found under skills/")
+    check("every heading of every part maps to one of the whole surface", bool(parts),
+          "the parts' headings and the whole text's differ in number")
 
-    # ... and an anchor a role cites only from a reference is among them, planted in a scratch role.
+    # ... and a citation a role makes only from a reference is among them, planted in a scratch role.
     with tempfile.TemporaryDirectory() as scratch:
         role = Path(scratch, "a-role")
         (role / config.SKILL_REFERENCES).mkdir(parents=True)
         (role / config.SKILL_FILE).write_text("no citation here\n", encoding="utf-8")
         (role / config.SKILL_REFERENCES / "part.md").write_text(
-            f"[the rule](../../../config/{SURFACE_NAME}#planted-in-a-reference)\n", encoding="utf-8")
+            f"[the rule](../../../config/{PARTS_NAME}/01-a.md#planted-in-a-reference)\n",
+            encoding="utf-8")
         from_reference = cited_anchors(Path(scratch))
-    check("an anchor cited only from a reference is read",
-          from_reference == ["planted-in-a-reference"], f"read {from_reference!r}")
+    check("a citation made only from a reference is read",
+          from_reference == [f"{PARTS_NAME}/01-a.md#planted-in-a-reference"],
+          f"read {from_reference!r}")
     wrong: list[str] = []
-    for name in cited:
-        code, out, err = _captured(root, f"../../config/{SURFACE_NAME}#{name}")
-        bounds = _gate_unit(gate_marks, len(lines), name)
+    for citation in cited:
+        code, out, err = _captured(root, f"../../config/{citation}")
+        name, _why = wanted(citation, parts)
+        bounds = _gate_unit(gate_marks, len(lines), name or "")
         if code != PRINTED or bounds is None:
             wrong.append(f"#{name}: exit {code} {err.strip()!r}")
             continue
@@ -430,13 +463,13 @@ def self_test() -> int:
     # A suffix rather than a changed letter, lengthened until no heading answers to it, so the
     # plant is never a real anchor however the cited ones are spelt.
     known = {h.anchor for h in outline(text)}
-    misspelt = (cited[0] if cited else "no-such-heading") + "-misspelt"
+    misspelt = (cited[0].split("#")[1] if cited else "no-such-heading") + "-misspelt"
     while misspelt in known:
         misspelt += "-x"
     code, out, err = _captured(root, f"{SURFACE_NAME}#{misspelt}")
     check("a misspelt anchor exits non-zero naming it",
           code == UNRESOLVED and f"#{misspelt}" in err and not out, f"exit {code}, {err!r}")
-    code, out, err = _captured(root, f"other.md#{cited[0] if cited else 'x'}")
+    code, out, err = _captured(root, f"other.md#{cited[0].split('#')[1] if cited else 'x'}")
     check("a path that is not the surface is refused by name",
           code == UNRESOLVED and "other.md" in err and not out, f"exit {code}, {err!r}")
 
@@ -475,8 +508,31 @@ def self_test() -> int:
         check("a skills root's own copy is the one read",
               code == PRINTED and "planted text" in out and str(own_copy) in out,
               f"exit {code}, {out!r}")
-        code, _out, _err = _captured(scratch, cited[0] if cited else "x")
+        code, _out, _err = _captured(scratch, cited[0].split("#")[1] if cited else "x")
         check("the installed copy is not read in its place", code == UNRESOLVED, f"exit {code}")
+
+    # A copy split into parts: a part's own anchor resolves to its heading, a heading repeated in
+    # another part resolves by the part named, and a part's anchor named under another part, or a
+    # part that is not there, is refused by name.
+    with tempfile.TemporaryDirectory() as scratch:
+        index = Path(scratch) / config.PLUGIN_IN_REPO / "config" / SURFACE_NAME
+        split = index.parent / PARTS_NAME
+        split.mkdir(parents=True)
+        index.write_text("# Planted\n\n- [1](schema/01-one.md)\n", encoding="utf-8")
+        (split / "01-one.md").write_text("## 1. One\n\n### Same\n\nfirst body\n",
+                                         encoding="utf-8")
+        (split / "02-two.md").write_text("## 2. Two\n\n### Same\n\nsecond body\n",
+                                         encoding="utf-8")
+        code, out, _err = _captured(scratch, "schema/02-two.md#same")
+        check("a part's repeated heading resolves in the part named",
+              code == PRINTED and "second body" in out and "first body" not in out,
+              f"exit {code}, {out!r}")
+        code, out, err = _captured(scratch, "schema/01-one.md#2-two")
+        check("an anchor of another part is refused under this one",
+              code == UNRESOLVED and "01-one.md" in err and not out, f"exit {code}, {err!r}")
+        code, out, err = _captured(scratch, "schema/03-none.md#same")
+        check("a part that is not there is refused by name",
+              code == UNRESOLVED and "03-none.md" in err and not out, f"exit {code}, {err!r}")
 
     for failure in failures:
         print(f"FAIL {failure}")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One form per class `policy.forbid_on_item` states, for every implementation.
 
-[`schema.md § 3`](../../config/schema.md#a-write-forbidden-by-policy-rather-than-by-capability)
+[`schema.md § 3`](../../config/schema/06-s3-tracker-port.md#a-write-forbidden-by-policy-rather-than-by-capability)
 states that a write may be forbidden by policy rather than by capability, and that
 a role meeting one has a capability it may not use here. The forms that decide
 whether a span belongs to a barred class live **here** rather than in an

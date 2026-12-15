@@ -1616,8 +1616,23 @@ def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
 
     raised("documents.budget.chars_per_token", then.get("chars_per_token"),
            now.get("chars_per_token"))
-    at_base = _entries(then)
-    for key, entry in _entries(now).items():
+    # ⛔ A re-seed the person ruled admits the baseline as this change states it, once: the value
+    # is new against the base, so the next change, whose base carries it, is held again (§ 38).
+    # A value differing only by spacing or case is the same ruling, and a value the base carries
+    # and this change drops is a narrowing, as a dropped glob is.
+    def ruling(value: Value) -> str:
+        return " ".join(value.split()).casefold() if isinstance(value, str) else ""
+
+    reseed, was_reseed = ruling(now.get("reseed")), ruling(then.get("reseed"))
+    if was_reseed and not reseed:
+        problems.append(f"`documents.budget.reseed` is gone where the base {base['name']} states "
+                        f"{then.get('reseed')!r}: a re-seed once made stays stated, so the same "
+                        "ruling cannot be made again by dropping it and writing it back.")
+    reseeded = bool(reseed) and reseed != was_reseed
+    if reseeded:
+        problems.extend(_reseed_above_its_sizes(subject))
+    at_base = {} if reseeded else _entries(then)
+    for key, entry in ([] if reseeded else _entries(now).items()):
         was = at_base.get(key)
         if was is None:
             problems.append(f"the baseline adds {_named(*key)}, which the base {base['name']} "
@@ -1640,7 +1655,9 @@ def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
                  _texts(classes[name].get("files")))
     if then.get("always_loaded") is not None:
         was_loaded, is_loaded = _block(then.get("always_loaded")), _block(now.get("always_loaded"))
-        for size in ("tokens", "target"):
+        # The ceiling is the always-loaded total's baseline, so a re-seed admits it too; the
+        # target is a target, and stays held.
+        for size in (("target",) if reseeded else ("tokens", "target")):
             raised(f"documents.budget.always_loaded.{size}", was_loaded.get(size),
                    is_loaded.get(size))
         narrowed("documents.budget.always_loaded.frontmatter",
@@ -1648,6 +1665,45 @@ def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
         narrowed("documents.budget.always_loaded.commands",
                  [_text(entry.get("command")) for entry in _blocks(was_loaded.get("commands"))],
                  [_text(entry.get("command")) for entry in _blocks(is_loaded.get("commands"))])
+    return problems
+
+
+def _reseed_above_its_sizes(subject: Subject) -> list[str]:
+    """Every ceiling a re-seed states above the size it is the ceiling of (§ 38).
+
+    ⛔ A re-seed states the baseline and the always-loaded ceiling at the sizes the change leaves,
+    so a ceiling above its size is headroom the ruling did not grant, read here rather than
+    trusted. A ceiling below its size is the run's other red, a file above its ceiling.
+    """
+    budget = _block(subject.budget)
+    try:
+        measured = {(path, unit): size for path, unit, size, _target in _budgeted(subject)}
+    except Unreadable as unread:
+        return [f"the re-seed's sizes could not be read: {unread}. ⛔ Never read as within them."]
+    problems: list[str] = []
+    for (path, unit), entry in _entries(budget).items():
+        size = measured.get((path, unit))
+        if size is None:
+            continue
+        for name, now_size in zip(("lines", "tokens"), size):
+            stated = entry.get(name)
+            if isinstance(stated, int) and stated > now_size:
+                problems.append(f"the re-seed states {_named(path, unit)} at {stated} {name}, "
+                                f"above its size of {now_size}: a re-seed states each ceiling at "
+                                "the size the change leaves.")
+    loaded = _block(budget.get("always_loaded"))
+    ceiling = loaded.get("tokens")
+    per_token = budget.get("chars_per_token")
+    if isinstance(ceiling, int) and isinstance(per_token, int) and per_token > 0 \
+            and budget.get("always_loaded") is not None:
+        try:
+            total = _loaded(subject)[0] // per_token
+        except Unreadable as unread:
+            return problems + [f"the re-seed's always-loaded total could not be read: {unread}."]
+        if ceiling > total:
+            problems.append(f"the re-seed states the always-loaded ceiling at {ceiling} tokens, "
+                            f"above the total of {total}: a re-seed states it at the total the "
+                            "change leaves.")
     return problems
 
 
@@ -2855,6 +2911,60 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     _blocks(_block(unclassed.budget).get("classes"))[0]["files"] = ["nothing/*.md"]
     reads("and so is a class's glob", unclassed,
           "classes 'carrier' files` no longer carries 'carriers/*/CARRIER.md'")
+
+    reseeded = _with_a_budget(_a_subject())
+    _block(reseeded.budget)["reseed"] = "ruling 80"
+    _listed(reseeded.budget, "baseline").append(
+        {"file": "carriers/a-role/CARRIER.md", "lines": 9, "tokens": 99})
+    check("a re-seed the base does not carry admits an added entry",
+          not any("the baseline adds" in one for one in _budget_messages(reseeded)),
+          f"{_budget_messages(reseeded)}")
+    reraised = _plant_a_ceiling_raised_against_the_base(_a_subject())
+    _block(reraised.budget)["reseed"] = "ruling 80"
+    check("and a raised ceiling",
+          not any("a budget only shrinks" in one for one in _budget_messages(reraised)),
+          f"{_budget_messages(reraised)}")
+    again = _plant_a_ceiling_raised_against_the_base(_a_subject())
+    _block(again.budget)["reseed"] = "ruling 80"
+    _block(again.base["budget"])["reseed"] = "ruling 80"
+    reads("a re-seed the base already carries admits nothing", again,
+          "documents.budget.baseline docs/a-document.md lines", "a-base states 9")
+    loosed = _with_a_budget(_a_subject())
+    _block(loosed.budget)["reseed"] = "ruling 80"
+    _block(_block(loosed.budget).get("always_loaded"))["tokens"] = 11
+    check("and the always-loaded ceiling",
+          not any("always_loaded.tokens" in one for one in _budget_messages(loosed)),
+          f"{_budget_messages(loosed)}")
+    aimed_again = _with_a_budget(_a_subject())
+    _block(aimed_again.budget)["reseed"] = "ruling 80"
+    _block(_block(aimed_again.budget).get("always_loaded"))["target"] = 9
+    reads("and a re-seed still holds the always-loaded target", aimed_again,
+          "documents.budget.always_loaded.target")
+    respaced = _plant_a_ceiling_raised_against_the_base(_a_subject())
+    _block(respaced.budget)["reseed"] = "Ruling  80 "
+    _block(respaced.base["budget"])["reseed"] = "ruling 80"
+    reads("a value differing only by spacing or case is not a new re-seed", respaced,
+          "documents.budget.baseline docs/a-document.md lines", "a-base states 9")
+    dropped = _with_a_budget(_a_subject())
+    _block(dropped.base["budget"])["reseed"] = "ruling 80"
+    reads("a re-seed the base states and this change drops is refused", dropped,
+          "`documents.budget.reseed` is gone")
+    headroom = _with_a_budget(_a_subject())
+    _block(headroom.budget)["reseed"] = "ruling 80"
+    for entry in _blocks(_block(headroom.budget).get("baseline")):
+        entry["lines"] = 1000
+    reads("a re-seed stating a ceiling above its size is refused", headroom,
+          "the re-seed states docs/a-document.md", "above its size")
+    roomy = _with_a_budget(_a_subject())
+    _block(roomy.budget)["reseed"] = "ruling 80"
+    _block(_block(roomy.budget).get("always_loaded"))["tokens"] = 1000
+    reads("and so is an always-loaded ceiling above the total", roomy,
+          "always-loaded ceiling at 1000 tokens", "above the total")
+    held = _with_a_budget(_a_subject())
+    _block(held.budget)["reseed"] = "ruling 80"
+    _blocks(_block(held.budget).get("classes"))[0]["unit_tokens"] = 11
+    reads("and a re-seed still holds a class's target", held,
+          "documents.budget.classes 'carrier' unit_tokens")
 
     unread = _with_a_budget(_a_subject())
     unread.base["unread"] = "no merge base against `main` could be found"

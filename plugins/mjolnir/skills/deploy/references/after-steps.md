@@ -11,7 +11,7 @@
   readings it was judged on.
 - ⛔ **An `after` step that failed, or that nothing answered, holds the items resting on it**, not
   the deploy, by
-  [`§ 33`](../../../config/schema.md#what-a-change-in-the-batch-owes-this-target-and-where-the-step-falls)'s
+  [`§ 33`](../../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-a-change-in-the-batch-owes-this-target-and-where-the-step-falls)'s
   second row. The target is deployed either way; what is withheld is the move, and the reply says
   which items and what they wait on.
 - **The answer is recorded with the step and the change it came out of, and never inferred from

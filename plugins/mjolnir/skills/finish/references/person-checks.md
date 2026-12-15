@@ -6,10 +6,10 @@
   these checks — or hand the check over with its own stop message and the state the change is in.
   A `done:` check a person answers is not the merge ask either. Where one is put to the person,
   the question carries the change's address the same way, by
-  [`§ The loop → The ask names the change by its address on the host`](../../../config/schema.md#the-ask-names-the-change-by-its-address-on-the-host).
+  [`§ The loop → The ask names the change by its address on the host`](../../../config/schema/03-the-loop.md#the-ask-names-the-change-by-its-address-on-the-host).
 - ⛔ **`human_verification` is put only after this role has exercised the running change itself**,
   where the project names a target for it.
-  [`§ 53`](../../../config/schema.md#53-the-running-change-a-persons-verification-is-handed-with)
+  [`§ 53`](../../../config/schema/56-s53-the-running-change-a-persons.md#53-the-running-change-a-persons-verification-is-handed-with)
   states the rule, the order and what the ask carries. What is this role's is the commands, in
   that order, before the check is put:
 
@@ -37,5 +37,5 @@
   load, and `start` refuses one again.
 - **The answer that comes back is written down by this role, on the change, naming who answered and
   what they saw.** An answer arriving in conversation and living only in this reply is one the next
-  pass cannot read ([`§ 11`](../../../config/schema.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)),
+  pass cannot read ([`§ 11`](../../../config/schema/14-s11-session-context.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)),
   and § 13 asks for a record. Nothing is ticked on the strength of an answer that was not recorded.

@@ -4,7 +4,7 @@ Contents: where the step falls and in what order; the preparation, which stops o
 second go, what it shows and how its option is labelled; the go not asked where nothing is
 pending; and what a refused, unanswered, handed-over or failed write reports.
 
-⛔ **The facet is [`§ 35`](../../../config/schema.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)
+⛔ **The facet is [`§ 35`](../../../config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)
 and this file states none of it again.** The ordering is not performed here either: a role free to
 reach the write before the dump has been read back is a role with no rail at all, so the sequence
 is the carrier's and this step asks it.
@@ -47,7 +47,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/live_data.py" prepare --target "<the entr
 
 It is asked here because the evidence did not exist when step 5's question was put: a verified dump
 and a rehearsal's output. The test is
-[`§ The loop`](../../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s —
+[`§ The loop`](../../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s —
 the write cannot be taken back — and ⛔ **no key turns it off**, `apply_by` deciding only who runs
 the command once it is recorded. The one go not asked is for a write that will not happen, below.
 
@@ -69,7 +69,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/live_data.py" apply --target "<the entry'
 
 **Where the preparation reports nothing pending, the go is not asked.** The step's preview stated
 it by its own exit status or by a command
-([`§ 35`](../../../config/schema.md#a-preview-that-establishes-nothing-is-pending-and-the-go-that-is-then-not-asked)),
+([`§ 35`](../../../config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#a-preview-that-establishes-nothing-is-pending-and-the-go-that-is-then-not-asked)),
 so `apply` runs with no `--given` and records the step as `written: no-op`, writing nothing. The
 reply names the step and says no go was asked because nothing was pending. ⛔ That is the
 carrier's reading, never this role's: a preview whose text *looks* empty of writes is still asked

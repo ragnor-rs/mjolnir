@@ -3,7 +3,7 @@
 Contents: where the step falls and what it is run over, and what this role reads, writes and does
 when `built.py decide --point file` exits 0.
 
-[`§ 42`](../../../config/schema.md#42-whether-the-work-is-already-built-and-where-a-role-asks)
+[`§ 42`](../../../config/schema/45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks)
 states the step, the finding and what it does. What is this role's is where it falls and what it is
 run over: after the duplicate check and § 3's relationships, before anything is written, over
 the request and over every **closed** candidate 2c tiered above Low.

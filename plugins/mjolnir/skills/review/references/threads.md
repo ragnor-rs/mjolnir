@@ -3,11 +3,11 @@
 ## 7. Answer every thread
 
 ⛔ **One reply per thread, naming what closed it.** A finding goes where its resolution can be read
-back — [*Nothing is deferred*](../../../config/schema.md#nothing-is-deferred) — so on a host that
+back — [*Nothing is deferred*](../../../config/schema/03-the-loop.md#nothing-is-deferred) — so on a host that
 distinguishes a resolvable thread from a plain comment it is posted as the first.
 
 Every reply goes through the outward check before it is posted, which is
-[`§ 14`](../../../config/schema.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)'s
+[`§ 14`](../../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)'s
 refusal. A thread reply is the one write in this loop most likely to carry a credential by accident:
 it quotes the output of the command that reproduced the finding.
 
@@ -33,7 +33,7 @@ The pass does not end at that ask. A gate reads the host at the moment it runs, 
 resolved afterwards re-runs nothing and the stale verdict stands — so this role re-dispatches the
 run once the resolution is in, and reports the re-run rather than a check that went green locally.
 
-⛔ **The re-dispatch is [`§ 29`](../../../config/schema.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go)'s
+⛔ **The re-dispatch is [`§ 29`](../../../config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go)'s
 operation, and it does not happen without a go for *that* dispatch** — the ask above is where that
 go is obtained, and an approval given for an earlier ref does not clear this one. The ref is a
 branch or a tag, the opposite form from the commit a listing is keyed on:

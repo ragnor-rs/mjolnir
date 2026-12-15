@@ -4,7 +4,7 @@
 
 1. **Take a reading for every criterion of the ledger** — through the tiers step 8 launches, or
    against the running work stood up from this tree — each with a command that prints
-   [`§ 16`](../../../config/schema.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s
+   [`§ 16`](../../../config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s
    `executed` line for what it exercised. Where a criterion is about behaviour, the command writes
    an artifact outside the tree and names it:
 
@@ -18,9 +18,9 @@
 2. **Dispatch `mjolnir:critic` in its `qa` use**, handed the criteria from `ledger.py read`, the
    bundle from `qa.py read`, and the head. Write the id the harness returned for the dispatch into
    its findings as `agent`
-   ([`§ 45`](../../../config/schema.md#a-finding-counts-only-where-it-was-reproduced)), as it came
+   ([`§ 45`](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced)), as it came
    back: a merge policy reads it against the harness's own record of that critic ending
-   ([`§ 49`](../../../config/schema.md#the-critic-is-not-the-implementing-session)), and a pass naming
+   ([`§ 49`](../../../config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-critic-is-not-the-implementing-session)), and a pass naming
    none is read as one this session wrote itself. Put its probes through the ingestion step, run
    them with `critic.py reproduce`, and record its pass:
 
@@ -31,7 +31,7 @@
    A finding that counted is step 5's to fix, and every reading is then taken again: a fix moves
    the head, and every reading taken before it is refused.
 3. **Run exactly the tests the item names**, as part of this step's launch, where the item ties
-   its criteria ([`§ 55`](../../../config/schema.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them)):
+   its criteria ([`§ 55`](../../../config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them)):
 
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ties.py" check --item <the item> --root <work-root>
@@ -50,7 +50,7 @@
    `qa.py render --item <the item> --into <that file> --root <work-root>`, and write the file back
    to the change. The section is never edited by hand, and the finishing role's merge ask is not
    put over a section that differs from the render
-   ([`§ 48`](../../../config/schema.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds)).
+   ([`§ 48`](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds)).
    A fix pushed after this moves the head, so the readings and the section are taken again after
    it.
 

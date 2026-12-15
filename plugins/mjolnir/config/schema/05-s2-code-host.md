@@ -1,0 +1,702 @@
+## 2. Code host
+
+```yaml
+host:
+  kind: github                               # required
+  repo: "OWNER/NAME"       # stated, never inherited from the working directory; required
+  checks:                  # the host's own runs, keyed by workflow name — never job name; required
+    - workflow: "…"
+      mirrors: "<local command>"   # the local command whose verdict this run duplicates
+      command_root: "<name>"       # § 1's root it runs in; omitted where that is the code root
+      parts: ["<local command>"]   # the commands it runs, each answered for by this run; omitted
+                                   # where no part of it is run on its own
+      triggers: "<event>(<types>) -> <ref>"  # what starts it; a list when there is more than one
+      paths: ["…"]                 # the paths it watches, or the other sense below; omitted where
+                                   # the workflow runs on every change
+```
+
+Independent of the tracker. A project may keep its cards in one system and its code in another.
+
+**This block is read per code root.** Where [§ 1](04-s1-roots.md#a-projects-code-is-not-always-one-repository)
+carries named roots, an entry's own `host` is read key by key over this one, and the slug and the
+`checks` beside it are the repository's rather than the project's — that section states the
+resolution, what it refuses and the two keys no two roots may share.
+
+**`checks` is the single statement of the host's workflows and jobs** — which runs exist, which
+local command each one mirrors, what triggers it, and which paths it watches. Every consumer reads
+it and none carries the facts itself: the preconditions the subsection below states, the reviewing
+role driving those runs green, the finishing role refusing to merge without them, and the guards
+that refuse a local check the host has already run. The facet is mandatory on a project whose host
+runs anything; `checks: []` is the one legitimate absence and means every verdict is local — and
+those verdicts are stated at
+[§ 17](20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts), this facet's complement.
+
+**The mapping is configured, never inferred.** A run's name does not say which local command it
+duplicates, so no consumer derives the map from the host at run time — the host is read only for
+live state: which runs exist for this commit, and how each concluded.
+
+**The key is the workflow name, never the job name.** Two unrelated workflows named their job
+identically, and a job-keyed map refused a build on the strength of a check that only validated a
+title. **An entry stating no workflow name has no key at all and is refused** — every consumer
+reads this facet by that name, so entries without one collapse into a single answer and a refusal
+then names a workflow the repository does not contain.
+
+**No name twice: a second entry keyed on a name an entry already states is refused, with the name
+in the refusal.** Measured with two entries differing only in `mirrors`: the configuration loaded
+and `Config.mirrors()` returned two records both naming the workflow, so every consumer that
+resolves by that name got one answer for two entries — each command mapping to *the `A run`
+workflow*, which sends a reader to a name the facet states twice without saying which entry answers
+for it. The check holding this facet to the host's own definitions reported zero problems in both
+directions: two entries naming one definition each find a match, so neither direction sees the
+repeat. So two statements of what one run mirrors are refused where they are written.
+
+One command mirrored by two entries is a different shape and this rule does not reach it — the
+per-command map resolves it to whichever entry comes **first in the file**, document order and not
+sorted order, so a second entry's name is never reported. That one is
+[§ 17](20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s question from the other
+end.
+
+**The comparison is the name as written, and case is not folded** — unlike
+[§ 20](23-s20-the-sections-a-pull-request-body-must.md#20-the-sections-a-pull-request-body-must-carry)'s heading, whose own collision rule folds
+it because a body spells a heading however it likes. A workflow name is held against the host's own
+definitions character for character, so two entries differing only in case name two workflows a
+repository may really both define.
+
+An entry states one mirrored command, or the jobs that mirror several. The second form is the
+subsection below; a second command written in a comment beside the facet is a fact the surface
+does not hold under either of them.
+
+**`command_root` names the directory the mirrored command runs in, and it is
+[§ 1](04-s1-roots.md#a-command-root-is-not-a-code-root)'s key.** That section states what a command root is, what
+a reference resolves against and what an omitted one means; this facet's own fact is only that the
+reference sits here, beside the command, because `mirrors` is one command stated whole. It is a
+property of the command and not of the workflow, so a `jobs` member carries its own — the
+subsection below.
+
+**Where a project does control its own workflows, each mirrored command takes a workflow of
+its own**, because the alternative is a configuration this facet cannot state. The cost is a
+checkout per command; what it buys is `checks` remaining the single statement of what the host
+runs, with nothing carried beside it.
+
+**Absence of signal is not an answer.** A conflicted pull request produces zero runs; a
+billing-suspended run fails in seconds having started no steps; a path-filtered workflow
+legitimately runs nothing on a change outside its paths. An empty or silent check list reads as
+*no answer* — never as green, and never as coverage.
+
+### What a trigger states: the event, the types of it, and the ref
+
+```yaml
+host:
+  checks:
+    - workflow: "…"                                   # the key, as above
+      triggers: "<event>(<type>, …) -> <ref pattern>" # one pattern, or a list of them
+```
+
+**Three parts, and the middle one is the optional one**: the event the host fires, the types of
+that event the workflow listens for, and the ref the run is against, with `*` for any.
+`pull_request -> main`, `push -> main`, `pull_request(edited, ready_for_review) -> *` and
+`pull_request_review(submitted) -> *` are each one trigger.
+
+The value is one pattern or a list of them, never a conjunction improvised inside one string.
+**A second event kind is a second member of that list and never a second key**: a workflow
+listening for a pull request and for a review on one has two triggers.
+
+**The types sit inside the pattern rather than in a key beside it**, for two independent reasons.
+A workflow with two events gives each of them its own type list, so a sibling key would be a second
+list kept in step with this one by position — the shape this facet refuses one subsection down. And
+[§ 17](20-s17-the-local-verdict-and-the-conditions.md#whether-the-hosts-verdict-covers-this-change)'s `counts_when` is stated in this same form
+on a `checks_local` entry, which has no sibling to carry it: a key beside `triggers` would leave
+one mapping stated in two vocabularies.
+
+**An omitted type clause means the workflow's event block states no `types:` key**, and never
+the host's default set for that event. The defaults differ per event and this surface does not
+carry them; read as *the file states no filter*, the comparison is one the file answers by itself.
+**So an entry whose workflow states a `types:` key states it here too.**
+
+**A clause written empty is refused rather than read as that absence, and so is a type written
+blank inside one.** `pull_request() -> *` is the same text as an entry that meant to state its
+types and stated none, and `pull_request(edited, ) -> *` states a type matching nothing while
+reading as a type somebody wrote.
+
+**The types are a set, and their order carries nothing** — the host's own block is a list that
+reads as one. What compares the two compares sets, so a reordering is not drift.
+
+**The event vocabulary is the host's, and this facet neither enumerates it nor holds a name
+against it.** Writing an event here does not make it one a workflow may listen to —
+`pull_request_review_thread` is the measured case, a webhook the host sends and not a trigger a
+workflow file may name. What refuses such a name is the host as the file loads.
+
+**The ref is required, and `*` is how a trigger states that it filters on none.** An event the
+host scopes by no ref — a schedule, a manual dispatch — is written `-> *` too, and that is the
+whole of what this facet states about such a run: a cron expression or a dispatch input is stated
+nowhere here. Every consumer of this key asks whether a run exists for *a change*, and a change has
+a ref.
+
+A consumer that cannot parse a trigger has no answer about the run, which the absence rule above
+already covers.
+
+### A workflow whose jobs mirror more than one command
+
+```yaml
+host:
+  checks:
+    - workflow: "…"            # the key, as above — a workflow's name and never a job's
+      triggers: "<pattern>"    # the workflow's own event block; a job carries none
+      paths: ["…"]             # the filter on that block, in either sense; omitted where it carries none
+      jobs:                    # stated instead of `mirrors`, never beside it
+        - job: "<the job's id, as the workflow file spells it>"
+          mirrors: "<local command>"
+          command_root: "<name>"   # § 1's root this job's command runs in
+          parts: ["<local command>"]  # this job's command's own parts, as above
+          paths: ["…"]         # this job's own filter, in either sense; omitted where it carries none
+```
+
+**The form is for a project whose workflows are not the toolkit's to reshape.** One project in the
+migration set runs four jobs behind one workflow name, sharing one checkout and one build. Against
+one `mirrors` per entry a consumer can answer only about the workflow: it cannot refuse a local run
+of one of the four while letting another through, and a change touching one subtree reads as
+covered on the strength of the three jobs that never ran for it.
+
+**`mirrors` and `jobs` are exclusive, and an entry carrying both is refused.** An entry carrying
+**neither** is a run the host makes that duplicates no local command, and is read as mirroring
+nothing rather than as an entry with something missing.
+
+**A key written with nothing after it is refused rather than read as that absence**, and that
+covers `mirrors`, `jobs` and a path filter written as an empty list alike: an entry that meant to
+state one of them and stated none is the same text as an entry that meant to state nothing. So the
+exclusivity above is read on the key being there and never on its value — blank, a `mirrors`
+beside a `jobs` list satisfies *states no command* and *states no second form* at once.
+
+**A job's name is scoped by the entry naming its workflow, and is never a key.** A job's id is
+unique within its own workflow file by the host's own grammar, and nothing looks a job up except
+inside the workflow whose entry names it. The only name anything is keyed on is the workflow's.
+
+**`mirrors` is one command, and a list of them is refused.** Several behind one workflow name are
+its jobs, each stating the command its own run answers about — a list cannot say which job or which
+filter a given command belongs to. Configurations written with a list stop loading.
+
+Two members may name one job, where that job's steps mirror two local commands: the mapping runs
+from a command to the job mirroring it, and it is many-to-one in that direction.
+
+**`command_root` sits on the member and never on the entry**: the event block is the workflow's
+and no job's, while the directory a command runs in belongs to the command. **An entry stating
+`jobs` therefore states no `command_root` of its own, and one that does is refused**: it would read
+as a default the members inherit, and nothing at the entry's level is inherited by a member.
+
+**`paths` sits at the level the workflow file states it at**: the entry's is the filter on the
+event block, and a member's is that job's own where the job carries one. **Neither is inherited
+and neither overrides the other** — a command's run covers a change that is within both, and a
+level stating no filter bounds nothing. Making one the other's default would turn the effective
+filter into a derivation no check comparing this facet to the workflow files could perform.
+**Which sense each level states it in is the subsection below's**, and the level rule holds
+whichever sense a level is written in.
+
+**`triggers` stays the entry's**, the event block being the workflow's and not any job's — types
+and all.
+
+**A generated gate takes a workflow file of its own, and an installer never appends a job to a
+workflow it did not write.** A file of its own is removed as a file, and a later run can tell its
+own artifact from the project's, while an appended job is a surgical edit to a file the project
+edits too. **Where the file it would write already exists, the installer stops and names it**,
+rather than appending to it or writing over it.
+
+### A command that runs other commands, and the parts its run answers for
+
+**A mirrored command that runs several tasks answers for each of them, and the facet cannot see
+that from its text.** A task runner's whole suite and one of its tasks are two strings, and the
+second is not a flagged form of the first, so a consumer matching the command alone reads a local
+run of one task as a command nothing mirrors. **`parts` is where a project states which of them
+the run answers for**, beside the `mirrors` whose parts they are — on the entry, or on the job
+member that states it — and a consumer reads a part as that command: the same run, the same
+triggers, the same filter.
+
+- **A part the list does not state is not one**, whatever it shares with the command. Which
+  tasks a runner's whole suite covers is the project's fact and not a derivation from a name, and
+  a task outside the list is run here because no run answers for it.
+- **Each part runs in the command's root and is matched as that root runs it**, by the
+  resolution [§ 1](04-s1-roots.md#a-command-root-is-not-a-code-root) states for the command itself — a part matched
+  in its written form would never recognise a call made through a root's `invoke` form.
+- **`parts` stands beside a `mirrors` and nowhere else.** On an entry whose commands are its
+  jobs, each member states its own, for the reason `command_root` sits on the member; and on an
+  entry mirroring nothing it names parts of no command, which is refused rather than read.
+- **Omitted is the stated absence, and `parts: []` is refused**: it is the same text as a list
+  somebody meant to fill in.
+
+### The two senses a path filter states, and why they are one key
+
+```yaml
+host:
+  checks:
+    - workflow: "…"
+      paths: ["…"]           # the paths this run watches
+    - workflow: "…"
+      paths:
+        excluding: ["…"]     # or every change but one whose every path this list matches
+```
+
+**A run's filter has two senses and a host writes both of them**: one names the paths a run
+watches, the other names the paths it does not and runs on everything else. **The sense is the
+value's shape and never a second key** — a list is the watching sense and a mapping under
+`excluding:` is the other — so a level states exactly one of them and no consumer composes
+anything. Two workflows of one project in the migration set filter in the excluding sense and in no
+other, so without it every consumer read both as running on every change.
+
+Two keys would be two filters free to disagree, the shape `mirrors` beside `jobs` is refused as one
+subsection up. A translation is not available either: the complement of a glob list is not a glob
+list, so an entry cannot restate an excluding filter as a watching one.
+
+The host's own key for it is not what this states. That spelling is one key of one host kind, and
+[the event vocabulary rule above](#what-a-trigger-states-the-event-the-types-of-it-and-the-ref)
+keeps a host's names off this surface.
+
+**What each sense answers about a change** — the two are not mirror images, the asymmetry being the
+host's own:
+
+| the filter states | the run covers this change when |
+|---|---|
+| the paths it **watches** | **at least one** path the change touches matches a glob of the list |
+| the paths it **excludes** | **not every** path it touches matches one — a single path outside the list is a change the run covers |
+
+So a change whose paths are not in hand is answered by neither sense: both readings are about the
+whole set of paths a change touches, which is the *no answer* the table of answers below gives a
+filter it cannot match a change against.
+
+**An empty list is refused in either sense**, and so are a mapping carrying any key but
+`excluding`, a mapping carrying none, and an `excluding:` written with nothing after it — each
+refused with the key named, by the rule one subsection up that a key written blank is never read as
+the absence it looks like.
+
+**Both levels take either sense**, and the conjunction above is untouched: a command's run covers
+a change within the workflow's filter *and* the job's, each level read in whichever sense it
+states. The two levels need not agree on the sense.
+
+### Where the host's jobs run
+
+```yaml
+host:
+  runner:                 # where this project's jobs run, omitted where the kind's own answers
+    label: "<the label every job of this project's workflows states>"
+    concurrent_jobs: 1    # how many jobs the account's runners take at once
+    budget_minutes: 30    # one job's budget, spent queued as well as running
+    supersedes: "<the group a newer run retires an older one in>"   # omitted where none does
+```
+
+**A generated workflow has to say where its jobs run, and `checks` above does not carry it.**
+[A generated gate takes a workflow file of its own](#a-workflow-whose-jobs-mirror-more-than-one-command),
+and a file has a `runs-on` whether or not anybody decided one. **Where the block is stated, an
+installer writes it and chooses nothing** — the label, the budget and the group come from here, and
+a literal of the installer's own beside a statement that disagrees with it is the drift this facet
+exists against.
+
+**The whole block is omitted where the host kind's own default runner is the answer, and that
+absence is the ordinary case.** What that default is, the surface does not state — it is the
+host's, as the event vocabulary is. What an installer writes for a project that states nothing is
+its own template's label, which is where the per-kind fact already lives.
+
+**Stated, the block states all three of `label`, `concurrent_jobs` and `budget_minutes`, and
+none of them is defaulted.** Each is a measurement of an account rather than a preference about it.
+`supersedes` is the one key whose omission is a statement: no run of this project's retires another.
+
+The account's capacity is on the surface because of a measurement on a project whose host account
+carries its own runners: they take **one job at a time**, and a job's budget is then spent
+**queued** as well as running. A short job at the back of the line is **cancelled having never
+started** — no runner recorded, no step run, and a conclusion on the pull request that reads exactly
+like a failing check. **So `concurrent_jobs` is what gives `budget_minutes` its meaning**: at one,
+the key is a queue budget and not a run budget, and a consumer meeting a cancelled run on such a
+project is meeting the queue rather than the change. The reading itself is the subsection below's.
+
+On a single-runner account the **number of jobs** a workflow splits into decides how long the queue
+is, so one workflow per mirrored command is not free there: each checkout is also a place in the
+line. This changes no rule, the alternative still being a configuration `checks` cannot state.
+
+**A stated label is held to the host's own definitions**, by
+[the comparison this section's last subsection states](#the-facet-against-the-hosts-own-definitions).
+A job asking for a label its account has no runner for never starts at all, so a generated gate
+carrying the wrong one is a check that never reports. The comparison fires only where the block is
+stated: a project that states nothing has declared the kind's default, which this surface does not
+enumerate, so there is nothing to hold a file to — a limit rather than a pass.
+
+**A generated workflow grants its job token exactly what its steps read, and that is procedure
+rather than configuration.** A job that checks the repository out holds read access to the
+repository's contents and nothing more; a job that reads only the event payload holds no scope at
+all. The first half is load-bearing on a private repository: there a token with no contents scope
+cannot fetch, so the checkout fails before the check runs, and the run reads as a failure about the
+change. A public repository masks it, anonymous fetch succeeding. Which half a file takes is read
+off its own steps, never stated per project, so no key carries it.
+
+### Reading a run's answer, and what a failure is
+
+Procedure rather than configuration, stated here because the reviewing role drives these runs green
+and the finishing role refuses to merge without them.
+
+**Four preconditions, in order, and all four are required before anything here reads as green.**
+
+1. nothing the change touches is uncommitted, and nothing committed is unpushed — an edit the host
+   never received is an edit no run answered about. This is not the dirty-tree test, which § 6
+   derives from the branch model and which `worktree` mode answers by reporting and continuing:
+   a tree may legitimately carry files this change is not about, and what this precondition asks is
+   whether the host has seen everything that *is*;
+2. a run exists **for this commit**, not for the branch and not for an earlier push;
+3. the run **executed steps**;
+4. it concluded green.
+
+Precondition 3 stands apart from 4 because a run whose billing is suspended fails in seconds having
+started no step, and a conflicted change produces no run at all. **A precondition that fails is
+reported as the step it was**, never folded into the conclusion. *No checks reported* is almost
+always the conflicted case, and reads as *nothing to wait for* to anyone who has not been told.
+
+#### A change's merge state is read before its runs
+
+⛔ **Before any role lists or waits on a change's runs, it reads whether the change conflicts with
+its base** — [§ 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s `merge_state`, and the same
+reading made first inside `runs_for_ref`, `conclusion` and `settle` wherever they are handed the
+change. A conflicting change gets no run of its own event for its head, so the precondition that
+fails is none of the four: it is the one before them, and it is reported as itself.
+
+| Merge reading | What the role does | What it is never |
+|---|---|---|
+| **conflicting** | reports the conflict, resolves it on the change's own branch — the base merged in — and pushes, then reads the merge state again before any run is listed or waited on | a wait. ⛔ An empty run listing for this change is the conflict, never precondition 2 unanswered and never *nothing to wait for* |
+| **uncomputed** | reads the merge state again: the host has not yet said, and a read is what starts its computation | clean, and never conflicting |
+| **not conflicting** | lists and reads the runs under the four preconditions above | green, or a statement that the change may merge — which is the landing's own question |
+| **not open** | reports the change as merged or closed and waits on nothing through it | uncomputed. ⚠️ Measured: the one host read answers a merged change's merge state as not yet computed for ever, so this reading is what keeps *read again* from being a loop |
+
+⚠️ Measured twice in this repository: main moved under a change while a fix was pushed, the host
+marked it conflicting and made no run for the new head, and a wait for the checks was started that
+could never end.
+
+**How a run concluded is one of four readings, and the two preconditions above are what divide
+them.** One reading is green, one is about the change, and two are *no answer* — and those two are
+told apart from each other, their remedies being opposite: one is waited for and one is read
+somewhere else entirely.
+
+| Reading | What the host's own record says | What it is never |
+|---|---|---|
+| **green** | the run executed steps and concluded green — preconditions 3 and 4 both met | a statement about any other commit, by precondition 2 |
+| **failed** | it executed steps and did not pass: the only one of the four that reaches the change at all | ⛔ a *finding*. A run that executed a step and then lost its credential lands here too, and which of the two it is the paragraph below settles — from the log, never from the conclusion |
+| **no answer, never started** | it concluded having executed no step — cancelled in the queue, billing suspended, a runner the label never reached | a failing check. ⛔ Reported as the queue or the environment it was, naming which |
+| **no answer, superseded — read the newer run** | a newer run for the same group retired it, which a `supersedes` arranges deliberately | an outcome of the code. ⛔ The consumer is sent to the successor, never to a verdict |
+
+**The four divide on whether a step ran and whether a successor exists, never on whether the
+failure was the change's.** That second question is the paragraph below's and it cuts *across*
+**failed** rather than splitting the table — a run that executed a step and then could not reach a
+service is **failed** here and no finding there, and a reading that tried to answer both would need
+the log, which is not a fact a conclusion carries.
+
+A run that concluded without executing a step is no answer, and a run a successor retired
+says *read the successor*. On the one host measured the two no-answer readings share a
+conclusion — `cancelled` — so what separates them is the step count for one and the existence of a
+later run for the other. **No consumer keys this reading on a conclusion name**: the word is the
+host's, carried nowhere here, and one that means two things cannot be the input. A consumer that
+reads the conclusion and stops has three of these four collapsed into a failing check.
+
+Which run to read is the table further down, a different question: that one answers whether a run
+exists for this command and this change; this one answers what the run it named concluded.
+**`reached` is the input to this reading and never a substitute for it.**
+
+**An environment failure is not a finding.** A run that could not start, an absent credential, a
+service the runner cannot reach: each is a fact about where the check ran and none is a fact about
+the change. Their remedies are opposite — one is fixed in the diff and the other outside it — and
+in a log they look alike. So a role says which of the two it has, and **an environment failure
+consumes no fix cycle**.
+
+**A cap of three fix cycles on the pass, then stop and ask**, with the options and what each
+costs. **The cap counts the pass and not a particular red answer**: scoped to one answer, a loop
+that turns each red into a different red is unbounded. An environment failure is the one thing that
+consumes no cycle, because its remedy is not in the diff.
+
+**Never sleep, and never wait in a loop of the role's own.** The wait is [§
+29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s `settle` or `conclusion` asked to wait, which
+reads the host on a fixed schedule within the request budget that section states. ⚠️ No read is
+free: every session on a machine spends one account's limits, so the host's own watching client,
+which reads every three seconds, is not used either. A sleep worth writing is refused at the start
+of a command anyway. A role's own re-listing loop is the poll this rule refuses, and its failures
+are silent: a watcher that cannot reach the host reads as *no runs yet*.
+
+**An up-to-date verdict is not a run.** A job reporting nothing to do and a cached pass have both
+answered about an earlier state; by the rule above that is *no answer* for this commit, and the
+honest report is that the check did not run.
+
+**Where a job mirrors the command in hand, the job is what all four are read on.** A workflow's
+run concluding green says nothing about a command whose job was skipped, filtered out of the run or
+never started.
+
+**What a consumer answers about a mirrored run is one of four values, and only one of them may
+be read as coverage.** This facet states which run answers for a command and what reaches a given
+change; the host states how that run concluded. **The three that are not coverage are each
+reported as themselves rather than folded into one** — their remedies differ: a conflicted change
+produces no run at all, and a reader told *no checks, go ahead* is sent to run a suite whose result
+cannot land.
+
+| Answer | What it is | What it is never |
+|---|---|---|
+| **reached** | an entry mirrors the command, a trigger of it fires on this change — its event, the type of that event, and its ref — and every stated path filter admits it, each in [the sense that level states](#the-two-senses-a-path-filter-states-and-why-they-are-one-key), so this run is the one to read | green. How it concluded is the host's, under the four preconditions above, and this answer is one of their inputs rather than a summary of them |
+| **out of scope** | an entry mirrors it, and no trigger of it fires on this change or a filter excludes it — no path it touches within a watching filter, or every path it touches inside an excluding one — so the host legitimately runs nothing and the local verdict is the only one there is | a failure, and never something to wait for |
+| **no answer** | nothing to read, or nothing to read it against: `checks: []`, no entry mirroring this command, an entry stating no trigger, or a change whose own event type or paths were not established against an entry that filters on them | coverage, by the absence rule above |
+| **unreadable** | an entry mirrors it and states a trigger or a filter no consumer can parse | an answer about the change. The remedy is the configuration, and a local run does not supply it |
+
+**Each of the last three reads as *run it here*, and none of them as covered** —
+[§ 17](20-s17-the-local-verdict-and-the-conditions.md#whether-the-hosts-verdict-covers-this-change)'s fail-closed arm at this facet's end of the
+mapping. **`reached` outranks the other three wherever more than one trigger could answer** —
+a command two entries mirror, and a workflow whose own `triggers` list has several members: a run
+that reaches this change exists, so there is something to read, and what it concluded is still the
+host's to say. **Both cases take the same ranking**; a consumer applying it to one and not the
+other answers two ways about one configuration — measured as exactly that, two triggers reading
+`reached` split across two entries and `unreadable` written as one entry's list.
+
+**The path filters rank the other way**, the two levels being a conjunction: a command's run covers
+a change within the workflow's filter *and* the job's, so one level admitting says nothing while the
+other excludes, and what the ranking decides there is only which of the three non-covering answers
+to report.
+
+### How a pull request lands
+
+```yaml
+host:
+  landing:
+    method: squash | merge_commit | rebase     # how a pull request lands; required
+    delete_branch: host | procedure | never    # which side deletes the remote ref afterwards; required
+    approval_covers: commit | content          # what a merge approval covers; default: commit
+    admin_override: refused | allowed          # whether a merge may override the host's protections; default: refused
+    protected: ["release/*"]                   # branches a local merge into is held, beside the integration branch; default: []
+    bases: ["release/*"]                       # branches a pull request lands on, beside the integration branch; default: []
+    unrecorded_merge: deny | prompt            # what a merge no approval covers gets; default: deny
+```
+
+**Stated, because the roles that land a change read it and the shape of `main` is not a reading.**
+The finishing role names a method in the merge it performs and passes a squash subject under one
+of the three values and not the others, a commit-message check meets one message or many depending
+on which it is, and whatever prunes a landed branch reads `delete_branch`. **None of them infers
+it.** A linear history is equally consistent with squash and with rebase, so the inference is a coin
+toss that reads as a reading.
+
+**The facet is mandatory and has no absent case**, for § 10's reason: a project that lands changes
+some other way has a different `host` rather than a different shape of this key. A host offering
+**one** method only still writes the method down — what is absent there is the project's *choice*
+and not the fact, and a host setting changes under a project without the project noticing. A method
+imposed by a **policy outside the repository** is written down too: the configuration states the
+fact a role reads, and where the decision was made elsewhere this is a copy of it rather than a
+second authority over it. **What imposed a fact is not where a role reads it** — the same reason
+`checks` names a workflow rather than restating what it runs.
+
+**What the host permits is read from the host and never restated here.** A host's allow-flags say
+which methods are *available*; this key says which one the project lands by. Measured here: all
+three are permitted and one is used. What they make together is a one-directional check — **the
+configured method has to be among the methods the host permits, and one the host forbids is
+reported before the merge is attempted rather than by the host's refusal.** A host permitting more
+than the project uses is the ordinary case and is no finding. No gate holds that comparison, the
+answer being on the host and free to change while the tree does not; the reader holds the *value*
+to the alternation above and nothing further, and the comparison belongs to the role that merges.
+It is a read of the repository and not of the change, a pull request carrying no merge-permission
+field at all. **The procedure does not write the host's setting either** — narrowing what a host
+permits is repository administration, not a step of landing a change.
+
+**`delete_branch` names which of the two acts, because both acting is an error and neither acting
+is a configuration.** Where the host deletes on merge the procedure must not also ask: a second
+deletion is refused, measured as `422 Reference does not exist` against a ref deleted a moment
+earlier, and a refused call reads as a merge that did not finish. Where the host does not delete,
+nothing happens unless the procedure does. **`never` is a real value** — the host's flag off and the
+procedure not deleting is the state a repository is in before anybody decides.
+
+It reaches the remote ref and nothing else. The local branch and the tree are
+[§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)'s release, which no host setting touches; a ref the host deleted
+is one of the ways a landed claim stops existing, and that release's own test is *landed or held
+here* either way.
+
+**`approval_covers` is read by [§ 7's guard on a merge](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)
+and by nothing else.** `commit` is the rule stated there. `content` keeps an approval across a push
+that leaves the change's diff against its base the same — a rebase onto the base is the case. What
+is compared is every line of the diff but the line numbers and blob names. **A diff that could
+not be read whole keeps nothing**: a binary file it does not show, a commit the host no longer
+answers for, or a size the host refuses. What it does not see is position: one hunk moved
+between two places whose surrounding lines are identical reads as the same diff.
+
+**`admin_override` and `protected` are read by the same guard and by nothing else**, and each
+widens or narrows one route [§ 7 → Every route to a merge](10-s7-carrier.md#every-route-to-a-merge-is-held-to-the-one-record)
+names. `refused` is the value a project stating nothing gets: an override of what the host holds the
+integration branch to is a merge the host's own protections did not admit, so it is one the project
+says it allows rather than one the guard assumes. `protected` adds branches to the integration
+branch, which is derived and never stated here, and a glob in it is matched against the whole
+branch name.
+
+**`bases` says where a change lands when that is not the integration branch alone**, and a role
+that reads landed work reads it on every branch the list matches as well as on the integration
+branch. Some projects merge each change into a grouping branch and move the integration branch
+only at release, by fast-forward or by a merge of the grouping branch. Read on the integration
+branch alone, the weeks between two releases show no landed work. Each glob is matched against
+the whole branch name, on the remote's copy where the integration branch is read there. **A
+change is counted once, on the first branch it landed on**: a commit reached from several
+branches is one change, and a merge whose other parent is already on one of those branches'
+first-parent history only moves landed work between them, so it is not a change of its own. An
+empty list, which is what a project stating nothing gets, reads the integration branch alone,
+exactly as before the key existed. It is not `protected`: one says where a local merge is held
+and the other where work lands, and a project may state either without the other.
+
+**`unrecorded_merge` is read by the same guard and by nothing else**, and what each value does is
+[§ 7's](10-s7-carrier.md#a-merge-put-to-the-person-at-the-prompt-and-the-record-it-leaves) to state. Per
+repository, as `approval_covers` is: a repository the project states nothing about gets `deny`.
+
+**A reader of this key reads what to expect, never what it may refuse to handle.** The method is
+the project's convention and not a guarantee about a given ref: a check told `merge_commit` still
+meets a squashed message the first time somebody merges by hand. So § 10's landed reading keeps
+**both** of its tests — content, then the host's own record — and gets no cheaper for the method
+being stated.
+
+### What a pull request title opens with
+
+```yaml
+host:
+  pull_request_title:            # what a title opens with; omitted where it opens with no reference
+    reference: "[KEY-<number>]"  # one work-item reference, `<number>` where the identifier goes
+    repeated: true               # whether a title may open with more than one of them, in sequence
+    into: ["release/*"]          # the base refs a title is held on, `*` for every pull request
+```
+
+**One fact with two readers.** The finishing role **writes** a title and a host gate **refuses**
+one. Two statements of one rule drift in both directions — the gate refusing what the role
+legitimately writes, or passing what it should refuse — and the second is the direction nothing
+reports.
+
+**The block is omitted where a title opens with no reference, and that absence is a
+configuration.** A project whose titles are prose gets **no gate**, and nothing holds its titles to
+anything; a reader asked what a title must open with answers *nothing is stated* rather than
+*anything is allowed*.
+
+**This is not [§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)'s closing reference.**
+`link_for_close` is what closes the item when the branch lands, and § 6 already states that the
+title carries it on one tracker. On the project carrying this gate the closing form rides in the
+body, while the title's reference closes nothing — so a project may state either, both, or neither,
+and a reader collapsing them refuses a title that is correct under both rules.
+
+**What each key states, and what is refused:**
+
+| Key | What it states | What is refused |
+|---|---|---|
+| `reference` | one reference, with `<number>` standing where the work item's identifier goes | a value stating no `<number>`, which no role could render a title from, and one stating it more than once, which says nothing about which identifier is which |
+| `repeated` | whether a title may open with more than one reference, in sequence | the key's absence, and any value that is not a flag — a string reads as true whatever it says |
+| `into` | the base refs a title is held on, in the ref vocabulary [a trigger](#what-a-trigger-states-the-event-the-types-of-it-and-the-ref) already states, `*` for every pull request | an empty list, which is a gate that never fires while reading as one that does |
+
+**Stated, the block states all three, and none is defaulted** — § 2's rule at
+[`runner`](#where-the-hosts-jobs-run) one subsection up: each is a fact about a project rather than
+a preference about it. The project carrying this gate closes **two items at once** on one pull
+request, so its titles open with two references in sequence; a `repeated` defaulted to one would
+refuse what the finishing role there legitimately writes. `into` is required for the reason a
+trigger's ref is: that project holds titles on its release branches only, so a pull request into
+the trunk gets no title gate at all.
+
+**The arrangement is procedure, and only the reference is configuration.** References come in
+sequence with nothing between them, then one space, then at least one further character, derived
+from the one project measured; a project needing another arrangement states a `reference` the
+arrangement still composes.
+
+**`<number>` is a run of digits, a stated limit.** Whatever else an identifier carries is constant
+for a project — a tracker's own project key is the measured case — and is written into the
+`reference` literally, which is what makes one value serve `[<number>]` and `[KEY-<number>]` alike.
+**A tracker whose identifier varies in more than its digits cannot be stated here and is reported
+rather than approximated**: a form that nearly matches is a gate refusing titles that are correct.
+
+**Which events the gate listens for is procedure too**, and not a list a project writes: a title
+changes under `edited`, the commit a run answers about changes under `synchronize`, and `opened`,
+`reopened` and `ready_for_review` are the three ways a pull request becomes one the host has no
+run for. **Without `edited` a title fixed in place never re-runs**, so the refusal stands on a
+title that no longer exists.
+
+**The gate mirrors no local command, and its `checks` entry states no `mirrors`.** The title is the
+host's own field and a tree does not carry one. So
+[§ 18](21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)'s guard never refuses a local run on
+this gate's account — an entry mirroring nothing matches no command, by that section's reading.
+
+### The facet against the host's own definitions
+
+Procedure rather than configuration: this facet is a hand-written description of files that live
+in the same repository, and every consumer reads the description. **So where the host keeps its
+workflow definitions in files a reader can open, the facet is held to them mechanically, and no
+consumer trusts a statement that can be proved stale.** A renamed workflow, an edited filter or a
+changed trigger invalidates an entry without touching it: the guard that refuses a local run on the
+strength of a host run then ships unchecked code, and the role that waits for a run waits for one
+that will never exist.
+
+**Five dimensions**, and the first three are compared **in both directions** — a renamed workflow
+is at once an entry naming a run the host does not make and a run no entry names, so a comparison
+run one way reports half of it.
+
+| Dimension | What the facet states | What the host's own definition states | Directions |
+|---|---|---|---|
+| name | `workflow`, the only key anything is read by | the definition's own name, read from the file and never from a job | both |
+| triggers | one pattern per `(event, types, ref)` | the event block: its events, each one's types, each one's refs | both |
+| paths | `paths`, in either of [its two senses](#the-two-senses-a-path-filter-states-and-why-they-are-one-key) and omitted where the run covers every change | the filter on that event block, in whichever sense the block's own key states | both |
+| jobs | each member's `job`, where the entry states that form | the ids of the `jobs:` block, read inside it and never from the document | one |
+| runner | `host.runner`, where the project states it at all | each job's own runner label and budget, and the workflow's supersession group | one |
+
+**The runner dimension is the one that is not an entry's**: the first four are read per entry
+while this one is read per project, `host.runner` stating one answer for every job the host runs,
+so a definition is compared against it whether or not an entry names that workflow. It is the one
+dimension a project may have nothing on either side of — the block omitted and the default
+answering — and a comparison then has no subject here rather than a green one, by
+[the subsection that states it](#where-the-hosts-jobs-run).
+
+**The jobs dimension is compared one way**, by
+[the form's own rule](#a-workflow-whose-jobs-mirror-more-than-one-command): a job mirroring no
+local command is left out of a `jobs` list, so a job the file defines and no member names is the
+ordinary case and not drift; two members may name one job for the same reason. What a comparison
+can say is the other direction — a member naming a job its workflow does not define, which is a run
+[the four preconditions](#reading-a-runs-answer-and-what-a-failure-is) could never be read on.
+
+**The runner dimension is compared one way because the other direction needs a fact this surface
+refuses to carry.** A job whose label is not the stated one is drift. A project that states no
+`host.runner` has declared the host kind's own default, which
+[the subsection above](#where-the-hosts-jobs-run) keeps off this surface — so there is nothing to
+hold a file to. The budget and the supersession group go the same way: each is compared where the
+block states it and is no subject where it does not.
+
+**The derivation runs from the definition into this facet's vocabulary, never the other way.** A
+host's own keys are the host's, and what a comparison may do with one is read it: several refs on
+one event are several triggers of that event sharing its types. The order of neither side carries
+anything — the types are a set, and a workflow's events are a block that reads as one — so a
+reordering is not drift.
+
+**Three answers, and only one of them is green.** The two statements agree; they disagree, which
+is drift; or a dimension could not be established, which is reported as itself and is never read
+as agreement. **Which of the two sides is wrong is not a comparison's to say, and neither side is
+ever written** — a check that repaired a facet would have to be believed about a repository's
+continuous integration, and one that repaired a workflow file would be editing what the host
+executes.
+
+**What leaves a dimension unestablished:**
+
+- **A host kind whose definitions are not files a reader can open.** The comparison is
+  undeterminable whole, and consumers proceed on the facet as stated; this is a property of the
+  host kind and not of every project.
+- **A definition whose own name cannot be read suspends the name comparison rather than failing
+  it.** While one file's name is unestablished that file could be the one an entry names. The name
+  is never derived from the file's path — a host that names an unnamed workflow by its path states
+  that rule itself.
+- **A key the event block carries that no trigger pattern has a form for** — a set of refs
+  *excluded* rather than named is the measured case. The dimension is undeterminable rather than
+  compared on the part the facet can state: reporting drift against such a workflow is red forever
+  with no edit that clears it.
+- **An event block stating both of the host's path keys**, each sense of one filter written
+  beside the other. [The subsection above](#the-two-senses-a-path-filter-states-and-why-they-are-one-key)
+  makes an entry's filter one sense or the other, so such a file states something no entry has a
+  form for. Each sense alone *is* compared, against the key it is written under; only the pair in
+  one block leaves the dimension unestablished.
+- **An entry stating no `triggers` leaves that dimension unstated**: an omitted `paths` has a
+  meaning — the run covers every change — and an omitted `triggers` has none, so there is nothing
+  for a comparison to hold the file to.
+- **A job whose runner, budget or supersession group the file states as something other than a
+  plain value** — a label chosen by a matrix, a budget written as an expression the host evaluates
+  at run time, a group built out of one: each is a fact about the run rather than about the file.
+  The job is reported by name, since the remedy is per job.
+- **A supersession group the file states on a job rather than on the workflow.** The host carries
+  the key at both levels and this facet states one group for the whole workflow. Read at the
+  workflow alone such a file comes back as stating *no* group, which reports a correct project
+  wrong and is red forever.
+
+**`checks: []` is *no subject* only where the host in fact defines nothing.** Both sides empty is
+the legitimate absence this section opens with, and a comparison says so rather than reporting
+green on it. An empty facet with definitions behind it is this facet at its most drifted: every run
+the host makes is then a run no consumer knows about.
+
+**A definition that mirrors no local command still takes an entry.** This facet is the single
+statement of which runs exist, so the entry stating neither `mirrors` nor `jobs` is how a run with
+no local counterpart is stated — and leaving it out is drift of the kind the second direction above
+exists to find.

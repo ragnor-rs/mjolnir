@@ -72,6 +72,14 @@ if TYPE_CHECKING:
 CARRIER_CLASS = "guard"
 
 SURFACE = Path(__file__).resolve().parent.parent / "config" / "schema.md"
+
+
+def _surface_text() -> str:
+    """The surface's whole text, read through the one reader of its parts (`config.read_surface`)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config  # noqa: PLC0415 -- the path is set one line up
+
+    return config.read_surface(str(SURFACE))
 CARRIER = Path(__file__).resolve().parent.parent / "hooks" / "hooks.json"
 CARRIER_EVENT = "SessionStart"
 # The event after a call, where the carrier on a merge the session made itself is registered.
@@ -4860,7 +4868,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
     print("\nthe carrier and the surface:")
 
-    surface = SURFACE.read_text(encoding="utf-8")
+    surface = _surface_text()
     suite.ok(
         "the surface still states the subsection this carrier performs",
         not check_the_surface_still_states_this(surface),

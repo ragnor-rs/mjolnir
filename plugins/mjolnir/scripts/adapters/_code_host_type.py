@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The code host's own item types, for the kinds it answers.
 
-[`schema.md § 4.1`](../../config/schema.md#41-type) states the rule. Two kinds here
+[`schema.md § 4.1`](../../config/schema/07-s4-work-item-facets.md#41-type) states the rule. Two kinds here
 reach the types through the **same** host -- plain issues, and a board whose cards
 are views over them -- so the documents that ask and the refusals live here once,
 for the reason `_code_host_dependency.py` beside this one gives.

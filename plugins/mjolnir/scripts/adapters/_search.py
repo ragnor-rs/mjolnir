@@ -1,6 +1,6 @@
 """What a search covers, read once for every implementation.
 
-[`schema.md § 3`](../../config/schema.md#what-a-search-covers-and-what-it-says-it-did-not)
+[`schema.md § 3`](../../config/schema/06-s3-tracker-port.md#what-a-search-covers-and-what-it-says-it-did-not)
 states that a project says which texts a query's terms are matched in and which
 fields a query may filter on, and that every answer names what it searched and
 what it did not. The reading of those two keys lives **here** rather than in an

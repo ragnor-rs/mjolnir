@@ -13,18 +13,18 @@ a package nobody published, a grouping nobody closed — named in the reply.
 This role states no version scheme, no build file's syntax, no tag format, no registry and no
 publishing command. Every one of those is the project's, reached through what its configuration
 states, by
-[`§ What the procedure models`](../../config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls).
+[`§ What the procedure models`](../../config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls).
 No pattern, replacement or version-carrying file's path appears in this file: the one path below is
 this toolkit's own carrier, which reads a project's.
 
 The facet is
-[`§ 34`](../../config/schema.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes)
+[`§ 34`](../../config/schema/37-s34-the-files-that-carry-a-version-and-what.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes)
 and this file states none of it again.
 
 This is not the deploy role. That one names a target environment and is refused without an
 explicit go for a live one; this one names a **version** and is refused without landed work to carry
 it. The distinction is stated at
-[`§ 34`](../../config/schema.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes),
+[`§ 34`](../../config/schema/37-s34-the-files-that-carry-a-version-and-what.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes),
 where both roles read it.
 
 ## 1. Resolve, and say what was resolved
@@ -34,12 +34,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
 ```
 
 The shared opening and reply rules are
-[`§ 7`](../../config/schema.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
+[`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.
 
 ⛔ A project stating `release.carrier: none` is a **stop naming that key** — no file here carries a
 version, which
-[`§ 34`](../../config/schema.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes)
+[`§ 34`](../../config/schema/37-s34-the-files-that-carry-a-version-and-what.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes)
 makes a stated configuration rather than a gap, and never an invitation to go looking for a file
 that might. It is also not a statement that nobody releases this project: somebody may cut one by
 hand, which neither the configuration nor this role reports.
@@ -73,11 +73,11 @@ about a project's scheme.
 
 A release carries what has landed, and work that has not is not in it. Which items those are
 is read where a deploy's batch is read, by
-[`§ 33 → The batch`](../../config/schema.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s
+[`§ 33 → The batch`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s
 rule: **the tracker's answer and the project's own command, neither alone**.
 
 - **Where the project states no such command, the batch is reported as unread**, never as
-  empty, by [`§ 2`](../../config/schema.md#2-code-host)'s rule that absence of signal is not an
+  empty, by [`§ 2`](../../config/schema/05-s2-code-host.md#2-code-host)'s rule that absence of signal is not an
   answer. The release may still be cut; the reply may not say it carried nothing.
 - **An open change under the version being cut is a stop for the person**, naming it.
 
@@ -85,7 +85,7 @@ rule: **the tracker's answer and the project's own command, neither alone**.
 
 Where the project states `test_tiers.at_release`, the release runs its smoke tier and each carried
 item's named tests at the head it releases, before the plan, by
-[`§ 56`](../../config/schema.md#56-the-runs-a-release-takes-at-the-head-it-releases). The items are
+[`§ 56`](../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases). The items are
 the batch this step read:
 
 ```bash
@@ -121,7 +121,7 @@ whether it can be made at all.
 | the runs at the head do not hold (§ 56) | **stop**, with every refusal named |
 
 ⛔ **A stop here comes before any write**
-([`§ 34`](../../config/schema.md#the-files-a-version-is-written-in-and-the-two-kinds-of-edit)): a
+([`§ 34`](../../config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-files-a-version-is-written-in-and-the-two-kinds-of-edit)): a
 release with half its files bumped is worse than a release not cut, because the half that moved is
 what every later reader believes.
 
@@ -144,27 +144,27 @@ reported as that, not as a release that did not happen.
 
 ⛔ **Where the project states that CI owns the changelog, this role writes none — and says so.**
 That is the one absence on this route that changes what the procedure **does**
-([`§ 34`](../../config/schema.md#the-changelog-ci-owns-which-inverts-the-role)); writing the file
+([`§ 34`](../../config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-changelog-ci-owns-which-inverts-the-role)); writing the file
 anyway would produce a conflict on every release. A reply that does not mention the changelog reads
 as a release that wrote one.
 
 **Where this role does write it**, the entry's language, register and audience are
-[`§ 8`](../../config/schema.md#8-language-register-audience--per-artifact-not-per-project)'s, per
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)'s, per
 artifact, read there and not defaulted here. A project stating nothing for that artifact has stated
 nothing, so the entry is written to `language.repo` and the reply says the register was unstated.
 
 What goes in the entry is what landed, read off the batch in step 3 — never off the diff's shape,
 and never a sentence about the release having been cut, which is
-[`§ An artifact states what is true now`](../../config/schema.md#an-artifact-states-what-is-true-now)
+[`§ An artifact states what is true now`](../../config/schema/03-the-loop.md#an-artifact-states-what-is-true-now)
 applied to the one artifact this role authors.
 
 ## 7. Ask, once, where the act is the person's
 
 ⛔ **One question, for this release, and `publishes_packages` decides whether it is put.**
 The test is
-[`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s —
+[`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s —
 whether the act is the person's — and
-[`§ 34`](../../config/schema.md#what-a-release-publishes-and-what-this-section-does-not-carry) is
+[`§ 34`](../../config/schema/37-s34-the-files-that-carry-a-version-and-what.md#what-a-release-publishes-and-what-this-section-does-not-carry) is
 where this role reads the answer. An approval obtained for another version is not one for this.
 
 | the facet says | what this step does |
@@ -186,16 +186,16 @@ states nothing about tagging, the reply says the version is written in the files
 made** — never that the release is complete.
 
 The tag is not what step 7 asks about: a tag can be moved and a published artifact cannot
-([`§ 34`](../../config/schema.md#what-a-release-publishes-and-what-this-section-does-not-carry)).
+([`§ 34`](../../config/schema/37-s34-the-files-that-carry-a-version-and-what.md#what-a-release-publishes-and-what-this-section-does-not-carry)).
 
 Closing whatever the release corresponds to is not this role's, by the same section: it is
-[`§ 4.8`](../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s question, and
+[`§ 4.8`](../../config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s question, and
 this role names **the grouping it did not close**.
 
 ## 9. The development version, after the tag
 
 Where the project states
-[`§ 34`](../../config/schema.md#the-development-version-a-cut-is-followed-by)'s `development`
+[`§ 34`](../../config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-development-version-a-cut-is-followed-by)'s `development`
 block, the files move on once the release is tagged, so the code developed after it does not
 report itself as the release. ⛔ **After the tag, never before it**: a tag made after the step
 names a development version as the release.
@@ -224,15 +224,15 @@ step run before it leaves the release in no commit at all.
 ## 10. The reply
 
 The reply opens with the position statement, by
-[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). What this section
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else). What this section
 lists takes the form and the place
-[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
 for it.
 A go this role needs is asked for in the pass and a wait is waited out, by
-[`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+[`§ The loop`](../../config/schema/03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
 Register and language are
-[`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s, with a table where the
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)'s, with a table where the
 content enumerates.
 
 - **the verdict, as the outcome sentence** — cut · cut and not published · stopped, and on what;
@@ -251,9 +251,9 @@ content enumerates.
 - **what the release did not do** — no tag made, nothing published, no grouping closed, work
   still open under this version;
 - anything that could not be established, **named rather than omitted**
-  ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish));
+  ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish));
 - anything that needs the person running this, **asked with the options**
-  ([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)): a version nobody chose,
+  ([`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)): a version nobody chose,
   two files disagreeing about the current one, a file the configuration names and the tree does not.
 
 ## What this carrier is
@@ -263,4 +263,4 @@ content enumerates.
 ```
 
 Read from this file and declared nowhere else, by
-[`§ Whether a project can adopt`](../../config/schema.md#whether-a-project-can-adopt-this-procedure-at-all-and-the-check-that-answers-it).
+[`§ Whether a project can adopt`](../../config/schema/64-whether-a-project-can-adopt-this.md#whether-a-project-can-adopt-this-procedure-at-all-and-the-check-that-answers-it).

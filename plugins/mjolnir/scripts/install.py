@@ -3419,7 +3419,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     # «`host.checks` is written as '# the host's own runs…', which this step
     # cannot insert into» — a refusal naming a comment as the facet's value, on
     # the shape an adopter copies out of the schema.
-    with open(SURFACE_BLOCK, encoding="utf-8") as handle:
+    with config.open_surface(SURFACE_BLOCK) as handle:
         example = next(
             (line for line in handle
              if line.lstrip().startswith("checks:") and "#" in line),

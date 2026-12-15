@@ -12,7 +12,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" decide
   being in it.
 - **It exits 1 or 2** ⇒ a stop, reported as `decide` printed it.
 - **It exits 0** ⇒ this session owns the chain
-  [§ 51 → The run](../../../config/schema.md#the-run-a-chain-of-workflows-split-at-every-ask) states,
+  [§ 51 → The run](../../../config/schema/54-s51-a-groupings-contract-and-the-run-that.md#the-run-a-chain-of-workflows-split-at-every-ask) states,
   and `milestone.py plan --value <the value>` lays it out. Every step below repeats until `batch`
   reads `done`:
 
@@ -51,8 +51,8 @@ every criterion with its evidence, uncovered with its reason, or open.
 with the same flag, each item's merged change handed over as `--evidence <item>=<its body>` and
 what `milestone.py qa-read` printed as `--grouping-qa`, its `ask` put whole in the reply, and then
 `qa_batch.py asked --batch <the batch>`
-([§ 58](../../../config/schema.md#the-ask-made-once)). The answer is recorded as
-[§ 58 → The verdict](../../../config/schema.md#the-verdict-a-person-gives-on-each-item) states.
+([§ 58](../../../config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#the-ask-made-once)). The answer is recorded as
+[§ 58 → The verdict](../../../config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#the-verdict-a-person-gives-on-each-item) states.
 
 ⛔ **Then the pass ends with the deploy, the release and the acceptance named as the person's.**
 None of them is entered here, by § 51 → What stays the person's: each is its own role and asks its

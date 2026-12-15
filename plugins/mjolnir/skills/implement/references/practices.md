@@ -4,7 +4,7 @@
 named from them and from the item: each thing the item touches that a practice could govern.
 Where a file read states the practice, that is the answer. Where none does and `lookup` came back
 true, write the question as
-[§ 59 → What a lookup sends](../../../config/schema.md#what-a-lookup-sends-and-what-it-may-not)
+[§ 59 → What a lookup sends](../../../config/schema/65-s59-the-practices-a-projects-software-is.md#what-a-lookup-sends-and-what-it-may-not)
 bounds it. ⛔ Before any is sent, hold the questions, one to a line, to the carrier and then to
 the outward check, and send none that either refuses:
 

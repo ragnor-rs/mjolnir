@@ -88,7 +88,7 @@ class NotConfigured(TryItError):
 
 def step_kinds() -> list[str]:
     """The kinds a step may be, read off the surface: the reader's vocabulary, never a copy."""
-    with open(reader.SURFACE, encoding="utf-8") as handle:
+    with reader.open_surface(reader.SURFACE) as handle:
         facts = reader.surface_facts(handle.read())
     return reader.vocabulary(facts, f"{reader.TRY_IT_STEPS}.kind", "a try-it step's kind")
 

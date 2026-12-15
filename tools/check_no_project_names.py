@@ -39,6 +39,7 @@ Usage:
 from __future__ import annotations
 
 import fnmatch
+import glob
 import os
 import re
 import subprocess
@@ -67,6 +68,9 @@ from config import Value  # noqa: E402
 # --- what plays which role -------------------------------------------------
 
 SURFACE = "plugins/mjolnir/config/schema.md"
+# The surface's parts, beside its index: the surface is every part in the order their names
+# sort, which is `config.read_surface`'s reading.
+PARTS = os.path.splitext(SURFACE)[0]
 OWN_CONFIG = ".claude/mjolnir.yaml"
 EXAMPLES = "plugins/mjolnir/config/examples/"
 
@@ -780,6 +784,24 @@ class Tree:
             body = self._read(path)
             if body is not None:
                 self.text[path] = body
+        # ⛔ The parts are read off the disk as well as the index: the surface is all of them, and
+        # a part written and not yet tracked is still a part of the text every reader parses.
+        for part in sorted(glob.glob(os.path.join(self.root, PARTS, "*.md"))):
+            rel = os.path.relpath(part, self.root).replace(os.sep, "/")
+            if rel not in self.text:
+                body = self._read(rel)
+                if body is not None:
+                    self.text[rel] = body
+
+    @property
+    def parts(self) -> list[str]:
+        """The surface's part files held here, in reading order."""
+        return sorted(p for p in self.text if p.startswith(PARTS + "/") and p.endswith(".md"))
+
+    @property
+    def surface(self) -> str:
+        """The surface's whole text: every part in order, the first carrying the title."""
+        return "\n".join(self.text[p] for p in self.parts)
 
     def _tracked(self) -> list[str]:
         out = subprocess.run(
@@ -991,8 +1013,8 @@ class Tree:
         script that hardcodes form.
         """
         names: set[str] = set()
-        for path in [SURFACE] + self.configs():
-            for block in self._tracker_blocks(self.text.get(path, "")):
+        for text in [self.surface] + [self.text.get(path, "") for path in self.configs()]:
+            for block in self._tracker_blocks(text):
                 for match in re.finditer(
                     r"^\s*kind:\s*(?P<alts>[a-z-]+(?:\s*\|\s*[a-z-]+)*)\s*$", block, re.M
                 ):
@@ -1019,7 +1041,7 @@ class Tree:
         by the method above, every kind it states being a service.
         """
         names: set[str] = set()
-        text = self.text.get(SURFACE, "")
+        text = self.surface
         try:
             facts = reader.surface_facts(text)
         except (reader.ConfigError, yaml.YAMLError):
@@ -1089,7 +1111,7 @@ class Tree:
         configuration states reads as that project's own, which floods instead of
         hiding, but the sweep would then be measuring its own copy of nothing.
         """
-        text = self.text.get(SURFACE, "")
+        text = self.surface
         try:
             facts = reader.surface_facts(text)
         except (reader.ConfigError, yaml.YAMLError) as exc:
@@ -1660,7 +1682,7 @@ def check_no_private_value_is_committed(tree: Tree) -> list[str]:
     """
     problems: list[str] = []
     try:
-        marked = reader.surface_facts(tree.text.get(SURFACE, ""))["private"]
+        marked = reader.surface_facts(tree.surface)["private"]
     except (reader.ConfigError, yaml.YAMLError) as exc:
         return [
             f"{SURFACE}: the surface's own reader cannot read which keys it marks "
@@ -2129,7 +2151,7 @@ def _a_declared_key_path(tree: Tree) -> str:
     one a shipped configuration actually states. § 28's list is where that
     happens.
     """
-    marked = reader.surface_facts(tree.text.get(SURFACE, ""))["private"]
+    marked = reader.surface_facts(tree.surface)["private"]
     for path in tree.configs():
         document = _parsed(tree.text.get(path, "")) or {}
         for _keys, value in _leaves(document):
@@ -2277,7 +2299,7 @@ def _plant_carrier_in_an_unreachable_root(tree: Tree) -> Tree:
 
 
 def _plant_surface_with_no_tracker_kinds(tree: Tree) -> Tree:
-    for path in [SURFACE] + tree.configs():
+    for path in tree.parts + tree.configs():
         tree.text[path] = re.sub(r"(?m)^\s*kind:.*$", "", tree.text[path])
     return tree
 
@@ -2322,7 +2344,8 @@ def _plant_a_surface_publishing_nothing(tree: Tree) -> Tree:
     hole, which is why the arm reports the unreadable surface by name instead of
     letting a hundred false reds stand in for the explanation.
     """
-    tree.text[SURFACE] = re.sub(r"\s*\|\s*", " ", tree.text.get(SURFACE, ""))
+    for part in tree.parts:
+        tree.text[part] = re.sub(r"\s*\|\s*", " ", tree.text[part])
     return tree
 
 
@@ -2338,7 +2361,7 @@ def _plant_a_status_colliding_with_a_key_name(tree: Tree) -> Tree:
     The word is read off the surface rather than written here, so the plant
     follows a renamed key instead of asserting its own text.
     """
-    facts = reader.surface_facts(tree.text.get(SURFACE, ""))
+    facts = reader.surface_facts(tree.surface)
     bare = sorted(path for path in facts["declared"] if "." not in path)
     if not bare:
         raise AssertionError(
@@ -2358,7 +2381,7 @@ def _a_private_key(tree: Tree) -> str:
     under a marked key, so a hardcoded key would keep reddening after the mark
     moved -- proving the plant rather than the check.
     """
-    marked = reader.surface_facts(tree.text.get(SURFACE, ""))["private"]
+    marked = reader.surface_facts(tree.surface)["private"]
     return sorted(marked)[0]
 
 
@@ -2402,8 +2425,8 @@ def _a_private_mapping_key(tree: Tree) -> str | None:
     class from every other mark: the rest are a scalar or a list, and the sweep
     read both of those and not this one.
     """
-    marked = reader.surface_facts(tree.text.get(SURFACE, ""))["private"]
-    for line in tree.text.get(SURFACE, "").splitlines():
+    marked = reader.surface_facts(tree.surface)["private"]
+    for line in tree.surface.splitlines():
         body = line.split("#", 1)[0]
         if ": {}" not in body:
             continue
@@ -2501,19 +2524,20 @@ def _plant_a_surface_marking_nothing_private(tree: Tree) -> Tree:
     heading; ⛔ **what it cost was the claim that it reddens *only* for that
     reason**, which is the whole of what a plant is for.
     """
-    out = []
-    in_fence = False
-    for line in tree.text.get(SURFACE, "").splitlines():
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
+    for part in tree.parts:
+        out = []
+        in_fence = False
+        for line in tree.text[part].splitlines():
+            if line.lstrip().startswith("```"):
+                in_fence = not in_fence
+                out.append(line)
+                continue
+            body, hash_, comment = line.partition("#")
+            if in_fence and hash_:
+                kept = [c.strip() for c in comment.split(";") if c.strip() != "private"]
+                line = f"{body}# {'; '.join(kept)}" if kept else body.rstrip()
             out.append(line)
-            continue
-        body, hash_, comment = line.partition("#")
-        if in_fence and hash_:
-            kept = [c.strip() for c in comment.split(";") if c.strip() != "private"]
-            line = f"{body}# {'; '.join(kept)}" if kept else body.rstrip()
-        out.append(line)
-    tree.text[SURFACE] = "\n".join(out) + "\n"
+        tree.text[part] = "\n".join(out) + "\n"
     return tree
 
 

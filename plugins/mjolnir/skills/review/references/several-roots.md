@@ -2,14 +2,14 @@
 
 Where the project carries several code roots, the first and the fourth of those seven are the
 root's rather than the project's — the host's runs and the branch model, which
-[`§ 1`](../../../config/schema.md#a-projects-code-is-not-always-one-repository) states are read per
+[`§ 1`](../../../config/schema/04-s1-roots.md#a-projects-code-is-not-always-one-repository) states are read per
 code root — so the reader refuses a project-level read of either and this role resolves the item's
 own root in step 2, once the change and its item are in hand. The tracker port is not one of
 them: one tracker answers for every root of a project, so a project-level read of it is the one
 answer there is.
 
 **Then, where § 1's collection carries several code roots, which repository this change is in** —
-read off its **item** by [`§ 4.7`](../../../config/schema.md#47-code-root), which is where that fact
+read off its **item** by [`§ 4.7`](../../../config/schema/07-s4-work-item-facets.md#47-code-root), which is where that fact
 lives, and never off the branch:
 
 ```bash
