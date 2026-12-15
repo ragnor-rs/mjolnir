@@ -71,13 +71,14 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The rail under the authorship rule, and the three halves it cannot reach
   - The pull request title and body
 - 7. Carrier
-  [10-s7-carrier.md](schema/10-s7-carrier.md) · 42.5 KB
+  [10-s7-carrier.md](schema/10-s7-carrier.md) · 44.1 KB
   - An item a project routes to a carrier of its own
   - Invocation
   - A hook in a project that states no configuration
   - What a hook can establish about the role it is running under
   - What a hook refuses, and the record it reads
   - Every route to a merge is held to the one record
+  - A done check a person answers holds the merge before the ask does
   - A merge put to the person at the prompt, and the record it leaves
   - Which direction a guard fails in
   - A lease on an exclusive resource, and the exit paths that release it

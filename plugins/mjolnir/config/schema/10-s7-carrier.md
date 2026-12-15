@@ -202,13 +202,15 @@ number names a different change in every repository the route carries, so an ans
 alone is one no guard can resolve, and the act stays refused however it was answered.
 
 The questions an answer is recorded for are the one ask
-[§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask) states and the answers the
-reviewing leg gives about its own pass. This is the vocabulary a record is keyed by; which of them a
+[§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask) states, the answers the
+reviewing leg gives about its own pass, and the person-answered
+[§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)
+checks, each under its own name. This is the vocabulary a record is keyed by; which of them a
 project's loop reaches, and what each one asks, is settled there:
 
 ```yaml
     recorded_answer:
-      question: review_depth | plan_run_by | merge_now
+      question: review_depth | plan_run_by | merge_now | human_verification | checklist_ticked
       verdict: approved | declined | later | unanswered
 ```
 
@@ -216,10 +218,10 @@ A question outside that list is refused, not written: a record under a name no g
 as absent at exactly the moment it matters. That is what retires a question: `read_by_a_person` was
 in this list, is not now, and an answer offered under it is refused with the list named.
 
-The merge ask's record states a verdict, and no other question's does. The verdict is the recording
-pass's reading of the words, from the list above, and the words stand beside it as given so that a
-reader can hold one against the other. A merge record offered with no verdict, or with one outside
-the list, is refused; so is a verdict offered under another question.
+The merge ask's record and a done check's record state a verdict, and no other question's does. The
+verdict is the recording pass's reading of the words, from the list above, and the words stand
+beside it as given so that a reader can hold one against the other. Such a record offered with no
+verdict, or with one outside the list, is refused; so is a verdict offered under another question.
 
 `unanswered` is an answer and is written down as one. Silence may narrow the work and never license
 an act, so an ask nothing answered is recorded with that verdict, and it holds the merge as
@@ -322,6 +324,25 @@ the merge is still held to the record.
 ⚠️ These routes do not reach a push of commits to a held branch that no merge made, a merge made by
 a program the call does not name, or an address assembled at run time from pieces; none of them is
 claimed covered.
+
+### A done check a person answers holds the merge before the ask does
+
+**A `done:` check whose `answered_by` is `human`, standing before `merged`, holds every route above
+on its own record**, by [§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s
+order. Its answer is recorded under the check's own name, with a verdict from the list above and the
+head the check was put about, as the merge ask's is. `approved` at the head being merged passes it;
+`approval_covers: content` widens that as it widens the ask's. Nothing else does: no record, another
+verdict, a record naming no commit, and one given at an earlier head after a push.
+
+⛔ **The guard refuses such a merge naming the check, whatever the merge ask's record says** — an
+`approved` ask and a policy's record included. Under `unrecorded_merge: prompt` it is refused rather
+than put to the person: the prompt asks about the merge, and an answer to it is no answer to the
+check. A done list carrying no such check before `merged` changes nothing here.
+
+⛔ **The finishing role puts the merge ask only once every such check is recorded as passing, and
+never in the same question group as one of them.** An ask offering the merge beside an unanswered
+verification lets one answer stand for both. The enforcement suite holds the shipped skills to this
+by reddening on a sentence that puts the two in one question.
 
 ### A merge put to the person at the prompt, and the record it leaves
 

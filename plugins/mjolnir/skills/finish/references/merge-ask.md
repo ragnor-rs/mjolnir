@@ -8,7 +8,8 @@
   of that kind is asked beside it. The reviewing leg answers its own — the depth it read at, and the
   plan it ran — and records both; § The loop states why. An ask a different section owns is not
   that — a spend the person pays for, a dispatch needing their go — and each is made where its own
-  section puts it.
+  section puts it. A `done:` check a person answers is put and recorded before this ask, by
+  [`§ 7`](../../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
 - **Read the reviewing leg's record and say what it holds in the same message as the ask**, quoted
   rather than summarised, and the depth with it. The person deciding the merge is owed what was and
   was not read.

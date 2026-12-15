@@ -98,3 +98,11 @@ issue 695: settle and conclusion read once a pass at LIST_SECONDS, serially, and
 
 Looked up at:
 https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
+
+## A merge gate refuses while any one required person answer is unrecorded at the merging head
+
+issue 712: held_to_record reads each person-answered done check before merged beside merge_now,
+whatever else approves the merge
+
+Looked up at:
+https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
