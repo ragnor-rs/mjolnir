@@ -2288,6 +2288,17 @@ None is made until the call has matched a mirrored command in command position, 
 the parsed words. The client's exit status is read as the answer nowhere: the client exits non-zero
 while runs are pending and also when one has failed.
 
+**A host read refused for a rate limit, or stopped at its bound, is named as which it was**, by
+[schema § 7 → Which direction a guard fails in](../plugins/mjolnir/config/schema.md#which-direction-a-guard-fails-in).
+The refusal is read through `plugins/mjolnir/scripts/throttle.py`, the one recognizer every
+code-host transport reads it through, off the client's standard error and, for an `api` call, the
+response's own headers. The merge guard refuses naming the limit, the wait and the re-run, or the
+bound and the re-run, in one host call per read and with no sleep; the already-run arm proceeds
+saying which read it could not make, and a conflict read refused is never *no change open*. A
+record write stopped at its bound is reported on one line as of unknown outcome, never raised and
+never as not recorded. The suite plants each read refused and stopped, with `time.sleep` recorded
+rather than slept.
+
 Measured on this repository: an ordinary `Bash` call costs about 145ms, against 74ms for the
 boundary hook beside it and 36ms of interpreter startup, a figure the arm did not move, the facet
 already being walked by the configuration read. A call that matches a mirrored command costs 0.8 to
@@ -2600,6 +2611,11 @@ What the implementation holds, and the suite beside it is where each can fail:
   exit status is unread: it exits non-zero for a run that failed, and a failed run is an answer. The
   suite asserts the watch happens **before** the run is read, and that nothing is watched where the
   caller did not ask.
+- **A refusal for a rate limit is read whatever the exit**, off what the client printed, and is the
+  port's throttled failure carrying the wait the refusal names. The suite plants the refusal one
+  level under the transport: a watch refused twice is paused out twice inside the bound, each pause
+  straight after its refusal, a throttle standing at the bound ends `throttled` rather than
+  `timed_out`, and a failed run's watch, exiting 1 with no limit named, still reads as ended.
 - **A supersession is read only where the project states a group.** § 2 makes an absent
   `host.runner.supersedes` a statement, so the implementation asks nothing there — asserted on the
   *call* and not only on the reading.

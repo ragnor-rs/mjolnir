@@ -41,6 +41,8 @@ from pathlib import Path
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Callable, Protocol
 
+import throttle
+
 if TYPE_CHECKING:
     # Read for the types only: every subcommand but `take` with an item runs without either.
     import config
@@ -670,7 +672,8 @@ def host_record(root: str | Path, remote: str, branch: str) -> Holder:
         text=True,
     )
     if proc.returncode != 0:
-        return Holder(unestablished=["the host's record of the ref could not be read"])
+        return Holder(unestablished=[
+            host_unread(proc, "the host's record of the ref could not be read")])
     try:
         events: object = json.loads(proc.stdout)
     except json.JSONDecodeError:
@@ -691,6 +694,20 @@ def host_record(root: str | Path, remote: str, branch: str) -> Holder:
     return Holder(
         unestablished=["the host's record does not reach back to when this ref was created"]
     )
+
+
+def host_unread(proc: "subprocess.CompletedProcess[str]", unread: str) -> str:
+    """What a failed host read leaves unestablished, a refusal for a rate limit named as one.
+
+    ⛔ Never only *could not be read* where the host refused for a rate limit: the
+    reading stays unestablished, as every failure here does, and says it was the
+    limit and how long it lasts, so a reader waits rather than calling again.
+    """
+    found = throttle.reading(f"{proc.stdout}\n{proc.stderr}")
+    if found is None:
+        return unread
+    return (f"{unread}: the host refused the read for a rate limit (“{found.said}”), and the "
+            f"wait is {throttle.stated(found)}")
 
 
 def moment(stamp: str | None) -> "datetime | None":
@@ -1246,7 +1263,8 @@ def read_liveness(
                 if [r for r in requests if r.get("state") == "OPEN"]:
                     return Liveness(True, "an open pull request references the ref")
         else:
-            unestablished.append("what the host records about this branch's pull requests")
+            unestablished.append(
+                host_unread(proc, "what the host records about this branch's pull requests"))
     else:
         unestablished.append("what the host records about this branch's pull requests")
 
@@ -2874,6 +2892,52 @@ class Suite:
             self.failures += 1
             if detail:
                 print(f"          {detail}")
+
+
+def _hold_throttled_reads(suite: Suite) -> None:
+    """A host read refused for a rate limit stays unestablished and names the limit and its wait."""
+    print("\nhost reads refused for a rate limit:")
+    module = sys.modules[__name__]
+    held = (remote_url, host_slug, shutil.which, subprocess.run)
+
+    def a_remote(_root: str | Path, _remote: str) -> str:
+        return "a-remote"
+
+    def a_slug(_url: str) -> str:
+        return "an-owner/a-name"
+
+    def a_client(_name: str) -> str:
+        return "a-client"
+    for label, limit in (
+        ("the primary limit's line", "gh: API rate limit exceeded for user ID 1. (HTTP 403)"),
+        ("the secondary limit's line under a 429",
+         "gh: You have exceeded a secondary rate limit. (HTTP 429)"),
+    ):
+        def refused(command: list[str], **_keywords: object) -> "subprocess.CompletedProcess[str]":
+            return subprocess.CompletedProcess(command, 1, "", limit)
+
+        setattr(module, "remote_url", a_remote)
+        setattr(module, "host_slug", a_slug)
+        setattr(shutil, "which", a_client)
+        setattr(subprocess, "run", refused)
+        try:
+            holder = host_record(".", "origin", "feature/x")
+        finally:
+            setattr(module, "remote_url", held[0])
+            setattr(module, "host_slug", held[1])
+            setattr(shutil, "which", held[2])
+            setattr(subprocess, "run", held[3])
+        said = "; ".join(holder.unestablished)
+        suite.ok(f"{label}: the ref's record stays unestablished, naming the limit and its wait",
+                 holder.actor is None and "rate limit" in said and "60 s" in said, said)
+        liveness = host_unread(subprocess.CompletedProcess(["gh"], 1, "", limit),
+                               "what the host records about this branch's pull requests")
+        suite.ok(f"{label}: the pull request read names the limit too",
+                 "rate limit" in liveness and "60 s" in liveness, liveness)
+    plain = host_unread(subprocess.CompletedProcess(["gh"], 1, "", "gh: Not Found (HTTP 404)"),
+                        "the host's record of the ref could not be read")
+    suite.ok("and a failure that is no rate limit reads as it did",
+             plain == "the host's record of the ref could not be read", plain)
 
 
 def _hold_attempts(suite: Suite) -> None:
@@ -5872,6 +5936,7 @@ def self_test() -> int:
     _hold_identifier(suite)
     _hold_tracker_reading(suite)
     _hold_attempts(suite)
+    _hold_throttled_reads(suite)
 
     print()
     if suite.failures:

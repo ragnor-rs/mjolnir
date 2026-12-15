@@ -3969,6 +3969,23 @@ proceed by [§ 19](#the-command-position-and-why-the-whole-call-is-not-one). ⚠
 writes a merge as unquoted text reads as one, so a repair carrying such text is made with the
 harness's file tools.
 
+**A read the host refused for a rate limit, or one stopped at its bound, is an unestablished record
+named as which it was.** A refusal names the rate limit, the wait the refused answer states — its
+`retry-after`, else its reset, else a minute — and the re-run; a read stopped at its bound names the
+bound in seconds and the re-run. Neither is *the host did not answer* and neither is an empty
+answer, so a merge is refused by the irreversible row and a reversible call proceeds, saying which
+read it could not make.
+
+⛔ **A guard never waits.** A hook ended at its own time limit lets its call through unheld, which is
+[ruling 56](../../../docs/divergences-and-rulings.md)'s reason, so the guard makes one host call per
+read, refuses on the throttle with the wait named, and leaves the wait to the call's re-run. Where a
+wait is served at all, it is inside the run operation that made the call
+([§ 29](#the-run-operations-and-what-each-absence-does)), never a role and never a hook.
+
+⛔ **A write stopped at its bound is of unknown outcome.** The record may or may not have reached the
+host, so it is reported as neither written nor unwritten, and the change's comments are read before
+the record is written again: a record written again on *not recorded* may stand on the change twice.
+
 ⚠️ A guard that failed before it ran reports nothing at all, and nothing in the session says the act
 was held to nothing, since saying so needs the guard running. What covers it is the gate: a carrier
 that stopped being called, or an arm whose grammar stopped matching, is what a check on the carrier
@@ -8749,6 +8766,24 @@ is the never-started reading, so reading the first as the second would report *t
 run* about a run that may have executed everything. A run the host has not concluded, where the
 wait was not asked for, is precondition 4. ⛔ Neither is a verdict and neither is a red
 ([§ 11](#a-report-names-what-it-could-not-establish)).
+
+⛔ **A refusal for a rate limit is its own reading, and its wait lives in the operation.** A host
+that answers a call with its rate limit has answered, so the refusal is neither *the host did not
+answer* nor any operation's absence above: the operation reports it failed and throttled, with the
+wait in seconds beside it, and a watch the host refused is never read as a watch that ended. The
+wait read is the refusal's own: its `retry-after` where it carries one, else the seconds until the
+reset its headers state where they say no request remains, else a minute, doubled on each further
+refusal of the same operation that names none. An account's budget read apart from the
+refused call is not the wait: it may show requests remaining while the refused answer's own headers
+show none.
+
+⛔ Asked to wait, the operation pauses that wait out inside its own bound and serially, no call made
+during the pause and the refused read made again after it. A wait that would run past the bound ends
+the operation `throttled`, naming the wait — never `timed_out` and never a listing. Not asked to
+wait, the throttled failure is the answer. ⛔ The wait is never a role's: a role re-trying a
+throttled call on its own is the re-listing loop
+[§ 2](#a-changes-merge-state-is-read-before-its-runs) refuses, and never a hook's, by
+[§ 7](#which-direction-a-guard-fails-in).
 
 ⛔ Every operation but `dispatch` writes nothing on the host. An implementation whose merge state,
 listing, conclusion or log makes a call that writes is a defect in that implementation, and is held

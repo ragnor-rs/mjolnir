@@ -51,6 +51,7 @@ if HERE not in sys.path:
 
 import config as reader  # noqa: E402 -- the one reader, never a second parser
 import critic  # noqa: E402 -- the agent id's shape and the findings digest, never a second copy
+import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 
 # The class this hook carrier declares beside itself (§ Whether a project can adopt
 # → Which carriers are classified). `critic-ran` refuses nothing: it records what
@@ -196,7 +197,24 @@ def run_host(args: list[str]) -> tuple[int, str]:
                               timeout=HOST_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired) as error:
         return 1, f"{type(error).__name__}: {error}"
+    # ⛔ Standard error too where the call failed: it is where the client prints
+    # the host's own line, a refusal for a rate limit's among them.
+    if done.returncode != 0:
+        return done.returncode, f"{done.stdout}\n{done.stderr}"
     return done.returncode, done.stdout
+
+
+def _unanswered(printed: str, unread: str, what: str) -> str:
+    """Why a failed read admits nothing: a refusal for a rate limit named with its wait.
+
+    ⛔ Never read as the host not answering where it refused for a rate limit: the
+    reason names the limit and the wait, and the policy is asked again once it has
+    passed. The policy admits nothing either way, which is its direction.
+    """
+    found = throttle.reading(printed)
+    if found is None:
+        return unread
+    return throttle.refusal(what, found, "Ask the policy again")
 
 
 def _parsed(out: str) -> reader.Value:
@@ -210,7 +228,7 @@ def read_change(slug: str, number: str, host: HostRun) -> tuple[reader.Block, st
                       "state,isDraft,headRefOid,changedFiles,statusCheckRollup,"
                       "closingIssuesReferences"])
     if code != 0:
-        return {}, "the host did not answer for the change"
+        return {}, _unanswered(out, "the host did not answer for the change", "the change")
     try:
         return reader.as_block(_parsed(out)), None
     except ValueError:
@@ -222,7 +240,8 @@ def read_files(slug: str, number: str, host: HostRun) -> tuple[list[reader.Block
     code, out = host(["api", "--paginate", f"repos/{slug}/pulls/{number}/files?per_page=100",
                       "--jq", ".[]"])
     if code != 0:
-        return [], "the host did not list the change's files"
+        return [], _unanswered(out, "the host did not list the change's files",
+                               "the change's files")
     files: list[reader.Block] = []
     try:
         for line in out.splitlines():
@@ -246,7 +265,8 @@ def threads_reading(slug: str, number: str, host: HostRun) -> Reading:
     code, out = host(["api", "graphql", "-f", f"query={THREADS_QUERY}", "-f", f"owner={owner}",
                       "-f", f"name={name}", "-F", f"number={number}"])
     if code != 0:
-        return {"admits": False, "why": "the host did not answer for the change's threads"}
+        return {"admits": False, "why": _unanswered(
+            out, "the host did not answer for the change's threads", "the change's threads")}
     try:
         threads = _parsed(out)
     except ValueError:
@@ -759,7 +779,8 @@ def _a_reference(number: int, slug: str = "an-owner/a-repo") -> reader.Block:
 
 
 def _a_host(files: list[reader.Block] | None = None, state: reader.Block | None = None,
-            threads: reader.Block | None = None, fails: str = "") -> HostRun:
+            threads: reader.Block | None = None, fails: str = "",
+            printing: str = "") -> HostRun:
     one_file: list[reader.Block] = [
         {"filename": "docs/a.md", "additions": 3, "deletions": 1, "status": "modified"}]
     shown_files = files if files is not None else one_file
@@ -776,7 +797,7 @@ def _a_host(files: list[reader.Block] | None = None, state: reader.Block | None 
 
     def host(args: list[str]) -> tuple[int, str]:
         if fails and fails in args:
-            return 1, ""
+            return 1, printing
         if args[:2] == ["pr", "view"]:
             return 0, json.dumps(change)
         if args[:2] == ["api", "--paginate"]:
@@ -1035,6 +1056,21 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("threads past the page read are unread, not resolved",
                    unpaged.get("admits") is False and "unread" in why(unpaged, "threads"),
                    why(unpaged, "threads"))
+        for label, limit in (
+            ("the primary limit's line", "gh: API rate limit exceeded for user ID 1. (HTTP 403)"),
+            ("the secondary limit's line under a 429",
+             "gh: You have exceeded a secondary rate limit. (HTTP 429)"),
+        ):
+            for failing in ("view", "--paginate", "graphql"):
+                limited = decided(host=_a_host(fails=failing, printing=limit))
+                reasons = [str(reason) for reason in reader.as_list(limited.get("fell_back"))]
+                check_that(f"{label} on the `{failing}` read: admits nothing, naming the limit "
+                           "and its wait rather than the host not answering",
+                           limited.get("admits") is False
+                           and any("rate limit" in reason and "60 s" in reason
+                                   for reason in reasons)
+                           and not any("did not answer" in reason for reason in reasons),
+                           str(reasons))
         silent = decided(host=_a_host(fails="view"))
         check_that("a host that does not answer for the change admits nothing",
                    silent.get("admits") is False and len(reader.as_list(silent.get("fell_back")))

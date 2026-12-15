@@ -86,6 +86,7 @@ if _SCRIPTS not in sys.path:
 import config  # noqa: E402
 import load  # noqa: E402
 import port  # noqa: E402
+import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 from config import Block, Value  # noqa: E402 -- the reader's own vocabulary for a parsed value
 
 # The port § 26 declares, named by the key carrying its kind. ⛔ Read from the
@@ -1212,6 +1213,13 @@ def _fetch_host(repos: list[Value], since: dt.datetime) -> tuple[list[HostRow], 
                 ["gh", "api", "--paginate", path], capture_output=True, text=True
             )
             if run.returncode != 0:
+                # ⛔ A refusal for a rate limit is named with its wait rather than
+                # passed on as the client's last line: the stream is still unread,
+                # and the day is built again once the wait has passed.
+                found = throttle.reading(f"{run.stdout}\n{run.stderr}")
+                if found is not None:
+                    return [], (f"the host refused `gh api {path}` for a rate limit "
+                                f"(“{found.said}”), and the wait is {throttle.stated(found)}")
                 reason = (run.stderr.strip().splitlines() or ["gh api failed"])[-1][:120]
                 return [], reason
             rows += _host_rows(run.stdout, shape)

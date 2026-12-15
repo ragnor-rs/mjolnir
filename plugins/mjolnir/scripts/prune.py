@@ -62,6 +62,7 @@ if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
 import claim  # noqa: E402
+import throttle  # noqa: E402
 
 if TYPE_CHECKING:
     from config import Block, Config, Value
@@ -1738,6 +1739,25 @@ def confirmed_merge(
     return branch, why
 
 
+def _printed(proc: "subprocess.CompletedProcess[str]") -> str:
+    """What the client printed: its body where it answered, both streams where it did not."""
+    return proc.stdout if proc.returncode == 0 else f"{proc.stdout}\n{proc.stderr}"
+
+
+def _unread(printed: str, unread: str) -> str:
+    """Why a host record went unread, a refusal for a rate limit named with its wait.
+
+    ⛔ Still unread, and still releasing nothing: a throttle is no answer about the
+    record. It is named as one so the sweep is run again once the wait has passed,
+    rather than at once.
+    """
+    found = throttle.reading(printed)
+    if found is None:
+        return unread
+    return (f"{unread}: the host refused the read for a rate limit (“{found.said}”), and the "
+            f"wait is {throttle.stated(found)}")
+
+
 def merged_on_host(
     root: str | Path, branch: str, remote: str = "origin", *, run: HostRun | None = None
 ) -> tuple[bool | None, str]:
@@ -1760,11 +1780,11 @@ def merged_on_host(
         else:
             proc = subprocess.run(["gh", *args], cwd=str(root), capture_output=True, text=True,
                                   timeout=CONFIRM_TIMEOUT_SECONDS)
-            code, out = proc.returncode, proc.stdout
+            code, out = proc.returncode, _printed(proc)
     except Exception as error:  # noqa: BLE001 -- an unread record releases nothing
         return None, f"the host's record of `{branch}` could not be read ({type(error).__name__})"
     if code != 0:
-        return None, f"the host's record of `{branch}` could not be read"
+        return None, _unread(out, f"the host's record of `{branch}` could not be read")
     try:
         listed: object = json.loads(out or "[]")
     except json.JSONDecodeError:
@@ -1796,12 +1816,12 @@ def merged_change(
                 ["gh", *args], cwd=cwd, capture_output=True, text=True,
                 timeout=CONFIRM_TIMEOUT_SECONDS,
             )
-            code, out = proc.returncode, proc.stdout
+            code, out = proc.returncode, _printed(proc)
     except Exception as error:  # noqa: BLE001 -- an unread record examines nothing
         return None, "", (f"the host's record of {named} could not be read "
                           f"({type(error).__name__})")
     if code != 0:
-        return None, "", f"the host's record of {named} could not be read"
+        return None, "", _unread(out, f"the host's record of {named} could not be read")
     from config import as_block, as_value  # noqa: PLC0415 -- the path is set at import time
 
     try:
@@ -2495,6 +2515,27 @@ def _person_on_host(suite: Suite, shipped: Path) -> None:  # noqa: PLR0915 -- re
             "⛔ and a record that could not be read is neither",
             merged_on_host(str(hosted), "feature/9-x", run=listing(1, ""))[0] is None,
         )
+        for label, limit in (
+            ("the primary limit's line", "gh: API rate limit exceeded for user ID 1. (HTTP 403)"),
+            ("the secondary limit's line under a 429",
+             "gh: You have exceeded a secondary rate limit. (HTTP 429)"),
+        ):
+            limited_merged, limited_why = merged_on_host(
+                str(hosted), "feature/9-x", run=listing(1, limit))
+            suite.ok(
+                f"⛔ {label}: a record refused for a rate limit is neither, naming the limit "
+                "and its wait",
+                limited_merged is None and "rate limit" in limited_why and "60 s" in limited_why,
+                limited_why,
+            )
+            branch_read, _limited_base, limited_why = merged_change(
+                "o/r", "9", ".", run=listing(1, limit))
+            suite.ok(
+                f"⛔ {label}: a change's record refused for a rate limit releases nothing, "
+                "naming the limit and its wait",
+                branch_read is None and "rate limit" in limited_why and "60 s" in limited_why,
+                limited_why,
+            )
 
     with tempfile.TemporaryDirectory() as tmp:
         work, branch, tree = _landed_world(tmp)

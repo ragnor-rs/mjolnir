@@ -118,6 +118,7 @@ from typing import (
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import claim as carrier  # noqa: E402 -- the one derivation of git's own answers
+import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 
 # The command line's exit statuses, stated above the reader's import because the
 # arm that stops on a reader it could not load is the first to need one.
@@ -1900,6 +1901,13 @@ def open_changes(root: str, remote: str) -> tuple[Optional[dict[str, Change]], O
     except OSError as error:
         return None, f"the host's client could not be run ({error})"
     if proc.returncode != 0:
+        # ⛔ A refusal for a rate limit is unread like any failure and named as one,
+        # with the wait its answer states: never *did not answer*, which reads as a
+        # call to make again at once.
+        found = throttle.reading(f"{proc.stdout}\n{proc.stderr}")
+        if found is not None:
+            return None, (f"the host refused the list for a rate limit (“{found.said}”), and "
+                          f"the wait is {throttle.stated(found)}")
         return None, "the host did not answer"
     try:
         parsed: object = json.loads(proc.stdout or "[]")
@@ -3607,6 +3615,16 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
               and any("no host" in one for one in hostless["checked"]), repr(hostless))
         check("⛔ open changes asked of a place git cannot read are unread, never none",
               open_changes(str(Path(scratch) / "nowhere"), "origin")[0] is None)
+        for label, limit in (
+            ("the primary limit's line", "gh: API rate limit exceeded for user ID 1. (HTTP 403)"),
+            ("the secondary limit's line under a 429",
+             "gh: You have exceeded a secondary rate limit. (HTTP 429)"),
+        ):
+            listed_changes, why = _listed_under(limit)
+            check(f"⛔ {label}: open changes refused for a rate limit are unread, never none, "
+                  "naming the limit and its wait",
+                  listed_changes is None and why is not None and "rate limit" in why
+                  and "60 s" in why and "did not answer" not in why, repr(why))
 
         # One item landed by a squash, then three in flight, each held differently.
         run(clone, "checkout", "--quiet", "-b", "feature/44-landed")
@@ -4514,6 +4532,41 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
     blind = iteration(release, _ATracker(set()))
     check("⛔ a tracker that marks none and lists none is unread",
           blind["values"] == [] and len(blind["unread"]) == 1, repr(blind))
+
+
+def _listed_under(printed: str) -> tuple[Optional[dict[str, Change]], Optional[str]]:
+    """`open_changes` with the host's client refusing the list, printing `printed`.
+
+    The remote, the host's address and the client are stood in for, so the one call
+    that reaches the host is the planted refusal.
+    """
+    import shutil  # noqa: PLC0415 -- the client `open_changes` looks for
+    import subprocess  # noqa: PLC0415 -- the client `open_changes` runs
+
+    def a_remote(_root: str, _remote: str) -> str:
+        return "a-remote"
+
+    def a_slug(_url: str) -> str:
+        return "an-owner/a-name"
+
+    def a_client(_name: str) -> str:
+        return "a-client"
+
+    def refused(command: list[str], **_keywords: object) -> object:
+        return subprocess.CompletedProcess(command, 1, "", printed)
+
+    held = (carrier.remote_url, carrier.host_slug, shutil.which, subprocess.run)
+    setattr(carrier, "remote_url", a_remote)
+    setattr(carrier, "host_slug", a_slug)
+    setattr(shutil, "which", a_client)
+    setattr(subprocess, "run", refused)
+    try:
+        return open_changes(".", "origin")
+    finally:
+        setattr(carrier, "remote_url", held[0])
+        setattr(carrier, "host_slug", held[1])
+        setattr(shutil, "which", held[2])
+        setattr(subprocess, "run", held[3])
 
 
 def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom

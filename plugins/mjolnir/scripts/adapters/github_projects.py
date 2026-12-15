@@ -96,6 +96,7 @@ if _SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import port  # noqa: E402
+import throttle  # noqa: E402
 from config import Block, ConfigError, Value, _at, _must_block, _must_list, _must_text  # noqa: E402
 
 from adapters import _code_host_closing as closing_reading  # noqa: E402
@@ -298,6 +299,8 @@ def _subprocess_gh(args: list[str], parse: bool) -> Value:
         raise HostUnavailable(f"`{shown}` timed out after 60s") from None
     except subprocess.CalledProcessError as error:
         stderr: object = error.stderr
+        printed: object = error.stdout
+        _refuse_a_throttle(shown, f"{printed or ''}\n{stderr or ''}")
         raise HostUnavailable(
             f"`{shown}` failed: {str(stderr).strip() or 'no stderr'}"
         ) from None
@@ -331,7 +334,27 @@ def _subprocess_probe(args: list[str]) -> tuple[int, str, str]:
         raise HostUnavailable(f"`gh` is not on PATH, so `{shown}` could not run") from None
     except subprocess.TimeoutExpired:
         raise HostUnavailable(f"`{shown}` timed out after 30s") from None
+    # ⛔ A refusal for a rate limit is none of the three answers: neither the
+    # host's `404` nor a failure the caller reads as one, so it is raised here.
+    if done.returncode != 0:
+        _refuse_a_throttle(shown, f"{done.stdout}\n{done.stderr}")
     return done.returncode, done.stdout, done.stderr
+
+
+def _refuse_a_throttle(shown: str, printed: str) -> None:
+    """Raise `port.HostThrottled` where a failed call's printed text is a rate-limit refusal.
+
+    ⛔ Never the host not answering: the host answered with a refusal that lifts
+    after a wait, and `Port.invoke` reports it `throttled` with that wait. The
+    calls here print no headers, so the wait is GitHub's floor.
+    """
+    found = throttle.reading(printed)
+    if found is not None:
+        raise port.HostThrottled(
+            f"`{shown}` was refused for a rate limit: {found.said or 'the host gave no line'}",
+            found.wait,
+            found.source,
+        )
 
 
 # The two seams. ⛔ Named, rather than left as calls this module makes directly:
@@ -388,6 +411,9 @@ def _graphql(query: str, **variables: object) -> Value:
         messages = "; ".join(
             str(_get(error, "message", error)) for error in _must_list(answer["errors"])
         )
+        # ⚠️ The query interface can answer a rate limit with a success status and
+        # the limit's type in its errors, which is a throttle and not an error.
+        _refuse_a_throttle("gh api graphql", json.dumps(answer["errors"]))
         raise HostUnavailable(
             f"the host answered a GraphQL error rather than data: {messages}"
         )

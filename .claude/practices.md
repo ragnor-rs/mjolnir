@@ -69,3 +69,17 @@ issue 640: GitHub orders milestones only by due date or completeness; this repos
 and 0.4.0 are undated, so the ordering record states their sequence (§ 40 order: stated)
 
 Looked up at: https://docs.github.com/en/rest/issues/milestones#list-milestones
+
+## A GitHub rate-limited answer is waited out by the wait the host names, never re-asked at once
+
+issue 694: retry-after, else the reset where x-ratelimit-remaining is 0, else at least 60 s doubled
+on a repeat; requests serial; the runs port's settle and every gh transport
+
+Looked up at: https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
+
+## A remote write killed at its client timeout is reported unknown, and read back before a rewrite
+
+issue 694: enforce.py record and the prompt arm's merge record; a non-idempotent write is not
+retried blind
+
+Looked up at: https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2
