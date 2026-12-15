@@ -226,9 +226,9 @@ hold, where the implementation publishes its workflows per type (`read_vocabular
 states for every word. Neither reads a flattened list.
 
 **A status written `orderer` is the person's, and the procedure makes that move only on the
-person's recorded go**, handed with the ask (`port.py --advance-to <role> --argument <item> --go
-<record>`); without one it is refused for the person to make. ⛔ The go names where the person's
-answer is written down with who gave it: the change's `merge_now` record
+person's recorded go**, handed with the ask (`port.py --advance-to <role> --argument <item>
+--approval <record>`); without one it is refused for the person to make. ⛔ The go names where the person's
+answer is written down with who gave it: the merge ask's record on the change
 ([§ 7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)) for the move after a merge,
 and for the claim's move a comment on the item, written through the port's `comment`, quoting the
 answer. The port reads that one was handed, as it trusts the writer an ask is made as, and never

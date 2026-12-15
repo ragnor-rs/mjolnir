@@ -2490,7 +2490,7 @@ def advance_claimed(item: str, *, skills_root: str | Path = ".") -> str:
                 f"{ASK_PERSON} the `{IN_FLIGHT}` status (`{tracker.status_named(IN_FLIGHT, item)}`) "
                 f"on item {item}'s workflow is written by `{port.ORDERER}`, the person. Ask them, "
                 f"and on their go move it with `port.py --advance-to {IN_FLIGHT} --argument {item} "
-                "--go <where the go is recorded>`."
+                "--approval <where their answer is recorded>`."
             )
         return asked(tracker, stands_in)
 
@@ -4127,7 +4127,7 @@ def _hold_status(suite: Suite) -> None:
         said = advanced(never, typed, "<not started>")
         suite.ok("⛔ a type whose in-flight status the person writes is put to them, not moved",
                  not moved and f"not moved: {ASK_PERSON}" in said and "`orderer`" in said
-                 and "--go" in said, repr(moved) + " " + said)
+                 and "--approval" in said, repr(moved) + " " + said)
         kinds.clear()
         said = advanced(never, typed, "<not started>")
         suite.ok("⛔ and under a workflow per type an item whose type is unread is not moved",

@@ -82,6 +82,28 @@ def _item(entry: config.Block) -> str:
     return config.as_text(entry.get("item"))
 
 
+def _placed_each(
+    tracker: port.Port, ladder: list[str], items: list[config.Value],
+    excludes: config.Block | None,
+) -> config.Block:
+    """Each item placed against its own type's first role, under a workflow per type (§ 4.2).
+
+    ⛔ Not the project-wide first role: a type whose workflow maps none at it would come back
+    unplaced, and so be neither handed nor reported. An unread type is placed on the project-wide
+    role, where `short_of` reports it unanswered with the reason.
+    """
+    got: dict[str, list[config.Value]] = {"placed": [], "unanswered": [], "excluded": []}
+    for one in items:
+        try:
+            own = tracker.roles(one) or ladder
+        except port.TypeUnread:
+            own = ladder
+        answer = config.as_block(tracker.short_of(own[0], [one], excludes))
+        for key, kept in got.items():
+            kept.extend(config.as_list(answer.get(key) or []))
+    return {key: list(kept) for key, kept in got.items()}
+
+
 def backlog(tracker: port.Port, excludes: config.Block | None = None) -> Backlog | None:
     """Every item the tracker holds, placed against `statuses`, or None where it cannot be read.
 
@@ -102,7 +124,11 @@ def backlog(tracker: port.Port, excludes: config.Block | None = None) -> Backlog
     ladder = tracker.roles()
     # ⚠️ Any role places every item: what is read off the answer is each item's own
     # role, and the bar the first role sets is one nothing here reads.
-    placed = tracker.short_of(ladder[0], items, excludes) if ladder and items else {}
+    placed = (
+        {} if not ladder or not items
+        else _placed_each(tracker, ladder, items, excludes) if tracker.differs_by_type()
+        else tracker.short_of(ladder[0], items, excludes)
+    )
     return {
         "at_limit": bool(answer.get("at_limit")),
         "excluded": [

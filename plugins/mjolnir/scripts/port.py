@@ -1280,6 +1280,8 @@ class Port:
         # exactly when the toolkit was finished. `installed={}` states the
         # condition directly.
         self._installed = installed
+        # Whether `held_to_workflows` has read the tracker's per-type vocabulary (§ 4.2).
+        self._workflows_held = False
 
     @property
     def name(self) -> str:
@@ -1516,7 +1518,7 @@ class Port:
         vocabulary, or a read that did not go through, refuses nothing here: whether the word
         can be held is then the implementation's answer at the move, never assumed either way.
         """
-        if getattr(self, "_workflows_held", False):
+        if self._workflows_held:
             return
         self._workflows_held = True
         by_type = self._by_type()
@@ -1646,7 +1648,7 @@ class Port:
         to_role: str | None = None,
         trigger: str | None = None,
         grouping: str | None = None,
-        go: str | None = None,
+        approval: str | None = None,
     ) -> Outcome | None:
         """§ 4.2's writer guard, in one statement for both directions.
 
@@ -1697,7 +1699,7 @@ class Port:
                 trigger=trigger,
                 grouping=grouping,
             )
-        if writer == ORDERER and go:
+        if writer == ORDERER and approval:
             # ⛔ The person's recorded go, handed over with the ask, makes a status the person
             # writes the procedure's to write this once (§ 4.2). Trusted as the asked-as writer
             # is: what is checked is that one was handed, and the record is the caller's.
@@ -1916,13 +1918,13 @@ class Port:
         *args: object,
         as_writer: str = ASKED_AS,
         paths: Sequence[str] = (),
-        go: str | None = None,
+        approval: str | None = None,
         empty_change: bool = False,
         **kwargs: object,
     ) -> Outcome:
         """Ask for an advance to a status **role**, never to a status word.
 
-        `go` is the address of the person's recorded go, handed only for a status written
+        `approval` is the address of the person's recorded go, handed only for a status written
         `orderer` (§ 4.2): with it the procedure makes that move, and without it the move is
         refused for the person to make. The list the role is read in is the item's own type's
         where the project states a workflow per type, and an item whose type is unread there is
@@ -2022,7 +2024,7 @@ class Port:
             f"the `{role}` status (`{status.get('name')}`)",
             asked_as=as_writer,
             to_role=role,
-            go=go,
+            approval=approval,
         )
         if refusal is not None:
             return refusal
@@ -3249,7 +3251,7 @@ def _hold_by_type(check: _Check, spec: PortSpec, stated: dict[str, str]) -> None
     task = tracker.advance_to(TERMINAL_ROLE, "T-1")
     check("a type's own workflow decides its writer, and an `orderer` move with no go is refused",
           task.refused and task.writer == ORDERER, f"got {str(task)!r}")
-    went = tracker.advance_to(TERMINAL_ROLE, "T-1", go="https://host/change#record")
+    went = tracker.advance_to(TERMINAL_ROLE, "T-1", approval="https://host/change#record")
     check("the person's recorded go makes the `orderer` move, with the type's own word",
           went.performed and went.result == "Done", f"got {str(went)!r}")
     unread = tracker.advance_to("in_flight", "U-1")
@@ -3295,9 +3297,9 @@ def _hold_by_type(check: _Check, spec: PortSpec, stated: dict[str, str]) -> None
         adapter=Adapter({"set_state": _echo_status}), stated=stated,
     )
     check("an `orderer` status with no per-type workflow takes the go the same way",
-          plain.advance_to("accepted", go="a record").performed
+          plain.advance_to("accepted", approval="a record").performed
           and plain.advance_to("accepted").refused, "")
-    nameless = tracker.advance_to(TERMINAL_ROLE, go="https://host/change#record")
+    nameless = tracker.advance_to(TERMINAL_ROLE, approval="https://host/change#record")
     check("⛔ a move naming no item under a workflow per type is refused, never read on `statuses`",
           nameless.refused and nameless.writer is None and "names no item" in nameless.detail,
           f"got {str(nameless)!r}")
@@ -6100,7 +6102,7 @@ def main(argv: list[str]) -> int:
         "procedure, which is what every role but § 33's deploying one asks as",
     )
     parser.add_argument(
-        "--go",
+        "--approval",
         metavar="RECORD",
         help="with `--advance-to`: the address of the person's recorded go, for a status "
         "written `orderer` (§ 4.2). Handed, the procedure makes that move; omitted, it is "
@@ -6161,7 +6163,7 @@ def main(argv: list[str]) -> int:
     landing_text: list[str] = args.landing_text
     as_writer: str = args.as_writer
     paths: list[str] = args.path
-    go: str | None = args.go
+    approval: str | None = args.approval
     after_merge: str | None = args.after_merge
     empty_change: bool = args.empty_change
     no_check_paths: bool = args.no_check_paths
@@ -6217,9 +6219,9 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
-    if go is not None and not (advance_to and go.strip()):
+    if approval is not None and not (advance_to and approval.strip()):
         print(
-            "Refused: `--go` is the person's recorded go for an `orderer` status, handed "
+            "Refused: `--approval` is the person's recorded go for an `orderer` status, handed "
             "with `--advance-to` and naming where the go is recorded (§ 4.2).",
             file=sys.stderr,
         )
@@ -6555,7 +6557,7 @@ def main(argv: list[str]) -> int:
                     *arguments,
                     as_writer=as_writer,
                     paths=paths,
-                    go=go,
+                    approval=approval,
                     empty_change=empty_change,
                 )
             )

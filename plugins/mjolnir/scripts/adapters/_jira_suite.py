@@ -1195,10 +1195,15 @@ def self_test() -> int:
     )
     refusals: dict[str, port.Outcome | config.Block] = {}
     never_writing = host()
+    # ⚠️ A Bug, whose type states no workflow of its own: the example states a Task's (§ 4.2),
+    # and these arms are about `statuses`, which a move naming no item is never read against.
+    a_bug: config.Block = {"key": "PROJ-1", "type": "Bug"}
     for role in sorted(writers):
 
         def advance(role: str = role) -> port.Outcome:
-            return port.Port(configuration, adapter=ADAPTER, stated=stated).advance_to(role)
+            return port.Port(configuration, adapter=ADAPTER, stated=stated).advance_to(
+                role, a_bug
+            )
 
         outcome = with_host(never_writing, advance)
         refusals[role] = outcome
@@ -1232,7 +1237,7 @@ def self_test() -> int:
         outcome = with_host(
             quiet,
             lambda: port.Port(configuration, adapter=ADAPTER, stated=stated)
-            .advance_to(unmapped[0]),
+            .advance_to(unmapped[0], a_bug),
         )
         check(
             "and an advance to it is reported, not refused and not raised",
@@ -1532,9 +1537,9 @@ def self_test() -> int:
     other_workflow = host({"statuses": [{
         "name": _a_type(configuration), "statuses": [{"name": initial}],
     }]})
-    said = with_host(
+    said = str(with_host(
         other_workflow, lambda: refused_with(lambda: set_state(key(1), status=second))
-    )
+    ))
     check(
         "a word the item's type's workflow does not hold is refused naming `statuses`",
         said.startswith("statuses") and _a_type(configuration) in said

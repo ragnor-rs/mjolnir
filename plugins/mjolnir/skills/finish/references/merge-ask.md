@@ -26,7 +26,7 @@
   status on its own type's workflow
   ([`§ 4.2`](../../../config/schema/07-s4-work-item-facets.md#a-status-workflow-that-differs-by-item-type)).
   Where it answers `person`, the ask names that status and the item by identifier and title. On a
-  yes, step 9 makes the move with `--advance-to terminal --argument <item> --go <the merge_now
+  yes, step 9 makes the move with `--advance-to terminal --argument <item> --approval <the merge_now
   record's address>`.
   Without one the move is reported unmade, never as another writer's. `nobody` and `unread` are
   reported as they came back.
