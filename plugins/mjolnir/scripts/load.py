@@ -3099,6 +3099,18 @@ def gate_from(
     return gate
 
 
+def own_repo(configuration: Project) -> str | None:
+    """Which repository this is, for a blocker held in another.
+
+    ⚠️ One root's own remote, and none where the project carries several.
+    """
+    views = configuration.views
+    if len(views) != 1:
+        return None
+    return carrier.host_slug(
+        carrier.remote_url(next(iter(views.values())).code_root, REMOTE) or "") or None
+
+
 def brief(
     configuration: Project, *, tracker: Asks | None = None, here: str | None = None,
     changes: Changes | None = None, orderer: Orderer | None = None,
@@ -3121,13 +3133,7 @@ def brief(
     key = project_key(configuration.skills_root)
     checks = label_checks(configuration.get("readiness"))
     startable = startable_roles(configuration.get("readiness"))
-    # ⚠️ Which repository this is, for a blocker held in another: one root's own
-    # remote, and none where the project carries several.
-    repo: str | None = None
-    if len(views) == 1:
-        repo = carrier.host_slug(
-            carrier.remote_url(next(iter(views.values())).code_root, REMOTE) or ""
-        ) or None
+    repo = own_repo(configuration)
     flights = [
         in_flight(view.code_root, tree_dir=tree_dir, prefixes=prefixes, key=key, here=here,
                   titles=titled, changes=changes, occupants=occupants)

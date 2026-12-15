@@ -105,6 +105,7 @@ class Question(TypedDict):
     offered_item: Optional[str]
     offered_unchecked: Optional[str]
     passed_over: list[str]
+    offered_cut: bool
 
 
 class Decision(TypedDict):
@@ -261,22 +262,25 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     first: Optional[str] = None
     first_unchecked: Optional[str] = None
     passed_over: list[str] = []
+    cut = False
     if candidates:
         walked = load.next_offered("", [], orderer=lambda _root: (list(candidates), "read"),
                                    gate=gate, namer=naming)
         first, passed_over = walked["item"], walked["passed_over"]
         first_unchecked = ungated if gate is None else walked["unchecked"]
-        if walked["cut"]:
+        cut = walked["cut"]
+        if cut:
             first_unchecked = None
             passed_over.append(f"the rest, past the first {load.CANDIDATES_READ} asked, "
                                "were not checked")
     stopped: list[str] = []
+    item_unread: Optional[str] = ungated if gate is None else None
     if item is not None:
         if gate is None:
             unchecked = True
         else:
-            stopped, unread = _stops(gate, item, naming)
-            unchecked = unchecked or (unread is not None and not stopped)
+            stopped, item_unread = _stops(gate, item, naming)
+            unchecked = unchecked or (item_unread is not None and not stopped)
     recommended = item is not None and not stopped
     options: list[Option] = []
     if recommended and item is not None and first is not None and _bare(item) == _bare(first):
@@ -291,8 +295,8 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
             checked = " (the ordering could not be read to check it)" if candidates is None else ""
             if stopped:
                 checked += "; the readiness list would stop it: " + "; ".join(stopped)
-            elif gate is None:
-                checked += f" (not gated: {ungated})"
+            elif item_unread:
+                checked += f" (not gated: {item_unread})"
             options.append({
                 "label": f"Take {naming(item)}, which step {place} of the plan names{checked}",
                 "claims": item, "recommended": recommended,
@@ -324,6 +328,7 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
         "offered_item": first,
         "offered_unchecked": first_unchecked,
         "passed_over": passed_over,
+        "offered_cut": cut,
     }
 
 
@@ -351,12 +356,14 @@ def read_gate(root: str) -> tuple[Optional[Gate], str]:
     import port  # noqa: PLC0415
 
     try:
-        readiness = config.load(root).get("readiness")
+        configuration = config.load(root)
         tracker = port.load(root)
-    except Exception as error:  # noqa: BLE001 -- no gate is reported, never a gate passed
-        return None, f"the readiness list could not be read ({type(error).__name__})"
+    except (config.ConfigError, OSError, ValueError) as error:
+        return None, f"the readiness list could not be read ({type(error).__name__}: {error})"
+    readiness = configuration.get("readiness")
     return load.gate_from(tracker, root, load.label_checks(readiness), {},
-                          startable=load.startable_roles(readiness)), ""
+                          startable=load.startable_roles(readiness),
+                          repo=load.own_repo(configuration)), ""
 
 
 def decide(
@@ -436,7 +443,12 @@ def decide(
     if question["passed_over"]:
         said.append("Passed over before the candidate offered, by the readiness list: "
                     + "; ".join(question["passed_over"]) + ".")
-    if candidates is not None and question["offered_item"] is None:
+    if question["offered_cut"]:
+        import load  # noqa: PLC0415 -- the walk's own bound, stated once
+        said.append(f"None of the first {load.CANDIDATES_READ} candidates asked is one the "
+                    "readiness list admits and the rest were not asked, so the question offers "
+                    "none of them.")
+    elif candidates and question["offered_item"] is None:
         said.append("No candidate of the ordering is one the readiness list admits, so the "
                     "question offers none of them.")
     if question["offered_unchecked"]:
@@ -595,10 +607,13 @@ def _holds_said_ungated(question: Questioner) -> bool:
     """A candidate offered with no gate, or one whose standing went unread, is said not gated."""
     none = question(_plan("upkeep"), ["65"], None)
     unread = question(_plan("upkeep"), ["79"], _gate)
+    later = question(_plan("then #79"), ["78", "79"], _gate)
     return all(
         got["offered_unchecked"] and any(
             one["claims"] == offered and "not gated" in one["label"] for one in got["options"])
-        for got, offered in ((none, "65"), (unread, "79")))
+        for got, offered in ((none, "65"), (unread, "79"))) and any(
+            one["claims"] == "79" and "not gated: planted" in one["label"]
+            for one in later["options"])
 
 
 def _holds_plan_item_gated(question: Questioner) -> bool:
@@ -610,6 +625,16 @@ def _holds_plan_item_gated(question: Questioner) -> bool:
             and not any(one["recommended"] for one in blocked["options"])
             and any(one["claims"] == "66" and "would stop it" in one["label"]
                     for one in blocked["options"]))
+
+
+def _holds_cut_said(report: Callable[[list[str]], list[str]]) -> bool:
+    """A walk cut at its bound with every candidate asked stopped says the rest went unasked."""
+    import load  # noqa: PLC0415 -- the walk's own bound
+
+    said = "\n".join(report([str(100 + one) for one in range(load.CANDIDATES_READ + 2)]))
+    empty = "\n".join(report([]))
+    return ("the rest were not asked" in said and "No candidate of the ordering" not in said
+            and "readiness list admits" not in empty)
 
 
 def _gated_question(plan: save.Plan, candidates: Optional[list[str]],
@@ -828,6 +853,24 @@ def self_test() -> int:
                  not _holds_plan_item_gated(plan_item_waved),
                  "the plan-item check held an item the gate was never asked about")
 
+        def cut_as_none(candidates: list[str]) -> list[str]:
+            said = decide(side, None, None, _ordering_of(candidates), _titles,
+                          lambda _root: (lambda _item: (["held"], [], None), ""))["report"]
+            return [one.replace("None of the first", "No candidate of the ordering")
+                    .replace("the rest were not asked", "") for one in said]
+
+        suite.ok("a walk cut at its bound reported as no candidate admitted is caught",
+                 not _holds_cut_said(cut_as_none), "the cut check held a cut read as none")
+
+        def empty_as_none(candidates: list[str]) -> list[str]:
+            said = decide(side, None, None, _ordering_of(candidates), _titles,
+                          lambda _root: (lambda _item: (["held"], [], None), ""))["report"]
+            return [*said, "No candidate of the ordering is one the readiness list admits."] \
+                if not candidates else said
+
+        suite.ok("an empty ordering reported as no candidate admitted is caught",
+                 not _holds_cut_said(empty_as_none), "the cut check held an empty ordering")
+
         print("\nthe rule, held:")
         suite.ok("the candidate offered is the first the readiness list admits, each one passed "
                  "over named with what stopped it", _holds_gated(_gated_question))
@@ -841,6 +884,11 @@ def self_test() -> int:
         suite.ok("the start's report names every candidate passed over, with its title",
                  "Passed over" in said and '#65 (' in said and "hands-on" in said
                  and named_work.bare(_put_to_the_person(reported)) == [], said)
+        suite.ok("a walk cut at its bound says the candidates past it were not asked, and an "
+                 "empty ordering is no gate verdict",
+                 _holds_cut_said(lambda candidates: decide(
+                     side, None, None, _ordering_of(candidates), _titles,
+                     lambda _root: (lambda _item: (["held"], [], None), ""))["report"]))
         no_gate, why_none = read_gate(side)
         suite.ok("a root whose configuration cannot be read yields no gate, said why",
                  no_gate is None and bool(why_none), why_none)
