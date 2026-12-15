@@ -84,7 +84,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - A branch that has fallen behind its base, and the two points it is reported at
   - What every role does before it acts, and how it reports
 - 8. Language, register, audience — per artifact, not per project
-  [11-s8-language-register-audience--per-artifact.md](schema/11-s8-language-register-audience--per-artifact.md) · 23.4 KB
+  [11-s8-language-register-audience--per-artifact.md](schema/11-s8-language-register-audience--per-artifact.md) · 24.3 KB
   - Who a work item is written for
   - The reply to the person running a role
   - Where the item stands, said before anything else
@@ -117,7 +117,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - A report names what it could not establish
   - The store, and when an in-tree store is safe
 - 12. Ordering
-  [15-s12-ordering.md](schema/15-s12-ordering.md) · 5.7 KB
+  [15-s12-ordering.md](schema/15-s12-ordering.md) · 6.1 KB
   - A start with nothing named, and the plan the person stated
 - 13. What counts as done — an ordered check list, and who answers each check
   [16-s13-what-counts-as-done--an-ordered-check.md](schema/16-s13-what-counts-as-done--an-ordered-check.md) · 9.6 KB
