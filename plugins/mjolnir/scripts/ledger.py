@@ -22,17 +22,22 @@ Usage:
                                                    where the item's ledger is kept
     ledger.py [--skills-root S] init --item N --criterion TEXT... [--root R]
                                                    open the ledger, every criterion `stated`
+    ledger.py [--skills-root S] classify --item N --criterion ID --form test|check|reading
+                                        [--command CMD --source WHERE] [--reason TEXT] [--root R]
+                                                   say which form the criterion is read in
     ledger.py [--skills-root S] brief --item N --criterion ID [--findings F]
                                      --interface FILE --path P... [--root R]
                                                    what the test writer is handed for one criterion,
                                                    with what a refused test's critic reproduced
+                                                   firing; the criterion's own earlier paths given back
     ledger.py [--skills-root S] test --item N --criterion ID --file P... --command CMD
                                     [--base REF] [--root R]
                                                    register the criterion's test and observe its red
     ledger.py [--skills-root S] confirm --item N --criterion ID --findings F [--root R]
                                                    record the test critic's pass over that test
     ledger.py [--skills-root S] record --item N --criterion ID [--root R]
-                                                   run the confirmed test in R and record the evidence
+                                                   run the confirmed test, or the check, in R and
+                                                   record the evidence
     ledger.py [--skills-root S] uncover --item N --criterion ID --reason TEXT [--root R]
                                                    stand a criterion with no test form as uncovered
     ledger.py [--skills-root S] iterate --item N [--root R]
@@ -100,6 +105,11 @@ STALE = "stale"
 # A criterion that holds: what lets `read` exit zero.
 HOLDING = (PASSING, UNCOVERED)
 BOUND = ("head", "worktree", "config")
+# The form a criterion is read in. ⛔ Only a `test` criterion is handed to a
+# test writer: a `check` is read by a check the repository already runs, and a
+# `reading` is a person's, standing uncovered with the reason.
+TEST_FORM, CHECK_FORM, READING_FORM = "test", "check", "reading"
+FORMS = (TEST_FORM, CHECK_FORM, READING_FORM)
 
 OUTPUT_LINES = 20
 SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
@@ -119,8 +129,14 @@ FORM: reader.Block = {
         "id": "c1, c2, ... by position, assigned when the ledger is opened",
         "text": "the criterion as the item states it",
         "state": " | ".join(STATES),
+        "form": f"{' | '.join(FORMS)}, written by `classify`; absent before the criterion is "
+                "classified, and only a `test` criterion is briefed to a writer",
         "reason": "why no test form exists; required where the state is uncovered, absent otherwise",
         "test": "the test the criterion is read by, registered by `test`; absent before one is",
+        "check": "{command, source}: where the form is `check`, the check the repository already "
+                 "runs and where it runs it; absent otherwise",
+        "briefed": "every path a brief handed a writer for this criterion, which a later brief "
+                   "gives back so the writer can write it again",
         "evidence": "required where the state is failing or passing, absent otherwise",
     },
     "test": {
@@ -128,9 +144,10 @@ FORM: reader.Block = {
         "command": "the one command that runs the test",
         "red": "{at, commit, status, output, taken}: the run that observed it fail, at the head "
                "or at the base with the test laid over it; its status is never zero",
-        "confirmed": "{findings, head, worktree, taken}: the test critic's pass that counted no "
-                     "finding, written by `confirm`; absent until then, and dropped when the test "
-                     "is registered again",
+        "confirmed": "{findings, head, worktree, taken[, dormant]}: the test critic's pass that "
+                     "counted no firing finding, written by `confirm`; `dormant` lists each "
+                     "reproduced finding the critic stated dormant, {id, claim, dormancy}; absent "
+                     "until then, and dropped when the test is registered again",
     },
     "evidence": {
         "criterion": "the id of the criterion it was recorded against",
@@ -138,27 +155,33 @@ FORM: reader.Block = {
         "head": "the commit the tree stood at",
         "worktree": "a digest of what the tree held beyond that commit",
         "config": "a digest of the configuration file the commands ran under",
-        "files": "the test's files as they were when it ran; the confirmed test's, or refused",
-        "commands": "the test's command, verbatim, with its exit status and its output's tail",
+        "files": "the test's files as they were when it ran; the confirmed test's, or refused; "
+                 "`[]` for a check",
+        "commands": "the test's or the check's command, verbatim, with its exit status and its "
+                    "output's tail",
         "taken": "when, UTC",
     },
     "readings": {
         STATED: "opened, or a test registered and not yet run under its confirmation",
-        FAILING: "the latest evidence is fresh and the confirmed test exited non-zero",
-        PASSING: "the latest evidence is fresh and the confirmed test exited zero",
+        FAILING: "the latest evidence is fresh and the confirmed test, or the check, exited "
+                 "non-zero",
+        PASSING: "the latest evidence is fresh and the confirmed test, or the check, exited zero",
         STALE: "evidence bound to a state other than the one the reading is taken at",
         UNCOVERED: "no test form, with the written reason",
     },
 }
 
 LEDGER_KEYS = {"format", "item", "iterations", "last_iteration", "criteria"}
-CRITERION_KEYS = {"id", "text", "state", "reason", "test", "evidence"}
+CRITERION_KEYS = {"id", "text", "state", "form", "reason", "test", "check", "briefed",
+                  "evidence"}
+CHECK_KEYS = {"command", "source"}
+DORMANT_KEYS = {"id", "claim", "dormancy"}
 EVIDENCE_KEYS = {"criterion", "text", *BOUND, "files", "commands", "taken"}
 COMMAND_KEYS = {"command", "status", "output"}
 TEST_KEYS = {"files", "command", "red", "confirmed"}
 FILE_KEYS = {"path", "digest"}
 RED_KEYS = {"at", "commit", "status", "output", "taken"}
-CONFIRMED_KEYS = {"findings", "head", "worktree", "taken"}
+CONFIRMED_KEYS = {"findings", "head", "worktree", "taken", "dormant"}
 
 
 class LedgerError(Exception):
@@ -340,7 +363,10 @@ def _evidence(value: reader.Value, where: str, ident: str, text: str) -> reader.
         if not isinstance(held, str) or not shape.match(held):
             raise LedgerError(f"{where}'s evidence carries no `{part}` it is bound to ({CITATION}).")
     _text(value.get("taken"), f"{where}'s evidence `taken`")
-    _files(value.get("files"), f"{where}'s evidence")
+    # A check's evidence runs no test file, so it names none; a test's is held to its
+    # registered files by `validate`, which refuses an empty list there.
+    if value.get("files") != []:
+        _files(value.get("files"), f"{where}'s evidence")
     commands = value.get("commands")
     if not isinstance(commands, list) or not commands:
         raise LedgerError(f"{where}'s evidence ran no command ({CITATION}).")
@@ -407,6 +433,27 @@ def _test(value: reader.Value, where: str) -> reader.Block:
             if not isinstance(held, str) or not shape.match(held):
                 raise LedgerError(f"{where}'s confirmation carries no `{part}` ({CITATION}).")
         _text(confirmed.get("taken"), f"{where}'s confirmation `taken`")
+        if "dormant" in confirmed:
+            dormant = confirmed.get("dormant")
+            if not isinstance(dormant, list):
+                raise LedgerError(f"{where}'s confirmation `dormant` is not a list ({CITATION}).")
+            for index, held in enumerate(dormant):
+                if not isinstance(held, dict):
+                    raise LedgerError(f"{where}'s dormant finding {index + 1} is not a mapping "
+                                      f"({CITATION}).")
+                _keys(held, DORMANT_KEYS, f"{where}'s dormant finding {index + 1}")
+                for part in sorted(DORMANT_KEYS):
+                    _text(held.get(part), f"{where}'s dormant finding {index + 1} `{part}`")
+    return value
+
+
+def _check(value: reader.Value, where: str) -> reader.Block:
+    """The criterion's check where it holds to the format; a refusal naming what does not."""
+    if not isinstance(value, dict):
+        raise LedgerError(f"{where}'s check is not a mapping ({CITATION}).")
+    _keys(value, CHECK_KEYS, f"{where}'s check")
+    _text(value.get("command"), f"{where}'s check `command`")
+    _text(value.get("source"), f"{where}'s check `source`")
     return value
 
 
@@ -457,8 +504,45 @@ def validate(value: reader.Value) -> reader.Block:
                 )
         elif "reason" in entry:
             raise LedgerError(f"{where} carries a reason but is {state}, not uncovered ({CITATION}).")
+        form = entry.get("form")
+        if "form" in entry and form not in FORMS:
+            raise LedgerError(f"{where}'s form {form!r} is not one of {', '.join(FORMS)} "
+                              f"({CITATION}).")
+        if form == READING_FORM and state != UNCOVERED:
+            raise LedgerError(
+                f"{where} is a person's reading and stands {state}; a reading stands uncovered, "
+                f"with the reason naming who reads it and where ({CITATION})."
+            )
+        check = _check(entry["check"], where) if "check" in entry else None
+        if (check is not None) != (form == CHECK_FORM):
+            raise LedgerError(
+                f"{where} is of form {form!r} and {'carries' if check else 'carries no'} check; "
+                f"a check is carried exactly where the form is `check` ({CITATION})."
+            )
+        if "test" in entry and form in (CHECK_FORM, READING_FORM):
+            raise LedgerError(f"{where} is of form {form!r} and carries a test; only a `test` "
+                              f"criterion is read by a test ({CITATION}).")
+        briefed = entry.get("briefed")
+        if "briefed" in entry and (not isinstance(briefed, list) or not all(
+                isinstance(path, str) and path.strip() for path in briefed)):
+            raise LedgerError(f"{where}'s `briefed` is not a list of paths ({CITATION}).")
         test = _test(entry["test"], where) if "test" in entry else None
-        if state in (FAILING, PASSING):
+        if state in (FAILING, PASSING) and check is not None:
+            evidence = _evidence(entry.get("evidence"), where, f"c{index + 1}", text)
+            ran = [reader.as_text(command.get("command"))
+                   for command in reader.as_blocks(evidence.get("commands"))]
+            if ran != [check.get("command")] or evidence.get("files") != []:
+                raise LedgerError(
+                    f"{where}'s evidence ran {ran}, not its check; a check's state is read off "
+                    f"that check and nothing else ({CITATION})."
+                )
+            statuses = _statuses(evidence)
+            if (state == PASSING) != all(status == 0 for status in statuses):
+                raise LedgerError(
+                    f"{where} reads {state} over evidence whose commands exited {statuses}; the "
+                    f"state is the evidence's, never written over it ({CITATION})."
+                )
+        elif state in (FAILING, PASSING):
             evidence = _evidence(entry.get("evidence"), where, f"c{index + 1}", text)
             if test is None or not isinstance(test.get("confirmed"), dict):
                 raise LedgerError(
@@ -628,15 +712,47 @@ def file_digests(root: str, paths: list[str]) -> list[reader.Value]:
 
 
 def missed(findings: reader.Block) -> list[reader.Value]:
-    """What a refused test failed to encode: each finding whose probe reproduced, by claim and place.
+    """What a refused test failed to encode: each firing finding whose probe reproduced.
 
     Read off the exit status each run gave and never off the binding, since the
-    test it was about is gone by the time its successor is briefed.
+    test it was about is gone by the time its successor is briefed. ⛔ A dormant
+    finding is not handed on: it names a defect the tree does not have, and a
+    writer briefed with every mutation a critic can think of writes a test
+    hardened against code nobody wrote, round after round.
     """
     import critic  # noqa: E402 -- imported here, since the critic's carrier imports this one
 
     return [{"claim": finding.get("claim"), "where": finding.get("where")}
-            for finding in reader.as_blocks(findings.get("findings")) if critic.reproduced(finding)]
+            for finding in reader.as_blocks(findings.get("findings"))
+            if critic.reproduced(finding) and finding.get("firing") is not False]
+
+
+def _own_paths(entry: reader.Block) -> set[str]:
+    """Every path this criterion's briefs handed out or its registered test holds."""
+    held = {reader.as_text(path) for path in reader.as_texts(entry.get("briefed") or [])}
+    test = reader.as_block(entry.get("test"))
+    held |= {reader.as_text(file.get("path")) for file in reader.as_blocks(test.get("files"))}
+    return {path for path in held if path}
+
+
+def _form_is_test(entry: reader.Block, ident: str, act: str, unclassified: bool = False) -> None:
+    """Refuse `act` over a criterion not classified as read by a test.
+
+    `unclassified` admits a criterion nobody classified: the brief is where
+    classification is required, since it is what dispatches a writer, and a test
+    registered without one was written by no writer this carrier briefed.
+    """
+    form = entry.get("form")
+    if form == TEST_FORM or (form is None and unclassified):
+        return
+    if form is None:
+        raise LedgerError(
+            f"criterion {ident} is not classified; `classify` says first whether it is read by a "
+            f"test, by a check the repository already runs, or by a person, and only a test "
+            f"criterion {act} ({CITATION})."
+        )
+    raise LedgerError(f"criterion {ident} is of form {form!r}; only a test criterion {act} "
+                      f"({CITATION}).")
 
 
 def brief(ledger: reader.Block, ident: str, interface: str, root: str,
@@ -644,29 +760,78 @@ def brief(ledger: reader.Block, ident: str, interface: str, root: str,
     """What the test writer is handed for one criterion, and nothing of the implementation.
 
     The criterion is the ledger's own text, verbatim. ⛔ Each path is a file the
-    tree does not hold yet: the writer holds no tool that reads, so it can only
-    create a file, and a path that exists would have to be read to be replaced.
-    Where a test was refused, what its critic reproduced goes with the brief, so
-    the next test is written against what the last one missed.
+    tree does not hold yet, or one this criterion's own earlier brief or test
+    holds, which `hand_out` gives back before the writer runs: the writer holds no
+    tool that reads, so it can only create a file. Where a test was refused, what
+    its critic reproduced firing goes with the brief, so the next test is written
+    against what the last one missed.
     """
     entry = _criterion(ledger, ident)
+    _form_is_test(entry, ident, "is briefed to a test writer")
     _text(interface, "the interface statement")
     if not paths:
         raise LedgerError(f"the writer is handed one path or more to write ({CITATION}).")
     tree = top(root)
+    own = _own_paths(entry)
+    others: set[str] = set()
+    for other in reader.as_blocks(ledger.get("criteria")):
+        if other.get("id") != ident:
+            others |= _own_paths(other)
     write: list[reader.Value] = []
     for given in paths:
         relative = _inside(root, given)
-        if os.path.lexists(os.path.join(tree, relative)):
+        if relative in others:
             raise LedgerError(
-                f"{relative} already exists; the test writer reads nothing, so it writes only a "
-                f"file the tree does not hold yet ({CITATION})."
+                f"{relative} is a path another criterion's brief or test holds; a path is one "
+                f"criterion's, so giving it back never removes another's test ({CITATION})."
+            )
+        if os.path.lexists(os.path.join(tree, relative)) and relative not in own:
+            raise LedgerError(
+                f"{relative} already exists and is not a path this criterion's own brief or test "
+                f"holds; the test writer reads nothing, so it writes only a file the tree does "
+                f"not hold yet or one the carrier gives back ({CITATION})."
             )
         write.append(relative)
     handed: reader.Block = {"item": ledger.get("item"), "criterion": ident,
                             "text": entry.get("text"), "interface": interface, "write": write}
     if previous:
         handed["missed"] = [*previous]
+    return handed
+
+
+def hand_out(path: str, item: str, ident: str, interface: str, root: str,
+             paths: list[str], previous: list[reader.Value] | None = None) -> reader.Block:
+    """Brief the writer, giving back the criterion's own paths it is to write again.
+
+    ⛔ Only a path this criterion's earlier brief handed out, or its registered
+    test holds, is removed, and only once every path of the brief is admitted.
+    Removing a registered test's file drops the registration with its evidence:
+    a test written again is a new test, read only off its own red.
+    """
+    tree = top(root)
+    with _locked(path):
+        ledger = load(path, item)
+        handed = brief(ledger, ident, interface, root, paths, previous)
+        entry = _criterion(ledger, ident)
+        test_files = {reader.as_text(file.get("path"))
+                      for file in reader.as_blocks(reader.as_block(entry.get("test")).get("files"))}
+        write = [reader.as_text(relative) for relative in reader.as_texts(handed.get("write") or [])]
+        replaced: list[reader.Value] = []
+        for relative in write:
+            full = os.path.join(tree, relative)
+            if os.path.lexists(full):
+                os.remove(full)
+                replaced.append(relative)
+        if test_files & set(write) and "test" in entry:
+            for dropped in ("test", "evidence"):
+                entry.pop(dropped, None)
+            if entry.get("state") in (FAILING, PASSING):
+                entry["state"] = STATED
+        held = [reader.as_text(given) for given in reader.as_texts(entry.get("briefed") or [])]
+        entry["briefed"] = [*held, *[relative for relative in write if relative not in held]]
+        save(path, ledger)
+    if replaced:
+        handed["replaced"] = replaced
     return handed
 
 
@@ -780,6 +945,7 @@ def register_test(path: str, item: str, ident: str, root: str, files: list[reade
     with _locked(path):
         ledger = load(path, item)
         entry = _criterion(ledger, ident)
+        _form_is_test(entry, ident, "registers a test", unclassified=True)
         now = file_digests(root, [reader.as_text(reader.as_block(held).get("path"))
                                   for held in files])
         if now != files:
@@ -817,8 +983,12 @@ def confirm(path: str, item: str, ident: str, root: str, findings: reader.Block)
 
     ⛔ Refused unless the pass is the critic's `test` use, read at the head the
     tree stands at, with every probe run at the tree's state now and none of
-    them counted. A probe left unrun is no confirmation: an unrun probe counts
-    nothing, and a pass that never ran its probes would confirm by omission.
+    them counted firing. A probe left unrun is no confirmation: an unrun probe
+    counts nothing, and a pass that never ran its probes would confirm by omission.
+    A reproduced finding the critic states dormant -- a mutation the test would
+    miss, where the tree has no such defect -- is kept on the confirmation and
+    does not refuse it: a critic can always name one more, so a confirmation
+    waiting on none never comes.
     """
     import critic  # noqa: E402 -- imported here, since the critic's carrier imports this one
 
@@ -844,19 +1014,28 @@ def confirm(path: str, item: str, ident: str, root: str, findings: reader.Block)
             f"the critic's probes {unrun + stale} were not run at the tree's state now; "
             f"`critic.py reproduce` runs them before a pass can confirm anything ({CITATION})."
         )
-    counted = [reader.as_text(entry.get("id")) for entry in reader.as_blocks(tally.get("counted"))]
-    if counted:
+    counted = reader.as_blocks(tally.get("counted"))
+    firing = [reader.as_text(entry.get("id")) for entry in counted
+              if entry.get("firing") is not False]
+    if firing:
         raise LedgerError(
-            f"the test critic's findings {counted} reproduced against this test, so it is not "
-            f"confirmed: fix the test, or write it again from the criterion ({CITATION})."
+            f"the test critic's firing findings {firing} reproduced against this test, so it is "
+            f"not confirmed: write it again from the criterion ({CITATION})."
         )
+    dormant: list[reader.Value] = [
+        {"id": reader.as_text(entry.get("id")), "claim": reader.as_text(entry.get("claim")),
+         "dormancy": reader.as_text(entry.get("dormancy"))} for entry in counted]
     digest = hashlib.sha256(json.dumps(findings, sort_keys=True).encode("utf-8")).hexdigest()
     with _locked(path):
         ledger = load(path, item)
         entry = _criterion(ledger, ident)
+        _form_is_test(entry, ident, "is confirmed", unclassified=True)
         test = _registered(entry, root, ident)
-        test["confirmed"] = {"findings": digest, "head": head(root),
-                             "worktree": worktree_digest(root), "taken": _now()}
+        confirmation: reader.Block = {"findings": digest, "head": head(root),
+                                      "worktree": worktree_digest(root), "taken": _now()}
+        if dormant:
+            confirmation["dormant"] = dormant
+        test["confirmed"] = confirmation
         save(path, ledger)
     return entry
 
@@ -868,9 +1047,15 @@ def record(path: str, item: str, ident: str, root: str, config: str,
     ⛔ Refused where the criterion has no test, where its test was never
     confirmed, and where the test's files moved since: `failing` is reached only
     over a confirmed test, and `passing` only over that same test green at the
-    head the evidence is bound to.
+    head the evidence is bound to. A criterion of form `check` is read by the
+    check the repository already runs instead, with no red and no critic: the
+    check was not written from this item's implementation, so there is nothing
+    for a red or a critic to tell apart.
     """
-    test = _registered(_criterion(load(path, item), ident), root, ident)
+    held = _criterion(load(path, item), ident)
+    if held.get("form") == CHECK_FORM:
+        return _record_check(path, item, ident, root, config, held, timeout)
+    test = _registered(held, root, ident)
     if not isinstance(test.get("confirmed"), dict):
         raise LedgerError(
             f"criterion {ident}'s test was never confirmed; a criterion moves to failing or "
@@ -892,6 +1077,75 @@ def record(path: str, item: str, ident: str, root: str, config: str,
     return entry
 
 
+def _record_check(path: str, item: str, ident: str, root: str, config: str,
+                  held: reader.Block, timeout: float | None) -> reader.Block:
+    """Run the criterion's check and record what it exited as the criterion's state."""
+    check = reader.as_block(held.get("check"))
+    command = reader.as_text(check.get("command"))
+    evidence = run_evidence(root, config, [command], timeout)
+    with _locked(path):
+        ledger = load(path, item)
+        entry = _criterion(ledger, ident)
+        if entry.get("check") != check:
+            raise LedgerError(f"criterion {ident}'s check was classified again while it ran; "
+                              f"nothing was recorded ({CITATION}).")
+        entry["evidence"] = {"criterion": ident,
+                             "text": text_digest(reader.as_text(entry.get("text"))),
+                             **evidence, "files": []}
+        entry["state"] = PASSING if all(status == 0 for status in _statuses(evidence)) else FAILING
+        save(path, ledger)
+    return entry
+
+
+def classify(path: str, item: str, ident: str, form: str, command: str | None = None,
+             source: str | None = None, reason: str | None = None) -> reader.Block:
+    """Say which form the criterion is read in, before any writer is briefed for it.
+
+    ⛔ A `check` names the command the repository already runs and where it runs
+    it; a `reading` names, as its reason, who reads it and where, and stands
+    uncovered. Classifying again drops what the earlier form left -- its test,
+    its check and its evidence -- since none of it reads the criterion any more.
+    """
+    if form not in FORMS:
+        raise LedgerError(f"the form {form!r} is not one of {', '.join(FORMS)} ({CITATION}).")
+    if form == CHECK_FORM and not ((command or "").strip() and (source or "").strip()):
+        raise LedgerError(
+            f"a check names the command the repository already runs and where it runs it "
+            f"(`--command`, `--source`); criterion {ident} carries no check without both "
+            f"({CITATION})."
+        )
+    if form == READING_FORM and not (reason or "").strip():
+        raise LedgerError(
+            f"a person's reading stands uncovered with a reason naming who reads it and where; "
+            f"criterion {ident} carries none ({CITATION})."
+        )
+    if form != CHECK_FORM and (command or source):
+        raise LedgerError(f"`--command` and `--source` name a check, and criterion {ident} is "
+                          f"classified {form!r} ({CITATION}).")
+    if form != READING_FORM and reason:
+        raise LedgerError(f"`--reason` is a reading's, and criterion {ident} is classified "
+                          f"{form!r}; `uncover` stands a test criterion with no test form "
+                          f"({CITATION}).")
+    with _locked(path):
+        ledger = load(path, item)
+        entry = _criterion(ledger, ident)
+        previous = entry.get("form")
+        # ⛔ A first classification as `test` keeps what the criterion already holds: a test
+        # registered before it was classified is still the test that reads it.
+        if form != TEST_FORM or previous not in (None, TEST_FORM):
+            for dropped in ("test", "check", "evidence", "reason"):
+                entry.pop(dropped, None)
+            entry["state"] = STATED
+        entry["form"] = form
+        if form == CHECK_FORM:
+            entry["check"] = {"command": (command or "").strip(), "source": (source or "").strip()}
+        elif form == READING_FORM:
+            entry["state"] = UNCOVERED
+            entry["reason"] = (reason or "").strip()
+        save(path, ledger)
+    return entry
+
+
 def check_writer(text: str) -> list[str]:
     """Every reason the test writer's definition is refused; empty where it holds."""
     import critic  # noqa: E402 -- imported here, since the critic's carrier imports this one
@@ -908,6 +1162,11 @@ def uncover(path: str, item: str, ident: str, reason: str) -> reader.Block:
     with _locked(path):
         ledger = load(path, item)
         entry = _criterion(ledger, ident)
+        if entry.get("form") == CHECK_FORM:
+            raise LedgerError(
+                f"criterion {ident} is read by the check {reader.as_block(entry.get('check'))}; "
+                f"`classify` it again before standing it uncovered ({CITATION})."
+            )
         entry.pop("evidence", None)
         entry["state"] = UNCOVERED
         entry["reason"] = reason
@@ -960,6 +1219,14 @@ def grade(ledger: reader.Block, root: str, config: str,
             rows.append({"id": ident, "reading": UNCOVERED})
             held += 1
             continue
+        if entry.get("form") == CHECK_FORM:
+            command = reader.as_text(reader.as_block(entry.get("check")).get("command"))
+            statuses = _statuses(run_evidence(root, config, [command], timeout))
+            passed = all(status == 0 for status in statuses)
+            held += 1 if passed else 0
+            rows.append({"id": ident, "reading": PASSING if passed else GRADED_FAILING,
+                         "status": statuses[0] if statuses else None})
+            continue
         test = reader.as_block(entry.get("test"))
         if not isinstance(test.get("confirmed"), dict):
             ungraded.append(ident)
@@ -988,6 +1255,10 @@ def read(ledger: reader.Block, now: reader.Block) -> reader.Block:
     for entry in reader.as_blocks(ledger.get("criteria")):
         state = reader.as_text(entry.get("state"))
         reading: reader.Block = {"id": entry.get("id"), "text": entry.get("text"), "stored": state}
+        if "form" in entry:
+            reading["form"] = entry.get("form")
+        if "check" in entry:
+            reading["check"] = entry.get("check")
         evidence = reader.as_block(entry.get("evidence"))
         if state in (FAILING, PASSING):
             moved = stale_by(evidence, now)
@@ -1044,16 +1315,26 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("form")
     writer = sub.add_parser("writer")
     writer.add_argument("--file", default=WRITER, help="the test writer's definition to hold")
-    for name in ("path", "init", "brief", "test", "confirm", "record", "uncover", "iterate",
-                 "read", "grade"):
+    for name in ("path", "init", "classify", "brief", "test", "confirm", "record", "uncover",
+                 "iterate", "read", "grade"):
         command = sub.add_parser(name)
         command.add_argument("--item", required=True)
         command.add_argument("--root", default=".", help="the tree the item's work is in")
         if name == "init":
             command.add_argument("--criterion", action="append", required=True,
                                  help="a criterion as the item states it, once per criterion")
-        if name in ("brief", "test", "confirm", "record", "uncover"):
+        if name in ("classify", "brief", "test", "confirm", "record", "uncover"):
             command.add_argument("--criterion", required=True, help="the criterion's id")
+        if name == "classify":
+            command.add_argument("--form", required=True, choices=FORMS,
+                                 help="test: a writer writes its test; check: a check the "
+                                      "repository already runs; reading: a person's")
+            command.add_argument("--command", default=None,
+                                 help="for a check: the command the repository already runs")
+            command.add_argument("--source", default=None,
+                                 help="for a check: where the repository runs it")
+            command.add_argument("--reason", default=None,
+                                 help="for a reading: who reads it, and where")
         if name == "brief":
             command.add_argument("--interface", required=True,
                                  help="a file stating how the behaviour is called, and no more")
@@ -1129,7 +1410,11 @@ def main(argv: list[str]) -> int:
                                  f"{error}") from error
             refused_by = _arg(args, "findings")
             previous = missed(critic.load(refused_by)) if refused_by else None
-            _print(brief(load(path, item), ident, stated, root, _args(args, "path"), previous))
+            _print(hand_out(path, item, ident, stated, root, _args(args, "path"), previous))
+            return 0
+        if chosen == "classify":
+            _print(classify(path, item, ident, _arg(args, "form") or "", _arg(args, "command"),
+                            _arg(args, "source"), _arg(args, "reason")))
             return 0
         if chosen == "uncover":
             _print(uncover(path, item, ident, _arg(args, "reason") or ""))
@@ -1317,6 +1602,16 @@ def self_test() -> int:
                    repository_key(second_tree) == repository_key(root),
                    f"{repository_key(second_tree)} against {repository_key(root)}")
 
+        print("\nThe form a criterion is read in, said before any writer is briefed:")
+        ok, said = refused(lambda: brief(load(path, "7"), "c1", "x", root, ["checks/c1.sh"]),
+                           "not classified")
+        check_that("⛔ a criterion nobody classified is briefed to no writer", ok, said)
+        classify(path, "7", "c1", TEST_FORM)
+        classify(path, "7", "c2", TEST_FORM)
+        check_that("a criterion classified `test` keeps its state and carries the form",
+                   state_of() == STATED and reader.as_blocks(load(path, "7").get("criteria"))[0]
+                   .get("form") == TEST_FORM)
+
         print("\nWhat the test writer is handed:")
         handed = brief(load(path, "7"), "c1", "a.txt is read with grep", root, ["checks/c1.sh"])
         check_that("the brief carries the criterion as the ledger holds it, and the path to write",
@@ -1390,6 +1685,24 @@ def self_test() -> int:
                            "reproduced against this test")
         check_that("⛔ a test the critic caught -- its finding reproduced -- is not confirmed",
                    ok and "confirmed" not in test_of(), said)
+        hardening: reader.Block = {
+            "id": "f2", "claim": "a mutation reading `twox` would pass the test",
+            "where": "check1.sh:1", "firing": False,
+            "dormancy": "a.txt holds no such word, so no defect of that shape is in the tree",
+            "probe": {"command": "true", "expect_exit": 0}}
+        caught_both = critic.reproduce(a_pass([derived, hardening]), root)
+        ok, said = refused(lambda: confirm(path, "7", "c1", root, caught_both), "['f1']")
+        check_that("⛔ beside a dormant one, a firing finding still refuses, and only it is named",
+                   ok and "f2" not in said, said)
+        check_that("only the firing finding goes to the next writer, never a dormant one",
+                   missed(caught_both) == [{"claim": derived["claim"], "where": derived["where"]}],
+                   f"{missed(caught_both)}")
+        confirm(path, "7", "c1", root, critic.reproduce(a_pass([hardening]), root))
+        kept = reader.as_block(test_of().get("confirmed"))
+        check_that("a dormant finding that reproduced confirms the test, and is kept on the "
+                   "confirmation with why it is dormant",
+                   kept.get("dormant") == [{"id": "f2", "claim": hardening["claim"],
+                                            "dormancy": hardening["dormancy"]}], f"{kept}")
         plant("check1.sh", "grep -q two a.txt # edited\n")
         ok, said = refused(lambda: confirm(path, "7", "c1", root, a_pass()), "changed since")
         check_that("⛔ a test edited since its red cannot be confirmed", ok, said)
@@ -1600,9 +1913,100 @@ def self_test() -> int:
                 "a ledger of the format before tests were registered")
         planted(lambda ledger: ledger.update({"verdict": "fine"}), "the format does not",
                 "a key the format does not carry")
+        planted(lambda ledger: reader.as_block(test_in(ledger).get("confirmed")).update(
+            {"dormant": "f2"}), "is not a list", "a confirmation's dormant findings not a list")
+        planted(lambda ledger: reader.as_block(test_in(ledger).get("confirmed")).update(
+            {"dormant": [{"id": "f2", "claim": "c"}]}), "`dormancy`",
+                "a dormant finding kept with no dormancy")
+        planted(lambda ledger: entry(ledger, 0).update({"form": "lint"}), "is not one of",
+                "a form outside the three")
+        planted(lambda ledger: entry(ledger, 0).update({"form": READING_FORM}),
+                "stands uncovered", "a person's reading standing passing")
+        planted(lambda ledger: entry(ledger, 0).update({"form": CHECK_FORM}), "carries no check",
+                "a check criterion carrying no check")
+        planted(lambda ledger: entry(ledger, 0).update(
+            {"check": {"command": "true", "source": "ci"}}), "exactly where the form is `check`",
+                "a test criterion carrying a check")
+        planted(lambda ledger: entry(ledger, 0).update({"briefed": "checks/c1.sh"}),
+                "not a list of paths", "briefed paths not a list")
         ok, said = malformed(lambda: load(path, "8"), "read as item")
         check_that("⛔ a ledger read for another item is refused", ok, said)
         os.remove(planted_path)
+
+        print("\nA check the repository already runs, and a person's reading:")
+        forms = item_file(store, repository_key(root), "9")
+        init(forms, "9", ["the test says so", "the lint says so", "it looks like the mock-up"])
+        ok, said = refused(lambda: classify(forms, "9", "c2", CHECK_FORM, "test -f a.txt"),
+                           "where it runs it")
+        check_that("⛔ a check naming no place the repository runs it is refused", ok, said)
+        classify(forms, "9", "c2", CHECK_FORM, "test -f a.txt", "the lint workflow")
+        ok, said = refused(lambda: brief(load(forms, "9"), "c2", "x", root, ["checks/n2.sh"]),
+                           "only a test criterion")
+        check_that("⛔ a check criterion is briefed to no writer", ok, said)
+        plant("n2.sh", "exit 1\n")
+        ok, said = refused(lambda: register_test(
+            forms, "9", "c2", root, file_digests(root, ["n2.sh"]), "sh n2.sh",
+            observe_red(root, config, file_digests(root, ["n2.sh"]), "sh n2.sh")),
+            "only a test criterion")
+        check_that("⛔ and registers no test", ok, said)
+        os.remove(os.path.join(root, "n2.sh"))
+        checked = record(forms, "9", "c2", root, config)
+        check_that("a check is recorded by running it, with no red and no critic",
+                   checked.get("state") == PASSING
+                   and reader.as_block(checked.get("evidence")).get("files") == [], f"{checked}")
+        ok, said = refused(lambda: uncover(forms, "9", "c2", "a reason"), "classify")
+        check_that("⛔ a check criterion is not stood uncovered behind its check", ok, said)
+        ok, said = refused(lambda: classify(forms, "9", "c3", READING_FORM), "who reads it")
+        check_that("⛔ a person's reading with no reason is refused", ok, said)
+        classify(forms, "9", "c3", READING_FORM, reason="the person, on the deploy target")
+        read_forms = read(load(forms, "9"), binding(root, config))
+        rows = reader.as_blocks(read_forms["criteria"])
+        check_that("a reading stands uncovered with its reason; the check reads passing",
+                   [row.get("reading") for row in rows] == [STATED, PASSING, UNCOVERED]
+                   and rows[1].get("form") == CHECK_FORM and read_forms["open"] == ["c1"],
+                   f"{read_forms}")
+        graded_forms = grade(load(forms, "9"), root, config)
+        check_that("grading runs the check too", [reader.as_block(row).get("reading") for row in
+                   reader.as_list(graded_forms.get("criteria"))][1] == PASSING, f"{graded_forms}")
+
+        print("\nA test written again over the criterion's own path:")
+        classify(forms, "9", "c1", TEST_FORM)
+        hand_out(forms, "9", "c1", "x", root, ["n1.sh"])
+        plant("n1.sh", "exit 1\n")
+        ok, said = refused(lambda: hand_out(forms, "9", "c1", "x", root, ["n1.sh", "a.txt"]),
+                           "a.txt already exists")
+        check_that("⛔ a path the tree holds that is not the criterion's own is refused, and "
+                   "nothing is given back", ok and os.path.isfile(os.path.join(root, "n1.sh")),
+                   said)
+        again_out = hand_out(forms, "9", "c1", "x", root, ["n1.sh"])
+        check_that("a path an earlier brief handed out is given back for the writer to write",
+                   again_out.get("replaced") == ["n1.sh"]
+                   and not os.path.exists(os.path.join(root, "n1.sh")), f"{again_out}")
+        plant("n1.sh", "exit 1\n")
+        n1 = file_digests(root, ["n1.sh"])
+        register_test(forms, "9", "c1", root, n1, "sh n1.sh",
+                      observe_red(root, config, n1, "sh n1.sh"))
+        hand_out(forms, "9", "c1", "x", root, ["n1.sh"])
+        check_that("giving back a registered test's file drops the registration",
+                   "test" not in reader.as_blocks(load(forms, "9").get("criteria"))[0]
+                   and not os.path.exists(os.path.join(root, "n1.sh")))
+        classify(forms, "9", "c3", TEST_FORM)
+        ok, said = refused(lambda: hand_out(forms, "9", "c3", "x", root, ["n1.sh"]),
+                           "another criterion's")
+        check_that("⛔ a path another criterion's brief holds is briefed to no second criterion, "
+                   "so giving it back never removes another's test", ok, said)
+        os.remove(forms)
+        early = item_file(store, repository_key(root), "10")
+        init(early, "10", ["registered before it was classified"])
+        plant("n3.sh", "exit 1\n")
+        n3 = file_digests(root, ["n3.sh"])
+        register_test(early, "10", "c1", root, n3, "sh n3.sh",
+                      observe_red(root, config, n3, "sh n3.sh"))
+        classify(early, "10", "c1", TEST_FORM)
+        check_that("a first classification as `test` keeps a test registered before it",
+                   "test" in reader.as_blocks(load(early, "10").get("criteria"))[0])
+        os.remove(early)
+        os.remove(os.path.join(root, "n3.sh"))
 
         print("\nThe iteration count, across windows:")
         check_that("the first iteration counts one", iterate(path, "7") == 1)
@@ -1683,6 +2087,15 @@ def self_test() -> int:
         interface = os.path.join(scratch, "interface.txt")
         with open(interface, "w", encoding="utf-8") as handle:
             handle.write("a.txt is a text file at the tree's top\n")
+        check_that("`brief` over a criterion nobody classified exits 1",
+                   _quiet_main([*common, "brief", *at, "--criterion", "c1", "--interface",
+                                interface, "--path", "cli.sh"]) == 1)
+        check_that("`classify` naming a check with no place it runs exits 1",
+                   _quiet_main([*common, "classify", *at, "--criterion", "c1", "--form",
+                                "check", "--command", "true"]) == 1)
+        check_that("`classify` as a test exits 0",
+                   _quiet_main([*common, "classify", *at, "--criterion", "c1", "--form",
+                                "test"]) == 0)
         check_that("`brief` exits 0",
                    _quiet_main([*common, "brief", *at, "--criterion", "c1", "--interface",
                                 interface, "--path", "cli.sh"]) == 0)

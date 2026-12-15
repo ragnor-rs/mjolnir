@@ -22,17 +22,18 @@ state is misread.
 | state | what it means | what it carries |
 |---|---|---|
 | `stated` | opened, or its test registered and not yet run under a confirmation | the test, where one is registered |
-| `failing` | the latest evidence ran the criterion's confirmed test, and it exited non-zero | the test and the evidence |
-| `passing` | the latest evidence ran that same test, and it exited zero | the test and the evidence |
+| `failing` | the latest evidence ran the criterion's confirmed test, or its check, and it exited non-zero | the test or the check, and the evidence |
+| `passing` | the latest evidence ran that same test or check, and it exited zero | the test or the check, and the evidence |
 | `uncovered` | no command can test it | the written reason it has no test form |
 
 Every criterion opens `stated`, so a ledger nobody recorded into does not hold. ⛔ **A state is the
 evidence's, never somebody's word**: the carrier writes `failing` and `passing` only by running the
-criterion's test, and a ledger whose `passing` sits over a run that exited non-zero is refused when
-it is read. ⛔ **The test is one whose red was observed and which a test critic confirmed**, which
-[the subsection below](#the-test-a-criterion-is-read-by-and-the-context-that-writes-it) states. A
-ledger whose `failing` or `passing` sits over no confirmed test, or over evidence that ran another
-command or other files than that test's, is refused when it is read.
+criterion's test or its check, and a ledger whose `passing` sits over a run that exited non-zero is
+refused when it is read. ⛔ **The test is one whose red was observed and which a test critic
+confirmed**, which [the subsection below](#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)
+states. A ledger whose `failing` or `passing` sits over no confirmed test and no check, or over
+evidence that ran another command or other files than that test's or that check's, is refused when
+it is read.
 
 ⛔ **A criterion stands as `uncovered` only with a written reason**, and one without a
 reason is refused, both when it is recorded and when a ledger edited by hand is read. An item is
@@ -44,6 +45,29 @@ position, and a ledger read for an item other than the one it names are each ref
 holds is the shape, never authorship. The file is plain JSON outside every tree, so an edit that
 rewrites a state and every exit status beneath it together is a consistent ledger, and nothing short
 of a signature tells it from one the carrier wrote.
+
+### The form a criterion is read in
+
+⛔ **Before any writer is briefed, each criterion is classified**, because a criterion is not always
+a test. One a repository's lint already enforces, written as a test, is a parser of source code
+the writer has never seen, and one only a person can judge, written as a test, is a guess at what
+the person would see. Each misreads ordinary code, and each misreading costs another round.
+
+| form | what reads it | what the ledger carries |
+|---|---|---|
+| `test` | a test a writer writes from the criterion, by the subsection below | the test, once one is registered |
+| `check` | a check the repository already runs: its lint, a static check, a type check | the command and where the repository runs it |
+| `reading` | a person, on a deploy target or in front of the work | `uncovered`, with the reason naming who reads it and where |
+
+`ledger.py classify` writes the form. A brief is refused for a criterion classified other than
+`test` and for one nobody classified, since the brief is what dispatches a writer; a registration
+and a confirmation are refused for one classified other than `test`. A `check` is recorded by
+running its command: it was not written from this item's implementation, so no red and no critic
+has anything to tell apart in it, and its state is the exit status like any other. Where the
+project names no practice source, the files the repository's checks read are the ones
+[§ 59](65-s59-the-practices-a-projects-software-is.md#what-the-project-states-about-its-practices) lists as its enforcement, which is
+where a `check` is looked for first. ⚠️ Which form a criterion has is the classifying role's
+reading, and the person's to dispute; the carrier holds only that each form carries what reads it.
 
 ### Evidence, and the state of the tree it is bound to
 
@@ -89,10 +113,10 @@ reading tool cannot. This subsection is how a ledger holds that rule.
 
 | step | what happens | what refuses it |
 |---|---|---|
-| brief | `ledger.py brief` composes what the writer is handed: the criterion as the ledger holds it, an interface statement the dispatching role writes, and the paths to create | a path the tree already holds, since a writer that cannot read can only create a file |
+| brief | `ledger.py brief` composes what the writer is handed: the criterion as the ledger holds it, an interface statement the dispatching role writes, and the paths to create. A path this criterion's earlier brief handed out, or its registered test holds, is given back first, removed so the writer can create it again | a path the tree already holds that is not the criterion's own, since a writer that cannot read can only create a file, and a criterion not classified `test` |
 | write | the test writer, the subagent `mjolnir:test-writer` (`plugins/mjolnir/agents/test-writer.md`), writes the test from the brief alone | its tool list, which holds `Write` and nothing that reads |
 | red | `ledger.py test` registers the test on a red it observes: at the head, where the work is not done yet, or where it is, at the commit the branch shares with its base, with the test's files laid over it | a run that exited zero or timed out, and a file outside the tree or one the repository ignores |
-| confirm | the critic in its `test` use ([§ 45](48-s45-the-critic-and-the-reader-that-judges.md#45-the-critic-and-the-reader-that-judges-work-it-did-not-write)) reads the criterion, the brief, the test and the red's output, and `ledger.py confirm` records a pass that names the criterion and counted no finding | a pass of another use, one naming another criterion than the one it is recorded against, one read at another head, one whose probes were not all run at the tree's state now, and one with a finding counted |
+| confirm | the critic in its `test` use ([§ 45](48-s45-the-critic-and-the-reader-that-judges.md#45-the-critic-and-the-reader-that-judges-work-it-did-not-write)) reads the criterion, the brief, the test and the red's output, and `ledger.py confirm` records a pass that names the criterion and counted no firing finding | a pass of another use, one naming another criterion than the one it is recorded against, one read at another head, one whose probes were not all run at the tree's state now, and one with a firing finding counted |
 
 Only then does `record` run the test, and the criterion reads `failing` or `passing` by its exit
 code. ⛔ **`failing` is reached only over a confirmed test, and `passing` only over that same test
@@ -118,9 +142,18 @@ holds and not its authorship, as § 44 states above for the ledger.
 
 ⛔ **A test edited after its red is a new test.** `confirm` and `record` both refuse a test whose
 files moved since the red, and registering a test again drops its confirmation and its evidence.
+Giving a registered test's file back to a new brief drops its registration the same way.
 They were about the test before. So a test the critic caught is not patched by the role that
 dispatched the writer. It is removed and written again, and `brief --findings` hands the new writer
-the claim and place of every finding that reproduced against the old one. ⚠️ A claim is the critic's
+the claim and place of every firing finding that reproduced against the old one.
+
+⛔ **A dormant finding is kept and does not refuse the confirmation.** A dormant finding in the test
+use is a mutation the test would miss where the tree has no such defect, and a critic can always
+name one more: a confirmation waiting on none of them never comes, and a writer briefed with each
+writes a test hardened against code nobody wrote. So `confirm` writes every dormant finding that
+reproduced onto the confirmation, with its claim and why it is dormant, for the reviewing leg and
+the person to read, and hands none of them to the next writer. Only a firing finding, a defect of
+the test against the tree as it stands, refuses it. ⚠️ A claim is the critic's
 prose, and a critic reads the implementation, so a claim that quotes what the code does carries
 that into the writer's context. The claims are handed over anyway, since a writer briefed with the
 criterion alone writes the test it wrote before.
@@ -164,10 +197,12 @@ survive a reboot. A second clone of the same remote is a second repository here.
 ### What the ledger's carrier holds, and what it never decides
 
 `plugins/mjolnir/scripts/ledger.py` is the one carrier. `init` opens the ledger and refuses to
-reopen one. `brief` composes what the test writer is handed, `writer` holds the writer's tool list,
-`test` registers a criterion's test on its observed red, and `confirm` records the test critic's pass
-over it. `record` runs the confirmed test in the tree, binds what came back and takes the state from
-its exit code. `uncover` refuses a blank reason. `iterate` counts. `read` reports
+reopen one. `classify` writes the form a criterion is read in. `brief` composes what the test
+writer is handed and gives back the criterion's own earlier paths, `writer` holds the writer's tool
+list, `test` registers a criterion's test on its observed red, and `confirm` records the test
+critic's pass over it. `record` runs the confirmed test, or the check, in the tree, binds what came
+back and takes the state from its exit code. `uncover` refuses a blank reason. `iterate` counts.
+`read` reports
 every criterion's reading at the tree's state now and exits zero only where every criterion is
 `passing` on fresh evidence or `uncovered` with a reason; a ledger that does not hold to the format
 exits as unreadable rather than as open. `path` says where the item's ledger is kept, and `form`

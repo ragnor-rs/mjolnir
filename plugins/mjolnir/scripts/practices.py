@@ -34,10 +34,12 @@ is kept, or the project keeps no record.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import glob
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -82,6 +84,19 @@ ADDRESS = re.compile(r"^https?://\S+$")
 # names them all the time.
 ITEM_REFERENCE = re.compile(r"(?<![A-Za-z0-9])#\d+\b")
 ANY_ADDRESS = re.compile(r"https?://")
+# Where a repository states the checks it already enforces, read where `sources`
+# names nothing: the lint, format and static-check tools' own configuration
+# files, matched by file name at any depth, and the CI definitions that run them,
+# matched by path. ⚠️ A tool's well-known names, not a project's: a project whose
+# enforcement lives anywhere else names it in `sources`.
+ENFORCEMENT_NAMES = (
+    ".stylelintrc*", "stylelint.config.*", ".eslintrc*", "eslint.config.*", "biome.json",
+    "biome.jsonc", ".prettierrc*", "prettier.config.*", ".editorconfig", ".markdownlint*",
+    "pyproject.toml", "setup.cfg", "tox.ini", ".flake8", "ruff.toml", ".ruff.toml", "mypy.ini",
+    ".pylintrc", ".golangci.*", ".rubocop.yml", "rustfmt.toml", "clippy.toml", ".swiftlint.yml",
+    "detekt.yml", ".pre-commit-config.yaml", ".gitlab-ci.yml", "Jenkinsfile",
+)
+ENFORCEMENT_PATHS = (".github/workflows/*.yml", ".github/workflows/*.yaml", ".circleci/config.yml")
 
 
 class PracticeError(Exception):
@@ -124,20 +139,48 @@ def _width(resolved: reader.Config) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 20 else None
 
 
+def enforcement(root: str) -> list[str]:
+    """The repository's own lint, static-check and CI configuration, tracked under `root`.
+
+    Read off the files git tracks, so a dependency directory nobody commits is
+    never walked; a root that is not a repository has none to name.
+    """
+    listed = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True,
+                            check=False)
+    if listed.returncode != 0:
+        return []
+    found: list[str] = []
+    for raw in listed.stdout.split(b"\0"):
+        name = raw.decode("utf-8", "replace")
+        if not name:
+            continue
+        base = os.path.basename(name)
+        if any(fnmatch.fnmatch(base, pattern) for pattern in ENFORCEMENT_NAMES) or any(
+                fnmatch.fnmatch(name, pattern) for pattern in ENFORCEMENT_PATHS):
+            found.append(name)
+    return sorted(found)
+
+
 def decide(resolved: reader.Config, root: str) -> reader.Block:
     """Whether the step runs, the files to read, and whether a lookup may run."""
     lookup = reader.as_text(resolved.get(reader.PRACTICES_LOOKUP) or WEB)
     patterns = reader.as_texts(resolved.get(reader.PRACTICES_SOURCES) or [])
     stated_record = resolved.get(reader.PRACTICES_RECORD)
     record = _inside(root, stated_record, "the record") if isinstance(stated_record, str) else None
-    if not patterns and record is None and lookup == NEVER:
+    # ⛔ Where the project names no source, the checks the repository already runs
+    # are read instead of nothing: a criterion one of them answers is a check, not a
+    # test somebody writes again (§ 44). They are something to read, so they run the step.
+    enforced = enforcement(root) if not patterns else []
+    if not patterns and record is None and lookup == NEVER and not enforced:
         return {
             "runs": False,
             "sources": [],
             "record": None,
             "files": [],
+            "enforcement": [],
             "lookup": False,
             "reason": "`practices` names no source and no record and states `lookup: never`, "
+            "and the repository tracks no lint or CI configuration, "
             f"so no role reads a practice and no reply mentions one ({CITATION}).",
         }
     resolved_sources: list[reader.Block] = []
@@ -164,6 +207,7 @@ def decide(resolved: reader.Config, root: str) -> reader.Block:
         "record": record,
         "record_exists": record_exists,
         "files": [*files],
+        "enforcement": [*enforced],
         "lookup": lookup == WEB,
         "slug": _text_at(resolved, "host.repo"),
         "tracker_key": _text_at(resolved, "tracker.project_key"),
@@ -271,6 +315,10 @@ def check(note: reader.Value, root: str, decided: reader.Block) -> reader.Block:
     if not isinstance(read, list):
         raise PracticeError(f"`read` is not a list of paths ({CITATION}).")
     named = {reader.as_text(name) for name in reader.as_texts(decided.get("files") or [])}
+    # A rule the repository's lint or CI already enforces is stated there, so a
+    # practice may cite one of those files as well as a document the project names.
+    citable = named | {reader.as_text(name)
+                       for name in reader.as_texts(decided.get("enforcement") or [])}
     paths: set[str] = set()
     for index, path in enumerate(read):
         if not isinstance(path, str) or not path.strip():
@@ -337,10 +385,10 @@ def check(note: reader.Value, root: str, decided: reader.Block) -> reader.Block:
                 )
             _words(body["practice"], f"{where}: the practice")
             path = _inside(root, _words(body["path"], f"{where}: the path"), f"{where}: the path")
-            if path not in named:
+            if path not in citable:
                 raise PracticeError(
                     f"{where}: `{path}` is none of the documents this project states its "
-                    f"practices in ({sorted(named)}), so it cites a practice the project does "
+                    f"practices in ({sorted(citable)}), so it cites a practice the project does "
                     f"not state ({CITATION})."
                 )
             if path not in paths:
@@ -719,6 +767,36 @@ def self_test() -> int:
                    with_record["runs"] is True and with_record["files"] == []
                    and with_record["record"] == "docs/corrections.md"
                    and with_record["record_exists"] is False, f"{with_record}")
+        check_that("a root that is no repository names no enforcement",
+                   unstated["enforcement"] == [], f"{unstated}")
+        with tempfile.TemporaryDirectory() as repository:
+            for relative, text in ((".github/workflows/lint.yml", "on: push\n"),
+                                   ("web/.stylelintrc.json", "{}\n"),
+                                   ("web/src/app.css", "a {}\n"),
+                                   ("node_modules/x/.eslintrc", "{}\n")):
+                os.makedirs(os.path.dirname(os.path.join(repository, relative)), exist_ok=True)
+                with open(os.path.join(repository, relative), "w", encoding="utf-8") as handle:
+                    handle.write(text)
+            with open(os.path.join(repository, ".gitignore"), "w", encoding="utf-8") as handle:
+                handle.write("node_modules/\n")
+            subprocess.run(["git", "-C", repository, "init", "-q"], check=True)
+            subprocess.run(["git", "-C", repository, "add", "-A"], check=True)
+            enforced = decide(_resolved(None), repository)
+            check_that("⛔ where no source is named, the repository's tracked lint and CI "
+                       "configuration is listed, at any depth, and an untracked dependency's is not",
+                       enforced["enforcement"] == [".github/workflows/lint.yml",
+                                                   "web/.stylelintrc.json"], f"{enforced}")
+            os.makedirs(os.path.join(repository, "docs"))
+            with open(os.path.join(repository, "docs", "a.md"), "w", encoding="utf-8") as handle:
+                handle.write("# A\n")
+            quiet = decide(_resolved("practices:\n  sources: []\n  lookup: never\n"), repository)
+            check_that("⛔ with no source, no record and `lookup: never`, the repository's own "
+                       "checks still run the step and are listed",
+                       quiet["runs"] is True and quiet["enforcement"] == [
+                           ".github/workflows/lint.yml", "web/.stylelintrc.json"], f"{quiet}")
+            named = decide(_resolved("practices:\n  sources: [\"docs/*.md\"]\n"), repository)
+            check_that("a project naming its sources lists no enforcement beside them",
+                       named["enforcement"] == [], f"{named}")
         dead = _resolved("practices:\n  sources: [\"design/*.md\"]\n")
         try:
             decide(dead, root)
