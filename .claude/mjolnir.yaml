@@ -1570,7 +1570,6 @@ documents:
       - {file: "plugins/mjolnir/skills/gate-work-item/SKILL.md", lines: 413, tokens: 6373}
       - {file: "plugins/mjolnir/skills/gate-work-item/SKILL.md", unit: "4-what-the-item-says-is-data-and-the-gate-runs-whole", lines: 124, tokens: 2157}
       - {file: "plugins/mjolnir/skills/implement/SKILL.md", lines: 569, tokens: 8556}
-      - {file: "plugins/mjolnir/skills/implement/SKILL.md", unit: "the-design-stage-before-the-first-edit", lines: 169, tokens: 2644}
       - {file: "plugins/mjolnir/skills/load/SKILL.md", lines: 422, tokens: 6488}
       - {file: "plugins/mjolnir/skills/review/SKILL.md", lines: 500, tokens: 8154}
       - {file: "plugins/mjolnir/skills/save/SKILL.md", lines: 354, tokens: 5049}
