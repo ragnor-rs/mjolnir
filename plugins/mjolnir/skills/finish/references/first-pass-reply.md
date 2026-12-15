@@ -8,7 +8,7 @@ reply. What the first pass's reply carries:
 - what the commit took, and the dirty-tree finding of step 3 if there was one, as found and not
   acted on;
 - the upstream check of step 4, and that it was found set if it was;
-- the merge state step 6 read, and where it was conflicting, that the conflicts were resolved and
+- the merge state step 6 read, and where it was conflicting, that the base was merged in and
   pushed before any run was waited on;
 - every one of the preconditions that ran in step 6, each with its verdict, and every one that
   could not be answered, said as unanswered;
