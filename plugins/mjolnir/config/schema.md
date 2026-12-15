@@ -265,13 +265,14 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The rate, and what this surface holds about a client
   - The two item shapes, and where a deliverable line comes from
 - 38. The documents a project holds to a checkable property
-  [41-s38-the-documents-a-project-holds-to-a.md](schema/41-s38-the-documents-a-project-holds-to-a.md) · 22.5 KB
+  [41-s38-the-documents-a-project-holds-to-a.md](schema/41-s38-the-documents-a-project-holds-to-a.md) · 29.3 KB
   - The three kinds of check, and the one that is admitted with a warning
   - Which documents a forbidding entry holds
   - The two edges, and which of them is enforced
   - The property a renderer reads differently from its author
   - A link resolves to something the repository holds
   - A box diagram's edges, held where a project turns the check on
+  - A document's size, held against a budget the configuration states
   - A run of words two documents share, reported and never held
   - Every check carries a violation it reddens on
   - What a red says, and what stays in a project's own script

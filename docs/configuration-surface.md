@@ -1374,6 +1374,14 @@ which reports a resume priced above it and reports no figure where the harness g
 the role that restores a session, for the context half of the same payload. Both arms are written
 around that payload carrying nothing, for the reason below.
 
+That test is about the **window**. A budget on the **files** a window is filled from passes it:
+every size is read from the tree at build time, where nothing is missing. The documents facet holds
+that budget where a project states one
+([`schema § 38`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states)),
+with the number in the configuration and the check carrying none. It was measured as needed on
+2026-12-15, when the surface was 1,098,017 bytes (about 275k tokens) and seven SKILL.md bodies
+were past 500 lines. The window itself stays unbudgeted.
+
 ### What a resumed session is actually handed
 
 The field list above is the vendor's documentation. Probed on a resumed session, the `SessionStart`
