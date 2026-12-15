@@ -2229,7 +2229,8 @@ def persons_from(skills_root: str | Path) -> Persons:
     """Whether § 7 routes an item to the person, read off the item by the claim carrier."""
 
     def theirs(item: str) -> Optional[bool]:
-        return carrier.route_of(item, skills_root=skills_root).person
+        return carrier.route_of(item, skills_root=skills_root,
+                                timeout=carrier.ROUTE_TIMEOUT_SECONDS).person
 
     return theirs
 

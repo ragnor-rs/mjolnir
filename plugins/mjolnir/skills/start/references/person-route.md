@@ -22,8 +22,16 @@ cut and entered, and the upstream checked. On this route:
   It exits 0 with a brief carrying every line § 7 names. It exits 1 where the brief it printed
   lacks one, which is a stop naming what is missing.
 
-The reply carries the brief as printed, below the opening and step 6's lines. The `assignee:` and
-`status:` lines go in as the claim command printed them. In step 6's place for *the work itself is
-under way*, the reply says the work is the person's by this route and names the label or type that
-routed it. ⛔ The reply is not a hand-back: it offers no session to start the work, since none is
-this route's to do.
+The reply carries the brief as printed, below the opening and step 6's lines. ⛔ Before it is
+sent, the reply is written to a file and held to the brief by the same command, which refuses one
+missing the tree's path or any line by name:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" brief --repo-root <code-root> --item <the item> \
+  --branch <the branch> --tree <the tree> --reply <the reply file>
+```
+
+The `assignee:` and `status:` lines go in as the claim command printed them. In step 6's place for
+*the work itself is under way*, the reply says the work is the person's by this route and names the
+label or type that routed it. ⛔ The reply is not a hand-back: it offers no session to start the
+work, since none is this route's to do.

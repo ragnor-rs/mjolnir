@@ -104,7 +104,7 @@ and it is a stop: a role with no number does not invent one.
 `local` check of step 7 — before the reference below writes the plan.
 ⛔ Read [`references/open-the-change.md`](references/open-the-change.md) when this pass commits, pushes or writes the change — the
 first pass, or a conflict step 6 resolves. ⛔ Read [`references/person-route.md`](references/person-route.md)
-before it where `claim.py route --item <the item>` exits 0: the item's commits are the person's.
+before it where `claim.py route --item <the item>` exits 0 or 4 (unread): the commits are the person's.
 
 ## 6. The host's answer about the change
 

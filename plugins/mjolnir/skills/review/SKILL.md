@@ -161,7 +161,7 @@ the standing case.
 ⛔ Read [`references/fix-and-push.md`](references/fix-and-push.md) when a finding, a failed plan item, a red,
 a conflict step 8 found, or a design correction the person gave in the conversation step 3 read, is
 this pass's to fix or push — ⛔ and [`references/person-route.md`](references/person-route.md) in its
-place where `claim.py route --item <the item>` exits 0: findings recorded, none fixed.
+place where `claim.py route --item <the item>` exits 0 or 4: findings recorded, none fixed.
 
 ## 6. Drive the change's own plan
 

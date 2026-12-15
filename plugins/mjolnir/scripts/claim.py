@@ -1919,22 +1919,79 @@ def _words_from_tracker(skills_root: str | Path) -> WordsReader:
     return read
 
 
+# How long a route read may wait on the tracker before it is unread. ⚠️ The hooks that read a route
+# run under their own timeout, so this bound is what keeps a slow tracker from silencing the hook
+# whole -- a goal arm cut off by its hook gives no answer at all, which reads as a goal met.
+ROUTE_TIMEOUT_SECONDS = 10.0
+
+# What `claim.py route` exits with: the person's, not the person's, and unread. ⚠️ Not 2, which
+# argparse spends on a malformed invocation and which would read as the same unread answer.
+ROUTE_EXITS = {True: 0, False: 3, None: 4}
+
+
+def person_route_stated(configuration: config.Config) -> bool:
+    """Whether the project states any route to the person at all (§ 7)."""
+    import config  # noqa: PLC0415 -- only a route read needs the configuration
+
+    stated = configuration.get(config.ROUTES_KEY)
+    return isinstance(stated, list) and any(
+        isinstance(entry, dict) and entry.get("kind") == config.PERSON_KIND for entry in stated
+    )
+
+
+def _bounded(read: WordsReader, item: str, timeout: float | None) -> list[str]:
+    """`read(item)`, or a `ClaimError` where it has not answered within `timeout` seconds."""
+    if timeout is None:
+        return read(item)
+    import threading  # noqa: PLC0415 -- only a bounded read needs a thread
+
+    answered: list[list[str]] = []
+    failed: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            answered.append(read(item))
+        except BaseException as error:  # noqa: BLE001 -- carried back to the caller as is
+            failed.append(error)
+
+    # ⛔ A daemon, so a read the bound gave up on never holds the process open behind it.
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(timeout)
+    if failed:
+        raise failed[0]
+    if not answered:
+        raise ClaimError(f"the tracker did not answer within {timeout:.0f}s")
+    return answered[0]
+
+
 def route_of(
-    item: str, *, skills_root: str | Path = ".", read: WordsReader | None = None
+    item: str | None, *, skills_root: str | Path = ".", read: WordsReader | None = None,
+    timeout: float | None = None,
 ) -> Route:
     """Whether § 7 routes `item` to the person, read from the item's own labels and type.
 
     ⛔ **Never raises.** Every reader of it is a reading that already has an answer without it --
     the claim's table, the goal arm's ledger -- so what it could not read is said and the caller
-    keeps that answer.
+    keeps that answer. ⛔ **A project stating no route to the person is answered from its
+    configuration alone**, with no tracker read, so it runs exactly as it did before the route
+    existed. `item` is None where a branch names none readably, which is unread on a project
+    that states a route to the person.
     """
     import config  # noqa: PLC0415 -- only a route read needs the configuration
 
     try:
-        words = (read or _words_from_tracker(skills_root))(item)
         configuration, why = config.read_or_why(str(skills_root))
         if configuration is None:
             return Route(None, why=why or "no configuration is stated at the skills root")
+        if not person_route_stated(configuration):
+            return Route(False, answer={
+                "detail": "this project states no route to the person, so nothing was read (§ 7)."
+            })
+        if not item:
+            return Route(None, why="no item could be read off the branch to read its route")
+        named = item if read else tracker_identifier(item, skills_root=skills_root)
+        words = _bounded(read or _words_from_tracker(skills_root), named, timeout)
         answer = configuration.route_for(words)
     except ClaimError as unread:
         return Route(None, why=f"item {item}'s labels and type went unread: {unread}")
@@ -3811,6 +3868,30 @@ def _hold_person_route(suite: Suite) -> None:
         suite.ok("⛔ a route that went unread is neither, and says why",
                  lost.person is None and "could not be reached" in lost.line(), lost.line())
 
+        def slow(_item: str) -> list[str]:
+            time.sleep(5)
+            return ["by-hand"]
+
+        late = route_of("5", skills_root=root, read=slow, timeout=0.2)
+        suite.ok("⛔ a tracker slower than the bound is unread, never waited out",
+                 late.person is None and "did not answer" in late.line(), late.line())
+        nameless = route_of(None, skills_root=root, read=words("by-hand"))
+        suite.ok("⛔ a branch naming no item readably is unread where a person route is stated",
+                 nameless.person is None, nameless.line())
+
+        # ⛔ A project stating no route to the person reads nothing off the tracker at all.
+        plain = Path(tmp) / "plain"
+        _status_project(plain, "github-issues.yaml")
+        asked: list[str] = []
+
+        def counted(item: str) -> list[str]:
+            asked.append(item)
+            return ["by-hand"]
+
+        ordinary = route_of("5", skills_root=plain, read=counted)
+        suite.ok("⛔ a project stating no route to the person is answered with no tracker read",
+                 ordinary.person is False and not asked, f"{ordinary.line()} asked={asked}")
+
     with tempfile.TemporaryDirectory() as tmp:
         stack = tempfile.TemporaryDirectory(dir=tmp)
         _, one, _two = _bare_world(stack)
@@ -3828,6 +3909,20 @@ def _hold_person_route(suite: Suite) -> None:
                  str(brief_misses(planted, tree, "feature/5-x")))
         suite.ok("the brief names the first push with its remote branch",
                  "push --set-upstream origin feature/5-x" in said, said)
+        # ⛔ The reply the starting role composes is held by the same command: one quoting the
+        # brief holds, and one that dropped the tree's path is refused by name.
+        reply = Path(tmp) / "reply.md"
+        reply.write_text(f"Item 5 was claimed.\n\n{said}\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            whole = main(["brief", "--repo-root", one, "--item", "5", "--branch", "feature/5-x",
+                          "--tree", tree, "--reply", str(reply)])
+        reply.write_text(f"Item 5 was claimed.\n\n{planted}\n")
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            cut = main(["brief", "--repo-root", one, "--item", "5", "--branch", "feature/5-x",
+                        "--tree", tree, "--reply", str(reply)])
+        suite.ok("⛔ a reply missing the tree's path is refused, and one quoting the brief holds",
+                 whole == 0 and cut == 1 and "the tree's path" in printed.getvalue(),
+                 printed.getvalue())
 
 
 def _hold_identifier(suite: Suite) -> None:
@@ -6285,6 +6380,7 @@ class _Arguments:
     keep_ref: bool
     assign_role: str | None
     take_over: str | None
+    reply: str | None
 
 
 def _tracker_gate(
@@ -6387,6 +6483,11 @@ def main(argv: list[str]) -> int:
     briefer.add_argument("--tree", required=True, help="the tree the claim reported")
     briefer.add_argument("--remote", default="origin")
     briefer.add_argument("--skills-root", default=".", help="where the configuration resolves")
+    briefer.add_argument(
+        "--reply", default=None,
+        help="a reply file to hold to the brief's lines, the tree and the branch, instead of "
+        "printing the brief",
+    )
 
     for name, help_text in (
         ("take", "claim the item: publish the ref, then cut the tree"),
@@ -6494,11 +6595,19 @@ def main(argv: list[str]) -> int:
         if args.command in ("name", "take", "status") and args.item:
             args.item = tracker_identifier(args.item, skills_root=args.skills_root)
         if args.command == "route":
-            found = route_of(args.item or "", skills_root=args.skills_root)
+            found = route_of(args.item or "", skills_root=args.skills_root,
+                             timeout=ROUTE_TIMEOUT_SECONDS)
             print(found.line())
-            # 0 the person's, 3 not, 2 unread: a caller branches on the exit, never the wording.
-            return 0 if found.person else (2 if found.person is None else 3)
+            # A caller branches on the exit, never on the wording.
+            return ROUTE_EXITS[found.person]
         if args.command == "brief":
+            if args.reply:
+                # ⛔ The reply the starting role composed, held to what the brief carries: a reply
+                # that dropped the tree's path or any line is refused by name before it is sent.
+                with open(args.reply, encoding="utf-8") as handle:
+                    missing = brief_misses(handle.read(), args.tree or "", args.branch or "")
+                print("\n".join(f"missing: {what}" for what in missing) or "holds")
+                return 1 if missing else 0
             said = brief(args.repo_root, args.item or "", args.branch or "", args.tree or "",
                          remote=args.remote, skills_root=args.skills_root)
             print(said)

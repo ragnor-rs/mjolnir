@@ -86,9 +86,12 @@ an item and never author it.
   asks the person to commit them. The reviewing role records its findings and fixes none, and a
   return goes to the person rather than to the implementing leg.
 
-Which route an item is on is read from the item itself, by `claim.py route`, and never from a
-reply or a session's memory: a reader that cannot reach the tracker reports the route unread and
-reads the claim as § 10's table does.
+Which route an item is on is the one `route_for` answer over the item's own labels and type,
+never a reply or a session's memory: the starting role hands it the labels it read, and every later
+reader asks `claim.py route`, which reads them off the tracker. A project stating no route to the
+person is answered from its configuration with no tracker read. A route that went unread is
+neither answer: a claim then reads as § 10's table says, the implementing leg keeps no plan
+(`research.py` refuses it), and the reviewing and finishing roles stop on it.
 
 ### Invocation
 

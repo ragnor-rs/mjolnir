@@ -1627,15 +1627,14 @@ def persons_of(skills_root: str) -> Person:
     """Whether § 7 routes the item a branch names to the person, read off the item.
 
     ⚠️ A tracker read on the event that opens a session, made only for a tree whose claim
-    nothing shows work behind; it is bounded by the tracker call's own timeout, and a read cut
-    short is unread rather than either answer.
+    nothing shows work behind and only where the project states a route to the person; it is
+    bounded by `claim.ROUTE_TIMEOUT_SECONDS`, and a read cut short is unread rather than either
+    answer. A branch naming no item readably is unread too, never *not the person's*.
     """
 
     def theirs(branch: str) -> bool | None:
-        item = claim.item_in_branch(branch)
-        if item is None:
-            return False
-        return claim.route_of(item, skills_root=skills_root).person
+        return claim.route_of(claim.item_in_branch(branch), skills_root=skills_root,
+                              timeout=claim.ROUTE_TIMEOUT_SECONDS).person
 
     return theirs
 

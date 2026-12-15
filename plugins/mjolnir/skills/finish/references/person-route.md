@@ -1,14 +1,14 @@
 # Finish: an item routed to the person, steps 3 to 5
 
 `claim.py route --item <the item>` exited 0, so the project gives this item's work to the person,
-by hand. [`§ 7 → An item routed to the person`](../../../config/schema/10-s7-carrier.md#an-item-routed-to-the-person)
+by hand, or 4, so whether it does went unread. [`§ 7 → An item routed to the person`](../../../config/schema/10-s7-carrier.md#an-item-routed-to-the-person)
 states the rule; what is this role's is below.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" route --item <the item> --skills-root <skills-root>
 ```
 
-Exit 0 is the person's route, 3 is not, and 2 is a route that went unread, which is a stop naming
+Exit 0 is the person's route, 3 is not, and 4 is a route that went unread, which is a stop naming
 what the command printed: a commit this role makes on the person's work cannot be taken back once
 pushed.
 

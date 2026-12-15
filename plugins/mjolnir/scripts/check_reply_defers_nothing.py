@@ -991,7 +991,8 @@ def goal_reading(cwd: str, transcript: str | None = None,
     # route keeps the goal's own answer.
     try:
         theirs = (person or (lambda named_item: claim.route_of(
-            named_item, skills_root=reader.hook_root(cwd)).person))(item)
+            named_item, skills_root=reader.hook_root(cwd),
+            timeout=claim.ROUTE_TIMEOUT_SECONDS).person))(item)
     except Exception:  # noqa: BLE001 -- an unread route keeps the goal's answer
         theirs = None
     if theirs:
