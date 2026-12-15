@@ -1884,6 +1884,26 @@ def _not_held(wanted: Mapping[str, Value], item: Block) -> str:
     return ", ".join(short)
 
 
+def _statuses_of_type(kind: str) -> list[str] | None:
+    """The status words this project's workflow for one issue type holds, or None where unread.
+
+    ⛔ **Per type, from `/project/{key}/statuses`**, which is how this tracker states them: a
+    workflow scheme maps each issue type to a workflow, so one type's words are not another's.
+    `None` -- no type, a read that failed, a type the answer does not list -- leaves the move to
+    the transition check below, never refuses it on a guess.
+    """
+    if not kind:
+        return None
+    try:
+        answered = _call("GET", f"/project/{_project_key()}/statuses")
+    except (ConfigError, HostUnavailable):
+        return None
+    for a_type in as_blocks(answered):
+        if a_type.get("name") == kind:
+            return [str(one.get("name")) for one in as_blocks(a_type.get("statuses"))]
+    return None
+
+
 def set_state(key: str, *, status: str) -> Block:
     """Move the item by the transition that leads to a status, found by name.
 
@@ -1911,6 +1931,14 @@ def set_state(key: str, *, status: str) -> Block:
     item = read_item(key)
     if item["status"] == str(status):
         return item
+    held = _statuses_of_type(as_text(item.get("type")))
+    if held is not None and str(status) not in held:
+        raise ConfigError(
+            "statuses",
+            f"names `{status}` for item {key}, whose type `{item.get('type')}` runs a "
+            f"workflow on this project holding only {', '.join(held) or 'no status'} (§ 4.2). "
+            "State that type's own list under `work_item.type.statuses_by_type`.",
+        )
     wanted = _move_fields(status)
     offered = transitions(key, with_fields=bool(wanted))
     matching = [
@@ -2799,11 +2827,25 @@ def read_vocabulary() -> dict[str, Block]:
         }
     if statuses is not None:
         words: list[Value] = []
+        by_type: dict[str, Value] = {}
         for a_type in as_blocks(statuses):
+            own: list[Value] = []
             for status in as_blocks(a_type.get("statuses")):
                 name = status.get("name")
                 if name and name not in words:
                     words.append(name)
+                if name and name not in own:
+                    own.append(name)
+            if a_type.get("name"):
+                by_type[str(a_type.get("name"))] = own
+        # ⛔ Each type's own words beside the flattened set, which is what a project stating a
+        # workflow per type (§ 4.2) is held to at load: the flattened set cannot say which type
+        # a word belongs to.
+        reading[config.STATUSES_BY_TYPE] = {
+            "answer": port.VOCABULARY_READ if by_type else port.VOCABULARY_NONE,
+            "values": by_type,
+            "because": f"each issue type's own status words on {key}",
+        }
         reading["statuses"] = {
             "answer": port.VOCABULARY_READ if words else port.VOCABULARY_NONE,
             "values": words,

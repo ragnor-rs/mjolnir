@@ -233,6 +233,9 @@ COLLECTIONS = {
     "work_item.template.by_type":
         "each key is one of this project's own item types (§ 4.4), so a template "
         "is named once per type rather than once per name the surface shows",
+    "work_item.type.statuses_by_type":
+        "each key is one of this project's own item types (§ 4.2), so a workflow is "
+        "stated once per type that runs one of its own",
     "billing.rates":
         "each key is a client an invocation names (§ 37), which the project "
         "chooses and the surface shows as an empty mapping",
@@ -551,6 +554,11 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "type_branch_prefix.*": ask(
         "What does a branch for an item of this type start with?",
+    ),
+    "work_item.type.statuses_by_type.*": ask(
+        "Does this item type run a status workflow of its own -- states another type does not "
+        "have, or moves nobody else makes? ⛔ Only such a type is stated: every other one "
+        "keeps `statuses` (§ 4.2).",
     ),
     "work_item.estimate.carrier": ask(
         "How is an estimate carried on an item here? ⛔ Asked and not detected: a "
