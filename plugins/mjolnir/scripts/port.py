@@ -112,6 +112,11 @@ ABSENT_COLUMN = "When the capability is absent"
 # the three documents' tables if the headers ever collide.
 OPERATION_NAME = re.compile(r"^`(?P<name>[a-z][a-z0-9_]*)`$")
 
+# The role an item answered with no change is closed on reaching, and the
+# operation that closes it (§ 4 → An item answered with no change).
+TERMINAL_ROLE = "terminal"
+CLOSE_ITEM = "close_item"
+
 # The two writers this module has to tell apart from the rest, spelled out
 # because which member of the `writer` set means what is not something an
 # alternation says. Both are held to the surface by the self-test -- the
@@ -1202,6 +1207,10 @@ class Outcome:
         # make a sentence into an interface.
         self.throttled = throttled
         self.wait = wait
+        # ⛔ § 4.2's close of an item answered with no change: `None` where no
+        # close was asked, else whether `close_item` closed it. A field for
+        # `to_role`'s reason -- the finishing role reports an item left open.
+        self.closed: bool | None = None
 
     def __bool__(self) -> bool:
         return self.performed
@@ -1670,7 +1679,12 @@ class Port:
         return None
 
     def _writer_for(
-        self, status: config.Block, paths: Sequence[str], as_writer: str, role: str
+        self,
+        status: config.Block,
+        paths: Sequence[str],
+        as_writer: str,
+        role: str,
+        empty: bool = False,
     ) -> tuple[str | None, Outcome | None]:
         """The one writer this item's move belongs to, or why there is not one (§ 4.2).
 
@@ -1685,11 +1699,17 @@ class Port:
         if config.STATUS_WRITERS not in status or as_writer not in ASKABLE_AS:
             return _word(status.get("writer")), None
         stated = config.writers_of(status)
-        found = config.classed_writers(status, list(paths))
+        found = config.classed_writers(status, list(paths), empty=empty)
         if len(found) == 1:
             return _word(found[0]), None
         named = ", ".join(f"`{writer}`" for writer in stated)
-        if not paths:
+        if empty:
+            why = (
+                "its change is stated empty and no entry states "
+                f"`{config.CLASS_EMPTY}: true`, so nobody is named to move an item "
+                "answered with no change"
+            )
+        elif not paths:
             why = "no changed path was handed over, so its class is unread"
         elif found:
             why = "its changed paths are in the class of each of " + ", ".join(
@@ -1749,6 +1769,7 @@ class Port:
         *args: object,
         as_writer: str = ASKED_AS,
         paths: Sequence[str] = (),
+        empty_change: bool = False,
         **kwargs: object,
     ) -> Outcome:
         """Ask for an advance to a status **role**, never to a status word.
@@ -1772,6 +1793,11 @@ class Port:
         `paths` is what the item's change touched, read only where the status
         states several writers with a class each (§ 4.2); an item in no class or
         in two is a refusal naming neither as the one to move it.
+
+        `empty_change` states that the item was answered with no change, which an
+        empty `paths` never does (§ 4 → An item answered with no change). ⛔ A
+        move to `terminal` made on it also closes the item through `close_item`,
+        no merge being there to close it, and `closed` on the answer says which.
 
         ⛔ **It asks for an advance and never discovers a reversal.** A step
         backwards is `revert_to` below, asked for as one, by § 32 -- so what this
@@ -1799,7 +1825,36 @@ class Port:
                 "nothing to advance to. A project maps a subset and an absent "
                 "role is a legitimate configuration.",
             )
-        writer, unclassed = self._writer_for(status, paths, as_writer, role)
+        if empty_change and paths:
+            raise ConfigError(
+                f"statuses.{config.STATUS_WRITERS}",
+                "was asked about a change stated empty and handed paths it touched. "
+                "Those are two descriptions of one change, and § 4.2 reads one.",
+            )
+        # ⛔ A status stating one writer that acts on a change -- a merge's
+        # automation, a deploy, a path sweep -- names nobody for an item with no
+        # change, so the stated-empty ask is refused naming the status rather
+        # than reported for a writer that will never act (§ 4 → An item
+        # answered with no change).
+        if (
+            empty_change
+            and config.STATUS_WRITERS not in status
+            and status.get("writer") in config.CHANGE_WRITERS
+        ):
+            return Outcome(
+                "set_state",
+                performed=False,
+                refused=True,
+                to_role=role,
+                detail=f"Refused: the `{role}` status (`{status.get('name')}`) is "
+                f"written by `{status.get('writer')}`, which acts on a change, and "
+                "this item's change is stated empty, so nobody is named to move it. "
+                f"The project states `writers` with an `{config.CLASS_EMPTY}: true` "
+                "entry to name who does; the move is reported for a person until then.",
+            )
+        writer, unclassed = self._writer_for(
+            status, paths, as_writer, role, empty=empty_change
+        )
         if unclassed is not None:
             return unclassed
         refusal = self._refused_by_writer(
@@ -1827,7 +1882,31 @@ class Port:
         # which is why nothing before an implementation existed could catch it.
         outcome = self.invoke("set_state", *args, status=status.get("name"), **kwargs)
         outcome.to_role = role
+        if empty_change and role == TERMINAL_ROLE and outcome.performed:
+            self._close_answered(outcome, *args)
         return outcome
+
+    def _close_answered(self, outcome: Outcome, *args: object) -> None:
+        """Close an item answered with no change, once its move to `terminal` went through.
+
+        ⛔ Only here, and never asked for by name: § 4.2's writer guard decided
+        the move, and a close reachable apart from it would close an item no
+        writer was held to. What happened goes on the move's own answer.
+        """
+        if not self.implements(CLOSE_ITEM):
+            # ⛔ `None` and not `False`: the fallback is a tracker with no closed
+            # state apart from its status, so the move just made was the close
+            # and nothing is left for a person (§ 3).
+            outcome.closed = None
+            outcome.detail += f" `{CLOSE_ITEM}`: {self.fallback(CLOSE_ITEM)}"
+            return
+        closing = self.invoke(CLOSE_ITEM, *args)
+        outcome.closed = closing.performed
+        outcome.detail += (
+            f" `{CLOSE_ITEM}`: the item was closed on the tracker."
+            if closing.performed
+            else f" `{CLOSE_ITEM}` did not close it: {closing.detail}"
+        )
 
     def revert_to(
         self, trigger: str, *args: object, as_writer: str = ASKED_AS, **kwargs: object
@@ -2612,6 +2691,7 @@ def invocation_report(name: str, operation: str, outcome: "Outcome") -> dict[str
         "to_role": outcome.to_role,
         "trigger": outcome.trigger,
         "grouping": outcome.grouping,
+        "closed": outcome.closed,
     }
 
 
@@ -2640,6 +2720,7 @@ def refusal_report(name: str, operation: str, error: ConfigError) -> dict[str, o
         "to_role": None,
         "trigger": None,
         "grouping": None,
+        "closed": None,
         "key": error.key,
     }
 
@@ -3581,7 +3662,9 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
         )
     # § 4.2's classed form. ⛔ Both writers are askable, so what separates the arms
     # is the item's class alone.
-    def _classed_ask(paths: list[str], as_writer: str, *writers: config.Value) -> Outcome:
+    def _classed_ask(
+        paths: list[str], as_writer: str, *writers: config.Value, empty: bool = False
+    ) -> Outcome:
         return Port(
             _with_statuses(
                 [{"name": "a status", "role": a_role, "writers": list(writers)}]
@@ -3591,7 +3674,7 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
                 {"set_state": _echo_status}
             ),
             stated=stated,
-        ).advance_to(a_role, as_writer=as_writer, paths=paths)
+        ).advance_to(a_role, as_writer=as_writer, paths=paths, empty_change=empty)
 
     built: config.Block = {"writer": PROCEDURE, "paths": ["ci/*"]}
     shipped: config.Block = {"writer": DEPLOY, "paths": ["app/*"]}
@@ -3633,6 +3716,103 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
                 and says in classed.detail,
                 f"got {str(classed)!r}",
             )
+    # § 4 → An item answered with no change. ⛔ The stated-empty ask and the
+    # unread one both hand over no path, so what separates them is the statement.
+    answered: config.Block = {"writer": PROCEDURE, "empty": True}
+    for asker in ASKABLE_AS:
+        stated_empty = _classed_ask([], asker, shipped, answered, empty=True)
+        check(
+            f"an item stated answered with no change, asked for as `{asker}`, is "
+            f"moved by the `empty` class's `{PROCEDURE}` alone",
+            stated_empty.performed and stated_empty.result == "a status"
+            if asker == PROCEDURE
+            else stated_empty.refused and stated_empty.writer == PROCEDURE,
+            f"got {str(stated_empty)!r}",
+        )
+        unread_ask = _classed_ask([], asker, shipped, answered)
+        check(
+            f"an ask as `{asker}` handing no path and stating no empty change is "
+            "refused as unread, the `empty` class notwithstanding",
+            unread_ask.refused and unread_ask.writer is None
+            and "no changed path was handed over, so its class is unread"
+            in unread_ask.detail,
+            f"got {str(unread_ask)!r}",
+        )
+        no_class = _classed_ask([], asker, built, the_rest, empty=True)
+        check(
+            f"a stated-empty ask as `{asker}` on a status with no `empty` class is "
+            "refused naming the status, and `rest` does not answer it",
+            no_class.refused and no_class.writer is None
+            and "`a status`" in no_class.detail and "empty: true" in no_class.detail,
+            f"got {str(no_class)!r}",
+        )
+    both_ways = _refused(lambda: _classed_ask(["ci/a"], PROCEDURE, built, answered,
+                                              empty=True))
+    check(
+        "an ask stating an empty change and a path is refused as two descriptions",
+        both_ways == f"statuses.{config.STATUS_WRITERS}",
+        f"reported {both_ways!r}",
+    )
+
+    def _closing(implemented: dict[str, object], empty: bool) -> Outcome:
+        return Port(
+            _with_statuses([{"name": "done", "role": TERMINAL_ROLE,
+                             "writers": [shipped, answered]}]),
+            spec, adapter=Adapter(implemented), stated=stated,
+        ).advance_to(TERMINAL_ROLE, 7, as_writer=PROCEDURE, empty_change=empty)
+
+    closes: list[object] = []
+
+    def _close_recorded(number: object) -> None:
+        closes.append(number)
+
+    closed = _closing({"set_state": _echo_status, CLOSE_ITEM: _close_recorded}, True)
+    check(
+        "a stated-empty move to `terminal` also closes the item, and says so",
+        closed.performed and closed.closed is True and closes == [7]
+        and invocation_report(spec.name, "set_state", closed)["closed"] is True,
+        f"got {str(closed)!r}, closed {closes!r}",
+    )
+    status_closes = _closing({"set_state": _echo_status}, True)
+    check(
+        "where the tracker keeps no closed state apart from its status, the move "
+        "is the close: nothing is reported open, and the fallback is named",
+        status_closes.performed and status_closes.closed is None
+        and f"`{CLOSE_ITEM}`:" in status_closes.detail,
+        f"got {str(status_closes)!r}",
+    )
+    for acts_on_a_change in config.CHANGE_WRITERS:
+        single = Port(
+            _with_statuses([{"name": "done", "role": TERMINAL_ROLE,
+                             "writer": acts_on_a_change}]),
+            spec, adapter=Adapter({"set_state": _echo_status}), stated=stated,
+        ).advance_to(TERMINAL_ROLE, 7, as_writer=PROCEDURE, empty_change=True)
+        check(
+            f"a stated-empty ask on a status written by `{acts_on_a_change}` alone is "
+            "refused naming the status, never reported for that writer",
+            single.refused and single.writer is None and "`done`" in single.detail
+            and "empty: true" in single.detail,
+            f"got {str(single)!r}",
+        )
+    closed_on_a_change: list[object] = []
+
+    def _close_on_a_change(number: object) -> None:
+        closed_on_a_change.append(number)
+
+    through_a_change = Port(
+        _with_statuses([{"name": "done", "role": TERMINAL_ROLE,
+                         "writers": [{"writer": PROCEDURE, "paths": ["ci/*"]}, answered
+                                     | {"writer": "orderer"}]}]),
+        spec,
+        adapter=Adapter({"set_state": _echo_status, CLOSE_ITEM: _close_on_a_change}),
+        stated=stated,
+    ).advance_to(TERMINAL_ROLE, 7, as_writer=PROCEDURE, paths=["ci/a"])
+    check(
+        "an item whose change has paths is moved as before, and nothing closes it here",
+        through_a_change.performed and through_a_change.closed is None
+        and closed_on_a_change == [],
+        f"got {str(through_a_change)!r}, closed {closed_on_a_change!r}",
+    )
     for asker in [w for w in config.facts_for("writer") if w not in ASKABLE_AS]:
         classed = _classed_ask(
             ["ci/a"], asker, {"writer": asker, "paths": ["ci/*"]}, the_rest
@@ -5330,13 +5510,34 @@ def self_test() -> int:
                 misplaced.returncode == 2 and "--path" in misplaced.stderr,
                 f"exited {misplaced.returncode} saying {misplaced.stderr.strip()[:160]!r}",
             )
+            # § 4 → An item answered with no change: the statement has one
+            # route, never beside a path, and the close is never asked by name.
+            for label, flags, says in (
+                ("an empty change stated off the advance is refused, named",
+                 ("--revert-on", "acceptance_rejected", "--argument", "1",
+                  "--empty-change"), "--empty-change"),
+                ("an empty change stated beside a path is refused as two descriptions",
+                 ("--advance-to", "terminal", "--argument", "1", "--empty-change",
+                  "--path", "ci/a"), "two descriptions"),
+                (f"`{CLOSE_ITEM}` asked for by name is refused, naming the move it rides",
+                 ("--invoke", CLOSE_ITEM, "--argument", "1"), "--empty-change"),
+            ):
+                refused_cli = _ran(*flags)
+                check(
+                    label,
+                    refused_cli.returncode == 2 and says in refused_cli.stderr,
+                    f"exited {refused_cli.returncode} saying "
+                    f"{refused_cli.stderr.strip()[:160]!r}",
+                )
             handed: list[object] = []
+            emptied: list[object] = []
 
             class _Records:
                 name = "tracker.kind"
 
                 def advance_to(self, role: str, *args: object, **kwargs: object) -> Outcome:
                     handed.append(kwargs.get("paths"))
+                    emptied.append(kwargs.get("empty_change"))
                     return Outcome("set_state", performed=False, detail="recorded")
 
             def _loads_records(*_args: object, **_kwargs: object) -> _Records:
@@ -5353,8 +5554,19 @@ def self_test() -> int:
                 setattr(this_module, "load", kept_load)
             check(
                 "and the advance is handed every path the invocation carried",
-                handed == [["ci/a", "app/b"]],
-                f"handed {handed!r}",
+                handed == [["ci/a", "app/b"]] and emptied == [False],
+                f"handed {handed!r}, empty change {emptied!r}",
+            )
+            setattr(this_module, "load", _loads_records)
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    main(["--advance-to", "terminal", "--argument", "1", "--empty-change"])
+            finally:
+                setattr(this_module, "load", kept_load)
+            check(
+                "and an empty change stated on the invocation reaches the advance",
+                emptied[-1:] == [True] and handed[-1:] == [[]],
+                f"handed {handed!r}, empty change {emptied!r}",
             )
             # ⛔ The reverse direction's own route, which had no invocation at
             # all until § 39's role came to ask for one. ⚠️ This project rules
@@ -5658,6 +5870,12 @@ def main(argv: list[str]) -> int:
         "writers with a class each",
     )
     parser.add_argument(
+        "--empty-change",
+        action="store_true",
+        help="for `--advance-to`: the item was answered with no change, which "
+        "§ 4.2's `empty` class answers. Never written beside `--path`",
+    )
+    parser.add_argument(
         "--no-check-paths",
         action="store_true",
         help="resolve without testing that the configured code root exists",
@@ -5690,6 +5908,7 @@ def main(argv: list[str]) -> int:
     landing_text: list[str] = args.landing_text
     as_writer: str = args.as_writer
     paths: list[str] = args.path
+    empty_change: bool = args.empty_change
     no_check_paths: bool = args.no_check_paths
     self_test_asked: bool = args.self_test
 
@@ -5749,6 +5968,32 @@ def main(argv: list[str]) -> int:
         print(
             "Refused: `--path` says which of § 4.2's classes an item is in, which "
             "only `--advance-to` reads.",
+            file=sys.stderr,
+        )
+        return 2
+    # ⛔ `--empty-change` is the same kind of statement as `--path`, read by the
+    # same route, and never beside it: the two describe one change two ways.
+    if empty_change and not advance_to:
+        print(
+            "Refused: `--empty-change` says an item was answered with no change, "
+            "which only `--advance-to` reads (§ 4.2).",
+            file=sys.stderr,
+        )
+        return 2
+    if empty_change and paths:
+        print(
+            "Refused: `--empty-change` and `--path` are two descriptions of one "
+            "change, and § 4.2 reads one.",
+            file=sys.stderr,
+        )
+        return 2
+    # ⛔ The close is reached through the move that decides who may make it, and
+    # never by name, for `set_state`'s reason above.
+    if invoked == CLOSE_ITEM:
+        print(
+            f"Refused: `{CLOSE_ITEM}` is reached through `--advance-to terminal "
+            "--empty-change`, where § 4.2's writer guard decides the move first. "
+            "Naming the operation would close an item no writer was held to.",
             file=sys.stderr,
         )
         return 2
@@ -6038,6 +6283,7 @@ def main(argv: list[str]) -> int:
                     *arguments,
                     as_writer=as_writer,
                     paths=paths,
+                    empty_change=empty_change,
                 )
             )
         except ConfigError as error:

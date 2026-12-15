@@ -128,14 +128,13 @@ to. `policy` states content rather than an address, and it is below.
 
 ### The operations, and what an absent capability does
 
-The operations are a closed set, stated **once per port**, and this table is the tracker's. Which
-table belongs to which port is the `# port:` marker on each `kind` line above, read as
+The operations are a closed set, stated **once per port**; this table is the tracker's, and
+a table's port is the `# port:` marker on each `kind` line above, read as
 [§ 26](29-s26-the-day-logs-destination-port.md#which-section-a-ports-operation-list-is-read-from) states. An operation always exists; what
-may be absent is its **capability** on a given tracker. **No absence is an error.** An operation
-whose capability is absent takes the fallback in the third column, and the role is told which
-fallback was taken; a role that meets an absence improvises nothing. The shapes behind the measured
-rows are in [`docs/configuration-surface.md`](../../../../docs/configuration-surface.md), which covers
-the operations the survey reached and says which it did not.
+may be absent is its **capability** on a tracker. **No absence is an error**: it takes
+the fallback in the third column, the role is told which, and improvises nothing. The shapes
+behind the measured rows are in [`docs/configuration-surface.md`](../../../../docs/configuration-surface.md),
+which says which operations the survey did not reach.
 
 | Operation | What the procedure asks for | When the capability is absent |
 |---|---|---|
@@ -143,6 +142,7 @@ the operations the survey reached and says which it did not.
 | `create_item` | a new work item, from the body the filing role wrote, carrying [§ 4.1](07-s4-work-item-facets.md#41-type)'s type where that is native and the filing states one | nothing is filed, and the run report carries the body and says what it would have created |
 | `read_item` | the item's own facts: its body, its state, its fields | the role proceeds on what its argument and its branch already state, and the report names what could not be read |
 | `set_state` | a move to a **role**, never to a status word (§ 4.2) — an advance, or the step backwards [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards) rules | the move is reported for whoever does make it; § 4.2's writer refusal is the second, stricter reason the same move is not made |
+| `close_item` | the item closed as completed, inside a stated-empty move to `terminal` (§ 4) — ⛔ never by name | the move was the close: no closed state is kept apart from the status |
 | `item_number` | the identifier the branch name and the pull request carry | the number is read from the argument the role was given, and a role with neither stops rather than inventing one |
 | `link_dependency` | one item recorded as blocked by another | the dependency is written into both items' bodies as prose, which is the one case [`An edge is a relation`](#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it) below admits prose carrying an edge at all |
 | `read_blockers` | the items one item is recorded as blocked by, each with its own state — ⛔ never a verdict about whether the item may start, the bar being § 5's and not a tracker's | § 5's `no_open_blockers` has no source, so it reports **no answer** and never *no blockers*, by § 2's rule that absence of signal is not an answer; and a prose edge `link_dependency`'s fallback wrote is read for the report rather than for the verdict |
@@ -167,7 +167,7 @@ the operations the survey reached and says which it did not.
 | `checklist_read` | the item's check items, and which of them are ticked | the role has **no answer** about the checklist and says so; an unreadable checklist is never read as an empty one, by § 2's rule that absence of signal is not an answer |
 | `checklist_write` | a check item added, or ticked | the change goes into the item's description, as `comment` above |
 | `checklist_item_delete` | a check item removed | the item is reworded and ticked instead |
-| `read_vocabulary` | the vocabularies the tracker itself states — its status words in their own order, its label set, its item types where it has native ones — each answered as **read**, as the tracker stating none, or as unestablished, and ⛔ never a verdict about which of them this project means, that being the facets' own question and a person's to answer. An implementation may publish a vocabulary of its own beyond those three where its tracker holds one the others do not: the measured case is a board's single-select columns, which is what makes *which field carries status* a question with a menu rather than a column picked out of several | every question about a status word, a label prefix or a type is **asked** rather than filled in, and the asking step's report names the reading it could not take; an unreadable vocabulary is never an empty one, by § 2's rule that absence of signal is not an answer |
+| `read_vocabulary` | the vocabularies the tracker itself states — its status words in their own order, its label set, its item types where it has native ones — each answered as **read**, as the tracker stating none, or as unestablished, and ⛔ never a verdict about which of them this project means, that being the facets' own question and a person's to answer. An implementation may publish a vocabulary of its own beyond those three where its tracker holds one the others do not: the measured case is a board's single-select columns, which make *which field carries status* a question | every question about a status word, a label prefix or a type is **asked** rather than filled in, and the asking step's report names the reading it could not take; an unreadable vocabulary is never an empty one, by § 2's rule that absence of signal is not an answer |
 
 ### What a search covers, and what it says it did not
 
