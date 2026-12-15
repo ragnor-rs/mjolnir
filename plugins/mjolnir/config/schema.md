@@ -801,9 +801,9 @@ and the pass that wrote it is recorded in the comment beside it, never in the bo
 
 Procedure rather than configuration, and **no key on this surface turns it off** — the placement
 authorship has under § 6 and the reply's register under § 8. The cost
-was measured where the habit was: the ordering document this repository plans with had grown seven
-dated revalidation paragraphs, 70 of its 469 lines, every figure in them stale and every standing
-fact in them already argued in a row of the table.
+was measured where the habit was: the ordering document this repository then planned with had
+grown seven dated revalidation paragraphs, 70 of its 469 lines, every figure in them stale and
+every standing fact in them already argued in a row of the table.
 
 ```yaml
 # procedure: audit_trail
