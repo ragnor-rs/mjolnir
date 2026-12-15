@@ -1797,6 +1797,7 @@ documents:
     - document: "plugins/mjolnir/skills/finish/references/person-checks.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
