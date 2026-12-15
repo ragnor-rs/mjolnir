@@ -110,19 +110,17 @@ on it
 ([`§ 10`](../../config/schema/13-s10-branch-model.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)),
 so without it a claim held in a tree on this machine reads as held nowhere.
 
-The record carries whichever reading came back, and the readings are § 10's table. `landed` is the
-one this step is most likely to meet: a ref whose change has merged is the *branch whose item is
-already closed* that step 4 calls a tell, and collapsing it into *taken* reports work in flight that
-is already in.
+The record carries whichever reading came back, from § 10's table. `landed` is the likeliest: a
+merged ref is the *branch whose item is already closed* step 4 calls a tell, and collapsing it into
+*taken* reports work in flight that is already in.
 
 An orphaned candidate is reported with both readings and resolved by nobody here
 ([`§ 10`](../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item)); a person resumes it by hand. The word
 is `orphaned-candidate`: that section's rule is that the same marker is left by a session a minute
 into its work.
 
-`provisional` is not that reading and is not put in front of anybody. It is what the same ref reads
-for the length of § 10's cut window, so a load that meets it reports the reading and **reads it
-again**.
+`provisional` is not that reading and is put to nobody: the same ref reads so for § 10's cut
+window, so a load meeting it reports it and **reads it again**.
 
 This reading reaches the code host: the carrier asks the host what the ref's change did, and
 fetches the commit the claim points at. It writes no file, and the record says the reading was
@@ -236,7 +234,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root> brie
 | what comes back | what this role does with it |
 |---|---|
 | `lines` | the three blocks of the reply, said as they stand — in flight, the iteration's progress, the next work. They are written for a reader outside the procedure, so none is reworded into this file's vocabulary, shortened or added to |
-| `in_flight` | every item with a published claim, a work tree or an open change, per code root, each with its holder in the carrier's own word. ⛔ This role improvises no git or host call to find them. An entry whose holder reads `unread` is said as unread, never as free; one reading `starting` is asked again once, and one reading `possibly_abandoned` is put to the person in step 10 |
+| `in_flight` | every item with a published claim, a work tree or an open change, per code root, each with its holder in the carrier's own word. ⛔ This role improvises no git or host call to find them. An entry whose holder reads `unread` is said as unread, never as free; one reading `starting` is asked again once, one reading `possibly_abandoned` is put to the person in step 10, and one reading `persons` is the person's own by-hand claim and is said, never asked |
 | `iteration` | every value counted, the one shown marked `shown`, each with its closed, last-status and open counts, its landed items, the open items nothing here places, and where each open item stands |
 | `next` | where no plan is recorded, the first item the ordering offers that is free to start, with the candidates passed over. ⛔ Named and never entered: taking it is the starting role's |
 | `holds_an_item` | whether this session's own directory is an item's work tree, which decides whether the reply opens with the position statement — step 10 |

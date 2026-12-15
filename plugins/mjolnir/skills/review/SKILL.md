@@ -159,7 +159,8 @@ the standing case.
 
 ⛔ Read [`references/fix-and-push.md`](references/fix-and-push.md) when a finding, a failed plan item, a red,
 a conflict step 8 found, or a design correction the person gave in the conversation step 3 read, is
-this pass's to fix or push.
+this pass's to fix or push — ⛔ and [`references/person-route.md`](references/person-route.md) in its
+place where `claim.py route --item <the item>` exits 0 or 4: findings recorded, none fixed.
 
 ## 6. Drive the change's own plan
 
@@ -409,15 +410,13 @@ runs, which is the `ready_for_review` type's fact
 | **The finishing role** | the merge, reading it back from state, the item's move through the port, and the tree released — [`skills/finish/`](../finish/) |
 | **A hook** | **refusing** an act on what the record says: a merge with no recorded answer, a local check the host has already run, a resource over its cap — [`§ 7 → What a hook refuses`](../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads), which also fixes the form an answer is recorded in and how it is keyed |
 
-**Procedure produces a record and enforcement reads it.** So step 9's answers are recorded whether
-or not a hook is installed, and neither of them is what unblocks a merge here. The guard reads the
-merge ask, which is the finishing role's and a person's; what this role writes is the disclosure
-that ask is answered on. Where no hook is installed the record is the whole of it, and the reply
-says which of the two situations it was in.
+**Procedure produces a record and enforcement reads it.** Step 9's answers are recorded whether or
+not a hook is installed, and neither unblocks a merge here: the guard reads the merge ask, the
+finishing role's and a person's, and this role writes the disclosure it is answered on. The reply
+says whether a hook was installed.
 
-⛔ **A hook that refuses something is not argued with and not edited to get past.** Report the
-refusal as it came back, including when it is this role's own act that was refused; the refusal
-names what would unblock it, by
+⛔ **A hook that refuses is not argued with and not edited to get past.** Report the
+refusal whole, this role's own act included; it names what would unblock it, by
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads).
 
 ## 12. The reply
@@ -468,9 +467,8 @@ role writes to: the change's body, a review comment, and this reply.
 - whether any exclusive resource is still held, and by what;
 - on a hand-over: the instructions themselves, and plainly that nothing was ticked, nothing was
   recorded as inspected and nothing was merged;
-- anything that could not be established, named rather than omitted, and anything needing the
-  person running this, asked with the options — the shared reply rules; the pass is not finished
-  while a question it raised is open.
+- anything that could not be established, named rather than omitted, and each design decision
+  settled or carried to the merge ask, which step 5 states.
 
 ⛔ **Then this role enters the second finishing pass itself**, which is the leg
 [`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)

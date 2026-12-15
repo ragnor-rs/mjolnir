@@ -115,7 +115,10 @@ no closing reference and the reply says why. Exit 1 is the hold unread: no refer
 until it is read.
 
 **The summary** is what changed and why it is the answer to the item — not a list of the files
-touched, which the diff already states better. One paragraph, where one will do.
+touched, which the diff already states better. One paragraph, where one will do. ⛔ It states each
+design decision the route settled or carried after the first edit, in the form
+[`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it)
+gives.
 
 **The test plan is driven, not published.** Every line is something that was actually run, carrying
 its verdict and the tree it ran in, which is

@@ -28,6 +28,8 @@
 - **The ask is not put while the body's plan reads as not run**: `held.py plan --body <the body
   file>` exiting 4 withdraws it, naming each line it printed, since a body edited after the
   reviewing role's `plan_run_by` record is not read again by that record.
+- ⛔ **The ask names each design decision the summary states**, by
+  [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
 - **Where the project maps no reviewing role, this ask says so**, and this pass answers that leg's
   own questions about itself and records them before asking. What moves is the record and never the
   ask — there is one ask either way.

@@ -98,7 +98,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_first.py" read --root <skills-root>
 | Exit | Row of that table | What this step does |
 |---|---|---|
 | 0 | no plan recorded | the bullets below, with the line it printed in the reply |
-| 3 | a plan recorded | puts the `question` it printed through the harness's question tool; an item the answer names enters step 3 as a named item |
+| 3 | a plan recorded | puts the `question` it printed through the harness's question tool, each item named as printed, number and title (step 6's § 8 rule); an item the answer names enters step 3 as a named item |
 | 4 | the plan unread | asks for an item by its identifier |
 | any other exit | none: the carrier failed | a stop, reported as it printed it |
 
@@ -363,24 +363,20 @@ A go this role needs is asked for in the pass and a wait is waited out, by
 [`§ The loop`](../../config/schema/03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
 The reply is held to
-[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role), with a table where the
-content enumerates.
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role), tabled where it enumerates.
 
 - what was resolved — the root, the configuration file, the repository; **and where the project
   carries several code roots, which one this item named and what on the item named it**, since the
   claim and the tree are in that repository ([`§ 4.7`](../../config/schema/07-s4-work-item-facets.md#47-code-root));
 - ⛔ **the item by identifier *and* title, the title quoted as the tracker holds it**, in the
-  opening sentence — the identifier is what every later step is keyed on, and the title is the only
-  part of this report a reader can check against the item they meant: a bare number reads as
-  correct whichever item it names. The outcome that sentence carries *is* which item was taken.
-  Quoted and never translated, even where the reply's language is another one
-  ([`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)) — a title rendered into
-  the reply's language matches nothing in the tracker. The branch name is not that statement
-  either: where the item's language differs from the repository's it is a *translation* of the title
-  ([`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)),
-  which is why step 4 has the reply name which string it came from. A title that could not be read
-  is reported as unread, by step 2's fallback; step 4 hands the same title to the branch
-  derivation, so it costs no extra read;
+  opening sentence, as
+  [`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes)
+  holds every item, change and branch put to the person, a skipped candidate and step 2's question
+  included. The outcome that sentence carries *is* which item was taken. Never translated
+  ([`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)): a translated title matches
+  nothing in the tracker, and the branch name, which may be a translation, is not that statement,
+  so step 4 has the reply name which string it came from. A title that could not be read is
+  reported as unread, by step 2's fallback;
 - **why it**: where it stood in the ordering, and every candidate skipped ahead of it with the
   reason — a claim taken, or a gate that stopped;
 - every predicate that ran and its verdict, the quiet ones included, and every predicate that
@@ -463,12 +459,13 @@ label the item carries and its type, ⚠️ **quoted**:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --route-for "<each label>" "<the type>"
 ```
 
-What each answer means — no route, one carrier, two, and a carrier that is not there — is
+What each answer means is
 [`§ 7 → An item a project routes`](../../config/schema/10-s7-carrier.md#an-item-a-project-routes-to-a-carrier-of-its-own)'s,
-⛔ **cited and not restated**. What is this role's: a routed item is **handed over** — the carrier
-addressed by the name the answer gives, and the reply naming it and what routed it — ⛔ **and
-nothing of that carrier is absorbed here**, what it does and where it hands next being its own.
-⛔ **A stop is a stop**, and never the implementing role entered in the routed carrier's place.
+⛔ **cited and not restated**. A routed item is **handed over** — the carrier addressed by the name
+the answer gives, the reply naming it and what routed it — ⛔ **and nothing of it is absorbed
+here**. ⛔ **A stop is a stop**, and never the implementing role entered in the carrier's place.
+⛔ Read [`references/person-route.md`](references/person-route.md) when the answer's `kind` is
+`person`: the pass enters nothing and ends on the person's brief.
 
 ⛔ **So there is no hand-back here**: no *ready to start?*, no *shall I begin?*, and no reply whose
 last line offers the work rather than reporting it under way. The reply register forbids it too
