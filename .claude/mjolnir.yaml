@@ -1313,19 +1313,19 @@ documents:
   budget:
     chars_per_token: 4
     classes:
-      - name: "skill"
+      - name: "skill-body"
         files: ["plugins/mjolnir/skills/*/SKILL.md"]
         lines: 500
         tokens: 5000
         unit_lines: 200
         unit_tokens: 2000
-      - name: "agent"
+      - name: "agent-file"
         files: ["plugins/mjolnir/agents/*.md"]
         lines: 500
         tokens: 5000
         unit_lines: 200
         unit_tokens: 2000
-      - name: "document"
+      - name: "prose-by-unit"
         files: ["*.md", "docs/**/*.md", "plugins/mjolnir/config/*.md", "plugins/mjolnir/skills/*/references/*.md"]
         unit_lines: 200
         unit_tokens: 2000
