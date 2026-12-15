@@ -71,8 +71,9 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The rail under the authorship rule, and the three halves it cannot reach
   - The pull request title and body
 - 7. Carrier
-  [10-s7-carrier.md](schema/10-s7-carrier.md) · 42.5 KB
+  [10-s7-carrier.md](schema/10-s7-carrier.md) · 45.1 KB
   - An item a project routes to a carrier of its own
+  - An item routed to the person
   - Invocation
   - A hook in a project that states no configuration
   - What a hook can establish about the role it is running under
@@ -84,7 +85,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - A branch that has fallen behind its base, and the two points it is reported at
   - What every role does before it acts, and how it reports
 - 8. Language, register, audience — per artifact, not per project
-  [11-s8-language-register-audience--per-artifact.md](schema/11-s8-language-register-audience--per-artifact.md) · 23.4 KB
+  [11-s8-language-register-audience--per-artifact.md](schema/11-s8-language-register-audience--per-artifact.md) · 24.3 KB
   - Who a work item is written for
   - The reply to the person running a role
   - Where the item stands, said before anything else
@@ -117,7 +118,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - A report names what it could not establish
   - The store, and when an in-tree store is safe
 - 12. Ordering
-  [15-s12-ordering.md](schema/15-s12-ordering.md) · 5.7 KB
+  [15-s12-ordering.md](schema/15-s12-ordering.md) · 6.1 KB
   - A start with nothing named, and the plan the person stated
 - 13. What counts as done — an ordered check list, and who answers each check
   [16-s13-what-counts-as-done--an-ordered-check.md](schema/16-s13-what-counts-as-done--an-ordered-check.md) · 9.6 KB
@@ -165,7 +166,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - When a save is owed, and the boundary it names
   - The artifact's form is the carrier's, not the role's
 - 24. Session restore — the readings a pass is resumed from
-  [27-s24-session-restore--the-readings-a-pass-is.md](schema/27-s24-session-restore--the-readings-a-pass-is.md) · 22.7 KB
+  [27-s24-session-restore--the-readings-a-pass-is.md](schema/27-s24-session-restore--the-readings-a-pass-is.md) · 22.8 KB
   - What a person needs to choose the work, and where the rest is kept
   - What a load may not assume survived
   - The plan a person stated for the next session
@@ -265,7 +266,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The rate, and what this surface holds about a client
   - The two item shapes, and where a deliverable line comes from
 - 38. The documents a project holds to a checkable property
-  [41-s38-the-documents-a-project-holds-to-a.md](schema/41-s38-the-documents-a-project-holds-to-a.md) · 30.7 KB
+  [41-s38-the-documents-a-project-holds-to-a.md](schema/41-s38-the-documents-a-project-holds-to-a.md) · 31.5 KB
   - The three kinds of check, and the one that is admitted with a warning
   - Which documents a forbidding entry holds
   - The two edges, and which of them is enforced

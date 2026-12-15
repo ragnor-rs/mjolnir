@@ -74,19 +74,16 @@ number as the change's:
 | an item's address | its last path segment |
 | a **change's** address | ⛔ the host's record of what that change closes — **never** the last path segment, which is the *change's* number |
 
-The last two are not one rule: a change's address can end in a live item's number — here change 132
-closed item 76 — so reading the segment finishes an item nobody named, and the stop below catches
-only the arm with a branch to disagree with. On a tracker whose keys are not integers a path
-segment is never an item key.
+The last two differ: a change's address can end in a live item's number — here change 132
+closed item 76 — so the segment finishes an item nobody named, and the stop below catches only the
+arm with a branch to check. Where keys are not integers a segment is never an item key.
 
 Reading what a change closes is a capability and not a given
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). Where it is
-unavailable this role says so and asks for the item number rather than deriving one — the same
-answer `item_number`'s own fallback gives below.
+unavailable this role says so and asks for the item number, as `item_number`'s fallback below does.
 
-An argument that disagrees with the branch is a stop that prints both values. The two readings are
-*finish the item I named* and *finish the branch I am standing on*, and a role that picks one
-silently finishes work nobody asked it to.
+An argument that disagrees with the branch is a stop printing both: *finish the item I named* and
+*finish the branch I am on* are two readings, and picking one silently finishes unasked work.
 
 | what the invocation carries | what the role does |
 |---|---|
@@ -104,13 +101,15 @@ and it is a stop: a role with no number does not invent one.
 ⛔ Read [`references/local-checks.md`](references/local-checks.md) when this pass runs a command locally — a test-plan line, a
 `local` check of step 7 — before the reference below writes the plan.
 ⛔ Read [`references/open-the-change.md`](references/open-the-change.md) when this pass commits, pushes or writes the change — the
-first pass, or a conflict step 6 resolves.
+first pass, or a conflict step 6 resolves. ⛔ Read [`references/person-route.md`](references/person-route.md)
+before it where `claim.py route --item <the item>` exits 0 or 4 (unread): the commits are the person's.
 
 ## 6. The host's answer about the change
 
-Four preconditions, in order, and all four are required before any of this reads as green —
-[`§ 2 → Reading a run's answer`](../../config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is),
-which states them, what a failed one may not be reported as, and what an environment failure is.
+Four preconditions, in order, all required before any of this reads as green —
+[`§ 2 → Reading a run's answer`](../../config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)
+states them, what a failed one may not be reported as, and what separates an environment failure
+from a finding. The reviewing role reads the same runs from it.
 
 Which runs the host actually made, and what each concluded, are
 [`§ 29`](../../config/schema/32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations)'s operations — never a host client
@@ -193,9 +192,8 @@ into step 7.
 
 A green gate is not a definition of done, and which checks are is the project's statement —
 [`§ 13`](../../config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check),
-read in step 1: which checks there are, who answers each one, what each one's failure wants and
-what order they stand in. An empty list is an answer and not a gap — completion is then the merge
-and step 6's verdict, and the reply says so.
+read in step 1: the checks, who answers each, what each failure wants and their order. An empty
+list is an answer, not a gap: completion is then the merge and step 6's verdict, said in the reply.
 
 - **Run it whole**, the way the starting role runs the readiness gate on the way in
   ([`§ 5`](../../config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)): every check asked,
@@ -467,8 +465,7 @@ content enumerates. The reply carries:
   rather than what was attempted, and for the merge **both** reads: the change's state and whether
   the branch ref is gone; and for the release, that the tree was left before it was removed, or
   that no exit was available and the tree is therefore reported rather than released;
-- the work found beside the condition, each with the commit that fixed it, none left
-  undone, by [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred);
+- found work, each with its fixing commit, by [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred);
 - every one of § 2's preconditions that ran, and its verdict;
 - **every check the project's done list carries**, by name, with its verdict, who answered it and
   — for one carrying a command — the command and the tree it ran in; every check that could not be
