@@ -2330,7 +2330,7 @@ def _claim_published(directory: str, remote: str, branch: str, git: GitRun) -> b
     return git(directory, ["rev-parse", "--verify", "-q", f"refs/remotes/{remote}/{branch}"])[0] == 0
 
 
-def shared_checkout_guard(config: Reading, command: str, cwd: str, *,
+def shared_checkout_guard(config: Configuration, command: str, cwd: str, *,
                           git: GitRun | None = None) -> Block:
     """Refuse a commit, a push or a cut in the shared checkout with no claim, else `{}`.
 
@@ -2345,7 +2345,7 @@ def shared_checkout_guard(config: Reading, command: str, cwd: str, *,
         destination = str(config.get(EXEMPT_DESTINATION) or "")
     except Exception:  # noqa: BLE001 -- an unread setting holds nothing here
         return {}
-    root = str(getattr(config, "code_root", "") or "")
+    root = str(config.code_root or "")
     if kind != WORKTREE_KIND or not root:
         return {}
     runner = git if git is not None else _run_git
