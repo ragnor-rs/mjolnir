@@ -82,6 +82,27 @@ _TITLE_BEFORE = re.compile(r'["”»]\s*[(\[]?\s*$')
 _CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
 
 
+def _blanked(match: re.Match[str]) -> str:
+    """Code replaced by as many spaces, so every later position still indexes the same text."""
+    return " " * len(match.group(0))
+
+
+def _block(value: object) -> dict[str, object]:
+    """`value` where it is a mapping, else an empty one."""
+    if isinstance(value, dict):
+        pairs: dict[str, object] = value
+        return pairs
+    return {}
+
+
+def _items(value: object) -> list[object]:
+    """`value` where it is a list, else an empty one."""
+    if isinstance(value, list):
+        listed: list[object] = value
+        return listed
+    return []
+
+
 def _position_titled(text: str, at: int) -> bool:
     """Whether `at` is on a line of the position statement that § 8 makes the naming itself.
 
@@ -110,7 +131,7 @@ def references(text: str, key: Optional[str] = None) -> dict[str, bool]:
     `#7`, `PR 7` and `item #7` are one reference, `7`: on a host where items and changes share a
     sequence they are one number, and on one where they do not, a title tells them apart.
     """
-    plain = _CODE.sub(lambda m: " " * len(m.group(0)), text)
+    plain = _CODE.sub(_blanked, text)
     found: dict[str, bool] = {}
     for match in _pattern(key).finditer(plain):
         one = match.group("hash") or match.group("word") or match.group("key")
@@ -142,19 +163,13 @@ def named(identifier: str, title: Optional[str], why: Optional[str] = None) -> s
 def question_text(tool_input: Mapping[str, object]) -> str:
     """Every string the question tool shows the person, one to a line."""
     said: list[str] = []
-    questions = tool_input.get("questions")
-    for question in questions if isinstance(questions, list) else []:
-        if not isinstance(question, dict):
-            continue
-        for field in ("question", "header"):
-            value = question.get(field)
-            if isinstance(value, str):
-                said.append(value)
-        options = question.get("options")
-        for option in options if isinstance(options, list) else []:
-            if isinstance(option, dict):
-                said.extend(str(option[field]) for field in ("label", "description", "preview")
-                            if isinstance(option.get(field), str))
+    for asked in _items(tool_input.get("questions")):
+        question = _block(asked)
+        fields = [question.get("question"), question.get("header")]
+        for offered in _items(question.get("options")):
+            option = _block(offered)
+            fields.extend(option.get(name) for name in ("label", "description", "preview"))
+        said.extend(value for value in fields if isinstance(value, str))
     return "\n".join(said)
 
 
@@ -196,10 +211,8 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
     where = cwd if isinstance(cwd, str) else None
     if not (configured if configured is not None else _states_a_configuration(where)):
         return {}
-    tool_input = payload.get("tool_input")
-    if not isinstance(tool_input, dict):
-        return {}
-    found = bare(question_text(tool_input), key if key is not None else _key(where))
+    found = bare(question_text(_block(payload.get("tool_input"))),
+                 key if key is not None else _key(where))
     if not found:
         return {}
     listed = ", ".join(f"#{one}" if one.isdigit() else one for one in found)
@@ -221,7 +234,7 @@ def hook(source: Readable) -> str:
         loaded: object = json.loads(source.read())
     except ValueError:
         return ""
-    said = answer(loaded) if isinstance(loaded, dict) else {}
+    said = answer(_block(loaded))
     return json.dumps(said) if said else ""
 
 
@@ -237,13 +250,12 @@ def _payload(*options: str, question: str = "Which work does this start take?",
 
 
 def _reason(said: Mapping[str, object]) -> str:
-    inner = said.get("hookSpecificOutput")
-    return str(inner.get("permissionDecisionReason")) if isinstance(inner, dict) else ""
+    reason = _block(said.get("hookSpecificOutput")).get("permissionDecisionReason")
+    return reason if isinstance(reason, str) else ""
 
 
 def _refused(said: Mapping[str, object]) -> bool:
-    inner = said.get("hookSpecificOutput")
-    return isinstance(inner, dict) and inner.get("permissionDecision") == "deny"
+    return _block(said.get("hookSpecificOutput")).get("permissionDecision") == "deny"
 
 
 def _registered(carrier: Path) -> bool:
@@ -252,16 +264,13 @@ def _registered(carrier: Path) -> bool:
         loaded: object = json.loads(carrier.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    hooks = loaded.get("hooks") if isinstance(loaded, dict) else None
-    entries = hooks.get("PreToolUse") if isinstance(hooks, dict) else None
-    for entry in entries if isinstance(entries, list) else []:
-        if not isinstance(entry, dict) or entry.get("matcher") != QUESTION_TOOL:
+    for listed in _items(_block(_block(loaded).get("hooks")).get("PreToolUse")):
+        entry = _block(listed)
+        if entry.get("matcher") != QUESTION_TOOL:
             continue
-        listed = entry.get("hooks")
-        for one in listed if isinstance(listed, list) else []:
-            args = one.get("args") if isinstance(one, dict) else None
-            if (isinstance(args, list) and len(args) == 2
-                    and str(args[0]).endswith("/named_work.py") and args[1] == "hook"):
+        for one in _items(entry.get("hooks")):
+            args = [str(arg) for arg in _items(_block(one).get("args"))]
+            if len(args) == 2 and args[0].endswith("/named_work.py") and args[1] == "hook":
                 return True
     return False
 
@@ -340,7 +349,9 @@ def self_test() -> int:
     command: dict[str, object] = {"type": "command", "command": "python3",
                                   "args": ["x/named_work.py", "hook"]}
     entry: dict[str, object] = {"matcher": "Bash", "hooks": [command]}
-    planted.write_text(json.dumps({"hooks": {"PreToolUse": [entry]}}), encoding="utf-8")
+    events: dict[str, object] = {"PreToolUse": [entry]}
+    document: dict[str, object] = {"hooks": events}
+    planted.write_text(json.dumps(document), encoding="utf-8")
     check("and the same entry under another matcher is not read as registered",
           not _registered(planted))
     try:

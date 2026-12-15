@@ -2321,6 +2321,7 @@ documents:
     - document: "plugins/mjolnir/config/schema/15-s12-ordering.md"
       may_name:
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
+        - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md"
       derived_from: []

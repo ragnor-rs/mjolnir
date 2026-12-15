@@ -489,10 +489,17 @@ def _put_to_the_person(got: Decision) -> str:
 
 
 def _holds_titled(decider: Decider, root: str) -> bool:
-    """A recorded plan: every candidate, option, step and report line names its work by title."""
+    """A recorded plan: every candidate, option, step and report line names its work by title.
+
+    ⚠️ Each candidate and each step is held alone as well as the whole: the check reads a reference
+    as named where any occurrence carries a title, and a step's items are titled in an option or
+    the report too, so the whole alone would pass a step shown bare.
+    """
     got = decider(root, None, None, _ordering_of(["5", "12", "77"]))
     shown = _put_to_the_person(got)
+    lines = got["candidates_named"] + got["steps_named"]
     return (got["question"] is not None and named_work.bare(shown) == []
+            and all(named_work.bare(line) == [] for line in lines)
             and '#12 "Read the plan first"' in shown and '#13 "Name work by title"' in shown
             and f"#77 ({named_work.UNREAD}: planted: the tracker said no)" in shown)
 
