@@ -2960,6 +2960,7 @@ ANCHORS = {
     "writer": "statuses",
     "check": "readiness",
     "on_fail": "readiness",
+    "yields": "readiness",
 }
 
 

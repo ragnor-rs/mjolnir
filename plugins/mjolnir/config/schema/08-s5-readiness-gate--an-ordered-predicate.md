@@ -175,8 +175,8 @@ and a project stating nothing files as it always has.
 - **The mark is `label_absent`'s label and no other.** A key naming a label of its own would be the
   second statement the subsection above rules out, and could name a label the gate does not refuse.
   **A project stating `file_marked` while `readiness` configures no `label_absent` that never
-  yields, or more than one, is refused where the configuration is read.** With none there is no mark the gate refuses.
-  With two, the filing role would be choosing which one the item carries.
+  yields, or more than one, is refused where the configuration is read.** With none there is no
+  mark the gate refuses. With two, the filing role would be choosing which one the item carries.
 - **The questions are written on the item, never only in the reply.** `written_on` says where:
   under `comment`, in one comment written after the item is created; under `section`, in the body
   under `heading`, in the item's own language
