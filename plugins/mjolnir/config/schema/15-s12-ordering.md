@@ -68,14 +68,13 @@ unread, never as free. This was measured on 2026-12-15 (#713): the question offe
 session had claimed an hour earlier.
 
 The plan's **current step** is the first step that names an item or a value of the ordering
-record's grouping ([§ 40](43-s40-the-record-a-projects-ordering-is-kept.md#40-the-record-a-projects-ordering-is-kept-in-and-what-brings-one-into-existence)): its `sequence` under `order: stated`, the
-tracker's open values otherwise, each matched as a whole word. ⛔ **A current step naming a
-grouping value and no item has already answered which work**, so the start asks nothing. It takes
-the first free candidate the tracker holds open in that value, quotes the step in its reply, and
-tries the next such candidate where the gate stops one. An item a `carrier_routes` entry matches
-([§ 7](10-s7-carrier.md#an-item-a-project-routes-to-a-carrier-of-its-own)) is not the loop's work: it is named and
-never taken this way, and that is how an item kept for the person's own hands is marked. With no
-such candidate left, the question is put.
+record's grouping (§ 40): its `sequence` under `order: stated`, the tracker's open values
+otherwise, each matched as a whole word. ⛔ **A current step naming a grouping value and no item
+has already answered which work**, so the start asks nothing. It takes the first free candidate the
+tracker holds open in that value, quotes the step in its reply, and tries the next such candidate
+where the gate stops one. An item a `carrier_routes` entry matches (§ 7) is not the loop's work:
+it is named and never taken this way, and that is how an item kept for the person's own hands is
+marked. With no such candidate left, the question is put.
 
 ⛔ **Otherwise whether the ordering's first candidate serves the plan is the person's call, and the
 start does not make it.** The plan is the person's words, and deciding that a step such as *finish
