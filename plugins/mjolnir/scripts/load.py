@@ -2666,7 +2666,7 @@ def read_ordering(skills_root: str) -> tuple[Optional[list[str]], str]:
 def next_offered(
     skills_root: str | Path, flights: list[Flight], *, titles: Titles | None = None,
     orderer: Orderer | None = None, gate: Gate | None = None,
-    read: int = CANDIDATES_READ,
+    read: int = CANDIDATES_READ, namer: Callable[[str], str] | None = None,
 ) -> Offered:
     """The item the ordering offers next that can actually be taken.
 
@@ -2683,7 +2683,9 @@ def next_offered(
     line is routinely an item nobody can start. Where what holds a candidate
     could not be read it is offered with `unchecked` saying so, never as free;
     and past `read` candidates the answer is `cut`, never a longer wait.
+    `namer` names each item passed over, where a reader shows them with titles.
     """
+    naming = namer or named_item
     offered: Offered = {
         "item": None, "title": None, "title_unread": None, "passed_over": [],
         "unchecked": None, "cut": False, "unread": None,
@@ -2707,7 +2709,7 @@ def next_offered(
         match = carrier.KEYED_ITEM.match(bare)
         holder = held.get(bare) or (held.get(str(match.group(1))) if match else None)
         if holder is not None:
-            offered["passed_over"].append(f"{named_item(bare)} ({holder['said']})")
+            offered["passed_over"].append(f"{naming(bare)} ({holder['said']})")
             continue
         if gate is not None:
             if asked >= read:
@@ -2716,12 +2718,12 @@ def next_offered(
             asked += 1
             stopped, waiting, unread = gate(bare)
             if stopped:
-                offered["passed_over"].append(f"{named_item(bare)} ({'; '.join(stopped)})")
+                offered["passed_over"].append(f"{naming(bare)} ({'; '.join(stopped)})")
                 continue
             if waiting:
                 offered["passed_over"].append(
-                    f"{named_item(bare)} (blocked by "
-                    f"{', '.join(named_item(one) for one in waiting)})"
+                    f"{naming(bare)} (blocked by "
+                    f"{', '.join(naming(one) for one in waiting)})"
                 )
                 continue
             offered["unchecked"] = unread
