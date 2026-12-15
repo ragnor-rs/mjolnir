@@ -200,6 +200,12 @@ carrying the same header over one row.
 |---|---|---|---|
 | 82 | An item the person writes by hand, which the starting role could neither enter nor hand to a carrier, so one project gated such items out and claimed them by hand | **`carrier_routes` gains the one value the toolkit ships: `kind: person`, naming no carrier.** The person ruled it when the item was filed (#700). It is not a new key or mode, and it reverses § 7's *the toolkit ships no such carrier* for this one value; § 36 is not reached, since a route sets which carrier a leg the loop already has is entered through. The start gates and claims such an item as any other and ends on the person's working brief. The person does the work and enters the finishing role, which writes no commit of its own and asks the person to commit what is uncommitted. The reviewing leg records findings and fixes none, and a return goes to the person | [schema § 7 → An item routed to the person](../plugins/mjolnir/config/schema/10-s7-carrier.md#an-item-routed-to-the-person) |
 
+### 83. Which way history moves between an item branch and its base
+
+| # | Divergence | Ruling | Outcome lives in |
+|---|---|---|---|
+| 83 | A change whose base moved was fixed by a rebase of its pushed branch, which needed a force push the harness refused and the person was asked to run by hand; nothing said which way the base is taken | **The base is merged into an item branch and pushed, and no merge commit reaches a held branch.** The person ruled it when the item was filed (#717). A change lands by the host's merge under `host.landing.method`, and a held branch takes its own remote by a fast-forward. `merge_commit` is not refused, since an adopter states it: the host's merge of a change is then the one merge commit admitted. A guard holds both rules at the call, over an approval and over a prompt alike | [schema § 2 → Which way history moves](../plugins/mjolnir/config/schema/05-s2-code-host.md#which-way-history-moves-between-an-item-branch-and-its-base), [schema § 7 → held at the call](../plugins/mjolnir/config/schema/10-s7-carrier.md#which-way-a-branchs-history-moves-held-at-the-call) |
+
 ### Where a ruling overrode a stated counter-argument
 
 - **(8) was procedure and is now a choice.** It held that a project able to configure it would be

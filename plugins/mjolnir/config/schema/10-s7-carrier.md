@@ -343,14 +343,15 @@ states.
 
 **A local merge is held where it lands and nowhere else.** Merging the base into a work branch is
 free, and so is bringing a held branch level with its own remote — its upstream, or the same name on
-a remote — since neither lands a change. A merge or pull already begun and then continued or
-abandoned is free too, having been held when it began. A ref that is the head of no open change, or
-of several, is refused rather than merged, and so is a merge of more than one change at once: each
-would need its own record. The directory the branch is read in is where the call runs, moved by
-`-C` and by a `cd` before it in the same call, and a branch the call checks out before merging is
-the one merged into. A lone `-` names no change and is refused. ⚠️ The integration branch is what a
-remote records as its default, read locally; a clone recording none holds only what `protected`
-names.
+a remote — since neither lands a change; [the direction
+rule](#which-way-a-branchs-history-moves-held-at-the-call) still holds the second to a form that
+writes no merge commit. A merge or pull already begun and then continued or abandoned is free too,
+having been held when it began. A ref that is the head of no open change, or of several, is refused
+rather than merged, and so is a merge of more than one change at once: each would need its own
+record. The directory the branch is read in is where the call runs, moved by `-C` and by a `cd`
+before it in the same call, and a branch the call checks out before merging is the one merged into.
+A lone `-` names no change and is refused. ⚠️ The integration branch is what a remote records as its
+default, read locally; a clone recording none holds only what `protected` names.
 
 ⛔ **The administrator override is refused unless the project states
 [`admin_override: allowed`](05-s2-code-host.md#how-a-pull-request-lands)**, whatever is recorded; where it is allowed
@@ -358,7 +359,37 @@ the merge is still held to the record.
 
 ⚠️ These routes do not reach a push of commits to a held branch that no merge made, a merge made by
 a program the call does not name, or an address assembled at run time from pieces; none of them is
-claimed covered.
+claimed covered. A push carrying a merge commit is reached by [the direction rule's
+guard](#which-way-a-branchs-history-moves-held-at-the-call) and by none of these routes.
+
+### Which way a branch's history moves, held at the call
+
+**[§ 2's direction rule](05-s2-code-host.md#which-way-history-moves-between-an-item-branch-and-its-base)
+is held by the same guard as the merge, on four calls.** Each refusal names the rule and the call
+to make instead.
+
+| the call | refused where | what the refusal sends the session to |
+|---|---|---|
+| a force push — `--force`, `-f`, `--force-with-lease`, `--force-if-includes`, or a `+` refspec | the branch it updates is not held and is the head of an open change | merging the base into the branch and pushing without force |
+| a local merge or pull into a held branch | it states none of `--ff-only`, `--squash`, or for a pull `--rebase` | the host's merge of the change, or `--ff-only` from the branch's own remote |
+| a push onto a held branch | what it carries holds a commit with more than one parent, that no held branch on the remote holds yet | rebuilding the branch without the merge commit |
+| the host's merge call — the client's subcommand or the endpoint | its method is `merge` (the endpoint's when it names none) and [`method`](05-s2-code-host.md#how-a-pull-request-lands) is `squash` or `rebase` | naming the project's method on the merge |
+
+**This guard is held over an approval and over a prompt alike.** A merge the record admits is still
+refused when it would write a merge commit onto a held branch, and a merge put to the person at the
+prompt is refused instead of asked: the person would be approving the merge commit. Where the record
+refuses the merge too, the refusal names both, this rule first, so the session is not sent for an
+approval this guard then refuses. Every command in a call is read, so a host merge or a linear pull
+earlier in it hides nothing after it.
+
+**A read it could not make refuses, naming the read** — the open change a force push would rewrite,
+and the commits a push onto a held branch carries. Each act rewrites or adds to history other
+sessions read, so it falls in the irreversible row [below](#which-direction-a-guard-fails-in). The
+open-change read is one host call within the guard's own bound.
+
+⚠️ What it does not reach: a push whose branch is assembled at run time, a deletion, `--all`,
+`--mirror`, a push naming no branch whose git setting pushes to a name other than its own, and a
+git setting that makes a bare pull fast-forward only — the call states the flag or is refused.
 
 ### A done check a person answers holds the merge before the ask does
 
