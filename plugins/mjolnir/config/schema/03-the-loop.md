@@ -627,8 +627,8 @@ figure is wanted it is read from its source at that moment: a part's size is
 answer, never a line of the index.
 
 Three figures are not this. A **recorded measurement** — dated, or about another project — states
-what was true when it was taken. A **configured limit**, such as § 38's size ceilings, does not follow
-a file's edits. A **figure a carrier prints** is read the moment it is wanted.
+what was true when it was taken. A **configured limit**, such as § 38's size ceilings, does not
+follow a file's edits. A **figure a carrier prints** is read the moment it is wanted.
 
 The surface's index is the measured case: each entry carried its part's size, so every change to
 the surface rewrote it. The checker's check 15 refuses a size or a line count stated beside a file

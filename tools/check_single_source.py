@@ -1450,9 +1450,12 @@ def check_no_artifact_carries_a_figure_computed_from_the_repositorys_files(
     problems = []
     for path in [SURFACE] + tree.parts + tree.prose:
         text = tree.text.get(path, "")
-        shown = shown_lines(text)
+        # ⛔ Fences only: `shown_lines` covers inline code too, and a backticked path is one of
+        # the two ways a line names the file its figure is about.
+        fenced = {index for begin, end in fences(text)
+                  for index in range(begin, len(text.splitlines()) if end is None else end + 1)}
         for index, line in enumerate(text.splitlines()):
-            if index in shown or ISO_DATE.search(line) or not SIZE_FIGURE.search(line):
+            if index in fenced or ISO_DATE.search(line) or not SIZE_FIGURE.search(line):
                 continue
             for named in FILE_NAMED.finditer(line):
                 target = named.group(1) or named.group(2)
