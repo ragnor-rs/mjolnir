@@ -399,6 +399,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   [56-s53-the-running-change-a-persons.md](schema/56-s53-the-running-change-a-persons.md)
   - What the project states
   - What the finishing role does with it
+  - The running change as the role found it, and a step it cannot take
   - The try-it carrier, and what it holds
 - 54. The static type check the code mjolnir runs is held to
   [57-s54-the-static-type-check-the-code-mjolnir.md](schema/57-s54-the-static-type-check-the-code-mjolnir.md)

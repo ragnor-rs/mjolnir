@@ -1303,6 +1303,7 @@ documents:
         - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
+        - "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
         - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
         - "plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md"

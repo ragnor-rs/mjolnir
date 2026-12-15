@@ -2431,6 +2431,58 @@ def bundled_skill_lines() -> list[str]:
     return found
 
 
+# § 53 → The running change as the role found it: a step the session is refused is put to the
+# person on its own, never inside a person-answered check's question (#732).
+SETUP_WORDS = re.compile(
+    r"\b(?:re)?start(?:ing)?\b|\b(?:bring|stand|spin)(?:ing)? (?:\w+ )?up\b|"
+    r"\brebuild(?:ing)?\b|\breset(?:ting)?\b|\b(?:re)?launch(?:ing)?\b|\brepair(?:ing)?\b|"
+    r"\breinstall(?:ing)?\b",
+    re.IGNORECASE)
+FOLDING_WORDS = re.compile(
+    r"\b(?:in|inside|within|into|part of) (?:the|its|that|this|one) "
+    r"(?:`[^`]+` |check'?s? )?question\b|\bfold(?:s|ed|ing)?\b|"
+    r"(?P<sequence>\b(?:and|then) (?:then )?(?:check|verify|look at|confirm|answer)\b)",
+    re.IGNORECASE)
+
+
+def folded_steps(text: str) -> list[str]:
+    """Every sentence in `text` that folds a setup step into a person-answered check's question.
+
+    A sentence naming such a check and a setup act, with a folding phrase no negation stands
+    within a few words before in its own clause -- the shape `bundled_asks` reads for the merge
+    ask. Every fold in the sentence is read, so a negated one does not clear a later one; a
+    sequencing phrase folds only after a setup act in the same clause.
+    """
+    checks = [name for name in questions(vocabulary=DONE_VOCABULARY) if name in questions()]
+    found: list[str] = []
+    paragraphs: list[str] = re.split(r"\n\s*\n", text)
+    for paragraph in paragraphs:
+        sentences: list[str] = re.split(r"(?<=[.!?])\s+", " ".join(paragraph.split()))
+        for sentence in sentences:
+            if not (SETUP_WORDS.search(sentence) and any(name in sentence for name in checks)):
+                continue
+            for folded in FOLDING_WORDS.finditer(sentence):
+                before = sentence[:folded.start()]
+                clause = before[max(before.rfind(";"), before.rfind(":")) + 1:]
+                if NEGATING_WORDS.search(clause):
+                    continue
+                if folded.start("sequence") >= 0 and not SETUP_WORDS.search(clause):
+                    continue
+                found.append(sentence)
+                break
+    return found
+
+
+def folded_skill_lines() -> list[str]:
+    """`folded_steps` over every skill, reference and agent file this plugin ships."""
+    plugin = Path(__file__).resolve().parent.parent
+    found: list[str] = []
+    for path in sorted([*plugin.glob("skills/**/*.md"), *plugin.glob("agents/*.md")]):
+        found.extend(f"{path.relative_to(plugin)}: {sentence}"
+                     for sentence in folded_steps(path.read_text(encoding="utf-8")))
+    return found
+
+
 def _policy_refusal(config: Reading, slug: str, number: str, head: str,
                     answer: dict[str, str]) -> str:
     """Why a record § 49's policy wrote does not allow this merge; empty where it does.
@@ -6894,6 +6946,38 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         shipped = bundled_skill_lines()
         check("the shipped skills and references carry no bundling sentence", not shipped,
               "; ".join(shipped)[:300])
+
+        out.append("")
+        out.append("No skill folds a setup step into a person-answered check's question:")
+        # The measured case (#732): the stack the plan's tests stopped, its restart put to the
+        # person inside the check, so the answer could not be recorded and the check came twice.
+        for prose in (
+            "Put `human_verification` asking the person to start the stack and then check the bot.",
+            "Fold the restart of the containers into the `human_verification` question.",
+            "Ask the person to restart the services inside the `checklist_ticked` question.",
+            "Where the stack is down, put `human_verification` as: bring it up, then verify.",
+            # A negated fold early in the sentence does not clear a later one.
+            "The step is not folded into the check; ask the person to restart the stack and "
+            "then verify in `human_verification`.",
+        ):
+            check(f"the planted {prose[:40]!r} reddens", bool(folded_steps(prose)),
+                  repr(folded_steps(prose)))
+        for prose in (
+            "A step the session is refused, such as starting the stack, is put to the person on "
+            "its own before `human_verification`, and is never part of the check's question.",
+            "Put `human_verification` on its own once the stack reads as started again.",
+            "`human_verification` is put only after this role has exercised the running change.",
+            "Ask the person to start the stack, read it back, and only then put "
+            "`human_verification`.",
+            # Ordinary sequencing after no setup act, and an inflection naming no step.
+            "Put `human_verification` once the stack reads as started, and then confirm the "
+            "answer is recorded.",
+        ):
+            check(f"the conforming {prose[:40]!r} stays green", not folded_steps(prose),
+                  repr(folded_steps(prose)))
+        folded = folded_skill_lines()
+        check("the shipped skills and references fold no setup step into such a question",
+              not folded, "; ".join(folded)[:300])
 
         out.append("")
         out.append("A local merge into a held branch is held to the change it lands:")
