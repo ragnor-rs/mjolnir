@@ -1927,7 +1927,9 @@ def _holding_suite(planted: Path) -> int:
     # The host's record itself, through a planted client: a merged request carrying the tree's
     # commit lands the branch whether that commit is its head or one behind it, and a request
     # carrying neither leaves it held.
-    git("remote", "add", "origin", "https://github.com/example/repository.git")
+    # ⚠️ This project's own address, as `prune.py`'s suite plants it: the planted client answers
+    # whatever it is asked about, and any other slug is a repository this plugin would be naming.
+    git("remote", "add", "origin", "https://github.com/ragnor-rs/mjolnir.git")
     behind = git("rev-parse", "HEAD")
     client = planted / "client"
     client.mkdir()
