@@ -11,18 +11,18 @@ Four things have to agree: the **live set**, its **tiers**, the **dependency rel
 edits that are mechanical, and asks about the ones that are judgement.
 
 This role's key is `close_out`, whatever this carrier is named — what
-[`§ 7`](../../config/schema.md#7-carrier)'s `carriers` maps; the carrier's own name is a different
+[`§ 7`](../../config/schema/10-s7-carrier.md#7-carrier)'s `carriers` maps; the carrier's own name is a different
 string by that section's rule, and a key read for this role is never another role's.
 
-⛔ **Where the record lives is [`§ 40`](../../config/schema.md#40-the-record-a-projects-ordering-is-kept-in-and-what-brings-one-into-existence)
+⛔ **Where the record lives is [`§ 40`](../../config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#40-the-record-a-projects-ordering-is-kept-in-and-what-brings-one-into-existence)
 and is never assumed.** A project keeps its order of work in one of its tracker's own groupings
 or in a document outside every tree; the reader resolves the carrier and the command below reads
 it. A project whose record is `none` is a **stop with the key named**, which is that section's own
 answer.
 
 This role leaves no audit trail, by
-[`§ The loop → An artifact states what is true now`](../../config/schema.md#an-artifact-states-what-is-true-now)
-and [`§ 40 → What a pass may not do`](../../config/schema.md#what-a-pass-may-not-do-whatever-the-carrier).
+[`§ The loop → An artifact states what is true now`](../../config/schema/03-the-loop.md#an-artifact-states-what-is-true-now)
+and [`§ 40 → What a pass may not do`](../../config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#what-a-pass-may-not-do-whatever-the-carrier).
 The record states the order that is true **now**; everything about the pass itself goes in the reply
 (step 6). The baseline holds the state drift is measured from, not an account of a pass.
 
@@ -33,17 +33,17 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
 ```
 
 The shared opening and reply rules are
-[`§ 7`](../../config/schema.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
+[`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.
 
 The facets this role reads: where the record is kept, the tiers an ordering may carry
-([`§ 4.6`](../../config/schema.md#46-priority)), what the tracker can be asked
-([`§ 3`](../../config/schema.md#the-operations-and-what-an-absent-capability-does)), and whether
+([`§ 4.6`](../../config/schema/07-s4-work-item-facets.md#46-priority)), what the tracker can be asked
+([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)), and whether
 this role is mapped at all.
 
 Where the record is a grouping and states no order between groupings, which grouping arrives on
 this role's invocation —
-[`§ 4.8`](../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s `current` is
+[`§ 4.8`](../../config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s `current` is
 read by this role under neither of its values, so the value is handed over with `--in`
 and a pass given none **stops naming what it needs**. ⛔ Never resolved to whatever the tracker
 answered with: an order read off the wrong time box is the one wrong answer that looks right.
@@ -51,7 +51,7 @@ answered with: an order read off the wrong time box is the one wrong answer that
 Where the record states an order between its groupings (`ordering.record.order`), a pass reads every
 grouping at once and refuses `--in`. Where the order comes from, and what a pass over the groupings
 reports, are
-[`§ 40 → The order between groupings`](../../config/schema.md#the-order-between-groupings-and-what-a-pass-over-them-reports).
+[`§ 40 → The order between groupings`](../../config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#the-order-between-groupings-and-what-a-pass-over-them-reports).
 
 ## 2. One read
 
@@ -71,7 +71,7 @@ no tracker bumps an item's own modification time when an edge changes, so a quer
 cannot see it and the baseline comparison can.
 
 Every absence in that report is an absence and never a zero
-([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)): an item whose
+([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)): an item whose
 blockers could not be asked for, a closing change the tracker holds nothing about, an item no status
 maps, a read that filled its own bound. Each of those goes in the reply as unestablished.
 
@@ -82,11 +82,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/close_out.py" --startable
 ```
 
 The *may* question alone: every live item whose blockers have all left the live set, grouped by the
-tier [`§ 4.6`](../../config/schema.md#46-priority) carries. It reads no record and no baseline, so
+tier [`§ 4.6`](../../config/schema/07-s4-work-item-facets.md#46-priority) carries. It reads no record and no baseline, so
 it is the one
 mode that answers for a project whose record does not exist yet.
 It is not an ordering — which item to take next is
-[`§ 12`](../../config/schema.md#12-ordering)'s answer, read from the record § 40 states.
+[`§ 12`](../../config/schema/15-s12-ordering.md#12-ordering)'s answer, read from the record § 40 states.
 
 ### No ordering record yet
 
@@ -94,7 +94,7 @@ The read stops on a project that keeps none, because the four things that have t
 to agree with. The stop is not a bootstrap: a run taken from the wrong place can fail to find a
 record that exists, and drafting on that stop writes a second ordering nobody reads. A stop that
 names a missing directory is a different answer
-([`§ 40`](../../config/schema.md#a-directory-that-outlives-a-checkout-and-the-two-ways-one-goes-missing)):
+([`§ 40`](../../config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#a-directory-that-outlives-a-checkout-and-the-two-ways-one-goes-missing)):
 the record may exist elsewhere, so the value is checked with the person before anything is drafted.
 Check that the record the stop names is the one this project states, then opt in:
 
@@ -127,7 +127,7 @@ above, and every item carries the blockers that hold it.
    ```
 
    That act carries no approval of its own, by
-   [`§ 40`](../../config/schema.md#an-ordering-that-does-not-exist-yet-and-the-one-act-that-is-the-persons):
+   [`§ 40`](../../config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#an-ordering-that-does-not-exist-yet-and-the-one-act-that-is-the-persons):
    what the person approves is an *order of work*, and a grouping is a named set. Placing items
    into it is the ordinary pass.
 
@@ -135,12 +135,12 @@ A record brought into existence carries no account of having been drafted.
 
 ## 3. Tiers — count, never infer
 
-The axis is [`§ 4.6`](../../config/schema.md#46-priority)'s — the carrier, the values and their
+The axis is [`§ 4.6`](../../config/schema/07-s4-work-item-facets.md#46-priority)'s — the carrier, the values and their
 order, read by the command above and printed in its report. An item carrying no tier is
 **unranked**, which is a legitimate state and not the lowest one.
 
 Never derive a tier from a place, a relation, or this report, which is
-[`§ 40`](../../config/schema.md#the-one-directory-why-it-is-marked-and-what-is-not-a-key-here)'s
+[`§ 40`](../../config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#the-one-directory-why-it-is-marked-and-what-is-not-a-key-here)'s
 rule: a place is yield and a relation is a hard constraint, and neither is importance. Raising or
 lowering a tier its author or the person running this already set is not this role's call — ask,
 with the options. Same for anything the report prints as outside the stated set.
@@ -158,7 +158,7 @@ one, and a silent omission is ignorance, not tolerance.
 
 - **No relation** is an answer to state in the reply, not a blank.
 - A relation is written through the port's `link_dependency` and never as a line of prose in a
-  body, which is [`§ 3 → An edge is a relation`](../../config/schema.md#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it).
+  body, which is [`§ 3 → An edge is a relation`](../../config/schema/06-s3-tracker-port.md#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it).
 - Where a place's argument turns on a relation that does **not** exist, the record says so as a
   standing fact — *this one is yield, not a constraint* — and never as the story of an edge somebody
   removed.
@@ -185,7 +185,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/close_out.py" --stamp --tested <the numbe
 | `ORDER CONFLICT`, `NOT IN THE ORDER`, `NOT HELD`, `UNORDERED` | the stated order and the tracker disagree. Which side is wrong is the person's call, asked in step 6 |
 
 Under a grouping record, a landed item in its grouping is not a finding and is never taken out
-([`§ 40`](../../config/schema.md#40-the-record-a-projects-ordering-is-kept-in-and-what-brings-one-into-existence)).
+([`§ 40`](../../config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#40-the-record-a-projects-ordering-is-kept-in-and-what-brings-one-into-existence)).
 The grouping keeps it as the record of what shipped.
 
 Only the membership places an item; naming it in an argument places nothing. Record the cost where a
@@ -197,7 +197,7 @@ untested relation is unprocessed, and processing it is what this role is for.
 
 ⛔ **Another session's residue is reported and never repaired** — as the placements that moved, and
 whose it is as unestablished, neither carrier's record carrying an author
-([`§ 40`](../../config/schema.md#what-a-pass-may-not-do-whatever-the-carrier)). Several sessions
+([`§ 40`](../../config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#what-a-pass-may-not-do-whatever-the-carrier)). Several sessions
 share one backlog and the record has no lock, so the edit is made this way:
 
 1. Re-read the place immediately before editing it, and check the report's own reading of the
@@ -217,22 +217,22 @@ or a question for step 6.
 ## 6. The reply
 
 The reply opens with the position statement, by
-[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). What this section
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else). What this section
 lists takes the form and the place
-[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
 for it.
 A go this role needs is asked for in the pass and a wait is waited out, by
-[`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+[`§ The loop`](../../config/schema/03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
 Register, and the language, are
-[`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s. The reply carries:
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)'s. The reply carries:
 
 - what was resolved: the project, the record and its carrier;
 - the figures after the final run — the live set, the relations, what is placed, what is in
   violation;
 - every edit made, by place;
 - every reading that could not be established, named rather than omitted
-  ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)): an item whose
+  ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)): an item whose
   blockers went unread, a closing change the tracker holds nothing about, an item no status maps, a
   read that filled its bound, and the ordering question a grouping-carried record states no order
   for, or whose stated order the tracker left unreadable;
@@ -240,7 +240,7 @@ Register, and the language, are
 - another session's residue, as the placements that moved, with whose it is stated as
   unestablished;
 - anything that needs the person running this, asked with the options
-  ([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)): a tier outside the stated
+  ([`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)): a tier outside the stated
   set, a contradicted record, a place whose argument you cannot write, an ordering that has to be
   brought into existence.
 
@@ -251,4 +251,4 @@ Register, and the language, are
 ```
 
 Read from this file and declared nowhere else, by
-[`§ Whether a project can adopt`](../../config/schema.md#whether-a-project-can-adopt-this-procedure-at-all-and-the-check-that-answers-it).
+[`§ Whether a project can adopt`](../../config/schema/64-whether-a-project-can-adopt-this.md#whether-a-project-can-adopt-this-procedure-at-all-and-the-check-that-answers-it).

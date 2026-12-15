@@ -930,7 +930,7 @@ VIOLATIONS: list[tuple[str, str, Callable[[Change], Change]]] = [
     ("no work added with no owner", "a remedy handed to an unnamed person",
      _plant_marker("docs/x.md", "Somebody should narrow the arm once the facet lands.")),
     ("no work added with no owner", "work parked on a later change",
-     _plant_marker("plugins/mjolnir/config/schema.md",
+     _plant_marker("plugins/mjolnir/config/schema/03-the-loop.md",
                    "The second half is left for a later item.")),
     ("no work added with no owner", "a future change named as the owner",
      _plant_marker("docs/x.md", "A later change will carry the sweep arm.")),

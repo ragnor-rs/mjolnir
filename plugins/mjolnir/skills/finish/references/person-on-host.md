@@ -1,12 +1,12 @@
 # Finish: `merge.mode: person_on_host`, steps 8, 10 and 11
 
 **Where the project states `merge.mode: person_on_host`, the merge is the person's on the host, and
-this step stops here.** [`§ The loop → A merge a person makes on the host`](../../../config/schema.md#a-merge-a-person-makes-on-the-host)
+this step stops here.** [`§ The loop → A merge a person makes on the host`](../../../config/schema/03-the-loop.md#a-merge-a-person-makes-on-the-host)
 states the rule. What this role does under it:
 
 - **Before the merge, step 8's six establishments are made exactly as they are under `ask`.** Then
   the reply names the change by its address on the host, read as
-  [*The ask names the change by its address on the host*](../../../config/schema.md#the-ask-names-the-change-by-its-address-on-the-host)
+  [*The ask names the change by its address on the host*](../../../config/schema/03-the-loop.md#the-ask-names-the-change-by-its-address-on-the-host)
   states, on the `PR` line, with the person's merge in the brackets of the `Current step` line. It
   also quotes the
   reviewing leg's record and the `Evidence` summary, as an ask would. ⛔ No merge call is made, the
@@ -22,7 +22,7 @@ states the rule. What this role does under it:
 Step 10, around the release:
 
 **Under `merge.mode: person_on_host` one command comes before the release and one after it**, by
-[`§ The loop → A merge a person makes on the host`](../../../config/schema.md#a-merge-a-person-makes-on-the-host).
+[`§ The loop → A merge a person makes on the host`](../../../config/schema/03-the-loop.md#a-merge-a-person-makes-on-the-host).
 Each reads the host's record of the change again, and exits 4 without acting on a change the host
 does not report merged:
 
@@ -32,7 +32,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prune.py" host-merged stop --change <owne
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prune.py" host-merged forward --change <owner>/<repo>#<number> --skills-root <skills-root>
 ```
 
-`stop` is [`stop_on_merge`](../../../config/schema.md#the-resource-a-merged-changes-tree-holds)'s stop,
+`stop` is [`stop_on_merge`](../../../config/schema/13-s10-branch-model.md#the-resource-a-merged-changes-tree-holds)'s stop,
 and says so where that key is off. `forward` fast-forwards the shared checkout's copy of the base
 branch, or says why it left the checkout untouched. Both lines go in the reply as they came back.
 Exit 3 means the project states another value, and neither command is run under one.

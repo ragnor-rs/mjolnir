@@ -1594,7 +1594,7 @@ def _refused_go(token: str) -> bool:
 
 
 def _surface_efforts() -> list[str]:
-    with open(reader.SURFACE, encoding="utf-8") as handle:
+    with reader.open_surface(reader.SURFACE) as handle:
         facts = reader.surface_facts(handle.read())
     return reader.vocabulary(facts, reader.LEVELS_COMPOSING_EFFORT, "a composing effort")
 

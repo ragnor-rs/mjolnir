@@ -4,7 +4,7 @@ Contents: writing the governed sections for the triple's audience, the register 
 write and on the fetched text, and what the reply carries.
 
 **Who the item's sections are written for is the project's own triple**, where it states one —
-[`§ 8 → Who a work item is written for`](../../../config/schema.md#who-a-work-item-is-written-for)
+[`§ 8 → Who a work item is written for`](../../../config/schema/11-s8-language-register-audience--per-artifact.md#who-a-work-item-is-written-for)
 states which sections it governs and which it exempts. Write every governed section in the triple's
 register for its audience, whatever register the request arrived in, and keep code, paths and
 identifiers for the sections it exempts. Then read the body for what slipped through:

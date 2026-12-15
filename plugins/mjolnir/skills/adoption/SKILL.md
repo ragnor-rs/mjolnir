@@ -10,15 +10,15 @@ Four facts per project, never averaged into one: whether the plugin **resolves**
 **configuration** exists that the shared reader accepts, what the **tracker port** answers for its
 kind, and which of the loop's **roles** it carries against which this toolkit ships. The first is
 read for the optional second plugin as well, by
-[`§ Whether a project can adopt → Four facts`](../../config/schema.md#four-facts-and-the-third-value-of-the-answer).
+[`§ Whether a project can adopt → Four facts`](../../config/schema/64-whether-a-project-can-adopt-this.md#four-facts-and-the-third-value-of-the-answer).
 
 Which projects, and every value about them, arrive on the invocation. Nothing in this directory
 names a project, a directory, a tracker or a path, by
-[`§ Whether a project can adopt → Every per-project value arrives on the invocation`](../../config/schema.md#every-per-project-value-arrives-on-the-invocation).
+[`§ Whether a project can adopt → Every per-project value arrives on the invocation`](../../config/schema/64-whether-a-project-can-adopt-this.md#every-per-project-value-arrives-on-the-invocation).
 A target left off the list is not reported as missing, because nothing here knows it exists.
 
 The shared opening and reply rules are
-[`§ 7`](../../config/schema.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
+[`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.
 
 ## 1. One read
@@ -61,7 +61,7 @@ Read the report before concluding anything, and do not re-derive its figures by 
 comes from the trees, the reader, the port or the host.
 
 Then, for each target that has a configuration, how much of what mjolnir would run there is
-untyped — [`§ 54 → The inventory`](../../config/schema.md#the-inventory-of-what-a-project-runs):
+untyped — [`§ 54 → The inventory`](../../config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#the-inventory-of-what-a-project-runs):
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/inventory.py" --skills-root <target path>
@@ -73,7 +73,7 @@ unread rather than as a target with no untyped code. A target with no configurat
 for the listing to read, and the reply says the figure is unread for it.
 
 A target whose configuration states a baseline
-([`§ 54 → The baseline`](../../config/schema.md#the-baseline-and-the-ratchet-that-holds-it)) is
+([`§ 54 → The baseline`](../../config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#the-baseline-and-the-ratchet-that-holds-it)) is
 offered its burn-down:
 
 ```bash
@@ -90,11 +90,11 @@ A carrier this toolkit ships declares its own class in its own file — a skill 
 hook in its script — and nothing in this directory lists them, so a change that ships a carrier
 cannot ship it unclassified. When the check reports one, the remedy is a line in the carrier's own
 file, stated at
-[`§ Whether a project can adopt → Which carriers are classified, and where`](../../config/schema.md#which-carriers-are-classified-and-where-each-classification-lives).
+[`§ Whether a project can adopt → Which carriers are classified, and where`](../../config/schema/64-whether-a-project-can-adopt-this.md#which-carriers-are-classified-and-where-each-classification-lives).
 
 A carrier a *target* carries is classified by `--carriers`, which is that project's fact. A
 project's own `carriers:` block is not this and cannot become it:
-[`§ 7`](../../config/schema.md#7-carrier) states which roles a project carries and by which kind,
+[`§ 7`](../../config/schema/10-s7-carrier.md#7-carrier) states which roles a project carries and by which kind,
 which says nothing about a basename on its disk, and a target that has written no configuration
 would have no answer at all.
 
@@ -157,12 +157,12 @@ project fact off a probe.
 ## 6. The reply
 
 The reply opens with the position statement, by
-[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). What this section
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else). What this section
 lists takes the form and the place
-[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
 for it.
 A go this role needs is asked for in the pass and a wait is waited out, by
-[`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+[`§ The loop`](../../config/schema/03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
 The shape of the reply here:
 
@@ -176,7 +176,7 @@ The shape of the reply here:
   which of the causes in § 4 it was, since one of them is the invocation's and the rest are a
   tree's.
 - No audit trail, by
-  [`schema § The loop → An artifact states what is true now`](../../config/schema.md#an-artifact-states-what-is-true-now):
+  [`schema § The loop → An artifact states what is true now`](../../config/schema/03-the-loop.md#an-artifact-states-what-is-true-now):
   a run's own account of what moved belongs nowhere.
 
 ## What this carrier is
@@ -186,5 +186,5 @@ The shape of the reply here:
 ```
 
 Read from this file and declared nowhere else, by
-[`§ Whether a project can adopt`](../../config/schema.md#whether-a-project-can-adopt-this-procedure-at-all-and-the-check-that-answers-it)
+[`§ Whether a project can adopt`](../../config/schema/64-whether-a-project-can-adopt-this.md#whether-a-project-can-adopt-this-procedure-at-all-and-the-check-that-answers-it)
 — which is also what admits a carrier here that is no leg of the loop.

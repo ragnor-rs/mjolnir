@@ -2,7 +2,7 @@
 
 A module here states a `KIND` and an `ADAPTER` and **is** an install; the rule
 and its reasoning are
-[`schema.md § 3`](../../config/schema.md#3-tracker-port), which this package
+[`schema.md § 3`](../../config/schema/06-s3-tracker-port.md#3-tracker-port), which this package
 points at rather than restating. ⚠️ **Which port a module answers for is which
 directory it sits in** — § 26 makes the directory one of the three facts a port's
 own marker carries, so a module here answers for § 3's port and a module in the

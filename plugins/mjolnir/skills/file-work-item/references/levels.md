@@ -3,7 +3,7 @@
 Contents: the question put on exit 5, and the two drafting stages run in agents on exit 3.
 
 On exit 5 the dispatch would name a family above the session's, and the one question
-[`§ 57`](../../../config/schema.md#what-a-role-does-with-its-level) puts first is `question`, put
+[`§ 57`](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level) puts first is `question`, put
 through the harness's question tool as printed; `check` then runs again with `--answer` and the
 answered option's `answer`, and that `--answer` goes on every later `check` and `dispatch` this
 pass makes for this role. On exit 3 the drafting runs in agents dispatched fresh (never a fork)

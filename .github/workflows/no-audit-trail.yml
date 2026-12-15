@@ -5,7 +5,7 @@ name: No audit trail
 # rule its siblings here cite too.
 #
 # ⛔ The rule itself is in no line of this file: it is
-# plugins/mjolnir/config/schema.md#an-artifact-states-what-is-true-now, and what the check does
+# plugins/mjolnir/config/schema/03-the-loop.md#an-artifact-states-what-is-true-now, and what the check does
 # not reach is stated once in docs/single-source-of-truth.md.
 
 on:

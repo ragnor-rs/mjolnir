@@ -333,7 +333,7 @@ def self_test() -> int:
         return answer["conditions"][0] if answer["conditions"] else {}
 
     print("The readings, one per condition the surface states:")
-    with open(config.SURFACE, encoding="utf-8") as handle:
+    with config.open_surface(config.SURFACE) as handle:
         facts = config.surface_facts(handle.read())
     stated = facts["enums"].get("deploy.tree.condition") or []
     check(

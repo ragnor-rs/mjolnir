@@ -2,7 +2,7 @@
 
 ⛔ **Where the project states `test_tiers.at_release`, the grouping is not marked released until its
 runs hold at the commit the target serves**, by
-[`§ 56`](../../../config/schema.md#56-the-runs-a-release-takes-at-the-head-it-releases). This role
+[`§ 56`](../../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases). This role
 launches nothing at a target. It reads the record, in a tree standing at that commit:
 
 ```bash
@@ -16,7 +16,7 @@ refusal, the grouping staying open. The runs are the releasing role's, taken bef
 bump, which is the one commit they stand across.
 
 **Otherwise the mark goes through the port, and the writer read is
-[`§ 4.8`](../../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s `closed_by`
+[`§ 4.8`](../../../config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s `closed_by`
 and never a status's**:
 
 ```bash
@@ -32,10 +32,10 @@ the writer guard sits inside the resolution, exactly as step 8's does for a stat
   about the items, and items refused for theirs say nothing about the close. The reply reports both.
 - ⛔ **Where the capability is absent the run names the step and the grouping it is about, by the
   value this deploy read, continues, and the reply records the grouping as still open.** That is
-  [`§ 3`](../../../config/schema.md#the-operations-and-what-an-absent-capability-does)'s stated
+  [`§ 3`](../../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)'s stated
   fallback — never a grouping reported as marked, nor a step dropped in silence. No address is
   composed for it: where a person goes to mark it is the tracker's own fact, which
-  [`the boundary`](../../../config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls)
+  [`the boundary`](../../../config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)
   bars this role from inventing.
 - **After step 8 and not before it.** A grouping marked released over items that did not move is
   a release announced for work the tracker still shows as unreleased.

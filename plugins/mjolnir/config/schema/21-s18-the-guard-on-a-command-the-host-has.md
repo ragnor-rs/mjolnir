@@ -1,0 +1,213 @@
+## 18. The guard on a command the host has already run
+
+```yaml
+already_run:                 # the guard on a local run the host's own runs have already made
+  never_guard: ["<a command this guard never refuses, whatever the host has run>"]  # required
+  escape: "<the environment variable that stands one refusal down>"  # absent where there is none
+  operational_when: "<a command printing `operational` where the host can run these jobs>"
+  unguarded_when_set: ["<a variable a call sets, which takes it out of this guard>"]  # absent where none
+```
+
+**The act is a local run of a command [§ 2](05-s2-code-host.md#2-code-host)'s facet says the host mirrors**, and the
+refusal is the inverse of the one [§ 7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads) states: that
+guard refuses an act nobody answered for, and this one refuses an act somebody has already paid for,
+or will pay for once the code is pushed. The record it reads is the host's own runs and the facet's
+statement of which of them reach a change — a record in § 7's sense, written by another leg and
+never by the act in hand. Forgetting it is paid twice: the minutes of the run and the place a [§
+10](13-s10-branch-model.md#exclusive-resources) lease holds while a parallel session waits for it.
+
+⛔ **A mirrored check is answered by the host's run on the pushed commit, and a local run of it is
+reserved for nothing a push answers**: a command no workflow mirrors, which is
+[§ 17](20-s17-the-local-verdict-and-the-conditions.md#a-local-check-the-host-already-runs-is-a-misconfiguration)'s complement, or a planted-defect
+probe, which the escape below admits by name. An edit, a fix or an unpushed commit is committed,
+pushed and read through the runs port's `settle`. Measured on one session before this was a rule: it
+ran its suites, the strict typing gate and every mirror — 68 commands in one sweep — locally before
+each push, then waited for the host to run the same commands on the same code.
+
+**Which direction it fails in is already decided.** A local run is a call that can be run again, so
+§ 7's [table](10-s7-carrier.md#which-direction-a-guard-fails-in) puts every unestablished fact on the *proceeds*
+side: a host that could not be read, a client that did not answer, a change whose base or paths
+could not be read. ⛔ A change not pushed, not opened or not run yet is none of those: it is a
+fact, read on the change below, and not an absence of one. The
+asymmetry against the merge guard is deliberate: a needless local run costs minutes, and a merge is
+not undone.
+
+**What it reads.** **No consumer carries a workflow name, a trigger pattern or a path filter, this
+one included**: which run mirrors the command in hand is § 2's facet, read by the [workflow name and
+never a job name](05-s2-code-host.md#2-code-host), and whether that run reaches a given change is the
+[four answers](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is) — of which only **reached** is a run to
+read. Two unrelated workflows named their job identically, and a job-keyed version of this guard
+refused a build on the strength of a check that only validated a title.
+
+**Three of § 2's four preconditions are read here and the fourth is not.** A run exists
+for this commit, it is **in flight or executed a step**, and it is visibly operational: those three
+are what make the local run a duplicate. How it concluded is not among them — a red run has spent
+the time and answered, and the code it answered about is still the code in the tree. What answers a
+red is the work itself, pushed: the host then runs the edit, and a local run of it is the duplicate
+the next paragraph refuses.
+
+**The second of those is two states, not one.** § 2's *executed steps* is a test for a run that is
+**over**; a run the host is still working on has executed nothing yet and is the duplicate this
+guard exists for, the time being spent as the call is made. A run that concluded without reaching a
+step is no answer — cancelled in the queue, skipped, or concluding neutral having started nothing —
+and that is read on the workflow's own jobs, not inferred from a conclusion word, which keeps this
+rule out of the host's cancellation vocabulary. A run cancelled in the queue is routine where an
+account's runners take one job at a time, and refusing on one refuses the only check there was.
+
+**Where no run exists for the code in hand, whether one will is read on the change.** A tree
+carrying edits, a commit not pushed, a change not opened and a pushed commit whose run the host has
+not created are each one step short of the run that answers for the command — the state a session
+is in while it iterates, and the one a guard reading only the runs lets every call through in. The
+change is what a push of the tree's branch produces: a `push` to that branch, and — where the
+branch is not its own base — a `pull_request` against the base, the one
+[§ 10](13-s10-branch-model.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)'s claim recorded or the
+remote's default. Its paths are every path the tree differs from that base by, committed or not.
+A mirroring workflow whose triggers and path filters reach either event, read by
+[§ 2's four answers](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is), answers for the command once the
+code is pushed, so the call is refused. One that reaches neither is a run the host never makes, and
+the call proceeds. Which type the next `pull_request` carries — `opened` for a change's first head,
+`synchronize` after it — is not read, so a type clause naming one of the two and not the other is
+*unestablished* rather than reached. The host is not asked, not even whether the change is
+conflicted: which workflows reach a change is the facet's, the change is the tree's until it is
+pushed, and a merge state the host has not computed yet is the ordinary state just after a push.
+
+A command two entries mirror is answered on whichever of them the host ran: § 2's own ranking —
+`reached` outranking the rest wherever more than one entry could answer — applied here and not
+re-derived, because an arm reading one record reports *nothing has run* while naming a workflow that
+is not the one the run belongs to.
+
+**A host client's exit status is not the answer.** The measured client exits non-zero while runs
+are *pending* and also when one has *failed*, so reading it makes the guard a no-op while the host
+runs and a blocker once it has finished. A pending run does not read as green and a failed one does
+not read as absent: both are a run that exists for this commit, which is the question asked here.
+
+**The five answers.**
+
+| Answer | What it is | What it does |
+|---|---|---|
+| **already run** | a run mirroring this command exists for this commit, executed steps and is operational | refuses, naming the workflow, the run and what unblocks it |
+| **the host's to run** | no run of it exists for the code in hand yet, and a workflow mirroring it reaches the change the tree is pushed as | refuses, naming the workflow and the remedy: commit, push, and read the run through `settle` |
+| **nothing has run** | no run of it answers about this code, and none will — a trigger that does not fire on the change, a path filter that legitimately excludes it, a run that started no step, or a job the run never executed | proceeds: the local verdict is the only one there is |
+| **nothing can run** | the change is conflicted, so the host produces no run for it at all | proceeds, **and says so rather than reporting the answer above**: the remedy is to resolve the conflict, and a reader told *no checks, go ahead* is sent to run a suite whose result cannot land |
+| **unestablished** | the host could not be read, its client did not answer, the commit in the tree or the change it is pushed as could not be read, or a stated probe could not say whether the host can run these jobs | proceeds, naming which half was unestablished ([§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish)) |
+
+*Nothing has run* and *nothing can run* are the same shape from the host and have opposite
+remedies, which is why the second exists as its own value — § 2 already records that *no checks
+reported* is almost always the conflicted case and reads as *nothing to wait for* to anyone who has
+not been told. A command no run exists for yet is read on the change before the host is asked
+whether the change is conflicted, so a conflicted change a mirroring workflow reaches is refused as
+*the host's to run* rather than answered *nothing can run*: the refusal names the conflict, which
+`settle` reports, and resolving it is what produces the run.
+
+### What may be guarded, and the two ways a refusal stands down
+
+**Only a command that produces a verdict and changes nothing may be refused.** That is
+[§ 17](20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s rule at its own `command`
+key: a command that repairs what it judges is work, not a duplicated verdict, and refusing it
+refuses the fix. The surface cannot tell the two apart mechanically — one measured command name is a
+verdict under one root and a rewrite under another — so `never_guard` is where a project states the
+ones this guard leaves alone. Three kinds were measured on the project that runs this: the fixing
+variants of its checks, one command that is a fix in one package and a pure check in another, and
+the paid suites its host never runs at all.
+
+**The match is on the command's position and never on the text of the call.** A call whose *prose*
+carries a guarded command — a search for it, a message naming it — runs something else, and a
+predicate matching the raw string took a build slot for a text search. The comparison itself is §
+17's, the command as both sides wrote it with only its runs of whitespace normalised, and where in
+the call it has to appear is [§ 19's](22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one), read
+at the outermost position of each segment: a command behind a wrapper is not read as the mirrored
+one.
+
+**A compound command is matched as the commands it runs, in order and with nothing between them.**
+Cut at its separators it is several segments, and a call running the same ones one after another is
+that compound whichever separator joins them. The prefix rule reaches the last of them only: a flag
+after the chain's last command is that command's flagged form, and a flag on one before it is a
+different chain. A part of a compound is not the compound; a part the run answers for on its own is
+[§ 2's `parts`](05-s2-code-host.md#a-command-that-runs-other-commands-and-the-parts-its-run-answers-for), which this
+guard reads as the command.
+
+**`unguarded_when_set` takes out a call that sets one of the variables it names.** A run against a
+project's own billing or test database is a different run from the host's, and the call says so in
+the variable it sets rather than in the command it runs — so the command matches, and the verdict it
+would duplicate is not the one the host produced. The entry is a name and never a value
+([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#what-the-shell-inherits-is-a-list-of-names)), and the answer names the variable and not
+what it was set to. What counts is what the call itself sets for the mirrored command —
+an assignment standing before that command in its own segment, or an `export` of it earlier in the
+same call. An assignment before another command reaches only that one, one standing alone sets a
+shell variable no command is handed, an assignment after the command is an argument like any other,
+and a value the shell already holds from an earlier call is a fact about the shell rather than about
+this call. A command behind `env` is not named here because it is behind a runner, which the rule
+above already leaves unguarded.
+
+**`escape` is a variable's name and never a value**
+([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#what-the-shell-inherits-is-a-list-of-names)), and what stands the refusal down is the
+variable set to one of the reasons this list admits, written as the kind, a colon and why:
+
+| Value | What it admits |
+|---|---|
+| `probe: <the defect planted>` | a planted-defect probe — the run is wanted red against a defect no pushed commit carries, so no host run can answer it |
+
+⛔ **Nothing else stands a refusal down**, and what is left off the list is the measured defect: an
+escape honoured whatever it said was set to *the tree changed since the host's run* on every call,
+and the guard recorded overrides instead of preventing duplicates. A tree that changed, a commit
+not pushed and a run not created yet are the states the guard refuses in, so none of them is a
+reason. A run a person wants is not one either: the guard is on a session's calls, so that run is
+the person's to make. A blank value, a kind with nothing after it and a kind not in the list
+stand nothing down, and the refusal names the value with the one that would. The escape keeps the
+guard from being deleted the first time a probe needs the local run, and a guard somebody deletes
+holds nothing at all afterwards. **It stands down one call and is not a configuration key that
+turns the guard off** — that key is the one § 7 refuses by name, one guard over.
+
+**`operational_when` is the one condition a project may answer in place of the host.** Where a
+project already owns a probe answering *can the host run these jobs*, pointing at it keeps one
+implementation of that question. It reaches that condition and no other — whether a run exists,
+whether it mirrors this command and whether it saw this code are per-commit facts a project-level
+probe does not answer, so those three are read from the host whichever way this key is stated.
+**Anything but `operational` proceeds**, the fail-open direction arriving at a command somebody else
+wrote: a probe that cannot answer is not a host that can.
+
+**`never_guard: []` is the stated absence and `already_run` is written by every project**, for the
+reason [§ 17](20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s empty list is: a
+project that has looked at its mirrored commands and found none to exempt and a project that has
+never looked read identically otherwise. A project whose `checks` is empty is guarded by nothing, §
+2's absence meaning there is no mirrored command to match — a configuration, not a misconfiguration,
+and the same reading § 7 gives a project that states no exclusive resource.
+
+### How often an answer that holds the call to nothing is said
+
+**A refusal is given on every call it applies to, and says why each time.** The cadence below
+reaches the answers that let the call proceed, and no other: the three proceeding answers of the
+table above, and the three ways a call is taken out of the guard — a `never_guard` command, an
+`unguarded_when_set` variable and a stood-down `escape`.
+
+**Such an answer is said where it is first given, and again where it changes.** It asks nothing of
+anyone: the call proceeds either way, and the sentence reaches the person, who did not make the
+call. A session running a check no run reaches, or a `never_guard` form of one, runs it many times
+over, and each of those calls has the same answer. Said on every one it is the same line many times
+in a row, which is the reason
+[§ 19](22-s19-a-command-that-spends-and-the.md#how-often-a-configuration-that-does-not-resolve-is-reported) gives for its own cadence: a
+message on every call is one somebody stops reading.
+
+**Two answers are the same where the sentence is the same and so is the commit it was given at.**
+The sentence carries the reason and whatever the host reported, so each of these is a different
+answer and is said: the tree becoming clean, the commit moving, the host's runs for the commit
+changing what the guard reads, and a different reason applying. An answer that comes back after
+another one is said again. What is remembered is what was said last, never everything said so far.
+
+**What is remembered is kept per session and per tree**, so two sessions, or two trees of one
+checkout, do not silence each other's first answer. Within a tree it is kept per mirrored command,
+and per way a call was taken out of the guard: two checks run in turn each keep their own answer,
+and neither reads as changed because the other ran between. It is kept in the per-session store
+§ 19's cadence uses, under a name of its own.
+
+**An answer is remembered once it is the one the call is answered with, and not before.** Another
+guard on the same call may refuse it, and the refusal is then the whole answer. A proceeding answer
+dropped that way was never said, so it is still owed to the session's next call.
+
+**Every way of not knowing answers by speaking.** A call naming no session has nothing to key the
+answer on and is answered every time, and a store that cannot be read or written is spoken past,
+not obeyed: saying it twice is noise, and silence about a guard that held nothing is the one answer
+[the proceeding direction](10-s7-carrier.md#which-direction-a-guard-fails-in) does not allow.
+
+An answer says that this is its cadence, so one line seen once is not read as a guard that has
+stopped looking.

@@ -14,12 +14,12 @@ The outcome is three facts, and each is read back from state: the change is merg
 moved, and the tree is released. Everything below is ordered so that nothing irreversible happens
 before the thing that would have stopped it. What licenses the first of the three is not this
 role's judgement but the project's own statement of what counts as done
-([`§ 13`](../../config/schema.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)),
+([`§ 13`](../../config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)),
 one of whose checks may be a person's to answer.
 
 This role is entered by the route and not only by being asked. Which leg enters it, what each leg
 is entered on, and what *handed over* and *implemented* mean are
-[`§ The loop → What carries the item forward`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s
+[`§ The loop → What carries the item forward`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s
 — named here and not restated: a route written in one role's skill is a second authority for the
 other. This file holds where each of its two passes begins and ends: the first runs steps 1 to 6
 and hands over; the second runs steps 1 and 2 again, then resumes at step 6 — not step 7.
@@ -45,7 +45,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
 ```
 
 The shared opening and reply rules are
-[`§ 7`](../../config/schema.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
+[`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.
 
 The facets read here: the trailer rule and this role's own staging entry the commit runs under, the
@@ -53,14 +53,14 @@ branch model that decides which tree every later step addresses, the host's own 
 mirrors, what this project counts as done and who answers each of those checks, how a pull request
 lands here and what deletes the branch once it has, the closing capability behind the port, the
 language and register the pull request is written in, and which roles this project maps at all —
-`carriers` ([`§ 7`](../../config/schema.md#7-carrier)), which step 6's hand-over and step 8's ask
+`carriers` ([`§ 7`](../../config/schema/10-s7-carrier.md#7-carrier)), which step 6's hand-over and step 8's ask
 both read.
 
 ⛔ Read [`references/several-roots.md`](references/several-roots.md) when § 1's collection carries several code roots: what
 steps 1, 2 and 6 then do is there.
 
 Throughout, `<work-root>` is the tree the work is in — which
-[`§ 10`](../../config/schema.md#where-the-work-happens) decides — and every `git` call names it,
+[`§ 10`](../../config/schema/13-s10-branch-model.md#where-the-work-happens) decides — and every `git` call names it,
 per § 1.
 
 ## 2. The argument and the branch must agree
@@ -81,7 +81,7 @@ with a branch to disagree with. On a tracker whose keys are not integers a path 
 item key at all.
 
 Reading what a change closes is a capability and not a given
-([`§ 3`](../../config/schema.md#the-operations-and-what-an-absent-capability-does)). Where it is
+([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). Where it is
 unavailable this role says so and asks for the item number rather than deriving one — the same
 answer `item_number`'s own fallback gives below.
 
@@ -97,7 +97,7 @@ silently finishes work nobody asked it to.
 | an argument with no branch to check it against | proceed on the argument, and say that nothing confirmed it |
 
 Where neither the argument nor the branch states a number, the port's `item_number` fallback
-([`§ 3`](../../config/schema.md#the-operations-and-what-an-absent-capability-does)) is the answer
+([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)) is the answer
 and it is a stop: a role with no number does not invent one.
 
 ## 3, 4 and 5. The commit, the push and the pull request
@@ -110,16 +110,16 @@ first pass, or a conflict step 6 resolves.
 ## 6. The host's answer about the change
 
 Four preconditions, in order, and all four are required before any of this reads as green —
-[`§ 2 → Reading a run's answer`](../../config/schema.md#reading-a-runs-answer-and-what-a-failure-is),
+[`§ 2 → Reading a run's answer`](../../config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is),
 which states them, what a precondition's failure may not be reported as, and what separates an
 environment failure from a finding. The reviewing role reads the same runs from the same section.
 
 Which runs the host actually made, and what each concluded, are
-[`§ 29`](../../config/schema.md#29-the-hosts-run-operations)'s operations — never a host client
+[`§ 29`](../../config/schema/32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations)'s operations — never a host client
 invoked here.
 
 ⛔ **The change's merge state is read before any run is listed or waited on**, by
-[`§ 2 → A change's merge state is read before its runs`](../../config/schema.md#a-changes-merge-state-is-read-before-its-runs),
+[`§ 2 → A change's merge state is read before its runs`](../../config/schema/05-s2-code-host.md#a-changes-merge-state-is-read-before-its-runs),
 which states the readings and what each one sends this role to do:
 
 ```bash
@@ -164,7 +164,7 @@ poll of the role's own are each refused by the rule: the one paced reading is in
 operation, within the request budget § 29 states.
 
 The host's own conclusion word never reaches this role, by
-[`§ 29`](../../config/schema.md#the-run-operations-and-what-each-absence-does): one word arrives on
+[`§ 29`](../../config/schema/32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does): one word arrives on
 two of the four readings. A reading the operation withheld is a precondition reported unanswered —
 a step count the host does not state is precondition 3, and a run it has not concluded is
 precondition 4.
@@ -178,13 +178,13 @@ names, and a precondition nothing could answer is reported as the step it was.
 
 The first pass ends here, and this role enters the reviewing role itself — the leg and what it is
 entered on are
-[`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s.
+[`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s.
 Not only on a red: the hand-over is on the change being *open and unreviewed at its head*. Where
 the project maps no reviewing role, that section's absent-leg rule applies and this pass continues
 into step 7 instead — read from `carriers`, never from this role finding no review on the change,
 since a review nobody has done yet and a role nobody installed are the same silence. Where this
 pass runs as a leg of
-[`§ 50`](../../config/schema.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)'s
+[`§ 50`](../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)'s
 pipeline, it returns the change and its head to the pipeline instead, which enters the reviewing
 role. The second pass, and the merge ask in it, is the session holding the claim's.
 
@@ -194,13 +194,13 @@ into step 7.
 ## 7. What counts as done
 
 A green gate is not a definition of done, and which checks are is the project's statement —
-[`§ 13`](../../config/schema.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check),
+[`§ 13`](../../config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check),
 read in step 1: which checks there are, who answers each one, what each one's failure wants and
 what order they stand in. An empty list is an answer and not a gap — completion is then the merge
 and step 6's verdict, and the reply says so.
 
 - **Run it whole**, the way the starting role runs the readiness gate on the way in
-  ([`§ 5`](../../config/schema.md#5-readiness-gate--an-ordered-predicate-list)): every check asked,
+  ([`§ 5`](../../config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)): every check asked,
   every verdict reported, and a change failing two of them hears about both.
 
 ⛔ Read [`references/local-checks.md`](references/local-checks.md) when the list carries a `local` check.
@@ -209,7 +209,7 @@ and step 6's verdict, and the reply says so.
 ⛔ Read [`references/person-checks.md`](references/person-checks.md) when it carries a check a person answers.
 
 - **A check that could not be answered is reported as unanswered, never as passed**
-  ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)).
+  ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)).
 - **The order decides whether the next step happens.** A check standing before `merged` that
   failed, or that nothing could answer, is a stop — the merge does not happen, and the reply names
   which check and what it wants.
@@ -219,7 +219,7 @@ and step 6's verdict, and the reply says so.
 
 Stopping here is not a failed pass and is not reported as one; what is left is named rather than
 summarised. Which near misses read as finished is
-[`§ 13`](../../config/schema.md#in-progress-is-not-done-and-a-role-that-stops-mid-list-says-what-is-left)'s
+[`§ 13`](../../config/schema/16-s13-what-counts-as-done--an-ordered-check.md#in-progress-is-not-done-and-a-role-that-stops-mid-list-says-what-is-left)'s
 own list, and this file does not carry a second copy of it.
 
 ## 8. The merge, and reading it back
@@ -240,7 +240,7 @@ These are established before the merge, because each is cheap now and expensive 
 2. **That the merge target is the change's own base**, which is not necessarily the default
    branch. A change based on the wrong one is a mistake to report, not to merge.
 3. **That the tree is clean here too**, so
-   [`§ 6`](../../config/schema.md#6-commit-behaviour)'s dirty-tree derivation applies at the merge
+   [`§ 6`](../../config/schema/09-s6-commit-behaviour.md#6-commit-behaviour)'s dirty-tree derivation applies at the merge
    and not only at the commit. Step 10 removes the tree and takes everything git does not track with
    it, and the merge is what makes that step reachable.
 4. **That the tracker answers at all.** A merge whose item never moved is invisible work, and step 9
@@ -248,7 +248,7 @@ These are established before the merge, because each is cheap now and expensive 
    unreachable tracker holds it; `§ 3`'s fallback covers a capability that is *absent*, which is
    different from a host that is not answering.
 5. **That what the merge closes is what was meant**, by
-   [`§ 3 → What a merge closes`](../../config/schema.md#what-a-merge-closes-and-the-comparison-that-holds-it),
+   [`§ 3 → What a merge closes`](../../config/schema/06-s3-tracker-port.md#what-a-merge-closes-and-the-comparison-that-holds-it),
    which states which items are meant, what each answer does, and why a commit message is read too:
 
    ```bash
@@ -260,7 +260,7 @@ These are established before the merge, because each is cheap now and expensive 
    printed. Exit 3 is *unread* and never *the same*: `failed` is false where the capability is
    absent and true where the host did not answer.
 6. **That the evidence the person is shown is the evidence at this head**, by
-   [`§ 48`](../../config/schema.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds).
+   [`§ 48`](../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds).
    Write the body as the host holds it to a file, and hand over the head commit the host reports,
    whole:
 
@@ -273,7 +273,7 @@ These are established before the merge, because each is cheap now and expensive 
    [`references/evidence-withdrawn.md`](references/evidence-withdrawn.md) when it exits 1 or 2.
 
 **Then the project's merge policy, where it states one, and before the ask.**
-[`§ 49`](../../config/schema.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)
+[`§ 49`](../../config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)
 states what it reads and the record it writes:
 
 ```bash
@@ -289,15 +289,15 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_policy.py" admit --change <owner>/<
 Then, unless the policy admitted the change, the merge is asked for, with those established and
 before the merge call. The question, that *later* is an answer rather than a failure, and that the
 ask is the default only a project's merge setting may replace are
-[`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s,
+[`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s,
 and the asking form is the same section's citation of
-[`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred).
+[`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred).
 
 ⛔ Read [`references/merge-ask.md`](references/merge-ask.md) when the merge is asked, which is whenever the policy did not
 admit the change.
 
 The method is named in the merge call and read from the configuration, never inferred —
-[`§ 2 → How a pull request lands`](../../config/schema.md#how-a-pull-request-lands), which states
+[`§ 2 → How a pull request lands`](../../config/schema/05-s2-code-host.md#how-a-pull-request-lands), which states
 the values and why no reader derives one from the shape of the integration branch. No count of them
 is carried here. The stated method is checked against what the host permits before the merge, one
 way only: a method the host forbids is a stop naming both, while a host permitting more than the
@@ -346,7 +346,7 @@ own automation moving it off the merge.
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py"
 ```
 
-[`§ 3`](../../config/schema.md#the-operations-and-what-an-absent-capability-does) states each
+[`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does) states each
 operation's fallback and the port reports which one was taken. The role improvises nothing here:
 where the closing reference is unavailable the body carries none and the item moves separately;
 where the advance is unavailable the role asks for it; where that is unavailable too, the move is
@@ -355,7 +355,7 @@ moved.
 
 An advance this role asks for is asked by role, with `--advance-to`, and where that status states
 several writers
-([`§ 4.2`](../../config/schema.md#a-status-several-writers-reach-a-class-of-item-each)) it carries
+([`§ 4.2`](../../config/schema/07-s4-work-item-facets.md#a-status-several-writers-reach-a-class-of-item-each)) it carries
 `--path <path>` once per path the item's changes touched. A refusal there is reported with the writer
 it names, or with the reason it names none.
 
@@ -368,7 +368,7 @@ open, **leave the item where it is and name the open changes in the reply.**
 
 ## 10. Release the tree
 
-What is released once the work has landed is [`§ 10`](../../config/schema.md#10-branch-model)'s, and
+What is released once the work has landed is [`§ 10`](../../config/schema/13-s10-branch-model.md#10-branch-model)'s, and
 a project's own setup and teardown are its `mechanics` pointer, named here and never absorbed. Where
 it is null there is nothing to run, and that is an answer.
 
@@ -378,17 +378,17 @@ started a resource or a stack.
 Confirm the landing from the host before removing anything, per step 8 — the tree and the branch
 are the only copies of the work until the merge is read back. This step releases the tree and the
 local branch, which no host setting reaches, and the published ref where
-[`§ 2`](../../config/schema.md#how-a-pull-request-lands)'s `delete_branch` makes it the
+[`§ 2`](../../config/schema/05-s2-code-host.md#how-a-pull-request-lands)'s `delete_branch` makes it the
 procedure's — three halves and one command.
 
 A tree takes everything git does not track with it, and nothing records what that was. Read those
 files out before the removal or lose them; this is also why
-[`§ 11`](../../config/schema.md#the-store-and-when-an-in-tree-store-is-safe) refuses an uncommitted
+[`§ 11`](../../config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe) refuses an uncommitted
 in-tree store under this branch model.
 
 **Leave the tree, then remove it — in that order.** A role cannot remove the tree it is standing
 in, and
-[`§ 10`](../../config/schema.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)
+[`§ 10`](../../config/schema/13-s10-branch-model.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)
 states the exit as the counterpart of the entry the starting role performs: the harness's own
 operation, with no key on the surface for either.
 
@@ -403,7 +403,7 @@ here because the tree is named.
 One command gives the claim up, and this role does not assemble it out of git calls. A relative
 `<tree>` is the code root's, wherever this session is standing, and a named tree that is not there
 while the branch is checked out elsewhere fails the command rather than reading as released — both
-by [`§ 10`](../../config/schema.md#pruning-a-tree-whose-branch-has-landed).
+by [`§ 10`](../../config/schema/13-s10-branch-model.md#pruning-a-tree-whose-branch-has-landed).
 
 ⛔ Read [`references/release-refused.md`](references/release-refused.md) when the release refuses or fails, or no exit from the
 tree is available.
@@ -411,7 +411,7 @@ tree is available.
 The command's `status:` line says what became of the item's status, and the reply carries it as it
 came back. After a landing it reports that nothing was asked, the item's move being the merge's.
 A claim given up with its work unlanded asks for the step back the project rules for it, and moves
-nothing where it rules none — [`§ 10`](../../config/schema.md#the-claim-on-a-work-item).
+nothing where it rules none — [`§ 10`](../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item).
 
 The command reaches the published ref too, and which of step 8's three arms applied decides whether
 it may. Under `procedure` this is where the ref goes, step 8 having left it standing; under `host`
@@ -423,7 +423,7 @@ claims no work item, so the item is takeable again with the ref still standing; 
 goes on answering *taken*, which is the true answer about a ref that exists.
 
 What then removes it is the other carrier of the same rule, named here and not performed: under
-[`§ 10 → Pruning a tree whose branch has landed`](../../config/schema.md#pruning-a-tree-whose-branch-has-landed)
+[`§ 10 → Pruning a tree whose branch has landed`](../../config/schema/13-s10-branch-model.md#pruning-a-tree-whose-branch-has-landed)
 a tree whose branch has landed is reaped on the event that opens a session as well as on the merge.
 That is not a licence to skip this step: the sweep exists for the landings this role never saw — a
 change merged in the host's web interface, or in another session.
@@ -431,7 +431,7 @@ change merged in the host's web interface, or in another session.
 ### The batch this landing may close
 
 Once the merge is read back, this role reads whether the landing closed a batch of work a person is
-asked to QA. [`§ 58`](../../config/schema.md#58-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item)
+asked to QA. [`§ 58`](../../config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#58-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item)
 states what a batch is, what closes one, what the ask carries and what a verdict has to be. What is
 this role's is the commands and their order. The carrier fetches nothing, so the code root's copy
 of the integration branch is fetched first, and `<code-root>` is that checkout:
@@ -454,15 +454,15 @@ when a person's verdict on a batch arrives.
 ## 11. The reply
 
 The reply opens with the position statement, by
-[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). What this section
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else). What this section
 lists takes the form and the place
-[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
 for it.
 A go this role needs is asked for in the pass and a wait is waited out, by
-[`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+[`§ The loop`](../../config/schema/03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
 Register and language are
-[`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s, with a table where the
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)'s, with a table where the
 content enumerates. The reply carries:
 
 - the three read-back facts: the merge, the item's move, the release — each with what was read
@@ -490,7 +490,7 @@ content enumerates. The reply carries:
   open, the ask put whole, the batch named as waiting, or that it went unread; and every item
   still owed a follow-up, with what was done about it;
 - anything that could not be established, named rather than omitted
-  ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish));
+  ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish));
 - anything needing the person running this, asked with the options. The pass is not finished while
   a question it raised is open.
 
@@ -501,4 +501,4 @@ content enumerates. The reply carries:
 ```
 
 Read from this file and declared nowhere else, by
-[`§ Whether a project can adopt`](../../config/schema.md#whether-a-project-can-adopt-this-procedure-at-all-and-the-check-that-answers-it).
+[`§ Whether a project can adopt`](../../config/schema/64-whether-a-project-can-adopt-this.md#whether-a-project-can-adopt-this-procedure-at-all-and-the-check-that-answers-it).

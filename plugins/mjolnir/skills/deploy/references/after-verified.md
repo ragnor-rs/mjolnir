@@ -17,5 +17,5 @@
   the sequence; then every outcome read is handed back with `--step "<name>=<outcome>"` added to
   the same call, and what it reports left standing goes in the reply. What those steps are, their
   outcomes, and why a failed one is not a failed deploy are
-  [`§ 33`](../../../config/schema.md#what-runs-after-a-verified-deploy-and-what-a-failed-step-leaves-standing)'s
+  [`§ 33`](../../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-runs-after-a-verified-deploy-and-what-a-failed-step-leaves-standing)'s
   and are not restated here.

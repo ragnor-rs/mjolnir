@@ -4,7 +4,7 @@ Contents: holding the labels to the project's § 4.9 set before `set_labels`, an
 cannot place.
 
 **The labels that classify the item come from
-[`§ 4.9`](../../../config/schema.md#49-classification--the-closed-set-of-labels-an-item-is-filed-under)'s
+[`§ 4.9`](../../../config/schema/07-s4-work-item-facets.md#49-classification--the-closed-set-of-labels-an-item-is-filed-under)'s
 set and from nothing else**, where the project states one. Ask the reader before `set_labels`, with
 every label the item is about to carry:
 

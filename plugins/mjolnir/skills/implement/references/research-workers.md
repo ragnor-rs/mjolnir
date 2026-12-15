@@ -8,7 +8,7 @@
 2. Write one brief per worker `decide` listed, in the form `research.py form` prints, carrying the
    `scripts` and `skills_root` paths `decide` printed and `<work-root>` as the `tree` every worker
    works from
-   ([§ 10](../../../config/schema.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched)).
+   ([§ 10](../../../config/schema/13-s10-branch-model.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched)).
    The `practices` brief carries only the questions the practices step held and the findings
    format, and names no item. Keep the plan **before any dispatch**:
    `research.py write --item <the item> --kind plan --file <the plan> --root <work-root>`.

@@ -78,6 +78,14 @@ CARRIER_CLASS = "guard"
 
 SURFACE = Path(__file__).resolve().parent.parent / "config" / "schema.md"
 
+
+def _surface_text() -> str:
+    """The surface's whole text, read through the one reader of its parts (`config.read_surface`)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config  # noqa: PLC0415 -- the path is set one line up
+
+    return config.read_surface(str(SURFACE))
+
 # The subsections this script is the carrier for, by the anchors the code host
 # would give their headings. Grammar: a heading may be reworded without touching
 # this file only if its anchor survives, which is the bargain every citation of
@@ -1684,7 +1692,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("and one at the stated depth is read",
           decision(guard_answer(_call(within), config=listing)) == "ask")
     check("the surface states that depth",
-          LAUNCHER_DEPTH == 16 and "to sixteen deep" in SURFACE.read_text(encoding="utf-8"))
+          LAUNCHER_DEPTH == 16 and "to sixteen deep" in _surface_text())
 
     out.append("")
     out.append("The command is matched as a path and not as a word:")
@@ -2057,7 +2065,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
     out.append("")
     out.append("The surface still states every rule this carrier performs:")
-    text = SURFACE.read_text(encoding="utf-8")
+    text = _surface_text()
     problems = check_the_surface_still_states_this(text)
     check("every subsection cited is a heading of the surface", not problems,
           "; ".join(problems)[:200])

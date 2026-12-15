@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What one read comment is, for every implementation that answers with them.
 
-[`schema.md § 3 → An item's comments`](../../config/schema.md#an-items-comments-and-what-an-unread-one-is)
+[`schema.md § 3 → An item's comments`](../../config/schema/06-s3-tracker-port.md#an-items-comments-and-what-an-unread-one-is)
 states the read. The shape of one entry is here once, for the reason `_policy.py`
 beside this one gives; how a tracker pages its own comments is that tracker's.
 

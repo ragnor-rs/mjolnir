@@ -12,9 +12,9 @@ not carry, did not verify and did not finish named in the reply.
 
 This role states no host, no service, no credential, no build step and no health check. Every
 one of those is the project's, reached through what its target states, by
-[`§ What the procedure models`](../../config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls).
+[`§ What the procedure models`](../../config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls).
 
-⛔ **The facet is [`§ 33`](../../config/schema.md#33-the-deploy-targets-and-what-reaching-one-invokes)
+⛔ **The facet is [`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)
 and this file states none of it again.**
 
 ⛔ A part only some runs take is in `references/`, named where it applies with its condition, and
@@ -28,12 +28,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
 ```
 
 The shared opening and reply rules are
-[`§ 7`](../../config/schema.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
+[`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.
 
 A project stating `deploy: []` is a **stop naming that key** — it deploys nothing through this
 procedure, which
-[`§ 33`](../../config/schema.md#33-the-deploy-targets-and-what-reaching-one-invokes) makes a stated
+[`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes) makes a stated
 configuration rather than a gap, and never an invitation to improvise a command.
 
 What the shell holds is reported by the starting role once per item and is not re-read here;
@@ -45,7 +45,7 @@ this role reports every value it could not establish, in step 10.
 carry is a stop listing the names it does. ⛔ **A target the entry states as `not_implemented` is a
 stop too, with the entry's own reason**, which step 3's reader returns as its refusal — named and
 planned, by
-[`§ 33`](../../config/schema.md#the-three-shapes-a-target-is-reached-by), rather than misspelled.
+[`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-three-shapes-a-target-is-reached-by), rather than misspelled.
 
 **Nothing named** — ⛔ **ask, with the targets as the options.** A project carrying one target still
 gets the question, because the ask in step 5 is about *this deploy* and a target chosen silently is
@@ -53,20 +53,20 @@ a deploy nobody named. A target is not picked by what it is called: whether it i
 entry's own `not_live`, read there and never inferred, and the reply says which the entry stated.
 
 **Which repository the act is in is the entry's `code_root`**, by
-[`§ 33 → Which repository a target's act happens in`](../../config/schema.md#which-repository-a-targets-act-happens-in)
+[`§ 33 → Which repository a target's act happens in`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#which-repository-a-targets-act-happens-in)
 — read off the target and never off the item, the branch or the first of § 1's roots. Every
 call below that addresses a repository names it: the command root resolved in step 3, the workflow
 and the ref a dispatch is made against, and the runs read in step 7. Where the project carries
 one repository the entry states none, and every call names the one root there is.
 
 **What this run chooses, where the entry declares `choices`**
-([`§ 33`](../../config/schema.md#a-choice-made-for-one-run-and-how-its-value-reaches-the-target)):
+([`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#a-choice-made-for-one-run-and-how-its-value-reaches-the-target)):
 what the invocation names is handed to the reader in step 3 as it was named, and a choice it
 does not name takes the declared default, never a value this role picked. No question of its own
 is put for it: step 5's ask shows the values.
 
 **The grouping value, where the entry names a grouping**
-([`§ 33`](../../config/schema.md#the-grouping-value-a-targets-commands-are-handed)): the value
+([`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-grouping-value-a-targets-commands-are-handed)): the value
 the invocation carries — the one step 4a reads the publishing set by — is handed as
 `--grouping-value` to every carrier below, exactly as `--choose` is, so the version the go names is
 the one the commands build, migrate and tag. It is omitted on a target naming no grouping, which
@@ -80,7 +80,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py"
 ```
 
 Of its fallbacks
-([`§ 3`](../../config/schema.md#the-operations-and-what-an-absent-capability-does)): where
+([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)): where
 `read_item` is unavailable the batch is reported unverified, not assembled from what the command
 alone said; where `set_state` is unavailable every move is reported for whoever makes it.
 
@@ -88,7 +88,7 @@ alone said; where `set_state` is unavailable every move is reported for whoever 
 
 ⛔ **Nothing is staged, nothing is checked out and nothing on any machine is touched.** The rule and
 its one exception are
-[`§ 33 → What runs before the target is confirmed`](../../config/schema.md#what-runs-before-the-target-is-confirmed-and-what-it-may-not-do);
+[`§ 33 → What runs before the target is confirmed`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-runs-before-the-target-is-confirmed-and-what-it-may-not-do);
 this step runs it.
 
 - **What is about to be invoked is established first**, by the reader:
@@ -105,24 +105,24 @@ this step runs it.
   What comes back is what to run, the directory to run it in and whether that directory is there.
   A root reached through a form alone comes back `unestablished`, not absent, which is
   reported against the root and never retried at the code root. For a dispatch the same question
-  is whether the workflow is one [`§ 2`](../../config/schema.md#2-code-host)'s `checks` carries
+  is whether the workflow is one [`§ 2`](../../config/schema/05-s2-code-host.md#2-code-host)'s `checks` carries
   and whether the host's own registry answers for it. ⛔ **Absent either way is a stop with the
   thing named**, before the target is confirmed.
 
   No `--root` is passed: the reader reads the entry's own `code_root` and resolves the
-  command in that repository ([§ 1](../../config/schema.md#a-command-root-is-not-a-code-root)).
+  command in that repository ([§ 1](../../config/schema/04-s1-roots.md#a-command-root-is-not-a-code-root)).
 - **Every `requires` the entry states is read.**
-  [`§ 16`](../../config/schema.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)
+  [`§ 16`](../../config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)
   states what that list is; this step reports each as present or **named as absent**.
   ⛔ **An absent one is never worked around** — a store the repository may not hold is
-  [`§ 28`](../../config/schema.md#28-a-configured-value-a-repository-may-not-hold)'s shape, and a
+  [`§ 28`](../../config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold)'s shape, and a
   file written empty in its place is worse than no deploy.
 - **The tree is read and left alone.** What is uncommitted is reported, and
-  [`§ 10`](../../config/schema.md#which-tree-a-verdict-belongs-to)'s rule decides what a verdict
+  [`§ 10`](../../config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to)'s rule decides what a verdict
   taken here is about. Several sessions may share one checkout, so a preflight that staged
   anything would be staging somebody else's work.
 - **And held to what the entry's `tree` states**, which is
-  [`§ 33 → What the tree must be`](../../config/schema.md#what-the-tree-must-be-for-the-deploy-and-for-the-advance)
+  [`§ 33 → What the tree must be`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-the-tree-must-be-for-the-deploy-and-for-the-advance)
   and is read by its own carrier:
 
   ```bash
@@ -144,7 +144,7 @@ this step runs it.
   what step 4a hands the batch. One nothing could establish is reported unestablished, never
   guessed.
 - **A command target may contend on something the project declared exclusive**
-  ([`§ 10`](../../config/schema.md#exclusive-resources)). A refusal there is not a failure: the
+  ([`§ 10`](../../config/schema/13-s10-branch-model.md#exclusive-resources)). A refusal there is not a failure: the
   deploy is retried once one frees, and the reply says it waited.
 - **Where the entry carries a live data step, its own plan is taken here** — read-only, by
   § 35's own carrier, because establishing what is about to be invoked reaches those commands as it
@@ -158,7 +158,7 @@ this step runs it.
   `--choose` is exactly what this step was handed above, and every call to the carrier below takes
   the same flags: a step whose side is a choice is resolved by them, and a reading taken under one
   selection licenses no write handed another
-  ([`§ 35`](../../config/schema.md#a-side-chosen-for-one-run-and-the-go-that-names-it)).
+  ([`§ 35`](../../config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#a-side-chosen-for-one-run-and-the-go-that-names-it)).
 
   It runs none of them. It exits 3 where this target writes no live data, the ordinary case: the
   deploy is what § 33 states, step 5a does not run, and the reply says the target states no step,
@@ -168,13 +168,13 @@ this step runs it.
 ## 4. The batch, what the item side of it is, and what the changes owe
 
 **4a. The batch.** ⛔ **Two sources and neither alone is the batch**, by
-[`§ 33 → The batch`](../../config/schema.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong):
+[`§ 33 → The batch`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong):
 the entry's `batch` command names the candidates, and each candidate's **role is read from the
 tracker at the point it is advanced** in step 8 — never from a value read here.
 
 - **The command is run through the carrier and never by hand**, because what it is handed is
   § 33's and the match is mechanical
-  ([`§ 33 → What the batch command is handed`](../../config/schema.md#what-the-batch-command-is-handed-and-what-its-answer-is-matched-against)):
+  ([`§ 33 → What the batch command is handed`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-the-batch-command-is-handed-and-what-its-answer-is-matched-against)):
 
   ```bash
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/batch.py" run --target "<the entry's name>" \
@@ -204,10 +204,10 @@ when the entry names a grouping or states a `requires_role` other than `none`: t
 set and the precondition, both read before step 5's go.
 
 **4b. What the changes in the batch owe this target**, where
-[`§ 20`](../../config/schema.md#20-the-sections-a-pull-request-body-must-carry) puts it: a section
+[`§ 20`](../../config/schema/23-s20-the-sections-a-pull-request-body-must.md#20-the-sections-a-pull-request-body-must-carry) puts it: a section
 one role writes and this one collects out of every change the batch carries, then performs where
 each entry's `when` puts it —
-[`§ 33`](../../config/schema.md#what-a-change-in-the-batch-owes-this-target-and-where-the-step-falls)
+[`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-a-change-in-the-batch-owes-this-target-and-where-the-step-falls)
 states which. A project whose `body_sections` is `[]` has nothing to collect, which is a stated
 configuration, not a change that owed nothing.
 
@@ -223,7 +223,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_body_sections.py" --collect \
 
 - **It is no verdict about the change** and its status is not one: the gate is what holds a body.
   An `unheld` section is a step this role cannot establish either way
-  ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)), reported as that
+  ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)), reported as that
   and never as answered; which bodies read that way is the gate's own list and is not copied here.
 - **It exits 3 where the project states no section**, which is the stated absence and not a run
   that found nothing.
@@ -234,7 +234,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_body_sections.py" --collect \
 
 | the entry says | what this step does |
 |---|---|
-| `answered_by: procedure` | runs what the section states, as the section states it, and reports what it printed — ⚠️ **no key places a step's own command**, so a section stating one states where it runs ([`§ 33`](../../config/schema.md#what-a-change-in-the-batch-owes-this-target-and-where-the-step-falls)) |
+| `answered_by: procedure` | runs what the section states, as the section states it, and reports what it printed — ⚠️ **no key places a step's own command**, so a section stating one states where it runs ([`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-a-change-in-the-batch-owes-this-target-and-where-the-step-falls)) |
 | `answered_by: human` | ⛔ **asks**, showing the step, the change it came out of and the target — and ⛔ **silence is not a yes**: the step stays unperformed |
 
 - **The ask here is not step 5's go and is put before it**, by § 33's rule: a go authorizes an
@@ -252,9 +252,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_body_sections.py" --collect \
 
 ⛔ **One question, for this deploy, and the entry's `not_live` decides whether it is put.**
 The test is
-[`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s —
+[`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s —
 whether the act is the person's — and
-[`§ 33`](../../config/schema.md#which-target-and-what-makes-one-live) is where this role reads the
+[`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#which-target-and-what-makes-one-live) is where this role reads the
 answer. An approval obtained for another ref, another input or another batch is not one for this.
 
 | the entry says | what this step does |
@@ -293,7 +293,7 @@ step, which step 3's `live_data.py plan` ran for and answered with a plan rather
 ## 6. Invoke what the target states
 
 ⛔ **Whichever shape `invoke` states, and this role chooses none of them**
-([`§ 33`](../../config/schema.md#the-three-shapes-a-target-is-reached-by)).
+([`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-three-shapes-a-target-is-reached-by)).
 
 | the entry says | what happens here |
 |---|---|
@@ -311,9 +311,9 @@ target.
 **Every call to the runs port names the entry's own repository**, which is the `--root` flag
 carrying what the entry's `code_root` states and omitted where it states none — the dispatch here,
 and the conclusion and the log read in step 7.
-[`§ 29`](../../config/schema.md#29-the-hosts-run-operations)'s kind sits in a block a root may
+[`§ 29`](../../config/schema/32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations)'s kind sits in a block a root may
 narrow, and the slug a dispatch is made against is
-[`§ 1`](../../config/schema.md#a-projects-code-is-not-always-one-repository)'s per-root fact: on a
+[`§ 1`](../../config/schema/04-s1-roots.md#a-projects-code-is-not-always-one-repository)'s per-root fact: on a
 project with two repositories, a dispatch naming neither would be made against whichever the port
 answered with.
 
@@ -321,23 +321,23 @@ answered with.
 
 ⛔ **What came back is not what was delivered.** A command that exited zero, a build the host
 reported successful and a run that concluded green are each a fact about the invocation —
-[`§ 29`](../../config/schema.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go) states it
+[`§ 29`](../../config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go) states it
 for a dispatch and
-[`§ 33`](../../config/schema.md#what-a-deploy-verifies-and-what-it-reports) states it for this role.
+[`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-a-deploy-verifies-and-what-it-reports) states it for this role.
 What a run delivered is read from its **log**, through the port's own operation, and reported
 **unverified** where there is none.
 
 - **What is read is the project's and is named, not described.** Where the verification is a
   suite, which tiers ran is
-  [`§ 31`](../../config/schema.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)'s
+  [`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)'s
   classification and launching them is not this role's but the reviewing one's
-  ([`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)):
+  ([`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)):
   report which ran, by name, and report one that skipped as *the gate did not run*, not as *the
   gate passed*.
 - **Then each check's figures, which the carrier reads and this role does not.** Where the target
   states `figures`, the outcomes read so far are handed over and come back with every figure — its
   value, or why it is unread — and with the outcomes to hand on, a bound having lowered one where
-  [`§ 33 → A check's figures`](../../config/schema.md#a-checks-figures-and-the-bound-that-lets-one-decide-anything)
+  [`§ 33 → A check's figures`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#a-checks-figures-and-the-bound-that-lets-one-decide-anything)
   says it does. The outcomes handed to `--advance-for` below are the ones that came back, never the
   ones handed in:
 
@@ -350,7 +350,7 @@ What a run delivered is read from its **log**, through the port's own operation,
   Where the target states none, the carrier says so and hands every outcome back unchanged.
 - **Then whether the verification holds the advance, which is the carrier's verdict.** Every check
   the delivery was read for is handed over with its outcome, in the vocabulary
-  [`§ 33 → What an advance requires`](../../config/schema.md#what-an-advance-requires-and-what-holds-it)
+  [`§ 33 → What an advance requires`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-an-advance-requires-and-what-holds-it)
   states, and a check the target requires that nothing reported is handed over as nothing,
   never as `passed` — the carrier reads it as `unread`:
 
@@ -386,22 +386,22 @@ is `true`.
 ## 10. The reply
 
 The reply opens with the position statement, by
-[`§ 8`](../../config/schema.md#where-the-item-stands-said-before-anything-else). What this section
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else). What this section
 lists takes the form and the place
-[`§ 8`](../../config/schema.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states
 for it.
 A go this role needs is asked for in the pass and a wait is waited out, by
-[`§ The loop`](../../config/schema.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+[`§ The loop`](../../config/schema/03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
 Register and language are
-[`§ 8`](../../config/schema.md#the-reply-to-the-person-running-a-role)'s, with a table where the
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)'s, with a table where the
 content enumerates.
 
 - **the verdict, as the outcome sentence** — deployed · deployed with items held · deployed with
   the grouping still open · handed over · stopped, and on what;
 - **the target by name, and whether the entry states it live** — never the name alone;
 - what was resolved — the project, the configuration file, and **which of
-  [`§ 1`](../../config/schema.md#a-projects-code-is-not-always-one-repository)'s repositories this
+  [`§ 1`](../../config/schema/04-s1-roots.md#a-projects-code-is-not-always-one-repository)'s repositories this
   target's act is in, read off the entry's own `code_root`** and named with the repository slug it
   resolved to. Where the project carries one, that it states none and there is one answer;
 - **what was invoked**, in the shape the entry states, and for `by_hand` **that no deploy was
@@ -442,7 +442,7 @@ content enumerates.
   invoked, which is not a deploy that failed; and **which items an `after` step is holding**,
   with what each waits on;
 - **what was not verified**, named rather than omitted
-  ([`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish)): every skipped
+  ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)): every skipped
   scenario, every tier that did not run, and everything a log did not cover;
 - **every check's figures**, as `figures.py` returned them — each figure's value beside its
   check's outcome, each one unread named as unread with why, which figures carry a bound, and
@@ -457,13 +457,13 @@ content enumerates.
   configured one was overruled, and whether the write ran or was handed over — per step, by name,
   where the target lists several, with the writes made and not made. A target stating no step says
   so, by
-  [`§ 35`](../../config/schema.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under),
+  [`§ 35`](../../config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under),
   and is never left out;
 - **what the deploy left standing** — a version spent, a branch ahead of what the target serves,
   work queued behind the command that queued it, and **what a live store is left holding** where
   the write ran and failed;
 - anything that needs the person running this, **asked with the options**
-  ([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)): a target that could not
+  ([`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)): a target that could not
   be chosen, a precondition nobody can supply, a batch nothing could assemble.
 
 ## What this carrier is
@@ -473,4 +473,4 @@ content enumerates.
 ```
 
 Read from this file and declared nowhere else, by
-[`§ Whether a project can adopt`](../../config/schema.md#whether-a-project-can-adopt-this-procedure-at-all-and-the-check-that-answers-it).
+[`§ Whether a project can adopt`](../../config/schema/64-whether-a-project-can-adopt-this.md#whether-a-project-can-adopt-this-procedure-at-all-and-the-check-that-answers-it).

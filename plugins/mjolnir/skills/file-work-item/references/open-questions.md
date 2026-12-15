@@ -10,7 +10,7 @@ answered. That holds unless the project files such an item marked, which one com
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --open-questions
 ```
 
-[`§ 5 → An item filed with its questions open`](../../../config/schema.md#an-item-filed-with-its-questions-open)
+[`§ 5 → An item filed with its questions open`](../../../config/schema/08-s5-readiness-gate--an-ordered-predicate.md#an-item-filed-with-its-questions-open)
 states which questions qualify, where they are written, and when the mark comes off. What this role
 does with the answer:
 
