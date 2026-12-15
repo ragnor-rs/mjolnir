@@ -96,7 +96,10 @@ runs any.
 
 Two answers are kept apart for every finding: whether the defect is real, which only the probe
 settles, and whether it is firing in the tree as it stands. A real defect that is not firing yet is
-still a finding, and states why it is dormant.
+still a finding, and states why it is dormant. In the test use a dormant finding that reproduced is
+kept on the confirmation and does not refuse it, by
+[§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it): only a
+firing one does.
 
 ### How many critics run
 

@@ -47,6 +47,15 @@ A source or a `record` that is absolute or that leaves the tree is refused when 
 is read. A glob that matches no file, and a `record` that names a directory, are refused when the
 step runs, by name, never skipped.
 
+⛔ **Where `sources` names nothing, the checks the repository already runs are read in its place.**
+`decide` lists, as `enforcement`, every tracked file a lint, format or static-check tool reads its
+configuration from, at any depth, and every CI definition that runs them. A criterion one of them
+already answers is read by that check rather than by a test written again
+([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#the-form-a-criterion-is-read-in)). The names are the tools' own; a project whose
+enforcement lives elsewhere names it in `sources`, and a project naming any source is read from
+what it names alone. Those files are something to read, so they run the step under `lookup: never`
+too.
+
 ⛔ **The step runs unless the project states nothing to read and `lookup: never`.** A project stating
 no block at all therefore gets the lookup, which is the one default on this surface that changes
 what a project stating nothing does. The person ruled it on 2026-12-14, over a setting that is off
@@ -192,7 +201,8 @@ provenance an entry carries.
 ### The practices carrier, and what it holds
 
 `plugins/mjolnir/scripts/practices.py` is the one carrier. `decide` says whether the step runs,
-lists the files the sources and the record resolve to and states whether a lookup may run. `form`
+lists the files the sources and the record resolve to, the repository's own enforcement where
+no source is named, and states whether a lookup may run. `form`
 prints the note's format. `questions --file` holds the questions of a lookup before any is sent.
 `check --file` reads a note and refuses the shapes above. `keep --item` holds a note the same way
 and keeps it in the store, and `read --item` gives it back or says there is none. `record` appends

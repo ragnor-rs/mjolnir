@@ -5505,11 +5505,16 @@ PROPOSED_FIX: dict[str, dict[str, str]] = {
             "restore the quoted sentence, or update the quote in "
             "`documents.quoted` to what the document now says",
         "a document keeps its budget":
-            "shrink the file or section the message names, or remove the entry it "
-            "says is no longer needed from `documents.budget.baseline`",
+            "offset the growth in the file the message names, by tightening its text or "
+            "moving a part only some readers need into a file read where its condition "
+            "holds, or remove the entry it says is no longer needed from "
+            "`documents.budget.baseline`",
         "the budget only shrinks":
             "put the key the message names back to its value at the base, or take "
             "the entry out of a first budget",
+        "a re-seed is asked only with its offset and why":
+            "offset the growth instead of asking, or name in the ask the offset that was "
+            "tried and why it could not hold the ceiling",
     },
     "host.checks": {
         "every entry names a workflow the host defines":
