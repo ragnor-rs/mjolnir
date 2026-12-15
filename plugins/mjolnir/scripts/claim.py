@@ -655,8 +655,12 @@ _ACTIVITY_HELD: dict[str, tuple[int, str]] | None = None
 
 
 @contextlib.contextmanager
-def one_activity_read() -> Iterator[None]:
+def one_activity_read(held: dict[str, tuple[int, str]] | None = None) -> Iterator[None]:
     """Read the host's activity listing at most once per repository inside this extent.
+
+    `held` is a store a caller keeps across several extents, so a sweep holds one reading over
+    every tree's reading while the acts between them -- a release reading the claim before it
+    deletes a ref -- read the host afresh.
 
     ⛔ **What a sweep over many trees reads, once rather than once per tree** (issue 695): the
     listing is the same request for every branch -- it is not filtered by ref -- so a sweep of nine
@@ -665,7 +669,10 @@ def one_activity_read() -> Iterator[None]:
     """
     global _ACTIVITY_HELD  # noqa: PLW0603 -- the extent is the module's, opened and closed here
     previous = _ACTIVITY_HELD
-    _ACTIVITY_HELD = {} if previous is None else previous
+    if held is not None:
+        _ACTIVITY_HELD = held
+    else:
+        _ACTIVITY_HELD = {} if previous is None else previous
     try:
         yield
     finally:
@@ -683,9 +690,9 @@ def _activity(slug: str) -> tuple[int, str]:
         text=True,
     )
     answer = (proc.returncode, proc.stdout)
-    # ⛔ Only an answer is held: a failed read is read again by the next tree, which is what every
-    # tree did before the listing was held.
-    if held is not None and proc.returncode == 0:
+    # ⛔ A refused read is held as well: asked again per tree, a sweep the host is refusing for its
+    # rate limit spends one more refused request a tree on the limit that refused it (issue 695).
+    if held is not None:
         held[slug] = answer
     return answer
 

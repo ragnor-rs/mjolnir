@@ -112,10 +112,6 @@ class _Host:
     for, so a refactor that reorders calls does not redden it and a call that
     moves to the wrong endpoint does.
 
-    ⛔ **It models the client's exit status and records each call's timeout**,
-    so a call that tolerates a non-zero exit, or is given a timeout of its own,
-    is something the double can represent rather than a keyword it drops.
-
     ⛔ Every call's `writes` is recorded, which is what makes § 29's read-only
     property an assertion rather than a claim.
     """
@@ -125,12 +121,9 @@ class _Host:
         answers: Mapping[str, object] | None = None,
         *,
         fail_on: str | None = None,
-        exit_on: dict[str, int] | None = None,
     ) -> None:
         self.answers: dict[str, object] = dict(answers or {})
         self.fail_on = fail_on
-        # `{what the call contains: the status the client exits with}`.
-        self.exit_on = exit_on or {}
         self.calls: list[tuple[str, bool, int]] = []
 
     def __call__(
@@ -140,11 +133,6 @@ class _Host:
         self.calls.append((shown, writes, timeout))
         if self.fail_on and self.fail_on in shown:
             raise port.HostUnavailable(f"`gh {shown}` failed: the host said no")
-        for key, status in self.exit_on.items():
-            if key in shown and status and not tolerate_exit:
-                # Exactly what the real transport does with a non-zero exit it
-                # was not told to tolerate.
-                raise port.HostUnavailable(f"`gh {shown}` failed: exit {status}")
         for key, answer in self.answers.items():
             if key in shown:
                 if isinstance(answer, _Sequence):
@@ -166,11 +154,6 @@ class _Host:
     def asked(self) -> list[str]:
         return [shown for shown, _writes, _timeout in self.calls]
 
-    def timeout_of(self, fragment: str) -> int | None:
-        for shown, _writes, timeout in self.calls:
-            if fragment in shown:
-                return timeout
-        return None
 
 
 def _child(node: config.Block, part: str) -> config.Block:
@@ -846,7 +829,12 @@ def self_test() -> int:
 
         # And a change that does not conflict is listed and waited on as before,
         # its merge state read first.
-        clean = _Host(_answers(_view("MERGEABLE", "CLEAN")))
+        clock.now, clock.paused = 0.0, []
+        clean = _Host({
+            **_answers(_view("MERGEABLE", "CLEAN")),
+            f"actions/runs/{A_RUN}": _Sequence(
+                _run_record(conclusion=None), _run_record(conclusion=PASSED)),
+        })
         on_clean = _port(clean)
         clean_listing = on_clean.invoke("runs_for_ref", A_COMMIT, A_CHANGE)
         on_clean.invoke("conclusion", A_RUN, "wait", A_CHANGE)
@@ -858,8 +846,8 @@ def self_test() -> int:
         check(
             "and its runs are listed and waited on",
             _count(answer(clean_listing).get("runs")) == 1
-            and position(clean.asked, f"actions/runs/{A_RUN}")
-            > position(clean.asked, "actions/runs?head_sha")
+            and sum(shown.endswith(f"actions/runs/{A_RUN}") for shown in clean.asked) == 2
+            and clock.paused == [implementation.LIST_SECONDS]
             and position(clean.asked, "run watch") == -1,
             f"asked {clean.asked!r}",
         )

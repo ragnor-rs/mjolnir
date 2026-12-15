@@ -644,7 +644,8 @@ def unpushed(tree: str, ref_sha: str | None) -> tuple[list[str], list[str]]:
 # --------------------------------------------------------------------------------------------
 
 
-def _landed(root: str | Path, remote: str, tree_dir: str | Path | None = None) -> Read:
+def _landed(root: str | Path, remote: str, tree_dir: str | Path | None = None,
+            held: dict[str, tuple[int, str]] | None = None) -> Read:
     """The default reading: the claim's own, asked per branch.
 
     ⚠️ **The tree directory goes with it**, so the reading this sweep reports is the same one every
@@ -654,14 +655,15 @@ def _landed(root: str | Path, remote: str, tree_dir: str | Path | None = None) -
     """
 
     def read(branch: str) -> claim.Status:
-        return claim.status(root, branch, remote, tree_dir=tree_dir)
+        # ⛔ One read of the host's activity listing for every tree's reading, never one per tree:
+        # the listing is not filtered by ref (issue 695). Held over the readings alone, so a release
+        # between them reads the claim from the host as it stands.
+        with claim.one_activity_read(held):
+            return claim.status(root, branch, remote, tree_dir=tree_dir)
 
     return read
 
 
-# ⛔ One read of the host's activity listing for the whole sweep, never one per tree: the listing
-# is not filtered by ref, so each tree's `claim.status` asked the same request again (issue 695).
-@claim.one_activity_read()
 def sweep(
     root: str | Path,
     regenerable: list[str],
@@ -709,7 +711,7 @@ def sweep(
     is `claim.status` and not a reimplementation of it**, which is the whole of this module's
     relationship to *has this landed*.
     """
-    read = read if read is not None else _landed(root, remote, tree_dir)
+    read = read if read is not None else _landed(root, remote, tree_dir, {})
     occupants = occupants if occupants is not None else claim.foreign_occupants
     standing = standing if standing is not None else (lambda path: claim.standing_in(path, here))
     report = Report()
@@ -2406,6 +2408,11 @@ def _activity_once(suite: Suite) -> None:
             "and the listing is held only inside the extent: a later reading asks again",
             asked_after == 1 and after == alone[0],
             f"asked {asked_after} times",
+        )
+        suite.ok(
+            "and nothing is held once the sweep has returned, so a release after it reads afresh",
+            claim._ACTIVITY_HELD is None,  # noqa: SLF001 -- the sibling's own extent
+            f"held {claim._ACTIVITY_HELD!r}",  # noqa: SLF001
         )
 
 
