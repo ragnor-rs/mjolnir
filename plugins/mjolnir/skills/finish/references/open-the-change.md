@@ -55,6 +55,9 @@ git -C <work-root> rev-parse --abbrev-ref --symbolic-full-name @{upstream}
 - **An upstream pointing at the base** is the hazard. Clear it before pushing, and say in the reply
   that it was found set.
 
+The commit and the push are made in the item's tree. What the shared checkout takes instead is
+[`§ 7 → A commit in the shared checkout with no claim`](../../../config/schema/10-s7-carrier.md#a-commit-in-the-shared-checkout-with-no-claim-held-at-the-call)'s.
+
 ⛔ **A conflict step 6 found, or a base that moved ahead, is taken by merging the base into the
 item branch and pushing.** Never a rebase of the pushed branch and a force push, which the guard
 refuses: [`§ 2 → Which way history moves`](../../../config/schema/05-s2-code-host.md#which-way-history-moves-between-an-item-branch-and-its-base).

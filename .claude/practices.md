@@ -141,3 +141,10 @@ the surface index listed each part's size, so every surface change rewrote it; i
 file and subsections
 
 Looked up at: https://homes.cs.washington.edu/~mernst/advice/version-control.html
+
+## A main working tree is told from a linked one by its git dir equalling the common dir
+
+issue 737: enforce.py's shared-checkout arm; both directories absolute and canonical, a bare
+repository skipped
+
+Looked up at: https://git-scm.com/docs/git-worktree
