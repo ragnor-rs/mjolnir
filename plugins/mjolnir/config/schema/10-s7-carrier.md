@@ -391,6 +391,31 @@ open-change read is one host call within the guard's own bound.
 `--mirror`, a push naming no branch whose git setting pushes to a name other than its own, and a
 git setting that makes a bare pull fast-forward only — the call states the flag or is refused.
 
+### An item created by hand, outside the filing role, held at the call
+
+**A work item is created through the filing role's own
+[`create_item`](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does), and the same guard
+refuses a create a session writes by hand.** The filing role is where the duplicate search, the
+grouping, the classification and the fit are read before an item exists; a create made around it
+skips every one of those, and nothing after the create reads that it was skipped. The refusal names
+the filing role as the route, run from the project whose tracker the item belongs in.
+
+| the call | refused where |
+|---|---|
+| a tracker client's own create — `gh issue create`, `gh project item-create`, `jira issue create`, `acli jira workitem create` | it stands in a command position of the call, a launcher's included |
+| the host client's raw arm — `gh api` | its path is a repository's issue collection and it writes, by a stated method or by a field; or it is `graphql` and a field names `createIssue` or `addProjectV2DraftIssue` |
+| any client whose request is addressed to a create endpoint — a repository's issue collection, Jira's `rest/api/<n>/issue` or `issue/bulk`, Trello's `1/cards` | the request states a write: a `POST`, or a body with no read method stated; an address standing inside a body or a header is not the request's |
+
+⛔ **The filing role's own create is never refused, and needs no allowance to be**: the port makes
+its client call inside its own process, so the hook sees `port.py --invoke create_item` and never
+the call that writes. ⚠️ **An address is a create only where the call states a write**, the
+opposite default from the merge arm's: reading an issue collection is a call a role makes often,
+and a request stating no method reads it.
+
+⚠️ What it does not reach: a create through a tool other than the shell, an MCP tracker tool
+included; a client or an endpoint not listed above; an address assembled at run time; a mutation
+read from a file rather than named on the call; and a create a person runs outside the session.
+
 ### A done check a person answers holds the merge before the ask does
 
 **A `done:` check whose `answered_by` is `human`, standing before `merged`, holds every route above

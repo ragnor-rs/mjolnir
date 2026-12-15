@@ -86,6 +86,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What a hook refuses, and the record it reads
   - Every route to a merge is held to the one record
   - Which way a branch's history moves, held at the call
+  - An item created by hand, outside the filing role, held at the call
   - A done check a person answers holds the merge before the ask does
   - A merge put to the person at the prompt, and the record it leaves
   - Which direction a guard fails in
