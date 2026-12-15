@@ -322,9 +322,8 @@ stops, rather than reporting the work as broken or retrying in another shape.
 
 **The claim is the branch, and *publishing the ref* is what makes it a claim rather than a local
 fact.** Starting an item pushes the integration branch's tip to the item's branch name, and the
-claim is taken only where that push **created** the ref. Procedure with no key, like the authorship
-rule under § 6, the invocation rule under § 7 and the reply's register under § 8: a claim a project
-can configure away is two sessions on one item.
+claim is taken only where that push **created** the ref. Procedure with no key, as § 6's authorship
+rule is: a claim a project can configure away is two sessions on one item.
 
 The test-and-set has two arms, and neither one covers both orders:
 
@@ -333,10 +332,10 @@ The test-and-set has two arms, and neither one covers both orders:
 | the ref already existed when this session connected | the push **created no ref** — it is reported as up to date, exit zero, and no lease is consulted because no update is attempted |
 | the ref appeared after this session read the refs and before it wrote | a lease requiring the ref **not to exist**, which the receiving end refuses the create against |
 
-The first is the common order, because two sessions claiming one item push the *same* integration
-tip — so the push git declines to send is the push that would have collided. ⚠️ A probe that pushes
-a different sha to an existing ref exercises the second arm only, passes, and reads as proof of a
-mechanism that is holding nothing in the first.
+The first is the common order: two sessions claiming one item push the *same* integration tip,
+so the push git declines to send is the one that would have collided. ⚠️ A probe that pushes
+a different sha to an existing ref exercises only the second arm and passes, proving nothing of
+the first.
 
 **Why the ref and nothing on the work item.** The claim has to be a test-and-set, and every carrier
 the item itself offers is read-then-write: two sessions both read *free*, both write, and
@@ -408,7 +407,7 @@ being abandoned — and every other exit is covered by being **detectable**:
 | the host records an open pull request for it | **live** |
 | carries commits of its own | **live** |
 | none of the above, **and** its own creation is inside the stated cut window | **provisional** — read it again |
-| none of the above | **orphaned-candidate** |
+| none of the above | **orphaned-candidate** — the person's own, on an item [§ 7 routes to the person](10-s7-carrier.md#an-item-routed-to-the-person) |
 
 ⛔ **Landed needs both halves: that the ref carried work, and that the work is now in the integration
 branch.** Ancestry is not the landed test: a ref just claimed points at the integration tip, so it
