@@ -107,20 +107,20 @@ check the skipped role owns, as measured on this repository
 | the work itself, again | the leg that read a criterion failing | a **return**, within the bound below |
 | the second finishing pass | the reviewing role | the review recorded at the change's head |
 
-The table runs from a started item to a merged change and claims nothing outside that. Filing and
-gating are entered by a person, and so is whatever a project puts after a merge. Closing out a
-batch is entered by a person too: what it is entered on is a set of landings rather than any one of
-them, so a row here would have the second finishing pass enter it once per merge — a pass over the
-whole backlog for each item that lands. That is no licence to skip it: the role's own invocation
-names when it is reached, and the cost of nobody reaching it is the stale ordering stated above.
+On an item [§ 7 routes to the person](10-s7-carrier.md#an-item-routed-to-the-person), the
+person does the work by hand, enters the first finishing pass, and receives every return.
+
+The table runs from a started item to a merged change and claims nothing outside that. Filing,
+gating and whatever follows a merge are entered by a person. So is closing out a batch: it is
+entered on a set of landings rather than one, so a row here would run it once per merge — a pass
+over the whole backlog per item landed. Its own invocation names when it is reached, and nobody
+reaching it costs the stale ordering stated above.
 
 Which changes enter the first leg at all is
-[§ 30](33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop), a project's configured fact. A change
-inside a class that section states has no item to be started on, so it enters none of these legs;
-a project stating no class sends every change through all of them.
-
-A role carried by a hook is entered by its event and not by the leg before it (§7's invocation
-rule). The leg before it hands over by producing the record the hook reads.
+[§ 30](33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop)'s
+configured fact: a change in a class it states enters none of these legs, and with no class stated
+every change enters all of them. A role carried by a hook is entered by its event (§7's invocation
+rule), and the leg before it hands over by producing the record the hook reads.
 
 Where a project's `orchestration.item` is `subagents` or `workflow`, the legs from the work itself
 to the merge ask are entered by a pipeline the session holding the claim runs
