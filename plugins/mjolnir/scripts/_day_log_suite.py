@@ -1099,6 +1099,21 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         ), day_log.Unavailable),
     )
 
+    # --- a host refusing for a rate limit -------------------------------------
+
+    print("\nthe host's stream refused for a rate limit is unread, naming the limit and its wait:")
+    for label, limit in (
+        ("the primary limit's line", "gh: API rate limit exceeded for user ID 1. (HTTP 403)"),
+        ("the secondary limit's line under a 429",
+         "gh: You have exceeded a secondary rate limit. (HTTP 429)"),
+    ):
+        host_rows, why = _fetched_under(limit)
+        suite.ok(
+            f"⛔ {label}: no rows, and a reason naming the limit and its wait",
+            not host_rows and why is not None and "rate limit" in why and "60 s" in why,
+            repr(why),
+        )
+
     print()
     if suite.failures:
         print(f"  ✗ {suite.failures} assertion(s) failed")
@@ -1112,6 +1127,28 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         "project's store is read, and no project's own value is in the script"
     )
     return 0
+
+
+def _fetched_under(printed: str) -> tuple[list[day_log.HostRow], Optional[str]]:
+    """`_fetch_host` with the host's client refusing every read, printing `printed`."""
+    import shutil  # noqa: PLC0415 -- the client `_fetch_host` looks for
+
+    def a_client(_name: str) -> str:
+        return "a-client"
+
+    def refused(command: list[str], **_keywords: object) -> "subprocess.CompletedProcess[str]":
+        return subprocess.CompletedProcess(command, 1, "", printed)
+
+    held_which: object = shutil.which
+    held_run: object = subprocess.run
+    setattr(shutil, "which", a_client)
+    setattr(subprocess, "run", refused)
+    try:
+        return day_log._fetch_host(  # noqa: SLF001
+            ["an-owner/a-name"], dt.datetime(2026, 10, 1, tzinfo=dt.timezone.utc))
+    finally:
+        setattr(shutil, "which", held_which)
+        setattr(subprocess, "run", held_run)
 
 
 def _in_comment(source: str, position: int) -> bool:

@@ -37,6 +37,12 @@ What it implements, and the decisions that are this kind's rather than § 29's:
     it keeps. ⛔ Never the host client's own watch, which polls every three
     seconds. Asked not to, an unconcluded run comes back with precondition 4
     named; a wait that ran out says so, with the same precondition.
+  * ⛔ **A refusal for a rate limit is its own failure, read whatever the exit**:
+    `_client` reads it through `throttle.reading` -- the answer's `retry-after`,
+    else its reset, else GitHub's floor -- and raises `port.HostThrottled`
+    carrying the wait. ⚠️ **The wait lives here and in no role**: `settle` and
+    `conclusion` pause it out inside their own bound, serially, and an operation
+    not asked to wait hands it back as the port's throttled failure.
   * ⚠️ **A supersession is read only where the project states a group.** § 2
     makes the omission of `host.runner.supersedes` a statement -- no run of this
     project's retires another -- so this kind asks nothing where it is absent.
@@ -92,6 +98,7 @@ if _SCRIPTS not in sys.path:
 import config  # noqa: E402
 import host_checks  # noqa: E402
 import port  # noqa: E402
+import throttle  # noqa: E402
 
 KIND = "github"
 
@@ -202,6 +209,12 @@ CHANGE_EVENT = "pull_request"
 # to sixteen minutes, so a wait is minutes of passes either way, and a run
 # concluding is seen at most this long after it did.
 LIST_SECONDS = 30
+
+# What `settle` ends on where the host's refusal for a rate limit outlasts its
+# bound, and the key a run's watch holds its doubling wait under. ⛔ A reading of its own and
+# never `timed_out`: the runs were not waited on to the bound, the host refused
+# to be asked.
+THROTTLED = "throttled"
 
 # The commit's runs, each with its jobs and their steps, in one query per page
 # of suites. ⛔ **A fixed document and the only one this package sends to the
@@ -397,9 +410,14 @@ def _client(
     client the second reader of a fact the call already states.
     """
     shown = "gh " + " ".join(args)
+    # ⛔ Every `api` call asks for the response's headers, which is where the
+    # host states how long a refusal for a rate limit lasts; the subcommands
+    # print none, and their refusal is read off the text alone.
+    included = args[:1] == ["api"]
+    sent = ["api", "--include", *args[1:]] if included else args
     try:
         done = subprocess.run(
-            ["gh"] + args, capture_output=True, text=True, timeout=timeout
+            ["gh"] + sent, capture_output=True, text=True, timeout=timeout
         )
     except FileNotFoundError:
         raise port.HostUnavailable(
@@ -407,24 +425,44 @@ def _client(
         ) from None
     except subprocess.TimeoutExpired:
         raise port.HostUnavailable(f"`{shown}` timed out after {timeout}s") from None
-    if done.returncode != 0 and not tolerate_exit:
-        raise port.HostUnavailable(
-            f"`{shown}` failed: {done.stderr.strip() or 'no stderr'}"
-        )
+    if done.returncode != 0:
+        # ⛔ Read before `tolerate_exit` is: a watch the host refused for a rate
+        # limit returns at once, and read as a watch that ended it sends the
+        # caller straight back to the host. A failed run's watch names no limit
+        # and still reads as ended.
+        port.refuse_a_throttle(shown, done.stdout, done.stderr)
+        if not tolerate_exit:
+            raise port.HostUnavailable(
+                f"`{shown}` failed: {done.stderr.strip() or 'no stderr'}"
+            )
+    printed = throttle.body_of(done.stdout) if included else done.stdout
     if not parse:
-        return done.stdout
-    if not done.stdout.strip():
+        return printed
+    if not printed.strip():
         raise port.HostUnavailable(
             f"`{shown}` answered with nothing where a body was expected"
         )
     try:
-        loaded: object = json.loads(done.stdout)
-        return config.as_value(loaded)
+        loaded: object = json.loads(printed)
     except ValueError:
         raise port.HostUnavailable(
             f"`{shown}` answered with something that is not a body this reader "
             "can parse"
         ) from None
+    answer = config.as_value(loaded)
+    # ⚠️ The query interface can answer a rate limit with a success status and
+    # the limit in its `errors`, so a body carrying errors is read for one too.
+    if isinstance(answer, dict) and answer.get("errors"):
+        port.refuse_a_throttle(shown, "", _error_lines(answer))
+    return answer
+
+
+def _error_lines(answer: config.Block) -> str:
+    """The query interface's own error messages and types, one to a line: never the data beside them."""
+    lines: list[str] = []
+    for error in config.as_blocks(answer.get("errors")):
+        lines.append(" ".join(config.as_text(error.get(key)) for key in ("type", "message")))
+    return "\n".join(lines)
 
 
 def _writes(args: list[str]) -> bool | None:
@@ -849,12 +887,24 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
         if beside and beside.get("merge_state") != "not_conflicting":
             return {"repo": repo, "run": identifier, "reading": None, **beside}
     deadline = _clock() + WATCH_SECONDS
+    backoff = throttle.Backoff()
     while True:
-        record = _body(
-            _host(["api", f"repos/{repo}/actions/runs/{identifier}"]),
-            f"how run `{identifier}` concluded",
-            f"the record of run `{identifier}` in `{repo}`",
-        )
+        try:
+            record = _body(
+                _host(["api", f"repos/{repo}/actions/runs/{identifier}"]),
+                f"how run `{identifier}` concluded",
+                f"the record of run `{identifier}` in `{repo}`",
+            )
+        except port.HostThrottled as refused:
+            # ⛔ A refusal for a rate limit is paused out inside the bound, no call
+            # made meanwhile; not asked to wait, or a wait past the bound, it is
+            # the port's throttled failure carrying the wait.
+            paused = backoff.wait(THROTTLED, throttle.Throttle(refused.wait, refused.source, ""))
+            if not waited or _clock() + paused >= deadline:
+                raise port.HostThrottled(str(refused), paused, refused.source) from None
+            _pause(paused)
+            continue
+        backoff.clear(THROTTLED)
         # ⛔ One read of the run a pass, at `LIST_SECONDS`, and never the
         # client's own watch: that one polls every three seconds (issue 695).
         if not waited or record.get("conclusion") or _clock() >= deadline:
@@ -910,6 +960,7 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
         _superseded_by(repo, record),
     )
     return dict(read, steps=steps, **reading)
+
 
 
 def _clock() -> float:
@@ -1281,43 +1332,82 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
     stated_kind = str(kind).strip() or None
     deadline = _clock() + WATCH_SECONDS
     reach: config.Block | None = None
+    # ⛔ One doubling per read, cleared once that read answers: a repeat refusal of
+    # the same read lengthens its wait, and a later refusal of another starts at
+    # the answer's own wait or the floor.
+    backoff = throttle.Backoff()
+    asking = "merge"
     while True:
-        merge = _merge_reading(repo, number, sha)
-        state = str(merge["merge_state"])
-        if state == "uncomputed" and _moved_past(repo, sha, merge.get("head")):
-            return {
-                "repo": repo, "commit": sha, "change": number, **merge,
-                "merge_state": "head_moved", "settled": False, "ended": "head_moved",
-                "unanswered": HEAD_MOVED,
-            }
-        if state == "uncomputed" and waited and _clock() < deadline:
-            _pause(LIST_SECONDS)
-            continue
-        if state != "not_conflicting":
-            return {
-                "repo": repo, "commit": sha, "change": number, **merge,
-                "settled": False, "ended": state, "unanswered": UNANSWERED[state],
-            }
-        if reach is None:
-            base, paths = _change_facts(repo, number)
-            reach = host_checks.reaching(
-                _configuration(), CHANGE_EVENT, base, stated_kind, paths
-            )
-        # ⛔ A pass of the wait reads the light listing, one request for up to a
-        # hundred runs, and pauses while anything is pending; the listing that
-        # carries the steps is read only once the light one reads nothing pending
-        # or the wait ends (issue 695).
-        if waited and _clock() < deadline:
-            missing, unconcluded = _pending(_suites(repo, sha, STATES_QUERY), reach)
-            if missing or unconcluded:
+        try:
+            asking = "merge"
+            merge = _merge_reading(repo, number, sha)
+            backoff.clear(asking)
+            state = str(merge["merge_state"])
+            if state == "uncomputed" and _moved_past(repo, sha, merge.get("head")):
+                return {
+                    "repo": repo, "commit": sha, "change": number, **merge,
+                    "merge_state": "head_moved", "settled": False, "ended": "head_moved",
+                    "unanswered": HEAD_MOVED,
+                }
+            if state == "uncomputed" and waited and _clock() < deadline:
                 _pause(LIST_SECONDS)
                 continue
-        listed = _suites(repo, sha)
-        missing, unconcluded = _pending(listed, reach)
-        if waited and _clock() < deadline and (missing or unconcluded):
-            _pause(LIST_SECONDS)
+            if state != "not_conflicting":
+                return {
+                    "repo": repo, "commit": sha, "change": number, **merge,
+                    "settled": False, "ended": state, "unanswered": UNANSWERED[state],
+                }
+            if reach is None:
+                asking = "facts"
+                base, paths = _change_facts(repo, number)
+                backoff.clear(asking)
+                reach = host_checks.reaching(
+                    _configuration(), CHANGE_EVENT, base, stated_kind, paths
+                )
+            # ⛔ A pass of the wait reads the light listing, one request for up to a
+            # hundred runs, and pauses while anything is pending; the listing that
+            # carries the steps is read only once the light one reads nothing pending
+            # or the wait ends (issue 695).
+            if waited and _clock() < deadline:
+                asking = "states"
+                missing, unconcluded = _pending(_suites(repo, sha, STATES_QUERY), reach)
+                backoff.clear(asking)
+                if missing or unconcluded:
+                    _pause(LIST_SECONDS)
+                    continue
+            asking = "listing"
+            listed = _suites(repo, sha)
+            backoff.clear(asking)
+            missing, unconcluded = _pending(listed, reach)
+            if waited and _clock() < deadline and (missing or unconcluded):
+                _pause(LIST_SECONDS)
+                continue
+            break
+        except port.HostThrottled as refused:
+            # ⛔ A refusal for a rate limit is waited out here, inside this
+            # operation's own bound and serially: no call is made during the
+            # pause, and the next is the same read again. Not asked to wait, it
+            # is the port's throttled failure, carrying the wait. ⚠️ A wait that
+            # would carry past the bound is not slept towards: the answer ends
+            # `throttled` with the wait named, never `timed_out` and never a
+            # listing.
+            paused = backoff.wait(asking, throttle.Throttle(refused.wait, refused.source, ""))
+            if not waited:
+                raise
+            if _clock() + paused >= deadline:
+                return {
+                    "repo": repo, "commit": sha, "change": number, "settled": False,
+                    "ended": THROTTLED, "wait": paused,
+                    "unanswered": (
+                        f"the host refused this wait's reads for a rate limit ({refused}), and "
+                        f"the wait owed before the next read, {paused} s, runs past this "
+                        f"operation's bound of "
+                        f"{WATCH_SECONDS}s. ⛔ Not a listing and not a timeout: ask for the "
+                        "wait again once that many seconds have passed."
+                    ),
+                }
+            _pause(paused)
             continue
-        break
     settled = not missing and not unconcluded
     # ⛔ Read off the clock and never inferred from having waited: a wait that
     # stopped short of its bound is not one that ran out, and saying so would

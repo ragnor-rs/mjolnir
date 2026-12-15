@@ -101,6 +101,9 @@ while 4,428 of 5,000 requests remained, and the read refused was the merge guard
 
 A wait never asks the host's own watching client, which reads the host every three seconds.
 
+⛔ **A rate-limit refusal is failed and throttled.** Its wait: `retry-after`, else to the reset,
+else 60 s, doubled per repeat; paused in a wait's bound, else `throttled`.
+
 ⛔ Every operation but `dispatch` writes nothing on the host. An implementation whose merge state,
 listing, conclusion or log makes a call that writes is a defect in that implementation, and is held
 there, where the calls are.

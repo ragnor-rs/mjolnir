@@ -73,6 +73,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import spend as position  # noqa: E402 -- the one reading of where a command is
 import live  # noqa: E402 -- § 21's one reading of who would answer a prompt
+import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 try:
     from config import (  # noqa: E402
         Config, as_block, as_blocks, as_list, as_text, as_texts, as_value,
@@ -539,11 +540,33 @@ WAIT_REST = 2
 HOST_TIMEOUT = 5
 MERGE_READS = 5
 
+# What every refusal of a host read names as its remedy. ⛔ A re-run, and never a
+# wait inside the hook: a hook ended at its time limit lets its call through
+# unheld (ruling 56 in `docs/divergences-and-rulings.md`), so the wait is named
+# and the person or role re-runs the call once it has passed.
+RERUN = "Re-run this command"
+
+# What the already-run guard's reports name instead: that guard proceeds on what
+# it could not read, so nothing is re-run -- it reads the host again on the next
+# call.
+READ_AGAIN = "The next call reads the host again"
+
+# `write_record`'s status for a write whose outcome is unknown: the client was
+# stopped at its bound, so the comment may or may not have reached the host. ⛔
+# Apart from a refusal, which is a write that did not land; the carrier exits 1
+# on either.
+WRITE_UNKNOWN = 3
+
 # ⚠️ Tighter than the merge guard's, because this arm may make three reads where
 # that one makes two and runs on every call rather than on a merge: the whole of
 # what it may cost has to stay inside the carrier's own timeout, and a guard that
 # makes a session slow is a guard somebody removes.
 ALREADY_RUN_TIMEOUT = 5
+
+# What the host's client prints, lower-cased, where the branch has no change open
+# on it: the one failed conflict read that is an answer, since a branch with no
+# change is the ordinary state the already-run guard proceeds in.
+NO_CHANGE_OPEN = "no pull requests found"
 
 # How much of a command a report quotes.
 SHOWN = 160
@@ -1285,15 +1308,18 @@ def host_comments(slug: str, number: str,
     where it is two (issue 695).
     """
     runner = run if run is not None else _run_host
+    what = "this change's comments"
     try:
         code, out = runner(
             ["api", "--paginate", f"repos/{slug}/issues/{number}/comments?per_page=100"],
             HOST_TIMEOUT,
         )
+    except subprocess.TimeoutExpired:
+        return [], _timed_out(what, HOST_TIMEOUT)
     except Exception as error:  # noqa: BLE001 -- any failure is a named absence
         return [], f"{type(error).__name__} while reading the change's own comments"
     if code != 0:
-        return [], "the host did not answer for this change's comments"
+        return [], _throttled(out, what) or f"the host did not answer for {what}"
     bodies: list[str] = []
     # ⚠️ A paginated read prints one array per page, so the text is read as a
     # stream of values rather than as one document.
@@ -1320,8 +1346,17 @@ def change_head(slug: str, number: str,
                 run: HostRun | None = None) -> tuple[str, str, str | None]:
     """(the change's head commit, the ref it lands on, or why they are unknown)."""
     runner = run if run is not None else _run_host
+    what = "this change's head commit"
     try:
         code, out = runner(["api", f"repos/{slug}/pulls/{number}"], HOST_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return "", "", _timed_out(what, HOST_TIMEOUT)
+    except Exception as error:  # noqa: BLE001 -- any failure is a named absence
+        return "", "", f"{type(error).__name__} while reading {what}"
+    refused = _throttled(out, what) if code != 0 else None
+    if refused:
+        return "", "", refused
+    try:
         parsed: object = None
         if code == 0:
             parsed = json.loads(out)
@@ -1368,22 +1403,30 @@ def patch_lines(diff: str) -> list[str] | None:
 
 
 def same_content(slug: str, base: str, approved: str, head: str,
-                 run: HostRun | None = None) -> tuple[bool, str]:
-    """(whether both commits carry one change against the base, why not where not)."""
+                 run: HostRun | None = None) -> tuple[bool | None, str]:
+    """(whether both commits carry one change against the base, why not where not).
+
+    ⛔ None where either diff went unread -- stopped at its bound, refused for a rate
+    limit, or failed: an unread comparison is no answer that the two differ, and
+    the caller refuses it as unestablished rather than asking a person again.
+    """
     runner = run if run is not None else _run_host
     read: list[list[str]] = []
     for commit in (approved, head):
+        what = f"what {commit} changes"
         try:
             code, out = runner(
                 ["api", "-H", "Accept: application/vnd.github.diff",
                  f"repos/{slug}/compare/{quote(base, safe='')}...{commit}"],
                 HOST_TIMEOUT,
             )
+        except subprocess.TimeoutExpired:
+            return None, _timed_out(what, HOST_TIMEOUT)
         except Exception as error:  # noqa: BLE001 -- any failure is a named absence
-            return False, f"{type(error).__name__} while reading what {commit} changes"
+            return None, f"{type(error).__name__} while reading what {commit} changes"
         lines = patch_lines(out) if code == 0 else None
         if code != 0:
-            return False, f"the host did not say what {commit} changes"
+            return None, _throttled(out, what) or f"the host did not say {what}"
         if lines is None:
             return False, f"what {commit} changes includes a binary file the diff does not show"
         if not any(lines):
@@ -1426,10 +1469,45 @@ def unrecorded_merge(config: Reading, slug: str) -> str:
 
 
 def _run_host(args: list[str], timeout: int) -> tuple[int, str]:
+    """The host's client: its body where it answered, everything it printed where not.
+
+    ⛔ An `api` call asks for the response's headers, which is where the host
+    states how long a refusal for a rate limit lasts, and they are taken out of a
+    body that answered. ⛔ A failed call hands back standard output and standard
+    error both, since standard error is where the client prints the host's own
+    line -- a refusal kept only on standard output cannot say what the host said.
+    `subprocess.TimeoutExpired` is let out, for each reader to name the bound.
+    """
+    included = args[:1] == ["api"]
+    sent = ["api", "--include", *args[1:]] if included else args
     # ⛔ Decoded here and not by `text=True`, which rewrites a carriage return: two
     # diffs that differ in their line endings alone would come back the same.
-    proc = subprocess.run(["gh", *args], capture_output=True, timeout=timeout)
-    return proc.returncode, proc.stdout.decode("utf-8")
+    proc = subprocess.run(["gh", *sent], capture_output=True, timeout=timeout)
+    printed = proc.stdout.decode("utf-8", errors="replace")
+    if proc.returncode != 0:
+        return proc.returncode, throttle.refused_text(
+            printed, proc.stderr.decode("utf-8", errors="replace"))
+    return proc.returncode, throttle.body_of(printed) if included else printed
+
+
+def _timed_out(what: str, bound: int, again: str = RERUN) -> str:
+    """Why a read stopped at its bound is no answer, naming the bound and the re-run."""
+    return (
+        f"the host did not answer for {what} within {bound} s, the bound each of this guard's "
+        f"host reads is held to, so the read was stopped there and nothing about it is "
+        f"established. {again} once the host answers"
+    )
+
+
+def _throttled(printed: str, what: str, again: str = RERUN) -> str | None:
+    """Why a failed read is a refusal for a rate limit, naming its wait; None where it is not.
+
+    ⛔ Read off what the client printed, the answer's own headers where it printed
+    them, and never waited out here: a hook does not sleep (ruling 56), so the
+    wait is named in the refusal and the call is made again once it has passed.
+    """
+    found = throttle.reading(printed)
+    return throttle.refusal(what, found, again) if found is not None else None
 
 
 # --- which call is a merge -------------------------------------------------
@@ -1656,12 +1734,15 @@ def change_on_this_branch(slug: str,
                           run: HostRun | None = None) -> tuple[str | None, str | None]:
     """The number of the change the current branch has open, or why it is unknown."""
     runner = run if run is not None else _run_host
+    what = "which change this branch has open"
     try:
         code, out = runner(["pr", "view", "--repo", slug, "--json", "number"], HOST_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return None, _timed_out(what, HOST_TIMEOUT)
     except Exception as error:  # noqa: BLE001 -- any failure is a named absence
-        return None, f"{type(error).__name__} while resolving which change this branch has open"
+        return None, f"{type(error).__name__} while resolving {what}"
     if code != 0:
-        return None, "the host did not say which change this branch has open"
+        return None, _throttled(out, what) or f"the host did not say {what}"
     try:
         parsed: object = json.loads(out or "{}")
     except json.JSONDecodeError:
@@ -1773,18 +1854,25 @@ def local_merge_guard(config: Reading, command: str, cwd: str, *, host: HostRun 
         )
     runner = host if host is not None else _run_host
     listed: Value = None
+    what = f"which change has `{branch}` as its head"
+    unread: str | None = None
     try:
         code, out = runner(["pr", "list", "--repo", slug, "--head", branch, "--state", "open",
                             "--json", "number"], HOST_TIMEOUT)
         parsed: object = None
         if code == 0:
             parsed = json.loads(out or "[]")
+        else:
+            unread = _throttled(out, what)
         listed = as_value(parsed)
+    except subprocess.TimeoutExpired:
+        unread = _timed_out(what, HOST_TIMEOUT)
     except Exception:  # noqa: BLE001 -- any failure is a named absence
         listed = None
     numbers = [str(entry.get("number")) for entry in as_blocks(listed)]
     if listed is None or len(numbers) != 1:
-        why = ("the host did not say which change has it as its head" if listed is None
+        why = (unread or "the host did not say which change has it as its head"
+               if listed is None
                else f"{len(numbers)} open changes have `{branch}` as their head")
         return _deny(
             f"This command merges `{ref}` into `{into}`, which is held, and the change it lands "
@@ -1881,6 +1969,13 @@ def held_to_record(config: Reading, slug: str, number: str, *, host: HostRun | N
             same, why = same_content(slug, base, approved, head, run=host)
             if same:
                 return {}
+            if same is None:
+                return _deny(
+                    f"This command merges {slug}#{number} at {head}, and whether it carries the "
+                    f"change approved at {approved} could not be established: {why}. ⛔ Refused "
+                    "rather than allowed: a merge is not undone, and an unread comparison is not "
+                    f"one that differs ({RECORD_CITATION})."
+                )
         return _unapproved(config, slug, number, head, mode, asked,
             f"This command merges {slug}#{number} at {head}, and the answer to "
             f"`{MERGE_QUESTION}` recorded on it was given at {approved}: {why} "
@@ -2152,16 +2247,19 @@ def runs_for_commit(slug: str, head: str, root: str,
     and the answer is then *nothing has run* rather than a refusal.
     """
     runner = run if run is not None else _run_host_in
+    what = "which runs exist for this commit"
     try:
         code, out = runner(
             ["run", "list", "--repo", slug, "--commit", head, "--limit", "50",
              "--json", "databaseId,workflowName,status,conclusion"],
             root, ALREADY_RUN_TIMEOUT,
         )
+    except subprocess.TimeoutExpired:
+        return [], _timed_out(what, ALREADY_RUN_TIMEOUT, READ_AGAIN)
     except Exception as error:  # noqa: BLE001 -- any failure is a named absence
         return [], f"{type(error).__name__} while asking the host which runs exist for this commit"
     if code != 0:
-        return [], "the host did not say which runs exist for this commit"
+        return [], _throttled(out, what, READ_AGAIN) or f"the host did not say {what}"
     try:
         parsed: object = json.loads(out or "[]")
     except json.JSONDecodeError:
@@ -2184,18 +2282,30 @@ def change_is_conflicted(slug: str, root: str,
     reader that nothing has run when the reason is not yet known.
     """
     runner = run if run is not None else _run_host_in
+    what = "whether this change conflicts with its base"
     try:
         code, out = runner(
             ["pr", "view", "--repo", slug, "--json", "mergeable,mergeStateStatus"], root,
             ALREADY_RUN_TIMEOUT,
         )
+    except subprocess.TimeoutExpired:
+        return False, _timed_out(what, ALREADY_RUN_TIMEOUT, READ_AGAIN)
     except Exception as error:  # noqa: BLE001 -- any failure is a named absence
         return False, f"{type(error).__name__} while asking whether this change is conflicted"
     if code != 0:
-        # ⛔ Not an error to report: a branch with no change open on it is the
-        # ordinary state this guard proceeds in, and it is the first of § 18's
-        # conditions rather than a failure to establish one.
-        return False, None
+        # ⛔ A refusal for a rate limit, or any failure but the client's own *no
+        # change open*, is unread and says why -- never read as *not conflicted,
+        # nothing unread*, which is the answer for a branch with no change at all.
+        refused = _throttled(out, what, READ_AGAIN)
+        if refused:
+            return False, refused
+        if NO_CHANGE_OPEN in out.lower():
+            # ⛔ Not an error to report: a branch with no change open on it is the
+            # ordinary state this guard proceeds in, and it is the first of § 18's
+            # conditions rather than a failure to establish one.
+            return False, None
+        said = next((line.strip() for line in out.splitlines() if line.strip()), "")
+        return False, f"the host did not say {what}" + (f": {said[:SHOWN]}" if said else "")
     try:
         parsed: object = json.loads(out or "{}")
     except json.JSONDecodeError:
@@ -2245,15 +2355,18 @@ def _how_the_run_stands(found: Block, record: Block, slug: str, root: str,
     if _in_flight(found) and not record.get("job"):
         return None, None
     runner = run if run is not None else _run_host_in
+    what = "which jobs this commit's run executed"
     try:
         code, out = runner(
             ["run", "view", str(found.get("databaseId")), "--repo", slug, "--json", "jobs"],
             root, ALREADY_RUN_TIMEOUT,
         )
+    except subprocess.TimeoutExpired:
+        return None, _timed_out(what, ALREADY_RUN_TIMEOUT, READ_AGAIN)
     except Exception as error:  # noqa: BLE001 -- any failure is a named absence
         return None, f"{type(error).__name__} while reading the jobs of the run for this commit"
     if code != 0:
-        return None, "the host did not say which jobs this commit's run executed"
+        return None, _throttled(out, what, READ_AGAIN) or f"the host did not say {what}"
     try:
         parsed: object = json.loads(out or "{}")
     except json.JSONDecodeError:
@@ -2334,6 +2447,10 @@ def _run_host_in(args: list[str], root: str, timeout: int) -> tuple[int, str]:
     proc = subprocess.run(
         ["gh", *args], cwd=str(root), capture_output=True, text=True, timeout=timeout,
     )
+    # ⛔ Standard error too where the call failed: it holds the host's own line,
+    # a refusal for a rate limit's and *no change open*'s alike.
+    if proc.returncode != 0:
+        return proc.returncode, throttle.refused_text(proc.stdout, proc.stderr)
     return proc.returncode, proc.stdout
 
 
@@ -3396,13 +3513,21 @@ def _prompt_recorded(loaded: Reading | None, payload: Block, event: str, *, now:
         said, code = write_record(f"{slug}#{number}", MERGE_QUESTION, PROMPT_ANSWER,
                                   PROMPT_ANSWERER, at, str(head or ""), run=host,
                                   verdict=APPROVED)
-    except (subprocess.TimeoutExpired, OSError) as error:
+    except OSError as error:
         # ⛔ A write that raised is still reported: a hook that dies here says
         # nothing, and the record it did not write would then read as written.
-        said, code = f"the host's client did not answer ({type(error).__name__}).", 1
+        said, code = f"the host's client did not run ({type(error).__name__}).", 1
     if code == 0:
         return (f"The merge of {slug}#{number} at {head} was allowed at the prompt, and that "
                 f"answer is recorded on the change ({PROMPT_CITATION}).")
+    if code == WRITE_UNKNOWN:
+        # ⛔ Never *not recorded*: a write stopped at its bound may have landed, and
+        # one recorded again on that word may be on the change twice.
+        return (
+            f"The merge of {slug}#{number} at {head} was allowed at the prompt, and ⛔ whether "
+            f"that answer was recorded on the change is unknown: {said.splitlines()[0]} Read the "
+            f"change's comments before running `record` again ({PROMPT_CITATION})."
+        )
     return (
         f"The merge of {slug}#{number} at {head} was allowed at the prompt, and ⛔ that answer "
         f"was NOT recorded on the change: {said.splitlines()[0]} Record it with `record`, "
@@ -3685,9 +3810,40 @@ def write_record(address: str, question: str, given: str, by: str, at: str,
         code, printed = runner(
             ["pr", "comment", number, "--repo", slug, "--body-file", path], HOST_TIMEOUT
         )
+    except subprocess.TimeoutExpired:
+        # ⛔ Neither landed nor not: the client was stopped at its bound, and a
+        # comment it had already sent is on the change while one it had not is
+        # not. Reported as unknown with the read that settles it, never as a
+        # traceback and never as *not recorded* -- a record written again on that
+        # word may be written twice.
+        return (
+            f"⛔ Unknown whether the record reached {slug}#{number}: the host's client did not "
+            f"answer within {HOST_TIMEOUT} s and was stopped at that bound, so the comment may "
+            "or may not have reached the host. Read the change's comments before writing "
+            f"again ({RECORD_CITATION}).",
+            WRITE_UNKNOWN,
+        )
+    except OSError as error:
+        # ⛔ The client never started, so nothing was sent: a refusal naming why,
+        # never a traceback.
+        return (
+            f"Refused: the host's client could not be run to record on {slug}#{number} "
+            f"({type(error).__name__}: {error}). ⛔ Nothing was recorded, so a guard reading this "
+            "change still has no answer to read. Run `record` again once the client runs.",
+            1,
+        )
     finally:
         os.unlink(path)
     if code != 0:
+        refused = throttle.reading(printed)
+        if refused is not None:
+            return (
+                f"Refused: the host refused the record for {slug}#{number} for a rate limit "
+                f"(“{refused.said}”), and the wait is {throttle.stated(refused)}. ⛔ Nothing was "
+                "recorded, so a guard reading this change still has no answer to read. Run "
+                "`record` again once that wait has passed.",
+                1,
+            )
         return (
             f"Refused: the host did not accept the record for {slug}#{number}. ⛔ Nothing was "
             "recorded, so a guard reading this change still has no answer to read.",
@@ -4304,21 +4460,30 @@ A_JOB_THAT_RAN: list[Value] = [
 
 def _a_host_making(runs: list[Value] | None = None, jobs: list[Value] | None = None,
                    mergeable: str | None = None, code: int = 0,
-                   merge_status: str | None = None) -> HostRunIn:
-    """A stand-in for the host, answering the three reads this guard makes."""
+                   merge_status: str | None = None,
+                   refused: dict[str, str] | None = None) -> HostRunIn:
+    """A stand-in for the host, answering the three reads this guard makes.
+
+    `refused` maps a read -- `run list`, `run view`, `pr view` -- to what the client
+    prints when the host refuses it, which it then answers with exit 1.
+    """
 
     def run(args: list[str], _root: str, _timeout: int) -> tuple[int, str]:
         if code:
             return code, ""
+        printed = (refused or {}).get(" ".join(args[:2]))
+        if printed is not None:
+            return 1, printed
         if args[:2] == ["run", "list"]:
             return 0, _dumps(runs if runs is not None else [])
         if args[:2] == ["run", "view"]:
             return 0, _dumps({"jobs": jobs if jobs is not None else A_JOB_THAT_RAN})
         if args[:2] == ["pr", "view"]:
-            # ⚠️ Non-zero is a branch with no change open on it, which is the
-            # ordinary state and not a failure to establish anything.
+            # ⚠️ Non-zero, with the client's own line, is a branch with no change
+            # open on it, which is the ordinary state and not a failure to
+            # establish anything.
             if mergeable is None:
-                return 1, ""
+                return 1, 'no pull requests found for branch "a-branch"'
             view: Block = {"mergeable": mergeable}
             if merge_status is not None:
                 view["mergeStateStatus"] = merge_status
@@ -5677,6 +5842,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check(f"{label}: refused even there, naming both commits",
                   denied(answered) and A_HEAD in reason(answered)
                   and A_LATER_HEAD in reason(answered), repr(answered)[:200])
+        # ⛔ An unread comparison is no answer that the two differ: refused as
+        # unestablished even where the project puts an unrecorded merge to a person,
+        # and never answered by asking the question again.
+        prompting = _a_config([])
+        as_block(prompting.data["host"])["landing"] = {
+            "approval_covers": COVERS_CONTENT, "unrecorded_merge": UNRECORDED_PROMPT}
+        answered = merging(prompting, head=A_LATER_HEAD,
+                           diffs={A_LATER_HEAD: moved[A_LATER_HEAD]})
+        check("an unread comparison is refused as unestablished, never put to a person again",
+              denied(answered) and "could not be established" in reason(answered)
+              and "Put the question" not in reason(answered), repr(answered)[:200])
         # ⛔ The stand-in above cannot reach what the real runner does to the bytes,
         # so the runner itself is asked, against a client that prints both endings.
         client = fresh("client")
@@ -5707,6 +5883,127 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("a change nothing could resolve is refused too",
               denied(guard_answer(_call("gh pr merge"), config=config, now=1000.0,
                                   store=fresh("merge"), host=_a_host(number=None))))
+
+        # ⛔ A read the host refused for a rate limit, or one stopped at its bound,
+        # is refused naming which it was, the wait or the bound, and the re-run --
+        # in one host call per read, and with no sleep inside the hook (ruling 56).
+        out.append("")
+        out.append("A merge read refused for a rate limit, or stopped at its bound, says which:")
+        limited = "gh: API rate limit exceeded for user ID 1. (HTTP 403)"
+        limited_with_wait = ("HTTP/2.0 403 Forbidden\r\nRetry-After: 37\r\n\r\n{}\n"
+                             "gh: You have exceeded a secondary rate limit. (HTTP 429)")
+        timed_out_read = subprocess.TimeoutExpired(["gh"], HOST_TIMEOUT)
+        host_reads: list[str] = []
+        slept: list[float] = []
+
+        def refused_on(on: str, answer: tuple[int, str] | Exception) -> HostRun:
+            """`_a_host` over an approval, with the read naming `on` refused or raised."""
+            plain = _a_host(comments=recorded)
+
+            def run(args: list[str], timeout: int) -> tuple[int, str]:
+                shown = " ".join(args)
+                host_reads.append(shown)
+                if on in shown:
+                    if isinstance(answer, Exception):
+                        raise answer
+                    return answer
+                return plain(args, timeout)
+
+            return run
+
+        def merged_through(command: str, host: HostRun) -> Block:
+            """The guard's answer, with every sleep recorded rather than slept."""
+            host_reads.clear()
+            slept.clear()
+            held_sleep = time.sleep
+            setattr(time, "sleep", slept.append)
+            try:
+                return guard_answer(_call(command), config=config, now=1000.0,
+                                    store=fresh("merge-throttled"), host=host,
+                                    git=_a_git(commits={"a-work-branch": A_HEAD}))
+            except Exception as error:  # noqa: BLE001 -- a raise is what `hook` reports
+                return {"systemMessage": f"the guard did not run ({type(error).__name__})"}
+            finally:
+                setattr(time, "sleep", held_sleep)
+
+        def reads_of(fragment: str) -> int:
+            return sum(fragment in shown for shown in host_reads)
+
+        answered = merged_through("gh pr merge 7", refused_on("issues/7/comments", (1, limited)))
+        check("a comment read refused for a rate limit: refused, naming the limit",
+              denied(answered) and "rate limit" in reason(answered), repr(answered)[:200])
+        check("and naming the 60 s default wait and the re-run, never *did not answer*",
+              "60 s" in reason(answered) and RERUN in reason(answered)
+              and "did not answer for" not in reason(answered), reason(answered)[:300])
+        check("in exactly one host call, and with no sleep inside the hook",
+              len(host_reads) == 1 and not slept, f"{host_reads!r} {slept!r}")
+        answered = merged_through("gh pr merge 7",
+                                  refused_on("issues/7/comments", (1, limited_with_wait)))
+        check("and naming the wait the host stated, where its answer states one",
+              denied(answered) and "37 s" in reason(answered) and "retry-after" in reason(answered),
+              reason(answered)[:300])
+        answered = merged_through("gh pr merge 7", refused_on("pulls/7", (1, limited)))
+        check("a head read refused for a rate limit: refused, naming the limit and the wait",
+              denied(answered) and "rate limit" in reason(answered) and "60 s" in reason(answered)
+              and reads_of("pulls/7") == 1 and not slept, reason(answered)[:300])
+        for label, on, command in (
+            ("the comment read", "issues/7/comments", "gh pr merge 7"),
+            ("the head read", "pulls/7", "gh pr merge 7"),
+            ("the local merge guard's listing", "pr list", "git merge a-work-branch"),
+        ):
+            answered = merged_through(command, refused_on(on, timed_out_read))
+            said = reason(answered)
+            check(f"{label} stopped at its bound: refused, naming the bound and the re-run",
+                  denied(answered) and f"within {HOST_TIMEOUT} s" in said and RERUN in said,
+                  repr(answered)[:300])
+            check(f"{label} stopped at its bound: never the exception's name or *did not say*",
+                  "TimeoutExpired" not in said and "did not say" not in said
+                  and "did not run" not in str(answered), said[:300])
+            check(f"{label} stopped at its bound: one host call for it, and no sleep",
+                  reads_of(on) == 1 and not slept, f"{host_reads!r} {slept!r}")
+
+        # ⛔ The write: stopped at its bound it is of unknown outcome, reported on
+        # one line naming the bound and the read that settles it, never raised.
+        def stopped_write(args: list[str], _timeout: int) -> tuple[int, str]:
+            raise subprocess.TimeoutExpired(["gh", *args], HOST_TIMEOUT)
+
+        said, status = write_record("an-owner/a-repository#7", MERGE_QUESTION, "yes", "a-person",
+                                    "x", A_HEAD, run=stopped_write, verdict=APPROVED)
+        check("a write stopped at its bound is returned rather than raised, as unknown",
+              status == WRITE_UNKNOWN and "may or may not have reached" in said
+              and "Read the change's comments before writing again" in said, said)
+        printed_out, printed_err = io.StringIO(), io.StringIO()
+
+        def stopped_client(command: list[str], **_keywords: object) -> object:
+            raise subprocess.TimeoutExpired(command, HOST_TIMEOUT)
+
+        held_run: object = subprocess.run
+        setattr(subprocess, "run", stopped_client)
+        try:
+            with contextlib.redirect_stdout(printed_out), contextlib.redirect_stderr(printed_err):
+                exited = main(["record", "--change", "an-owner/a-repository#7", "--question",
+                               MERGE_QUESTION, "--verdict", APPROVED, "--head", A_HEAD,
+                               "--given", "yes", "--by", "a-person"])
+        except Exception as error:  # noqa: BLE001 -- a traceback is the plant's red
+            exited = -1
+            printed_err.write(f"{type(error).__name__}: {error}")
+        finally:
+            setattr(subprocess, "run", held_run)
+        printed_lines = printed_out.getvalue().strip().splitlines()
+        check("`record` stopped at its bound exits 1, standard error empty",
+              exited == 1 and not printed_err.getvalue(),
+              f"{exited} {printed_err.getvalue()[:200]!r}")
+        check("and prints one line naming the timeout, its bound and the read before writing again",
+              len(printed_lines) == 1 and f"within {HOST_TIMEOUT} s" in printed_lines[0]
+              and "may or may not have reached the host" in printed_lines[0]
+              and "Read the change's comments before writing again" in printed_lines[0],
+              repr(printed_lines))
+        said, status = write_record("an-owner/a-repository#7", MERGE_QUESTION, "yes", "a-person",
+                                    "x", A_HEAD, run=lambda _args, _timeout: (1, limited),
+                                    verdict=APPROVED)
+        check("a write refused for a rate limit names the limit and its wait, nothing recorded",
+              status == 1 and "rate limit" in said and "60 s" in said and "Nothing was" in said,
+              said)
         # ⛔ The change named in a form this cannot read is refused rather than
         # resolved to the branch's, which would check one change's merge against
         # another change's record.
@@ -6039,18 +6336,26 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 raise error
             return run
 
-        raised_by: tuple[tuple[str, Exception], ...] = (
-            ("a write that times out", subprocess.TimeoutExpired(["gh"], HOST_TIMEOUT)),
-            ("a client that is not there", FileNotFoundError("gh")))
-        for label, raised in raised_by:
+        raised_by: tuple[tuple[str, Exception, bool], ...] = (
+            ("a write that times out", subprocess.TimeoutExpired(["gh"], HOST_TIMEOUT), True),
+            ("a client that is not there", FileNotFoundError("gh"), False))
+        for label, raised, unknown in raised_by:
             where = fresh(f"prompt-raised-{next(notes)}")
             at_prompt(where=where)
             said = str(release_answer(
                 {**_call("gh pr merge 7", mode="default"), "hook_event_name": CALL_FINISHED},
                 config=prompting, now=1000.0, store=where, host=raising(raised),
                 read=_no_reading).get("systemMessage") or "")
-            check(f"{label}: reported as not recorded rather than raised",
-                  "NOT recorded" in said, said[:200])
+            if unknown:
+                # ⛔ A write stopped at its bound may have landed, so it is never
+                # reported as not recorded: the comments are read before `record`.
+                check(f"{label}: reported as unknown, naming the comments to read before "
+                      "`record` runs again, never as not recorded",
+                      "unknown" in said and "change's comments" in said and "`record`" in said
+                      and "NOT recorded" not in said, said[:300])
+            else:
+                check(f"{label}: reported as not recorded rather than raised",
+                      "NOT recorded" in said, said[:200])
         where = fresh("prompt-failed")
         at_prompt(where=where)
         before = len(bodies)
@@ -6156,13 +6461,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                     merge_status: str | None = None,
                     environment: Mapping[str, str] | None = None, probe: ShellRun | None = None,
                     cwd: str | None = None, session: str | None = None,
-                    change: ChangeRead = A_CHANGE_NOTHING_WATCHES) -> Block:
+                    change: ChangeRead = A_CHANGE_NOTHING_WATCHES,
+                    refused: dict[str, str] | None = None) -> Block:
             return already_run_guard(
                 project if project is not None else _a_project(A_MIRRORED_RUN),
                 command,
                 host=_a_host_making(runs=runs if runs is not None else [_a_run()],
                                     jobs=jobs, mergeable=mergeable, code=host_code,
-                                    merge_status=merge_status),
+                                    merge_status=merge_status, refused=refused),
                 code=tree if tree is not None else _a_tree(),
                 environment=environment if environment is not None else {},
                 probe=probe,
@@ -6261,6 +6567,35 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                    change=A_CHANGE_IT_REACHES)
             check(f"a commit with no run yet whose merge state is {label} is still refused",
                   denied(unread_state), repr(unread_state)[:200])
+        # ⛔ A read refused for a rate limit proceeds, in this guard's open direction,
+        # and says it was refused -- never *nothing has run* or *no change open*.
+        limit = "gh: API rate limit exceeded for user ID 1. (HTTP 403)"
+        conflict_unread = change_is_conflicted(
+            "an-owner/a-repository", ".", run=lambda _args, _root, _timeout: (1, limit))
+        check("a conflict read refused for a rate limit is unread naming the limit",
+              conflict_unread[0] is False and "rate limit" in str(conflict_unread[1]),
+              repr(conflict_unread))
+        conflict_failed = change_is_conflicted(
+            "an-owner/a-repository", ".",
+            run=lambda _args, _root, _timeout: (1, "gh: Server Error (HTTP 500)"))
+        check("and one that failed for any other reason is unread too, never `(False, None)`",
+              conflict_failed[0] is False and conflict_failed[1] is not None,
+              repr(conflict_failed))
+        throttled_reads: tuple[tuple[str, str, list[Value]], ...] = (
+            ("the conflict read", "pr view", []),
+            ("the runs listing", "run list", []),
+            ("the jobs read", "run view", [_a_run()]),
+        )
+        for label, refused_read, runs_listed in throttled_reads:
+            throttled_answer = message_of(already(
+                "a-mirrored-command", runs=runs_listed, refused={refused_read: limit}))
+            check(f"{label} refused for a rate limit: the answer says so, never *nothing has run*",
+                  "rate limit" in throttled_answer and f"— {NOTHING_HAS_RUN}:"
+                  not in throttled_answer and "no change" not in throttled_answer,
+                  throttled_answer[:300])
+        check("and the conflict read's refusal is named as that read's",
+              "conflicts with its base" in message_of(already(
+                  "a-mirrored-command", runs=[], refused={"pr view": limit})))
         check("and a conflicted change is named in that refusal, with `settle` as what reports it",
               "conflicted" in reason(already("a-mirrored-command", runs=[],
                                              mergeable="CONFLICTING",
@@ -7710,7 +8045,7 @@ def main(argv: list[str]) -> int:
         report, status = write_record(args.change, args.question, args.given, args.by, stamp,
                                       args.head, verdict=args.verdict)
         print(report)
-        return status
+        return 1 if status == WRITE_UNKNOWN else status
     if args.arm == "held":
         loaded = _config(args.skills_root)
         if loaded is None:

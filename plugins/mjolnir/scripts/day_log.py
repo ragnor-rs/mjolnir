@@ -86,6 +86,7 @@ if _SCRIPTS not in sys.path:
 import config  # noqa: E402
 import load  # noqa: E402
 import port  # noqa: E402
+import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 from config import Block, Value  # noqa: E402 -- the reader's own vocabulary for a parsed value
 
 # The port § 26 declares, named by the key carrying its kind. ⛔ Read from the
@@ -1209,12 +1210,20 @@ def _fetch_host(repos: list[Value], since: dt.datetime) -> tuple[list[HostRow], 
         ]
         for path, shape in endpoints:
             run = subprocess.run(
-                ["gh", "api", "--paginate", path], capture_output=True, text=True
+                # ⛔ With each page's headers, where the host states how long a refusal
+                # for a rate limit lasts; they are taken out of the pages that answered.
+                ["gh", "api", "--include", "--paginate", path], capture_output=True, text=True
             )
             if run.returncode != 0:
+                # ⛔ A refusal for a rate limit is named with its wait rather than
+                # passed on as the client's last line: the stream is still unread,
+                # and the day is built again once the wait has passed.
+                found = throttle.reading(throttle.refused_text(run.stdout, run.stderr))
+                if found is not None:
+                    return [], throttle.noted(f"`gh api {path}` went unread", found)
                 reason = (run.stderr.strip().splitlines() or ["gh api failed"])[-1][:120]
                 return [], reason
-            rows += _host_rows(run.stdout, shape)
+            rows += _host_rows(throttle.body_of(run.stdout), shape)
     out: list[HostRow] = []
     for stamped, what, text in rows:
         if not stamped:

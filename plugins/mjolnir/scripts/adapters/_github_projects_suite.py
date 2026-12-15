@@ -2329,6 +2329,69 @@ def self_test() -> int:
             f"got {reported!r}",
         )
 
+    # --- a refusal for a rate limit -------------------------------------------
+    #
+    # ⛔ Planted one level under the transport, as the client prints it -- exit 1
+    # and the host's line on standard error -- so the reading is the module's own
+    # and not a fake raising the port's class. Through the port, which is where
+    # `throttled` and the wait are reported.
+    throttle_was = subprocess
+
+    class _Refused:
+        """What the client printed for a call the host refused."""
+
+        stdout = ""
+
+        def __init__(self, stderr: str) -> None:
+            self.stderr = stderr
+            self.returncode = 1
+
+    def throttled_client(stderr: str) -> object:
+        class _Limited:
+            TimeoutExpired = throttle_was.TimeoutExpired
+            CalledProcessError = throttle_was.CalledProcessError
+
+            @staticmethod
+            def run(arguments: list[str], **keywords: object) -> _Refused:
+                if keywords.get("check"):
+                    raise throttle_was.CalledProcessError(
+                        returncode=1, cmd=arguments, output="", stderr=stderr)
+                return _Refused(stderr)
+
+        return _Limited
+
+    for label, stderr in (
+        ("the primary limit's line", "gh: API rate limit exceeded for user ID 1. (HTTP 403)"),
+        ("the secondary limit's line under a 429",
+         "gh: You have exceeded a secondary rate limit. (HTTP 429)"),
+    ):
+        setattr(under_test, "subprocess", throttled_client(stderr))
+        try:
+            limited = port.Port(
+                configuration, port.port_spec("tracker.kind"), adapter=under_test.ADAPTER
+            ).invoke("read_item", "1")
+            probe_read = unavailable(
+                lambda: under_test._subprocess_probe(["api", "repos/an-owner/a-name/labels/x"]))
+        finally:
+            setattr(under_test, "subprocess", throttle_was)
+        limited_report = port.invocation_report("tracker.kind", "read_item", limited)
+        check(
+            f"{label}: answered failed and throttled through the port, with the wait",
+            limited_report["failed"] is True and limited_report["throttled"] is True
+            and limited_report["wait"] == 60,
+            f"reported {limited_report!r}",
+        )
+        check(
+            f"{label}: and never as the host not answering",
+            "did not answer" not in limited.detail and "rate limit" in limited.detail,
+            limited.detail,
+        )
+        check(
+            f"{label}: the probe's failure, refused for a rate limit, is a throttle and no `404`",
+            probe_read is not None and "rate limit" in probe_read,
+            f"got {probe_read!r}",
+        )
+
     # ⛔ The module left as the port found it. This suite binds a configuration
     # and resolves boards against a substituted host; a run inside a longer
     # process -- which is what the gate's runner is -- would otherwise leave an
