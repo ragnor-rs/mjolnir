@@ -54,6 +54,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md)
   - 4.1 Type
   - 4.2 Status — an ordered set of `(name, role, writer)`
+  - An item answered with no change
   - 4.3 Estimate
   - 4.4 Template
   - 4.5 Due date
