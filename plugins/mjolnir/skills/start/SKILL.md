@@ -161,21 +161,20 @@ so a stop leaves no ref behind. This role does no research and writes no plan: t
 implementing role's, in its step 3, after the claim, and
 [`§ 47 → The design stage`](../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order) states why.
 
-Run the configured readiness list in order, ⛔ **all of it, then report** — an item with four
-problems hears about all four rather than being bounced once per round trip. The list, each
-check's stop message and each check's flagged-or-quiet behaviour are the configuration's; the
-semantics are
+Run the configured readiness list in order, ⛔ **all of it, then report**, so an item with four
+problems hears about all four at once. The list, its stops and their flagged-or-quiet behaviour
+are the configuration's; the semantics are
 [`§ 5`](../../config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)'s.
 
 - **A check this project does not configure is absent, not defaulted to passing.** Report the
-  list that ran, not a verdict with no list behind it — and an empty list is a stated
-  configuration, which the reader already names in `unavailable`.
-- **A failure that is not a defect stops quietly**, where the project marked it so: an item that
-  is correct and merely early has nothing for its author to fix.
+  list that ran; an empty list is a stated configuration the reader names in `unavailable`.
+- **A failure that is not a defect stops quietly**, where the project marked it so.
 - ⛔ **A predicate that could not be answered is reported as unanswered, never as passed**
-  ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)): a blocker the
-  tracker could not be asked about reads exactly like no blocker.
+  ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)).
 - **Stop means stop.** The reply states which predicates failed and what each one wants.
+
+⛔ Read [`references/yields.md`](references/yields.md) when the item carries a label whose
+`label_absent` entry states `yields`: whether it still stops the item is read there.
 
 **What answers the blocker predicate is the port's own `read_blockers`**, per
 [`§ 5`](../../config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list) and the rule behind it
