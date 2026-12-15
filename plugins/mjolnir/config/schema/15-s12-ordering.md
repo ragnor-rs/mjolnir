@@ -60,11 +60,26 @@ readiness gate, so a start that stops at any of them leaves no ref, no assignee 
 | An item is named on the invocation | Takes that item. Naming it already chose it, so the plan is not read against it |
 | No plan is recorded | Proceeds on the ordering exactly as above, and its reply says in one line that no plan is recorded |
 | The plan could not be read | Reports it unread and asks for an item by its identifier. ⛔ It is never read as *no plan*: the start cannot tell whether the ordering's choice agrees with a plan it could not read. A skills root git places no repository at is this case, since whether a plan is recorded there could not be asked |
-| A plan is recorded | Reads the ordering after it, shows the plan, when the person stated it, and the ordering's candidates, then puts one question before any claim. An ordering that could not be read is named, and the question offers no candidate of it |
+| A plan is recorded | Reads the ordering after it and drops every candidate whose claim is not free, naming each with the ref that holds it. Where the plan's current step names a grouping value, takes the first free candidate in that value without a question. Otherwise shows the plan, when the person stated it, and the free candidates, then puts one question before any claim. An ordering that could not be read is named, and the question offers no candidate of it |
 
-⛔ **Whether the ordering's first candidate serves the plan is the person's call, and the start
-does not make it.** The plan is the person's words, and deciding that a step such as *finish the
-upkeep* is or is not served by a given item is a judgement about those words. So the question
+⛔ **A claimed candidate is never offered or taken.** Its claim is read as step 4 of the start
+reads it, held meaning taken and not landed. A claim that could not be read drops the candidate as
+unread, never as free. This was measured on 2026-12-15 (#713): the question offered an item another
+session had claimed an hour earlier.
+
+The plan's **current step** is the first step that names an item or a value of the ordering
+record's grouping ([§ 40](43-s40-the-record-a-projects-ordering-is-kept.md#40-the-record-a-projects-ordering-is-kept-in-and-what-brings-one-into-existence)): its `sequence` under `order: stated`, the
+tracker's open values otherwise, each matched as a whole word. ⛔ **A current step naming a
+grouping value and no item has already answered which work**, so the start asks nothing. It takes
+the first free candidate the tracker holds open in that value, quotes the step in its reply, and
+tries the next such candidate where the gate stops one. An item a `carrier_routes` entry matches
+([§ 7](10-s7-carrier.md#an-item-a-project-routes-to-a-carrier-of-its-own)) is not the loop's work: it is named and
+never taken this way, and that is how an item kept for the person's own hands is marked. With no
+such candidate left, the question is put.
+
+⛔ **Otherwise whether the ordering's first candidate serves the plan is the person's call, and the
+start does not make it.** The plan is the person's words, and deciding that a step such as *finish
+the upkeep* is or is not served by a given item is a judgement about those words. So the question
 offers up to four answers: take the item a step of the plan names, take the ordering's first
 candidate, take an item the person names, or do other work the plan names, in which case nothing is
 claimed. Where the plan's item is the ordering's first candidate the first two are one answer.
