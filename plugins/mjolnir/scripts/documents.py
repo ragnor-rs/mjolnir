@@ -116,6 +116,17 @@ LIST = "list"
 
 COMPUTED, FORBIDDING, QUOTING = "computed", "forbidding", "quoting"
 
+# ⛔ What a size red names as the way back under, and the only route it names: § 38 has a change
+# offset its growth in the same file, and a re-seed is the person's, asked for only after that.
+OFFSET = ("Offset the growth in the same file: tighten its text, or move a part only some "
+          "readers need into a file read where its condition holds (§ 38).")
+# What reads a paragraph as asking for a re-seed, and what that paragraph must then name.
+RESEED = re.compile(r"\bre-?seed", re.I)
+ASKED = re.compile(r"\b(ask|offer)", re.I)
+OFFSET_NAMED = re.compile(r"\boffset", re.I)
+WHY = re.compile(r"\bwhy\b", re.I)
+LIST_ITEM = re.compile(r"^[ \t]*([-*+]|[0-9]+[.)])[ \t]")
+
 # A markdown inline link or image destination. The fragment is dropped: an
 # anchor is a position inside the target and the edge is to the file.
 LINK = re.compile(r"\]\(([^)\s]+)\)")
@@ -1537,12 +1548,13 @@ def check_a_document_keeps_its_budget(subject: Subject) -> list[str]:
         if entry is None:
             if _over(size, target):
                 problems.append(f"{name} is {_shown(size)}, above its target of "
-                                f"{_shown(target)}, and the baseline names no ceiling for it.")
+                                f"{_shown(target)}, and the baseline names no ceiling for it. "
+                                + OFFSET)
             continue
         ceiling = _sizes(entry, "lines", "tokens")
         if _over(size, ceiling):
             problems.append(f"{name} is {_shown(size)}, above its ceiling of {_shown(ceiling)} "
-                            f"(target {_shown(target)}).")
+                            f"(target {_shown(target)}). " + OFFSET)
         elif not _over(size, target):
             problems.append(f"{name} is {_shown(size)}, within its target of {_shown(target)}, "
                             "so its entry comes off the baseline in this change.")
@@ -1572,6 +1584,59 @@ def check_a_document_keeps_its_budget(subject: Subject) -> list[str]:
                             f"{loaded_ceiling}; it is made up of " + ", ".join(parts)
                             + " characters.")
     return problems
+
+
+def check_a_reseed_is_asked_only_with_its_offset_and_why(subject: Subject) -> list[str]:
+    """A paragraph asking for a re-seed names the offset tried and why it could not hold (§ 38).
+
+    ⚠️ A text match, read one paragraph at a time outside fences, a list item and a table row
+    each being a paragraph of its own: one naming a re-seed and an ask is held to naming
+    `offset` and `why`.
+    An ask for a raise that never says re-seed is not read, and neither is whether the offset it
+    names was really tried — both a reviewer's.
+    """
+    if subject.budget is None:
+        return []
+    problems: list[str] = []
+    for path in subject.set_now:
+        text = subject.read(path)
+        if isinstance(text, Exception):
+            continue
+        for number, paragraph in _paragraphs(text):
+            if RESEED.search(paragraph) and ASKED.search(paragraph) and not (
+                    OFFSET_NAMED.search(paragraph) and WHY.search(paragraph)):
+                problems.append(f"{path}:{number}: asks for a re-seed without naming the offset "
+                                "tried in the same file and why it could not hold the ceiling. "
+                                "Offset the growth, or name both in the ask (§ 38).")
+    return problems
+
+
+def _paragraphs(text: str) -> list[tuple[int, str]]:
+    """Each paragraph outside a fence with its first line, a table row standing alone.
+
+    A list item opens a paragraph of its own: measured, a list read whole put one item's ask
+    beside another item's words, so a bullet describing the check reddened on it.
+    """
+    inside, _open_at = fences(text)
+    found: list[tuple[int, str]] = []
+    start = 0
+    held: list[str] = []
+    for number, line in enumerate(text.splitlines() + [""], 1):
+        row = line.lstrip().startswith("|")
+        if held and LIST_ITEM.match(line):
+            found.append((start, " ".join(held)))
+            start, held = 0, []
+        if number in inside or not line.strip() or row:
+            if held:
+                found.append((start, " ".join(held)))
+            start, held = 0, []
+            if row and number not in inside:
+                found.append((number, line))
+            continue
+        if not held:
+            start = number
+        held.append(line)
+    return found
 
 
 def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
@@ -1821,6 +1886,8 @@ CHECKS: list[tuple[str, str, Callable[[Subject], list[str]]]] = [
      check_a_quoted_sentence_is_still_in_its_document),
     ("a document keeps its budget", COMPUTED, check_a_document_keeps_its_budget),
     ("the budget only shrinks", COMPUTED, check_the_budget_only_shrinks),
+    ("a re-seed is asked only with its offset and why", FORBIDDING,
+     check_a_reseed_is_asked_only_with_its_offset_and_why),
 ]
 
 
@@ -2746,6 +2813,18 @@ def _plant_a_ceiling_raised_against_the_base(subject: Subject) -> Subject:
     return subject
 
 
+AN_ASK = "\nAsk the person for a re-seed of the ceiling.\n"
+AN_ASK_JUSTIFIED = ("\nAsk for a re-seed only once the offset failed, naming the file and why "
+                    "it could not hold.\n")
+
+
+def _plant_a_reseed_offered_beside_the_offset(subject: Subject) -> Subject:
+    """A role's text putting a re-seed to the person, with no offset and no why."""
+    _with_a_budget(subject)
+    _add(subject, "carriers/a-role/CARRIER.md", AN_ASK)
+    return subject
+
+
 def _listed(block: Block | None, key: str) -> list[Value]:
     """A list inside a planted budget, the list itself rather than a copy of it."""
     value = _block(block).get(key)
@@ -2818,6 +2897,48 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     _add(grown, "docs/a-document.md", "four\n")
     reads("a budgeted file grown above its ceiling names its size, ceiling and target",
           grown, "docs/a-document.md is 10 lines", "ceiling of 9 lines", "target 4 lines")
+    reads("and it names the offset in the same file as the way back under", grown,
+          "ceiling of 9 lines", "Offset the growth in the same file", "tighten its text",
+          "a file read where its condition holds")
+    check("and it names no re-seed as a route",
+          not any(RESEED.search(one) for one in _budget_messages(grown)),
+          f"{_budget_messages(grown)}")
+
+    # Two lines taken out of the file's opening and two added as a unit of its own: the file
+    # stays at its ceiling of 9 lines, and neither unit passes its own.
+    offset = _with_a_budget(_a_subject())
+    offset.text["docs/a-document.md"] = _written(offset, "docs/a-document.md").replace(
+        "\nIt names nothing.\n", "") + "### Another\nx\n"
+    check("a growth offset inside the same file is green, with no re-seed",
+          _budget_messages(offset) == [] and "reseed" not in _block(offset.budget),
+          f"{_budget_messages(offset)}")
+
+    asking = {name: check for name, _kind, check in CHECKS}[
+        "a re-seed is asked only with its offset and why"]
+
+    def asks(text: str, budgeted: bool = True) -> list[str]:
+        planted = _with_a_budget(_a_subject()) if budgeted else _a_subject()
+        _add(planted, "carriers/a-role/CARRIER.md", text)
+        return asking(planted)
+
+    check("an ask for a re-seed with no offset and no why names the document and line",
+          any(one.startswith("carriers/a-role/CARRIER.md:") for one in asks(AN_ASK)),
+          f"{asks(AN_ASK)}")
+    check("an ask naming the offset but no why is red",
+          asks("\nOffer a re-seed beside the offset.\n") != [])
+    check("an ask naming the offset and why is green", asks(AN_ASK_JUSTIFIED) == [],
+          f"{asks(AN_ASK_JUSTIFIED)}")
+    check("a table row asking for one is read as a paragraph of its own",
+          asks("\n| a | b |\n|---|---|\n| ask for a reseed | now |\n") != [])
+    check("an ask shown inside a fence is not read", asks("\n```\n" + AN_ASK + "```\n") == [])
+    check("a list item is a paragraph of its own, so another item's words do not answer it",
+          asks("\n- Offset first, and say why.\n- Offer a re-seed.\n") != [])
+    check("and an item's ask is not read against the item beside it",
+          asks("\n- An ask goes to the person.\n- A re-seed is the person's ruling.\n") == [])
+    check("a re-seed named with no ask is not read",
+          asks("\nA re-seed is the person's ruling.\n") == [])
+    check("and a project stating no budget is held to nothing here",
+          asks(AN_ASK, budgeted=False) == [])
 
     shrank = _with_a_budget(_a_subject())
     shrank.text["docs/a-document.md"] = (
@@ -3126,6 +3247,8 @@ VIOLATIONS: list[tuple[str, str, Callable[[Subject], Subject]]] = [
      _plant_a_unit_grown_past_its_ceiling),
     ("the budget only shrinks", "a ceiling raised against the base",
      _plant_a_ceiling_raised_against_the_base),
+    ("a re-seed is asked only with its offset and why", "a re-seed offered beside the offset",
+     _plant_a_reseed_offered_beside_the_offset),
     ("every governed document has a row", "a governed document no row declares",
      _plant_a_governed_document_with_no_row),
     ("every governed document has a row", "a row whose document is not there",

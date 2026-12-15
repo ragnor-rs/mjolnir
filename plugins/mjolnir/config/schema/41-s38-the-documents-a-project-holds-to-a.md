@@ -307,6 +307,7 @@ ceiling and its target:
 | grows the always-loaded total above its ceiling | the total, the ceiling and every file and command making it up |
 | raises a ceiling, a target or `chars_per_token`, adds an entry, or drops a glob, a command or a class, against the base | the key, its value at the base and its value now |
 | states a first budget naming a file or a unit the change adds or edits | the entry, which could be over because of the change |
+| carries a paragraph asking for a re-seed that does not name the offset and why it could not hold | the document and the paragraph's line |
 | could not be read | a file, a command, a base that could not be found, or a configuration at the base that could not be read — ⛔ never read as within budget |
 
 **The ratchet is [§ 54's](57-s54-the-static-type-check-the-code-mjolnir.md#the-baseline-and-the-ratchet-that-holds-it), read against the
@@ -331,6 +332,14 @@ read: the key is in the change's diff, and the review reads it there. Measured: 
 surface into parts rewrote every citation of it to a longer path, so every document citing it grew
 past a ceiling seeded at its size the day before, and the units the baseline named moved to files
 it did not name. No change of that shape passes a ratchet that only shrinks.
+
+**A change at a ceiling offsets its growth in the same file first.** It tightens the file's own
+text, or moves a part only some readers need into a file read where its condition holds, and the
+red for a size above its ceiling names those two routes and no re-seed. An addition that is an
+entry of its own, such as a ruling, goes in a unit of its own rather than into one at its ceiling.
+⛔ A role asks the person for a re-seed only after the offset was tried, never as an option beside
+it. The ask names each file and unit with its size and ceiling, the growth that could not be
+offset, and why. No `reseed` value is written before the person answers.
 
 A ceiling a change leaves above the file's new size is not refused. The run prints the lower value
 to write, and how far each baselined file and unit still is from its target, so a change that

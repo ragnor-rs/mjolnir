@@ -110,7 +110,7 @@ renumbered every reference below, and the run stayed green.
 | 9 | `the record has a row per check` | This table's rows are the script's checks, in its own order and under its own names | the number and the name, not what the remaining cells say | computed |
 | 10 | `no document leaves a fence open` | No document ends inside a fenced block | every document with a role, the schema included | computed |
 | 11 | `the front page names every carrier` | Every carrier the plugin ships is offered on the front page as a command **and** linked in the inventory below it, and neither list names a carrier that does not ship | both lists, fenced examples excepted | computed |
-| 12 | `ruling ordinals are unique and contiguous` | Every ruling's ordinal names one row, and every ordinal from one to the largest stated names a row | the rulings table's first column, not the order its rows are written in | computed |
+| 12 | `ruling ordinals are unique and contiguous` | Every ruling's ordinal names one row, and every ordinal from one to the largest stated names a row | the first column of every rulings table, one in a ruling's own `###` unit included, not the order its rows are written in | computed |
 | 13 | `the index lists every part as it stands` | The surface's index is, byte for byte, what the parts render: each part's heading, file, size and `###` headings, in the order the parts are read, and no file in the parts' directory left out | the index against every part | computed |
 
 Check 2 runs in the direction nobody checks by hand: a section added to the schema with nothing
@@ -3953,6 +3953,7 @@ Each check declares which of the three kinds it is, and the run prints the kind 
 | a quoted sentence is still in its document | the kind that does not work, performed as configured and warned about on every run | quoting |
 | a document keeps its budget | where a project states a budget, every governed document held by a class, every file and `##`/`###` unit a class holds within its ceiling or its target, every baseline entry still needed, and the always-loaded total within its ceiling | computed |
 | the budget only shrinks | where a project states a budget, nothing raised, added or narrowed against the configuration at the merge base, and a first budget naming only what the change leaves unchanged | computed |
+| a re-seed is asked only with its offset and why | where a project states a budget, a paragraph, list item or table row naming a re-seed and an ask that does not also name the offset and why | forbidding |
 
 The quoting kind is admitted and not refused, as that section rules: refusing it would leave a
 project already carrying such a check unable to state what holds its documents at all. So it runs,
@@ -4021,6 +4022,10 @@ text ([`schema.md
 - **Whether a size is the right size.** A token is an estimate, characters divided by the
   configured ratio, and a target is the project's judgement; the check holds a file to the number
   and says nothing about whether the number is well chosen.
+- **A request for a raise in other words, and whether the offset it names was tried.** The
+  re-seed check reads words in one paragraph or list item: a request that never says *re-seed*
+  passes, and so does one naming an offset nobody attempted. A reviewer reads both in the reply
+  and the diff.
 - **Whether the graph is the right graph.** The rows for this repository were read off the text
   rather than composed, so they assert nothing about the commit that landed them; they assert every
   commit after it — an edge added with no row, and a row whose edge the text dropped, are each a
