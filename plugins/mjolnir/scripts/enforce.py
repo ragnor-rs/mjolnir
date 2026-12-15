@@ -2207,7 +2207,7 @@ SHARED_CHECKOUT_CITATION = "schema § 7 → A commit in the shared checkout with
 BRANCH_MODEL_KIND = "branch_model.kind"
 WORKTREE_KIND = "worktree"
 EXEMPT_DESTINATION = "loop_exempt.destination"
-COMMIT = "commit"
+COMMIT_VERB = "commit"
 CUT_FLAGS = ("-b", "-B", "-c", "-C", "--create", "--force-create")
 SHARED_READ = ["rev-parse", "--is-bare-repository", "--absolute-git-dir", "--git-common-dir"]
 START_ROUTE = ("Take the item through the starting role (`start`), which publishes its claim and "
@@ -2264,13 +2264,13 @@ def shared_checkout_acts(command: str, cwd: str, git: GitRun | None = None) -> l
                         here, ["rev-parse", "--verify", "-q", f"refs/heads/{named[0]}"])[0] == 0):
                     switched[key] = named[0]
                 break
-            if verb == COMMIT:
+            if verb == COMMIT_VERB:
                 if key in switched:
                     branch: str | None = switched[key]
                 else:
                     code, current = runner(here, ["symbolic-ref", "--short", "-q", "HEAD"])
                     branch = current if code == 0 and current else None
-                found.append({"act": COMMIT, "dir": here, "branch": branch})
+                found.append({"act": COMMIT_VERB, "dir": here, "branch": branch})
             break
     return found
 
@@ -2324,11 +2324,11 @@ def shared_checkout_guard(config: Reading, command: str, cwd: str, *,
     runner = git if git is not None else _run_git
     protected = config.get(PROTECTED)
     acts: list[tuple[str, str, str | None, str]] = []
-    for act in shared_checkout_acts(command, cwd, git=runner):
-        acts.append((act["act"], act["dir"], act["branch"], ""))
+    for found in shared_checkout_acts(command, cwd, git=runner):
+        acts.append((found["act"], found["dir"], found["branch"], ""))
     for push in pushes(command, cwd, git=runner):
-        for _source, branch, _plus in push["updates"]:
-            acts.append((PUSH, push["dir"], branch, push["remote"]))
+        for _source, updated, _plus in push["updates"]:
+            acts.append((PUSH, push["dir"], updated, push["remote"]))
     for act, directory, branch, remote in acts:
         shared = _shared_checkout(directory, runner)
         if shared is False:
@@ -2350,7 +2350,7 @@ def shared_checkout_guard(config: Reading, command: str, cwd: str, *,
             remote = configured if code == 0 and configured else REMOTE
         if _claim_published(directory, remote, branch, runner):
             continue
-        what = {"cut": "cuts", COMMIT: "commits on", PUSH: "pushes"}[act]
+        what = {"cut": "cuts", COMMIT_VERB: "commits on", PUSH: "pushes"}[act]
         return _deny(
             f"This command {what} `{branch}` in the shared checkout, and the branch model is "
             f"`worktree`: `{branch}` is not held, is not the exempt destination, and no claim of "
