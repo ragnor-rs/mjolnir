@@ -98,3 +98,10 @@ issue 695: settle and conclusion read once a pass at LIST_SECONDS, serially, and
 
 Looked up at:
 https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
+
+## A hook's network read is bounded below the hook's timeout, and a read cut short reads unread
+
+issue 700: the session-start sweep and the Stop hook's goal arm reading an item's route from the
+tracker
+
+Looked up at: https://code.claude.com/docs/en/hooks
