@@ -1757,8 +1757,12 @@ def self_test() -> int:
 
     out.append("")
     out.append("A role that ingests an item's comments reads them through the port:")
-    roles = {path.parent.name: path.read_text(encoding="utf-8")
-             for path in sorted((PLUGIN / "skills").glob("*/SKILL.md"))}
+    # ⛔ A role's text is its skill file and its references, read by the one reader that says so:
+    # imported here and not at load, the hook arm of this file importing nothing beside it.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config  # noqa: PLC0415 -- the path is set one line up
+    roles = {path.parent.name: config.role_text(str(path.parent))
+             for path in sorted((PLUGIN / "skills").glob(f"*/{config.SKILL_FILE}"))}
     ingesting = [name for name, text in roles.items() if ITEM_TEXT in text]
     check("some role does, so what follows is about something", bool(ingesting))
     for name in ingesting:
@@ -1767,6 +1771,11 @@ def self_test() -> int:
         for owed in (COMMENTS_READ, COMMENTS_RULE):
             check(f"and `{name}` without `{owed}` reddens",
                   bool(reads_the_comments(roles[name].replace(owed, ""))))
+    if ingesting:
+        moved_held, moved_reddened = config.probe_follows_a_move(
+            roles[ingesting[0]], COMMENTS_READ, lambda text: not reads_the_comments(text))
+        check(f"and `{COMMENTS_READ}` moved into a reference still reads", moved_held)
+        check("and reddens where it is deleted from both", moved_reddened)
     check("and the surface still carries the rule they cite",
           COMMENTS_RULE[1:] in [_anchor(line.lstrip("# ")) for line in
                                 _surface_text().splitlines()

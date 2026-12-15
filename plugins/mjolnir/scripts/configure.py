@@ -1843,6 +1843,12 @@ ANSWERED_BY: dict[str, Answer] = {
         "that file has. Omit the key where there is none: omitted, nothing is "
         "exempt (§ 38).",
     ),
+    "documents.copied_words": ask(
+        "Should the run report sentences copied word for word between governed "
+        "documents, and from how many words on? ⚠️ It is a report and refuses "
+        "nothing: each run of at least that many shared words is printed with both "
+        "places. Omit the key to turn it off (§ 38).",
+    ),
     "documents.box_diagrams.held": ask(
         "Should diagrams drawn in box characters be held to their own alignment "
         "-- every corner, tee and cross meeting a line that reaches back, columns "

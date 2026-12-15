@@ -93,7 +93,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
 - 9. Day log
   [12-s9-day-log.md](schema/12-s9-day-log.md) · 6.5 KB
 - 10. Branch model
-  [13-s10-branch-model.md](schema/13-s10-branch-model.md) · 92.2 KB
+  [13-s10-branch-model.md](schema/13-s10-branch-model.md) · 89.0 KB
   - Where the work happens
   - Where a tree is created, and how the session comes to be in it
   - What a session standing in a tree can run
@@ -265,13 +265,14 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The rate, and what this surface holds about a client
   - The two item shapes, and where a deliverable line comes from
 - 38. The documents a project holds to a checkable property
-  [41-s38-the-documents-a-project-holds-to-a.md](schema/41-s38-the-documents-a-project-holds-to-a.md) · 19.9 KB
+  [41-s38-the-documents-a-project-holds-to-a.md](schema/41-s38-the-documents-a-project-holds-to-a.md) · 22.5 KB
   - The three kinds of check, and the one that is admitted with a warning
   - Which documents a forbidding entry holds
   - The two edges, and which of them is enforced
   - The property a renderer reads differently from its author
   - A link resolves to something the repository holds
   - A box diagram's edges, held where a project turns the check on
+  - A run of words two documents share, reported and never held
   - Every check carries a violation it reddens on
   - What a red says, and what stays in a project's own script
   - `carrier: none`, and the configurations this key refuses

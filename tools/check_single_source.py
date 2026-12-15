@@ -87,6 +87,11 @@ ROLE_RULES = [
     # was a copy: each of them is a carrier because of where it sits, and one
     # more would have had to be written down twice.
     (f"{CARRIERS}/*/SKILL.md", PROCEDURE),
+    # A reference a carrier names with the condition a run reads it on is that carrier's own
+    # procedure, by schema.md § 38, so its citations are held like the carrier's. ⛔ One level:
+    # `classifies` keeps every `*` inside one path segment, so a file under a reference
+    # directory's own subdirectory is classified by nothing and check 0 reports it.
+    (f"{CARRIERS}/*/references/*.md", PROCEDURE),
     # A subagent a role dispatches is procedure for that dispatch, by the same boundary rule.
     ("plugins/mjolnir/agents/*.md", PROCEDURE),
     (RULINGS, RECORDS),
@@ -110,10 +115,25 @@ ROLE_RULES = [
 MAY_NOT_STATE_A_RULE = (EXPLAINS, RECORDS)
 
 
+def classifies(pattern: str, path: str) -> bool:
+    """Whether a rule of `ROLE_RULES` names this path.
+
+    ⛔ Segment by segment, because `fnmatch`'s `*` crosses a `/`: matched whole, the
+    reference rule would classify a file any depth below a reference directory, and the
+    one-level layout schema.md § 38 states would be held by nothing.
+    """
+    if path == pattern:
+        return True
+    parts, globs = path.split("/"), pattern.split("/")
+    return len(parts) == len(globs) and all(
+        fnmatch.fnmatchcase(part, glob) for part, glob in zip(parts, globs)
+    )
+
+
 def role_of(path: str) -> str | None:
     """The kind a document plays, by the first rule that matches it."""
     for pattern, kind in ROLE_RULES:
-        if fnmatch.fnmatch(path, pattern) or path == pattern:
+        if classifies(pattern, path):
             return kind
     return None
 
@@ -674,9 +694,7 @@ def check_every_document_has_a_role(tree: Tree) -> list[str]:
     # replaced could not go wrong in and a pattern can: a rule left behind by a
     # document that moved reads as covering it for ever.
     for pattern, kind in ROLE_RULES:
-        if not any(
-            fnmatch.fnmatch(path, pattern) or path == pattern for path in tree.prose
-        ):
+        if not any(classifies(pattern, path) for path in tree.prose):
             problems.append(
                 f"{pattern}: classifies nothing as {kind!r}, so whatever it was written for "
                 "is either gone or now covered by an earlier rule. A rule that matches no "
@@ -1318,6 +1336,35 @@ def _plant_unroled_nested_document(tree: Tree) -> Tree:
     tree.prose.append("docs/nested/planted.md")
     tree.text["docs/nested/planted.md"] = "# Planted\n"
     return tree
+
+
+# A carrier's reference, planted beside whichever carrier the tree has first, so the plants
+# below hold whatever carriers ship.
+def _planted_reference(tree: Tree, below: str, text: str) -> Tree:
+    carrier = next(p for p in tree.prose if CARRIER_IN_PROSE.match(p))
+    path = f"{os.path.dirname(carrier)}/references/{below}"
+    tree.prose.append(path)
+    tree.text[path] = text
+    return tree
+
+
+def _plant_reference_one_level_too_deep(tree: Tree) -> Tree:
+    return _planted_reference(tree, "references/planted.md", "# Planted\n")
+
+
+def _plant_reference_with_a_broken_anchor(tree: Tree) -> Tree:
+    return _planted_reference(
+        tree, "planted.md",
+        f"# Planted\n\nSee [the rule](../../../config/{SURFACE_NAME}#planted-anchor-no-heading-has).\n",
+    )
+
+
+def _plant_reference_citing_at_its_carriers_depth(tree: Tree) -> Tree:
+    """A passage moved out of a carrier with its links left as the carrier wrote them."""
+    anchor = next(iter(sorted(tree.anchors())))
+    return _planted_reference(
+        tree, "planted.md", f"# Planted\n\nSee [the rule](../../config/{SURFACE_NAME}#{anchor}).\n",
+    )
 
 
 def _plant_glob_matching_nothing(tree: Tree) -> Tree:
@@ -2174,6 +2221,12 @@ VIOLATIONS = [
     ("citations resolve", "a part the surface does not have", _plant_citation_of_a_missing_part),
     ("citations resolve", "an anchor another part holds, cited under this one",
      _plant_citation_of_another_parts_anchor),
+    ("every document has a role", "a carrier's reference one level too deep",
+     _plant_reference_one_level_too_deep),
+    ("citations resolve", "a carrier's reference citing a heading the surface lacks",
+     _plant_reference_with_a_broken_anchor),
+    ("citations resolve", "a carrier's reference citing at its carrier's depth",
+     _plant_reference_citing_at_its_carriers_depth),
     # ⛔ One per citer this check reaches and the one above it does not, each
     # selecting by its own family: keyed on reader order instead, two selected
     # one citation and left a family held by nothing.

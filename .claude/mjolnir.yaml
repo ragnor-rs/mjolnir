@@ -1674,10 +1674,11 @@ documents:
         - "plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
+    # ⛔ A carrier's references are reached through the carrier that names them, and never declared
+    # entry points: one only some runs read is still one a run arrives at from its carrier (§ 38).
     - document: "plugins/mjolnir/skills/review/SKILL.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
-        - "plugins/mjolnir/config/schema/04-s1-roots.md"
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
@@ -1686,25 +1687,85 @@ documents:
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
-        - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
         - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
-        - "plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md"
-        - "plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md"
-        - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
         - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
-        - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
         - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
-        - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
-        - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
-        - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
-        - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
-        - "plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
+        - "plugins/mjolnir/skills/review/references/diff.md"
+        - "plugins/mjolnir/skills/review/references/fix-and-push.md"
+        - "plugins/mjolnir/skills/review/references/ledger-readings.md"
+        - "plugins/mjolnir/skills/review/references/local-checks.md"
+        - "plugins/mjolnir/skills/review/references/plan-not-run.md"
+        - "plugins/mjolnir/skills/review/references/red-run.md"
+        - "plugins/mjolnir/skills/review/references/several-roots.md"
+        - "plugins/mjolnir/skills/review/references/test-tiers.md"
+        - "plugins/mjolnir/skills/review/references/threads.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/diff.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
+        - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
+        - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
+        - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/fix-and-push.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/09-s6-commit-behaviour.md"
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
+        - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/ledger-readings.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md"
+        - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
+        - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
+        - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
+        - "plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/local-checks.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/04-s1-roots.md"
+        - "plugins/mjolnir/config/schema/10-s7-carrier.md"
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
+        - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
+        - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
+        - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/plan-not-run.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/red-run.md"
+      may_name: ["plugins/mjolnir/config/schema/14-s11-session-context.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/several-roots.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/04-s1-roots.md"
+        - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/test-tiers.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/05-s2-code-host.md"
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
+        - "plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md"
+        - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
+        - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
+        - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/threads.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
+        - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/save/SKILL.md"
       may_name:
@@ -1958,6 +2019,7 @@ documents:
     - document: "plugins/mjolnir/config/schema/13-s10-branch-model.md"
       may_name:
         - "docs/build-surface.md"
+        - "docs/configuration-surface.md"
         - "docs/single-source-of-truth.md"
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
@@ -2611,6 +2673,9 @@ documents:
   # reworded into its opposite, so an entry here would be a check whose green says nothing — which
   # is what the reader warns about rather than refuses.
   quoted: []
+  # Twelve words, the window the surface's copies into the skills and documents were measured with.
+  # The report holds nothing, so the length decides only how many stock phrases it prints.
+  copied_words: 12
 
 # § 39. No specification corpus, and the reason is the one § 39 writes the absence down for: this
 # repository's specification **is** the configuration surface, which `documents` above already

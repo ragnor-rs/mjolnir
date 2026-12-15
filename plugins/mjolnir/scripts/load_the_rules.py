@@ -112,6 +112,14 @@ class Reader(Protocol):
 
     def hook_root(self, cwd: str | None, project_dir: str | None = None) -> str: ...
 
+    SKILL_FILE: str
+
+    def role_text(self, directory: str) -> str: ...
+
+    def probe_follows_a_move(
+        self, text: str, phrase: str, probe: Callable[[str], bool]
+    ) -> tuple[bool, bool]: ...
+
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
 # the role's: a role's carrier declares itself in its own file, and one script can be both.
@@ -850,12 +858,19 @@ def self_test() -> int:
     else:
         print(f"  FAIL                   {ASKS_AND_WAITS_ANCHOR} is not a heading of the surface")
         failures += 1
-    role_files = sorted(ROLES.glob("*/SKILL.md"))
+    # ⛔ A role's text is its skill file and its references, read by the one reader that says so.
+    role_reader = shared_reader()
+    if role_reader is None:
+        print("  FAIL                   the reader beside this script could not be imported, "
+              "so no role's text can be read")
+        return 1
+    role_files = sorted(ROLES.glob(f"*/{role_reader.SKILL_FILE}"))
+    role_texts = [role_reader.role_text(str(path.parent)) for path in role_files]
     if not role_files:
         print(f"  FAIL                   no role's file was found under {ROLES}")
         failures += 1
-    for role_file in role_files:
-        missing = uncited(role_file.read_text(encoding="utf-8"))
+    for role_file, role_text in zip(role_files, role_texts):
+        missing = uncited(role_text)
         if not missing:
             print(f"  ok                     {role_file.parent.name}")
         else:
@@ -863,13 +878,26 @@ def self_test() -> int:
                   f"{', '.join(missing)}")
             failures += 1
     for cited_anchor in CITED_BY_EVERY_ROLE:
+        cited_lines = [line for line in role_texts[0].splitlines()
+                       if f"#{cited_anchor})" in line] if role_texts else []
         stripped = "\n".join(
-            line for line in role_files[0].read_text(encoding="utf-8").splitlines()
-            if f"#{cited_anchor})" not in line) if role_files else ""
+            line for line in role_texts[0].splitlines()
+            if f"#{cited_anchor})" not in line) if role_texts else ""
         if role_files and uncited(stripped) == [cited_anchor]:
             print(f"  ok                     and a file without `{cited_anchor}` reddens")
         else:
             print(f"  FAIL                   a file without `{cited_anchor}` stayed green")
+            failures += 1
+        citing = "\n".join(cited_lines)
+        held, reddened = role_reader.probe_follows_a_move(
+            stripped + "\n" + citing, citing, lambda text: not uncited(text)
+        ) if cited_lines else (False, False)
+        if held and reddened:
+            print(f"  ok                     and `{cited_anchor}` cited from a reference holds, "
+                  "and cited from neither file reddens")
+        else:
+            print(f"  FAIL                   `{cited_anchor}` moved into a reference: "
+                  f"held {held}, reddened when deleted {reddened}")
             failures += 1
 
     # ⛔ The two answers this hook has, each asserted against the other: an

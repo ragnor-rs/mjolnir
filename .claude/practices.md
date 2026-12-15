@@ -29,6 +29,20 @@ against
 
 Looked up at: https://developers.openai.com/cookbook/articles/codex_exec_plans
 
+## A skill reference is read unsubstituted, so the skill file states what its root placeholder means
+
+issue 669: the review skill's references keep their commands' plugin-root placeholder and SKILL.md,
+substituted on load, names its value
+
+Looked up at: https://code.claude.com/docs/en/plugins-reference
+
+## A skill keeps what only some runs need in references one level below it, linked with a condition
+
+issue 669: the review skill's conditional parts moved under skills/review/references/, each linked
+from SKILL.md with the condition it is read on
+
+Looked up at: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
+
 ## A skill's description says in one clause what it does, then when to use it, and nothing more
 
 the skill and agent frontmatter every session preloads (issue 678): third person, the trigger
@@ -41,3 +55,10 @@ Looked up at: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/
 issue 666: surface.py printing the unit a citation of schema.md names; matching is exact
 
 Looked up at: https://glama.ai/mcp/servers/safiyu/kontexta/tools/files.read_section
+
+## A copy report extends shared word windows of a set length into maximal runs, prose only
+
+issue 668: documents.copied_words; fenced code and headings are kept out of the compared words, as
+jscpd and mdsmith keep them out
+
+Looked up at: https://jscpd.dev/guides/how-detection-works
