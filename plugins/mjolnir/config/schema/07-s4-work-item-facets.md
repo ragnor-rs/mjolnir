@@ -175,6 +175,44 @@ project that maps no `ready` status, where no gate commits anything.
 What the gating role reads is one answer, not three keys: `config.py --commitment` reports each
 carried value with its writer and where that writer came from, and the move with its own writer.
 
+### A status workflow that differs by item type
+
+A tracker may run a different workflow for each item type: one type's states are a subset of
+another's, and nobody moves it where automation or a deploy moves the rest. A project states that
+under the type facet, one list per type that differs:
+
+```yaml
+work_item:
+  type:
+    statuses_by_type:            # optional; keyed by `values`
+      Task:
+        - { name: "…", role: initial,   writer: never }
+        - { name: "…", role: terminal,  writer: orderer }
+```
+
+**The item's own type picks the list, and a type the key does not name keeps `statuses`.** Each
+list is held to every rule [§ 4.2](#42-status--an-ordered-set-of-name-role-writer) states for
+`statuses`, and a role its list maps no status for is that section's legitimate absence for an
+item of that type. The type is read where [§ 4.1](#41-type) carries it. ⛔ **Where the key is
+stated and an item's type is unread, a move is refused and an item is unplaced**, never held to
+`statuses`, which may be the wrong workflow for it. A key outside `values`, and the key beside
+`carrier: none`, are refused at load. So is a status the tracker's workflow for its type cannot
+hold, where the implementation publishes its workflows per type (`read_vocabulary`'s
+`statuses_by_type`); where it does not, the implementation refuses the word at the move, as § 4.2
+states for every word. Neither reads a flattened list.
+
+**A status written `orderer` is the person's, and the procedure makes that move only on the
+person's recorded go**, handed with the ask (`port.py --advance-to <role> --go <record>`); without
+one it is refused for the person to make. Three roles read it:
+
+- **The claim** puts an `in_flight` status written `orderer` to the person instead of reporting a
+  refusal.
+- **The finishing role** reads `port.py --after-merge <item>`. Where the item's terminal status is
+  written `orderer`, that move is asked beside the merge ask, naming the status and the item by
+  identifier and title, and is made on the answer. It is never reported as another writer's.
+- **A deploy's batch** leaves out an item whose type's list maps no status at the target's
+  `advances` role, or maps one the deploy does not write, naming the type.
+
 ### 4.3 Estimate
 
 ```yaml

@@ -63,6 +63,8 @@ class Backlog(TypedDict):
     excluded: list[config.Block]
     placed: list[config.Block]
     unplaced: list[config.Block]
+    # Each placed item as the tracker answered it, by identifier, so a purpose can read its type.
+    answered: dict[str, config.Value]
 
 
 # A project's own command run whole: the command, the directory, what is on its input -- and
@@ -116,7 +118,28 @@ def backlog(tracker: port.Port, excludes: config.Block | None = None) -> Backlog
             {"item": str(one.get("item")), "title": one.get("title"), "word": one.get("word")}
             for one in config.as_blocks(placed.get("unanswered") or [])
         ],
+        "answered": {str(port.identity_of(one)): one for one in items},
     }
+
+
+def deploy_moves(tracker: port.Port, item: config.Value, role: str) -> str | None:
+    """Why the deploy does not move `item` to `role` on its own type's workflow, or None (§ 4.2).
+
+    ⛔ **Read on the item's own list**, so a type whose workflow maps no status at the role, or
+    one some other writer writes, is left out of what an advance hands: listed, it would be an
+    item the deploy reports moving and never moves. ⚠️ Asked only where a workflow per type is
+    stated: on one list for every item the target's own `advances` writer is § 33's to report.
+    """
+    try:
+        writer = tracker.status_writer(role, item)
+        named = tracker.status_named(role, item)
+    except port.TypeUnread as unread:
+        return str(unread)
+    if named is None:
+        return f"its type's workflow maps no `{role}` status"
+    if writer is not None and writer != port.DEPLOY:
+        return f"its type's `{role}` status (`{named}`) is written by `{writer}`, not the deploy"
+    return None
 
 
 def handed_roles(tracker: port.Port, resolved: config.Block, purpose: str) -> list[str]:
@@ -163,6 +186,18 @@ def answer(tracker: port.Port, resolved: config.Block, read: Backlog | None,
             None if read is None
             else [entry for entry in read["placed"] if entry["role"] in roles]
         )
+        typed_out: list[config.Block] = []
+        if (handed is not None and read is not None and purpose == config.ADVANCE
+                and tracker.differs_by_type()):
+            advances = config.as_text(resolved["advances"])
+            kept: list[config.Block] = []
+            for entry in handed:
+                why = deploy_moves(tracker, read["answered"].get(_item(entry)), advances)
+                if why is None:
+                    kept.append(entry)
+                else:
+                    typed_out.append({"item": entry["item"], "by": why})
+            handed = kept
         given = "".join(f"{entry['item']}\n" for entry in handed or [])
         command, runs_at = config.as_text(one["command"]), config.as_text(one["runs_at"])
         if one.get("reachable") is False:
@@ -185,6 +220,7 @@ def answer(tracker: port.Port, resolved: config.Block, read: Backlog | None,
             "runs_at": one["runs_at"],
             "handed_roles": [*roles],
             "returned": [*returned],
+            "left_out_by_type": [*typed_out],
         }
         if handed is None or read is None:
             row["carried"] = [*returned]
@@ -364,6 +400,29 @@ def self_test() -> int:
     check("a returned item the port could not place is named as unplaced",
           [one["item"] for one in config.as_blocks(rows(got)[0]["unplaced_returned"])] == ["6"],
           got)
+
+    print("A workflow per item type (§ 4.2):")
+    typing = config.as_block(config.as_block(shipped["work_item"])["type"])
+    prefix, kinds = config.as_text(typing.get("label_prefix")), config.as_texts(typing["values"])
+    own, other = kinds[-1], kinds[0]
+    shipped_kept = shipped
+    shipped = {**shipped, "work_item": {
+        **config.as_block(shipped["work_item"]),
+        "type": {**typing, config.STATUSES_BY_TYPE: {own: [
+            {"name": words[landed], "role": landed, "writer": "automation"},
+            {"name": words[last], "role": last, "writer": "orderer"}]}}}}
+    typed_items: list[config.Block] = [
+        {**item(3, landed), "labels": [f"{prefix}{own}"]},
+        {**item(4, landed), "labels": [f"{prefix}{other}"]},
+    ]
+    advance = rows(answered(reader(), printing("4"), items=typed_items))[0]
+    check("an advance never hands an item whose type's workflow the deploy does not move",
+          advance["handed"] == ["4"]
+          and [one["item"] for one in config.as_blocks(advance["left_out_by_type"])] == ["3"]
+          and "`orderer`" in str(advance["left_out_by_type"]), advance)
+    check("and a type with no workflow of its own is handed as before",
+          advance["carried"] == ["4"], advance)
+    shipped = shipped_kept
 
     print("The precondition:")
     runs.clear()

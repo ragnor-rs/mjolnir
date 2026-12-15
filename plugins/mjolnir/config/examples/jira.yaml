@@ -85,6 +85,14 @@ work_item:
   type:
     carrier: native             # a built-in field on this tracker
     values: [Bug, Task, Story, Improvement, Epic, Sub-task]
+    # § 4.2's workflow per type: a Task runs its own three statuses, and no merge or deploy
+    # moves it. Its moves are the person's (`orderer`), made by the procedure on their recorded
+    # go. Every other type keeps `statuses` below.
+    statuses_by_type:
+      Task:
+        - { name: "<not started>", role: initial,   writer: never }
+        - { name: "<in flight>",   role: in_flight, writer: orderer }
+        - { name: "<finished>",    role: terminal,  writer: orderer }
   type_branch_prefix:
     Bug: fix
     Task: chore

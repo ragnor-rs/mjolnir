@@ -298,13 +298,13 @@ read as this claim's own, unstarted, which
 question. Either way the claim stands, the exit is the claim's, and the reply carries the line as
 it came back.
 
-**The item's status is advanced beside the claim, by the same command, and is not part of it
-either.** ⛔ This role asks for no move of its own: the command advances the item to the role an
-item under way stands in, through the port, once the claim is taken —
-[`§ 10`](../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item) states the rule and what a refused, a
-given-back and a released claim each do. Its `status:` line names the status the item moved to, or
-says that it did not move and why. The claim stands either way, and the reply carries the line as
-it came back.
+**The item's status is advanced beside the claim and is not part of it either.** ⛔ This role
+composes no move: the command advances the item through the port once the claim is taken, by
+[`§ 10`](../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item).
+Its `status:` line names the status moved to, or why not, and the reply carries it. ⛔ A line
+reading `ask the person:` is their move: ask it with the question tool, and make it as the line
+says on their go
+([`§ 4.2`](../../config/schema/07-s4-work-item-facets.md#a-status-workflow-that-differs-by-item-type)).
 
 ## 5. The tree, and the two things that go wrong after the cut
 

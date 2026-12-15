@@ -49,9 +49,10 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - An edge is a relation, and a body keeps the reasoning about it
   - A relation that blocks nothing
 - 4. Work-item facets
-  [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md) · 48.1 KB
+  [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md) · 50.3 KB
   - 4.1 Type
   - 4.2 Status — an ordered set of `(name, role, writer)`
+  - A status workflow that differs by item type
   - 4.3 Estimate
   - 4.4 Template
   - 4.5 Due date

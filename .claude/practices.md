@@ -98,3 +98,11 @@ issue 695: settle and conclusion read once a pass at LIST_SECONDS, serially, and
 
 Looked up at:
 https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
+
+## A workflow mapped per item type is read per type; a type with none of its own takes the default
+
+issue 714: work_item.type.statuses_by_type, and the Jira implementation reading
+/project/{key}/statuses per type
+
+Looked up at:
+https://developer.atlassian.com/cloud/jira/platform/rest/v2/api-group-workflow-schemes/

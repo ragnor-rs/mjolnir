@@ -19,6 +19,13 @@
   `summary` line precondition 6 printed: the head it was read at, whether the QA pass is confirmed,
   and whether the bundle holds. Every criterion that is not passing is named in the ask with its
   reading. The proof is the section, so the ask does not restate its rows.
+- **The item's own move after the merge is asked in the same message where it is the person's.**
+  `port.py --after-merge <item>` reads the item's terminal status on its own type's workflow
+  ([`§ 4.2`](../../../config/schema/07-s4-work-item-facets.md#a-status-workflow-that-differs-by-item-type)).
+  Where it answers `person`, the ask names that status and the item by identifier and title. On a
+  yes, step 9 makes the move with `--advance-to terminal --go <the merge_now record's address>`.
+  Without one the move is reported unmade, never as another writer's. `nobody` and `unread` are
+  reported as they came back.
 - **Where the project maps no reviewing role, this ask says so**, and this pass answers that leg's
   own questions about itself and records them before asking. What moves is the record and never the
   ask — there is one ask either way.

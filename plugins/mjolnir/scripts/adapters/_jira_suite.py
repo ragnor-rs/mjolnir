@@ -904,7 +904,7 @@ class _Host:
     def writes(self) -> list[str]:
         reads = {
             "fields", "me", "issue", "transitions", "search", "boards", "sprints",
-            "versions",
+            "versions", "statuses",
         }
         return [call for call in self.calls if call not in reads]
 
@@ -939,6 +939,16 @@ def self_test() -> int:
         except Exception as error:
             return f"<{type(error).__name__}: {error}>"
         return None
+
+    def refused_with(call: Callable[[], object]) -> str:
+        """`refused`'s key, with the refusal's own words after it, or `""` where nothing refused."""
+        try:
+            call()
+        except ConfigError as error:
+            return f"{error.key}: {error}"
+        except Exception as error:
+            return f"<{type(error).__name__}: {error}>"
+        return ""
 
     def unavailable(call: Callable[[], object]) -> str | None:
         try:
@@ -1014,8 +1024,13 @@ def self_test() -> int:
         changelog: dict[str, list[config.Block]] | None = None,
     ) -> _Host:
         _sites.clear()
+        # The workflow of the type this suite's items carry holds the example's own words, so
+        # a move is held to the type's set (§ 4.2) and a case that plants another set says so.
+        typed: dict[str, Answer] = {"statuses": [{
+            "name": _a_type(configuration), "statuses": [{"name": word} for word in names],
+        }]}
         return _Host(
-            configuration, answers, issues, fields=fields, boards=boards,
+            configuration, {**typed, **(answers or {})}, issues, fields=fields, boards=boards,
             sprints=sprints, versions=versions, changelog=changelog,
         )
 
@@ -1073,6 +1088,14 @@ def self_test() -> int:
         "a word two types share is stated once rather than twice",
         status_words.count("To Do") == 1,
         f"answered {statuses.get('values')!r}",
+    )
+    per_type = _block(got(vocabulary, config.STATUSES_BY_TYPE))
+    check(
+        "and each type's own words are published beside them, for § 4.2's load-time check",
+        per_type.get("answer") == port.VOCABULARY_READ
+        and per_type.get("values") == {
+            "Task": ["To Do", "In Progress", "Done"], "Bug": ["To Do", "Triage", "Done"]},
+        f"answered {per_type!r}",
     )
     check(
         "the native issue types are read, which is what § 4.1's carrier turns on",
@@ -1503,6 +1526,20 @@ def self_test() -> int:
         "a status no transition reaches is refused naming `statuses`, never moved near",
         reported == "statuses" and not unreachable.writes(),
         f"reported {reported!r} after {unreachable.calls}",
+    )
+    # § 4.2's workflow per type: a word the item's type's workflow does not hold is refused
+    # before any transition is read, naming the type.
+    other_workflow = host({"statuses": [{
+        "name": _a_type(configuration), "statuses": [{"name": initial}],
+    }]})
+    said = with_host(
+        other_workflow, lambda: refused_with(lambda: set_state(key(1), status=second))
+    )
+    check(
+        "a word the item's type's workflow does not hold is refused naming `statuses`",
+        said.startswith("statuses") and _a_type(configuration) in said
+        and "transitions" not in other_workflow.calls and not other_workflow.writes(),
+        f"said {said!r} after {other_workflow.calls}",
     )
     twice_over = host({
         "transitions": {"transitions": [

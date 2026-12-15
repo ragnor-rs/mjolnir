@@ -194,6 +194,12 @@ carrying the same header over one row.
 |---|---|---|---|
 | 81 | Whether a change at a size ceiling may ask for a raise | **Only after offsetting the growth in the same file was tried, and only the person grants it.** The person ruled it on 2026-12-15 (#702, "budget increase must be justified and yes, only after human permission"). Working #700, the start, finish and review skills, the loop's leg unit and this table were each at their ceilings, and every new behaviour was read as needing a raise. A change tightens the file's text or moves a part only some readers need into a file read where its condition holds. An ask names each file and unit, its size and ceiling, the growth that could not be offset, and why. A re-seed is never offered beside the offset, and no `reseed` value is written before the answer | [schema § 38 → A document's size](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states) |
 
+### 82. How a project states a status workflow that differs by item type
+
+| # | Divergence | Ruling | Outcome lives in |
+|---|---|---|---|
+| 82 | How a project states a status workflow that differs by item type, and who makes a move a person writes | **A per-type override of `statuses` under the type facet, and an `orderer` status moved by the procedure on the person's recorded go.** The person ruled both on 2026-12-15 (#714). The override (`work_item.type.statuses_by_type`) was chosen over a type class on #316's `writers`, which cannot state a status absent from one type's workflow: a Jira Task in the measured project has no merged or published state. It sits under the type facet because every configuration must carry exactly the top-level keys the surface declares. A move the person writes is made, rather than only reported, once their go is recorded, and a status written `never` still refuses every write | [schema § 4 → A status workflow that differs by item type](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#a-status-workflow-that-differs-by-item-type) |
+
 ### Where a ruling overrode a stated counter-argument
 
 - **(8) was procedure and is now a choice.** It held that a project able to configure it would be
