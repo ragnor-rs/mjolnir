@@ -73,10 +73,9 @@ number as the change's:
 | an item's address | its last path segment |
 | a **change's** address | ⛔ the host's record of what that change closes — **never** the last path segment, which is the *change's* number |
 
-A change's address can end in a number that is a live item of its own — on this repository a change
-numbered 132 closed item 76 — so reading the segment finishes an item nobody named. The resolution
-is corrected here because the stop below only catches the arm with a branch to disagree with. On a
-tracker whose keys are not integers a path segment is never an item key.
+A change's address can end in a live item number — change 132 closed item 76 — so the
+segment finishes an item nobody named, and the stop below only catches the arm with a branch to
+check. Where keys aren't integers no segment is an item key.
 
 Reading what a change closes is a capability and not a given
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). Where it is
@@ -467,6 +466,7 @@ content enumerates. The reply carries:
   rather than what was attempted, and for the merge **both** reads: the change's state and whether
   the branch ref is gone; and for the release, that the tree was left before it was removed, or
   that no exit was available and the tree is therefore reported rather than released;
+- found work with its fixing commits, by [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred);
 - every one of § 2's preconditions that ran, and its verdict;
 - **every check the project's done list carries**, by name, with its verdict, who answered it and
   — for one carrying a command — the command and the tree it ran in; every check that could not be

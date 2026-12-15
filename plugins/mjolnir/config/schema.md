@@ -65,6 +65,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
 - 5. Readiness gate — an ordered predicate list
   [08-s5-readiness-gate--an-ordered-predicate.md](schema/08-s5-readiness-gate--an-ordered-predicate.md)
   - The mark that says an item is not ready, and the two roles that read it
+  - A label that yields once its grouping is exhausted
   - An item filed with its questions open
 - 6. Commit behaviour
   [09-s6-commit-behaviour.md](schema/09-s6-commit-behaviour.md)
@@ -82,6 +83,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What a hook can establish about the role it is running under
   - What a hook refuses, and the record it reads
   - Every route to a merge is held to the one record
+  - A done check a person answers holds the merge before the ask does
   - A merge put to the person at the prompt, and the record it leaves
   - Which direction a guard fails in
   - A lease on an exclusive resource, and the exit paths that release it

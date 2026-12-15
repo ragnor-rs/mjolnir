@@ -515,6 +515,20 @@ person asks to have filed is the filing role's request and not a role's own, and
 it. The gate on the change reads the body and its threads for work handed to another item, and
 refuses the merge over it.
 
+**A failure whose remedy is a change to a file the repository holds is found work**, whatever it
+looks like where it shows: a pinned dependency that cannot reach a local service reads exactly like
+the environment failure § 2 keeps outside the diff, and its fix is one line in a build file. An
+override set on each command — a variable, a flag, a path — is a way around the failure and never
+its remedy, so a role that carries on under one has parked the fix. Measured on #709, where a
+container-test library's pin was routed around on every command and the reply then offered the bump
+to the reader.
+
+**So found work is read back with the condition.** The hand-over is not reached while any of it is
+unfixed, and the role's reply names what was found beside the condition and fixed — the finishing
+role's with the commit — and never found work left undone, under any heading or in any mood: a
+*still open* list, a remedy offered to the reader in the conditional, and a *could not be
+established* line carrying a fix the role could make are each this rule's violation.
+
 The relation is claimed where it holds and not as a formality. Where the tracker records
 dependencies, a genuine blocker is recorded as one rather than as a prose line; but an item every
 consumer can be built *tolerating* is not a blocker, and filing it as one stops work that nothing
