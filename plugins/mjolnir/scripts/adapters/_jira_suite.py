@@ -1028,16 +1028,18 @@ def self_test() -> int:
         # a move is held to the type's set (§ 4.2) and a case that plants another set says so.
         # ⛔ And each type the example states a workflow of its own for holds that workflow's
         # words, so the port's refusal at load reads the example's own per-type statement.
-        typed: dict[str, Answer] = {"statuses": [{
-            "name": _a_type(configuration), "statuses": [{"name": word} for word in names],
-        }, *(
-            {"name": kind, "statuses": [
+        workflows: list[config.Value] = [{
+            "name": _a_type(configuration),
+            "statuses": [{"name": word} for word in names],
+        }]
+        for kind, listed in config.as_block(
+            configuration.get(f"work_item.type.{config.STATUSES_BY_TYPE}") or {}
+        ).items():
+            words: list[config.Value] = [
                 {"name": config.as_block(one).get("name")} for one in config.as_list(listed)
-            ]}
-            for kind, listed in config.as_block(
-                configuration.get(f"work_item.type.{config.STATUSES_BY_TYPE}") or {}
-            ).items()
-        )]}
+            ]
+            workflows.append({"name": kind, "statuses": words})
+        typed: dict[str, Answer] = {"statuses": workflows}
         return _Host(
             configuration, {**typed, **(answers or {})}, issues, fields=fields, boards=boards,
             sprints=sprints, versions=versions, changelog=changelog,
