@@ -394,15 +394,15 @@ exists for this command and this change; this one answers what the run it named 
 **`reached` is the input to this reading and never a substitute for it.**
 
 **An environment failure is not a finding.** A run that could not start, an absent credential, a
-service the runner cannot reach: each is a fact about where the check ran and none is a fact about
-the change. Their remedies are opposite — one is fixed in the diff and the other outside it — and
-in a log they look alike. So a role says which of the two it has, and **an environment failure
-consumes no fix cycle**.
+service the runner cannot reach: each is a fact about where the check ran. Their remedies are
+opposite — one is fixed in the diff, the other outside it — and in a log they look alike. A failure
+whose remedy is a file the repository holds is a finding however it shows, by
+[§ Nothing is deferred](03-the-loop.md#nothing-is-deferred). A role says which it has, and **an
+environment failure consumes no fix cycle**.
 
 **A cap of three fix cycles on the pass, then stop and ask**, with the options and what each
 costs. **The cap counts the pass and not a particular red answer**: scoped to one answer, a loop
-that turns each red into a different red is unbounded. An environment failure is the one thing that
-consumes no cycle, because its remedy is not in the diff.
+that turns each red into a different red is unbounded.
 
 **Never sleep, and never wait in a loop of the role's own.** The wait is [§
 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s `settle` or `conclusion` asked to wait, which

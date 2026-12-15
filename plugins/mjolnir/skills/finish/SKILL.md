@@ -74,11 +74,10 @@ number as the change's:
 | an item's address | its last path segment |
 | a **change's** address | ⛔ the host's record of what that change closes — **never** the last path segment, which is the *change's* number |
 
-The last two are not one rule. A change's address can end in a number that is a live item of its
-own — on this repository a change numbered 132 closed item 76 — so reading the segment finishes an
-item nobody named. The resolution is corrected here because the stop below only catches the arm
-with a branch to disagree with. On a tracker whose keys are not integers a path segment is never an
-item key at all.
+The last two are not one rule: a change's address can end in a live item's number — here change 132
+closed item 76 — so reading the segment finishes an item nobody named, and the stop below catches
+only the arm with a branch to disagree with. On a tracker whose keys are not integers a path
+segment is never an item key.
 
 Reading what a change closes is a capability and not a given
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). Where it is
@@ -111,8 +110,7 @@ first pass, or a conflict step 6 resolves.
 
 Four preconditions, in order, and all four are required before any of this reads as green —
 [`§ 2 → Reading a run's answer`](../../config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is),
-which states them, what a precondition's failure may not be reported as, and what separates an
-environment failure from a finding. The reviewing role reads the same runs from the same section.
+which states them, what a failed one may not be reported as, and what an environment failure is.
 
 Which runs the host actually made, and what each concluded, are
 [`§ 29`](../../config/schema/32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations)'s operations — never a host client
@@ -469,6 +467,8 @@ content enumerates. The reply carries:
   rather than what was attempted, and for the merge **both** reads: the change's state and whether
   the branch ref is gone; and for the release, that the tree was left before it was removed, or
   that no exit was available and the tree is therefore reported rather than released;
+- the work found beside the condition, each with the commit that fixed it, none left
+  undone, by [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred);
 - every one of § 2's preconditions that ran, and its verdict;
 - **every check the project's done list carries**, by name, with its verdict, who answered it and
   — for one carrying a command — the command and the tree it ran in; every check that could not be

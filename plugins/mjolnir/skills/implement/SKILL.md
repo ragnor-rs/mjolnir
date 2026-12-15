@@ -151,11 +151,9 @@ corpus is configured*, or *not asked* — never one of the last two as *nothing 
 The condition is restated into the reply and never into the tree. A copy of it in a comment or a
 file is a second statement free to disagree with the item.
 
-Nothing is carved out of it for later
-([`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)): a condition answered in
-part is a condition unanswered, a question this role cannot settle is **asked** with its options and
-their costs, and no bullet of it becomes a follow-up item for the same work. Work found beside the
-condition while it is worked is done in this item too; that section admits no separate item.
+Nothing is carved out of it for later, and no bullet becomes a follow-up item: steps 6 and 7 hold
+the condition and the work found beside it whole, by
+[`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred).
 
 ### The design stage, before the first edit
 
@@ -311,9 +309,11 @@ instead.
 
 ## 6. The work
 
-**Driven to the condition step 3 read, and bounded by it.** The item is the bound. How a given
-project's software is written is the project's to state and no part of this procedure: what it
-states, and what was looked up where it states nothing, is step 3's note. The work starts from the
+**Driven to the condition step 3 read, and bounded by the item — with the work found beside it**,
+which [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred) makes this item's, a
+failure fixed by a file the repository holds included. How a given project's software is written
+is the project's to state and no part of this procedure: what it states, and what was looked up
+where it states nothing, is step 3's note. The work starts from the
 kept research and implementation plan, which `research.py read` names, workers or none, and never
 from a worker's transcript. A step the work shows is wrong is changed in the kept implementation
 plan, which is kept again, so the plan the reviewing role reads is the one the change follows.
@@ -322,9 +322,6 @@ step 4 before the edit it changes, since an approval is bound to the plan it ans
 attempt's tree ([§ 50](../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them)) the kept
 plan is the claim tree's, shared by every attempt, and is not kept again: a step an attempt departs
 from is named in what the attempt returns.
-
-Every edit lands in `<work-root>` and nowhere else, by step 2 — including a file written through a
-tool that takes no root, which lands wherever the session is standing.
 
 **The item's ledger.** Whether one is kept is the carrier's answer:
 
@@ -358,7 +355,8 @@ a ledger, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" read --item <the it
 is that reading, and a criterion it reports open is a bullet unanswered. ⛔ **In an attempt's tree
 the reading is `ledger.py grade` instead**, at that tree: an attempt records nothing in the ledger,
 by [`§ 50 → Several attempts`](../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them), so
-`read` reports every tested criterion open there whatever the work does.
+`read` reports every tested criterion open there whatever the work does. ⛔ Work found beside the
+condition is read back with it: any of it unfixed is a bullet unanswered.
 
 **Handed over** ⇒ ⛔ **enter the finishing role in the same pass, as this role's last act.** The
 session holding the item enters it and nobody is asked to —
@@ -404,7 +402,8 @@ Register, and the language, are
 - **the condition, bullet by bullet, each with the verdict and the command that answered it**, and
   every bullet nothing answered named as unanswered;
 - that the ingestion step ran, and what it surfaced;
-- what was written, as what is true of the tree now rather than as an account of the pass;
+- what was written, as what is true of the tree now rather than as an account of the pass, and
+  the work found beside the condition with its fix, never found work left undone, by step 6;
 - every test this pass added or changed, and what each one was derived from — the item's
   statement, the interface a caller wants, the behaviour somebody described; not the sequence, by
   step 4;
