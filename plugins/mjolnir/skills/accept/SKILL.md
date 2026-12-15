@@ -10,7 +10,7 @@ The outcome is **a record, not a verdict**: every criterion the item states carr
 environment it came from, the instrument and a date — and the one judgement left over handed to the
 person who ordered the work, with the item's status untouched.
 
-⛔ **This role writes no status.**
+⛔ **This role writes no status** but the close a last held reading writes, under § 41.
 [`§ 4.2`](../../config/schema/07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer) gives the accepted
 state to the person who ordered the work, and
 [`§ 41`](../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#what-the-role-records-and-what-it-may-not-record) states that there
@@ -36,8 +36,7 @@ A project stating `verify.carrier: none` is a **stop naming that key** — nothi
 a target, which
 [`§ 41`](../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#carrier-none-and-the-two-shapes-of-that-absence) makes a stated
 configuration rather than a gap, and never an invitation to improvise a reading. The reply says
-which of that absence's two shapes the project is in, as that subsection states them, with the
-reason being the project's own.
+which of its two shapes the project is in, with the project's own reason.
 
 What the shell holds is reported by the starting role once per item and is not re-read here.
 
@@ -68,7 +67,6 @@ and only then is anything read out of them:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" read --file <the item's body and comments>
 ```
 
-
 **Then the criteria, from the item's own acceptance section**
 ([`§ 4.4`](../../config/schema/07-s4-work-item-facets.md#44-template)), read per criterion and before any instrument is
 chosen.
@@ -95,8 +93,8 @@ is reported by step 6's record, and it holds the item.
 - **A criterion that is genuinely wrong for this target is rewritten on the item before the
   move**, never silently dropped —
   [`§ An artifact states what is true now`](../../config/schema/03-the-loop.md#an-artifact-states-what-is-true-now).
-  One that merely cannot be met until a later target stays as it is: § 41 rules that it does not
-  split the item.
+  One a later target answers stays [held](../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge);
+  each held one this pass reads is recorded with `held.py reading`, by the id `held.py read` prints.
 
 ## 3. Which target, and the commit it serves
 
@@ -109,9 +107,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify.py"
 
 The target list is
 [`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)'s
-and this role carries no target vocabulary of its own. A target the project deploys to and judges
-nothing on is its own answer, not a fault: no pass may be taken against it, and the reply names
-which targets may be.
+and this role carries no target vocabulary of its own. A target the project judges nothing on is
+its own answer, not a fault: no pass is taken against it, and the reply names which may be.
 
 **Then the plan, which runs nothing:**
 
@@ -131,8 +128,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify.py" commit --target "<the target's
 
 - ⛔ **This is the only source.** The two readings that look like answers are both named in
   [`§ 41 → `identity``](../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#identity-and-the-two-readings-of-a-deployed-commit-that-are-wrong)
-  and the carrier has nowhere else to read from: the command is run and what it printed is the
-  answer.
+  and the carrier reads nowhere else: what the command printed is the answer.
 - ⛔ **A command that printed nothing is reported unestablished and never as unchanged**
   ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)), and the pass stops:
   a reading taken against a target serving nothing is a reading about nothing.
@@ -154,7 +150,7 @@ that project's own build already ran, said as that and not filled in here.
 - **A skip is a precondition and never a hope.** What a run executed is read against the count the
   deployed commit declares, by
   [`§ 16`](../../config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran),
-  and a tier that did not run is reported as not having run, not as a tier that passed.
+  and a tier that did not run is reported so, never as passed.
 - **An environment failure consumes no cycle of this pass and is reported as a precondition**,
   never as a defect in the subject.
 - ⛔ **A credential reaches a run through the environment and never an argument**
@@ -225,9 +221,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify.py" record --target "<the target's
   does not name is refused, and a named width with no reading holds the item.** The record carries
   the instrument and the origin beside every screenshot, and `browser.instrument: null` with its
   sentence where the target states none.
-- **A reading taken before the commit the target serves is refused**, naming both stamps. The
-  remedy is to take it again against the commit the target is serving now, never to restate the
-  stamp.
+- **A reading taken before the commit the target serves is refused**, naming both stamps. It is
+  taken again against the commit served now, never restamped.
 - **What comes back is readings and a standing**, and the standing is not the verdict: it says
   whether anything on the record stops the item being accepted.
 - **The ledger is read in the item's own repository.** Where § 1's collection carries several code
@@ -255,8 +250,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --invoke comment --argument "<th
 
 A record that exists only in this reply is a record the next role cannot read
 ([`§ 11`](../../config/schema/14-s11-session-context.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)),
-and where `comment` is unavailable the fallback is that facet's own: it goes into the item's
-description.
+and where `comment` is unavailable it goes into the item's description, that facet's fallback.
 
 ## 7. The handover, which is a picture and not a table
 
@@ -283,8 +277,7 @@ to write the status, which no writer it could ask as would let it do
 ⛔ **Their answer is never recorded on their behalf.** A pass writing a person's judgement where they
 did not give it has fabricated an attestation, which is refused wherever it is reachable
 ([`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)).
-Silence is not a yes: nothing moves, the item stays where it is, and the reply says the question
-went unanswered.
+Silence is not a yes: nothing moves, and the reply says the question went unanswered.
 
 **And where a criterion failed, the step back is asked for as one:**
 
@@ -294,8 +287,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --revert-on acceptance_rejected 
 ```
 
 - **The role it steps to is the project's own entry and never this role's**, by
-  [`§ 32`](../../config/schema/35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)'s rule: an entry names where to
-  step back to.
+  [`§ 32`](../../config/schema/35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)'s rule.
 - **A project ruling no such edge has the ask refused with `reversals` named**, which is the facet
   working: the reply reports the item as held with the readings that hold it, and nothing is
   written.

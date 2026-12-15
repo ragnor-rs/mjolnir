@@ -415,6 +415,8 @@ PROMPT_ANSWERER = "whoever answered the harness's permission prompt"
 # same pass that writes the answer. § 7 states that bound rather than implying the
 # stronger one, and what holds that cell honest is the authorship rule.
 MERGE_QUESTION = "merge_now"
+# The question whose record says the plan was run, which a plan not whole refuses (§ 41).
+PLAN_QUESTION = "plan_run_by"
 QUESTION_VOCABULARY = "recorded_answer.question"
 
 # The one verdict that allows a merge, held to the surface's list the same way.
@@ -4123,6 +4125,36 @@ def verdicts(surface_text: str | None = None) -> list[str]:
     return questions(surface_text, VERDICT_VOCABULARY)
 
 
+def _plan_held(runner: HostRun, slug: str, number: str) -> tuple[str, int] | None:
+    """Why the plan is not recorded as run, read off the change's body, or `None` where it is.
+
+    ⛔ A plan line that left the plan for a heading no role collects is held as unrun, and so is an
+    unticked one (§ 41 → A criterion only a deploy target can answer): the record that the plan
+    was run is refused rather than written over either.
+    """
+    import held  # noqa: E402 -- the plan's one reader
+
+    try:
+        code, printed = runner(
+            ["pr", "view", number, "--repo", slug, "--json", "body", "--jq", ".body"],
+            HOST_TIMEOUT,
+        )
+    except (subprocess.TimeoutExpired, OSError) as error:
+        code, printed = 1, f"{type(error).__name__}: {error}"
+    if code != 0:
+        return (
+            f"⛔ Not established: the body of {slug}#{number} could not be read ({printed.strip()}), "
+            f"so whether its plan is whole is unknown. Nothing was recorded for "
+            f"`{PLAN_QUESTION}`.",
+            1,
+        )
+    refusal = held.plan_refusal(held.plan(printed, held.configured_headings(".")))
+    if refusal is None:
+        return None
+    return (f"Refused: the plan on {slug}#{number} is not run — {refusal} Nothing was recorded "
+            f"for `{PLAN_QUESTION}`.", 2)
+
+
 def write_record(address: str, question: str, given: str, by: str, at: str,
                  head: str = "", run: HostRun | None = None, *,
                  verdict: str = "", policy: bool = False) -> tuple[str, int]:
@@ -4205,6 +4237,10 @@ def write_record(address: str, question: str, given: str, by: str, at: str,
     slug, number = found.group("slug"), found.group("number")
     body = record_body(question, given, by, at, head, verdict)
     runner = run if run is not None else _run_host
+    if question == PLAN_QUESTION:
+        held_back = _plan_held(runner, slug, number)
+        if held_back is not None:
+            return held_back
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as out:
         out.write(body + "\n")
         path = out.name
@@ -6120,6 +6156,33 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("and the guard allows a merge on exactly that comment",
               guard_answer(_call("gh pr merge 7"), config=_a_config([]), now=1000.0,
                            store=fresh("written"), host=_a_host(comments=sent)) == {})
+
+        # ⛔ § 41: the record that the plan was run reads the body first, and a plan line that
+        # left the plan or stands unticked refuses it. Derived from the item's own statement.
+        whole_plan = "## Test plan\n\n- [x] ran the suite\n"
+        for plan_label, plan_body, plan_exit in (
+            ("a whole, ticked plan is recorded as run", whole_plan, 0),
+            ("a plan line moved under an uncollected heading refuses the record",
+             whole_plan + "\n## After deploy\n\n- [ ] rerun on the target\n", 2),
+            ("an unticked plan line refuses the record", whole_plan + "- [ ] not run\n", 2),
+            ("a body that could not be read records nothing", None, 1),
+        ):
+            posted: list[list[str]] = []
+
+            def _viewed(args: list[str], _timeout: int, body: str | None = plan_body,
+                        into: list[list[str]] = posted) -> tuple[int, str]:
+                into.append(args)
+                if "view" in args:
+                    return (1, "no answer") if body is None else (0, body)
+                return 0, "an-address"
+
+            plan_said, plan_status = write_record("an-owner/a-repository#7", PLAN_QUESTION,
+                                        "the reviewing role", "the reviewing role", "x",
+                                        run=_viewed)
+            check(f"{PLAN_QUESTION}: {plan_label}",
+                  plan_status == plan_exit
+                  and any("comment" in one for one in posted) == (plan_exit == 0),
+                  plan_said[:200])
 
         # --- the merge guard ----------------------------------------------
         out.append("")
