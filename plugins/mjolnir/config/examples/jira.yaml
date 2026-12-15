@@ -913,6 +913,7 @@ contract:
   scope: grouping
   grouping: time_box
 critics: 2
+qa_passes: 2
 goal:
   source: metric
   metric: "<a command exiting zero once the goal is met>"

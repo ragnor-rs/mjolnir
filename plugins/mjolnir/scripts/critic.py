@@ -68,6 +68,7 @@ FINDING_ID = re.compile(r"^f[1-9][0-9]*$")
 # wider, since the id names a file in the store the hook writes (§ 49).
 AGENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 CRITERION = re.compile(r"^c[1-9][0-9]*$")
+SETTLED = re.compile(r"^s[1-9][0-9]*$")
 SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 NONZERO = "nonzero"
 
@@ -90,6 +91,9 @@ FORM: reader.Block = {
         "where": "the file and line, the criterion, or the behaviour it is about",
         "firing": "true where the defect acts on the tree as it stands, false where it is dormant",
         "dormancy": "why it is not firing yet; required where firing is false, absent otherwise",
+        "answered": "the use `qa` only, and optional: the id (s1, s2, ...) of the person's settled "
+                    "answer the finding contradicts, from the settled answers the brief hands over "
+                    "(§ 48)",
         "probe": "null, or {command, expect_exit}: one shell command run in the item's tree, and "
                  "the exit status it gives where the defect is present (a number, or \"nonzero\")",
         "reproduction": "written by `reproduce`, never by a critic: the probe's run, bound to the tree",
@@ -115,7 +119,7 @@ FORM: reader.Block = {
 }
 
 DOCUMENT_KEYS = {"format", "use", "head", "criterion", "findings", "agent"}
-FINDING_KEYS = {"id", "claim", "where", "firing", "dormancy", "probe", "reproduction"}
+FINDING_KEYS = {"id", "claim", "where", "firing", "dormancy", "answered", "probe", "reproduction"}
 PROBE_KEYS = {"command", "expect_exit"}
 REPRODUCTION_KEYS = {"command", "expect_exit", "head", "worktree", "status", "output", "taken"}
 
@@ -271,6 +275,13 @@ def validate(value: reader.Value) -> reader.Block:
             raise Malformed(f"{where} is firing and still states a dormancy ({CITATION}).")
         if not firing:
             _text(finding.get("dormancy"), f"{where}'s dormancy, which a dormant finding states")
+        if "answered" in finding:
+            if document.get("use") != "qa":
+                raise Malformed(f"{where} names a settled answer; only a `qa` pass is handed the "
+                                f"person's settled answers (§ 48, {CITATION}).")
+            if not SETTLED.fullmatch(_text(finding.get("answered"), f"{where}'s answered")):
+                raise Malformed(f"{where}'s answered is not a settled answer's id, s1, s2, ... "
+                                f"({CITATION}).")
         probe = finding.get("probe")
         if probe is None:
             if "reproduction" in finding:
@@ -433,8 +444,12 @@ def tally(document: reader.Block, root: str) -> reader.Block:
                 stale.append({"id": ident, "moved": ", ".join(moved)})
                 continue
         if reproduced(finding):
-            counted.append({"id": ident, "claim": finding.get("claim"),
-                            "firing": finding.get("firing"), "dormancy": finding.get("dormancy")})
+            one: reader.Block = {"id": ident, "claim": finding.get("claim"),
+                                 "firing": finding.get("firing"),
+                                 "dormancy": finding.get("dormancy")}
+            if "answered" in finding:
+                one["answered"] = finding.get("answered")
+            counted.append(one)
         else:
             timed_out = isinstance(run, dict) and reader.as_block(run).get("status") is None
             why = ("no probe" if finding.get("probe") is None
@@ -629,6 +644,12 @@ def self_test() -> int:
         check_that("a well-formed document holds", bool(validate(good)))
         check_that("a test pass naming the criterion it judged holds",
                    bool(validate({**good, "use": "test", "criterion": "c2"})))
+        answering: object = json.loads(json.dumps(good))
+        answering_block = reader.as_block(reader.as_value(answering))
+        answering_block["use"] = "qa"
+        _findings(answering_block)[0]["answered"] = "s2"
+        check_that("a qa finding naming the settled answer it contradicts holds",
+                   bool(validate(answering_block)))
         printed = reader.as_block(FORM["fields"]).get("format")
         try:
             validate({**good, "format": printed})
@@ -672,6 +693,11 @@ def self_test() -> int:
                 lambda d: d.update({"use": "test", "criterion": "the first"}), "names no criterion"),
             "a diff pass naming a criterion": (lambda d: d.update({"criterion": "c1"}),
                                                "only a `test` pass"),
+            "a diff pass naming a settled answer": (
+                lambda d: first(d).update({"answered": "s1"}), "only a `qa` pass"),
+            "a qa finding naming no settled answer's id": (
+                lambda d: (d.update({"use": "qa"}), first(d).update({"answered": "the menu"})),
+                "settled answer's id"),
         }
         def validating(edit: Callable[[reader.Block], object]) -> Callable[[], object]:
             return lambda: validate(planted(edit))

@@ -11106,6 +11106,7 @@ CRITICS_KEY = "critics"
 GOAL_BUDGET_PATH = "goal.budget"
 ATTEMPTS_PATH = "orchestration.attempts"
 WIDTH_PATH = "orchestration.width"
+QA_PASSES_KEY = "qa_passes"
 
 
 MERGE_TIERS_KEY = "merge.tiers"
@@ -11208,6 +11209,16 @@ def _validate_loop_settings(data: Block, facts: Facts) -> None:
             WIDTH_PATH,
             f"is {width!r}; it is how many item pipelines one link of a grouping's run runs "
             "side by side, a whole number of one or more (§ 46, § 51). Zero would run none.",
+        )
+    passes = _get(data, QA_PASSES_KEY)
+    if _has(data, QA_PASSES_KEY) and (
+        isinstance(passes, bool) or not isinstance(passes, int) or passes < 1
+    ):
+        raise ConfigError(
+            QA_PASSES_KEY,
+            f"is {passes!r}; it is how many QA critic passes may refuse on one head before the "
+            "person is asked, a whole number of one or more (§ 46, § 48). Zero would ask "
+            "before any critic read the work.",
         )
     if _get(data, "contract.scope") == "grouping":
         named = _get(data, "contract.grouping")
@@ -30169,7 +30180,7 @@ def _unread_suite(check: _Check) -> None:
     values no marker reaches, the critics and the budget.
     """
     print("\n§ 46, the settings a verified loop reads, and the default each one keeps:")
-    section_keys = ("contract", "critics", "goal", "orchestration", "merge")
+    section_keys = ("contract", "critics", "qa_passes", "goal", "orchestration", "merge")
     with open(os.path.join(EXAMPLES, "none.yaml"), encoding="utf-8") as handle:
         stated = _must_block(_load_yaml(handle.read(), "none.yaml"))
     check("the example the plants start from states every § 46 key",
@@ -30306,6 +30317,10 @@ def _unread_suite(check: _Check) -> None:
          lambda d: d.__setitem__("critics", ["qa"]), "critics"),
         ("a count of critics written as a boolean",
          lambda d: d.__setitem__("critics", True), "critics"),
+        ("a QA pass cap of zero, which asks before any critic read the work",
+         lambda d: d.__setitem__("qa_passes", 0), "qa_passes"),
+        ("a QA pass cap written as a boolean",
+         lambda d: d.__setitem__("qa_passes", True), "qa_passes"),
         ("a budget of zero, which forbids the returns rather than bounding them",
          lambda d: _must_block(d["goal"]).__setitem__("budget", 0), "goal.budget"),
         ("a budget written as a boolean",
