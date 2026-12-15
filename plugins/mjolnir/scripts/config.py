@@ -10585,7 +10585,10 @@ LEVEL_STRONGEST = "strongest"
 AGENTS_DIRECTORY = os.path.join(PLUGIN_ROOT, "agents")
 SHIPPED_SKILLS = os.path.join(PLUGIN_ROOT, "skills")
 # How a skill declares the role it carries, and the word a skill that is no leg of the loop
-# declares instead (§ Whether a project can adopt this procedure at all).
+# declares instead (§ Whether a project can adopt this procedure at all). ⛔ Read inside a fenced
+# yaml block only, as the adoption check reads it: at the start of a markdown line the same text is
+# a level-one heading, and a reader matching it there disagrees with that check about a skill.
+DECLARATION_FENCE = re.compile(r"^```yaml\s*$(?P<body>.*?)^```\s*$", re.M | re.S)
 CARRIER_DECLARATION = re.compile(r"^# carrier: (?P<key>[a-z_]+)\s*$", re.M)
 NO_ROLE = "beside"
 # A role's procedure is its skill file and every file directly under its references directory,
@@ -10625,12 +10628,17 @@ def role_declaration(directory: str) -> str | None:
     """The carrier key one role declares, read off its skill file and never off a reference.
 
     ⛔ The declaration is read from the skill file and declared nowhere else (§ Whether a project
-    can adopt this procedure at all), so a reference quoting one declares nothing.
+    can adopt this procedure at all), so a reference quoting one declares nothing, and inside a
+    fenced yaml block, so a heading of the same shape declares nothing either.
     Raises `OSError` where the directory holds no skill file.
     """
     with open(os.path.join(directory, SKILL_FILE), encoding="utf-8") as handle:
-        found = CARRIER_DECLARATION.search(handle.read())
-    return found.group("key") if found else None
+        text = handle.read()
+    for fence in DECLARATION_FENCE.finditer(text):
+        found = CARRIER_DECLARATION.search(fence.group("body"))
+        if found:
+            return found.group("key")
+    return None
 
 
 def probe_follows_a_move(
@@ -20820,8 +20828,9 @@ def self_test() -> int:
         nested = os.path.join(planted_role, SKILL_REFERENCES, SKILL_REFERENCES)
         os.makedirs(nested)
         probed = f"--ahead <the paths> {COMMIT_RULE_FLAG}"
+        declaring = "```yaml\n# carrier: planted\n```\n"
         with open(os.path.join(planted_role, SKILL_FILE), "w", encoding="utf-8") as handle:
-            handle.write("# carrier: planted\n")
+            handle.write(declaring)
         with open(os.path.join(planted_role, SKILL_REFERENCES, "moved.md"), "w",
                   encoding="utf-8") as handle:
             handle.write(probed + "\n")
@@ -20833,13 +20842,17 @@ def self_test() -> int:
               role_declaration(planted_role) == "planted")
         with open(os.path.join(planted_role, SKILL_REFERENCES, "declares.md"), "w",
                   encoding="utf-8") as handle:
-            handle.write("# carrier: quoted\n")
+            handle.write("```yaml\n# carrier: quoted\n```\n")
         with open(os.path.join(planted_role, SKILL_FILE), "w", encoding="utf-8") as handle:
             handle.write("A skill file declaring nothing.\n")
         check("a declaration only a reference carries declares nothing",
               role_declaration(planted_role) is None)
         with open(os.path.join(planted_role, SKILL_FILE), "w", encoding="utf-8") as handle:
             handle.write("# carrier: planted\n")
+        check("a heading of a declaration's shape, outside a yaml fence, declares nothing",
+              role_declaration(planted_role) is None)
+        with open(os.path.join(planted_role, SKILL_FILE), "w", encoding="utf-8") as handle:
+            handle.write(declaring)
         check("a file under a reference directory's own subdirectory is not the role's",
               "one level too deep" not in role_text(planted_role))
         with open(os.path.join(planted_role, SKILL_REFERENCES, "moved.md"), "w",
