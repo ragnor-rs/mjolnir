@@ -1352,7 +1352,10 @@ did a person reading it on the code host. Since
 [#677](https://github.com/ragnor-rs/mjolnir/issues/677) the surface is an index, `schema.md`, over
 one part file per section under `schema/`, and a citation names the part that holds its heading:
 opening a citation's target opens that section rather than the whole. The index lists each part
-with its subsections and states no rule; every script reads the parts back as one
+with its subsections and states no rule, and no size: a size computed from a part moved with every
+edit to it, so every change to the surface rewrote the index, which
+[§ The loop](../plugins/mjolnir/config/schema/03-the-loop.md#a-figure-computed-from-the-repositorys-own-files-is-read-when-wanted-never-kept)
+now refuses; every script reads the parts back as one
 text, which is how the derivations that read the surface came out the same across the split.
 
 ### Why there is no threshold on the surface
