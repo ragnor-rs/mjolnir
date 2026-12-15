@@ -238,9 +238,14 @@ def read_surface(index: str | None = None) -> str:
     return "\n".join(pieces)
 
 
-def open_surface(index: str | None = None) -> io.StringIO:
-    """`read_surface` as a stream, for a reader written against an open file."""
-    return io.StringIO(read_surface(index))
+def open_surface(index: str | None = None) -> io.TextIOWrapper:
+    """`read_surface` as a stream, for a reader written against an open file.
+
+    The stream is the type `open` hands back, decoding and translating line endings as `open`
+    does, so a reader that opens another file under the same name reads the same type there.
+    """
+    text = read_surface(index).encode("utf-8")
+    return io.TextIOWrapper(io.BytesIO(text), encoding="utf-8")
 
 # The tree the plugin sits in. Where the plugin is installed into a project
 # that is itself configured -- this toolkit building itself is the case that
@@ -22361,10 +22366,11 @@ def self_test() -> int:
         # text in parts beside it. The index is still what resolves, and the parts are what is
         # read -- an index read alone states no key, and every one would read as unstated.
         title, body = struck.split("\n", 1)
-        cut = body.index("\n## ", body.index("\n## ") + 1)
+        second_at = body.index("\n## ", body.index("\n## ") + 1)
         split_dir = os.path.splitext(own_surface)[0]
         os.makedirs(split_dir)
-        for name, text in (("00-first.md", body[:cut + 1]), ("01-rest.md", body[cut + 1:])):
+        for name, text in (("00-first.md", body[:second_at + 1]),
+                           ("01-rest.md", body[second_at + 1:])):
             with open(os.path.join(split_dir, name), "w", encoding="utf-8") as handle:
                 handle.write(text)
         with open(own_surface, "w", encoding="utf-8") as handle:

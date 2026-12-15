@@ -5,8 +5,9 @@ names a value itself.
 **This surface is the single statement of every rule and flow of the shared procedure.** It is
 the index `schema.md` and the parts it lists under `schema/`, one per section, read in the
 index's order. The documents under `docs/` explain why the surface has this shape and record
-how each divergence was settled; the work items track what is not yet built. None of them is a second authority —
-where another text appears to state a rule, the binding form is the section here that it cites.
+how each divergence was settled; the work items track what is not yet built. None of them is a
+second authority — where another text appears to state a rule, the binding form is the section
+here that it cites.
 
 A gate on every change holds every document that cites the surface to it, and holds a ruling's
 outcome to living here or in a **numbered** work item. No check can establish **fidelity** —
@@ -28,9 +29,9 @@ stated decision with a trigger rather than an unset value. A skill must run agai
 tracker is `none`, and must not report that as a broken install.
 
 **Where the values live.** No value in the surface appears anywhere under `skills/`. The
-`examples/` directory beside its index holds whole configurations for each tracker and is data rather
-than procedure — it is the one place in the toolkit where a concrete status word or label prefix
-is written down, and it is excluded from the "names no particular project" search by being
+`examples/` directory beside its index holds whole configurations for each tracker and is data
+rather than procedure — it is the one place in the toolkit where a concrete status word or label
+prefix is written down, and it is excluded from the "names no particular project" search by being
 examples of a shape rather than any project's facts.
 
 ---

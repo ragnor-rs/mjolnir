@@ -1395,10 +1395,8 @@ def _plant_broken_anchor_between_documents(tree: Tree) -> Tree:
 def _plant_broken_anchor_out_of_the_surface(tree: Tree) -> Tree:
     """The surface's own citation of a document's heading, pointed at nothing."""
     return _break_the_citation(
-        tree, lambda path, _t, _a, match: path in tree.parts and match.group("path")
-        and not match.group("path").startswith(f"{PARTS_NAME}/")
-        and os.path.dirname(os.path.normpath(os.path.join(os.path.dirname(path),
-                                                          match.group("path")))) != PARTS
+        tree, lambda path, target, _a, _match: path in tree.parts
+        and target not in tree.parts and target != SURFACE
     )
 
 
