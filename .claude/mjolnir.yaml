@@ -2213,6 +2213,7 @@ documents:
       derived_from: []
     - document: "plugins/mjolnir/config/schema/05-s2-code-host.md"
       may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/04-s1-roots.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
