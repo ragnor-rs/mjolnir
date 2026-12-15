@@ -62,8 +62,9 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - 4.8 Grouping — what a set of items is planned into
   - 4.9 Classification — the closed set of labels an item is filed under
 - 5. Readiness gate — an ordered predicate list
-  [08-s5-readiness-gate--an-ordered-predicate.md](schema/08-s5-readiness-gate--an-ordered-predicate.md) · 12.9 KB
+  [08-s5-readiness-gate--an-ordered-predicate.md](schema/08-s5-readiness-gate--an-ordered-predicate.md) · 15.0 KB
   - The mark that says an item is not ready, and the two roles that read it
+  - A label that yields once its grouping is exhausted
   - An item filed with its questions open
 - 6. Commit behaviour
   [09-s6-commit-behaviour.md](schema/09-s6-commit-behaviour.md) · 16.5 KB
