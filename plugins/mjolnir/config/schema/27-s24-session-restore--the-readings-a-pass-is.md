@@ -238,7 +238,8 @@ read-only and enters nothing, by this section's opening rule. A project mapping 
 still has its recorded plan shown, and is never told there is nothing to restore over one.
 
 ⛔ **A start with nothing named reads the same plan before it reads the ordering**, and asks the
-person before it claims anything over a recorded one.
+person before it claims anything over a recorded one, unless the plan's current step names one
+grouping value and so has already chosen the work.
 [§ 12 → A start with nothing named](15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated)
 states the four cases and the question.
 
