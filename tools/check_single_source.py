@@ -954,8 +954,11 @@ def check_configurations_match_the_surface(tree: Tree) -> list[str]:
 # the whole document it points into, and a cost nothing prints is a cost nobody
 # reads: a role that doubles in size, or a document that acquires ten more
 # coarse citations, is then visible in the diff of a build log. ⛔ No threshold
-# is applied to either — a budget is a judgement, and a judgement hardcoded here
-# is the copy-that-must-be-kept-in-sync this script exists not to become.
+# is applied to either here — a budget is a judgement, and a judgement hardcoded
+# here is the copy-that-must-be-kept-in-sync this script exists not to become.
+# Where a project holds a file's size, the number is in its configuration and
+# the documents facet's carrier holds it (schema.md § 38 → A document's size,
+# held against a budget the configuration states).
 
 
 def footprint(tree: Tree) -> list[tuple[str, int, int, int]]:
