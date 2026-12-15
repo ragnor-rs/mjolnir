@@ -2597,10 +2597,9 @@ What the implementation holds, and the suite beside it is where each can fail:
   named, and each is planted beside an assertion that the never-started reading is **not** what
   came back.
 - **A run the host has not concluded is precondition 4 and not a reading either**, and asked to
-  wait the operation blocks in the host's own client — § 2's *watch rather than poll*. The client's
-  exit status is unread: it exits non-zero for a run that failed, and a failed run is an answer. The
-  suite asserts the watch happens **before** the run is read, and that nothing is watched where the
-  caller did not ask.
+  wait the operation reads the run again on a fixed schedule, within § 29's request budget, and
+  never in the host's own watching client. The suite asserts that no watch is asked of the client,
+  that each pass is paced at the stated interval, and that a wait that runs out says so.
 - **A supersession is read only where the project states a group.** § 2 makes an absent
   `host.runner.supersedes` a statement, so the implementation asks nothing there — asserted on the
   *call* and not only on the reading.

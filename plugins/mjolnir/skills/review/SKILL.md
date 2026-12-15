@@ -197,7 +197,7 @@ on the change.
 ## 8. Drive the gate green
 
 Four preconditions, what a precondition's failure may not be reported as, what separates an
-environment failure from a finding, the cap on fix cycles, and watching rather than polling are all
+environment failure from a finding, the cap on fix cycles, and how a wait is held are all
 [`§ 2 → Reading a run's
 answer`](../../config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)'s. In a review an
 environment failure arrives looking exactly like a finding, and spending a fix cycle on one exhausts

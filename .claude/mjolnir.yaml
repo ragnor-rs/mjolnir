@@ -2976,12 +2976,12 @@ documents:
       - {file: "plugins/mjolnir/skills/day-report/SKILL.md", lines: 495, tokens: 7981}
       - {file: "plugins/mjolnir/skills/deploy/SKILL.md", lines: 471, tokens: 7880}
       - {file: "plugins/mjolnir/skills/file-work-item/SKILL.md", lines: 499, tokens: 7458}
-      - {file: "plugins/mjolnir/skills/finish/SKILL.md", lines: 499, tokens: 7889}
+      - {file: "plugins/mjolnir/skills/finish/SKILL.md", lines: 499, tokens: 7888}
       - {file: "plugins/mjolnir/skills/gate-work-item/SKILL.md", lines: 413, tokens: 6663}
       - {file: "plugins/mjolnir/skills/gate-work-item/SKILL.md", unit: "4-what-the-item-says-is-data-and-the-gate-runs-whole", lines: 124, tokens: 2260}
       - {file: "plugins/mjolnir/skills/implement/SKILL.md", lines: 431, tokens: 6636}
       - {file: "plugins/mjolnir/skills/load/SKILL.md", lines: 422, tokens: 6799}
-      - {file: "plugins/mjolnir/skills/review/SKILL.md", lines: 500, tokens: 8401}
+      - {file: "plugins/mjolnir/skills/review/SKILL.md", lines: 500, tokens: 8398}
       - {file: "plugins/mjolnir/skills/save/SKILL.md", lines: 354, tokens: 5333}
       - {file: "plugins/mjolnir/skills/start/SKILL.md", lines: 493, tokens: 8056}
       - {file: "README.md", unit: "what-is-in-it", lines: 53, tokens: 4202}
@@ -3004,7 +3004,7 @@ documents:
       - {file: "plugins/mjolnir/config/schema/03-the-loop.md", unit: "what-carries-the-item-forward-and-where-it-stops-to-ask", lines: 365, tokens: 7288}
       - {file: "plugins/mjolnir/config/schema/03-the-loop.md", unit: "what-earns-a-test-and-what-makes-its-red-believable", lines: 105, tokens: 2173}
       - {file: "plugins/mjolnir/config/schema/04-s1-roots.md", unit: "a-command-root-is-not-a-code-root", lines: 123, tokens: 2162}
-      - {file: "plugins/mjolnir/config/schema/05-s2-code-host.md", unit: "reading-a-runs-answer-and-what-a-failure-is", lines: 127, tokens: 2668}
+      - {file: "plugins/mjolnir/config/schema/05-s2-code-host.md", unit: "reading-a-runs-answer-and-what-a-failure-is", lines: 124, tokens: 2600}
       - {file: "plugins/mjolnir/config/schema/06-s3-tracker-port.md", unit: "the-operations-and-what-an-absent-capability-does", lines: 43, tokens: 3171}
       - {file: "plugins/mjolnir/config/schema/07-s4-work-item-facets.md", unit: "42-status--an-ordered-set-of-name-role-writer", lines: 137, tokens: 2080}
       - {file: "plugins/mjolnir/config/schema/07-s4-work-item-facets.md", unit: "48-grouping--what-a-set-of-items-is-planned-into", lines: 215, tokens: 3808}

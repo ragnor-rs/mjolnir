@@ -38,7 +38,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import TYPE_CHECKING, Callable, Protocol
 
 if TYPE_CHECKING:
@@ -647,6 +647,56 @@ def _string(value: object) -> str | None:
     return value if isinstance(value, str) else None
 
 
+# The host's activity listing per repository, held for the extent of `one_activity_read`, and
+# `None` outside it. ⛔ **Held only where a caller opens the extent**, never for a process: a take
+# reads the record before its push and after it, and the second read has to see the ref the push
+# created.
+_ACTIVITY_HELD: dict[str, tuple[int, str]] | None = None
+
+
+@contextlib.contextmanager
+def one_activity_read(held: dict[str, tuple[int, str]] | None = None) -> Iterator[None]:
+    """Read the host's activity listing at most once per repository inside this extent.
+
+    `held` is a store a caller keeps across several extents, so a sweep holds one reading over
+    every tree's reading while the acts between them -- a release reading the claim before it
+    deletes a ref -- read the host afresh.
+
+    ⛔ **What a sweep over many trees reads, once rather than once per tree** (issue 695): the
+    listing is the same request for every branch -- it is not filtered by ref -- so a sweep of nine
+    trees made nine identical requests. Every reading a tree gets is the one it got before: the
+    held answer is the host's own, filtered per branch exactly as a fresh one is.
+    """
+    global _ACTIVITY_HELD  # noqa: PLW0603 -- the extent is the module's, opened and closed here
+    previous = _ACTIVITY_HELD
+    if held is not None:
+        _ACTIVITY_HELD = held
+    else:
+        _ACTIVITY_HELD = {} if previous is None else previous
+    try:
+        yield
+    finally:
+        _ACTIVITY_HELD = previous
+
+
+def _activity(slug: str) -> tuple[int, str]:
+    """The host's activity listing for one repository: the client's exit and what it printed."""
+    held = _ACTIVITY_HELD
+    if held is not None and slug in held:
+        return held[slug]
+    proc = subprocess.run(
+        ["gh", "api", f"repos/{slug}/activity?per_page=100"],
+        capture_output=True,
+        text=True,
+    )
+    answer = (proc.returncode, proc.stdout)
+    # ⛔ A refused read is held as well: asked again per tree, a sweep the host is refusing for its
+    # rate limit spends one more refused request a tree on the limit that refused it (issue 695).
+    if held is not None:
+        held[slug] = answer
+    return answer
+
+
 def host_record(root: str | Path, remote: str, branch: str) -> Holder:
     """Read the ref's creation from the host's own record of it.
 
@@ -664,15 +714,11 @@ def host_record(root: str | Path, remote: str, branch: str) -> Holder:
     if not shutil.which("gh"):
         return Holder(unestablished=["the host's own client is not installed here"])
 
-    proc = subprocess.run(
-        ["gh", "api", f"repos/{slug}/activity?per_page=100"],
-        capture_output=True,
-        text=True,
-    )
-    if proc.returncode != 0:
+    code, out = _activity(slug)
+    if code != 0:
         return Holder(unestablished=["the host's record of the ref could not be read"])
     try:
-        events: object = json.loads(proc.stdout)
+        events: object = json.loads(out)
     except json.JSONDecodeError:
         return Holder(unestablished=["the host's record of the ref did not parse"])
 

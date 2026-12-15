@@ -1493,7 +1493,7 @@ def _suite() -> int:
 
         def host(comments: list[str]) -> HostRun:
             def answer(argv: list[str], _timeout: int) -> tuple[int, str]:
-                if argv[-1].endswith("/comments"):
+                if argv[-1].split("?")[0].endswith("/comments"):
                     bodies: list[dict[str, str]] = [{"body": body} for body in comments]
                     return 0, json.dumps(bodies)
                 pull: dict[str, dict[str, str]] = {"head": {"sha": head}, "base": {"ref": "main"}}

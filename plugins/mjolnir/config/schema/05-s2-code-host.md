@@ -404,16 +404,13 @@ costs. **The cap counts the pass and not a particular red answer**: scoped to on
 that turns each red into a different red is unbounded. An environment failure is the one thing that
 consumes no cycle, because its remedy is not in the diff.
 
-**Never sleep, and watch rather than poll.** The host's own client blocks until the runs settle,
-which costs nothing and cannot miss a transition between two polls. A sleep long enough to be worth
-writing is refused at the start of a command anyway, so a role that polls is a role that spins. ⚠️
-**One window has no client to block in**: between a push and the host creating a run, there is no
-run to watch. Measured on this repository, it lasted up to sixteen minutes. So [§
-29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s `settle` re-lists the commit's runs at its
-implementation's stated interval while a run that reaches the change does not exist yet, and watches
-once it does. ⛔ That pacing is the operation's, bounded and stated where its calls are. A role's own
-re-listing loop is the poll this rule refuses, and its failures are silent: a watcher that cannot
-reach the host reads as *no runs yet*.
+**Never sleep, and never wait in a loop of the role's own.** The wait is [§
+29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s `settle` or `conclusion` asked to wait, which
+reads the host on a fixed schedule within the request budget that section states. ⚠️ No read is
+free: every session on a machine spends one account's limits, so the host's own watching client,
+which reads every three seconds, is not used either. A sleep worth writing is refused at the start
+of a command anyway. A role's own re-listing loop is the poll this rule refuses, and its failures
+are silent: a watcher that cannot reach the host reads as *no runs yet*.
 
 **An up-to-date verdict is not a run.** A job reporting nothing to do and a cached pass have both
 answered about an earlier state; by the rule above that is *no answer* for this commit, and the

@@ -24,7 +24,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The skills root is where the role runs
   - The surface is resolved beside the configuration
 - 2. Code host
-  [05-s2-code-host.md](schema/05-s2-code-host.md) · 49.8 KB
+  [05-s2-code-host.md](schema/05-s2-code-host.md) · 49.5 KB
   - What a trigger states: the event, the types of it, and the ref
   - A workflow whose jobs mirror more than one command
   - A command that runs other commands, and the parts its run answers for
@@ -195,7 +195,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - An untracked file, read from a tree that does not carry it
   - A block every key of which is a rule, and which a repository still may not hold
 - 29. The host's run operations
-  [32-s29-the-hosts-run-operations.md](schema/32-s29-the-hosts-run-operations.md) · 13.8 KB
+  [32-s29-the-hosts-run-operations.md](schema/32-s29-the-hosts-run-operations.md) · 15.6 KB
   - The run operations, and what each absence does
   - A dispatch is the only write, and it carries its own go
 - 30. The changes that do not go through the loop
