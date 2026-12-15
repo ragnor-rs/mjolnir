@@ -220,7 +220,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
   --invoke merge_state --argument <the change's number>
 ```
 
-A conflicting change is reported as conflicting, its conflicts resolved on the change's branch and
+A conflicting change is reported as conflicting, the base merged into the change's branch and
 pushed under step 5, and the merge state read again; no wait begins on it, and the resolution
 consumes no fix cycle, its remedy being the base rather than a finding. An uncomputed one is read
 again.
@@ -451,8 +451,8 @@ role writes to: the change's body, a review comment, and this reply.
 - every thread answered, and any answered by disagreement rather than by a change;
 - every plan item and **what was observed for it** — not *the plan passed*: the observations are the
   substance of this report, as the acceptance checks are for an item that carried no code;
-- the merge state step 8 read before any run, and where it was conflicting, that the conflicts were
-  resolved and pushed before any run was waited on;
+- the merge state step 8 read before any run, and where it was conflicting, that the base was merged
+  in and pushed before any run was waited on;
 - which checks ran, by name, with the tree and commit each verdict came from; **every check that
   did not run, said as not run**, with what it was waiting on, and every skip named apart from the
   count;

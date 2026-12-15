@@ -34,6 +34,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - Where the host's jobs run
   - Reading a run's answer, and what a failure is
   - How a pull request lands
+  - Which way history moves between an item branch and its base
   - What a pull request title opens with
   - The facet against the host's own definitions
 - 3. Tracker port
@@ -83,6 +84,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What a hook can establish about the role it is running under
   - What a hook refuses, and the record it reads
   - Every route to a merge is held to the one record
+  - Which way a branch's history moves, held at the call
   - A done check a person answers holds the merge before the ask does
   - A merge put to the person at the prompt, and the record it leaves
   - Which direction a guard fails in

@@ -121,6 +121,12 @@ whatever else approves the merge
 Looked up at:
 https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
 
+## A branch with an open change takes its base by merge and push, never rebase and force push
+
+taking a moved or conflicting base into an item branch (issue 717)
+
+Looked up at: https://git-scm.com/docs/git-rebase
+
 ## A committed document never carries a figure computed from a file it names, moving with each edit
 
 the surface index listed each part's size, so every surface change rewrote it; it now keeps heading,
