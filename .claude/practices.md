@@ -106,6 +106,13 @@ tracker
 
 Looked up at: https://code.claude.com/docs/en/hooks
 
+## After an item's first edit a decision is settled and recorded for review, never asked mid-leg
+
+issue 705: the implementing and reviewing legs settle a design decision and disclose it in the merge
+ask; one nothing settles is carried to that ask
+
+Looked up at: https://www.samuelfaj.com/en/blog/when-should-ai-agent-ask-clarifying-question/
+
 ## A workflow mapped per item type is read per type; a type with none of its own takes the default
 
 issue 714: work_item.type.statuses_by_type, and the Jira implementation reading

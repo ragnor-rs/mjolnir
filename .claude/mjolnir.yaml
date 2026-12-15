@@ -1758,7 +1758,7 @@ documents:
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/first-pass-reply.md"
-      may_name: []
+      may_name: ["plugins/mjolnir/config/schema/03-the-loop.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/local-checks.md"
       may_name:
@@ -1771,11 +1771,12 @@ documents:
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
+        - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/merge-policy.md"
-      may_name: []
+      may_name: ["plugins/mjolnir/config/schema/03-the-loop.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/no-host-runs.md"
       may_name: ["plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"]
@@ -1885,6 +1886,7 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/ledger.md"
       may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
@@ -2177,6 +2179,7 @@ documents:
         - "plugins/mjolnir/config/schema/46-s43-the-persons-go-on-the-approach-before.md"
         - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
+        - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
         - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"

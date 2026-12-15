@@ -19,6 +19,8 @@
   `summary` line precondition 6 printed: the head it was read at, whether the QA pass is confirmed,
   and whether the bundle holds. Every criterion that is not passing is named in the ask with its
   reading. The proof is the section, so the ask does not restate its rows.
+- ⛔ **The ask names each design decision the summary states**, by
+  [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
 - **The item's own move after the merge is asked in the same message where it is the person's.**
   `port.py --after-merge <item>` reads the item's terminal status on its own type's workflow
   ([`§ 4.2`](../../../config/schema/07-s4-work-item-facets.md#a-status-workflow-that-differs-by-item-type)).
