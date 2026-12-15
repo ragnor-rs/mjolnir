@@ -981,10 +981,10 @@ def _branch_landed(cwd: str, branch: str) -> tuple[bool | None, str]:
     if done.returncode != 0 or not head:
         return None, f"the host's record of {branch} could not be read"
     try:
-        requests = json.loads(done.stdout or "[]")
+        requests: object = json.loads(done.stdout or "[]")
     except json.JSONDecodeError:
         return None, f"the host's record of {branch} did not parse"
-    merged = [r for r in requests if isinstance(r, dict) and r.get("headRefOid") == head]
+    merged = [r for r in _items(requests) if _text(_block(r).get("headRefOid")) == head]
     return bool(merged), ""
 
 
@@ -1794,17 +1794,11 @@ def _a_configured_root(where: Path) -> str:
     stated = where / reader.CONFIG_PATH
     stated.parent.mkdir(parents=True, exist_ok=True)
     stated.write_text('roots:\n  code: "."\n', encoding="utf-8")
-    _on_branch(where, "feature/7-the-export")
     return str(where)
 
 
 def _on_branch(root: Path, branch: str) -> None:
-    """Make `root` a repository with one commit, standing on `branch`.
-
-    ⛔ The hand-back's route is read off the branch a session stands on (issue 736), so a
-    planted project on no branch would be asked for a new item where every assertion that predates
-    that reading means the held one.
-    """
+    """Make `root` a repository with one commit, standing on `branch`."""
     import subprocess  # noqa: PLC0415 -- the suite alone builds a repository
 
     (root / "a.txt").write_text("one\n", encoding="utf-8")
@@ -2232,9 +2226,12 @@ def self_test() -> int:
     bare = str(Path(planted) / "bare")
     os.makedirs(bare, exist_ok=True)
     reply = _plant_for_a_finding()
+    # ⚠️ The planted project is no repository, so it holds no item and the ask it is handed is a
+    # new item's (issue 736); the held route is `_holding_suite`'s to assert.
+    asked = route(held_item(adopted))
     blocked = answer({"last_assistant_message": reply, "prompt_id": "turn-A", "cwd": adopted})
     said = blocked.get("hookSpecificOutput", {}).get("additionalContext", "")
-    if blocked.get("decision") == "block" and ASK in said:
+    if blocked.get("decision") == "block" and asked in said:
         print("  ok                     a finding blocks the stop and asks for the work")
     else:
         print(f"  FAIL                   a finding did not block, or did not ask: {blocked}")
@@ -2254,7 +2251,7 @@ def self_test() -> int:
     unguardable = answer({"last_assistant_message": reply, "cwd": adopted})
     if ("decision" not in unguardable
             and "Nothing was handed back" in unguardable.get("systemMessage", "")
-            and ASK in unguardable.get("hookSpecificOutput", {}).get("additionalContext", "")):
+            and asked in unguardable.get("hookSpecificOutput", {}).get("additionalContext", "")):
         print("  ok                     a payload naming no turn asks, and says it could not guard")
     else:
         print(f"  FAIL                   an unguardable payload answered wrong: {unguardable}")
