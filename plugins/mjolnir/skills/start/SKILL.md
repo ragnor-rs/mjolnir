@@ -22,6 +22,10 @@ item somebody asked for by name.** An item named on the invocation changes which
 else: a gate that is argued with is not a gate, and a claim taken by hand is a claim that passes
 review and races.
 
+⛔ A part only some runs take is in `references/`, named where it applies with its condition, and
+read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
+It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
+
 ## 1. Resolve, and say what was resolved
 
 ```bash
@@ -77,8 +81,10 @@ Throughout, `<code-root>` is the root the reader resolved for **this item** — 
 
 **Named on the invocation** — the argument is the item. A bare number is the number; an item's
 address carries it in the last path segment. It still goes through step 3 and step 4 unchanged. A
-grouping value named instead of an item is
-[*A grouping named on the invocation*](#a-grouping-named-on-the-invocation-run-as-a-set), below.
+grouping value named instead of an item is run as a set.
+
+⛔ Read [`references/grouping-run.md`](references/grouping-run.md) when the invocation names a
+grouping value rather than an item: the set it runs as is there.
 
 **Nothing named** — ⛔ **the person's recorded plan is read before anything else in this step.**
 [`§ 12 → A start with nothing named`](../../config/schema.md#a-start-with-nothing-named-and-the-plan-the-person-stated)
@@ -178,29 +184,9 @@ in [`§ 3`](../../config/schema.md#an-edge-is-a-relation-and-a-body-keeps-the-re
 never a line of the item's body, and never [`§ 12`](../../config/schema.md#12-ordering)'s
 ordering, which § 5 forbids. Ask the port.
 
-**Which repository the item is in is resolved by one of the checks**, where § 1's collection carries
-several roots: `code_root_stated` is the predicate, and what answers it is one command rather than
-this role matching a carrier for itself —
-[`§ 4.7`](../../config/schema.md#47-code-root) states the mapping.
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<what the item carries>"
-```
-
-The values handed over are whichever the facet's carrier holds — every label on the item, the
-named field's value, or its title — **quoted**, since a title handed over unquoted arrives
-word-split and § 4.7 stops on a list where it expects one string. What comes back is the one root,
-with the path and the repository every step after this one addresses; an item naming none, an item
-naming something no root answers to and an item naming two are each a **failed predicate**, carrying
-what the item held — reported with the rest of the list rather than stopping the pass early, and
-never resolved to the first root.
-
-⛔ **The root is resolved before the checks that read a ref in the item's own repository** —
-`claim_free` and `ref_exists` each do — and § 5 states what a project ordering them the other way
-gets: those checks reported unanswered, since there is no repository to ask. Where the project
-carries one root this is the root it has, whatever an item carries; where the facet's carrier is
-`none` the root arrives on this role's invocation and the reply says so, which is a stated absence
-§ 4.7 reports rather than a fault.
+⛔ Read [`references/several-roots.md`](references/several-roots.md) when § 1's collection carries
+several code roots, or the code-root facet's carrier is `none`: the item's root is resolved there,
+before the checks that read a ref in its repository.
 
 **Then the specification copy that governs the item, after the list and before the claim** —
 [`§ 39 → The roles that read it while the work is done`](../../config/schema.md#the-roles-that-read-it-while-the-work-is-done-and-what-narrows-their-read)
@@ -233,19 +219,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/built.py" decide --point start
 ```
 
 - **It exits 3** ⇒ the project runs no step here. Nothing is read and the reply mentions none.
-- **It exits 0** ⇒ read the code at `<code-root>` against each acceptance bullet of the item, write
-  the finding in the form `built.py form` prints, and hand it over:
-
-  ```bash
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/built.py" check --file <the finding> --root <code-root>
-  ```
-
-  A refusal is fixed and handed over again, never worked around. What comes back says what this
-  role does: **proceed** to the claim with the finding in the reply, or **stop** before the claim
-  with the finding put to the person. ⛔ **Nothing is closed, reopened or rewritten here.** An item
-  whose work is built is the person's to close.
-- An auto-picked item that stops here is not skipped to the next candidate. The finding is a
-  question about this item, and a pass that fell through would bury it.
+- ⛔ Read [`references/built.md`](references/built.md) when it exits 0: the finding is written and
+  checked there, before the claim.
 
 ## 4. The claim is the branch
 
@@ -294,49 +269,9 @@ stating no `ref_prefix` leaves the remote's default.
 passed to stand in for it. The success line names the branch the claim was cut from, and the reply
 carries it.
 
-- **Refused** ⇒ the item is taken, and the refusal already carries who holds it and since when, or
-  names whichever half it could not establish. Auto-picked: go back to step 2 and take the next
-  candidate. Named: stop and report the refusal as it came back.
-- **Refused as held on the tracker** ⇒ no ref claims the item, but the tracker reads it as somebody
-  else's, as under way, as this claim's own past its first status, or could not be read, and the
-  refusal names which —
-  [`§ 10 → What the tracker says before a claim is taken`](../../config/schema.md#what-the-tracker-says-before-a-claim-is-taken)
-  states the reading, which runs whatever `readiness` lists. Auto-picked: skip it, name it with
-  what the tracker said, and take the next candidate. Named: stop and put it to the person, through
-  the harness's question tool, with three options — leave it, take it over keeping the existing
-  assignee, or take it over replacing them. Their answer is re-run as the same `take` with
-  `--take-over keep` or `--take-over replace`, and the reply carries the `assignee:` line saying
-  which was done. ⛔ **The take-over flag is never passed unasked.**
-- ⛔ **Never force, and never a second checkout of a branch already checked out somewhere.** Git
-  refuses the second checkout by name, and that refusal is a stop: the session holding it may be
-  mid-task.
-- A cheap pre-filter avoids pointless attempts, asked about the work item rather than about one
-  name:
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" status --repo-root <code-root> --item <number>
-  --tree-dir <tree-dir>`.
-  The code root is stated for this subcommand exactly as it is for `take`, and is never inherited
-  from where the call is made — the carrier requires it and refuses the call before reading any
-  ref, so a form abbreviated down to the item alone asks nothing at all. The tree directory is
-  stated too: it is what the work-tree reading is keyed on, so a filter asked without it cannot see
-  that a candidate is held in a tree right here. ⛔ **The filter is advisory even when it is asked
-  correctly**: only one of the two ways of missing is a question a filter can be fixed to answer
-  ([`§ 10`](../../config/schema.md#the-branch-name-a-claim-is-taken-on)). The attempt is the
-  authority.
-- `claim.py name` answers what a start would call the branch, for a reply that needs the name
-  before the claim exists. It is the same derivation and not a second one.
-- **A refusal reading `provisional` is read again, never asked about.** A start publishes its ref
-  before it cuts its tree, so that reading is what a sibling a minute into its own start looks like
-  from here — the carrier says which it is in the refusal itself
-  ([`§ 10`](../../config/schema.md#the-claim-on-a-work-item)). Re-run the same attempt; a second
-  provisional answer means the sibling is working and the item is simply taken, which the bullet
-  above already disposes of.
-- ⛔ **An orphaned claim is not takeable by this role**, which is not the same thing as stopping
-  the pass. `status` reports one as an orphaned-candidate with both readings stated, and which of
-  the two answers above governs is decided by how the item was chosen:
-  - **Auto-picked** ⇒ skipped like any other refusal, the pass takes the next candidate, and the
-    orphan is **named in the reply** for a person to settle. The asking is about that claim's own
-    disposition and never about which item to start.
-  - **Named** ⇒ stop and ask, there being no next candidate to fall through to.
+- ⛔ Read [`references/claim-refused.md`](references/claim-refused.md) when the take is refused,
+  when a pre-filter is asked before it, or when the reply needs the branch name before the claim
+  exists: what each refusal means for an auto-picked item and a named one is there.
 
 **The assignee is written beside the claim and is not part of it.** ⛔ **The same command writes
 it, through `assign`, once the claim is taken** — this role composes no write of its own, so no
@@ -505,38 +440,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" decide
 - **It exits 1 or 2** ⇒ a stop, reported as `decide` printed it: a value refused, a role carried
   other than as a skill, or a configuration that could not be read. ⛔ It is never read as *no
   pipeline*, so the implementing role is not entered in a pipeline's place.
-- **It exits 0** ⇒ this session owns the pipeline, from the work itself to the merge ask. Under
-  `workflow`, start one workflow with what
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" script --item <the item> --root <the tree>`
-  prints — the workflow by its `name` and its `args`, passed as they came back. The workflow ships
-  in the second plugin that output names, and a start refused because that plugin is not there,
-  or because workflows are turned off, is a stop reported as it came back, never a fallback to
-  `subagents` taken here
-  ([§ 50](../../config/schema.md#where-the-workflow-ships-and-what-runs-it)). Under `subagents`, dispatch
-  each leg `orchestrate.py plan` lists as running, in its order, with what
-  `orchestrate.py leg --stage <the leg> --item <the item> --root <the tree>` prints, and read the
-  goal with `orchestrate.py goal --root <the tree>` after every pass. Either way, dispatch each
-  reader a leg asks for and enter the leg again with what came back. Put a question a leg returns
-  through the harness's question tool, and treat a stop it returns as a stop. ⛔ The merge ask is
-  this session's: where the run ends at it, enter the finishing role's second pass here. Read
-  `orchestrate.py records --item <the item> --change <owner/repo#number> --root <the tree>` into
-  that pass, so the ask discloses every record due and names any that is absent.
-- **The level each leg runs at** is
-  [`§ 57`](../../config/schema.md#what-a-role-does-with-its-level)'s. Under `subagents`, each
-  leg's dispatch carries the arguments
-  `levels.py dispatch --role <the leg's role> --model "<this session's model>"` prints, its exit 5
-  asked first as § 57 states, and each `unapplied` and `report` line goes in the reply. Under
-  `workflow` no leg carries a level, and the reply
-  says so where `levels.py for --role <the leg's role>` reads other than `inherit`.
-- ⛔ **Where `plan` or `script` carries a `spend` line, several attempts run**, by
-  [`§ 50 → Several attempts`](../../config/schema.md#several-attempts-and-what-grades-them). The
-  line goes in the reply before the run starts. Under `subagents`, the first pass is the `tests`
-  leg, then `orchestrate.py cut --item <the item> --root <the tree>`, then one
-  `leg --stage attempt --attempt <n>` per attempt dispatched side by side, then
-  `orchestrate.py settle` with the same arguments, whatever the attempts returned. The winner's
-  return is the one the pass goes on with. ⛔ An attempt is dispatched with no isolation of the
-  harness's own: the tree it works in is the one its `leg` prompt names, which the cut made. A
-  settling that refuses keeps the trees, and `orchestrate.py discard` removes them.
+- **It exits 0** ⇒ this session owns the pipeline, from the work itself to the merge ask. ⛔ Read
+  [`references/pipeline.md`](references/pipeline.md) when it exits 0: the run, the level each leg
+  runs at and several attempts are there.
 
 **Which carrier the leg is entered through is `carriers`'s answer and never this role's choice**
 ([`§ 7`](../../config/schema.md#7-carrier)). Where the project maps the implementing role, this step
@@ -575,66 +481,6 @@ driven to — § The loop's *handed over*. ⛔ **Nothing is carved out of it for
 ([`§ Nothing is deferred`](../../config/schema.md#nothing-is-deferred)): the leg after this one is
 entered on the condition **answered**, so a pass that implements part of an item has not reached the
 next leg and does not hand to it.
-
-## A grouping named on the invocation, run as a set
-
-Where the invocation names a grouping value rather than an item — *start sprint 4*, *run the 0.3
-milestone* — this role reads whether the project runs a grouping's items as a set:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" decide
-```
-
-- **It exits 3** ⇒ the project runs none, and the reply says so and asks for an item by number, as
-  step 2 does where the ordering is absent. ⛔ No item of the grouping is started on the strength of
-  being in it.
-- **It exits 1 or 2** ⇒ a stop, reported as `decide` printed it.
-- **It exits 0** ⇒ this session owns the chain
-  [§ 51 → The run](../../config/schema.md#the-run-a-chain-of-workflows-split-at-every-ask) states,
-  and `milestone.py plan --value <the value>` lays it out. Every step below repeats until `batch`
-  reads `done`:
-
-1. **The contract**, where the grouping keeps one: `milestone.py contract-read --value <the value>`
-   exits zero, or the pass stops and names the filing role, whose § 0b agrees it with the person.
-   ⛔ This role writes no criterion and records no agreement.
-2. **The batch**: `milestone.py batch --value <the value> --root <the code root>`, with `--held
-   <N>` once for each item this run claimed in an earlier link and that is still open, and
-   `--landed <N>` once for each item whose merge the finishing role read back in an earlier link
-   of this run. Exit 3 with
-   `done` false means nothing may start now: the reply names every skipped item with its reason.
-   Exit 3 with `done` true goes to the QA below.
-3. **The claims**: steps 2 to 4 of this file for each new item the batch named — the ingestion
-   step, the gate run whole, the claim taken — and ⛔ **not step 5's entry, and not step 7**: the
-   session stands in one tree at a time, and the work is the link's. An item whose gate or claim
-   refuses is left out of the link and named. An item the batch names under `resumed` is already
-   this run's claim and is not claimed again.
-4. **The link**: start one workflow with what `milestone.py script --value <the value> --item
-   <N>=<its tree>` prints, `--item` given once per item and `--change <N>=<owner>/<repo>#<number>`
-   once per resumed item that has an open change, its name and its `args` passed as they came back.
-   `script` refuses more items than the width; the refusal is a stop, never a reason to drop items
-   by hand.
-5. **The asks**: for every item the link handed back, its outcome is acted on here — `merge_ask`
-   ⇒ the finishing role's second pass for that item, with `orchestrate.py records` read into it
-   as step 7 states for one item; `ask` ⇒ the harness's question tool; `stopped` ⇒ reported. ⛔
-   The next link starts only once every ask of this one is put.
-
-**Once `batch` reads `done`**, the grouping's QA, where it keeps a contract: at a tree standing
-where the grouping's items landed, each criterion read with `milestone.py qa-take --value <the
-value> --criterion <id> --command <the reading> --root <that tree>` or stood uncovered with
-`milestone.py qa-uncover … --reason <why>`, and then `milestone.py qa-read` reported whole —
-every criterion with its evidence, uncovered with its reason, or open.
-
-**Then the batch the run landed**, where the project asks for batch QA:
-`qa_batch.py decide --grouping-done <the value>`, and on exit 0 the ask: `qa_batch.py checklist`
-with the same flag, each item's merged change handed over as `--evidence <item>=<its body>` and
-what `milestone.py qa-read` printed as `--grouping-qa`, its `ask` put whole in the reply, and then
-`qa_batch.py asked --batch <the batch>`
-([§ 58](../../config/schema.md#the-ask-made-once)). The answer is recorded as
-[§ 58 → The verdict](../../config/schema.md#the-verdict-a-person-gives-on-each-item) states.
-
-⛔ **Then the pass ends with the deploy, the release and the acceptance named as the person's.**
-None of them is entered here, by § 51 → What stays the person's: each is its own role and asks its
-own go.
 
 ## What this carrier is
 
