@@ -1357,7 +1357,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "mark_grouping_released": mark_grouping_released,
     # ⛔ The operations this tracker has nothing to implement against are named
     # once, below, and read from there by the suite.
-})
+}, state_only=True)  # a plain issue is open or closed, and nothing else records where it stands
 
 # The ones absent because the tracker has nothing to implement them against, each
 # with its reason:

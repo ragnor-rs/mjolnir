@@ -35,7 +35,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - What a pull request title opens with
   - The facet against the host's own definitions
 - 3. Tracker port
-  [06-s3-tracker-port.md](schema/06-s3-tracker-port.md) · 38.8 KB
+  [06-s3-tracker-port.md](schema/06-s3-tracker-port.md) · 39.0 KB
   - What each kind's block carries
   - The operations, and what an absent capability does
   - What a search covers, and what it says it did not
@@ -294,7 +294,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - An ordering that does not exist yet, and the one act that is the person's
   - What a pass may not do, whatever the carrier
 - 41. What a deployed item is judged against, and the readings a person is handed
-  [44-s41-what-a-deployed-item-is-judged-against.md](schema/44-s41-what-a-deployed-item-is-judged-against.md) · 19.4 KB
+  [44-s41-what-a-deployed-item-is-judged-against.md](schema/44-s41-what-a-deployed-item-is-judged-against.md) · 21.9 KB
   - Its own role, and the two grounds that rule it apart from the reviewing one
   - What the criteria are read from, and the four buckets one falls in
   - `identity`, and the two readings of a deployed commit that are wrong
@@ -303,6 +303,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - `browser`, and how a screenshot reaches a gated target
   - What the role records, and what it may not record
   - The machine half is launched elsewhere, and the handover is what is left
+  - A criterion only a deploy target can answer, and what holds it past the merge
   - What a failing criterion does, and the step this facet does not invent
   - `carrier: none`, and the two shapes of that absence
 - 42. Whether the work is already built, and where a role asks

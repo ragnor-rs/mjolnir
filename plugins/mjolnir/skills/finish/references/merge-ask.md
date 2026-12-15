@@ -19,6 +19,12 @@
   `summary` line precondition 6 printed: the head it was read at, whether the QA pass is confirmed,
   and whether the bundle holds. Every criterion that is not passing is named in the ask with its
   reading. The proof is the section, so the ask does not restate its rows.
+- **The ask names every criterion held on the item**, by
+  [`§ 41`](../../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge),
+  as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/held.py" read --item <the item>` prints it under
+  `ask`: the criterion, the target it is read on, and the role that reads it. Where that role is
+  `no role this project maps`, the ask says nothing reads it after the merge and names nothing as
+  covered. Exit 1 is the hold unread, and the ask says so rather than naming none.
 - **Where the project maps no reviewing role, this ask says so**, and this pass answers that leg's
   own questions about itself and records them before asking. What moves is the record and never the
   ask — there is one ask either way.

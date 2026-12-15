@@ -1,8 +1,9 @@
 # Finish: the commit, the push and the pull request, steps 3 to 5
 
 Contents: step 3, the commit and what the branch admits; step 4, the push and the upstream
-hazard; step 5, the pull request — its title, its base, the summary, the driven test plan, the
-open items, the `Evidence` section and the outward check on the body.
+hazard; step 5, the pull request — its title, its base, the criteria held past the merge, the
+closing reference, the summary, the driven test plan, the open items, the `Evidence` section and
+the outward check on the body.
 
 ## 3. The commit
 
@@ -58,7 +59,7 @@ git -C <work-root> rev-parse --abbrev-ref --symbolic-full-name @{upstream}
 
 The rules are [`§ 6 → The pull request title and
 body`](../../../config/schema/09-s6-commit-behaviour.md#the-pull-request-title-and-body) — the summary and the driven test
-plan, the closing reference being whatever the port's `link_for_close` says, what the title opens
+plan, the closing reference and when it is withheld, what the title opens
 with, the language and register, the authorship rule, and the body being held to [*Nothing is
 deferred*](../../../config/schema/03-the-loop.md#nothing-is-deferred). What this file carries is the shape those
 rules leave open.
@@ -93,6 +94,25 @@ passed as the pull request's base rather than left to the host's default —
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" integration-branch --repo-root <code-root> \
   [--grouping-value "<the value the item carries>" [--grouping <name>]]
 ```
+
+**A criterion only a deploy target can answer is held on the item before the change is opened,
+and is never a line of its plan**, by
+[`§ 41`](../../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge).
+Name each one off the item's condition — a reading that needs the served stack, live traffic or a
+target's data — and hold them in one call:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/held.py" hold --item <the item> \
+  --criterion "<the criterion, as the item words it>" --on "<the target it is read on>" […]
+```
+
+Exit 4 is held with no role reading it, which the merge ask says; exit 1 and 2 are a stop naming
+what it printed. An item with none holds nothing, and this step writes nothing.
+
+**The closing reference is what `held.py closing --item <the item>` prints** — the port's
+`link_for_close`, or nothing where it exits 4 because § 41 withholds it, and the body then carries
+no closing reference and the reply says why. Exit 1 is the hold unread: no reference is written
+until it is read.
 
 **The summary** is what changed and why it is the answer to the item — not a list of the files
 touched, which the diff already states better. One paragraph, where one will do.

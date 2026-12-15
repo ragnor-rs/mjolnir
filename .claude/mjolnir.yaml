@@ -98,6 +98,9 @@ host:
     - workflow: "Built check carrier"
       mirrors: "python3 plugins/mjolnir/scripts/built.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    - workflow: "Held criteria carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/held.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     # ⚠️ `fit_check` below runs at filing, but what this run holds is every shape § 52 refuses,
     # planted against a tree the suite builds, and never a verdict on a real request.
     - workflow: "Fit check carrier"

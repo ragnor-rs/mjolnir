@@ -258,8 +258,10 @@ the host's own setting, so an intended item is named in the body or in the merge
 never relied on, whatever the method.
 
 **The items meant** are those this change's body was given a closing reference for: none where
-`link_for_close` is absent, none where the base is not the default branch, and not an item a sibling
-change still holds open. They are stated from the work and never read back out of the body, which
+`link_for_close` is absent, none where the base is not the default branch, not an item a sibling
+change still holds open, and not an item whose closing reference
+[§ 41](44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge)
+withholds, which the comparison reads off the item itself. They are stated from the work and never read back out of the body, which
 would compare it with itself.
 
 | the answer | what follows |
