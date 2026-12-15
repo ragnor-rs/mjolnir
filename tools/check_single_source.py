@@ -871,29 +871,33 @@ def check_citations_between_documents_resolve(tree: Tree) -> list[str]:
 
 
 def ruling_rows(tree: Tree) -> tuple[list[str], list[tuple[int, str]]]:
-    """The rulings table's rows, each with its 1-based line number, or why there are none.
+    """Every rulings table's rows, each with its 1-based line number, or why there are none.
 
-    ⛔ The one reading of that table, shared by every check that holds it: the table is
+    ⛔ The one reading of those tables, shared by every check that holds them: a table is
     found by its column header and runs to the first line that is not a row, and a second
-    reader of the same shape is a second answer to where the table ends.
+    reader of the same shape is a second answer to where a table ends. ⛔ Every table
+    carrying the header is read, not the first: a ruling landing in a `###` unit of its own,
+    beside a table at its size ceiling (schema § 38), is a ruling checks 3 and 12 hold too,
+    and an ordinal read from one table only would be handed out twice.
     """
     lines = tree.text[RULINGS].splitlines()
-    header = next(
-        (i for i, l in enumerate(lines) if l.strip().startswith("|") and OUTCOME_COLUMN in l),
-        None,
-    )
-    if header is None:
+    # A table shown inside a fence is an example of the form, never a ruling.
+    shown = fenced_lines(tree.text[RULINGS])
+    headers = [
+        i for i, l in enumerate(lines)
+        if i not in shown and l.strip().startswith("|") and OUTCOME_COLUMN in l
+    ]
+    if not headers:
         return [
             f"{RULINGS}: no table has a `{OUTCOME_COLUMN}` column, so no ruling's outcome "
             "is held to anything."
         ], []
-    # Rows run to the first line that is not a table row, so a table added later
-    # in the document is not parsed as a row of this one.
     rows = []
-    for index, line in enumerate(lines[header + 2:], start=header + 3):
-        if not line.strip().startswith("|"):
-            break
-        rows.append((index, line))
+    for header in headers:
+        for index, line in enumerate(lines[header + 2:], start=header + 3):
+            if not line.strip().startswith("|"):
+                break
+            rows.append((index, line))
     if not rows:
         return [f"{RULINGS}: the rulings table has no rows."], []
     return [], rows
@@ -2347,6 +2351,42 @@ def _plant_a_ruling_with_no_ordinal(tree: Tree) -> Tree:
     return _renumber_a_ruling(tree, -1, lambda rows: "n")
 
 
+def _plant_a_ruling_in_its_own_unit(tree: Tree, ordinal: str, outcome: str) -> Tree:
+    """A ruling written as a `###` unit of its own, with a one-row table under the header."""
+    tree.text[RULINGS] += (
+        f"\n### {ordinal}. A planted ruling\n\n| # | Divergence | Ruling | {OUTCOME_COLUMN} |\n"
+        f"|---|---|---|---|\n| {ordinal} | planted | planted | {outcome} |\n"
+    )
+    return tree
+
+
+def _plant_a_unit_ruling_repeating_a_table_ordinal(tree: Tree) -> Tree:
+    """A ruling in its own unit numbered as the table's first row: read from both, a duplicate."""
+    refusal, rows = ruling_rows(tree)
+    assert not refusal, refusal
+    return _plant_a_ruling_in_its_own_unit(tree, _ordinal_of(rows[0][1]), "nowhere")
+
+
+def _plant_a_ruling_shown_inside_a_fence(tree: Tree) -> Tree:
+    """The green side: a rulings table shown as an example, its ordinal one the table holds and
+    its outcome cell naming no home, which a reader of every table would read as a ruling."""
+    refusal, rows = ruling_rows(tree)
+    assert not refusal, refusal
+    tree.text[RULINGS] += (
+        f"\n```\n| # | Divergence | Ruling | {OUTCOME_COLUMN} |\n|---|---|---|---|\n"
+        f"| {_ordinal_of(rows[0][1])} | shown | shown | nowhere |\n```\n"
+    )
+    return tree
+
+
+def _plant_a_unit_ruling_with_no_home(tree: Tree) -> Tree:
+    """A ruling in its own unit, numbered next, whose outcome names no home."""
+    refusal, rows = ruling_rows(tree)
+    assert not refusal, refusal
+    after = max(int(_ordinal_of(line)) for _i, line in rows) + 1
+    return _plant_a_ruling_in_its_own_unit(tree, str(after), "nowhere")
+
+
 def _plant_a_ruling_numbered_in_a_digit_int_cannot_read(tree: Tree) -> Tree:
     """A superscript two, which `str.isdigit` accepts and `int` refuses.
 
@@ -2451,6 +2491,11 @@ VIOLATIONS = [
      _plant_a_ruling_with_no_ordinal),
     ("ruling ordinals are unique and contiguous", "a digit `int` cannot read",
      _plant_a_ruling_numbered_in_a_digit_int_cannot_read),
+    ("ruling ordinals are unique and contiguous",
+     "a ruling in its own unit repeating a table's ordinal",
+     _plant_a_unit_ruling_repeating_a_table_ordinal),
+    ("outcomes live in the surface or a work item", "a ruling in its own unit with no home",
+     _plant_a_unit_ruling_with_no_home),
     ("the index lists every part as it stands", "a part the index does not list",
      _plant_a_part_the_index_omits),
     ("the index lists every part as it stands", "a part grown past the size listed",
@@ -2503,6 +2548,10 @@ EXEMPTIONS = [
      _plant_a_command_shown_inside_a_fence),
     ("no leg asks a design question after the first edit", "an ask before the first edit",
      _plant_an_ask_before_the_first_edit),
+    ("ruling ordinals are unique and contiguous", "a ruling's form shown inside a fence",
+     _plant_a_ruling_shown_inside_a_fence),
+    ("outcomes live in the surface or a work item", "a ruling's form shown inside a fence",
+     _plant_a_ruling_shown_inside_a_fence),
 ]
 
 
