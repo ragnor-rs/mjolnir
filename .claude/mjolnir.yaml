@@ -561,7 +561,7 @@ statuses:
   # this repository is the proof of that claim rather than merely its author.
   - { name: "open",   role: initial,  writer: procedure }
   # A merge closes an item with a change, and the procedure closes one answered with no change,
-  # which no merge reaches (§ 4.2 → An item answered with no change).
+  # which no merge reaches (§ 4 → An item answered with no change).
   - { name: "closed", role: terminal, writers: [{ writer: automation, rest: true }, { writer: procedure, empty: true }] }
 
 # § 32. No reverse edge is ruled here, and the honest reason is that the one case this

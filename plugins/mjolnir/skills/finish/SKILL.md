@@ -1,6 +1,6 @@
 ---
 name: finish
-description: Takes a finished branch to a landed pull request and moves its work item. Use as soon as a work item's implementation is done — the session holding the item enters this role itself, rather than waiting to be asked — and whenever asked to finish a work item, open or land its pull request, or merge the branch for an item.
+description: Takes a finished branch to a landed pull request, or an item answered with no change to closed, and moves its work item. Use as soon as a work item's implementation is done — the session holding the item enters this role itself, unasked — and when asked to finish a work item, or to open, land or merge its pull request.
 argument-hint: "[<item number, item url, or pull request url>]"
 ---
 
@@ -10,10 +10,10 @@ argument-hint: "[<item number, item url, or pull request url>]"
 read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
 It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
 
-The outcome is three facts, and each is read back from state: the change is merged, the item has
-moved, and the tree is released. Everything below is ordered so that nothing irreversible happens
-before the thing that would have stopped it. What licenses the first of the three is not this
-role's judgement but the project's own statement of what counts as done
+The outcome is three facts, and each is read back from state: the change is merged (or, with none,
+its answer read), the item has moved, and the tree is released. Everything below is ordered so that
+nothing irreversible happens before what would have stopped it. What licenses the first of the
+three is not this role's judgement but the project's own statement of what counts as done
 ([`§ 13`](../../config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)),
 one of whose checks may be a person's to answer.
 
@@ -32,10 +32,10 @@ and hands over; the second runs steps 1 and 2 again, then resumes at step 6 — 
   pass read are not the runs that answer for what is about to merge, and step 6 is the only place
   this file states how a run is read. Step 7's empty-list arm cites step 6's verdict.
 
-Where a reviewing role is mapped, a pass that walks this file end to end has merged a change nothing
-reviewed, which is the failure the hand-over in step 6 exists to prevent. Where one is not, walking
-it through is correct, and that is read from `carriers` rather than from this role finding no
-review; the question that leg asks still does not move, and step 8 puts it.
+Where a reviewing role is mapped, a pass that walks this file end to end merges a change nothing
+reviewed, the failure step 6's hand-over exists to prevent. Where one is not, walking it through is
+correct, and that is read from `carriers`, not from this role finding no review; the question that
+leg asks still does not move, and step 8 puts it.
 
 ## 1. Resolve, and say what was resolved
 

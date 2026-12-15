@@ -1343,7 +1343,7 @@ def classed_writers(status: Block, paths: list[str], empty: bool = False) -> lis
 
     ⛔ `empty` is the ask *stating* that the item's change is empty, which an
     empty path list never does: only the entry stating `empty: true` answers it,
-    and `rest` never does (§ 4.2 → An item answered with no change).
+    and `rest` never does (§ 4 → An item answered with no change).
     """
     entries = [as_block(entry) for entry in as_list(status[STATUS_WRITERS])]
     if empty:
@@ -5654,6 +5654,10 @@ CLOSE_OUT_ROLE = "close_out"
 STATUS_WRITERS = "writers"
 CLASS_REST = "rest"
 CLASS_EMPTY = "empty"
+# The writers that act on a change: none of them acts on an item answered with
+# no change, so none may hold the `empty` class (§ 4 → An item answered with no
+# change).
+CHANGE_WRITERS = ("automation", "deploy", "sweep")
 
 # § 30's block and the three keys under it. ⛔ The two facets a class is built out
 # of are named here because a class entry's keys are **not** walked off the
@@ -14188,6 +14192,13 @@ def _held_to_a_status_writers(status: Block, where: str, facts: Facts) -> None:
             remainder = writer
             continue
         if CLASS_EMPTY in entry:
+            if writer in CHANGE_WRITERS:
+                raise ConfigError(
+                    f"{each}.writer",
+                    f"is {writer!r} on the `{CLASS_EMPTY}` class. That writer acts on "
+                    "a change, and an item answered with no change has none, so it "
+                    "would never make the move (§ 4 → An item answered with no change).",
+                )
             emptied = writer
             continue
         globs = entry["paths"]
@@ -25318,6 +25329,9 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          _classed(TWO_WRITERS[0], {"writer": "deploy", "rest": True, "empty": True})),
         ("an empty-change class that is not `true`", "statuses[0].writers[1].empty",
          _classed(TWO_WRITERS[0], {"writer": "deploy", "empty": "yes"})),
+        ("an empty-change class held by a writer that acts on a change",
+         "statuses[0].writers[1].writer",
+         _classed(TWO_WRITERS[0], {"writer": "deploy", "empty": True})),
         ("two empty-change classes", "statuses[0].writers[1].empty",
          _classed({"writer": "procedure", "empty": True},
                   {"writer": "deploy", "empty": True})),

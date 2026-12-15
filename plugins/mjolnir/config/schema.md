@@ -49,7 +49,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - An edge is a relation, and a body keeps the reasoning about it
   - A relation that blocks nothing
 - 4. Work-item facets
-  [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md) · 49.3 KB
+  [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md) · 49.8 KB
   - 4.1 Type
   - 4.2 Status — an ordered set of `(name, role, writer)`
   - An item answered with no change

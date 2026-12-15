@@ -72,10 +72,10 @@ allowed to disagree with the first.
 **Whether the tracker can hold the word is the implementation's to answer, and it refuses
 naming `statuses`.** That is the one question the port cannot answer, there being no key on this
 surface for how many states a tracker has (§ 3: a capability is the adapter's fact). A project may
-map a subset of the roles; it may not invent a state its tracker has no room for, and that refusal
-is a defect in the text rather than a capability that is absent.
+not invent a state its tracker has no room for, and that refusal is a defect in the text rather
+than a capability that is absent.
 
-**The writer is what makes this correct rather than merely configurable.** The procedure asks
+**The writer is what makes this correct, not merely configurable.** The procedure asks
 the port to advance to a *role*, **as a writer**, and is **refused** where the configured writer is
 not the one asking. Of the set, `procedure` is what every role but one asks as, `deploy` is
 [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)'s role and the only other one anything
@@ -86,10 +86,10 @@ The ask carries the writer rather than the port deriving it from the caller, for
 [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)'s reverse move is asked for and never
 discovered: a port that worked out who was asking would be answering a question about the session
 rather than about the procedure. **The default is `procedure`**, so a role that names no writer
-is held exactly as every role was before a deploying one existed.
+is held as every role was before a deploying one existed.
 
-**Those are the whole of what an ask may be made as, refused before the configured writer is read
-at all.** The rest of the set names parties this procedure is not — a merge's automation, the
+**Those are the whole of what an ask may be made as, refused before the configured writer is
+read.** The rest of the set names parties this procedure is not — a merge's automation, the
 person who ordered the work, a mechanical path test — so an ask naming one is a **claim to be
 somebody** rather than a request, which is the fabrication
 [§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask) rules out. Without that
@@ -97,8 +97,7 @@ refusal any caller could write any status by naming that status's own writer, an
 the only word still refusing anything.
 
 `never` is the strictest real case: a project whose tracker credential is a person's own account,
-where every write reads as that person speaking, so the procedure writes nothing and reports
-instead.
+where every write reads as that person speaking, so the procedure writes nothing and reports.
 
 #### A status several writers reach, a class of item each
 
@@ -111,7 +110,8 @@ statuses:
 
 **An entry states its writer and exactly one class**: `paths`, in
 [§ 30](33-s30-the-changes-that-do-not-go-through-the.md#what-a-class-is-and-the-conjunction-that-makes-it-one)'s glob grammar with the forms that
-section refuses, `rest: true`, or `empty: true`. Each writer is stated once and `never` is none of
+section refuses, `rest: true`, or `empty: true`, the writer of an item answered with no change
+([below](#an-item-answered-with-no-change)). Each writer is stated once and `never` is none of
 them, being no party holding a class.
 
 **The class is the item's, read off the paths its change touched, and it decides the writer
@@ -122,7 +122,7 @@ the same status is refused and the refusal names whose move it is.
 
 **An item in no class or in two is refused, and the refusal names no writer**: the move is
 reported for a person. A glob stated by two writers is refused where the configuration is read, and
-two that merely overlap are not: the reader compares globs as they are written, so an overlap is
+two that merely overlap are not: the reader compares globs as written, so an overlap is
 met against the item that is in both.
 
 **`rest` covers a change no other class covers whole, and at most one entry states it.** A
@@ -185,14 +185,19 @@ stating both an empty change and a path is refused, as two descriptions of one c
 
 **`empty: true` is the class that answers it, and at most one entry states it.** The writer whose
 entry states it moves the item, held to the ask as any classed writer is. `rest` never answers an
-empty change. A status stating `writers` with no `empty` entry refuses the ask naming the status, so
-the move is reported for a person until the project states who makes it. A status stating `writer`
-is moved by that writer, as for any item.
+empty change, and a writer that acts on a change — `automation`, `deploy`, `sweep` — never holds
+`empty`, which is refused where the configuration is read.
+
+**Where no writer is named for it, the ask is refused naming the status**, and the move is reported
+for a person until the project states who makes it. That is a status stating `writers` with no
+`empty` entry, and a status stating one `writer` that acts on a change. A status stating one
+`writer` that is `procedure`, `orderer` or `never` answers the ask as it answers any.
 
 The empty change is the role's statement, trusted as its paths are. The finishing role makes it,
 and holds the answer up to a reader that did not write it before the ask. Where the move to
 `terminal` goes through on such an ask, the port closes the item through `close_item`
-([§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)) as well, because no merge will.
+([§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)) as well, because no merge will. A tracker with
+no closed state apart from its status implements none, the move being the close there.
 
 ### 4.3 Estimate
 
