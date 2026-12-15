@@ -210,9 +210,9 @@ invocation, never because an item looks like it needs one. For `practices.py dec
   the reply mentions none.
 - **It exits 1** ⇒ a source matches no file. That is a stop naming the glob, never a step run over
   the sources that did match.
-- **It exits 0** ⇒ ⛔ read [`references/practices.md`](references/practices.md): the files it
+- ⛔ Read [`references/practices.md`](references/practices.md) when it exits 0: the files it
   lists are read as part of the research, a practice none of them states is looked up, and the
-  note is kept.
+  note is kept once the research is.
 
 **`research.py decide` exits 3** ⇒ no worker runs, and the research is done in this window:
 
@@ -225,12 +225,12 @@ invocation, never because an item looks like it needs one. For `practices.py dec
    in this window otherwise; what comes back goes through the ingestion step before it is read.
 3. Keep the research, what was read and what could not be established, with `--kind research`.
 
-**`research.py decide` exits 0** ⇒ ⛔ read
-[`references/research-workers.md`](references/research-workers.md): the research is handed to
-workers, each with its brief, and assembled from what they return.
+⛔ Read [`references/research-workers.md`](references/research-workers.md) when
+`research.py decide` exits 0: the research is handed to workers, each with its brief, and assembled
+from what they return.
 
-Either way, where `practices.py decide` exited 0, the note is kept before the implementation
-plan, as [`references/practices.md`](references/practices.md) states.
+The research kept either way, the practice note is kept next, before the implementation plan, where
+`practices.py decide` exited 0.
 
 **3. The implementation plan, written from the research and the note.** The change, one step to a
 line: what is written and where. Where the practices step ran, a line `Practices:` cites the note,
@@ -253,7 +253,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" decide
 ```
 
 - **It exits 3** ⇒ the project asks nothing, and the reply mentions no ask.
-- **It exits 0** ⇒ ⛔ read [`references/approach.md`](references/approach.md): the ask, the
+- ⛔ Read [`references/approach.md`](references/approach.md) when it exits 0: the ask, the
   record bound to the plan it answered, and the read that alone lets this role write.
 
 **On a return, and wherever the person corrects the design in the session, the correction is

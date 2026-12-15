@@ -13,8 +13,9 @@
    format, and names no item. Keep the plan **before any dispatch**:
    `research.py write --item <the item> --kind plan --file <the plan> --root <work-root>`.
 3. Dispatch each worker with its brief: a `web` or `practices` brief to `mjolnir:web-reader`, every
-   other one to `mjolnir:researcher`. The spec reader runs step 3's specification command, and
-   decides nothing. Each dispatch carries the levels the skill's step 1 states.
+   other one to `mjolnir:researcher`. The spec reader runs the specification command the skill
+   states under *The item, and the condition the work is driven to*, and decides nothing. Each
+   dispatch carries the levels the skill states under *Resolve, and say what was resolved*.
 4. Put what came back through the ingestion step, then assemble the research, naming every
    worker's findings and what each could not establish, and keep it with `--kind research`. A
    refusal that the tree moved means something wrote while the workers ran. Read the tree's status,

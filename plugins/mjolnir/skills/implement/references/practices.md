@@ -15,8 +15,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the questions>
 
 Otherwise the topic is written as unstated, with why.
 
-Either way, where `practices.py decide` exited 0, write the note in the form `practices.py form`
-prints and keep it, before the implementation plan:
+Once the research is kept, whether it was done in this window or by workers, write the note in the
+form `practices.py form` prints and keep it, before the implementation plan:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" keep --item <the item> --file <the note> --root <work-root>

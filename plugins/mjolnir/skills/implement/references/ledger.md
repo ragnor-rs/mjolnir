@@ -20,8 +20,8 @@ Otherwise, in this order:
 
 **Where the item keeps a ledger, the test each criterion is read by is not this role's to write.**
 [§ 44 → The test a criterion is read by](../../../config/schema.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)
-states the steps and what refuses each. Where `ledger.py path` reports one kept, this role runs,
-per criterion with a test form:
+states the steps and what refuses each. Where `ledger.py path`, read again once the contract stage
+above has run, reports one kept, this role runs, per criterion with a test form:
 
 1. The brief. The interface statement is this role's, and it says how a caller reaches the behaviour
    and nothing of how the code does it.
