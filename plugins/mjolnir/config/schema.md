@@ -11231,6 +11231,15 @@ documents:
   box_diagrams:                    # optional: absent holds no diagram, as today
     held: true                     # a boolean; `false` holds no diagram
     exempt: []                     # `[]` where no block is exempt
+  budget:                          # optional: absent refuses no size, and the run prints the footprint
+    chars_per_token: 4             # the characters one estimated token stands for
+    classes: []                    # one entry per class of file held to a target
+    baseline: []                   # each file and unit over its target today; `[]` where none is
+    always_loaded:                 # optional: absent holds no always-loaded total
+      frontmatter: []              # globs whose leading frontmatter every session is handed
+      commands: []                 # commands whose output every session is handed
+      tokens: 6000                 # the ceiling, held only to shrink
+      target: 3000                 # reported and never refused
   absent_reason: "…"               # required where the carrier is none
 ```
 
@@ -11262,6 +11271,23 @@ documents:
       document: "<the document the block is in>"
       block:    "<an expression the fenced block's own text matches>"
       reason:   "<why this block is not held to the alignment rule>"
+  budget:
+    classes:
+      name:        "<what the class is called, unique among the classes>"
+      files:       ["<a glob of tracked files the class holds>"]
+      lines:       "<a file's target in lines; omitted, no file target>"
+      tokens:      "<a file's target in estimated tokens; omitted, no file target>"
+      unit_lines:  "<any one unit's target in lines; omitted, no unit target>"
+      unit_tokens: "<any one unit's target in estimated tokens; omitted, no unit target>"
+    baseline:
+      file:   "<the file, relative to the code root>"
+      unit:   "<the anchor of a `##` or `###` unit of it; omitted where the entry is the file>"
+      lines:  "<the ceiling in lines>"
+      tokens: "<the ceiling in estimated tokens>"
+    always_loaded:
+      commands:
+        command: "<the command, run from the code root>"
+        input:   "<what it reads on standard input; omitted, nothing>"
 ```
 
 This states what a project's prose documents are held to. It declares no document's content, no
@@ -11452,6 +11478,71 @@ somebody silenced.
 The first would silently cover whatever is drawn there next; the second can never be evaluated,
 which is never *matches nothing*.
 
+### A document's size, held against a budget the configuration states
+
+A file that grows is held to a budget, as a computed check, where a project states `budget`. A
+footprint printed on every run held nothing: a number in a build log is read by nobody on a change
+that adds forty lines. ⛔ **Every size is the configuration's, and the check carries none.** A number
+written in the check would be a judgement copied out of the place a project states it.
+
+The budget is on **files**, read from the tree, where every value is readable. The window a session
+spends stays unbudgeted, for the reason [§ 11](#11-session-context) points to: no hook can read
+it as it fills.
+
+| what is measured | how |
+|---|---|
+| a file | its text after a leading frontmatter block, in lines and in estimated tokens |
+| a unit | a `##` or `###` heading's own text, down to the next `#`, `##` or `###` heading, named by the anchor the host gives the heading, its `-1` suffix on a repeat included |
+| an estimated token | the characters divided by `chars_per_token`, rounded down |
+| the always-loaded total | the frontmatter of every tracked file `always_loaded.frontmatter` matches, and what each `always_loaded.commands` entry prints, run from the code root with its `input` on standard input, summed and estimated in tokens |
+
+A **class** names the tracked files it holds and a target for each: `lines` and `tokens` for a whole
+file, `unit_lines` and `unit_tokens` for any one unit in it. A target omitted holds nothing of that
+kind, and a class states at least one. A file two classes match is a red, since which target holds
+it would otherwise be the order the classes are written in.
+
+The **baseline** names each file and each unit over its target today, with a ceiling at its size,
+the shape [§ 54's baseline](#the-baseline-and-the-ratchet-that-holds-it) has for files a checker
+fails. Everything the baseline does not name is held to the target itself, a new file included, so
+the configuration names the offenders rather than every file. A unit is held where its file is held
+to a unit target, whether or not the file as a whole shrank.
+
+⛔ **The run is red where any of these holds**, each naming the file or the unit, its size, its
+ceiling and its target:
+
+| the change | read as |
+|---|---|
+| grows a file or a unit above its ceiling | its size above the ceiling its entry states |
+| grows a file or a unit the baseline does not name above its target | its size above the class's target, and no entry |
+| shrinks a baselined file or unit to its target | an entry whose file or unit no longer needs one: it comes off the baseline in the same change |
+| leaves an entry naming nothing a class holds | an entry for a file that is gone, a unit whose heading is gone, or a unit of a class with no unit target |
+| grows the always-loaded total above its ceiling | the total, the ceiling and every file and command making it up |
+| raises a ceiling, a target or `chars_per_token`, adds an entry, or drops a glob, a command or a class, against the base | the key, its value at the base and its value now |
+| states a first budget naming a file or a unit the change adds or edits | the entry, which could be over because of the change |
+| could not be read | a file, a command, a base that could not be found, or a configuration at the base that could not be read — ⛔ never read as within budget |
+
+**The ratchet is [§ 54's](#the-baseline-and-the-ratchet-that-holds-it), read against the
+configuration at the ref the change merges into**, cited rather than restated: an entry is added or
+raised only against that base, and where the base states no budget the change's budget is a seed,
+naming only files and units that are at the base and that the change leaves unchanged. The base is
+the merge base with the branch the run's event names (`GITHUB_BASE_REF`), else with the integration
+branch the claim carrier derives, so the host's run fetches the whole history. A base that is the
+change's own head compares the budget with itself, which is a run on the integration branch after a
+merge rather than a change.
+
+A ceiling a change leaves above the file's new size is not refused. The run prints the lower value
+to write, and how far each baselined file and unit still is from its target, so a change that
+shrinks a file shows its progress in the build log.
+
+A glob or a command the base states and the change no longer does — in a class's `files`, in
+`always_loaded.frontmatter` or `always_loaded.commands` — is read as a narrowing and refused with
+the rest of the table's last-but-two row, since a file taken out of every class is a file taken off
+every target. What the check deliberately does not hold is stated once, with the carrier's other
+limits, in
+[`single-source-of-truth.md`](../../../docs/single-source-of-truth.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks).
+
+A project stating no `budget` gets the footprint — each governed document's lines and characters —
+and nothing is refused, so the run never reads as holding a size nobody stated.
 ### A run of words two documents share, reported and never held
 
 A sentence copied from one governed document into another reads as a rule where it lands, cites
@@ -11519,9 +11610,10 @@ consistent*. ⚠️ **`graph: []` is the wrong spelling of it**: that reads as a
 documents and has not written its rows yet.
 
 Stated as a list, the block states every key and none is defaulted, `exempt_targets`,
-`box_diagrams` and `copied_words` excepted, each for the reason its own subsection states —
+`box_diagrams`, `budget` and `copied_words` excepted, each for the reason its own subsection states —
 [the link check's](#a-link-resolves-to-something-the-repository-holds),
-[the diagram check's](#a-box-diagrams-edges-held-where-a-project-turns-the-check-on) and
+[the diagram check's](#a-box-diagrams-edges-held-where-a-project-turns-the-check-on),
+[the budget's](#a-documents-size-held-against-a-budget-the-configuration-states) and
 [the copy report's](#a-run-of-words-two-documents-share-reported-and-never-held).
 `forbidden: []` and `quoted: []` are a project forbidding and quoting nothing, written; `files`,
 `entry_points` and `graph` carry no empty form, a governed set with nothing in it being a check that
