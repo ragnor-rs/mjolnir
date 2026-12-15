@@ -62,9 +62,12 @@
   Where one is installed it reads this question's record and refuses a merge it does not approve
   ([`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)), and its refusal
   names what would unblock it. What it establishes is that an approval is recorded, never that a
-  person gave it.
+  person gave it. A `done:` check a person answers holds the merge on its own record before this
+  one is read, by
+  [`§ 7`](../../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
 - **Where the project states `prompt`, that guard puts such a merge to the person at the harness's
   own prompt instead of refusing it**
   ([`§ 7`](../../../config/schema/10-s7-carrier.md#a-merge-put-to-the-person-at-the-prompt-and-the-record-it-leaves)),
-  and records the answer itself. Nothing this role does changes for it: the ask is still made
-  and recorded before the merge call, so the guard finds an approval and has nothing to put.
+  and records the answer itself — except a merge such a check holds, which it refuses. Nothing
+  this role does changes for it: the ask is still made and recorded before the merge call, so the
+  guard finds an approval and has nothing to put.
