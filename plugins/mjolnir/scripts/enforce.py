@@ -4149,19 +4149,18 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
                             f"{entry['wait_holds_for']}s with no call taking it."), 0
             # ⛔ Only where there is a wait to cut short: a resource stating none
             # refuses below at once, naming the same holders.
-            stuck = _nobody_frees(entry, standing, keys, counted, holders) if bound else None
+            stuck = (_nobody_frees(entry, standing, keys, counted, holders, first=full is None)
+                     if bound else None)
             if stuck is not None:
                 if queued:
                     # ⛔ Out of line: a place nobody frees is owed to nobody, and a
                     # ticket left standing would count against the next waiter.
                     _ticket_path(where, name, session).unlink(missing_ok=True)
                 return "\n".join([
-                    f"Refused: {name} is at its cap of {cap}, and nothing that holds a place "
-                    f"will give it back, so the wait stopped at its first reading after "
-                    f"{int(moment - started)}s rather than waiting out "
-                    f"{int(bound)}s ({LEASE_CITATION}).",
-                    f"  {stuck}. No session holds these places, so freeing one is the "
-                    "person's call.",
+                    f"Refused: {name} is at its cap of {cap}, and no release of this loop "
+                    f"can free a place, so the wait stopped after {int(moment - started)}s "
+                    f"rather than waiting out {int(bound)}s ({LEASE_CITATION}).",
+                    f"  {stuck}. Whether to free one, or to wait for it, is the person's call.",
                     *_holders(entry, leases, moment, counted, unknown),
                     *_probed(entry, counted, holders),
                 ]), 1
@@ -4217,13 +4216,14 @@ def _holders(entry: Block, leases: Held, now: float,
 
 
 def _nobody_frees(entry: Block, standing: int, keys: set[str], counted: int,
-                  holders: list[str] | None) -> str | None:
-    """Why no holder of a full resource will give a place back, or `None` where one may.
+                  holders: list[str] | None, *, first: bool) -> str | None:
+    """Why no release of this loop can free a place on a full resource, or `None`.
 
     Two readings, and only these. The holders `standing` marks fill the cap alone,
-    which the project stated. Or no lease is on the resource while the probe counts
-    the cap full, which is inferred: nothing a session runs stands behind any
-    place, so no release event will ever fire for one.
+    which the project stated. Or, on the wait's `first` reading only, no lease is
+    on the resource while the probe counts the cap full, which is inferred. ⛔ Only
+    the first: a lease that expired or was given back during the wait leaves work
+    that may still be ending, which the probe counts with no lease behind it.
     """
     cap = _whole(entry.get("cap"), 1)
     if standing < cap:
@@ -4232,9 +4232,9 @@ def _nobody_frees(entry: Block, standing: int, keys: set[str], counted: int,
     if len(marked) >= cap:
         return (f"stated: the project marks {len(marked)} of the probe's holders as standing "
                 "(`standing`), and they fill the cap alone")
-    if not keys and counted > 0:
-        return ("inferred: every place is the probe's, and no session's lease stands behind "
-                "any of them")
+    if first and not keys and counted > 0:
+        return ("inferred: every place is the probe's and no session's lease stands behind "
+                "any of them, though a holder started outside the loop may still end by itself")
     return None
 
 
@@ -5627,8 +5627,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         def unowned(label: str, probe: ShellRun, held: bool = False,
                     **entry: Value) -> tuple[str, int, _Clock, Path, _Loaded]:
             where = fresh(label)
-            config = _a_config([_a_resource(cap=1, probe="a-command", wait_up_to=3600,
-                                            **entry)])
+            stated: Block = {"cap": 1, "probe": "a-command", "wait_up_to": 3600}
+            stated.update(entry)
+            config = _a_config([_a_resource(**stated)])
             if held:
                 guard_answer(_call("a-claiming-command"), config=config, now=1000.0,
                              store=where, probe=_a_probe(prints=""))
@@ -5656,6 +5657,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             "unowned-leased", naming, held=True, probe_prints="holders", ttl=7200)
         check("a probe's holder beside a session's lease is still waited on",
               status == 1 and bool(clock.rests) and "inferred" not in report, report[:200])
+        report, status, clock, _w, _c = unowned(
+            "unowned-later", _a_probe(count=1), held=True, ttl=5, wait_up_to=60)
+        check("a lease ending mid-wait leaves work that may be ending, so the wait runs on",
+              status == 1 and clock.at == 1060.0 and "inferred" not in report,
+              f"{clock.at} {report[:200]}")
+        report, status, clock, _w, _c = unowned(
+            "unowned-leased", naming, held=True, probe_prints="holders", ttl=7200)
         check("and the refusal after the bound names each holder with its kind",
               "a lease of session a-session" in report and f"{stack}, the probe's" in report,
               report)

@@ -74,7 +74,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The rail under the authorship rule, and the three halves it cannot reach
   - The pull request title and body
 - 7. Carrier
-  [10-s7-carrier.md](schema/10-s7-carrier.md) · 47.7 KB
+  [10-s7-carrier.md](schema/10-s7-carrier.md) · 47.8 KB
   - An item a project routes to a carrier of its own
   - An item routed to the person
   - Invocation

@@ -712,7 +712,7 @@ branch_model:
   are. Its two forms are below.
 - **`never_claims`** — the forms of a claiming command that take no place. Refused beside a
   `claimed_by` that is one pattern, which reads no command to spare.
-- **`probe`** — a command that prints how many are held right now, the one question the procedure
+- **`probe`** — a command that prints what is held right now, the one question the procedure
   cannot answer about somebody else's resource. `null` is a stated absence, not a count of zero, and
   what each value leaves the arithmetic as is
   [§ 7](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)'s.

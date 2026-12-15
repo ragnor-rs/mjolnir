@@ -514,13 +514,13 @@ past the time its caller says it has. A wait that runs out refuses and names who
 each with its kind: a session's lease, naming the session, or the probe's, naming the holder where
 the probe prints one. The report of what is held lists them the same way.
 
-⛔ **A wait for a place nothing that holds one can give back stops at its first reading.** That is
-the case where the cap is reached and either no live lease stands behind any place the probe
-counts, or the holders `standing` marks fill the cap alone
-([§ 10](13-s10-branch-model.md#exclusive-resources)). No session will release such a place, so
-waiting out `wait_up_to` gives the next session nothing. The stop names each holder, says no session holds it
-and that freeing it is the person's call, says whether the project stated the holder as standing or
-the wait inferred it from the absent lease, and leaves the line. Measured on one project: a
+⛔ **A wait whose holders no release of this loop can free stops at its first reading**: the cap
+is reached and either no live lease stands behind any place the probe counts, or the holders
+`standing` marks fill the cap alone ([§ 10](13-s10-branch-model.md#exclusive-resources)). The
+first is an inference — a build started outside the loop may still end by itself — so whether to
+wait for it is the person's call rather than `wait_up_to`'s. The stop names each holder, says
+whether it was stated standing or inferred, and leaves the line. A lease that ends during a wait
+leaves work that may still be ending, so after the first reading only `standing` stops it. Measured on one project: a
 standing stack the probe counted held a cap of one for a full hour's wait, and the refusal named
 only a count.
 What the role does with that wait, and with one that ran out, is

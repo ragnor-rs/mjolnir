@@ -337,6 +337,7 @@ branch_model:
       probe_prints: holders
       # The main checkout's instance stays up by design, so a wait it alone holds stops at once.
       standing: ["<what names the main checkout's instance>"]
+      wait_up_to: 900
       # An instance is in the probe's count within a minute of launch, and past that its lease is
       # not added to the count a second time.
       grace: 60
