@@ -20811,9 +20811,9 @@ def self_test() -> int:
     for name in sorted(os.listdir(SHIPPED_SKILLS)):
         if not os.path.isfile(os.path.join(SHIPPED_SKILLS, name, SKILL_FILE)):
             continue
-        declared = role_declaration(os.path.join(SHIPPED_SKILLS, name))
-        if declared:
-            asking[declared] = role_text(os.path.join(SHIPPED_SKILLS, name))
+        role_key = role_declaration(os.path.join(SHIPPED_SKILLS, name))
+        if role_key:
+            asking[role_key] = role_text(os.path.join(SHIPPED_SKILLS, name))
     check("the surface names some committing role, so what follows asserts something",
           bool(committing))
     for role in committing:
