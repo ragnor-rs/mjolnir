@@ -2928,7 +2928,7 @@ documents:
         unit_lines: 200
         unit_tokens: 2000
       - name: "prose-by-unit"
-        files: ["*.md", "docs/**/*.md", "plugins/*/*.md", "plugins/*/config/*.md", "plugins/*/config/schema/*.md", "plugins/*/config/schema/*.md", "plugins/*/skills/*/references/*.md"]
+        files: ["*.md", "docs/**/*.md", "plugins/*/*.md", "plugins/*/config/*.md", "plugins/*/config/schema/*.md", "plugins/*/config/schema/*.md", "plugins/*/config/schema/*.md", "plugins/*/skills/*/references/*.md"]
         unit_lines: 200
         unit_tokens: 2000
     reseed: "docs/divergences-and-rulings.md, ruling 80"
@@ -2952,7 +2952,7 @@ documents:
       - {file: "docs/configuration-surface.md", unit: "what-building-the-issue-implementation-established", lines: 56, tokens: 2168}
       - {file: "docs/configuration-surface.md", unit: "the-work-item-facets-and-the-absent-case", lines: 129, tokens: 2965}
       - {file: "docs/configuration-surface.md", unit: "the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set", lines: 92, tokens: 2144}
-      - {file: "docs/divergences-and-rulings.md", unit: "4-the-rulings", lines: 85, tokens: 19804}
+      - {file: "docs/divergences-and-rulings.md", unit: "4-the-rulings", lines: 85, tokens: 19818}
       - {file: "docs/single-source-of-truth.md", unit: "what-it-deliberately-does-not-check", lines: 98, tokens: 2079}
       - {file: "docs/single-source-of-truth.md", unit: "the-second-sweep-naming-no-other-project", lines: 113, tokens: 2821}
       - {file: "docs/single-source-of-truth.md", unit: "what-this-sweep-deliberately-does-not-check", lines: 146, tokens: 3134}
@@ -2990,7 +2990,7 @@ documents:
       commands:
         - command: "python3 plugins/mjolnir/scripts/load_the_rules.py"
           input: '{"hook_event_name": "SessionStart"}'
-      tokens: 5012
+      tokens: 5028
       target: 4332
 
 # § 39. No specification corpus, and the reason is the one § 39 writes the absence down for: this
