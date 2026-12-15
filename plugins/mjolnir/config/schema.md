@@ -11,7 +11,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   [02-the-file-itself.md](schema/02-the-file-itself.md) · 8.9 KB
   - A key the surface declares nowhere
 - The loop
-  [03-the-loop.md](schema/03-the-loop.md) · 54.3 KB
+  [03-the-loop.md](schema/03-the-loop.md) · 55.3 KB
   - What carries the item forward, and where it stops to ask
   - Nothing is deferred
   - An artifact states what is true now
