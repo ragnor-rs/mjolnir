@@ -175,12 +175,11 @@ RULES: list[dict[str, str]] = [
             "because you have read it."
         ),
         "live": (
-            "Separately from the table above, and not part of any row of it: one of those "
-            "properties is also held by a check, because it is an act rather than a property "
-            "of prose. A reply that names work the turn does not do hands the turn back, and "
-            "what the hand-back asks for is the work — under the current branch, pull request "
-            "and item — or the one question that blocks it. It never asks for the reply to be "
-            "rewritten."
+            "Apart from the table above, one of those properties is also held by a check, "
+            "because it is an act rather than a property of prose. A reply that names work the "
+            "turn does not do hands the turn back, and what the hand-back asks for is the work "
+            "— under the item held, or a new item filed and started where none is open — or "
+            "the one question that blocks it. It never asks for the reply to be rewritten."
         ),
     },
     {
