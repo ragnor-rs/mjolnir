@@ -2942,30 +2942,30 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
         _add(planted, "carriers/a-role/CARRIER.md", text)
         return asking(planted)
 
-    def red(label: str, text: str) -> None:
+    def reddens(label: str, text: str) -> None:
         check(label, asks(text) != [], f"{asks(text)}")
 
-    def green(label: str, text: str, budgeted: bool = True) -> None:
+    def stays_green(label: str, text: str, budgeted: bool = True) -> None:
         check(label, asks(text, budgeted) == [], f"{asks(text, budgeted)}")
 
     check("an ask for a re-seed with no offset and no why names the document and line",
           any(one.startswith("carriers/a-role/CARRIER.md:") for one in asks(AN_ASK)),
           f"{asks(AN_ASK)}")
-    red("an ask naming the offset but no why is red", "\nOffer a re-seed beside the offset.\n")
+    reddens("an ask naming the offset but no why is red", "\nOffer a re-seed beside the offset.\n")
     check("a re-seed offered as the offset's alternative is red though it says why",
           any("beside the offset" in one for one in asks(AN_ASK_BESIDE)), f"{asks(AN_ASK_BESIDE)}")
-    green("an ask after the offset, naming it and why, is green", AN_ASK_JUSTIFIED)
-    green("and a table cell ends the clause the alternative is read in",
+    stays_green("an ask after the offset, naming it and why, is green", AN_ASK_JUSTIFIED)
+    stays_green("and a table cell ends the clause the alternative is read in",
           "\n| a | b |\n|---|---|\n| ask for a re-seed after the offset, saying why | or not |\n")
-    red("a table row asking for one is read as a paragraph of its own",
+    reddens("a table row asking for one is read as a paragraph of its own",
         "\n| a | b |\n|---|---|\n| ask for a reseed | now |\n")
-    green("an ask shown inside a fence is not read", "\n```\n" + AN_ASK + "```\n")
-    red("a list item is a paragraph of its own, so another item's words do not answer it",
+    stays_green("an ask shown inside a fence is not read", "\n```\n" + AN_ASK + "```\n")
+    reddens("a list item is a paragraph of its own, so another item's words do not answer it",
         "\n- Offset first, and say why.\n- Offer a re-seed.\n")
-    green("and an item's ask is not read against the item beside it",
+    stays_green("and an item's ask is not read against the item beside it",
           "\n- An ask goes to the person.\n- A re-seed is the person's ruling.\n")
-    green("a re-seed named with no ask is not read", "\nA re-seed is the person's ruling.\n")
-    green("and a project stating no budget is held to nothing here", AN_ASK, budgeted=False)
+    stays_green("a re-seed named with no ask is not read", "\nA re-seed is the person's ruling.\n")
+    stays_green("and a project stating no budget is held to nothing here", AN_ASK, budgeted=False)
 
     shrank = _with_a_budget(_a_subject())
     shrank.text["docs/a-document.md"] = (
