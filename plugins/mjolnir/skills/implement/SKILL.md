@@ -314,10 +314,11 @@ which [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-d
 How a given project's software is written is the project's to state and no part of this
 procedure: what it states, and what was looked up where it states nothing, is step 3's note. The
 work starts from the kept research and implementation plan, which `research.py read` names,
-workers or none, and never from a worker's transcript. A step the work shows is wrong is changed in the kept implementation
-plan, which is kept again, so the plan the reviewing role reads is the one the change follows.
-Where the project asks for the go on the approach, a changed plan is put to the person again by
-step 4 before the edit it changes, since an approval is bound to the plan it answered. ⛔ In an
+workers or none, and never from a worker's transcript. A step the work shows is wrong is changed
+in the kept implementation plan, which is kept again, so the plan the reviewing role reads is the
+one the change follows. Where the project asks for the go on the approach, a changed plan is put
+to the person again by step 4 before the edit it changes, since an approval is bound to the plan
+it answered. ⛔ In an
 attempt's tree ([§ 50](../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them)) the kept
 plan is the claim tree's, shared by every attempt, and is not kept again: a step an attempt departs
 from is named in what the attempt returns.
