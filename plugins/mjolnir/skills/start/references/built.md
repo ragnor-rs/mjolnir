@@ -1,7 +1,5 @@
 # Start: whether the work is already built, step 3
 
-Read where `built.py decide --point start` exits 0.
-
 - **It exits 0** ⇒ read the code at `<code-root>` against each acceptance bullet of the item, write
   the finding in the form `built.py form` prints, and hand it over:
 

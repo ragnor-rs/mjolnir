@@ -1,8 +1,5 @@
 # Start: which repository the item is in, step 3
 
-Read where § 1's collection carries several code roots, or where the code-root facet's carrier
-is `none`.
-
 **Which repository the item is in is resolved by one of the checks**, where § 1's collection carries
 several roots: `code_root_stated` is the predicate, and what answers it is one command rather than
 this role matching a carrier for itself —

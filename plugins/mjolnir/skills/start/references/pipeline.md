@@ -1,7 +1,5 @@
 # Start: the pipeline an item's legs run as, step 7
 
-Read where `orchestrate.py decide` exits 0.
-
 - **It exits 0** ⇒ this session owns the pipeline, from the work itself to the merge ask. Under
   `workflow`, start one workflow with what
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" script --item <the item> --root <the tree>`
@@ -14,10 +12,7 @@ Read where `orchestrate.py decide` exits 0.
   `orchestrate.py leg --stage <the leg> --item <the item> --root <the tree>` prints, and read the
   goal with `orchestrate.py goal --root <the tree>` after every pass. Either way, dispatch each
   reader a leg asks for and enter the leg again with what came back. Put a question a leg returns
-  through the harness's question tool, and treat a stop it returns as a stop. ⛔ The merge ask is
-  this session's: where the run ends at it, enter the finishing role's second pass here. Read
-  `orchestrate.py records --item <the item> --change <owner/repo#number> --root <the tree>` into
-  that pass, so the ask discloses every record due and names any that is absent.
+  through the harness's question tool, and treat a stop it returns as a stop.
 - **The level each leg runs at** is
   [`§ 57`](../../../config/schema.md#what-a-role-does-with-its-level)'s. Under `subagents`, each
   leg's dispatch carries the arguments

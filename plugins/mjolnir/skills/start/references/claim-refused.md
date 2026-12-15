@@ -1,8 +1,5 @@
 # Start: a refused take, the pre-filter and the name, step 4
 
-Read where the take is refused, where a pre-filter is asked before it, or where the reply needs
-the branch name before the claim exists.
-
 - **Refused** ⇒ the item is taken, and the refusal already carries who holds it and since when, or
   names whichever half it could not establish. Auto-picked: go back to step 2 and take the next
   candidate. Named: stop and report the refusal as it came back.
@@ -16,9 +13,6 @@ the branch name before the claim exists.
   assignee, or take it over replacing them. Their answer is re-run as the same `take` with
   `--take-over keep` or `--take-over replace`, and the reply carries the `assignee:` line saying
   which was done. ⛔ **The take-over flag is never passed unasked.**
-- ⛔ **Never force, and never a second checkout of a branch already checked out somewhere.** Git
-  refuses the second checkout by name, and that refusal is a stop: the session holding it may be
-  mid-task.
 - A cheap pre-filter avoids pointless attempts, asked about the work item rather than about one
   name:
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" status --repo-root <code-root> --item <number>

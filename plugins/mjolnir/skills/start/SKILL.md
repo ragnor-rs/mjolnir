@@ -269,6 +269,9 @@ stating no `ref_prefix` leaves the remote's default.
 passed to stand in for it. The success line names the branch the claim was cut from, and the reply
 carries it.
 
+- ⛔ **Never force, and never a second checkout of a branch already checked out somewhere.** Git
+  refuses the second checkout by name, and that refusal is a stop: the session holding it may be
+  mid-task.
 - ⛔ Read [`references/claim-refused.md`](references/claim-refused.md) when the take is refused,
   when a pre-filter is asked before it, or when the reply needs the branch name before the claim
   exists: what each refusal means for an auto-picked item and a named one is there.
@@ -442,7 +445,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" decide
   pipeline*, so the implementing role is not entered in a pipeline's place.
 - **It exits 0** ⇒ this session owns the pipeline, from the work itself to the merge ask. ⛔ Read
   [`references/pipeline.md`](references/pipeline.md) when it exits 0: the run, the level each leg
-  runs at and several attempts are there.
+  runs at and several attempts are there. ⛔ The merge ask is this session's: where the run ends
+  at it, enter the finishing role's second pass here. Read
+  `orchestrate.py records --item <the item> --change <owner/repo#number> --root <the tree>` into
+  that pass, so the ask discloses every record due and names any that is absent.
 
 **Which carrier the leg is entered through is `carriers`'s answer and never this role's choice**
 ([`§ 7`](../../config/schema.md#7-carrier)). Where the project maps the implementing role, this step
