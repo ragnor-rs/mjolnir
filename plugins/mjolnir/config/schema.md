@@ -4653,9 +4653,8 @@ are cut.
 ### Where the work happens
 
 **`kind` says whether a second tree can exist; `work_in_shared_checkout` says whether the shared
-one is ever worked in.** Two questions, two measured answers: among the projects that cut trees, one
-works in its shared checkout whenever that checkout is free, and another never does — the second
-having switched a shared checkout off a branch that another session was mid-flight on. Under
+one is ever worked in.** Two questions, and the projects that cut trees answer the second both ways
+([the measurement](../../../docs/configuration-surface.md#where-the-work-happens)). Under
 `kind: in_place` the question does not arise, the key is `null`, and §6's derivation is the whole
 of that mode's dirty-tree behaviour.
 
@@ -4691,28 +4690,27 @@ with a second checkout inside each, another makes them siblings of the shared ch
 leaf is not: a tree belongs to one item, so deriving it makes the whole path a function of the item.
 
 ⛔ **The directory goes one level under the agent harness's own managed root.** A harness that
-moves a session's working directory holds that move to a location it manages — measured on
-`claude-code` 2.1.233, where the tool's own permission check answers *allow* for a path resolving
-under `<checkout>/.claude/worktrees/` and *ask* for every other path, and the ask is returned before
-any permission rule is read, so a project cannot clear it by configuring one. Three properties of
-that reading: the test is a **prefix** one, so a directory below the managed root qualifies and the
-leaf need not sit at its top; the managed root must exist and **must not be a symlink**, so pointing
-its name at a sibling directory does not work; and the prompt it raises cannot be answered by a
-headless run, which turns an unattended pass into a stall rather than a refusal.
+moves a session's working directory holds that move to a location it manages: on `claude-code`,
+the tool's own permission check answers *allow* for a path resolving under
+`<checkout>/.claude/worktrees/` and *ask* for every other path, and the ask is returned before any
+permission rule is read, so a project cannot clear it by configuring one
+([the measurement](../../../docs/configuration-surface.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)).
+Three properties of that reading: the test is a **prefix** one, so a directory below the managed
+root qualifies and the leaf need not sit at its top; the managed root must exist and **must not be
+a symlink**, so pointing its name at a sibling directory does not work; and the prompt it raises
+cannot be answered by a headless run, which turns an unattended pass into a stall rather than a
+refusal.
 
 One level under it, not at its top, because the harness cuts its own trees there: a tree a harness
-cuts for a helper goes directly under the managed root — measured as the three per-agent trees of
-one review, cut there and outliving the merge — so a project whose own trees sat beside them would
-have no location that tells the two apart;
+cuts for a helper goes directly under the managed root, so a project whose own trees sat beside
+them would have no location that tells the two apart;
 [the work-tree reading below](#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it) is
 keyed on this directory, and the discriminator may not be a name. ⛔ **The leaf is therefore at
 exactly one level under `tree_dir`**, and a registered worktree at any other depth is no work tree
 of this project's, whoever cut it.
 
-The managed root is anchored on the primary checkout, not on the tree a session stands in —
-measured by asking this harness to move a session already standing in a tree into a worktree under
-*that tree's* own `.claude/worktrees/`, which it refused by name, stating the primary checkout's
-directory as the only place it would switch into.
+The managed root is anchored on the primary checkout, not on the tree a session stands in, and a
+session already standing in a tree is moved into no tree under that tree's own managed root.
 
 ⛔ **`tree_dir` is relative, and resolved against the main checkout everywhere on this route, never
 against the tree a role is standing in.** The two anchors agree only there, and a carrier that
@@ -4774,8 +4772,8 @@ refuse itself forever.
 
 ***Another session* is the unit, never another process.** A run's own helpers inherit its
 working directory and outlive its use of the tree, so counting every process holding that directory
-keeps trees nobody is working in — measured as a keep-awake process the harness had started while
-the session was in its tree refusing that tree's cleanup after the session had left. The override
+keeps trees nobody is working in.
+The override
 is not the answer: the one reserved for destroying another run's work, spent on a tree nobody is
 in, stops meaning anything. What separates a session from a helper is identity, not behaviour — the
 directory, their only tie, cannot tell them apart — and a list of process names is not identity: a
@@ -4787,12 +4785,9 @@ costs here is named in the refusal, a tree being the only copy of everything in 
 control does not track. ⚠️ Where the machine cannot be asked at all the removal is refused:
 unreadable is not idle, and reading it as idle removes the tree it could not clear.
 
-**A tree the harness cut for a helper is not a work tree at all.** Measured on this repository
-2026-10-20: three per-agent trees a review's verifiers were given were cut inside the checkout and
-outlived the merge with nothing reaping them. Reproduced in a throwaway repository, with a nested
-tree holding the item's branch, the branch-to-tree resolution a release reads answers with it: a
-finished helper's tree is removed as though it were the item's, and a live helper's instead demands
-the override this section reserves for breaking another session's work.
+**A tree the harness cut for a helper is not a work tree at all.** Read as one, a finished helper's
+tree is removed as though it were the item's, and a live helper's instead demands the override this
+section reserves for breaking another session's work.
 
 The test is the configured directory and not a name, for the reason the process case gives. What is
 structural is each model's own answer to *where a work tree is*: the main checkout is the work tree
@@ -4804,10 +4799,7 @@ registered worktree anywhere else is neither of those in either model.
 Nesting below the main checkout is not the test, and is wrong in both directions. The managed root
 a session can be moved into without a prompt is *inside* the checkout, so a nesting test answers
 *not a work tree* for every tree of a project that configured it, and *a work tree* for a worktree
-somebody cut by hand beside the checkout. Each direction was measured on the arm it breaks: the
-branch-to-tree resolution went blind to a live sibling's tree and refused every release of an
-unlanded claim, and the sweep one subsection down read every work tree as a helper's and pruned
-nothing.
+somebody cut by hand beside the checkout.
 
 Where a caller has no configured directory to hand, the nesting reading is the fallback and says
 so; it is weaker in both directions, and kept so that such a caller gets an answer instead of an
@@ -4824,16 +4816,15 @@ reports the tree as left to remove, with its path.**
 **A harness that pins a session to its tree holds every shell command that session runs to being
 verifiably inside it, and a command it cannot verify is refused whole.** Procedure with no key, for
 the same reason entering has none: the pinning is the harness's operation and what belongs here is
-what the procedure asks of a role working under it. Measured: 445 refusals read out of the session
-transcripts of ninety-six sessions across fourteen checkouts, every one of them on a single harness
-build.
+what the procedure asks of a role working under it
+([the measurement](../../../docs/configuration-surface.md#what-a-session-standing-in-a-tree-can-run)).
 
 **The refusal is on verifiability, and never on risk or on complexity** — the one thing the refusal
-itself claims. Each run alone with every word a literal, a pipeline ran, a `;` list ran, a
-conditional ran, a `for` loop ran, a glob ran, an arithmetic expansion ran, a redirection to
-a path outside the tree ran, and a three-segment chain that `cd`s out of the tree, redirects to a
-path relative to that `cd` and reads the file back ran whole. Text in the call that would still
-expand and that the guard cannot resolve by reading it refuses, which is the first three rows below.
+itself claims. A pipeline, a `;` list, a conditional, a `for` loop, a glob, an arithmetic
+expansion, a redirection out of the tree and a chain that `cd`s out of it each ran with every word
+a literal, so a call's shape is not what refuses it: the rows below are. Text in the call that
+would still expand and that the guard cannot resolve by reading it refuses, which is the first
+three rows below.
 What clears those three is taking the expansion away, not quoting as such: a substitution inside
 single quotes ran and the same one inside double quotes did not, and a heredoc under a quoted
 delimiter ran where a body with nothing expandable in it at all was refused under an unquoted one.
@@ -4844,10 +4835,9 @@ the harness's and unpublished, so a role acts on the table and not on a grammar 
 and a construct no row names is unmeasured, not permitted.
 
 **A green run read out of a transcript is evidence about the session it was in and not about the
-guard.** The corpus behind the count above spans sessions standing in a tree and sessions standing
-in none, and the rule is live only in the first — `diff <(echo a) <(echo b)` is refused in a tree
-and runs unchanged outside one. What a row rests on is the construct run alone in a tree the session
-is pinned to, measured 2026-10-22 and the fourth row 2026-10-25.
+guard.** The rule is live only in a session standing in a tree — `diff <(echo a) <(echo b)` is
+refused in a tree and runs unchanged outside one — so what a row rests on is the construct run alone
+in a tree the session is pinned to.
 
 | In a call | What was measured | What to write instead |
 |---|---|---|
@@ -4882,13 +4872,11 @@ where it is long enough to want lines of its own, it is written through the file
 ### What entering a tree does to the agents a session dispatched
 
 **The pinning reaches every agent the session dispatched, and it reaches them at the moment of the
-entry, wherever they were started.** Measured 2026-12-01 on one adopter's pre-release pass: four
-read-only agents dispatched from the shared checkout were still running when the session entered an
-item's tree, and from that call on every shell call they made from the checkout was refused as
-resolving outside it. One of them could not finish its cleanup, and a staging test document stood
-until the parent deleted it by hand; another worked again only once it moved its own working
-directory into the tree. The same failure stalled an earlier entry on the same project. An agent
-holding no shell tool loses nothing, since the file tools are held by none of the table above.
+entry, wherever they were started.** From the entry on, every shell call such an agent makes from
+outside the tree is refused as resolving outside it
+([the measurement](../../../docs/configuration-surface.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched)).
+An agent holding no shell tool loses nothing, since the file tools are held by none of the table
+above.
 
 ⛔ **So no session enters a tree silently over an agent it dispatched that is still running with a
 shell.** Before the entry, the entering role reads whether any is running, and where one is it
@@ -4952,8 +4940,9 @@ role is absent on the cheapest real tracker and unwritable wherever the configur
 
 ⛔ **The carrier that takes the claim writes the assignee after it, and the write is outside the
 claim.** A write left to the session is a write a session skips, and then the tracker shows a held
-item as unstarted. That was measured on 2026-12-01, when one of three live claims carried no
-assignee. The identity is § 27's answer for the role the gate's `assignee_matches_role` names, or
+item as unstarted
+([the measurement](../../../docs/configuration-surface.md#the-claim-on-a-work-item)).
+The identity is § 27's answer for the role the gate's `assignee_matches_role` names, or
 for a role the start states, and the identity the tracker authenticates as wherever that lookup
 stops. Where `assign` is unavailable or the write fails, the claim stands and the carrier says so;
 it never releases a claim over an assignee, and nothing reads the assignee as the claim.
@@ -4961,7 +4950,7 @@ it never releases a claim over an assignee, and nothing reads the assignee as th
 ⛔ **The same carrier then advances the item to § 4.2's `in_flight` role, and that write is outside
 the claim too.** An assignee says who took an item and no status says it is under way, so a board
 read by status showed claimed work as unstarted from the claim to the merge, and an ordering that
-offers every `initial` item kept offering it. That was measured on 2026-12-08. The advance is asked
+offers every `initial` item kept offering it. The advance is asked
 for by role through the port, so [§ 4.2](#42-status--an-ordered-set-of-name-role-writer)'s answers
 are its answers, each reported as the port gave it. The carrier's `status:` line says which status
 the item moved to, or that it did not move and why, and the claim stands either way. Nothing reads
@@ -5026,9 +5015,8 @@ reading keyed on it would be wrong about the first ref somebody merges by hand.
 
 **The two rows read from the host's pull requests are keyed on a branch *name*, and a name
 outlives the ref that wore it — so a merged pull request lands a ref only where the ref already
-existed when it merged.** Measured 2026-10-19: a ref published at 14:47:34 read back as **landed**
-on a pull request that had merged sixteen and a half hours earlier, against a deleted ref that had
-held the same name — on an item another session had taken thirty-three seconds before. Of the two
+existed when it merged.** Otherwise a fresh ref reads as **landed** on a pull request that merged
+against an earlier ref of the same name. Of the two
 misreadings a reused name can produce this is the dangerous one, because *landed* says the claim is
 spent and that releasing it needs no override. Where the ref's own creation cannot be read the arm
 declines: an unreadable creation is not evidence that the ref predates the merge, and declining
@@ -5055,9 +5043,9 @@ start, not towards taking a held claim.
 directory. A named tree is evidence only once it is read: on its own it could name anything, while a
 directory whose checked-out branch *is* this one, in *this* repository, says the claim is held
 on this machine wherever that directory sits. Both halves are read because a branch namespace is per
-repository and a name is only a string — reproduced: an unrelated repository with a branch of the
-same name checked out answered *held here*, and a claim read that way is released with no override
-at all. A project whose trees were cut under an older `tree_dir` needs this arm: such a tree answers
+repository and a name is only a string, and a claim read as *held here* off another repository's
+branch is released with no override at all. A project whose trees were cut under an older
+`tree_dir` needs this arm: such a tree answers
 neither reading, so without it the ordinary release of one's own unlanded claim spends the override
 reserved for breaking somebody else's work.
 
@@ -5089,10 +5077,8 @@ breaker this rule forbids.
 **The orphaned row has a window in front of it, because every arm above it declines for timing
 rather than for state.** A start publishes its ref and *then* cuts its tree, so across that interval
 the ref has no tree, no pull request and no commits of its own, and the orphaned row fires on every
-claim that is seconds old. Measured 2026-11-05, three sibling starts inside seven minutes: a refusal
-read `orphaned-candidate: no arm of the liveness test answered yes` against a ref published **36
-seconds** earlier by a live session, and the same ref, untouched, read `live` five minutes later. It
-is the publish-to-cut window the landed arm above names.
+claim that is seconds old. It is the
+publish-to-cut window the landed arm above names.
 
 **So the reading inside that window is *provisional*, and its remedy is to read it again rather
 than to ask.** An orphaned candidate is a person's call because the died session and the
@@ -5109,7 +5095,7 @@ between publishing a ref and cutting the tree — the item post-check's reads of
 the cut — so it is a property of the carrier rather than of any project, stated beside the slug's
 own bound for the same reason. The asymmetry picks the value: too long delays escalating a claim
 whose session really did die mid-cut, which costs one re-read, and too short escalates a live
-sibling to a person, the failure measured above. So it is set long.
+sibling to a person, the failure the cut window's measurement records. So it is set long.
 
 Where the ref's own creation cannot be read, the window arm declines and the reading stays
 orphaned-candidate: an unreadable creation time is not evidence that a ref is fresh, and declining
@@ -5166,8 +5152,8 @@ different questions on different stores, so a gate configuring both is not askin
 ⛔ **Before the ref is published, the carrier reads the item's status and its assignees through
 the port, whatever `readiness` lists.** The ref sees only another session of this procedure. A
 person who assigns themselves, or moves the item to a status past the first by hand, publishes no
-ref, and a claim that read only refs took the item over in silence. That was found on 2026-12-09
-(#587). This reading does not make the tracker the claim. It only stops a take the ref cannot see,
+ref, and a claim that read only refs took the item over in silence. This reading does not make the
+tracker the claim. It only stops a take the ref cannot see,
 and nothing reads the status or the assignee as the claim.
 
 The reading is taken once no ref claims the item, and it holds the take in four cases:
@@ -5221,11 +5207,11 @@ two sessions could each hold the item. An item the tracker refuses is a stop nam
 tracker with no `item_number` leaves the item as handed, which is that operation's fallback.
 
 **The derivation is performed by the carrier and is not a rule a role applies.** A slug described
-in prose is followed differently by two readers — measured 2026-10-19, when three items were started
-twice under two names each, one session carrying the first few words of the title and the other the
-whole of it; each time the push **created** the ref, so the common arm of the test-and-set above
-never engaged and the tree directory arbitrated a step later. All three divergences were length, not
-spelling, so the bound and what it is spent on are as much the rule as the character mapping is.
+in prose is followed differently by two readers, and the two names it gives one item each **create**
+a ref, so the common arm of the test-and-set above never engages
+([the measurement](../../../docs/configuration-surface.md#the-branch-name-a-claim-is-taken-on)).
+The divergences that measurement records were length, not spelling, so the bound and what it is
+spent on are as much the rule as the character mapping is.
 
 What the derivation does: normalise the title, lowercase it, replace every run of characters that
 is neither a letter nor a number with one separator, and then **select whole words** up to a
@@ -5262,10 +5248,9 @@ held by two, and a re-run takes it.
 the name exactly as much after the work lands as before it, so a filter that stopped at the match
 would hold the item for as long as the ref outlives the merge.
 
-A read taken before the attempt is advisory. Two misses were measured on 2026-10-19: one filter was
-asked about a *name* the sibling had not used, which asking about the item fixes, and the other was
-asked about the right name at a moment when the answer genuinely was *free* and was overtaken before
-the push, which nothing asked beforehand can fix. ⛔ **The attempt is the authority**, and the
+A read taken before the attempt is advisory. Asking about the item rather than about one name fixes
+one way of missing, and an answer that genuinely was *free* and was overtaken before the push is the
+other, which nothing asked beforehand can fix. ⛔ **The attempt is the authority**, and the
 resolution above is part of it, not a thing a role does first.
 
 ### Which tree a verdict belongs to
@@ -5520,8 +5505,10 @@ branch_model:
 **A tree whose branch has landed is removed, and there are two carriers: the merge, and the event
 that opens a session.** The first drops the tree in the pass that merged; the second **sweeps**
 every case the first cannot reach — a change merged in the host's web interface, in another session,
-or before this rule existed. Without the sweep trees accumulate: one project counted **seventeen**
-landed trees by the time anybody looked, each holding a checkout of the repository. Procedure with
+or before this rule existed. Without the sweep trees accumulate, each holding a checkout of the
+repository
+([the measurement](../../../docs/configuration-surface.md#pruning-a-tree-whose-branch-has-landed)).
+Procedure with
 no key, like § 7's invocation rule and the claim above. A third carrier, on a merge the session
 makes with a bare command, is a project's to turn on, and so is a sweep that lists rather than
 removes; both are stated below. The list-only sweep still runs on every open and names each tree it
@@ -5540,24 +5527,22 @@ would remove the tree of an item somebody had just started. ⚠️ Where the hos
 a tree therefore reads as an orphaned candidate and is kept — the accumulation becomes a disk cost
 rather than a data one, and the person is asked.
 
-Four local tests were measured against a branch whose pull request had merged and all four misread
-it — the commits ahead of the integration branch, `--merged`, the patch-ids, and a comparison of the
-two trees. ⚠️ Comparing trees *is* decisive, but only in the window before the integration branch
+The commits ahead of the integration branch, `--merged` and the patch-ids each misread such a
+landing, and so does a comparison of the two trees once the integration branch has advanced.
+⚠️ Comparing trees *is* decisive, but only in the window before the integration branch
 advances; after that it reports the opposite of what it is read as, and it is the test a reader is
 most likely to trust.
 
 ⛔ **Clean is not disposability, and the gap destroys data.** A porcelain status does not report
-ignored files and a removal deletes them anyway — measured in one project, where a tree holding a
-session credential for an external service and a pulled-back output directory reported clean and
-lost both, and that credential could only be re-minted by an interactive login. So the oracle is
+ignored files and a removal deletes them anyway.
+So the oracle is
 tracked-or-untracked changes *plus* any ignored path a rebuild does not write again, and which
 ignored paths a rebuild writes again is `regenerable` below.
 
 **A commit is not a file, and a status cannot see it.** The landed reading is taken on the ref as
 the **host** carries it, so a branch pushed, landed, and then committed to once more without pushing
-reads *landed* with a status that is **empty**. Measured on this rule's own carrier: the tree was
-removed and the local branch force-deleted, and the follow-up fix survived only as an unreachable
-object. **So the oracle's third half is the tree's own commits against the commit
+reads *landed* with a status that is **empty**.
+**So the oracle's third half is the tree's own commits against the commit
 the reading was taken on**, and divergence in either direction keeps the tree: ahead is work the
 reading never saw, and behind is a tree the reading did not answer about.
 
@@ -5604,9 +5589,8 @@ right-hand column is not a quiet form of § 11's rule: what those states could n
 the report, and what is suppressed is the *prompting*, not the fact.
 
 **A kept tree is re-examined on the next sweep and never remembered.** A verdict recorded once
-turns a refusal with a five-minute lifetime into a tree kept forever — measured on a keep-awake
-helper holding a tree's working directory for `300` seconds, after which the identical call
-succeeded with nothing overridden. A release has a remedy the sweep does not: a person is present
+turns a refusal with a five-minute lifetime into a tree kept forever.
+A release has a remedy the sweep does not: a person is present
 and can wait.
 
 **The sweep is bounded and reports what it did not reach.** A host lookup per tree outruns the
@@ -5623,27 +5607,24 @@ event's limit; the reserve makes that the rare case, and nothing here can close 
 those calls.
 
 **What the sweep may look at at all is `tree_dir`.** A registered worktree one level under that
-directory is this project's; one anywhere else is not, however it was made. Measured from both
-directions in one review: reading *nesting below the checkout* instead makes a project whose
-`tree_dir` is **inside** its checkout read every one of its own trees as a helper's and prune
-nothing, while a worktree somebody cut by hand beside the checkout reads as a candidate and has its
-branch and its published ref deleted on a landed verdict. Neither is a tree this procedure cut, and
-the configured directory is the only thing that knows which were, so the branch-to-tree resolution
+directory is this project's; one anywhere else is not, however it was made. Read by nesting instead,
+a project whose `tree_dir` is inside its checkout reads every one of its own trees as a helper's
+and prunes nothing, and a worktree cut by hand beside the checkout reads as a candidate and loses
+its branch and its published ref on a landed verdict. A helper's tree and a hand-cut worktree are
+not trees this procedure cut, and the configured directory is the only thing that knows which
+were, so the branch-to-tree resolution
 two subsections up reads the same directory: one scope, asked by an enumeration here and by a single
 lookup there.
 
 The depth is part of the scope. A tree a harness cuts for a helper goes directly under the managed
 root that `tree_dir` sits one level below, so *one level under `tree_dir`* separates the two
-populations and *at or below it* does not — measured: three per-agent trees of one review outlived
-the merge with nothing reaping them, and the enumeration supposed to name them had classified them
-as the project's own. A worktree registered at any other depth under the directory is held out by
+populations and *at or below it* does not.
+A worktree registered at any other depth under the directory is held out by
 the same comparison.
 
 A relative `tree_dir` is anchored on the main checkout, not on the tree the sweep runs in: this
-carrier runs on the event that opens a session, routinely standing *inside* one of the trees.
-Measured on this repository: joined to the tree instead, `../<trees>` resolved one level too deep to
-a directory that does not exist, every real tree read as outside the scope, and the sweep became a
-no-op, green and saying nothing.
+carrier runs on the event that opens a session, routinely standing *inside* one of the trees, and
+joined to that tree the value makes the sweep a no-op, green and saying nothing.
 
 The trees that are never touched, one of them a refusal rather than a skip:
 
@@ -5788,10 +5769,9 @@ branch_model:
 **What `tree_dir` holds besides its trees is read by the sweep on the event that opens a session,
 and an entry holding no file is removed.** The removal above and the release act on the trees git
 lists, so a directory git no longer lists is outside both. Whatever recreates one after its tree is
-removed leaves it there for good. Measured in one adopting project: a build daemon that had served
-four released trees started a build for the main checkout, and in the same second recreated two
-empty cache directories at each of the four old paths, sixteen directories and no file, which
-nothing removed. The cause is the build tool's, and stopping it before a removal would also stop
+removed leaves it there for good
+([the measurement](../../../docs/configuration-surface.md#a-directory-under-tree_dir-that-is-no-longer-a-tree)).
+The cause is a project's own tooling, and stopping it before a removal would also stop
 the daemons other sessions use. So the carrier is a sweep over what the directory holds, which does
 not depend on what recreated it.
 
