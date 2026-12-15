@@ -3063,7 +3063,6 @@ documents:
       - {file: "plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md", unit: "5-readiness-gate--an-ordered-predicate-list", lines: 116, tokens: 2243}
       - {file: "plugins/mjolnir/config/schema/13-s10-branch-model.md", unit: "where-a-tree-is-created-and-how-the-session-comes-to-be-in-it", lines: 130, tokens: 2293}
       - {file: "plugins/mjolnir/config/schema/13-s10-branch-model.md", unit: "the-claim-on-a-work-item", lines: 283, tokens: 5442}
-      - {file: "plugins/mjolnir/config/schema/13-s10-branch-model.md", unit: "exclusive-resources", lines: 120, tokens: 2020}
       - {file: "plugins/mjolnir/config/schema/13-s10-branch-model.md", unit: "pruning-a-tree-whose-branch-has-landed", lines: 264, tokens: 4666}
       - {file: "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md", unit: "13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check", lines: 125, tokens: 2286}
       - {file: "plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md", unit: "15-end-to-end-coverage-recorded", lines: 142, tokens: 2769}

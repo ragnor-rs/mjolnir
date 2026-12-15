@@ -675,7 +675,8 @@ unless the tree it came from is named.
 A resource the trees cannot all help themselves to — a local service stack, a build daemon's slots,
 a machine-wide lock. How many may be held at once is `cap`, and what holds a place is `subject`, so
 neither "one" nor "a tree" is built into the facet. **Every key of an entry but `never_claims`,
-`grace`, `probe_timeout`, `wait_up_to`, `wait_holds_for` and the `background_` keys is stated and
+`probe_prints`, `standing`, `grace`, `probe_timeout`, `wait_up_to`, `wait_holds_for` and the
+`background_` keys is stated and
 none of them is defaulted**: each is a measurement of the resource, and a default here would be the
 procedure describing somebody else's machine:
 
@@ -687,7 +688,9 @@ branch_model:
       subject:    tree | call
       claimed_by: "<a pattern searched for in the call, or a list of claiming commands>"
       never_claims: []           # the forms that claim nothing; may be left unwritten
-      probe:      "<prints how many are held right now, as one number on one line>"
+      probe:      "<prints how many are held right now, or one line per holder>"
+      probe_prints: count | holders   # may be left unwritten
+      standing:   []             # patterns naming holders that never free; may be left unwritten
       grace:      60             # seconds; may be left unwritten
       probe_timeout: 5           # seconds; may be left unwritten
       wait_up_to: 300            # seconds, or null; may be left unwritten
@@ -701,34 +704,35 @@ branch_model:
 - **`name`** — what is held.
 - **`cap`** — how many may be in flight at once, never assumed to be one: caps of one *and* of two
   were measured side by side in one project.
-- **`subject`** — what holds a place: `tree`, where two sessions in one tree share one place and
-  two trees queue against each other, or `call`, where each invocation holds its own so
-  releasing one does not release its sibling.
+- **`subject`** — what holds a place: `tree`, where sessions in one tree share one place and trees
+  queue against each other, or `call`, where each invocation holds and releases its own.
 - **`claimed_by`** — what a call has to be for this resource to be at stake. A project fact, not a
-  shape the procedure knows: a build tool, an instance launcher and a migration are three unrelated
-  commands, and a guard that recognised any of them would be the toolkit branching on what the
-  resource is. It decides whether a place is taken, never how many there are, so it is a key beside
-  `cap`, not a narrowing of it. Its two forms are below.
+  shape the procedure knows: a guard recognising a build tool or a launcher would be the toolkit
+  branching on what the resource is. It decides whether a place is taken, never how many there
+  are. Its two forms are below.
 - **`never_claims`** — the forms of a claiming command that take no place. Refused beside a
   `claimed_by` that is one pattern, which reads no command to spare.
-- **`probe`** — a command that prints how many are held right now, the one question the procedure
+- **`probe`** — a command that prints what is held right now, the one question the procedure
   cannot answer about somebody else's resource. `null` is a stated absence, not a count of zero, and
   what each value leaves the arithmetic as is
   [§ 7](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)'s.
+- **`probe_prints`** — `count`, one number on the first line and the unwritten value, or `holders`,
+  one line per holder, counted by lines, so a refusal can say *what* holds a place.
+- **`standing`** — patterns searched for in a holder's line, marking one that never frees by
+  itself, which the wait then stops on as stated (§ 7). Only under `probe_prints: holders`.
 - **`grace`** — the seconds after which the probe is taken to have seen a lease's holder, from one
-  to that entry's `ttl`. Unwritten, every live lease is added to the probe's count. Refused beside
-  `probe: null`, there being no count for it to qualify.
+  to that entry's `ttl`. Unwritten, every live lease is added to the probe's count.
 - **`probe_timeout`** — the seconds the probe may run before its count is unestablished, at most
   eight, the guard's own budget being shared by every probe one call reaches and its other reads.
-  Unwritten, the guard's own limit applies. Refused beside `probe: null`, for the same reason.
+  Unwritten, the guard's own limit applies. It, `grace` and `probe_prints` are refused beside
+  `probe: null`, there being nothing to qualify.
+
 - **`wait_up_to`** — the seconds a role may wait for a place that is not free. `null`, and the key
   left unwritten, each say refuse.
-- **`wait_holds_for`** — the seconds a waiter's place is kept with nobody asking for it: its place
-  in line between two waits, and a place its wait ended holding before a call takes it. Stated, the
-  waits for the resource are served in arrival order and each one ends holding its place
-  ([§ 7](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)); unwritten, a wait
-  holds nothing. From ten to that entry's `ttl` — below ten a waiter gives up its place between two
-  of its own readings — and refused where `wait_up_to` is not stated.
+- **`wait_holds_for`** — the seconds a waiter's place is kept with nobody asking for it, in line or
+  once its wait ended holding it. Stated, waits are served in arrival order (§ 7); unwritten, a wait
+  holds nothing. From ten — below that a waiter loses its place between two of its own readings —
+  to that entry's `ttl`, and refused where `wait_up_to` is not stated.
 - **`background_end`** — what establishes that work a call put in the background has ended. Unwritten
   is `expiry`: nothing is read and the lease counts until its `ttl`.
 - **`background_probe`** — the command `probe` asks, run from the skills root with the place's key
@@ -765,8 +769,7 @@ branch_model:
   being out of § 19's reach.
 
 **Written as one pattern, it is searched for in the whole text of the call**, so a call that only
-names the command takes a place too. A project that states it is read as it stated it; the list is
-what does not over-match.
+names the command takes a place too; the list is what does not over-match.
 
 The probe is the third place a project's build tooling is encoded, and that is not an argument for
 declaring the toolchain on this surface. The capacity rule, the spend guard's argument shape
@@ -785,10 +788,7 @@ cut a tree per item for isolation while never running two at once, and whether a
 live decides whether an exclusive resource is ever contended.
 
 [§ 7 → A lease on an exclusive resource](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)
-states what happens *on* contention, how the count is read and what releases a place. This facet
-states what is exclusive, how many of it there are, what holds a place, which calls put it at stake,
-what can be asked how many are held and for how long, when that answer covers a lease's holder, what
-shows background work has ended, and how long a lease counts.
+states what happens *on* contention, how the count is read and what releases a place.
 
 ### The teardown a removal runs first
 

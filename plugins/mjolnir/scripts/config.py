@@ -15264,6 +15264,9 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
             facts, "branch_model.exclusive_resources.background_end",
             "how the end of background work is established",
         )
+        outputs = vocabulary(
+            facts, "branch_model.exclusive_resources.probe_prints", "what a probe prints",
+        )
         for index, entry in enumerate(resources):
             at = f"branch_model.exclusive_resources[{index}]"
             if not isinstance(entry, dict):
@@ -15343,6 +15346,45 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                         "(§ 10). A grace past the lease's lifetime leaves no lease out, and a "
                         "probe shares the guard's own budget with every other read it makes.",
                     )
+            prints = entry.get("probe_prints")
+            if prints is not None:
+                if entry.get("probe") is None:
+                    raise ConfigError(
+                        f"{at}.probe_prints",
+                        "is stated beside `probe: null`, so there is no output for it to "
+                        "describe (§ 10).",
+                    )
+                if prints not in outputs:
+                    raise ConfigError(
+                        f"{at}.probe_prints",
+                        f"is {prints!r}; § 10 states {' | '.join(outputs)}.",
+                    )
+            marks = entry.get("standing")
+            if marks is not None:
+                if prints != "holders":
+                    raise ConfigError(
+                        f"{at}.standing",
+                        "is stated and `probe_prints` is not `holders`, so the probe names no "
+                        "holder for it to mark (§ 10).",
+                    )
+                if not isinstance(marks, list):
+                    raise ConfigError(
+                        f"{at}.standing",
+                        f"is {marks!r}; § 10 states it as a list of patterns.",
+                    )
+                for place, mark in enumerate(marks):
+                    try:
+                        compiles = isinstance(mark, str) and bool(mark) and bool(
+                            re.compile(mark).pattern)
+                    except re.error:
+                        compiles = False
+                    if not compiles:
+                        raise ConfigError(
+                            f"{at}.standing[{place}]",
+                            f"is {mark!r}; each entry is a pattern searched for in a holder's "
+                            "line (§ 10). ⛔ Refused rather than skipped: a mark that matches "
+                            "nothing leaves a standing holder waited on for the whole bound.",
+                        )
             ending = entry.get("background_end")
             if ending is not None and ending not in endings:
                 raise ConfigError(
@@ -27286,6 +27328,23 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a probe limit with no probe to limit",
          "branch_model.exclusive_resources[0].probe_timeout",
          _a_resource_of(probe_timeout=5, probe=None)),
+        ("a probe output form nothing reads",
+         "branch_model.exclusive_resources[0].probe_prints", _a_resource_of(probe_prints="names")),
+        ("a probe output form with no probe to print it",
+         "branch_model.exclusive_resources[0].probe_prints",
+         _a_resource_of(probe_prints="holders", probe=None)),
+        ("standing holders marked on a probe that names none",
+         "branch_model.exclusive_resources[0].standing",
+         _a_resource_of(standing=["a-stack"])),
+        ("standing holders written as one pattern rather than a list",
+         "branch_model.exclusive_resources[0].standing",
+         _a_resource_of(probe_prints="holders", standing="a-stack")),
+        ("a standing mark that does not compile",
+         "branch_model.exclusive_resources[0].standing[0]",
+         _a_resource_of(probe_prints="holders", standing=["a-stack("])),
+        ("a standing mark written blank, which marks nothing",
+         "branch_model.exclusive_resources[0].standing[0]",
+         _a_resource_of(probe_prints="holders", standing=[""])),
         ("a probe written blank, which reads as a command and prints no count",
          "branch_model.exclusive_resources[0].probe", _a_resource_of(probe="   ")),
         ("a probe that is no command at all", "branch_model.exclusive_resources[0].probe",
