@@ -216,7 +216,11 @@ def refused_text(stdout: str, stderr: str) -> str:
     the answer: the header blocks `--include` put on standard output, and
     standard error, where the client prints the host's own line.
     """
-    heads = "".join(HEAD_BLOCK.findall(stdout))
+    blocks: list[str] = []
+    for match in HEAD_BLOCK.finditer(stdout):
+        block: str = match.group(0)
+        blocks.append(block)
+    heads = "".join(blocks)
     return f"{heads}\n{stderr}"
 
 
