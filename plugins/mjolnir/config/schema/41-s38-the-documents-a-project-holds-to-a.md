@@ -21,6 +21,7 @@ documents:
     chars_per_token: 4             # the characters one estimated token stands for
     classes: []                    # one entry per class of file held to a target
     baseline: []                   # each file and unit over its target today; `[]` where none is
+    reseed: "…"                    # optional: where the person's ruling on a re-seed is recorded
     always_loaded:                 # optional: absent holds no always-loaded total
       frontmatter: []              # globs whose leading frontmatter every session is handed
       commands: []                 # commands whose output every session is handed
@@ -302,6 +303,7 @@ ceiling and its target:
 | grows a file or a unit the baseline does not name above its target | its size above the class's target, and no entry |
 | shrinks a baselined file or unit to its target | an entry whose file or unit no longer needs one: it comes off the baseline in the same change |
 | leaves an entry naming nothing a class holds | an entry for a file that is gone, a unit whose heading is gone, or a unit of a class with no unit target |
+| leaves a governed document no class holds | the document, which would otherwise have no target at all |
 | grows the always-loaded total above its ceiling | the total, the ceiling and every file and command making it up |
 | raises a ceiling, a target or `chars_per_token`, adds an entry, or drops a glob, a command or a class, against the base | the key, its value at the base and its value now |
 | states a first budget naming a file or a unit the change adds or edits | the entry, which could be over because of the change |
@@ -315,6 +317,17 @@ the merge base with the branch the run's event names (`GITHUB_BASE_REF`), else w
 branch the claim carrier derives, so the host's run fetches the whole history. A base that is the
 change's own head compares the budget with itself, which is a run on the integration branch after a
 merge rather than a change.
+
+**A re-seed is the person's ruling, and one change carries it.** ⛔ A change whose `reseed` names
+a value the base does not carry may state the baseline and the always-loaded ceiling afresh, at
+the sizes the change leaves: an entry it adds and a ceiling it raises are not refused. The value
+names where the person's ruling is recorded, and no role writes one of its own accord. The
+classes, their targets, `chars_per_token` and the always-loaded target are held exactly as
+without it, and the next change, whose base carries the same value, is held by the ratchet
+again. Measured: splitting the
+surface into parts rewrote every citation of it to a longer path, so every document citing it grew
+past a ceiling seeded at its size the day before, and the units the baseline named moved to files
+it did not name. No change of that shape passes a ratchet that only shrinks.
 
 A ceiling a change leaves above the file's new size is not refused. The run prints the lower value
 to write, and how far each baselined file and unit still is from its target, so a change that

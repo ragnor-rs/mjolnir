@@ -1547,6 +1547,11 @@ def check_a_document_keeps_its_budget(subject: Subject) -> list[str]:
             problems.append(f"{name} is {_shown(size)}, within its target of {_shown(target)}, "
                             "so its entry comes off the baseline in this change.")
     held = {(path, unit) for path, unit, _size, _target in measured}
+    globs = [_texts(one.get("files")) for one in _blocks(_block(subject.budget).get("classes"))]
+    for path in subject.set_now:
+        if not any(governed(path, files) for files in globs):
+            problems.append(f"{path} is a governed document and no class of the budget holds it, "
+                            "so it has no target. Add it to a class's `files`.")
     for key in sorted(entries, key=_in_order):
         if key not in held:
             problems.append(f"the baseline names {_named(*key)}, which no class holds to a "
@@ -1611,8 +1616,12 @@ def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
 
     raised("documents.budget.chars_per_token", then.get("chars_per_token"),
            now.get("chars_per_token"))
-    at_base = _entries(then)
-    for key, entry in _entries(now).items():
+    # ⛔ A re-seed the person ruled admits the baseline as this change states it, once: the value
+    # is new against the base, so the next change, whose base carries it, is held again (§ 38).
+    reseed = now.get("reseed")
+    reseeded = isinstance(reseed, str) and bool(reseed.strip()) and reseed != then.get("reseed")
+    at_base = {} if reseeded else _entries(then)
+    for key, entry in ([] if reseeded else _entries(now).items()):
         was = at_base.get(key)
         if was is None:
             problems.append(f"the baseline adds {_named(*key)}, which the base {base['name']} "
@@ -1635,7 +1644,9 @@ def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
                  _texts(classes[name].get("files")))
     if then.get("always_loaded") is not None:
         was_loaded, is_loaded = _block(then.get("always_loaded")), _block(now.get("always_loaded"))
-        for size in ("tokens", "target"):
+        # The ceiling is the always-loaded total's baseline, so a re-seed admits it too; the
+        # target is a target, and stays held.
+        for size in (("target",) if reseeded else ("tokens", "target")):
             raised(f"documents.budget.always_loaded.{size}", was_loaded.get(size),
                    is_loaded.get(size))
         narrowed("documents.budget.always_loaded.frontmatter",
@@ -2647,10 +2658,11 @@ def _a_budget() -> Block:
         "classes": [
             {"name": "carrier", "files": ["carriers/*/CARRIER.md"],
              "lines": 4, "tokens": 20, "unit_lines": 3, "unit_tokens": 10},
-            {"name": "document", "files": ["docs/**/*.md"],
+            {"name": "document", "files": ["*.md", "docs/**/*.md"],
              "lines": 4, "tokens": 100, "unit_lines": 3, "unit_tokens": 10},
         ],
         "baseline": [
+            {"file": "README.md", "lines": 7, "tokens": 32},
             {"file": "docs/a-document.md", "lines": 9, "tokens": 30},
             {"file": "docs/a-document.md", "unit": "a-long-section", "lines": 5, "tokens": 30},
         ],
@@ -2664,7 +2676,8 @@ def _with_a_budget(subject: Subject) -> Subject:
     _add(subject, "docs/a-document.md", _SECTION)
     subject.budget = _a_budget()
     subject.base = {"name": "a-base", "budget": _a_budget(),
-                    "texts": {"docs/a-document.md": _written(subject, "docs/a-document.md")},
+                    "texts": {path: _written(subject, path)
+                              for path in ("README.md", "docs/a-document.md")},
                     "unread": None}
     return subject
 
@@ -2677,7 +2690,9 @@ def _plant_a_unit_grown_past_its_ceiling(subject: Subject) -> Subject:
 
 def _plant_a_ceiling_raised_against_the_base(subject: Subject) -> Subject:
     _with_a_budget(subject)
-    _blocks(_block(subject.budget).get("baseline"))[0]["lines"] = 10
+    for entry in _blocks(_block(subject.budget).get("baseline")):
+        if entry.get("file") == "docs/a-document.md" and entry.get("unit") is None:
+            entry["lines"] = 10
     return subject
 
 
@@ -2805,6 +2820,11 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     reads("an entry naming a heading that is gone is reported", gone,
           "docs/a-document.md#a-heading-nobody-wrote", "Remove the entry")
 
+    unheld = _with_a_budget(_a_subject())
+    _blocks(_block(unheld.budget).get("classes"))[1]["files"] = ["docs/**/*.md"]
+    reads("a governed document no class holds is reported", unheld,
+          "README.md is a governed document and no class of the budget holds it")
+
     twice = _with_a_budget(_a_subject())
     _blocks(_block(twice.budget).get("classes"))[1]["files"] = ["docs/**/*.md", "carriers/**"]
     reads("a file two classes match is reported", twice,
@@ -2841,6 +2861,40 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     _blocks(_block(unclassed.budget).get("classes"))[0]["files"] = ["nothing/*.md"]
     reads("and so is a class's glob", unclassed,
           "classes 'carrier' files` no longer carries 'carriers/*/CARRIER.md'")
+
+    reseeded = _with_a_budget(_a_subject())
+    _block(reseeded.budget)["reseed"] = "ruling 80"
+    _listed(reseeded.budget, "baseline").append(
+        {"file": "carriers/a-role/CARRIER.md", "lines": 9, "tokens": 99})
+    check("a re-seed the base does not carry admits an added entry",
+          not any("the baseline adds" in one for one in _budget_messages(reseeded)),
+          f"{_budget_messages(reseeded)}")
+    reraised = _plant_a_ceiling_raised_against_the_base(_a_subject())
+    _block(reraised.budget)["reseed"] = "ruling 80"
+    check("and a raised ceiling",
+          not any("a budget only shrinks" in one for one in _budget_messages(reraised)),
+          f"{_budget_messages(reraised)}")
+    again = _plant_a_ceiling_raised_against_the_base(_a_subject())
+    _block(again.budget)["reseed"] = "ruling 80"
+    _block(again.base["budget"])["reseed"] = "ruling 80"
+    reads("a re-seed the base already carries admits nothing", again,
+          "documents.budget.baseline docs/a-document.md lines", "a-base states 9")
+    loosed = _with_a_budget(_a_subject())
+    _block(loosed.budget)["reseed"] = "ruling 80"
+    _block(_block(loosed.budget).get("always_loaded"))["tokens"] = 11
+    check("and the always-loaded ceiling",
+          not any("always_loaded.tokens" in one for one in _budget_messages(loosed)),
+          f"{_budget_messages(loosed)}")
+    aimed_again = _with_a_budget(_a_subject())
+    _block(aimed_again.budget)["reseed"] = "ruling 80"
+    _block(_block(aimed_again.budget).get("always_loaded"))["target"] = 9
+    reads("and a re-seed still holds the always-loaded target", aimed_again,
+          "documents.budget.always_loaded.target")
+    held = _with_a_budget(_a_subject())
+    _block(held.budget)["reseed"] = "ruling 80"
+    _blocks(_block(held.budget).get("classes"))[0]["unit_tokens"] = 11
+    reads("and a re-seed still holds a class's target", held,
+          "documents.budget.classes 'carrier' unit_tokens")
 
     unread = _with_a_budget(_a_subject())
     unread.base["unread"] = "no merge base against `main` could be found"

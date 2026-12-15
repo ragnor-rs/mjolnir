@@ -9864,6 +9864,12 @@ def _validate_budget(data: Block, facts: Facts) -> None:
         for key in targets:
             _a_size(entry[key], f"{at}.{key}", "a target")
 
+    if "reseed" in block and (not isinstance(block["reseed"], str) or not block["reseed"].strip()):
+        raise ConfigError(
+            f"{where}.reseed",
+            f"must be non-empty text naming where the person's ruling on the re-seed is recorded "
+            f"({BUDGET_SECTION}). Leave it out where no re-seed was ruled.",
+        )
     baseline = block["baseline"]
     if not isinstance(baseline, list):
         raise ConfigError(f"{where}.baseline", f"must be a list, `[]` where no file or unit "
