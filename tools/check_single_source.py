@@ -479,25 +479,23 @@ class Tree:
 
     @property
     def surface(self) -> str:
-        """The surface's whole text: the index's title line, then every part in order."""
-        title = self.text[SURFACE].split("\n", 1)[0] + "\n"
-        return "\n".join([title] + [self.text[part] for part in self.parts])
+        """The surface's whole text: every part in order, the first carrying the title."""
+        return "\n".join(self.text[part] for part in self.parts)
 
     def whole(self, target: str, local: str) -> Optional[str]:
         """The anchor of the whole surface a citation of `target#local` lands on, or None.
 
         ⛔ Resolved against the headings of the file named and nowhere else, as the host resolves
-        it: an anchor that some other part holds is not a heading of this one.
+        it: an anchor that some other part holds is not a heading of this one, and the index is
+        no part at all -- it lists the parts and states no rule, so an anchor into it cites none.
         """
-        if target == SURFACE:
-            return local if local in {a for _, _, a in headings(self.text[SURFACE])[:1]} else None
         if target not in self.parts:
             return None
         return self._part_anchors().get((target, local))
 
     def _part_anchors(self) -> dict[tuple[str, str], str]:
         """(part, anchor within it) -> the same heading's anchor in the whole text."""
-        names = [(SURFACE, a) for _, _, a in headings(self.text[SURFACE])[:1]]
+        names: list[tuple[str, str]] = []
         for part in self.parts:
             names.extend((part, a) for _, _, a in headings(self.text[part]))
         found = [a for _, _, a in headings(self.surface)]
@@ -717,17 +715,77 @@ def check_citations_resolve(tree: Tree) -> list[str]:
             "citation form changed or the documents stopped citing."
         )
     for path, target, cited in found:
-        if target != SURFACE and target not in tree.parts:
+        if target == SURFACE:
             problems.append(
-                f"{path}: cites `{target}#{cited}`, which is neither the surface's index "
-                f"({SURFACE}) nor one of its parts ({PARTS}/). The path does not resolve — a "
-                "dead link."
+                f"{path}: cites `{target}#{cited}`, an anchor in the surface's index, which lists "
+                f"the parts and states no rule. Cite the part under {PARTS}/ that holds the heading."
+            )
+        elif target not in tree.parts:
+            problems.append(
+                f"{path}: cites `{target}#{cited}`, which is none of the surface's parts "
+                f"({PARTS}/). The path does not resolve — a dead link."
             )
         elif tree.whole(target, cited) is None:
             problems.append(
                 f"{path}: cites `{target}#{cited}`, which is not a heading of that file."
             )
     return problems
+
+
+INDEX_WIDTH = 100
+INDEX_LEAD = (
+    "The surface is the parts below, read in this order. Each entry names the part's heading, its "
+    "file and size, and the subsections it holds; a citation names the part's file and a heading "
+    "within it."
+)
+# What an entry names a part with no `##` heading of its own: the first, which opens the surface.
+INDEX_OPENING = "The configuration surface, read first"
+
+
+def index_of(tree: Tree) -> str:
+    """The index the parts render to: what `schema.md` must hold, byte for byte.
+
+    ⛔ The index restates the parts -- each one's heading, file, size and `###` headings -- so it is
+    rendered from them rather than written, and held to the render: a restated list nothing reads
+    back goes stale with every gate green.
+    """
+    title = tree.text[SURFACE].split("\n", 1)[0] if tree.text.get(SURFACE) else "#"
+    out = [title, "", *textwrap.wrap(INDEX_LEAD, INDEX_WIDTH), ""]
+    for part in tree.parts:
+        text = tree.text[part]
+        marks = outline(text)
+        top = next((m[2] for m in marks if m[1] == 2), INDEX_OPENING)
+        name = os.path.basename(part)
+        out.extend(textwrap.wrap(top, INDEX_WIDTH, initial_indent="- ", subsequent_indent="  "))
+        out.append(f"  [{name}]({PARTS_NAME}/{name}) · {len(text.encode('utf-8')) / 1024:.1f} KB")
+        for mark in marks:
+            if mark[1] == 3:
+                out.extend(textwrap.wrap(mark[2], INDEX_WIDTH, initial_indent="  - ",
+                                         subsequent_indent="    "))
+    return "\n".join(out) + "\n"
+
+
+def check_the_index_lists_every_part_as_it_stands(tree: Tree) -> list[str]:
+    """The index is the render of the parts: every part, its heading, size and subsections.
+
+    ⛔ Here because the index is a restated fact by construction, and the parts are what every
+    reader reads: a part added, dropped, grown or given a subsection leaves an index nothing else
+    reads describing a surface that is not there, and a file in the directory the index does not
+    list is read as surface all the same. The refusal names the first line that differs and the
+    command that writes the render.
+    """
+    if not tree.parts:
+        return [f"{PARTS}/: holds no part, so the surface is empty and the index lists nothing."]
+    wanted = index_of(tree).splitlines()
+    held = tree.text.get(SURFACE, "").splitlines()
+    if held == wanted:
+        return []
+    at = next((i for i, (a, b) in enumerate(zip(held, wanted)) if a != b), min(len(held), len(wanted)))
+    return [
+        f"{SURFACE}: line {at + 1} reads {held[at] if at < len(held) else '(nothing)'!r} where the "
+        f"parts render {wanted[at] if at < len(wanted) else '(nothing)'!r}. The index lists every "
+        "part as it stands, and `python3 tools/check_single_source.py --write-index` writes it."
+    ]
 
 
 def check_no_orphan_section(tree: Tree) -> list[str]:
@@ -1312,6 +1370,8 @@ CHECKS = [
     # ⛔ Appended for the record check's reason, and not placed beside check 3, which
     # reads the same table.
     ("ruling ordinals are unique and contiguous", check_ruling_ordinals_are_unique_and_contiguous),
+    # ⛔ Appended for the record check's reason: the index restates the parts, and is held to them.
+    ("the index lists every part as it stands", check_the_index_lists_every_part_as_it_stands),
 ]
 
 
@@ -1750,6 +1810,27 @@ def _plant_citation_of_another_parts_anchor(tree: Tree) -> Tree:
     tree.text[READER] = (tree.text[READER][:first.start()]
                          + f"]({other}#{first.group('anchor')})"
                          + tree.text[READER][first.end():])
+    return tree
+
+
+def _plant_a_part_the_index_omits(tree: Tree) -> Tree:
+    """A file in the parts' directory the index does not list, which every reader reads as surface."""
+    part = f"{PARTS}/99-planted-unlisted.md"
+    tree.parts.append(part)
+    tree.text[part] = "## A planted part nobody listed\n\nIts own text.\n"
+    return tree
+
+
+def _plant_a_part_grown_past_its_listed_size(tree: Tree) -> Tree:
+    """A part that grew, its index entry still naming the size it had."""
+    tree.text[tree.parts[-1]] += "\n" + "A planted paragraph that grows the part. " * 40 + "\n"
+    return tree
+
+
+def _plant_a_subsection_the_index_omits(tree: Tree) -> Tree:
+    """A part given a `###` the index does not list, at a size its listing still rounds to."""
+    part = tree.parts[1]
+    tree.text[part] += "\n### Planted\n"
     return tree
 
 
@@ -2279,6 +2360,12 @@ VIOLATIONS = [
      _plant_a_ruling_with_no_ordinal),
     ("ruling ordinals are unique and contiguous", "a digit `int` cannot read",
      _plant_a_ruling_numbered_in_a_digit_int_cannot_read),
+    ("the index lists every part as it stands", "a part the index does not list",
+     _plant_a_part_the_index_omits),
+    ("the index lists every part as it stands", "a part grown past the size listed",
+     _plant_a_part_grown_past_its_listed_size),
+    ("the index lists every part as it stands", "a subsection the index does not list",
+     _plant_a_subsection_the_index_omits),
 ]
 
 
@@ -2425,13 +2512,20 @@ def self_test(tree: Tree) -> int:
 
 
 def main(argv: list[str]) -> int:
-    unknown = [a for a in argv if a != "--self-test"]
+    unknown = [a for a in argv if a not in ("--self-test", "--write-index")]
     if unknown:
         print(f"unrecognised argument(s): {' '.join(unknown)}\n\n{__doc__}")
         return 2
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     tree = Tree(root)
+
+    if "--write-index" in argv:
+        # The one writer of the index, which is the render of the parts and nothing else.
+        with open(os.path.join(root, SURFACE), "w", encoding="utf-8") as handle:
+            handle.write(index_of(tree))
+        print(f"{SURFACE}: written from the {len(tree.parts)} parts under {PARTS}/.")
+        return 0
 
     if "--self-test" in argv:
         print(

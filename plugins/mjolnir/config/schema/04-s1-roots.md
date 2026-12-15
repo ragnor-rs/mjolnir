@@ -248,10 +248,10 @@ carries none. It is the surface that moves and never the configuration — a pro
 read where the skills root states them and nowhere else, so a tree carrying the configuration under
 work keeps it.
 
-**The copy is its index and the parts the index lists.** The path looked for is the index's, and
-every reader reads the surface as the index's title followed by each part in the directory beside
-it, in the order their names sort, never the index alone, which states no rule. A copy with no
-such directory is one file and is read as it stands.
+**The copy is the part files in the directory beside its index.** The path looked for is the
+index's, and every reader reads the surface as each part in that directory, in the order their
+names sort, never the index, which lists the parts and states no rule. A copy with no such
+directory is one file and is read as it stands.
 
 The case this exists for is a work tree, and it is a correctness requirement. A harness serves the
 plugin from one installed path, which is a checkout of the integration branch; a role runs in a

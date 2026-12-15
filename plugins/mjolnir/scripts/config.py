@@ -219,19 +219,18 @@ def surface_parts(index: str) -> list[str]:
 
 
 def read_surface(index: str | None = None) -> str:
-    """The surface's whole text: the index's title line, then every part in order.
+    """The surface's whole text: every part in order, the first carrying the surface's title.
 
     ⛔ Every reader that parses the surface for a rule, a key or a heading reads it through this
-    and never opens the index alone, which lists the parts and states nothing. A copy carrying no
-    parts -- an older one a skills root ships, or one a self-test plants -- is read as it stands.
+    and never opens the index, which lists the parts and states nothing. A copy carrying no parts
+    -- an older one a skills root ships, or one a self-test plants -- is read as it stands.
     """
     path = SURFACE if index is None else index
-    with open(path, encoding="utf-8") as handle:
-        text = handle.read()
     parts = surface_parts(path)
     if not parts:
-        return text
-    pieces = [text.split("\n", 1)[0] + "\n"]
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+    pieces = []
     for part in parts:
         with open(part, encoding="utf-8") as handle:
             pieces.append(handle.read())
@@ -22704,6 +22703,10 @@ def self_test() -> int:
                 handle.write(text)
         with open(own_surface, "w", encoding="utf-8") as handle:
             handle.write(f"{title}\n\n- [first](schema/00-first.md)\n- [rest](schema/01-rest.md)\n")
+        with open(os.path.join(split_dir, "00-first.md"), "r+", encoding="utf-8") as handle:
+            first = handle.read()
+            handle.seek(0)
+            handle.write(f"{title}\n{first}")
         check(
             "a skills root that ships a split surface resolves to its index",
             surface_for(shipper) == own_surface,

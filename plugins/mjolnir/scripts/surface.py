@@ -246,7 +246,7 @@ def index_text(text: str) -> str:
 
 
 def read_surface(root: str) -> tuple[str, str, dict[tuple[str, str], str]]:
-    """(the path `config.surface_for` resolves for `root`, its whole text, its parts' anchors).
+    """(the path `config.surface_for` resolves for `root`, its parts' text, its parts' anchors).
 
     The whole text is `config.read_surface`'s. The anchors map (a part's file name, an anchor
     within that part) to the anchor of the same heading in the whole text: the code host slugs a
@@ -255,9 +255,6 @@ def read_surface(root: str) -> tuple[str, str, dict[tuple[str, str], str]]:
     path = config.surface_for(root)
     text = config.read_surface(path)
     names: list[tuple[str, str]] = []
-    with open(path, encoding="utf-8") as handle:
-        title = handle.read().split("\n", 1)[0] + "\n"
-    names.extend((SURFACE_NAME, h.anchor) for h in outline(title))
     for part in config.surface_parts(path):
         with open(part, encoding="utf-8") as handle:
             names.extend((os.path.basename(part), h.anchor) for h in outline(handle.read()))

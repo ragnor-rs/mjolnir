@@ -4,7 +4,7 @@ The surface is the parts below, read in this order. Each entry names the part's 
 and size, and the subsections it holds; a citation names the part's file and a heading within it.
 
 - The configuration surface, read first
-  [00-the-configuration-surface.md](schema/00-the-configuration-surface.md) · 2.3 KB
+  [00-the-configuration-surface.md](schema/00-the-configuration-surface.md) · 2.6 KB
 - What the procedure models, and what it only names and calls
   [01-what-the-procedure-models-and-what-it.md](schema/01-what-the-procedure-models-and-what-it.md) · 6.0 KB
 - The file itself
@@ -18,7 +18,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - What an acceptance condition is written as
   - What earns a test, and what makes its red believable
 - 1. Roots
-  [04-s1-roots.md](schema/04-s1-roots.md) · 18.5 KB
+  [04-s1-roots.md](schema/04-s1-roots.md) · 18.9 KB
   - A project's code is not always one repository
   - A command root is not a code root
   - The skills root is where the role runs

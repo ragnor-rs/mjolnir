@@ -1300,6 +1300,7 @@ documents:
         - "docs/divergences-and-rulings.md"
         - "docs/working-on-the-toolkit.md"
         - "plugins/mjolnir/config/schema.md"
+        - "plugins/mjolnir/config/schema/00-the-configuration-surface.md"
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/02-the-file-itself.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"

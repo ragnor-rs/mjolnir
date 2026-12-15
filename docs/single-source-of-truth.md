@@ -111,6 +111,7 @@ renumbered every reference below, and the run stayed green.
 | 10 | `no document leaves a fence open` | No document ends inside a fenced block | every document with a role, the schema included | computed |
 | 11 | `the front page names every carrier` | Every carrier the plugin ships is offered on the front page as a command **and** linked in the inventory below it, and neither list names a carrier that does not ship | both lists, fenced examples excepted | computed |
 | 12 | `ruling ordinals are unique and contiguous` | Every ruling's ordinal names one row, and every ordinal from one to the largest stated names a row | the rulings table's first column, not the order its rows are written in | computed |
+| 13 | `the index lists every part as it stands` | The surface's index is, byte for byte, what the parts render: each part's heading, file, size and `###` headings, in the order the parts are read, and no file in the parts' directory left out | the index against every part | computed |
 
 Check 2 runs in the direction nobody checks by hand: a section added to the schema with nothing
 recording why it has that shape fails the build when it is added. It holds **every level the
@@ -213,7 +214,7 @@ Repointing one is a reader's judgement, as fidelity is.
 
 A check that hardcoded the loop's role count, the list of axes, or which facets have an absent
 case would have to be edited on every change to the surface whose
-[single-authority claim](../plugins/mjolnir/config/schema.md#the-configuration-surface) it
+[single-authority claim](../plugins/mjolnir/config/schema/00-the-configuration-surface.md#the-configuration-surface) it
 enforces; a copy that has to be kept in sync is the defect, not the maintenance burden.
 
 So the script **derives every expectation from the schema at run time** and hardcodes grammar
@@ -347,7 +348,7 @@ An unstated limit reads later as coverage, so every section below states its own
 
 The convention in the README — that this repository names no *other* project — and the surface's
 own rule that [no value appears under a carrier
-root](../plugins/mjolnir/config/schema.md#the-configuration-surface) both say the **search is the
+root](../plugins/mjolnir/config/schema/00-the-configuration-surface.md#the-configuration-surface) both say the **search is the
 check** rather than a reading of the procedure. `tools/check_no_project_names.py` is that search,
 in its own workflow. Most of its checks are of the *forbidding* kind, so the script stands or
 falls on whether the thing forbidden has a stable form; the computed ones stop the rest holding
@@ -526,7 +527,7 @@ no count of them is given.
 
 - **`config/examples/`** is whole example configurations and is data rather than procedure. It is
   the one place a concrete status word or label prefix is written down — the surface's own
-  [boundary](../plugins/mjolnir/config/schema.md#the-configuration-surface) — and it is where the
+  [boundary](../plugins/mjolnir/config/schema/00-the-configuration-surface.md#the-configuration-surface) — and it is where the
   sweep reads the forbidden set *from*. The strict set asserts that nothing under a carrier root
   carries a value regardless. This is also the **only** place a bare all-caps value counts as a
   placeholder: `OWNER/REPO` and `KEY` are stand-ins, but in a configuration that is somebody's
@@ -1059,7 +1060,7 @@ same index the collection answers with.
 
 A fixture URL is a shape, not one read off a live board: the sweep in `tools/`, whose other half
 is [the surface's rule that no value appears under a
-carrier root](../plugins/mjolnir/config/schema.md#the-configuration-surface), refuses a real one.
+carrier root](../plugins/mjolnir/config/schema/00-the-configuration-surface.md#the-configuration-surface), refuses a real one.
 
 ## Beside them: the claim on a work item
 

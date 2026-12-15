@@ -68,8 +68,8 @@ from config import Value  # noqa: E402
 # --- what plays which role -------------------------------------------------
 
 SURFACE = "plugins/mjolnir/config/schema.md"
-# The surface's parts, beside its index: the surface is the index's title and every part in the
-# order their names sort, which is `config.read_surface`'s reading.
+# The surface's parts, beside its index: the surface is every part in the order their names
+# sort, which is `config.read_surface`'s reading.
 PARTS = os.path.splitext(SURFACE)[0]
 OWN_CONFIG = ".claude/mjolnir.yaml"
 EXAMPLES = "plugins/mjolnir/config/examples/"
@@ -800,9 +800,8 @@ class Tree:
 
     @property
     def surface(self) -> str:
-        """The surface's whole text: the index's title line, then every part in order."""
-        title = self.text.get(SURFACE, "").split("\n", 1)[0] + "\n"
-        return "\n".join([title] + [self.text[p] for p in self.parts])
+        """The surface's whole text: every part in order, the first carrying the title."""
+        return "\n".join(self.text[p] for p in self.parts)
 
     def _tracked(self) -> list[str]:
         out = subprocess.run(

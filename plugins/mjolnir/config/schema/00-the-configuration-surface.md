@@ -1,13 +1,15 @@
+# The configuration surface
+
 Every per-project fact the shared procedure needs, named once. A project states these in
 `.claude/mjolnir.yaml`, relative to its **skills root**. The procedure reads them; it never
 names a value itself.
 
 **This surface is the single statement of every rule and flow of the shared procedure.** It is
-the index `schema.md` and the parts it lists under `schema/`, one per section, read in the
-index's order. The documents under `docs/` explain why the surface has this shape and record
-how each divergence was settled; the work items track what is not yet built. None of them is a
-second authority — where another text appears to state a rule, the binding form is the section
-here that it cites.
+the part files under `schema/`, this one first and then one per section, read in the order their
+names sort; the index `schema.md` lists each of them with its size and states no rule. The
+documents under `docs/` explain why the surface has this shape and record how each divergence was
+settled; the work items track what is not yet built. None of them is a second authority — where
+another text appears to state a rule, the binding form is the section here that it cites.
 
 A gate on every change holds every document that cites the surface to it, and holds a ruling's
 outcome to living here or in a **numbered** work item. No check can establish **fidelity** —
