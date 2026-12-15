@@ -2928,7 +2928,7 @@ documents:
         unit_lines: 200
         unit_tokens: 2000
       - name: "prose-by-unit"
-        files: ["*.md", "docs/**/*.md", "plugins/*/*.md", "plugins/*/config/*.md", "plugins/*/config/schema/*.md", "plugins/*/config/schema/*.md", "plugins/*/config/schema/*.md", "plugins/*/skills/*/references/*.md"]
+        files: ["*.md", "docs/**/*.md", "plugins/*/*.md", "plugins/*/config/*.md", "plugins/*/config/schema/*.md", "plugins/*/skills/*/references/*.md"]
         unit_lines: 200
         unit_tokens: 2000
     reseed: "docs/divergences-and-rulings.md, ruling 80"

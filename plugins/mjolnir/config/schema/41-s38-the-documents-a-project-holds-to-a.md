@@ -324,7 +324,10 @@ the sizes the change leaves: an entry it adds and a ceiling it raises are not re
 names where the person's ruling is recorded, and no role writes one of its own accord. The
 classes, their targets, `chars_per_token` and the always-loaded target are held exactly as
 without it, and the next change, whose base carries the same value, is held by the ratchet
-again. Measured: splitting the
+again. A value differing only by spacing or case is the same value, a re-seed stating a ceiling
+above the size it is the ceiling of is refused, and a change dropping a `reseed` the base
+states is refused as a narrowing. Whether a new value names a ruling the person made is not
+read: the key is in the change's diff, and the review reads it there. Measured: splitting the
 surface into parts rewrote every citation of it to a longer path, so every document citing it grew
 past a ceiling seeded at its size the day before, and the units the baseline named moved to files
 it did not name. No change of that shape passes a ratchet that only shrinks.
