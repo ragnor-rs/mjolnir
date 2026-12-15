@@ -159,14 +159,14 @@ Where several run, the first pass goes in this order. Every later pass runs in t
    neither the ledger nor a test file. Since an attempt records nothing, its hand-over is read with
    `ledger.py grade` at its tree, never with `ledger.py read`.
 4. **The settling**, `orchestrate.py settle`. It grades every attempt by running each confirmed test
-   and each check in that attempt's tree (`ledger.py grade`, which records nothing). The attempt holding the most
-   criteria wins, and on a tie the lowest-numbered one does. Its work is carried into the claim tree
-   as a diff from the base, leaving out the laid tests. ⛔ Every attempt tree is then removed, the
-   winner's included, and the removal is read back. Each confirmed test and each check is then
-   recorded once in the claim tree, so the goal reads the carried work rather than a ledger nothing wrote to. The
-   settling runs whatever the attempts returned, and the winner's own return is the one the pipeline
-   goes on with. A settling that refuses keeps the trees for the person, and `orchestrate.py
-   discard` removes them, carrying nothing.
+   and each check in that attempt's tree (`ledger.py grade`, which records nothing). The attempt
+   holding the most criteria wins, and on a tie the lowest-numbered one does. Its work is carried
+   into the claim tree as a diff from the base, leaving out the laid tests. ⛔ Every attempt tree is
+   then removed, the winner's included, and the removal is read back. Each confirmed test and each
+   check is then recorded once in the claim tree, so the goal reads the carried work rather than a
+   ledger nothing wrote to. The settling runs whatever the attempts returned, and the winner's own
+   return is the one the pipeline goes on with. A settling that refuses keeps the trees for the
+   person, and `orchestrate.py discard` removes them, carrying nothing.
 
 Attempts are the first implementation of an item. A run started over a change already open runs
 none, since the work it resumes was settled before the change was opened.
