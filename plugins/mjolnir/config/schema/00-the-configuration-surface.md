@@ -6,7 +6,7 @@ names a value itself.
 
 **This surface is the single statement of every rule and flow of the shared procedure.** It is
 the part files under `schema/`, this one first and then one per section, read in the order their
-names sort; the index `schema.md` lists each of them with its size and states no rule. The
+names sort; the index `schema.md` lists each of them with its subsections and states no rule. The
 documents under `docs/` explain why the surface has this shape and record how each divergence was
 settled; the work items track what is not yet built. None of them is a second authority — where
 another text appears to state a rule, the binding form is the section here that it cites.

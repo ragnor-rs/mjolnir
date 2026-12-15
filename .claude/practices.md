@@ -112,3 +112,10 @@ issue 705: the implementing and reviewing legs settle a design decision and disc
 ask; one nothing settles is carried to that ask
 
 Looked up at: https://www.samuelfaj.com/en/blog/when-should-ai-agent-ask-clarifying-question/
+
+## A committed document never carries a figure computed from a file it names, moving with each edit
+
+the surface index listed each part's size, so every surface change rewrote it; it now keeps heading,
+file and subsections
+
+Looked up at: https://homes.cs.washington.edu/~mernst/advice/version-control.html

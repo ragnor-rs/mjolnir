@@ -735,8 +735,7 @@ def check_citations_resolve(tree: Tree) -> list[str]:
 INDEX_WIDTH = 100
 INDEX_LEAD = (
     "The surface is the parts below, read in this order. Each entry names the part's heading, its "
-    "file and size, and the subsections it holds; a citation names the part's file and a heading "
-    "within it."
+    "file and the subsections it holds; a citation names the part's file and a heading within it."
 )
 # What an entry names a part with no `##` heading of its own: the first, which opens the surface.
 INDEX_OPENING = "The configuration surface, read first"
@@ -745,9 +744,10 @@ INDEX_OPENING = "The configuration surface, read first"
 def index_of(tree: Tree) -> str:
     """The index the parts render to: what `schema.md` must hold, byte for byte.
 
-    ⛔ The index restates the parts -- each one's heading, file, size and `###` headings -- so it is
+    ⛔ The index restates the parts -- each one's heading, file and `###` headings -- so it is
     rendered from them rather than written, and held to the render: a restated list nothing reads
-    back goes stale with every gate green.
+    back goes stale with every gate green. ⛔ No size: a figure computed from a part moves with
+    every edit to it, which check 15 refuses (schema § The loop).
     """
     title = tree.text[SURFACE].split("\n", 1)[0] if tree.text.get(SURFACE) else "#"
     out = [title, "", *textwrap.wrap(INDEX_LEAD, INDEX_WIDTH), ""]
@@ -757,7 +757,7 @@ def index_of(tree: Tree) -> str:
         top = next((m[2] for m in marks if m[1] == 2), INDEX_OPENING)
         name = os.path.basename(part)
         out.extend(textwrap.wrap(top, INDEX_WIDTH, initial_indent="- ", subsequent_indent="  "))
-        out.append(f"  [{name}]({PARTS_NAME}/{name}) · {len(text.encode('utf-8')) / 1024:.1f} KB")
+        out.append(f"  [{name}]({PARTS_NAME}/{name})")
         for mark in marks:
             if mark[1] == 3:
                 out.extend(textwrap.wrap(mark[2], INDEX_WIDTH, initial_indent="  - ",
@@ -766,10 +766,10 @@ def index_of(tree: Tree) -> str:
 
 
 def check_the_index_lists_every_part_as_it_stands(tree: Tree) -> list[str]:
-    """The index is the render of the parts: every part, its heading, size and subsections.
+    """The index is the render of the parts: every part, its heading and subsections.
 
     ⛔ Here because the index is a restated fact by construction, and the parts are what every
-    reader reads: a part added, dropped, grown or given a subsection leaves an index nothing else
+    reader reads: a part added, dropped, retitled or given a subsection leaves an index nothing else
     reads describing a surface that is not there, and a file in the directory the index does not
     list is read as surface all the same. The refusal names the first line that differs and the
     command that writes the render.
@@ -1426,6 +1426,54 @@ def check_no_leg_asks_a_design_question_after_the_first_edit(tree: Tree) -> list
     return problems
 
 
+# The rule check 15 holds, by its anchor in the loop's part. A size figure, and what names a file
+# beside it: a markdown link's target, or a backticked path.
+FIGURE_PART = f"{PARTS}/03-the-loop.md"
+FIGURE_ANCHOR = "a-figure-computed-from-the-repositorys-own-files-is-read-when-wanted-never-kept"
+SIZE_FIGURE = re.compile(
+    r"\b\d[\d,]*(?:\.\d+)?\s?(?:KB|kB|MB|bytes|tokens|lines)\b|\b\d[\d,]*-line\b")
+FILE_NAMED = re.compile(r"\]\(([^)\s#]+)|`([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)`")
+ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+# How far apart a figure and the file it is about may sit, on one line, in one cell and sentence.
+FIGURE_REACH = 40
+
+
+def check_no_artifact_carries_a_figure_computed_from_the_repositorys_files(
+        tree: Tree) -> list[str]:
+    """No document states a size of a file of this repository beside the file, undated.
+
+    ⛔ Here because the surface's index carried each part's size, so every edit to a part rewrote
+    the index and two changes in flight conflicted on it (issue 723). ⚠️ Lexical: a figure stated
+    without naming its file beside it ("the carriers run 69 to 381 lines") passes, which the
+    loop's rule binds and review holds. A line carrying an ISO date is a recorded measurement.
+    """
+    problems = []
+    for path in [SURFACE] + tree.parts + tree.prose:
+        text = tree.text.get(path, "")
+        shown = shown_lines(text)
+        for index, line in enumerate(text.splitlines()):
+            if index in shown or ISO_DATE.search(line) or not SIZE_FIGURE.search(line):
+                continue
+            for named in FILE_NAMED.finditer(line):
+                target = named.group(1) or named.group(2)
+                local = os.path.normpath(os.path.join(os.path.dirname(path), target))
+                if not any(t in tree.text or os.path.exists(tree._abs(t)) for t in (local, target)):
+                    continue
+                for figure in SIZE_FIGURE.finditer(line):
+                    start, end = (named.end(), figure.start()) if figure.start() >= named.end() \
+                        else (figure.end(), named.start())
+                    gap = line[start:end]
+                    if len(gap) <= FIGURE_REACH and "|" not in gap and ". " not in gap:
+                        problems.append(
+                            f"{path}: line {index + 1} states `{figure.group(0)}` of "
+                            f"`{target}`, a figure computed from a file of this repository that "
+                            f"moves with every edit to it. Read it when wanted, by "
+                            f"{FIGURE_PART}#{FIGURE_ANCHOR}, or date it as a measurement."
+                        )
+                        break
+    return problems
+
+
 CHECKS = [
     ("every document has a role", check_every_document_has_a_role),
     ("citations resolve", check_citations_resolve),
@@ -1452,6 +1500,9 @@ CHECKS = [
     # ⛔ Appended for the record check's reason.
     ("no leg asks a design question after the first edit",
      check_no_leg_asks_a_design_question_after_the_first_edit),
+    # ⛔ Appended for the record check's reason.
+    ("no artifact carries a figure computed from the repository's files",
+     check_no_artifact_carries_a_figure_computed_from_the_repositorys_files),
 ]
 
 
@@ -1901,14 +1952,8 @@ def _plant_a_part_the_index_omits(tree: Tree) -> Tree:
     return tree
 
 
-def _plant_a_part_grown_past_its_listed_size(tree: Tree) -> Tree:
-    """A part that grew, its index entry still naming the size it had."""
-    tree.text[tree.parts[-1]] += "\n" + "A planted paragraph that grows the part. " * 40 + "\n"
-    return tree
-
-
 def _plant_a_subsection_the_index_omits(tree: Tree) -> Tree:
-    """A part given a `###` the index does not list, at a size its listing still rounds to."""
+    """A part given a `###` the index does not list."""
     part = tree.parts[1]
     tree.text[part] += "\n### Planted\n"
     return tree
@@ -2463,6 +2508,27 @@ def _plant_an_ask_before_the_first_edit(tree: Tree) -> Tree:
     return tree
 
 
+def _plant_an_index_entry_carrying_a_size(tree: Tree) -> Tree:
+    """The case the check is for: a part's entry in the index naming the part's size."""
+    name = os.path.basename(tree.parts[0])
+    tree.text[SURFACE] = tree.text[SURFACE].replace(
+        f"]({PARTS_NAME}/{name})", f"]({PARTS_NAME}/{name}) · 2.6 KB", 1)
+    return tree
+
+
+def _plant_a_line_count_of_a_tracked_file(tree: Tree) -> Tree:
+    path = DESIGN_QUESTION_CITERS[1]
+    tree.text[path] += "\nThe checker, `tools/check_single_source.py`, is 2,700 lines long.\n"
+    return tree
+
+
+def _plant_a_dated_measurement(tree: Tree) -> Tree:
+    """A size of a file of this repository, recorded with the date it was measured."""
+    tree.text[FIGURE_PART] += ("\nMeasured 2026-12-15: [the first part](00-the-configuration-"
+                               "surface.md) was 2.6 KB.\n")
+    return tree
+
+
 VIOLATIONS = [
     ("every document has a role", "a document with no role", _plant_unroled_document),
     ("every document has a role", "a nested document with no role", _plant_unroled_nested_document),
@@ -2536,8 +2602,6 @@ VIOLATIONS = [
      _plant_a_unit_ruling_with_no_home),
     ("the index lists every part as it stands", "a part the index does not list",
      _plant_a_part_the_index_omits),
-    ("the index lists every part as it stands", "a part grown past the size listed",
-     _plant_a_part_grown_past_its_listed_size),
     ("the index lists every part as it stands", "a subsection the index does not list",
      _plant_a_subsection_the_index_omits),
     ("no leg asks a design question after the first edit", "a review line asking mid-fix",
@@ -2552,6 +2616,10 @@ VIOLATIONS = [
      "an ask beside a sentence naming the first edit", _plant_an_ask_beside_an_exempt_sentence),
     ("no leg asks a design question after the first edit", "a first finishing pass asking",
      _plant_a_first_pass_reply_asking),
+    ("no artifact carries a figure computed from the repository's files",
+     "an index entry carrying a size", _plant_an_index_entry_carrying_a_size),
+    ("no artifact carries a figure computed from the repository's files",
+     "a line count beside a tracked file", _plant_a_line_count_of_a_tracked_file),
 ]
 
 
@@ -2592,6 +2660,8 @@ EXEMPTIONS = [
      _plant_a_command_shown_inside_a_fence),
     ("no leg asks a design question after the first edit", "an ask before the first edit",
      _plant_an_ask_before_the_first_edit),
+    ("no artifact carries a figure computed from the repository's files", "a dated measurement",
+     _plant_a_dated_measurement),
     ("ruling ordinals are unique and contiguous", "a ruling's form shown inside a fence",
      _plant_a_ruling_shown_inside_a_fence),
     ("outcomes live in the surface or a work item", "a ruling's form shown inside a fence",

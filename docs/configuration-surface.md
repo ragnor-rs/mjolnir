@@ -1351,7 +1351,7 @@ did a person reading it on the code host. Since
 [#677](https://github.com/ragnor-rs/mjolnir/issues/677) the surface is an index, `schema.md`, over
 one part file per section under `schema/`, and a citation names the part that holds its heading:
 opening a citation's target opens that section rather than the whole. The index lists each part
-with its size and its subsections and states no rule; every script reads the parts back as one
+with its subsections and states no rule; every script reads the parts back as one
 text, which is how the derivations that read the surface came out the same across the split.
 
 ### Why there is no threshold on the surface
@@ -2842,8 +2842,8 @@ of the six projects.
 | F | one, whose second target the command refuses by name | 381 | the project's own command |
 | D | none | — | — |
 
-The carriers run 69 to 381 lines, and the two longest are not the two most irreversible: the
-longest deploys to a stack on the machine it runs on, and its length is verification and board
+The carriers ran 69 to 381 lines, and the two longest were not the two most irreversible: the
+longest deployed to a stack on the machine it ran on, and its length was verification and board
 bookkeeping.
 
 ### What the full read confirmed
@@ -3901,7 +3901,7 @@ up, and this candidate has one copy as well; the scope is what decides, as § 36
 
 ### What the prototype hardcoded, which is the facet
 
-The prototype is 604 lines of implementation under a 203-line carrier, tracked in this repository's
+The prototype is an implementation under a carrier of its own, tracked in this repository's
 own skills root — so already under the strictest naming rule here and free of a project's name. It
 was not free of this project's own *shape*, and the four values it composed are what the facet had
 to answer:
