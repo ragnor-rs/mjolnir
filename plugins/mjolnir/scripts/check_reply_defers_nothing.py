@@ -1929,7 +1929,7 @@ def _holding_suite(planted: Path) -> int:
     # carrying neither leaves it held.
     # ⚠️ This project's own address, as `prune.py`'s suite plants it: the planted client answers
     # whatever it is asked about, and any other slug is a repository this plugin would be naming.
-    git("remote", "add", "origin", "https://github.com/ragnor-rs/mjolnir.git")
+    git("remote", "add", "origin", "https://github.com/ragnor-rs/mjolnir")
     behind = git("rev-parse", "HEAD")
     client = planted / "client"
     client.mkdir()
