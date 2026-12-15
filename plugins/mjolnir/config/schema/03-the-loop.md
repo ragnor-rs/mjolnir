@@ -630,6 +630,23 @@ every standing fact in them already argued in a row of the table.
 is the rule an adopting project is likeliest to reach for a switch on, and a key accepted in silence
 is the rule gone with nothing refusing it.
 
+### A figure computed from the repository's own files is read when wanted, never kept
+
+**No artifact, generated or written by hand, carries a present-tense figure computed from another
+file of the same repository** — a file's size, its line count, a count of its sections. Such a
+figure moves with every edit to the file it is computed from, so it is rewritten into every change
+touching that file, and two changes in flight conflict on it, or it is left stale. Where the
+figure is wanted it is read from its source at that moment: a part's size is
+[`surface.py`](14-s11-session-context.md#a-citation-of-this-surface-is-read-through-its-reader)'s
+answer, never a line of the index.
+
+Three figures are not this. A **recorded measurement** — dated, or about another project — states
+what was true when it was taken. A **configured limit**, such as § 38's size ceilings, does not
+follow a file's edits. A **figure a carrier prints** is read the moment it is wanted.
+
+The surface's index is the measured case: each entry carried its part's size, so every change to
+the surface rewrote it.
+
 ### What an acceptance condition is written as
 
 **An acceptance condition states the failure being prevented, never an absolute.** An absolute —
