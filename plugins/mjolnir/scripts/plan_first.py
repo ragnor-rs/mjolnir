@@ -165,16 +165,24 @@ def recommend(
 Namer = Callable[[str], str]
 
 
-def namer_from(titles: Titler) -> Namer:
-    """Each identifier named for the person with its title, each read once (§ 8)."""
-    held: dict[str, str] = {}
+def held_titles(titles: Titler) -> Titler:
+    """`titles`, each identifier read once however often it is named."""
+    held: dict[str, tuple[Optional[str], Optional[str]]] = {}
 
-    def name(identifier: str) -> str:
+    def read(identifier: str) -> tuple[Optional[str], Optional[str]]:
         bare = _bare(identifier)
         if bare not in held:
-            title, why = titles(bare)
-            held[bare] = named_work.named(bare, title, why)
+            held[bare] = titles(bare)
         return held[bare]
+
+    return read
+
+
+def namer_from(titles: Titler) -> Namer:
+    """Each identifier named for the person with its title (§ 8)."""
+    def name(identifier: str) -> str:
+        title, why = titles(identifier)
+        return named_work.named(_bare(identifier), title, why)
 
     return name
 
@@ -201,12 +209,18 @@ def read_titles(root: str) -> Titler:
     return load.titles_from(tracker, root)
 
 
-def _steps_named(steps: list[str], name: Namer) -> list[str]:
-    """The plan's steps with each identifier they name followed by its title."""
-    def titled(match: re.Match[str]) -> str:
-        return name(match.group("number") or match.group("key") or match.group(0))
+def _steps_named(steps: list[str], titles: Titler, key: Optional[str]) -> list[str]:
+    """The plan's steps with every piece of work they name followed by its title.
 
-    return [IDENTIFIER.sub(titled, step) for step in steps]
+    ⛔ Found by the grammar the question guard reads (`named_work`), never by `IDENTIFIER`: that
+    pattern also matches what is no item (an encoding's name), which `recommend` alone filters,
+    and it misses work named in words (*PR 598*), so a step shown through it is either asked
+    about a token or left bare.
+    """
+    def title_of(identifier: str) -> str:
+        return named_work.title_part(*titles(identifier))
+
+    return [named_work.titled_text(step, title_of, key) for step in steps]
 
 
 def question_for(plan: save.Plan, candidates: Optional[list[str]],
@@ -324,9 +338,10 @@ def decide(
     blank["plan"] = plan
     blank["candidates"] = list(candidates or [])
     blank["ordering_unread"] = None if candidates is not None else why
-    name = namer_from(titles or read_titles(root))
+    read = held_titles(titles or read_titles(root))
+    name = namer_from(read)
     blank["candidates_named"] = [name(one) for one in blank["candidates"]]
-    blank["steps_named"] = _steps_named(plan["steps"], name)
+    blank["steps_named"] = _steps_named(plan["steps"], read, named_work.project_key(root))
     question = question_for(plan, candidates, name)
     blank["question"] = question
     where = (
@@ -655,6 +670,16 @@ def self_test() -> int:
         print("\nthe rule, held:")
         suite.ok("every candidate, option and step names its work by title, an unread one said so",
                  _holds_titled(_real, side))
+        asked: list[str] = []
+
+        def recording(identifier: str) -> tuple[Optional[str], Optional[str]]:
+            asked.append(identifier)
+            return _titles(identifier)
+
+        steps = _steps_named(["land PR 598, then " + "UTF" + "-8 and #12"], recording, None)
+        suite.ok("a step's work named in words is titled, and a token that is no item is not "
+                 "asked about", asked == ["12", "598"] and named_work.bare(steps[0]) == [],
+                 f"asked {asked}, shown {steps}")
         suite.ok("an item named goes on, and neither the plan nor the ordering is read",
                  _holds_named(_real))
         suite.ok("no plan recorded goes on the ordering, saying so in one line",

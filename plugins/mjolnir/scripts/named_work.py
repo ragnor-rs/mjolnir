@@ -21,11 +21,13 @@ since a question names an item once in its text and again in a short option labe
 names it once and then by number. ⚠️ So a reference titled once and later meant as another item
 is missed; the person reading it covers that.
 
-Measured on 2026-12-15 over every question this repository's sessions had put: 301 of 328 named
+Measured on 2026-12-15 over every question this repository's sessions had put: 302 of 330 named
 work by number alone, nearly all a change offered for merge by its number with no title of its
-own. Two false shapes were found. A release after an act (*finish 0.2.0*) is excluded below. A
-position in a list written as an item (*item 8 is blocked by 1 and 2*) cannot be told from a
-tracker's item by grammar, so it is refused, and rewording it is the cost.
+own. The false shapes found there and by the review's critic are excluded below: a version or a
+time after an act (*finish 0.2.0*, *start 10:30*), a count after one (*start 2 agents*), and a
+colour in an option's preview. A position in a list written as an item (*item 8 is blocked by 1
+and 2*) cannot be told from a tracker's item by grammar, so it is refused, and rewording it is the
+cost.
 
 Usage:
     named_work.py hook                 read a PreToolUse payload on stdin, answer on stdout
@@ -42,9 +44,9 @@ import json
 import re
 import sys
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Optional, Protocol
+from typing import NamedTuple, Optional, Protocol
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -66,25 +68,49 @@ QUESTION_TOOL = "AskUserQuestion"
 # not bare: the person is told the title exists and was not read, never left with a number alone.
 UNREAD = "title unread"
 
-# The words prose puts before a work number: its nouns, and the acts a question offers on it, as in
-# *Take 4*, the form issue 701 measured. ⚠️ A closed list, safe in the direction that matters: a
-# word it does not carry leaves a bare reference missed, never one invented.
-_WORDS = (r"(?:issues?|items?|PRs?|pull\s+requests?|changes?|tickets?|cards?|tasks?"
-          r"|branch(?:es)?|take|start|claim|land|merge|review|finish|close|reopen)")
-_BY_HASH = r"(?<![\w&/#])#(?P<hash>\d+)\b"
-# ⚠️ Not a version: *finish 0.2.0* names a release, measured as a false refusal before this.
-_BY_WORD = rf"(?i:\b{_WORDS})\s+#?(?P<word>\d+)\b(?!\.\d)"
+# The words prose puts before a work number. ⚠️ Closed lists, safe in the direction that matters: a
+# word they do not carry leaves a bare reference missed, never one invented.
+_NOUNS = r"(?:issues?|items?|PRs?|pull\s+requests?|changes?|tickets?|cards?|tasks?|branch(?:es)?)"
+# The acts a question offers on work, as in *Take 4*, the form issue 701 measured. ⚠️ A number after
+# one of these followed by a noun is a count (*start 2 agents*, *review 3 files*), so only a number
+# followed by punctuation, the end, or a joining word reads as work.
+_VERBS = r"(?:take|start|claim|land|merge|review|finish|close|reopen)"
+_JOINING = r"(?:or|and|now|next|then|first|instead|before|after)"
+# ⚠️ Neither a version nor a time: *finish 0.2.0* and *start 10:30* name no work.
+_NOT_A_FIGURE = r"\b(?![.:]\d)"
+# `#7`, or `owner/repo#7` as a host writes a reference to another repository: the guard stands at
+# the start of the whole reference, so `abc#7` and an entity such as `&#39;` are no reference.
+_BY_HASH = r"(?<![\w&/#])(?:[\w.-]+/[\w.-]+)?#(?P<hash>\d+)" + _NOT_A_FIGURE
+_BY_NOUN = rf"(?P<noun>(?i:\b{_NOUNS}))\s+#?(?P<word>\d+)" + _NOT_A_FIGURE
+_A_COUNT = re.compile(rf"\s+(?!(?i:{_JOINING})\b)[a-z]")
+_BY_VERB = rf"(?i:\b{_VERBS})\s+#?(?P<verb>\d+)" + _NOT_A_FIGURE
+# More numbers a noun or an act governs, as in *PRs 598 and 599* or *take 580 or 582*: each is a
+# reference of its own.
+_MORE = re.compile(r"\s*(?:,|&|\band\b|\bor\b)\s*#?(\d+)" + _NOT_A_FIGURE)
+# The nouns that name a change rather than an item: § 8 asks a change for its title and the item
+# it is for, so one named this way is held to both.
+_CHANGE = re.compile(r"(?i)^(?:PRs?|pull\s+requests?|changes?)$")
 # A title is quoted as the tracker holds it, so an opening quote is what follows a titled
-# reference, after at most a separator; or what closes just before it, `"Title" (#7)`.
-_TITLE_AFTER = re.compile(r'^\s*[:,(\-–—]?\s*(?:["“«„]|\(?\s*' + UNREAD + r")")
-_TITLE_BEFORE = re.compile(r'["”»]\s*[(\[]?\s*$')
-# Code is not prose put to a person: a fence or a span is skipped.
+# reference, after at most a separator; or what closes just before it, `"Title" (#7)`. A straight
+# single quote counts only after a space or a separator, so a possessive (`#7's`) is no title.
+_TITLE_AFTER = re.compile(r"^\s*[:,(\-–—]?\s*(?:[\"“«„‘]|\(?\s*" + UNREAD + r")"
+                          r"|^(?:\s+|\s*[:,(\-–—]\s*)'[^'\n]+'")
+_TITLE_BEFORE = re.compile(r"[\"”»’]\s*[(\[]?\s*$|[^\s']'\s*[(\[]?\s*$")
+# Code is not prose put to a person: a fence or a span is skipped. ⚠️ A span holding a reference
+# and nothing else (`` `#4` ``) is how prose formats a number, so it is read as prose.
 _CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
+_ONLY_A_REFERENCE = re.compile(r"`(?:[\w.-]+/[\w.-]+)?#\d+`|`[A-Z][A-Z0-9]+-\d+`")
 
 
 def _blanked(match: re.Match[str]) -> str:
-    """Code replaced by as many spaces, so every later position still indexes the same text."""
-    return " " * len(match.group(0))
+    """Code replaced by as many spaces, so every later position still indexes the same text.
+
+    A span that is a reference alone keeps the reference, only its backticks blanked.
+    """
+    span = match.group(0)
+    if _ONLY_A_REFERENCE.fullmatch(span):
+        return " " + span[1:-1] + " "
+    return " " * len(span)
 
 
 def _block(value: object) -> dict[str, object]:
@@ -119,28 +145,68 @@ def _position_titled(text: str, at: int) -> bool:
 
 
 def _pattern(key: Optional[str]) -> re.Pattern[str]:
-    parts = [_BY_HASH, _BY_WORD]
+    parts = [_BY_HASH, _BY_NOUN, _BY_VERB]
     if key:
         parts.append(rf"\b(?P<key>{re.escape(key)}-\d+)\b")
     return re.compile("|".join(parts))
 
 
-def references(text: str, key: Optional[str] = None) -> dict[str, bool]:
-    """Each work reference the text makes, in order, and whether any occurrence carries a title.
+class Occurrence(NamedTuple):
+    """One place a text names work: the identifier, where it ends, and how it is named there."""
 
-    `#7`, `PR 7` and `item #7` are one reference, `7`: on a host where items and changes share a
-    sequence they are one number, and on one where they do not, a title tells them apart.
-    """
+    identifier: str
+    end: int
+    titled: bool
+    change: bool
+
+
+def occurrences(text: str, key: Optional[str] = None) -> list[Occurrence]:
+    """Every place the text names work by number, in order, each read for a title beside it."""
     plain = _CODE.sub(_blanked, text)
-    found: dict[str, bool] = {}
+    found: list[Occurrence] = []
+
+    def add(one: str, start: int, end: int, change: bool) -> None:
+        titled = bool(_TITLE_AFTER.match(plain[end:]) or _TITLE_BEFORE.search(plain[:start])
+                      or _position_titled(plain, start))
+        found.append(Occurrence(one, end, titled, change))
+
     for match in _pattern(key).finditer(plain):
-        one = match.group("hash") or match.group("word") or match.group("key")
+        one = match.group("hash") or match.group("word") or match.group("verb") or match.group("key")
         if not one:
             continue
-        titled = bool(_TITLE_AFTER.match(plain[match.end():])
-                      or _TITLE_BEFORE.search(plain[:match.start()])
-                      or _position_titled(plain, match.start()))
-        found[one] = found.get(one, False) or titled
+        noun = match.group("noun")
+        change = bool(noun and _CHANGE.match(noun))
+        group = [(one, match.start(), match.end())]
+        if noun or match.group("verb"):
+            at = match.end()
+            while more := _MORE.match(plain, at):
+                group.append((more.group(1), more.start(1), more.end()))
+                at = more.end()
+        # A list after an act whose last number a noun follows is a count, *start 2 or 3 agents*.
+        if match.group("verb") and _A_COUNT.match(plain, group[-1][2]):
+            continue
+        for number, start, end in group:
+            add(number, start, end, change)
+    return found
+
+
+def references(text: str, key: Optional[str] = None) -> dict[str, bool]:
+    """Each work reference the text makes, in order, and whether it is named as § 8 asks.
+
+    `#7`, `PR 7` and `item #7` are one reference, `7`: on a host where items and changes share a
+    sequence they are one number, and on one where they do not, a title tells them apart. A
+    reference counts as named where any occurrence carries a title. A change named as a change
+    counts only where the text also names, titled, another piece of work: the item it is for.
+    """
+    seen = occurrences(text, key)
+    titled = {one.identifier for one in seen if one.titled}
+    changes = {one.identifier for one in seen if one.change}
+    found: dict[str, bool] = {}
+    for one in seen:
+        named_here = one.identifier in titled
+        if one.identifier in changes:
+            named_here = named_here and bool(titled - {one.identifier})
+        found[one.identifier] = found.get(one.identifier, False) or named_here
     return found
 
 
@@ -149,40 +215,66 @@ def bare(text: str, key: Optional[str] = None) -> list[str]:
     return [one for one, titled in references(text, key).items() if not titled]
 
 
+def title_part(title: Optional[str], why: Optional[str] = None) -> str:
+    """What follows a work number for the person: `"Its title"`, or the title said to be unread."""
+    if title:
+        return f'"{title}"'
+    return f"({UNREAD}{': ' + why if why else ''})"
+
+
 def named(identifier: str, title: Optional[str], why: Optional[str] = None) -> str:
     """One item named for the person: `#7 "Its title"`, or the title said to be unread."""
     shown = f"#{identifier}" if identifier.isdigit() else identifier
-    if title:
-        return f'{shown} "{title}"'
-    return f"{shown} ({UNREAD}{': ' + why if why else ''})"
+    return f"{shown} {title_part(title, why)}"
+
+
+def titled_text(text: str, title_of: Callable[[str], str], key: Optional[str] = None) -> str:
+    """`text` with `title_of(identifier)` written after every place it names work untitled.
+
+    The grammar is the one `bare` reads, so text this returns is text `bare` finds nothing in.
+    """
+    said = text
+    for one in reversed(occurrences(text, key)):
+        if not one.titled:
+            said = f"{said[:one.end]} {title_of(one.identifier)}{said[one.end:]}"
+    return said
 
 
 # ---- the question --------------------------------------------------------------------------
 
 
 def question_text(tool_input: Mapping[str, object]) -> str:
-    """Every string the question tool shows the person, one to a line."""
+    """Every string the question tool shows the person as prose, one to a line.
+
+    ⚠️ An option's `preview` is left out: it carries a mockup or a code snippet, where `#333` is a
+    colour rather than work, and code is not read anywhere else here either.
+    """
     said: list[str] = []
     for asked in _items(tool_input.get("questions")):
         question = _block(asked)
         fields = [question.get("question"), question.get("header")]
         for offered in _items(question.get("options")):
             option = _block(offered)
-            fields.extend(option.get(name) for name in ("label", "description", "preview"))
+            fields.extend(option.get(name) for name in ("label", "description"))
         said.extend(value for value in fields if isinstance(value, str))
     return "\n".join(said)
 
 
-def _states_a_configuration(cwd: Optional[str]) -> bool:
-    """Whether the project this event names states a configuration (§ 7); no where unreachable."""
+def _project_root(cwd: Optional[str]) -> Optional[str]:
+    """The root the event's configuration is stated at (§ 7), or None where it states none.
+
+    ⛔ One root for both readings the hook takes, whether a configuration is stated and which key
+    the tracker writes, so a question asked from a subdirectory reads the project's key too.
+    """
     try:
         import config  # noqa: PLC0415 -- the path is set at the top
-        return bool(config.configured(config.hook_root(cwd)))
-    except Exception:  # noqa: BLE001 -- an unreachable reader answers no, the silent direction
-        return False
+        root = config.hook_root(cwd)
+        return root if config.configured(root) else None
+    except Exception:  # noqa: BLE001 -- an unreachable reader answers none, the silent direction
+        return None
 
 
-def _key(root: Optional[str]) -> Optional[str]:
+def project_key(root: Optional[str]) -> Optional[str]:
     """The key this project's tracker puts before a number, or None."""
     try:
         import load  # noqa: PLC0415 -- the one reading of the key
@@ -208,11 +300,11 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
     if payload.get("tool_name") != QUESTION_TOOL:
         return {}
     cwd = payload.get("cwd")
-    where = cwd if isinstance(cwd, str) else None
-    if not (configured if configured is not None else _states_a_configuration(where)):
+    root = _project_root(cwd if isinstance(cwd, str) else None)
+    if not (configured if configured is not None else root is not None):
         return {}
     found = bare(question_text(_block(payload.get("tool_input"))),
-                 key if key is not None else _key(where))
+                 key if key is not None else project_key(root))
     if not found:
         return {}
     listed = ", ".join(f"#{one}" if one.isdigit() else one for one in found)
@@ -295,6 +387,14 @@ def self_test() -> int:
         ("a plan step echoed by number beside a titled option", _payload(
             'Take #12 "Fix the reader"', question="The plan says doing #59, then #12.")),
         ("a keyed item with no title", _payload(f"Take {key}-7")),
+        ("a change named by its repository and number", _payload(
+            "Yes", question="Merge owner/repo#472 now?")),
+        ("the second of two changes a noun governs", _payload(
+            "Yes", question='Land PRs 598 "Pace the waits" and 599?')),
+        ("a reference formatted as code and nothing else", _payload("Take `#4` now?")),
+        ("a change titled without the item it is for", _payload(
+            "Yes", question='Land PR 598 "Pace the waits" before the release?')),
+        ("a candidate taken by number and joined to another", _payload("Take 580 or 582")),
     ):
         said = answer(payload, key=key, configured=True)
         check(label, _refused(said), json.dumps(said))
@@ -310,8 +410,17 @@ def self_test() -> int:
         ("the title said to be unread", _payload(f"Take #4 ({UNREAD}: the tracker said no)")),
         ("titled in the question, by number in a short label", _payload(
             "Take #4", question='Take #4 "Read the plan first", or other work?')),
-        ("a change titled after its word form", _payload(
-            "Yes", question='Land PR 598 "Pace the waits" before the release?')),
+        ("a change titled, with the item it is for titled", _payload(
+            "Yes", question='Land PR 598 "Pace the waits" (closes #591 "Name the scripts")?')),
+        ("the title in single quotes after a space", _payload("Take #4 'Read the plan first'")),
+        ("a count after an act", _payload("Start 2 agents in parallel, or review 3 files first?")),
+        ("a list of counts after an act", _payload("Start 2 or 3 agents?")),
+        ("a time after an act", _payload("Start 10:30 tomorrow, or 14:00?")),
+        ("a colour in an option's preview", {
+            "tool_name": QUESTION_TOOL, "cwd": "/nowhere", "tool_input": {"questions": [{
+                "question": "Which header style?", "header": "Style",
+                "options": [{"label": "Dark", "description": "",
+                             "preview": "h1 { color: #333; }"}]}]}}),
         ("a keyed item titled", _payload(f'Take {key}-7 "Bill per deliverable"')),
         ("numbers that name no work", _payload(
             "Step 2 of the plan", question="§ 12 says 3 things on 2026-12-11; see UTF-8.")),
@@ -333,6 +442,10 @@ def self_test() -> int:
     check("a title unread is said to be unread, and the reference is not bare",
           UNREAD in shown and bare(shown) == [], shown)
     check("a keyed identifier is given no hash", named(f"{key}-7", "X") == f'{key}-7 "X"')
+    step = titled_text("land PR 598, then #12 and UTF-8", lambda one: title_part(f"T{one}"))
+    check("titled_text titles every form bare reads, and nothing that is no work",
+          step == 'land PR 598 "T598", then #12 "T12" and UTF-8' and bare(step) == [], step)
+    check("a possessive after a number is no title", bare("#4's owner") == ["4"])
     statement = ('Work: "Read the plan first"\nItem: #4 — open — https://host/o/r/issues/4\n'
                  "PR: #5 — open — https://host/o/r/pull/5\n")
     check("a reply's position statement names its item and change by its own lines",
@@ -403,7 +516,7 @@ def main(argv: list[str]) -> int:
         except OSError as error:
             print(f"{args.file} could not be read ({error})", file=sys.stderr)
             return 2
-        found = bare(text, _key(args.root))
+        found = bare(text, project_key(args.root))
         if not found:
             print(f"Every work reference in {args.file} carries its title ({CITATION}).")
             return 0
