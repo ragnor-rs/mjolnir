@@ -145,7 +145,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
 ```
 
 - **Asked without the wait first.** It is one pass, and a change whose runs already concluded
-  is answered without a watch.
+  is answered without a wait.
 - **`ended: settled`** ⇒ every reached workflow has a run and every run concluded; the readings
   are under `runs`.
 - **`ended: timed_out` or `not_waited`** ⇒ the reached workflows with no run are named under
@@ -160,8 +160,8 @@ The commit is written whole: the operation refuses anything shorter. A capabilit
 reports the fallback the port states — the listing through `runs_for_ref`, the reached set through
 `covers` and each run through `conclusion` — and a capability that is present and did not answer is
 a *failed* outcome; neither is *no run*, and a role says which of the three it had. A sleep and a
-poll of the role's own are each refused by the rule: the one paced re-listing is inside the
-operation, for a run the host has not created yet.
+poll of the role's own are each refused by the rule: the one paced reading is inside the
+operation, within the request budget § 29 states.
 
 The host's own conclusion word never reaches this role, by
 [`§ 29`](../../config/schema.md#the-run-operations-and-what-each-absence-does): one word arrives on

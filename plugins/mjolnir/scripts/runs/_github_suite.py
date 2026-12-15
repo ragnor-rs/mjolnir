@@ -113,15 +113,6 @@ class _Host:
     for, so a refactor that reorders calls does not redden it and a call that
     moves to the wrong endpoint does.
 
-    ⛔ **It models the client's exit status**, which is what makes the two
-    decisions about the watch assertable at all. Without it, forcing
-    `tolerate_exit` to `False` on every call left this suite green: the fake took
-    the keyword and dropped it, so the arm labelled *a run that failed is still
-    an answer* was about something the double could not represent. Measured.
-
-    ⛔ **And it records the timeout**, for the same reason: deleting the watch's
-    own long timeout changed nothing a suite reading only the arguments could see.
-
     ⛔ Every call's `writes` is recorded, which is what makes § 29's read-only
     property an assertion rather than a claim.
     """
@@ -131,12 +122,9 @@ class _Host:
         answers: Mapping[str, object] | None = None,
         *,
         fail_on: str | None = None,
-        exit_on: dict[str, int] | None = None,
     ) -> None:
         self.answers: dict[str, object] = dict(answers or {})
         self.fail_on = fail_on
-        # `{what the call contains: the status the client exits with}`.
-        self.exit_on = exit_on or {}
         self.calls: list[tuple[str, bool, int]] = []
 
     def __call__(
@@ -146,11 +134,6 @@ class _Host:
         self.calls.append((shown, writes, timeout))
         if self.fail_on and self.fail_on in shown:
             raise port.HostUnavailable(f"`gh {shown}` failed: the host said no")
-        for key, status in self.exit_on.items():
-            if key in shown and status and not tolerate_exit:
-                # Exactly what the real transport does with a non-zero exit it
-                # was not told to tolerate.
-                raise port.HostUnavailable(f"`gh {shown}` failed: exit {status}")
         for key, answer in self.answers.items():
             if key in shown:
                 if isinstance(answer, _Sequence):
@@ -172,11 +155,6 @@ class _Host:
     def asked(self) -> list[str]:
         return [shown for shown, _writes, _timeout in self.calls]
 
-    def timeout_of(self, fragment: str) -> int | None:
-        for shown, _writes, timeout in self.calls:
-            if fragment in shown:
-                return timeout
-        return None
 
 
 # What the host's client prints when the host refuses a call for a rate limit:
@@ -200,16 +178,30 @@ class _Client:
 
     ⛔ Stands in for `subprocess` inside the module under test, so the real
     transport reads what the client printed -- which is the only place a refusal
-    for a rate limit can be told from a failed run's watch. Each key's answers are
-    taken in turn, the last repeated; every call is appended to `events`, which a
-    pause appends to as well, so the order of the two is what an arm reads.
+    for a rate limit can be told from a failure that is none. Each key's answers
+    are taken in turn, the last repeated; an answer of None sends that call to the
+    planted host instead, so a read refused and then answering is one key. Every
+    call is appended to `events`, which a pause appends to as well, so the order
+    of the two is what an arm reads.
     """
 
     TimeoutExpired = subprocess.TimeoutExpired
 
-    def __init__(self, printed: dict[str, list[_Printed]], events: list[str]) -> None:
+    def __init__(self, printed: dict[str, list[_Printed | None]], events: list[str]) -> None:
         self.printed = printed
         self.events = events
+
+    def taken(self, shown: str) -> bool:
+        """Whether the next answer for `shown` is this client's, None ones taken in turn."""
+        key = next((key for key in self.printed if key in shown), None)
+        if key is None:
+            return False
+        answers = self.printed[key]
+        if answers[0] is not None:
+            return True
+        if len(answers) > 1:
+            answers.pop(0)
+        return False
 
     def run(self, command: list[str], **_keywords: object) -> _Printed:
         shown = " ".join(command[1:])
@@ -219,7 +211,9 @@ class _Client:
         written = " ".join(word for word in command[1:] if word != "--include")
         for key, answers in self.printed.items():
             if key in written:
-                return answers.pop(0) if len(answers) > 1 else answers[0]
+                printed = answers.pop(0) if len(answers) > 1 else answers[0]
+                if printed is not None:
+                    return printed
         raise AssertionError(f"the suite's client has no answer for `gh {shown}`")
 
 
@@ -234,7 +228,7 @@ def _through(client: _Client, host: _Host) -> object:
         args: list[str], *, parse: bool, timeout: int, tolerate_exit: bool, writes: bool
     ) -> object:
         shown = " ".join(args)
-        if not any(key in shown for key in client.printed):
+        if not client.taken(shown):
             client.events.append(f"call {shown}")
             return host(
                 args, parse=parse, timeout=timeout, tolerate_exit=tolerate_exit, writes=writes
@@ -636,6 +630,11 @@ def self_test() -> int:
         return -1
 
     was = implementation.TRANSPORT
+    # ⛔ From the first check on: every wait in this kind is paced, so a check
+    # asking for one before the clock is planted would sleep for real.
+    clock = _Clock()
+    implementation.CLOCK = clock
+    implementation.PAUSE = clock.pause
     try:
         spec = port.port_spec(PORT)
         operations = f"{spec.prefix}.operations"
@@ -918,7 +917,12 @@ def self_test() -> int:
 
         # And a change that does not conflict is listed and waited on as before,
         # its merge state read first.
-        clean = _Host(_answers(_view("MERGEABLE", "CLEAN")))
+        clock.now, clock.paused = 0.0, []
+        clean = _Host({
+            **_answers(_view("MERGEABLE", "CLEAN")),
+            f"actions/runs/{A_RUN}": _Sequence(
+                _run_record(conclusion=None), _run_record(conclusion=PASSED)),
+        })
         on_clean = _port(clean)
         clean_listing = on_clean.invoke("runs_for_ref", A_COMMIT, A_CHANGE)
         on_clean.invoke("conclusion", A_RUN, "wait", A_CHANGE)
@@ -930,7 +934,9 @@ def self_test() -> int:
         check(
             "and its runs are listed and waited on",
             _count(answer(clean_listing).get("runs")) == 1
-            and position(clean.asked, "run watch") >= 0,
+            and sum(shown.endswith(f"actions/runs/{A_RUN}") for shown in clean.asked) == 2
+            and clock.paused == [implementation.LIST_SECONDS]
+            and position(clean.asked, "run watch") == -1,
             f"asked {clean.asked!r}",
         )
         check(
@@ -1060,24 +1066,30 @@ def self_test() -> int:
             not any("run watch" in asked for asked in unconcluded.asked),
             f"asked {unconcluded.asked!r}",
         )
-        # ⛔ Asked to wait, the host's own blocking client is what runs -- never a
-        # sleep and never a poll (§ 2). ⚠️ And its exit status is not read: the
-        # client exits non-zero for a run that failed, which is an answer.
-        watched = _Host(_answers({
-            f"actions/runs/{A_RUN}": _run_record(conclusion="failure"),
-        }))
+        # ⛔ Asked to wait, the run is read again at `LIST_SECONDS` until it
+        # concludes: one request a pass, and never the client's own watch, which
+        # polls every three seconds (issue 695).
+        clock.now, clock.paused = 0.0, []
+        watched = _Host({
+            **_answers(),
+            f"actions/runs/{A_RUN}": _Sequence(
+                _run_record(conclusion=None), _run_record(conclusion=None),
+                _run_record(conclusion="failure"),
+            ),
+        })
         waited = _port(watched).invoke("conclusion", A_RUN, "yes")
+        run_reads = [
+            shown for shown in watched.asked if shown.endswith(f"actions/runs/{A_RUN}")
+        ]
         check(
-            "asked to wait, the host's own watch is what blocks",
-            any("run watch" in asked for asked in watched.asked),
+            "asked to wait, no watch is asked of the host's client",
+            not any("run watch" in asked for asked in watched.asked),
             f"asked {watched.asked!r}",
         )
         check(
-            "and the watch happens before the run is read",
-            position(watched.asked, "run watch") >= 0
-            and position(watched.asked, "run watch")
-            < position(watched.asked, f"actions/runs/{A_RUN}"),
-            f"asked {watched.asked!r}",
+            "and the run is read once a pass, each pass paced at the stated interval",
+            len(run_reads) == 3 and clock.paused == [implementation.LIST_SECONDS] * 2,
+            f"asked {watched.asked!r}, paused {clock.paused!r}",
         )
         check(
             "and a run that failed is still an answer rather than a failed call",
@@ -1408,45 +1420,34 @@ def self_test() -> int:
                 f"got {str(unwalked)!r}",
             )
 
-        # --- the watch's own two decisions -----------------------------------
+        # --- a wait that runs out --------------------------------------------
         #
-        # ⛔ Both are held against a transport that models an exit status, which
-        # is what makes them assertable at all: with the status dropped, forcing
-        # `tolerate_exit` to `False` everywhere left this suite green.
-        exiting = _Host(
-            _answers({f"actions/runs/{A_RUN}": _run_record(conclusion=FAILED)}),
-            exit_on={"run watch": 1},
-        )
-        tolerated = _port(exiting).invoke("conclusion", A_RUN, "yes")
+        # ⛔ A run still unconcluded at the bound is the wait running out, said
+        # as that with precondition 4, and never an invitation to ask for the
+        # wait the caller just asked for.
+        clock.now, clock.paused = 0.0, []
+        never = _Host(_answers({f"actions/runs/{A_RUN}": _run_record(conclusion=None)}))
+        ran_out_of = _port(never).invoke("conclusion", A_RUN, "yes")
         check(
-            "a watch whose client exits non-zero is still an answer about the run",
-            tolerated.performed
-            and answer(tolerated)["reading"] == host_checks.FAILED,
-            f"got {str(tolerated)!r}",
-        )
-        check(
-            "and the watch is given the longer timeout of the two",
-            exiting.timeout_of("run watch") == implementation.WATCH_SECONDS
-            and exiting.timeout_of(f"actions/runs/{A_RUN}")
-            == implementation.CALL_SECONDS,
-            f"watched for {exiting.timeout_of('run watch')!r}",
-        )
-        # ⛔ A wait that returned on a run the host still has not concluded is a
-        # **failed call**: the watch did not follow the run to its end. Reported
-        # as precondition 4 it told the caller to ask for the wait they just
-        # asked for, which is a loop for a role and nonsense for a person.
-        unfollowed = _port(_Host(_answers({
-            f"actions/runs/{A_RUN}": _run_record(conclusion=None),
-        }))).invoke("conclusion", A_RUN, "yes")
-        check(
-            "a wait that returned on an unconcluded run is a failed call",
-            unfollowed.failed and not unfollowed.performed,
-            f"got {str(unfollowed)!r}",
+            "a wait on a run that never concludes ends at the bound as timed out",
+            ran_out_of.performed and answer(ran_out_of).get("timed_out") is True
+            and answer(ran_out_of)["reading"] is None
+            and _within("precondition 4", answer(ran_out_of)["unanswered"])
+            and clock.now >= implementation.WATCH_SECONDS,
+            f"got {str(ran_out_of)!r}",
         )
         check(
             "and does not tell the caller to ask for the wait they asked for",
-            "ask for the wait" not in unfollowed.detail,
-            f"got {unfollowed.detail!r}",
+            "ask for the wait" not in str(answer(ran_out_of).get("unanswered")),
+            f"got {answer(ran_out_of)!r}",
+        )
+        check(
+            "and its reads keep the bound: one a pass, never faster than the interval",
+            all(seconds == implementation.LIST_SECONDS for seconds in clock.paused)
+            and sum(
+                shown.endswith(f"actions/runs/{A_RUN}") for shown in never.asked
+            ) == len(clock.paused) + 1,
+            f"paused {clock.paused!r}",
         )
 
         # --- the step count's own two readings -------------------------------
@@ -1724,20 +1725,33 @@ def self_test() -> int:
             f"answered {arrived!r}, paused {clock.paused!r}",
         )
 
-        # A run that exists and has not concluded is watched, not paced.
+        # A run that exists and has not concluded is read again, paced, and
+        # never watched in the host's own client (issue 695).
         clock.now, clock.paused = 0.0, []
         in_flight = _suite(SECOND_RUN, SECOND_WORKFLOW, status="IN_PROGRESS", conclusion=None)
         watching = _Host(_settling(_Sequence(
+            _listing(_suite(A_RUN, A_WORKFLOW), in_flight),
             _listing(_suite(A_RUN, A_WORKFLOW), in_flight),
             both,
         )))
         watched_answer = answer(_port(watching, TWO_REACHING).invoke(
             "settle", A_COMMIT, A_CHANGE, "wait"))
         check(
-            "an unconcluded run is waited on in the host's own blocking client",
-            watched_answer.get("settled") is True and not clock.paused
-            and position(watching.asked, f"run watch {SECOND_RUN}") >= 0,
+            "an unconcluded run is read again at the stated interval, never watched",
+            watched_answer.get("settled") is True
+            and clock.paused == [implementation.LIST_SECONDS] * 2
+            and not any("run watch" in shown for shown in watching.asked),
             f"answered {watched_answer!r}, asked {watching.asked!r}",
+        )
+        light = [shown for shown in watching.asked if "checkSuites(first: 100" in shown]
+        heavy = [shown for shown in watching.asked if "checkSuites(first: 15" in shown]
+        check(
+            "a pass reads the light listing, and the listing carrying steps is read once",
+            len(light) == 3 and len(heavy) == 1
+            and position(watching.asked, "checkSuites(first: 15")
+            > max(index for index, shown in enumerate(watching.asked)
+                  if "checkSuites(first: 100" in shown),
+            f"asked {watching.asked!r}",
         )
         unwaited = answer(_port(_Host(_settling(_listing(
             _suite(A_RUN, A_WORKFLOW), in_flight))), TWO_REACHING).invoke(
@@ -1805,29 +1819,21 @@ def self_test() -> int:
             == [shown for shown in cut.asked if f"actions/runs/{A_RUN}/jobs" in shown],
             f"answered {counted!r}, asked {cut.asked!r}",
         )
-        # f1: a watch that reaches the bound is the wait running out, never a
-        # failed call -- the clock moves during the watch, as it does for real.
+        # f1: a run that never concludes ends the wait at the bound as timed
+        # out, never as a failed call -- and every pass is paced.
         clock.now, clock.paused = 0.0, []
         bounded = _Host(_settling(_listing(_suite(A_RUN, A_WORKFLOW), in_flight)))
-
-        def timing_out(
-            args: list[str], *, parse: bool, timeout: int, tolerate_exit: bool, writes: bool
-        ) -> object:
-            clock.now += 0.3
-            if args[:2] == ["run", "watch"]:
-                clock.now += timeout
-                raise port.HostUnavailable(f"`gh run watch` timed out after {timeout}s")
-            return bounded(
-                args, parse=parse, timeout=timeout, tolerate_exit=tolerate_exit, writes=writes
-            )
-
-        on_bound = _port(bounded, TWO_REACHING)
-        implementation.TRANSPORT = timing_out
-        ran_out = on_bound.invoke("settle", A_COMMIT, A_CHANGE, "wait")
+        ran_out = _port(bounded, TWO_REACHING).invoke("settle", A_COMMIT, A_CHANGE, "wait")
         check(
-            "a watch that reaches the bound ends the wait as timed out, never as a failed call",
-            not ran_out.failed and answer(ran_out).get("ended") == "timed_out",
+            "a run that never concludes ends the wait as timed out, never as a failed call",
+            not ran_out.failed and answer(ran_out).get("ended") == "timed_out"
+            and all(seconds == implementation.LIST_SECONDS for seconds in clock.paused),
             f"answered {ran_out!r} {answer(ran_out)!r}",
+        )
+        check(
+            "and no call of the wait asks for the host client's own watch",
+            not any("run watch" in shown for shown in bounded.asked),
+            f"asked {bounded.asked!r}",
         )
 
         # f2: a head that moved past the commit asked about is said at once.
@@ -1928,49 +1934,41 @@ def self_test() -> int:
             f"answered {stated_wait!r} {stated_wait.wait!r}, asked {events!r}",
         )
 
-        # ⛔ The watch: refused twice, then answering. Paused out inside the
-        # bound, each pause straight after the refusal it waits on, and the
-        # third watch made once.
+        # ⛔ A pass's read refused twice, then answering: paused out inside the
+        # bound, each pause straight after the refusal it waits on, and the read
+        # made once more after the last.
         clock.now, clock.paused = 0.0, []
         events.clear()
-        watch = f"run watch {SECOND_RUN}"
-        twice = _Client({watch: [
-            _Printed(1, "", PRIMARY_LIMIT), _Printed(1, "", PRIMARY_LIMIT), _Printed(0),
+        light = "checkSuites(first: 100"
+        twice = _Client({light: [
+            _Printed(1, "", PRIMARY_LIMIT), _Printed(1, "", PRIMARY_LIMIT), None,
         ]}, events)
-        implementation.TRANSPORT = _through(twice, _Host(_settling(_Sequence(
-            _listing(_suite(A_RUN, A_WORKFLOW), in_flight),
-            _listing(_suite(A_RUN, A_WORKFLOW), in_flight),
-            _listing(_suite(A_RUN, A_WORKFLOW), in_flight),
-            both,
-        ))))
+        implementation.TRANSPORT = _through(twice, _Host(_settling(both)))
         waited_out = answer(port.Port(
             _configuration(TWO_REACHING), port.port_spec(PORT)
         ).invoke("settle", A_COMMIT, A_CHANGE, "wait"))
         pauses = [index for index, event in enumerate(events) if event.startswith("pause")]
-        watches = [event for event in events if watch in event]
         check(
-            "settle waits out a refused watch inside its own bound, then settles",
+            "settle waits out a refused read inside its own bound, then settles",
             waited_out.get("settled") is True and clock.paused == [60, 120],
             f"answered {waited_out!r}, paused {clock.paused!r}",
         )
         check(
-            "each pause comes straight after the refused watch, with no call made during it",
-            len(pauses) == 2 and all(watch in events[index - 1] for index in pauses)
+            "each pause comes straight after the refused read, with no call made during it",
+            len(pauses) == 2 and all(light in events[index - 1] for index in pauses)
             and all(index + 1 < len(events) and not events[index + 1].startswith("pause")
                     for index in pauses),
             f"events {events!r}",
         )
         check(
-            "and the third watch is made once",
-            len(watches) == 3 and sum(watch in event for event in events[pauses[-1]:]) == 1
-            if pauses else False,
+            "and the refused read is made once more after the last pause",
+            sum(light in event for event in events[pauses[-1]:]) == 1 if pauses else False,
             f"events {events!r}",
         )
         clock.now, clock.paused = 0.0, []
         events.clear()
-        standing = _Client({watch: [_Printed(1, "", SECONDARY_LIMIT)]}, events)
-        implementation.TRANSPORT = _through(standing, _Host(_settling(
-            _listing(_suite(A_RUN, A_WORKFLOW), in_flight))))
+        standing = _Client({light: [_Printed(1, "", SECONDARY_LIMIT)]}, events)
+        implementation.TRANSPORT = _through(standing, _Host(_settling(both)))
         at_bound = answer(port.Port(
             _configuration(TWO_REACHING), port.port_spec(PORT)
         ).invoke("settle", A_COMMIT, A_CHANGE, "wait"))
@@ -1982,45 +1980,48 @@ def self_test() -> int:
             f"answered {at_bound!r}, paused {clock.paused!r}",
         )
 
-        # ⛔ A refused watch is not a finished one, and a failed run's watch still is.
+        # ⛔ A call tolerating its exit: a failure naming no limit comes back as
+        # printed, and a refusal for a rate limit raises the throttle whatever
+        # the exit was tolerated for.
+        viewed = f"run view {SECOND_RUN}"
         events.clear()
-        refused_watch = _Client({watch: [_Printed(1, "", PRIMARY_LIMIT)]}, events)
-        failed_run = _Client({watch: [_Printed(1, "X a-workflow failed", "")]}, events)
+        refused_view = _Client({viewed: [_Printed(1, "", PRIMARY_LIMIT)]}, events)
+        failed_view = _Client({viewed: [_Printed(1, "X a-workflow failed", "")]}, events)
         try:
-            setattr(implementation, "subprocess", failed_run)
-            failed_watch = message(lambda: implementation._client(
-                ["run", "watch", SECOND_RUN], parse=False, timeout=5, tolerate_exit=True,
+            setattr(implementation, "subprocess", failed_view)
+            failed_message = message(lambda: implementation._client(
+                ["run", "view", SECOND_RUN], parse=False, timeout=5, tolerate_exit=True,
                 writes=False))
-            setattr(implementation, "subprocess", refused_watch)
+            setattr(implementation, "subprocess", refused_view)
             refused_message = message(lambda: implementation._client(
-                ["run", "watch", SECOND_RUN], parse=False, timeout=5, tolerate_exit=True,
+                ["run", "view", SECOND_RUN], parse=False, timeout=5, tolerate_exit=True,
                 writes=False))
         finally:
             setattr(implementation, "subprocess", subprocess)
         check(
-            "a failed run's watch, exiting 1 with no limit named, still reads as ended",
-            failed_watch == "", failed_watch,
+            "a tolerated exit naming no limit still comes back as an answer",
+            failed_message == "", failed_message,
         )
         check(
-            "a watch refused for a rate limit raises the port's throttle whatever the exit",
+            "a refusal for a rate limit raises the port's throttle whatever the exit",
             "rate limit" in refused_message, refused_message,
         )
         clock.now, clock.paused = 0.0, []
         events.clear()
-        concluding = _Client({"run watch": [
-            _Printed(1, "", PRIMARY_LIMIT), _Printed(0),
-        ]}, events)
-        concluded = _port(_Host(_answers(_view("MERGEABLE", "CLEAN"))))
-        implementation.TRANSPORT = _through(
-            concluding, _Host(_answers(_view("MERGEABLE", "CLEAN"))))
-        concluded_answer = answer(concluded.invoke("conclusion", A_RUN, "wait", A_CHANGE))
+        run_read = f"actions/runs/{A_RUN}"
+        concluding = _Client({run_read: [_Printed(1, "", PRIMARY_LIMIT), None]}, events)
+        concluded = _port(_Host(_answers()))
+        implementation.TRANSPORT = _through(concluding, _Host({
+            **_answers(), run_read: _run_record(conclusion="failure"),
+        }))
+        concluded_answer = answer(concluded.invoke("conclusion", A_RUN, "yes"))
         first_pause = next(
             (index for index, event in enumerate(events) if event.startswith("pause")), -1)
         check(
-            "`conclusion`'s refused watch pauses before any further call, then reads the run",
-            0 < first_pause < len(events) - 1 and "run watch" in events[first_pause - 1]
-            and "run watch" in events[first_pause + 1] and clock.paused == [60]
-            and concluded_answer.get("reading") is not None,
+            "`conclusion`'s refused read pauses before any further call, then reads the run",
+            0 < first_pause < len(events) - 1 and run_read in events[first_pause - 1]
+            and run_read in events[first_pause + 1] and clock.paused == [60]
+            and concluded_answer.get("reading") == host_checks.FAILED,
             f"answered {concluded_answer!r}, events {events!r}",
         )
     finally:

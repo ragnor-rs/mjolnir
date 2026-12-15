@@ -1135,7 +1135,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         def guard_host(comments: list[str], head: str = HEAD
                        ) -> Callable[[list[str], int], tuple[int, str]]:
             def run(args: list[str], _timeout: int) -> tuple[int, str]:
-                if args[-1].endswith("/comments"):
+                if args[-1].split("?")[0].endswith("/comments"):
                     bodies: list[reader.Value] = [{"body": body} for body in comments]
                     return 0, json.dumps(bodies)
                 pull: reader.Block = {"head": {"sha": head}, "base": {"ref": "main"}}

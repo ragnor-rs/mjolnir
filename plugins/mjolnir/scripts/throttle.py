@@ -31,7 +31,7 @@ run operation `settle` may, inside its own bound, and a hook never does (ruling
 the waiting to the one caller allowed it.
 
 ⚠️ **The headers exist only where the call printed them.** `gh api` prints them
-with `--include`; `gh run watch`, `gh pr view`, `gh pr comment` and the other
+with `--include`; `gh pr view`, `gh pr list`, `gh pr comment` and the other
 subcommands print none, so their refusal is read off the text alone and its wait
 is the floor.
 
@@ -211,8 +211,8 @@ def refused_text(stdout: str, stderr: str) -> str:
     ⛔ **Never a body.** A body carries other people's words -- a comment, a run's
     log, a diff -- and one naming a rate limit is no refusal; read whole, a
     paginated read failing on its second page for a bad gateway would read as a
-    throttle with an invented wait, and a failed run whose step names the limit
-    as a refused watch. So `reading` is handed only what the client printed about
+    throttle with an invented wait, and a run's printed log naming the limit as
+    a refused read. So `reading` is handed only what the client printed about
     the answer: the header blocks `--include` put on standard output, and
     standard error, where the client prints the host's own line.
     """
