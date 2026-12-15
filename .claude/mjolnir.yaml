@@ -1211,13 +1211,13 @@ documents:
     - document: "plugins/mjolnir/skills/day-report/SKILL.md"
       may_name:
         - "plugins/mjolnir/config/schema.md"
-        - "plugins/mjolnir/skills/day-report/references/bookkeeping.md"
+        - "plugins/mjolnir/skills/day-report/references/bookkeeping-list.md"
         - "plugins/mjolnir/skills/day-report/references/calendar.md"
         - "plugins/mjolnir/skills/day-report/references/chat.md"
         - "plugins/mjolnir/skills/day-report/references/monthly-roll-up.md"
         - "plugins/mjolnir/skills/day-report/references/two-sections.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
-    - document: "plugins/mjolnir/skills/day-report/references/bookkeeping.md"
+    - document: "plugins/mjolnir/skills/day-report/references/bookkeeping-list.md"
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/day-report/references/calendar.md"

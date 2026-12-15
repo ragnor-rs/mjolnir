@@ -316,10 +316,32 @@ don't split them by task, and don't reason about whether the work was worth the 
 
 ### The tooling's own upkeep is not work, and the script removes it
 
-⛔ Read [`references/bookkeeping.md`](references/bookkeeping.md) when the header reports a
-bookkeeping deduction or a prompt carries `·`, when `--keep-ritual` is passed, when a minute
-the script measured is to leave the total other than by a §1 exclusion or a `--skip-*` flag, or
-when the script's bookkeeping list or `day_log.ritual_retired` is to change.
+**A turn opened by one of the harness commands — saving, clearing, exiting, switching model or
+connector, invoking this skill — or by a sign-off that ends a session, is bookkeeping until the
+next thing is typed**, and its minutes are out of the total. The list is `BOOKKEEPING` in the
+shared script and is **closed**; the header prints what was excluded, and `--keep-ritual` prints
+the total without the deduction.
+
+- ⛔ **The loop's own skills are not on that list and must never join it.** Filing, starting,
+  finishing and reviewing a work item, and deploying, are the work — not the upkeep around it.
+  The two bookkeeping roles are the stated exception: keeping the session's books and restoring
+  its context are the upkeep, and the enumeration above is the whole of what counts as work.
+- **It only bites where nothing else was running.** Ritual events stop *anchoring* time rather
+  than being subtracted from it, so a save inside real work costs nothing and a save that was the
+  only thing holding an evening open stops holding it. The deduction is therefore small — a
+  fraction of an hour on a day that has one at all, and on many days nothing. **A zero is a
+  normal result.**
+- **A bookkeeping turn is capped at `RITUAL_CAP`, fifteen minutes.** Past it the minutes count
+  again: saving takes minutes, so a turn running an hour is either real autonomous work or an
+  empty room, and the idle cutoff already removes the second.
+- ⛔ Read [`references/bookkeeping-list.md`](references/bookkeeping-list.md) when the script's
+  bookkeeping list, its matching or `day_log.ritual_retired` is to change, or a turn one of
+  those commands opened was not deducted.
+- ⛔ **The deduction is the script's, never yours.** Do not shave the total by hand for a block
+  that felt slow, distracted or unproductive, or for work that felt like overhead. Either it is
+  one of those commands or it counts. The §1 exclusions leave earlier and by name, before the
+  arithmetic starts, and each block they cut is named in the report — that is the only route by
+  which a minute the script measured leaves the total.
 
 ## 3. Write the description
 
