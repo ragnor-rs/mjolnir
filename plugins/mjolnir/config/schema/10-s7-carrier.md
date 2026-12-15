@@ -378,6 +378,24 @@ proceed by [§ 19](22-s19-a-command-that-spends-and-the.md#the-command-position-
 writes a merge as unquoted text reads as one, so a repair carrying such text is made with the
 harness's file tools.
 
+**A read the host refused for a rate limit, or one stopped at its bound, is an unestablished record
+named as which it was.** A refusal names the rate limit, the wait the refused answer states as
+[§ 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does) reads it,
+and the re-run; a read stopped at its bound names the bound in seconds and the re-run. Neither is
+*the host did not answer* and neither is an empty answer, so a merge is refused by the irreversible
+row and a reversible call proceeds, saying which read it could not make.
+
+⛔ **A guard never waits.** A hook ended at its own time limit lets its call through unheld, which is
+[ruling 56](../../../../docs/divergences-and-rulings.md)'s reason, so the guard makes one host call
+per read, refuses on the throttle with the wait named, and leaves the wait to the call's re-run.
+Where a wait is served at all, it is inside the run operation that made the call, by
+[§ 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does), never a role and
+never a hook.
+
+⛔ **A write stopped at its bound is of unknown outcome.** The record may or may not have reached the
+host, so it is reported as neither written nor unwritten, and the change's comments are read before
+the record is written again: a record written again on *not recorded* may stand on the change twice.
+
 ⚠️ A guard that failed before it ran reports nothing at all, and nothing in the session says the act
 was held to nothing, since saying so needs the guard running. What covers it is the gate: a carrier
 that stopped being called, or an arm whose grammar stopped matching, is what a check on the carrier

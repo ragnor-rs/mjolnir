@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import functools
 import os
+import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sized
 
@@ -154,6 +155,93 @@ class _Host:
     def asked(self) -> list[str]:
         return [shown for shown, _writes, _timeout in self.calls]
 
+
+
+# What the host's client prints when the host refuses a call for a rate limit:
+# the primary limit's line, and the secondary limit's under a 429. ⛔ Written out
+# here, as the host's words are above, and never read off the recognizer.
+PRIMARY_LIMIT = "gh: API rate limit exceeded for user ID 1. (HTTP 403)"
+SECONDARY_LIMIT = "gh: You have exceeded a secondary rate limit. (HTTP 429)"
+
+
+class _Printed:
+    """What the client printed for one call: its exit status and both streams."""
+
+    def __init__(self, returncode: int, stdout: str = "", stderr: str = "") -> None:
+        self.returncode = returncode
+        self.stdout = stdout
+        self.stderr = stderr
+
+
+class _Client:
+    """The host's client one level under the transport, answering by what was asked.
+
+    ⛔ Stands in for `subprocess` inside the module under test, so the real
+    transport reads what the client printed -- which is the only place a refusal
+    for a rate limit can be told from a failure that is none. Each key's answers
+    are taken in turn, the last repeated; an answer of None sends that call to the
+    planted host instead, so a read refused and then answering is one key. Every
+    call is appended to `events`, which a pause appends to as well, so the order
+    of the two is what an arm reads.
+    """
+
+    TimeoutExpired = subprocess.TimeoutExpired
+
+    def __init__(self, printed: dict[str, list[_Printed | None]], events: list[str]) -> None:
+        self.printed = printed
+        self.events = events
+
+    def taken(self, shown: str) -> bool:
+        """Whether the next answer for `shown` is this client's, None ones taken in turn."""
+        key = next((key for key in self.printed if key in shown), None)
+        if key is None:
+            return False
+        answers = self.printed[key]
+        if answers[0] is not None:
+            return True
+        if len(answers) > 1:
+            answers.pop(0)
+        return False
+
+    def run(self, command: list[str], **_keywords: object) -> _Printed:
+        shown = " ".join(command[1:])
+        self.events.append(f"call {shown}")
+        # Matched without the header flag the transport adds, so a key reads as
+        # the call was written.
+        written = " ".join(word for word in command[1:] if word != "--include")
+        for key, answers in self.printed.items():
+            if key in written:
+                printed = answers.pop(0) if len(answers) > 1 else answers[0]
+                if printed is not None:
+                    return printed
+        raise AssertionError(f"the suite's client has no answer for `gh {shown}`")
+
+
+def _through(client: _Client, host: _Host) -> object:
+    """A transport sending the calls `client` answers through the real one, and the rest to `host`.
+
+    ⚠️ Every call is an event, so a call made between a refusal and its pause
+    would show in the order the arm reads.
+    """
+
+    def transport(
+        args: list[str], *, parse: bool, timeout: int, tolerate_exit: bool, writes: bool
+    ) -> object:
+        shown = " ".join(args)
+        if not client.taken(shown):
+            client.events.append(f"call {shown}")
+            return host(
+                args, parse=parse, timeout=timeout, tolerate_exit=tolerate_exit, writes=writes
+            )
+        setattr(implementation, "subprocess", client)
+        try:
+            return implementation._client(
+                args, parse=parse, timeout=timeout, tolerate_exit=tolerate_exit, writes=writes
+            )
+        finally:
+            setattr(implementation, "subprocess", subprocess)
+
+    return transport
 
 
 def _child(node: config.Block, part: str) -> config.Block:
@@ -1794,6 +1882,147 @@ def self_test() -> int:
                 ["api", "graphql", "-f", f"query={implementation.SUITES_QUERY}"]) is False
             and implementation._writes(
                 ["api", "graphql", "-f", "query=mutation { a }"]) is None,
+        )
+
+        # --- a refusal for a rate limit --------------------------------------
+        #
+        # ⛔ Planted one level under the transport, as the client prints it: a
+        # refusal is told apart from a failure only by what was printed, so a
+        # fake raising the port's class would hold nothing about the reading.
+        events: list[str] = []
+
+        def pausing(seconds: float) -> None:
+            events.append(f"pause {seconds:g}")
+            clock.pause(seconds)
+
+        implementation.PAUSE = pausing
+        for label, refusal in (
+            ("the primary limit's line", _Printed(1, "", PRIMARY_LIMIT)),
+            ("the secondary limit's line under a 429", _Printed(1, "", SECONDARY_LIMIT)),
+        ):
+            events.clear()
+            limited_client = _Client({GRAPHQL: [refusal]}, events)
+            implementation.TRANSPORT = _through(limited_client, _Host(_settling(both)))
+            limited_outcome = port.Port(
+                _configuration(TWO_REACHING), port.port_spec(PORT)
+            ).invoke("settle", A_COMMIT, A_CHANGE)
+            limited_report = port.invocation_report(PORT, "settle", limited_outcome)
+            check(
+                f"{label}: the runs port answers failed and throttled, with the wait",
+                limited_report["failed"] is True and limited_report["throttled"] is True
+                and limited_report["wait"] == 60,
+                f"reported {limited_report!r}",
+            )
+            check(
+                f"{label}: and never as the host not answering",
+                "did not answer" not in limited_outcome.detail
+                and "rate limit" in limited_outcome.detail,
+                limited_outcome.detail,
+            )
+        headed = _Printed(
+            1, "HTTP/2.0 403 Forbidden\r\nRetry-After: 37\r\n\r\n{}", PRIMARY_LIMIT)
+        events.clear()
+        implementation.TRANSPORT = _through(
+            _Client({GRAPHQL: [headed]}, events), _Host(_settling(both)))
+        stated_wait = port.Port(
+            _configuration(TWO_REACHING), port.port_spec(PORT)
+        ).invoke("settle", A_COMMIT, A_CHANGE)
+        check(
+            "the wait named is the answer's own `retry-after`, read off `--include`",
+            stated_wait.throttled and stated_wait.wait == 37
+            and any("api --include graphql" in event for event in events),
+            f"answered {stated_wait!r} {stated_wait.wait!r}, asked {events!r}",
+        )
+
+        # ⛔ A pass's read refused twice, then answering: paused out inside the
+        # bound, each pause straight after the refusal it waits on, and the read
+        # made once more after the last.
+        clock.now, clock.paused = 0.0, []
+        events.clear()
+        states_read = "checkSuites(first: 100"
+        twice = _Client({states_read: [
+            _Printed(1, "", PRIMARY_LIMIT), _Printed(1, "", PRIMARY_LIMIT), None,
+        ]}, events)
+        implementation.TRANSPORT = _through(twice, _Host(_settling(both)))
+        waited_out = answer(port.Port(
+            _configuration(TWO_REACHING), port.port_spec(PORT)
+        ).invoke("settle", A_COMMIT, A_CHANGE, "wait"))
+        pauses = [index for index, event in enumerate(events) if event.startswith("pause")]
+        check(
+            "settle waits out a refused read inside its own bound, then settles",
+            waited_out.get("settled") is True and clock.paused == [60, 120],
+            f"answered {waited_out!r}, paused {clock.paused!r}",
+        )
+        check(
+            "each pause comes straight after the refused read, with no call made during it",
+            len(pauses) == 2 and all(states_read in events[index - 1] for index in pauses)
+            and all(index + 1 < len(events) and not events[index + 1].startswith("pause")
+                    for index in pauses),
+            f"events {events!r}",
+        )
+        check(
+            "and the refused read is made once more after the last pause",
+            sum(states_read in event for event in events[pauses[-1]:]) == 1 if pauses else False,
+            f"events {events!r}",
+        )
+        clock.now, clock.paused = 0.0, []
+        events.clear()
+        standing = _Client({states_read: [_Printed(1, "", SECONDARY_LIMIT)]}, events)
+        implementation.TRANSPORT = _through(standing, _Host(_settling(both)))
+        at_bound = answer(port.Port(
+            _configuration(TWO_REACHING), port.port_spec(PORT)
+        ).invoke("settle", A_COMMIT, A_CHANGE, "wait"))
+        check(
+            "a throttle standing at the bound ends `throttled`, never `timed_out`, never a listing",
+            at_bound.get("ended") == "throttled" and at_bound.get("settled") is False
+            and "runs" not in at_bound and isinstance(at_bound.get("wait"), int)
+            and sum(clock.paused) < implementation.WATCH_SECONDS,
+            f"answered {at_bound!r}, paused {clock.paused!r}",
+        )
+
+        # ⛔ A call tolerating its exit: a failure naming no limit comes back as
+        # printed, and a refusal for a rate limit raises the throttle whatever
+        # the exit was tolerated for.
+        tolerated = f"run view {SECOND_RUN}"
+        events.clear()
+        refused_view = _Client({tolerated: [_Printed(1, "", PRIMARY_LIMIT)]}, events)
+        failed_view = _Client({tolerated: [_Printed(1, "X a-workflow failed", "")]}, events)
+        try:
+            setattr(implementation, "subprocess", failed_view)
+            failed_message = message(lambda: implementation._client(
+                ["run", "view", SECOND_RUN], parse=False, timeout=5, tolerate_exit=True,
+                writes=False))
+            setattr(implementation, "subprocess", refused_view)
+            refused_message = message(lambda: implementation._client(
+                ["run", "view", SECOND_RUN], parse=False, timeout=5, tolerate_exit=True,
+                writes=False))
+        finally:
+            setattr(implementation, "subprocess", subprocess)
+        check(
+            "a tolerated exit naming no limit still comes back as an answer",
+            failed_message == "", failed_message,
+        )
+        check(
+            "a refusal for a rate limit raises the port's throttle whatever the exit",
+            "rate limit" in refused_message, refused_message,
+        )
+        clock.now, clock.paused = 0.0, []
+        events.clear()
+        run_read = f"actions/runs/{A_RUN}"
+        concluding = _Client({run_read: [_Printed(1, "", PRIMARY_LIMIT), None]}, events)
+        concluded = _port(_Host(_answers()))
+        implementation.TRANSPORT = _through(concluding, _Host({
+            **_answers(), run_read: _run_record(conclusion="failure"),
+        }))
+        concluded_answer = answer(concluded.invoke("conclusion", A_RUN, "yes"))
+        first_pause = next(
+            (index for index, event in enumerate(events) if event.startswith("pause")), -1)
+        check(
+            "`conclusion`'s refused read pauses before any further call, then reads the run",
+            0 < first_pause < len(events) - 1 and run_read in events[first_pause - 1]
+            and run_read in events[first_pause + 1] and clock.paused == [60]
+            and concluded_answer.get("reading") == host_checks.FAILED,
+            f"answered {concluded_answer!r}, events {events!r}",
         )
     finally:
         implementation.TRANSPORT = was

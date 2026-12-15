@@ -93,6 +93,7 @@ import sys
 from typing import Callable, Mapping, Protocol, Sequence
 
 import config
+import throttle
 from config import ConfigError
 
 # --- what the surface states -----------------------------------------------
@@ -235,6 +236,46 @@ class HostUnavailable(Exception):
     nobody could ask. The message names the command, so the failure is
     reproducible by hand.
     """
+
+
+class HostThrottled(HostUnavailable):
+    """The host refused the call for a rate limit, and named how long to wait.
+
+    ⛔ **A failure of its own and not the host failing to answer**: the host did
+    answer, with a refusal that lifts after a wait the answer itself states --
+    `retry-after`, else the reset where nothing remains, else GitHub's floor --
+    read by `throttle.reading`. `Port.invoke` reports it `failed` as it reports
+    its parent, with `throttled` set and the wait beside it, so a role reads the
+    wait off the outcome rather than out of a sentence.
+
+    ⚠️ A subclass, so that every reader catching `HostUnavailable` still catches
+    it: a throttle is never an answer, and the narrower class is read only where
+    a caller has something different to do with it.
+    """
+
+    def __init__(self, message: str, wait: int, source: str = "") -> None:
+        super().__init__(message)
+        self.wait = wait
+        # Which header named the wait, or empty where the answer named none and
+        # the floor stands in -- what a repeat's doubling turns on.
+        self.source = source
+
+
+def refuse_a_throttle(shown: str, stdout: str, stderr: str) -> None:
+    """Raise `HostThrottled` where a failed call's own refusal is one for a rate limit.
+
+    ⛔ The one place every GitHub transport turns a refusal into the throttled
+    failure, read off `throttle.refused_text` -- the header blocks and standard
+    error, never a body.
+    """
+    found = throttle.reading(throttle.refused_text(stdout, stderr))
+    if found is not None:
+        raise HostThrottled(
+            f"`{shown}` was refused for a rate limit: {found.said or 'the host gave no line'}",
+            found.wait,
+            found.source,
+        )
+
 
 class AbsentForShape(Exception):
     """The operation is absent for the shape of facet this configuration hands it.
@@ -1131,6 +1172,8 @@ class Outcome:
         to_role: str | None = None,
         trigger: str | None = None,
         grouping: str | None = None,
+        throttled: bool = False,
+        wait: int | None = None,
     ):
         self.operation = operation
         self.performed = performed
@@ -1146,6 +1189,12 @@ class Outcome:
         # names the grouping it left open beside the items it did not move, and
         # reading it out of `detail` would make a sentence into an interface.
         self.grouping = grouping
+        # ⛔ A failure the host answered with a rate limit, and the seconds its own
+        # answer names before the call is made again. Fields for `to_role`'s reason:
+        # the wait is what a caller acts on, and reading it out of `detail` would
+        # make a sentence into an interface.
+        self.throttled = throttled
+        self.wait = wait
 
     def __bool__(self) -> bool:
         return self.performed
@@ -1366,6 +1415,21 @@ class Port:
                 performed=False,
                 detail=f"{fallback} The `{self.kind}` implementation has nothing "
                 f"to perform `{operation}` on in this configuration: {error}",
+            )
+        except HostThrottled as error:
+            # ⛔ Before its parent, and never reported as the host not answering:
+            # the host answered with a refusal that lifts after a wait, and a role
+            # told *did not answer* calls again at once.
+            return Outcome(
+                operation,
+                performed=False,
+                failed=True,
+                throttled=True,
+                wait=error.wait,
+                detail=f"The `{self.kind}` host refused `{operation}` for a rate limit, so "
+                f"it did not happen: {error}. The call is made again after {error.wait} s and "
+                "not before: the refusal's own `retry-after` or reset where it states one, "
+                "GitHub's floor of 60 s where it does not.",
             )
         except HostUnavailable as error:
             return Outcome(
@@ -2432,6 +2496,8 @@ def invocation_report(name: str, operation: str, outcome: "Outcome") -> dict[str
         "operation": operation,
         "performed": outcome.performed,
         "failed": outcome.failed,
+        "throttled": outcome.throttled,
+        "wait": outcome.wait,
         "refused": outcome.refused,
         "detail": outcome.detail,
         "result": outcome.result,
@@ -2454,6 +2520,8 @@ def refusal_report(name: str, operation: str, error: ConfigError) -> dict[str, o
         "operation": operation,
         "performed": False,
         "failed": False,
+        "throttled": False,
+        "wait": None,
         "refused": True,
         "detail": str(error),
         "result": None,
@@ -3020,6 +3088,34 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
     check(
         "while a genuine absence is not marked failed",
         not nothing.invoke(one).failed,
+    )
+    check(
+        "and a host that did not answer is not marked throttled",
+        not failure.throttled and failure.wait is None,
+        f"got {failure.throttled!r}, {failure.wait!r}",
+    )
+
+    # The host refusing for a rate limit: a failure, and one of its own, carrying
+    # the wait the refusal named. ⛔ Never *did not answer*, which tells a role to
+    # call again at once.
+    def _throttled(*_args: object, **_kwargs: object) -> object:
+        raise HostThrottled("`gh api a-path` failed: API rate limit exceeded (HTTP 403)", 37)
+
+    limited = Port(
+        _any_example(), spec, adapter=Adapter({one: _throttled}), stated=stated
+    ).invoke(one)
+    limited_report = invocation_report(spec.name, one, limited)
+    check(
+        "a host refusing for a rate limit is failed and throttled, with the wait",
+        limited_report["failed"] is True and limited_report["throttled"] is True
+        and limited_report["wait"] == 37,
+        f"reported {limited_report!r}",
+    )
+    check(
+        "and its detail names the rate limit and the wait rather than *did not answer*",
+        "rate limit" in limited.detail and "37 s" in limited.detail
+        and "did not answer" not in limited.detail,
+        f"got {limited.detail!r}",
     )
 
     # An operation the tracker performs on one shape of a facet and not on the
@@ -4693,6 +4789,11 @@ def self_test() -> int:
     if not specs:
         print(f"\n{failures} assertion(s) did not hold.")
         return 1
+
+    # ⛔ The one recognizer every GitHub transport reads a throttle through, held
+    # here because the port's contract is what turns its reading into an outcome
+    # (`HostThrottled`, and `throttled` with the wait on the report).
+    check("the throttle recognizer holds its own plants", throttle.self_test() == 0)
 
     # ⛔ More than one, asserted rather than assumed. Every assertion below runs
     # per port, so a surface that had lost a marker would run the whole suite

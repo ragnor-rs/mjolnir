@@ -227,6 +227,8 @@ def _subprocess_gh(args: list[str], parse: bool) -> Value:
         raise port.HostUnavailable(f"`{shown}` timed out after 30s") from None
     except subprocess.CalledProcessError as error:
         stderr: object = error.stderr
+        printed: object = error.stdout
+        port.refuse_a_throttle(shown, str(printed or ""), str(stderr or ""))
         raise port.HostUnavailable(
             f"`{shown}` failed: {str(stderr).strip() or 'no stderr'}"
         ) from None
@@ -247,6 +249,8 @@ def _subprocess_gh(args: list[str], parse: bool) -> Value:
             f"`{shown}` answered something that is not one JSON document "
             f"({error}). An unreadable answer is not the same as a clean one."
         ) from None
+
+
 
 
 # The named seam, as the implementations after this one have. ⚠️ Added later than
@@ -381,6 +385,7 @@ def _label_exists(repo: str, label: str) -> bool:
     # *absent*, which is the reading that invents an answer.
     if NOT_FOUND in done.stderr:
         return False
+    port.refuse_a_throttle(f"gh api repos/{repo}/labels/{label}", done.stdout, done.stderr)
     raise port.HostUnavailable(
         f"`gh api repos/{repo}/labels/{label}` failed with neither a label nor a "
         f"`404`: {done.stderr.strip() or 'no stderr'}. Whether this repository has "

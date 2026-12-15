@@ -298,6 +298,8 @@ def _subprocess_gh(args: list[str], parse: bool) -> Value:
         raise HostUnavailable(f"`{shown}` timed out after 60s") from None
     except subprocess.CalledProcessError as error:
         stderr: object = error.stderr
+        printed: object = error.stdout
+        port.refuse_a_throttle(shown, str(printed or ""), str(stderr or ""))
         raise HostUnavailable(
             f"`{shown}` failed: {str(stderr).strip() or 'no stderr'}"
         ) from None
@@ -331,7 +333,13 @@ def _subprocess_probe(args: list[str]) -> tuple[int, str, str]:
         raise HostUnavailable(f"`gh` is not on PATH, so `{shown}` could not run") from None
     except subprocess.TimeoutExpired:
         raise HostUnavailable(f"`{shown}` timed out after 30s") from None
+    # ⛔ A refusal for a rate limit is none of the three answers: neither the
+    # host's `404` nor a failure the caller reads as one, so it is raised here.
+    if done.returncode != 0:
+        port.refuse_a_throttle(shown, done.stdout, done.stderr)
     return done.returncode, done.stdout, done.stderr
+
+
 
 
 # The two seams. ⛔ Named, rather than left as calls this module makes directly:
@@ -388,6 +396,12 @@ def _graphql(query: str, **variables: object) -> Value:
         messages = "; ".join(
             str(_get(error, "message", error)) for error in _must_list(answer["errors"])
         )
+        # ⚠️ The query interface can answer a rate limit with a success status and
+        # the limit's type in its errors, which is a throttle and not an error.
+        port.refuse_a_throttle("gh api graphql", "", "\n".join(
+            f"{_get(error, 'type', '')} {_get(error, 'message', '')}"
+            for error in _must_list(answer["errors"])
+        ))
         raise HostUnavailable(
             f"the host answered a GraphQL error rather than data: {messages}"
         )

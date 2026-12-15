@@ -41,6 +41,7 @@ _SUITE_SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SUITE_SCRIPTS not in sys.path:
     sys.path.append(_SUITE_SCRIPTS)
 
+import config  # noqa: E402
 import port  # noqa: E402
 from config import Block, ConfigError, Value  # noqa: E402
 from port import HostUnavailable  # noqa: E402
@@ -1628,6 +1629,73 @@ def self_test() -> int:
         refused(lambda: under_test.create_label("  ")) == "tracker.operations.create_label",
         f"refused on {refused(lambda: under_test.create_label('  '))!r}",
     )
+
+    # The shipped example, for the arm that goes through the port.
+    with open(os.path.join(config.EXAMPLES, f"{KIND}.yaml"), encoding="utf-8") as handle:
+        limited_configuration = config.load_text(handle.read(), config.EXAMPLES)
+
+    # --- a refusal for a rate limit -------------------------------------------
+    #
+    # ⛔ Planted one level under the transport, as the client prints it -- exit 1
+    # and the host's line on standard error -- so the reading is the module's own
+    # and not a fake raising the port's class. Through the port, which is where
+    # `throttled` and the wait are reported.
+    throttle_was = subprocess
+
+    class _Refused:
+        """What the client printed for a call the host refused."""
+
+        stdout = ""
+
+        def __init__(self, stderr: str) -> None:
+            self.stderr = stderr
+            self.returncode = 1
+
+    def throttled_client(stderr: str) -> object:
+        class _Limited:
+            TimeoutExpired = throttle_was.TimeoutExpired
+            CalledProcessError = throttle_was.CalledProcessError
+
+            @staticmethod
+            def run(arguments: list[str], **keywords: object) -> _Refused:
+                if keywords.get("check"):
+                    raise throttle_was.CalledProcessError(
+                        returncode=1, cmd=arguments, output="", stderr=stderr)
+                return _Refused(stderr)
+
+        return _Limited
+
+    for label, stderr in (
+        ("the primary limit's line", "gh: API rate limit exceeded for user ID 1. (HTTP 403)"),
+        ("the secondary limit's line under a 429",
+         "gh: You have exceeded a secondary rate limit. (HTTP 429)"),
+    ):
+        setattr(under_test, "subprocess", throttled_client(stderr))
+        try:
+            limited = port.Port(
+                limited_configuration, port.port_spec("tracker.kind"), adapter=under_test.ADAPTER
+            ).invoke("read_item", "1")
+            label_read = unavailable(lambda: under_test._label_exists(A_REPO, "a-label"))
+        finally:
+            setattr(under_test, "subprocess", throttle_was)
+        limited_report = port.invocation_report("tracker.kind", "read_item", limited)
+        check(
+            f"{label}: answered failed and throttled through the port, with the wait",
+            limited_report["failed"] is True and limited_report["throttled"] is True
+            and limited_report["wait"] == 60,
+            f"reported {limited_report!r}",
+        )
+        check(
+            f"{label}: and never as the host not answering",
+            "did not answer" not in limited.detail and "rate limit" in limited.detail,
+            limited.detail,
+        )
+        check(
+            f"{label}: a label lookup refused for a rate limit is a throttle, never *absent*",
+            label_read is not None and "rate limit" in label_read,
+            f"got {label_read!r}",
+        )
+    bind({"host.repo": A_REPO})
 
     # --- the operation set, against what the surface states -------------------
     #
