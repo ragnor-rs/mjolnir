@@ -5,10 +5,10 @@
 [![Single source of truth](https://github.com/ragnor-rs/mjolnir/actions/workflows/single-source-of-truth.yml/badge.svg)](https://github.com/ragnor-rs/mjolnir/actions/workflows/single-source-of-truth.yml) [![Nothing deferred](https://github.com/ragnor-rs/mjolnir/actions/workflows/nothing-deferred.yml/badge.svg)](https://github.com/ragnor-rs/mjolnir/actions/workflows/nothing-deferred.yml)
 [![Prose width](https://github.com/ragnor-rs/mjolnir/actions/workflows/prose-width.yml/badge.svg)](https://github.com/ragnor-rs/mjolnir/actions/workflows/prose-width.yml) [![No audit trail](https://github.com/ragnor-rs/mjolnir/actions/workflows/no-audit-trail.yml/badge.svg)](https://github.com/ragnor-rs/mjolnir/actions/workflows/no-audit-trail.yml)
 
-Copy a development process into several projects and the copies drift: a fix made in one never
-reaches the others. mjolnir keeps the process in one Claude Code plugin and reads what differs
-between your projects from a single file each of them holds. Adopting it in another project costs
-that file and nothing else.
+Copied into several projects, a development process drifts: a fix made in one never reaches the
+others. mjolnir keeps the process in one Claude Code plugin and reads what differs per project from
+one file. Adopting it costs that file plus [retiring the process notes a project already keeps](plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md#what-a-project-already-holds-that-states-the-loop-and-what-adopting-it-does-to-that);
+a project not yet moved over keeps working on its own copy meanwhile.
 
 ## Install
 
@@ -17,12 +17,10 @@ that file and nothing else.
 /plugin install mjolnir@mjolnir
 ```
 
-Then run `/mjolnir:setup` in your project. It reads your git remote and your tracker, asks only
-what it cannot read, and writes `.claude/mjolnir.yaml`.
-
-**Requirements:** Claude Code, Python 3.14 as `python3`, and PyYAML. Versions are in
-[`CHANGELOG.md`](CHANGELOG.md). The optional `mjolnir-orchestration@mjolnir` plugin runs an item's
-steps as one pipeline; [§ 50](plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#where-the-workflow-ships-and-what-runs-it) says when you need it.
+Then run `/mjolnir:setup`: it reads your remote and tracker, asks what it cannot read, and writes
+`.claude/mjolnir.yaml`. **Requirements:** Claude Code, Python 3.14 as `python3`, and PyYAML. An
+install takes the default branch; tagged versions are in [`CHANGELOG.md`](CHANGELOG.md). The optional
+`mjolnir-orchestration@mjolnir` plugin runs an item's steps as one pipeline ([§ 50](plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#where-the-workflow-ships-and-what-runs-it)).
 
 ## A first session
 
@@ -34,22 +32,22 @@ steps as one pipeline; [§ 50](plugins/mjolnir/config/schema/53-s50-an-items-leg
 
 From `start` on the session implements the item, opens the pull request, reviews it and gets the
 checks green, then asks you to merge. Deploying and releasing are commands you run when you choose.
+Commands are namespaced, with no alias ([§ 7](plugins/mjolnir/config/schema/10-s7-carrier.md#invocation)).
 
 ## How the loop runs
 
 ```mermaid
 flowchart LR
-  you((you))
-  you -.-> file[file-work-item] & gate[gate-work-item] & start
+  you((you)) -.-> file[file-work-item] & gate[gate-work-item] & start
   start --> implement --> finish
   finish <--> review
-  review -->|criterion failing| implement
-  finish -->|merge, after asking you| landed((landed))
+  finish -->|return, bounded| implement
+  finish -. you approve the merge .-> landed((landed))
   you -.-> deploy & accept & cut[cut-release] & close[close-out]
 ```
 
-Solid arrows are hand-offs the session makes without being asked; dashed arrows are commands you
-run. The rule behind each arrow: [§ The loop](plugins/mjolnir/config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask).
+Solid arrows are hand-offs the session makes without being asked; dashed arrows are your acts. The
+rule behind each arrow: [§ The loop](plugins/mjolnir/config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask).
 
 ## How it fits together
 
@@ -93,7 +91,7 @@ Projects share the skills and differ only in their file; outside systems sit beh
 | Loop | [`/mjolnir:review`](plugins/mjolnir/skills/review/) | Reviews the open change, fixes findings and gets checks green |
 | Loop | [`/mjolnir:deploy`](plugins/mjolnir/skills/deploy/) | Ships landed work to one of your targets and moves its items |
 | Loop | [`/mjolnir:accept`](plugins/mjolnir/skills/accept/) | Checks a deployed item against its criteria; the verdict is yours |
-| Loop | [`/mjolnir:cut-release`](plugins/mjolnir/skills/cut-release/) | Bumps the version, writes the changelog and tags it |
+| Loop | [`/mjolnir:cut-release`](plugins/mjolnir/skills/cut-release/) | Bumps the version and writes the changelog, all in one edit |
 | Loop | [`/mjolnir:close-out`](plugins/mjolnir/skills/close-out/) | Brings backlog, dependencies and ordering back in line after landings |
 | Session | [`/mjolnir:load`](plugins/mjolnir/skills/load/) | Tells you where the work stands when you come back to it |
 | Session | [`/mjolnir:save`](plugins/mjolnir/skills/save/) | Updates the tracker and memory, commits, and leaves a resume point |
@@ -118,7 +116,9 @@ What each script and gate covers, and what it leaves alone, is in
 
 Every rule is stated once, in [`schema.md`](plugins/mjolnir/config/schema.md); each line links it.
 
-- **No other project is named here** — [the sweep](docs/single-source-of-truth.md#the-second-sweep-naming-no-other-project).
+- **No other project is named here** — [the sweep](docs/single-source-of-truth.md#the-second-sweep-naming-no-other-project). Exceptions: placeholders in `config/examples/`,
+  this repository's own slug in the install command, `.claude/mjolnir.yaml` and the documents, and cited
+  public artifacts ([prior art](docs/configuration-surface.md#prior-art), [measurements](docs/configuration-surface.md#the-window-is-a-resource-the-loop-spends)). No skill or hook carries a value.
 - **Two sessions never take the same item** — [the claim](plugins/mjolnir/config/schema/13-s10-branch-model.md#the-claim-on-a-work-item).
 - **Nothing is deferred** — [the rule](plugins/mjolnir/config/schema/03-the-loop.md#nothing-is-deferred), [the gate](docs/single-source-of-truth.md#the-gate-on-the-change-nothing-is-deferred).
 - **Files keep a fixed prose width** — [the rule](plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#prose-line-width).

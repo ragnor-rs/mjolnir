@@ -1143,6 +1143,7 @@ documents:
         - "plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
         - "plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md"
+        - "plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "CHANGELOG.md"
       may_name: []
