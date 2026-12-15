@@ -318,15 +318,16 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The record, and what the leg reads before it writes
   - What the carrier holds, and what it never decides
 - 44. The criteria ledger, and the evidence each criterion is read from
-  [47-s44-the-criteria-ledger-and-the-evidence.md](schema/47-s44-the-criteria-ledger-and-the-evidence.md) · 13.4 KB
+  [47-s44-the-criteria-ledger-and-the-evidence.md](schema/47-s44-the-criteria-ledger-and-the-evidence.md) · 16.2 KB
   - What the ledger holds
+  - The form a criterion is read in
   - Evidence, and the state of the tree it is bound to
   - The test a criterion is read by, and the context that writes it
   - The iteration count, kept outside every window
   - Where it is kept
   - What the ledger's carrier holds, and what it never decides
 - 45. The critic, and the reader that judges work it did not write
-  [48-s45-the-critic-and-the-reader-that-judges.md](schema/48-s45-the-critic-and-the-reader-that-judges.md) · 8.5 KB
+  [48-s45-the-critic-and-the-reader-that-judges.md](schema/48-s45-the-critic-and-the-reader-that-judges.md) · 8.7 KB
   - The four uses
   - Read-only by its tool list, never by an instruction
   - A critic critiques and never fixes
@@ -437,7 +438,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - Which carriers are classified, and where each classification lives
   - The word, and why it is not `readiness`
 - 59. The practices a project's software is written to, collected, looked up and read against
-  [65-s59-the-practices-a-projects-software-is.md](schema/65-s59-the-practices-a-projects-software-is.md) · 14.1 KB
+  [65-s59-the-practices-a-projects-software-is.md](schema/65-s59-the-practices-a-projects-software-is.md) · 14.8 KB
   - What the project states about its practices
   - What a lookup sends, and what it may not
   - The practice note, and what it has to carry

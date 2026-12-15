@@ -1,5 +1,9 @@
 # Implement: the item's ledger, step 6
 
+Contents: opening the ledger and classifying each criterion as a test, a check or a reading; the
+brief, the writer, the red and the critic for each test criterion; tying each criterion to what
+exercises it.
+
 **Where the project writes criteria before the work, the item's ledger is opened before the first
 edit.** That is `contract.scope` reading `item` or `grouping`
 ([§ 46](../../../config/schema/49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)),
@@ -17,11 +21,26 @@ Otherwise, in this order:
    form, and no ledger is opened over criteria a reader showed cannot be read.
 3. Open it: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" init --item <the item> --criterion
    <a bullet> --root <work-root>`, with `--criterion` given once per bullet, in the item's order.
+4. ⛔ Classify every criterion before any writer is dispatched, by
+   [§ 44 → The form a criterion is read in](../../../config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#the-form-a-criterion-is-read-in).
+   Read the repository's own checks first: the practice note's `enforcement` files where the
+   project names no source, and the sources it names otherwise. A criterion one of them already
+   answers is a `check`; one only a person can judge is a `reading`; only what remains is a `test`.
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" classify --item <the item> --criterion <id> \
+     --form test|check|reading [--command <the check> --source <where the repository runs it>] \
+     [--reason <who reads it, and where>] --root <work-root>
+   ```
+
+   A `check` is recorded by `ledger.py record` like a test, with no writer, red or critic, and is
+   tied, by § 55 below, to a reason naming the check and where it runs. A `reading` stands
+   uncovered with its reason and is tied to that reason.
 
 **Where the item keeps a ledger, the test each criterion is read by is not this role's to write.**
 [§ 44 → The test a criterion is read by](../../../config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)
 states the steps and what refuses each. Where `ledger.py path`, read again once the contract stage
-above has run, reports one kept, this role runs, per criterion with a test form:
+above has run, reports one kept, this role runs, per criterion classified `test`:
 
 1. The brief. The interface statement is this role's, and it says how a caller reaches the behaviour
    and nothing of how the code does it.
@@ -31,6 +50,11 @@ above has run, reports one kept, this role runs, per criterion with a test form:
      --interface <a file stating how the behaviour is called> --path <each file to create> \
      --root <work-root>
    ```
+
+   A path this criterion's earlier brief handed out, or its registered test holds, is given back:
+   `brief` removes it and names it under `replaced`, so the writer, which can only create a file,
+   writes it again. Any other path the tree holds is refused, and is not removed by hand to get past
+   the refusal.
 
 2. Dispatch `mjolnir:test-writer` with the brief as its whole prompt, its definition held first by
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" writer`.
@@ -51,8 +75,11 @@ above has run, reports one kept, this role runs, per criterion with a test form:
      --findings <the file> --root <work-root>
    ```
 
-   A test the critic caught is never patched here. It is removed and written again from step 1,
-   with `--findings <the file>` on the brief so the writer is handed what the last test missed.
+   Only a firing finding refuses the test. A dormant one, a mutation the test would miss where the
+   tree has no such defect, is kept on the confirmation and named in the reply, never chased. A
+   test a firing finding caught is never patched here. It is written again from step 1, with
+   `--findings <the file>` on the brief so the writer is handed what the last test missed firing,
+   and `brief` gives its old file back.
 5. Whenever the tree is to be read against the criterion:
 
    ```bash
