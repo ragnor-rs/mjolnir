@@ -71,12 +71,13 @@ The plan's **current step** is the first step that names an item the ordering of
 not, or a value of the ordering record's grouping (§ 40): its `sequence` under `order: stated`, the
 tracker's open values otherwise, each matched as a whole word. ⛔ **A current step naming one
 grouping value and no item has already answered which work**, so the start asks nothing. It takes
-the first free candidate the tracker places short of terminal in that value, quotes the step in its
-reply, and tries the next such candidate where the gate stops one. An item a `carrier_routes` entry
-matches (§ 7), on a label or on the type read off the item, is not the loop's work: it is named and
-never taken this way. An item kept for the person's own hands is marked by a route to the person
-(§ 7 → An item routed to the person), so it is one of these. A step
-naming two values has not chosen between them. With no such candidate left, the question is put.
+the first free candidate the tracker places short of terminal in that value and the readiness list
+below admits, quotes the step in its reply, and tries the next such candidate where the gate stops
+one. An item a `carrier_routes` entry matches (§ 7), on a label or on the type read off the item, is
+not the loop's work, and neither is one the list stops: each is named and never taken this way. An
+item kept for the person's own hands is routed to the person (§ 7 → An item routed to the person)
+or held by a label the list stops on. A step naming two values has not chosen between them. With
+no such candidate left, the question is put.
 
 ⛔ **Otherwise whether the ordering's first candidate serves the plan is the person's call, and the
 start does not make it.** The plan is the person's words, and deciding that a step such as *finish
@@ -84,6 +85,13 @@ the upkeep* is or is not served by a given item is a judgement about those words
 offers up to four answers: take the item a step of the plan names, take the ordering's first
 candidate, take an item the person names, or do other work the plan names, in which case nothing is
 claimed. Where the plan's item is the ordering's first candidate the first two are one answer.
+⛔ **The ordering's first candidate is the first one the readiness list admits**, read through the
+same walk the restoring role's opening takes, not the ordering's raw first line. The ordering
+offers and does not gate, so its first line can be an item the gate would stop. Each candidate
+passed over on the way is named with what stopped it. The plan's item is read against the same
+list: one the list would stop is offered, not recommended, with what stops it. A candidate whose
+standing could not be read, or where no list could be read at all, is offered saying it was not
+gated and why, and a plan item recommended that way reads as unchecked.
 ⛔ Every candidate the question offers, every item it names and every step of the plan it shows
 names its work by number and title, or says the title is unread, by
 [§ 8](11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes):
