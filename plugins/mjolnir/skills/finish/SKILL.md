@@ -80,10 +80,10 @@ tracker whose keys are not integers a path segment is never an item key.
 
 Reading what a change closes is a capability and not a given
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). Where it is
-unavailable this role says so and asks for the item number rather than deriving one.
+unavailable this role says so and asks for the item number.
 
-An argument disagreeing with the branch reads as *finish the item I named* or *finish the branch I
-am on*, and a role that picks one silently finishes work nobody asked it to.
+An argument that disagrees with the branch is a stop printing both: *finish the item I named* and
+*finish the branch I am on* are two readings, and picking one silently finishes unasked work.
 
 | what the invocation carries | what the role does |
 |---|---|
@@ -94,24 +94,24 @@ am on*, and a role that picks one silently finishes work nobody asked it to.
 
 Where neither the argument nor the branch states a number, the port's `item_number` fallback
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)) is the answer
-and it is a stop: a role with no number does not invent one.
+and a stop: a role with no number invents none.
 
-⛔ Read [`references/no-change.md`](references/no-change.md) when the branch carries no change
-against its base: the item is closed there, and steps 3 to 10 do not run.
+⛔ Read [`references/no-change.md`](references/no-change.md) when the branch carries no change.
 
 ## 3, 4 and 5. The commit, the push and the pull request
 
 ⛔ Read [`references/local-checks.md`](references/local-checks.md) when this pass runs a command locally — a test-plan line, a
 `local` check of step 7 — before the reference below writes the plan.
 ⛔ Read [`references/open-the-change.md`](references/open-the-change.md) when this pass commits, pushes or writes the change — the
-first pass, or a conflict step 6 resolves.
+first pass, or a conflict step 6 resolves. ⛔ Read [`references/person-route.md`](references/person-route.md)
+before it where `claim.py route --item <the item>` exits 0 or 4 (unread): the commits are the person's.
 
 ## 6. The host's answer about the change
 
-Four preconditions, in order, and all four are required before any of this reads as green —
-[`§ 2 → Reading a run's answer`](../../config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is),
-which states them, what a precondition's failure may not be reported as, and what separates an
-environment failure from a finding. The reviewing role reads the same runs from the same section.
+Four preconditions, in order, all required before any of this reads as green —
+[`§ 2 → Reading a run's answer`](../../config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)
+states them, what a failed one may not be reported as, and what separates an environment failure
+from a finding. The reviewing role reads the same runs from it.
 
 Which runs the host actually made, and what each concluded, are
 [`§ 29`](../../config/schema/32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations)'s operations — never a host client
@@ -194,9 +194,8 @@ into step 7.
 
 A green gate is not a definition of done, and which checks are is the project's statement —
 [`§ 13`](../../config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check),
-read in step 1: which checks there are, who answers each one, what each one's failure wants and
-what order they stand in. An empty list is an answer and not a gap — completion is then the merge
-and step 6's verdict, and the reply says so.
+read in step 1: the checks, who answers each, what each failure wants and their order. An empty
+list is an answer, not a gap: completion is then the merge and step 6's verdict, said in the reply.
 
 - **Run it whole**, the way the starting role runs the readiness gate on the way in
   ([`§ 5`](../../config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)): every check asked,
