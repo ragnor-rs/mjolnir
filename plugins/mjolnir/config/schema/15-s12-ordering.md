@@ -68,6 +68,10 @@ upkeep* is or is not served by a given item is a judgement about those words. So
 offers up to four answers: take the item a step of the plan names, take the ordering's first
 candidate, take an item the person names, or do other work the plan names, in which case nothing is
 claimed. Where the plan's item is the ordering's first candidate the first two are one answer.
+⛔ Every candidate the question offers, every item it names and every step of the plan it shows
+names its work by number and title, or says the title is unread, by
+[§ 8](11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes):
+the person chooses from this question, so it is where a bare number costs them a lookup.
 
 The plan's item is the first identifier a step names that the ordering offers, and it is the
 recommended answer. A step's text can name what is no takeable item: a change, an item blocked or
