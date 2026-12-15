@@ -1407,7 +1407,8 @@ def check_no_leg_asks_a_design_question_after_the_first_edit(tree: Tree) -> list
             joined = " ".join(" ".join(lines).split())
             # ⛔ Per sentence: an item naming the first edit once does not exempt another
             # sentence of it that asks mid-leg.
-            for sentence in SENTENCE_END.split(joined):
+            # ⚠️ `str()` because `re.split` is typed `list[str | Any]`, which strict typing refuses.
+            for sentence in (str(part) for part in SENTENCE_END.split(joined)):
                 if ASKED_WITH_OPTIONS.search(sentence) \
                         and not BEFORE_THE_FIRST_EDIT.search(sentence):
                     problems.append(
