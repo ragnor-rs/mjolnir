@@ -832,7 +832,7 @@ LIMIT = (
     "⚠️ The shapes above are lexical, so a record phrased without any of them passes: this "
     "is a forbidding check and not a computed one. `was` and `corrected` are held only in "
     "compound forms, because bare prose uses both constantly. What else it does not reach — "
-    "the ordering document, which lives outside every tree — is stated in "
+    "a project's ordering document, which lives outside every tree — is stated in "
     "docs/single-source-of-truth.md."
 )
 
