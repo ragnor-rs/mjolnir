@@ -112,7 +112,8 @@ stops and asks the person, naming the open findings, whether to keep going or to
 merge ask. The answer is recorded with `qa.py at-cap`, which refuses one the route gave itself, by
 § 43's reading. `keep` allows as many passes again. `carry` lets the pass the person was shown,
 and only that one, confirm with its firing findings kept as carried, under the person's name, and a
-merge policy admits no change whose pass carries one. The stop is a bound, like a spent return budget, and not a design question
+merge policy admits no change whose pass carries one. The stop is a bound, like a spent return
+budget, and not a design question
 ([§ The loop](03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it)).
 A fix moves the head, and a pass at the new head starts its own count. ⛔ A fix made for a firing
 QA finding is one of § 2's fix cycles on the pass, so a loop that fixes at every head is bounded
