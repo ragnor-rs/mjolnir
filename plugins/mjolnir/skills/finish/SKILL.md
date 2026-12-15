@@ -1,6 +1,6 @@
 ---
 name: finish
-description: Takes a finished branch to a landed pull request and moves its work item. Use as soon as a work item's implementation is done — the session holding the item enters this role itself, rather than waiting to be asked — and whenever asked to finish a work item, open or land its pull request, or merge the branch for an item.
+description: Takes a finished branch to a landed pull request, or an item answered with no change to closed, and moves its work item. Use as soon as a work item's implementation is done — the session holding the item enters this role itself, unasked — and when asked to finish a work item, or to open, land or merge its pull request.
 argument-hint: "[<item number, item url, or pull request url>]"
 ---
 
@@ -10,10 +10,10 @@ argument-hint: "[<item number, item url, or pull request url>]"
 read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
 It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
 
-The outcome is three facts, and each is read back from state: the change is merged, the item has
-moved, and the tree is released. Everything below is ordered so that nothing irreversible happens
-before the thing that would have stopped it. What licenses the first of the three is not this
-role's judgement but the project's own statement of what counts as done
+The outcome is three facts, and each is read back from state: the change is merged (or, with none,
+its answer read), the item has moved, and the tree is released. Everything below is ordered so that
+nothing irreversible happens before what would have stopped it. What licenses the first of the
+three is not this role's judgement but the project's own statement of what counts as done
 ([`§ 13`](../../config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)),
 one of whose checks may be a person's to answer.
 
@@ -24,8 +24,7 @@ is entered on, and what *handed over* and *implemented* mean are
 other. This file holds where each of its two passes begins and ends: the first runs steps 1 to 6
 and hands over; the second runs steps 1 and 2 again, then resumes at step 6 — not step 7.
 
-- **Step 1** because a pass may be a new window entirely, and nothing carries a resolution across
-  one.
+- **Step 1** because a pass may be a new window, and nothing carries a resolution across one.
 - **Step 2** because the second pass is usually handed a *change's* address, whose number read as
   an item's would land step 9's move on whatever item shares it — the step that cannot be taken
   back.
@@ -33,10 +32,10 @@ and hands over; the second runs steps 1 and 2 again, then resumes at step 6 — 
   pass read are not the runs that answer for what is about to merge, and step 6 is the only place
   this file states how a run is read. Step 7's empty-list arm cites step 6's verdict.
 
-Where a reviewing role is mapped, a pass that walks this file end to end has merged a change nothing
-reviewed, which is the failure the hand-over in step 6 exists to prevent. Where one is not, walking
-it through is correct, and that is read from `carriers` rather than from this role finding no
-review; the question that leg asks still does not move, and step 8 puts it.
+Where a reviewing role is mapped, a pass that walks this file end to end merges a change nothing
+reviewed, the failure step 6's hand-over exists to prevent. Where one is not, walking it through is
+correct, and that is read from `carriers`, not from this role finding no review; the question that
+leg asks still does not move, and step 8 puts it.
 
 ## 1. Resolve, and say what was resolved
 
@@ -74,13 +73,13 @@ number as the change's:
 | an item's address | its last path segment |
 | a **change's** address | ⛔ the host's record of what that change closes — **never** the last path segment, which is the *change's* number |
 
-The last two differ: a change's address can end in a live item's number — here change 132
-closed item 76 — so the segment finishes an item nobody named, and the stop below catches only the
-arm with a branch to check. Where keys are not integers a segment is never an item key.
+A change's address can end in a live item number — change 132 closed item 76 — so the
+segment finishes an item nobody named, and the stop below only catches the arm with a branch to
+check. Where keys aren't integers no segment is an item key.
 
 Reading what a change closes is a capability and not a given
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). Where it is
-unavailable this role says so and asks for the item number, as `item_number`'s fallback below does.
+unavailable this role says so and asks for the item number.
 
 An argument that disagrees with the branch is a stop printing both: *finish the item I named* and
 *finish the branch I am on* are two readings, and picking one silently finishes unasked work.
@@ -94,7 +93,9 @@ An argument that disagrees with the branch is a stop printing both: *finish the 
 
 Where neither the argument nor the branch states a number, the port's `item_number` fallback
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)) is the answer
-and it is a stop: a role with no number does not invent one.
+and a stop: a role with no number invents none.
+
+⛔ Read [`references/no-change.md`](references/no-change.md) when the branch carries no change.
 
 ## 3, 4 and 5. The commit, the push and the pull request
 
@@ -465,7 +466,7 @@ content enumerates. The reply carries:
   rather than what was attempted, and for the merge **both** reads: the change's state and whether
   the branch ref is gone; and for the release, that the tree was left before it was removed, or
   that no exit was available and the tree is therefore reported rather than released;
-- found work, each with its fixing commit, by [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred);
+- found work with its fixing commits, by [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred);
 - every one of § 2's preconditions that ran, and its verdict;
 - **every check the project's done list carries**, by name, with its verdict, who answered it and
   — for one carrying a command — the command and the tree it ran in; every check that could not be

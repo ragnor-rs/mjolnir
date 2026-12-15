@@ -68,6 +68,13 @@ upkeep* is or is not served by a given item is a judgement about those words. So
 offers up to four answers: take the item a step of the plan names, take the ordering's first
 candidate, take an item the person names, or do other work the plan names, in which case nothing is
 claimed. Where the plan's item is the ordering's first candidate the first two are one answer.
+⛔ **The ordering's first candidate is the first one the readiness list admits**, read through the
+same walk the restoring role's opening takes, not the ordering's raw first line. The ordering
+offers and does not gate, so its first line can be an item the gate would stop. Each candidate
+passed over on the way is named with what stopped it. The plan's item is read against the same
+list: one the list would stop is offered, not recommended, with what stops it. A candidate whose
+standing could not be read, or where no list could be read at all, is offered saying it was not
+gated and why, and a plan item recommended that way reads as unchecked.
 ⛔ Every candidate the question offers, every item it names and every step of the plan it shows
 names its work by number and title, or says the title is unread, by
 [§ 8](11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes):
