@@ -1493,6 +1493,23 @@ def set_field(number: int | str, field: str, value: Value) -> Block:
     return read_item(number)
 
 
+def close_item(number: int | str) -> Block:
+    """Close the issue as completed, for an item answered with no change (§ 4.2).
+
+    ⛔ The issue's own state, which `set_state` never writes here: the column
+    reached `terminal` and no merge will close the issue. Read first, since
+    closing a closed issue fails on this host.
+    """
+    item = read_item(number)
+    if str(item.get("state") or "").lower() == "closed":
+        return item
+    _gh(
+        ["issue", "close", str(item["number"]), "--repo", _repo(), "--reason", "completed"],
+        parse=False,
+    )
+    return read_item(number)
+
+
 def comment(number: int | str, body: str) -> Block:
     """A note on the item -- a gate result being the measured case.
 
@@ -2205,6 +2222,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "create_item": create_item,
     "item_number": item_number,
     "set_state": set_state,
+    "close_item": close_item,
     "set_field": set_field,
     "comment": comment,
     "read_comments": read_comments,

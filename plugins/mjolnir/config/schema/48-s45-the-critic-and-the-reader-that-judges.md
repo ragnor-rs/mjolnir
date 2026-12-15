@@ -23,9 +23,11 @@ critic names this section.
 
 The diff use is dispatched today, by the reviewing role's step 4b. The test use is dispatched by
 the implementing role wherever an item keeps a ledger, and the qa use by the reviewing role's step
-8b wherever an item keeps one. The contract use is dispatched by the implementing role before it
-opens an item's ledger, and by the filing role over a grouping's proposed criteria before they are
-put to the person, each where `contract.scope` reads other than `none`
+8b wherever an item keeps one, and by the finishing role over the readings that answer an item with
+no change (§ 4 → An item answered with no change). The contract use is dispatched by the
+implementing role before it opens an item's ledger, and by the filing role over a grouping's
+proposed criteria before they are put to the person, each where `contract.scope` reads other than
+`none`
 ([§ 46](49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps),
 [§ 51](54-s51-a-groupings-contract-and-the-run-that.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set)); the implementing
 role's opening is what keeps a ledger for an item.
