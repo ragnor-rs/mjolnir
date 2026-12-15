@@ -391,6 +391,36 @@ open-change read is one host call within the guard's own bound.
 `--mirror`, a push naming no branch whose git setting pushes to a name other than its own, and a
 git setting that makes a bare pull fast-forward only — the call states the flag or is refused.
 
+### A commit in the shared checkout with no claim, held at the call
+
+**Under `branch_model.kind: worktree`, an item's work is done in its own tree, and the same guard
+holds the shared checkout to that at the call.** [§ 10](13-s10-branch-model.md#where-the-work-happens)
+routes the work. This rule refuses three calls made in the shared checkout on a branch that has no
+claim: a commit, a push, and a cut by `switch -c` or `checkout -b`. Without it, a session standing
+in the shared checkout could cut a branch, commit, push and open a change, and nothing would refuse
+any of those steps.
+
+| the branch the call writes | in the shared checkout |
+|---|---|
+| a held one — the integration branch, a branch `protected` names | free: the bookkeeping role's commit and a fast-forward of the base land here |
+| the destination [§ 30](33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop) states | free: an exempt change is committed where that branch is checked out |
+| one whose ref is on the remote — a published claim | free |
+| any other | refused, sending the session to the starting role |
+
+**The shared checkout is git's own record, never a path compared with the configuration.** The
+shared checkout is the tree whose git directory is the common one, so a call that `-C`s into it
+from an item's tree is held as well. A linked tree takes any branch. Under `kind: in_place`, or
+with no kind stated, the rule holds nothing.
+
+Where the checkout could not be read, a commit or a cut proceeds, because each can be undone, and a
+push is refused naming the read, because a push publishes. That follows the rule
+[below](#which-direction-a-guard-fails-in). A commit with no branch checked out is refused: it is
+on no held branch and carries no claim.
+
+⚠️ What it does not reach: a claim is read from this clone's remote-tracking ref, so a ref deleted
+on the remote since the last fetch still reads as published. Commits made by `merge`,
+`cherry-pick`, `revert` or `am`, and commits made by a tool other than the shell, are not read.
+
 ### A done check a person answers holds the merge before the ask does
 
 **A `done:` check whose `answered_by` is `human`, standing before `merged`, holds every route above
