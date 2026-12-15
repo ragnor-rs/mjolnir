@@ -29,7 +29,7 @@ A command that could not be run in its root is reported against that root and ne
 the code root, where the project may have said no command is valid at all.
 
 Its answer is one of § 2's four and `reached` is not green — it names the run whose conclusion is
-worth reading, under the four preconditions above. The other three each read as *run it here*, and
+worth reading, under step 6's four preconditions. The other three each read as *run it here*, and
 none of them as covered.
 
 Step 7's `local` check:

@@ -1,6 +1,6 @@
 # Finish: the first pass's reply, step 6
 
-The first pass replies before it hands over, and step 11 is the second pass's. Three steps above owe
+The first pass replies before it hands over, and step 11 is the second pass's. Steps 3, 4 and 6 owe
 the person a fact that nothing else will print, and the next role reads the change rather than this
 reply. What the first pass's reply carries:
 

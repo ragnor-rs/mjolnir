@@ -55,5 +55,5 @@
 - **Where the project states `prompt`, that guard puts such a merge to the person at the harness's
   own prompt instead of refusing it**
   ([`§ 7`](../../../config/schema.md#a-merge-put-to-the-person-at-the-prompt-and-the-record-it-leaves)),
-  and records the answer itself. Nothing this role does changes for it: the ask above is still made
+  and records the answer itself. Nothing this role does changes for it: the ask is still made
   and recorded before the merge call, so the guard finds an approval and has nothing to put.

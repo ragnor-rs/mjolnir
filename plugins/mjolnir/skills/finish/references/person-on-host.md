@@ -4,7 +4,7 @@
 this step stops here.** [`§ The loop → A merge a person makes on the host`](../../../config/schema.md#a-merge-a-person-makes-on-the-host)
 states the rule. What this role does under it:
 
-- **Before the merge, the six establishments above are made exactly as they are under `ask`.** Then
+- **Before the merge, step 8's six establishments are made exactly as they are under `ask`.** Then
   the reply names the change by its address on the host, read as
   [*The ask names the change by its address on the host*](../../../config/schema.md#the-ask-names-the-change-by-its-address-on-the-host)
   states, on the `PR` line, with the person's merge in the brackets of the `Current step` line. It
@@ -13,7 +13,7 @@ states the rule. What this role does under it:
   policy is not run, the merge question is not asked, and nothing is recorded. The guard refuses
   every merge here, and its refusal is the setting working. A wait is waited out, so the pass ends
   with the change open.
-- **Entered again on the change, the change's state is read first**, with the read-back below. A
+- **Entered again on the change, the change's state is read first**, with step 8's read-back. A
   change still open is reported as still waiting, and one closed unmerged as closed. ⛔ Neither
   releases anything, so steps 9 and 10 do not run. A change the host reports merged takes step 9,
   then step 10 with its two `host-merged` steps. The rest of this step, the policy and the ask
@@ -28,7 +28,7 @@ does not report merged:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prune.py" host-merged stop --change <owner>/<repo>#<number> --skills-root <skills-root>
-# leave the tree, then the release above
+# leave the tree, then step 10's release
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prune.py" host-merged forward --change <owner>/<repo>#<number> --skills-root <skills-root>
 ```
 

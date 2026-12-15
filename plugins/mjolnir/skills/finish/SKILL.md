@@ -102,6 +102,8 @@ and it is a stop: a role with no number does not invent one.
 
 ## 3, 4 and 5. The commit, the push and the pull request
 
+⛔ Read [`references/local-checks.md`](references/local-checks.md) when this pass runs a command locally — a test-plan line, a
+`local` check of step 7 — before the reference below writes the plan.
 ⛔ Read [`references/open-the-change.md`](references/open-the-change.md) when this pass commits, pushes or writes the change — the
 first pass, or a conflict step 6 resolves.
 
@@ -111,9 +113,6 @@ Four preconditions, in order, and all four are required before any of this reads
 [`§ 2 → Reading a run's answer`](../../config/schema.md#reading-a-runs-answer-and-what-a-failure-is),
 which states them, what a precondition's failure may not be reported as, and what separates an
 environment failure from a finding. The reviewing role reads the same runs from the same section.
-
-⛔ Read [`references/local-checks.md`](references/local-checks.md) when this pass runs a command locally — a test-plan line, a
-`local` check of step 7.
 
 Which runs the host actually made, and what each concluded, are
 [`§ 29`](../../config/schema.md#29-the-hosts-run-operations)'s operations — never a host client
@@ -189,7 +188,8 @@ pass runs as a leg of
 pipeline, it returns the change and its head to the pipeline instead, which enters the reviewing
 role. The second pass, and the merge ask in it, is the session holding the claim's.
 
-⛔ Read [`references/first-pass-reply.md`](references/first-pass-reply.md) when this pass hands over at the end of this step.
+⛔ Read [`references/first-pass-reply.md`](references/first-pass-reply.md) on the first pass, before it hands over or goes on
+into step 7.
 
 ## 7. What counts as done
 
@@ -223,6 +223,12 @@ summarised. Which near misses read as finished is
 own list, and this file does not carry a second copy of it.
 
 ## 8. The merge, and reading it back
+
+⛔ Read [`references/person-on-host.md`](references/person-on-host.md) when the project states `merge.mode: person_on_host`,
+before anything below. ⛔ Read [`references/squash-subject.md`](references/squash-subject.md) when the method is `squash`,
+before establishment 5 passes a subject. Under any method that is not `squash` there is no such
+subject to pass — the branch's own commit messages are what lands — so the title is corrected on
+the change itself or not at all.
 
 These are established before the merge, because each is cheap now and expensive after.
 
@@ -263,15 +269,8 @@ These are established before the merge, because each is cheap now and expensive 
      --head <the change's head commit> --root <work-root>
    ```
 
-   ⛔ **Only an exit of 0 lets the ask be put.** Exit 1 withdraws it, and the reply names every
-   reason `withdrawn` carries. A stale reading, and a QA pass that is stale or was never recorded,
-   are the reviewing role's to take, so this role enters that role on the change. A section that
-   only differs from the render is rendered again with `qa.py render --into` and written back to
-   the change, and this step is run again. Exit 2 is a body, ledger or bundle that could not be
-   read, which is a stop and never a pass.
-
-⛔ Read [`references/person-on-host.md`](references/person-on-host.md) when the project states `merge.mode: person_on_host`; the
-rest of this step is then not this setting's.
+   ⛔ **Only an exit of 0 lets the ask be put.** Read
+   [`references/evidence-withdrawn.md`](references/evidence-withdrawn.md) when it exits 1 or 2.
 
 **Then the project's merge policy, where it states one, and before the ask.**
 [`§ 49`](../../config/schema.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)
@@ -310,13 +309,8 @@ under `host` it must not, the host's own switch having already done it, and a se
 refused on a ref that is gone; under `never` neither acts. The key is about the remote ref — the
 local branch and the tree are step 10's release regardless of it.
 
-Under `procedure` the deletion is step 10's and is never asked for as part of the merge. A merge
-call asked to delete the branch from inside the claimed tree lands the merge and then dies on its
-own local half, which wants the base branch checked out and finds it held by another tree: it
-prints `fatal: '<base>' is already used by worktree at <path>` with no mention of the merge and
-leaves the ref standing. Under `work_in_shared_checkout: never` the base being checked out elsewhere
-is the ordinary state, every session being in a tree of its own. So the merge call names the method
-and the subject and nothing about the branch.
+⛔ Read [`references/branch-deletion.md`](references/branch-deletion.md) when the project states
+`delete_branch: procedure`, before the merge call.
 
 Read the merge back from state, never from the exit status: both success and refusal can print
 nothing.
@@ -332,8 +326,6 @@ whether the branch ref still exists on the remote, the only thing that says whet
 deletion happened. Then finish whatever those two say is left. The ref standing here is not a
 failure under `procedure` — it is step 10's to delete — so this read settles the `host` arm and
 any merge performed by hand.
-
-⛔ Read [`references/squash-subject.md`](references/squash-subject.md) when the method is `squash`.
 
 Ancestry answers in one direction only. A true answer proves the content landed; a false answer
 proves nothing, because a squashed or rebased merge rewrites the commits and the branch's tip is
@@ -405,6 +397,14 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" release \
   --repo-root <code-root> --branch <branch> --tree <tree> --tree-dir <tree-dir>
 ```
 
+`--tree-dir` is `branch_model.tree_dir` as the configuration states it, and it is not optional
+here because the tree is named.
+
+One command gives the claim up, and this role does not assemble it out of git calls. A relative
+`<tree>` is the code root's, wherever this session is standing, and a named tree that is not there
+while the branch is checked out elsewhere fails the command rather than reading as released — both
+by [`§ 10`](../../config/schema.md#pruning-a-tree-whose-branch-has-landed).
+
 ⛔ Read [`references/release-refused.md`](references/release-refused.md) when the release refuses or fails, or no exit from the
 tree is available.
 
@@ -446,8 +446,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" decide --root <code-root>
   by its `batch` and asks nothing again.
 - **It exits 2** ⇒ the batch went unread, and the reply says so as it printed it. ⛔ Never *no
   batch*.
-- **It exits 0** ⇒ the ask is owed now. ⛔ Read [`references/qa-batch.md`](references/qa-batch.md) then, and when the
-  person's verdict on a batch arrives.
+- **It exits 0** ⇒ the ask is owed now.
+
+⛔ Read [`references/qa-batch.md`](references/qa-batch.md) when it exits 0, when it lists an item under `owed`, or
+when a person's verdict on a batch arrives.
 
 ## 11. The reply
 

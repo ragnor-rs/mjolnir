@@ -1,6 +1,6 @@
 # Finish: a teardown, a resource or a stack, step 10
 
-Where the project states a `teardown`, the release below runs it and this role does not
+Where the project states a `teardown`, step 10's release runs it and this role does not
 ([`§ 10`](../../../config/schema.md#the-teardown-a-removal-runs-first)): one that failed fails the
 command with the claim whole, and the reply carries its reason. So does a tree whose resource is
 still up, or whose check went unanswered

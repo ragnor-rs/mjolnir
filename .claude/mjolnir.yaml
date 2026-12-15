@@ -1220,6 +1220,8 @@ documents:
     - document: "plugins/mjolnir/skills/finish/SKILL.md"
       may_name:
         - "plugins/mjolnir/config/schema.md"
+        - "plugins/mjolnir/skills/finish/references/branch-deletion.md"
+        - "plugins/mjolnir/skills/finish/references/evidence-withdrawn.md"
         - "plugins/mjolnir/skills/finish/references/first-pass-reply.md"
         - "plugins/mjolnir/skills/finish/references/local-checks.md"
         - "plugins/mjolnir/skills/finish/references/merge-ask.md"
@@ -1235,6 +1237,12 @@ documents:
         - "plugins/mjolnir/skills/finish/references/squash-subject.md"
         - "plugins/mjolnir/skills/finish/references/teardown.md"
         - "plugins/mjolnir/skills/finish/references/type-check.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/branch-deletion.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/evidence-withdrawn.md"
+      may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/first-pass-reply.md"
       may_name: []

@@ -7,6 +7,4 @@ lands, that subject is passed explicitly — a host adds the change reference on
 generates itself, and omitting the subject on a one-commit branch squashes under *that commit's*
 message instead, dropping the item reference. No title check can catch either: it reads the
 change, and the squash happens after it passed. The subject is permanent on the integration branch,
-so this is also the last chance to correct a title that overstates what the change does. Under any
-method that is not `squash` there is no such subject to pass — the branch's own commit messages are
-what lands — so the title is corrected on the change itself or not at all.
+so this is also the last chance to correct a title that overstates what the change does.
