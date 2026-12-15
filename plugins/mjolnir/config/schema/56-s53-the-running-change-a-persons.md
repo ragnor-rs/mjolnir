@@ -106,6 +106,28 @@ The person's answer is recorded as § 13 states.
 The stack stays up until the tree is released, so the person tests against the same running copy.
 The release stops it, by the teardown above.
 
+### The running change as the role found it, and a step it cannot take
+
+This holds whether or not a target is configured. It was measured on 2026-12-15 (#732). A
+finishing pass drove the change's plan, and its failure tests left the project's stack stopped,
+which the session was refused to start again. The `human_verification` question then asked the
+person to start the stack and check the bot. The stack was still down when the answer came back, so
+the answer could not be recorded and the check was put again: three prompts for one change.
+
+⛔ **The running change is put back as it was found before any check a person answers is put.**
+Whatever a role's own plan run or tests stopped, started or changed in it — a stack, a service,
+their data — is returned to the state it was in before the run, and that state is read back.
+
+⛔ **A step the session is refused is handed to the person on its own, before the check, and is
+never part of the check's question.** The role names the step, why it is needed and how to confirm
+it, and asks once. It then reads the result back itself, and only a reading showing the change as it
+was found lets the check be put, once. A reading showing the step not done puts the step again, not
+the check.
+
+The enforcement carrier holds the shipped text to the second rule: a sentence that folds a setup
+step into the question of a check a person answers reddens its suite, as one bundling such a check
+with the merge ask does.
+
 ### The try-it carrier, and what it holds
 
 `plugins/mjolnir/scripts/try_it.py` is the one carrier.
