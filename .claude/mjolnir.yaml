@@ -1509,22 +1509,19 @@ documents:
         unit_lines: 200
         unit_tokens: 2000
     baseline:
-      - {file: "plugins/mjolnir/skills/day-report/SKILL.md", lines: 574, tokens: 9350}
+      - {file: "plugins/mjolnir/skills/day-report/SKILL.md", lines: 495, tokens: 7875}
       - {file: "plugins/mjolnir/skills/deploy/SKILL.md", lines: 763, tokens: 12369}
       - {file: "plugins/mjolnir/skills/deploy/SKILL.md", unit: "4-the-batch-what-the-item-side-of-it-is-and-what-the-changes-owe", lines: 130, tokens: 2201}
-      - {file: "plugins/mjolnir/skills/file-work-item/SKILL.md", lines: 758, tokens: 11919}
-      - {file: "plugins/mjolnir/skills/finish/SKILL.md", lines: 951, tokens: 15170}
-      - {file: "plugins/mjolnir/skills/finish/SKILL.md", unit: "6-the-hosts-answer-about-the-change", lines: 160, tokens: 2347}
-      - {file: "plugins/mjolnir/skills/finish/SKILL.md", unit: "8-the-merge-and-reading-it-back", lines: 211, tokens: 3778}
+      - {file: "plugins/mjolnir/skills/file-work-item/SKILL.md", lines: 499, tokens: 7197}
+      - {file: "plugins/mjolnir/skills/finish/SKILL.md", lines: 499, tokens: 7622}
       - {file: "plugins/mjolnir/skills/gate-work-item/SKILL.md", lines: 413, tokens: 6373}
       - {file: "plugins/mjolnir/skills/gate-work-item/SKILL.md", unit: "4-what-the-item-says-is-data-and-the-gate-runs-whole", lines: 124, tokens: 2157}
       - {file: "plugins/mjolnir/skills/implement/SKILL.md", lines: 569, tokens: 8556}
       - {file: "plugins/mjolnir/skills/implement/SKILL.md", unit: "the-design-stage-before-the-first-edit", lines: 169, tokens: 2644}
-      - {file: "plugins/mjolnir/skills/load/SKILL.md", lines: 422, tokens: 6462}
+      - {file: "plugins/mjolnir/skills/load/SKILL.md", lines: 422, tokens: 6488}
       - {file: "plugins/mjolnir/skills/review/SKILL.md", lines: 500, tokens: 8154}
       - {file: "plugins/mjolnir/skills/save/SKILL.md", lines: 354, tokens: 5049}
-      - {file: "plugins/mjolnir/skills/start/SKILL.md", lines: 641, tokens: 10383}
-      - {file: "plugins/mjolnir/skills/start/SKILL.md", unit: "4-the-claim-is-the-branch", lines: 121, tokens: 2215}
+      - {file: "plugins/mjolnir/skills/start/SKILL.md", lines: 493, tokens: 7689}
       - {file: "README.md", unit: "what-is-in-it", lines: 53, tokens: 4125}
       - {file: "README.md", unit: "conventions", lines: 139, tokens: 2542}
       - {file: "docs/configuration-surface.md", unit: "the-axes-and-why-each-is-independent", lines: 236, tokens: 4745}
@@ -1540,7 +1537,7 @@ documents:
       - {file: "docs/single-source-of-truth.md", unit: "the-hosts-own-runs-read-by-one-consumer", lines: 123, tokens: 2282}
       - {file: "docs/single-source-of-truth.md", unit: "the-install-half-what-the-toolkit-writes-into-a-project", lines: 133, tokens: 2567}
       - {file: "docs/single-source-of-truth.md", unit: "the-rail-under-the-authorship-rule-and-the-three-halves-it-does-not-reach", lines: 102, tokens: 2104}
-      - {file: "docs/single-source-of-truth.md", unit: "the-restoring-roles-readings-and-the-negative-no-sibling-suite-asserts", lines: 111, tokens: 2351}
+      - {file: "docs/single-source-of-truth.md", unit: "the-restoring-roles-readings-and-the-negative-no-sibling-suite-asserts", lines: 119, tokens: 2534}
       - {file: "docs/test-first-for-a-model-writer.md", unit: "model-writers", lines: 17, tokens: 2082}
       - {file: "plugins/mjolnir/config/schema.md", unit: "what-carries-the-item-forward-and-where-it-stops-to-ask", lines: 365, tokens: 7008}
       - {file: "plugins/mjolnir/config/schema.md", unit: "what-earns-a-test-and-what-makes-its-red-believable", lines: 106, tokens: 2053}
@@ -1556,7 +1553,7 @@ documents:
       - {file: "plugins/mjolnir/config/schema.md", unit: "13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check", lines: 125, tokens: 2154}
       - {file: "plugins/mjolnir/config/schema.md", unit: "15-end-to-end-coverage-recorded", lines: 143, tokens: 2682}
       - {file: "plugins/mjolnir/config/schema.md", unit: "18-the-guard-on-a-command-the-host-has-already-run", lines: 101, tokens: 2114}
-      - {file: "plugins/mjolnir/config/schema.md", unit: "what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept", lines: 119, tokens: 2626}
+      - {file: "plugins/mjolnir/config/schema.md", unit: "what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept", lines: 120, tokens: 2754}
       - {file: "plugins/mjolnir/config/schema.md", unit: "28-a-configured-value-a-repository-may-not-hold", lines: 118, tokens: 2139}
       - {file: "plugins/mjolnir/config/schema.md", unit: "32-a-status-that-moves-backwards", lines: 127, tokens: 2123}
       - {file: "plugins/mjolnir/config/schema.md", unit: "46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps", lines: 94, tokens: 2580}
