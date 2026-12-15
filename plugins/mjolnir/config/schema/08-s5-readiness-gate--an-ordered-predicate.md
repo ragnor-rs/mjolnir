@@ -22,6 +22,7 @@ or quiet:
 ```yaml
     check:   state_is | no_open_blockers | field_present | label_absent | ref_exists | queue_position | code_root_stated | in_grouping | grouping_ref_exists | assignee_matches_role | claim_free
     on_fail: flag | stop_quietly
+    yields:  never | grouping_exhausted      # label_absent only; below
 ```
 
 - **The list runs whole.** An item with four problems hears about four, rather than being
@@ -47,10 +48,9 @@ or quiet:
   a project's command computed is not a fact the procedure can see.
 
 - **A dependency's bar depends on what the dependency produced.** A code dependency is satisfied
-  when its code is on the integration branch; a non-code dependency only when it is finished.
-  Requiring the stronger bar of both stops every dependent item. So the bar is this list's and
-  never the tracker's: `read_blockers` answers with each blocker's own state and no verdict, since
-  which of the two bars a given blocker is held to is a fact about what it produced.
+  when its code is on the integration branch; a non-code dependency only when it is finished, and
+  requiring both bars stops every dependent. So the bar is this list's and never the tracker's:
+  `read_blockers` answers with each blocker's own state and no verdict.
 
 - **Some failures are not defects.** An item that is correct and merely early, or one whose
   board automation did not fire, stops without being flagged. A gate that flags those flags an
@@ -122,10 +122,37 @@ carrying it, and the role that sends an item back for repair sets it. A second k
 label would be a configuration free to disagree with itself about which items are ready.
 
 An item sent back unmarked reads exactly like one nobody has looked at. **Where a project
-configures no `label_absent`, or configures more than one, the gating role has no mark to set** —
+configures no `label_absent` that never yields, or more than one, the gating role has no mark to
+set** —
 it says so and leaves its verdict on the item, rather than choosing between two labels or inventing
 a third. The filing role sets the same mark where a project files an item with its questions open,
 under the subsection below, and is held to the same rule about how many labels there are.
+
+### A label that yields once its grouping is exhausted
+
+Some labels mark an item the person would rather write themselves, and would still rather a session
+took than nothing. **A `label_absent` entry stating `yields: grouping_exhausted` stops an item only
+while another item in the item's own grouping is takeable**; `never`, the default, stops it
+whatever else is. Measured on an adopter: once every other item in the release was blocked, taken
+or done, a start found nothing to claim while two marked items sat free.
+
+- **Takeable is a reading, never a stated fact.** Another item in the grouping counts when it is
+  open, in a status a start accepts, carries no `label_absent` label (a yielding one included, or
+  two marked items would each admit the other), has no open blocker by `read_blockers`, and no
+  published ref claims it. `scripts/yields.py` takes the reading and names each item that held the
+  label.
+- **A reading it could not take holds the label.** Another item whose blockers went unread, a
+  listing the tracker cut, a grouping it could not list, or a check this list carries that the
+  carrier cannot answer for another item (a field, a ref, a priority, a person) each leaves the
+  label stopping the item, named as unanswered: an item admitted over work a session could have
+  taken is the one outcome the label exists against.
+- **The grouping is the one the item carries**, named by `grouping` where the project carries
+  several, and refused as `in_grouping` is: a project planning in no grouping, the single form
+  named, or a name the facet does not carry. An item carrying no value for it keeps the label.
+- **A yielding label is never [the mark](#the-mark-that-says-an-item-is-not-ready-and-the-two-roles-that-read-it).**
+  An item held for questions nobody answered is held however its grouping stands.
+- **A start says which way it went**: the label yielded, and the reading that showed the grouping
+  exhausted; or it held, and the item that is takeable instead.
 
 ### An item filed with its questions open
 
