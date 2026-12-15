@@ -1133,24 +1133,16 @@ documents:
         - "plugins/mjolnir/config/schema/09-s6-commit-behaviour.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
-        - "plugins/mjolnir/config/schema/15-s12-ordering.md"
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
-        - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
         - "plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md"
         - "plugins/mjolnir/config/schema/25-s22-what-enters-the-window-bounded-where-the.md"
         - "plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md"
         - "plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md"
-        - "plugins/mjolnir/config/schema/30-s27-the-role-to-person-map.md"
         - "plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md"
-        - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
-        - "plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"
-        - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
-        - "plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
-        - "plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md"
         - "plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md"
-        - "plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "CHANGELOG.md"
       may_name: []
@@ -3038,8 +3030,6 @@ documents:
       - {file: "plugins/mjolnir/skills/review/SKILL.md", lines: 500, tokens: 8398}
       - {file: "plugins/mjolnir/skills/save/SKILL.md", lines: 354, tokens: 5333}
       - {file: "plugins/mjolnir/skills/start/SKILL.md", lines: 493, tokens: 8056}
-      - {file: "README.md", unit: "what-is-in-it", lines: 53, tokens: 4202}
-      - {file: "README.md", unit: "conventions", lines: 139, tokens: 2820}
       - {file: "docs/configuration-surface.md", unit: "the-axes-and-why-each-is-independent", lines: 236, tokens: 4827}
       - {file: "docs/configuration-surface.md", unit: "what-building-the-issue-implementation-established", lines: 56, tokens: 2168}
       - {file: "docs/configuration-surface.md", unit: "the-work-item-facets-and-the-absent-case", lines: 129, tokens: 2965}
