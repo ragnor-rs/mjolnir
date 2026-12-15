@@ -143,17 +143,17 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/spec_corpus.py" --role implement \
 ```
 
 The version is read off the item and never worked out — an item carrying none is run without
-`--version`, and only the carrier's refusal for it is a stop. A contradiction met here or while
-working is a bullet whose answer is a decision, asked in step 7's form, not settled by choosing one
-side. The reply carries the report's first line as it came back — which copy, the fallback, *no
-corpus is configured*, or *not asked* — never one of the last two as *nothing contradicts the item*.
+`--version`, and only the carrier's refusal for it is a stop. A contradiction met is a decision, in
+step 7's form. The reply carries the report's first line as it came back — which copy, the
+fallback, *no corpus is configured*, or *not asked* — never one of the last two as *nothing
+contradicts the item*.
 
 The condition is restated into the reply and never into the tree. A copy of it in a comment or a
 file is a second statement free to disagree with the item.
 
-Nothing is carved out of it for later, and no bullet becomes a follow-up item: steps 6 and 7 hold
-the condition and the work found beside it whole, by
-[`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred).
+Nothing is carved out of it for later, a question this role cannot settle is **asked** before the
+first edit, and no bullet becomes a follow-up item: steps 6 and 7 hold the condition and the work
+found beside it whole.
 
 ### The design stage, before the first edit
 
@@ -373,9 +373,10 @@ each reported with the bullet it is about:
 
 - **a bullet nobody can answer yet** — a reading nothing in this project can take, a dependency
   outside it, a fact a person holds. Named, with what would answer it;
-- **a bullet whose answer is a decision** — asked with its options and their costs, in
-  [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)'s form, and the pass is not
-  finished while the question is open;
+- **a bullet whose answer is a decision**, met before the first edit: asked with its options,
+  in [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)'s form. ⛔ After
+  it, no stop: settled, or carried to the merge ask and handed over named, by
+  [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it);
 - **a condition answered in part** — not a hand-over and not a question: the remaining bullets are
   this pass's work, and a reply offering the rest as a scope is the defect that section names.
 
@@ -422,8 +423,7 @@ Register, and the language, are
   ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish));
 - what happens next — the finishing role entered on the condition answered, or the stop and what it
   wants;
-- anything that needs the person running this, asked with the options
-  ([`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)).
+- each decision settled after the first edit or carried to the merge ask, with its readings.
 
 ## What this carrier is
 
