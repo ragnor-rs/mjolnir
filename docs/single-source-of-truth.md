@@ -1501,6 +1501,26 @@ could not name the token. So a reported finding is a line to the person and noth
 `preventedContinuation: false` and every one was followed by a further reply, so **injecting
 context costs a reply whether or not the answer blocks**.
 
+### The forms #709 added, measured 2026-12-15
+
+A reply on an adopter's item routed a pinned test library around on every command, then closed on
+a `### Still open` heading over a rerun and on *raising the pin would make plain test work here
+again*. Every shape it used was green, and the person caught it only after the turn had ended. The
+forms added for it were swept over the turn-final reply of every turn in every local session store
+— an assistant text with no tool call after it, which is what a `Stop` payload carries:
+
+| form | newly red | reading |
+|---|---|---|
+| a `Still open` or `Not done` heading or label, a list item's included, qualifier allowed, not answered by an absence that defers nothing | 58 | the two honest senses measured are carved and planted: a save naming an artifact the project keeps no place for, and a stopped start listing the steps it never reached. About 3 honest reports remain red — a judgement not to write something, a reading that could not be taken. The rest are work or a person's go listed instead of done or asked: the person's ruling of 2026-12-14, and the one form held past this arm's safe direction |
+| a piece of work, its noun the subject, *still open* | 2 | both parkings. The bare noun list reddened 8, 6 of them states — a fix version, a check run |
+| *would make … work/pass/run … again* | 1 | the measured reply |
+| *would fix it* | 4 | all parkings. An option row or item naming a cost is carved, as the asking form, and so is a hypothesis reported as tested (*whether … would fix it*) |
+| *you could* with a repository act | 0 | the measured shape. *You can* is not read: 12 replies used it to tell the person how to act |
+
+Over 3383 replies, 322 were red before and 387 after, and no reply red before turned green.
+`Remaining` and `Outstanding` were swept as headings and not added: 2 hits, a report of fixes and a
+backlog table, and none.
+
 ### What it deliberately does not hold
 
 - **Every property of prose**, which
@@ -1509,9 +1529,9 @@ context costs a reply whether or not the answer blocks**.
   form, but it still answers whether the prose is any good, which a machine may not judge. Both
   artifacts once held this way are retired; see
   [§ The file-prose floor, retired](#the-file-prose-floor-retired).
-- **A reworded parking.** The forms are a closed list, safe in the direction that matters: a
-  parking the list does not carry passes and leaves a finding missed, never a finding invented. The
-  person reading the reply covers rewordings.
+- **A reworded parking.** The forms are a closed list: a parking the list does not carry passes.
+  The person reading the reply catches a rewording only after the turn ends, which is the cost this
+  hook exists to remove, so each one caught is measured and added, as #709's were above.
 - **A filing that did not happen, and an artifact deliberately not written.** Adding `unsaved` to
   the list reddens **9** replies using *Deliberately unsaved* in the save role's own ruled sense,
   and adding *no issue was filed* reddens **6** honest reports: *No item was filed — #70 was
