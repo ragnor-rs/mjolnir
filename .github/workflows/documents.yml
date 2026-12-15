@@ -22,7 +22,8 @@ on:
   push:
     branches: [main]
 
-# No credential. The check reads the index and the files in it.
+# No credential. The check reads the index and the files in it, and, where a budget is stated, the
+# history at the merge base and the output of the commands the budget names (§ 38).
 permissions: {}
 
 jobs:
@@ -30,12 +31,15 @@ jobs:
     name: Documents
     runs-on: ubuntu-latest
     steps:
-      # ⛔ The full history is not needed and the index is: the governed set comes from
-      # `git ls-files`, so a checkout with no index would report every document as ungoverned and
-      # the run would pass for a reason that has nothing to do with the documents.
+      # ⛔ The index is needed: the governed set comes from `git ls-files`, so a checkout with no
+      # index would report every document as ungoverned and the run would pass for a reason that
+      # has nothing to do with the documents.
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          # The whole history as well: a stated budget is compared with the merge base (§ 38 of
+          # plugins/mjolnir/config/schema.md), and a shallow checkout has no base to read it at.
+          fetch-depth: 0
 
       # The interpreter is the repository's one Python version, read from .python-version and
       # held to it by tools/check_typing.py, which reddens a workflow naming its own.

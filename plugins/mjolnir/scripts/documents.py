@@ -25,7 +25,10 @@ check below declares which it is:
              takes it to say.
 
 ⚠️ It needs no stack, no credential and no network: it reads the index and the
-files in it. ⛔ And it runs no project's own domain checks -- whether a project's
+files in it. ⚠️ Where a project states a budget, it also reads the history at
+the merge base and runs the always-loaded commands the budget names; the
+toolkit's own copy then derives the base branch through the claim carrier,
+which may ask the remote which branch is its default. ⛔ And it runs no project's own domain checks -- whether a project's
 request shapes each have a home in its layout is a property of that project's
 subject matter, which § 38 leaves in that project's own script.
 
@@ -42,8 +45,11 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import ast
+import copy
 import os
 import re
+import shlex
 import subprocess
 import sys
 import unicodedata
@@ -351,8 +357,14 @@ def anchors(text: str) -> frozenset[str]:
     return cached
 
 
-def _anchors_of(text: str) -> frozenset[str]:
-    """`anchors`, uncached."""
+def headings(text: str) -> list[tuple[int, int, str]]:
+    """Every heading of a document: the line it starts on, its level, and its anchor.
+
+    The line is counted from zero, and a heading underlined with `=` or `-`
+    starts on the line above its underline. ⛔ **One derivation for the anchors
+    a link is resolved against and the units a budget measures**, so a unit a
+    baseline names by its anchor is the section a link to that anchor lands in.
+    """
     inside, _open = fences(text)
     lines = text.splitlines()
     front: set[int] = set()
@@ -361,28 +373,34 @@ def _anchors_of(text: str) -> frozenset[str]:
             if line.strip() == "---":
                 front.update(range(1, number + 1))
                 break
-    found: set[str] = set()
+    found: list[tuple[int, int, str]] = []
     seen: dict[str, int] = {}
 
-    def add(title: str) -> None:
+    def add(start: int, level: int, title: str) -> None:
         base = slug(title)
         nth = seen.get(base, 0)
         seen[base] = nth + 1
-        found.add(base if nth == 0 else f"{base}-{nth}")
+        found.append((start, level, base if nth == 0 else f"{base}-{nth}"))
 
     for number, line in enumerate(lines, 1):
         if number in inside or number in front:
             continue
         heading = HEADING.match(line)
         if heading:
-            add(_group(heading, 2))
+            add(number - 1, len(_group(heading, 1)), _group(heading, 2))
             continue
         above = lines[number - 2] if number > 1 else ""
         if UNDERLINE.match(line) and above.strip() and number - 1 not in inside \
                 and number - 1 not in front and not HEADING.match(above) \
                 and not UNDERLINE.match(above) \
                 and not above.lstrip().startswith(("|", ">", "- ", "* ", "+ ")):
-            add(above)
+            add(number - 2, 1 if line.strip().startswith("=") else 2, above)
+    return found
+
+
+def _anchors_of(text: str) -> frozenset[str]:
+    """`anchors`, uncached."""
+    found = {anchor for _start, _level, anchor in headings(text)}
     blanked = SHOWN.sub(_blank, text)
     found.update(anchor.lower() for anchor in _findall(EXPLICIT_ANCHOR, blanked))
     return frozenset(found)
@@ -404,6 +422,20 @@ class Diagrams(TypedDict):
 
     held: bool
     exempt: list[Block]
+
+
+class Base(TypedDict):
+    """What the budget is compared with, read at the ref the change merges into."""
+
+    name: str
+    # The budget the configuration at the base states, `None` where it states
+    # none -- which makes this change's budget a seed (§ 38).
+    budget: Block | None
+    # Each baselined file's text at the base, `None` where it is not there.
+    texts: dict[str, str | None]
+    # What stopped the base being read. ⛔ Never read as a base stating no
+    # budget: that would admit any seed against a base nobody looked at.
+    unread: str | None
 
 
 class Subject:
@@ -454,6 +486,14 @@ class Subject:
                 "exempt": [dict(e) for e in _blocks(diagrams.get("exempt"))],
             }
         )
+        # ⛔ `None` where the project states no budget: the run prints the
+        # footprint and refuses no size (§ 38).
+        self.budget: Block | None = (
+            None if facet.get("budget") is None else _block(facet.get("budget"))
+        )
+        self.base: Base = {"name": "", "budget": None, "texts": {}, "unread": None}
+        # What each always-loaded command printed, or what stopped it.
+        self.printed: dict[str, str | Exception] = {}
         self.tracked = sorted(tracked)
         self.text = dict(text)
 
@@ -555,6 +595,9 @@ class Subject:
                 "exempt": [dict(e) for e in self.box_diagrams["exempt"]],
             }
         )
+        clone.budget = copy.deepcopy(self.budget)
+        clone.base = copy.deepcopy(self.base)
+        clone.printed = dict(self.printed)
         clone.tracked, clone.text = list(self.tracked), dict(self.text)
         return clone
 
@@ -583,7 +626,10 @@ def read_subject(root: str, facet: Block) -> Subject:
             # a problem this check reports -- never a traceback out of the command
             # a workflow runs. A file deleted without `git rm` is the common one.
             text[path] = exc
-    return Subject(root, facet, tracked, text)
+    subject = Subject(root, facet, tracked, text)
+    if subject.budget is not None:
+        read_budget(subject, root)
+    return subject
 
 
 # --- the checks -------------------------------------------------------------
@@ -1253,6 +1299,448 @@ def check_a_box_diagram_keeps_its_edges(subject: Subject) -> list[str]:
     return problems
 
 
+
+# --- the budget (§ 38 → A document's size, held against a budget) -----------
+#
+# ⛔ **No size is written below.** Every target, ceiling and estimate is read off
+# `documents.budget`, and the suite asserts that none of the functions named in
+# `BUDGET_FUNCTIONS` carries a numeric literal: a number here would be a
+# judgement copied out of the configuration that states it.
+
+
+class Unreadable(Exception):
+    """A base, a file or a command the budget needed and could not read."""
+
+
+# How the branch a change is against is derived where the run's event names
+# none. `None` in a rendered copy, which runs on a pull-request event; the
+# toolkit's own copy sets the claim carrier's derivation below the sentinel.
+DERIVE_BASE: Optional[Callable[[str], str]] = None
+
+# How the budget at a base is read. `None` in a rendered copy, which reads its
+# own text at the base, since its facet is rendered into it; the toolkit's own
+# copy reads the configuration at the base below the sentinel.
+BUDGET_AT: Optional[Callable[[str, str], Optional[Block]]] = None
+
+
+def _git(root: str, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", "-C", root, *args], capture_output=True, text=True,
+                          check=False)
+
+
+def integration(root: str) -> str:
+    """The branch this change is against: the event's, else the derivation's."""
+    stated = os.environ.get("GITHUB_BASE_REF")
+    if stated:
+        return stated[len("refs/heads/"):] if stated.startswith("refs/heads/") else stated
+    if DERIVE_BASE is None:
+        raise Unreadable(
+            "this run states no base branch (`GITHUB_BASE_REF`) and this copy carries no "
+            "derivation of one, so whether the change raises a ceiling is unread"
+        )
+    try:
+        return DERIVE_BASE(root)
+    except Exception as exc:  # the carrier names what it could not derive
+        raise Unreadable(f"the integration branch could not be derived: {exc}") from exc
+
+
+def merge_base(root: str, branch: str) -> str:
+    """The merge base with that branch, which may be the head itself after a merge."""
+    for ref in (f"origin/{branch}", branch):
+        if _git(root, "rev-parse", "--verify", "--quiet", ref).returncode != 0:
+            continue
+        found = _git(root, "merge-base", ref, "HEAD")
+        if found.returncode == 0 and found.stdout.strip():
+            return found.stdout.strip()
+    raise Unreadable(
+        f"no merge base against `{branch}` could be found. In a run, fetch the history "
+        "with depth 0; by hand, fetch the remote"
+    )
+
+
+def shown_at(root: str, base: str, path: str) -> str | None:
+    """A file's text at the base, `None` where the base does not carry it."""
+    # ⛔ `./`, so the path is read relative to `root` as `git ls-files` listed
+    # it there, and not relative to the top of the repository.
+    if _git(root, "cat-file", "-e", f"{base}:./{path}").returncode != 0:
+        return None
+    shown = _git(root, "show", f"{base}:./{path}")
+    if shown.returncode != 0:
+        raise Unreadable(f"{path} at {base} could not be read: {shown.stderr.strip()}")
+    return shown.stdout
+
+
+def rendered_budget_at(root: str, base: str) -> Optional[Block]:
+    """The budget a rendered copy held at the base: its own `STATED`, read there.
+
+    ⛔ The copy and not the configuration, since the checkout of an adopting
+    repository holds this file and the documents and nothing else. A base that
+    does not carry the copy states no budget.
+    """
+    here = os.path.abspath(__file__)
+    top = _git(os.path.dirname(here), "rev-parse", "--show-toplevel").stdout.strip()
+    if not top:
+        raise Unreadable("this copy is not inside a repository, so its base is unread")
+    text = shown_at(top, base, os.path.relpath(here, top).replace(os.sep, "/"))
+    if text is None:
+        return None
+    for node in ast.parse(text).body:
+        target = node.targets[0] if isinstance(node, ast.Assign) else (
+            node.target if isinstance(node, ast.AnnAssign) else None)
+        value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
+        if isinstance(target, ast.Name) and target.id == "STATED" and value is not None:
+            stated: object = ast.literal_eval(value)
+            if isinstance(stated, dict):
+                facet = _block(_block(stated).get("facet"))
+                return None if facet.get("budget") is None else _block(facet.get("budget"))
+    return None
+
+
+def split_front(text: str) -> tuple[str, str]:
+    """A file's leading frontmatter block and the body after it."""
+    lines = text.splitlines(keepends=True)
+    if lines and lines[0].strip() == "---":
+        for number, line in enumerate(lines[1:], 1):
+            if line.strip() == "---":
+                return "".join(lines[:number + 1]), "".join(lines[number + 1:])
+    return "", text
+
+
+def size_of(text: str, per_token: int) -> tuple[int, int]:
+    """Lines, and characters divided by the configured estimate, rounded down."""
+    return len(text.splitlines()), len(text) // per_token
+
+
+# The heading levels a unit is cut at: `##` and `###`.
+UNIT_LEVELS = frozenset({2, 3})
+
+
+def units(body: str) -> dict[str, str]:
+    """Each `##` and `###` unit of a body, by its anchor, to its own text.
+
+    A unit's own text runs from its heading to the next heading at level three
+    or above, so a `####` below it is its own and a `###` below a `##` is not.
+    """
+    lines = body.splitlines(keepends=True)
+    found = headings(body)
+    out: dict[str, str] = {}
+    for index, (start, level, anchor) in enumerate(found):
+        if level not in UNIT_LEVELS:
+            continue
+        end = next((later for later, depth, _a in found[index + 1:]
+                    if depth <= max(UNIT_LEVELS)), len(lines))
+        out[anchor] = "".join(lines[start:end])
+    return out
+
+
+def _sizes(entry: Block, lines_key: str, tokens_key: str) -> tuple[int | None, int | None]:
+    def one(key: str) -> int | None:
+        value = entry.get(key)
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
+    return one(lines_key), one(tokens_key)
+
+
+def _over(size: tuple[int, int], limit: tuple[int | None, int | None]) -> bool:
+    return any(bound is not None and measured > bound
+               for measured, bound in zip(size, limit))
+
+
+def _shown(limit: tuple[int | None, int | None]) -> str:
+    lines, tokens = limit
+    return (f"{'-' if lines is None else lines} lines / "
+            f"{'-' if tokens is None else tokens} tokens")
+
+
+def _named(path: str, unit: str | None) -> str:
+    return path if unit is None else f"{path}#{unit}"
+
+
+def _in_order(named: tuple[str, str | None]) -> tuple[str, str]:
+    return named[0], named[1] or ""
+
+
+def _entries(budget: Block | None) -> dict[tuple[str, str | None], Block]:
+    found: dict[tuple[str, str | None], Block] = {}
+    for entry in _blocks((budget or {}).get("baseline")):
+        unit = entry.get("unit")
+        found[(_text(entry.get("file")), unit if isinstance(unit, str) else None)] = entry
+    return found
+
+
+def _budgeted(subject: Subject) -> list[tuple[str, str | None, tuple[int, int],
+                                              tuple[int | None, int | None]]]:
+    """Every file and unit a class holds: its name, its size and its target."""
+    budget = _block(subject.budget)
+    per_token = budget.get("chars_per_token")
+    if not isinstance(per_token, int) or isinstance(per_token, bool) or per_token < 1:
+        raise Unreadable("`chars_per_token` is not a whole number above zero")
+    measured: list[tuple[str, str | None, tuple[int, int], tuple[int | None, int | None]]] = []
+    for held in _blocks(budget.get("classes")):
+        whole = _sizes(held, "lines", "tokens")
+        part = _sizes(held, "unit_lines", "unit_tokens")
+        for path in subject.tracked:
+            if not governed(path, _texts(held.get("files"))):
+                continue
+            text = subject.read(path)
+            if isinstance(text, Exception):
+                raise Unreadable(f"{path} could not be read: {text}")
+            body = split_front(text)[1]
+            if whole != (None, None):
+                measured.append((path, None, size_of(body, per_token), whole))
+            if part != (None, None):
+                for anchor, own in units(body).items():
+                    measured.append((path, anchor, size_of(own, per_token), part))
+    return measured
+
+
+def _loaded(subject: Subject) -> tuple[int, list[str]]:
+    """The always-loaded total in characters, and each part making it up."""
+    loaded = _block(_block(subject.budget).get("always_loaded"))
+    total, parts = 0, []
+    for path in subject.tracked:
+        if governed(path, _texts(loaded.get("frontmatter"))):
+            text = subject.read(path)
+            if isinstance(text, Exception):
+                raise Unreadable(f"{path} could not be read: {text}")
+            front = split_front(text)[0]
+            total += len(front)
+            parts.append(f"{path} {len(front)}")
+    for entry in _blocks(loaded.get("commands")):
+        command = _text(entry.get("command"))
+        printed = subject.printed.get(command, Unreadable("it was never run"))
+        if isinstance(printed, Exception):
+            raise Unreadable(f"`{command}` could not be read: {printed}")
+        total += len(printed)
+        parts.append(f"`{command}` {len(printed)}")
+    return total, parts
+
+
+def check_a_document_keeps_its_budget(subject: Subject) -> list[str]:
+    """Every budgeted file and unit within its ceiling, or within its target where none."""
+    if subject.budget is None:
+        return []
+    try:
+        measured = _budgeted(subject)
+    except Unreadable as exc:
+        return [f"the budget could not be read: {exc}. ⛔ Never read as within budget (§ 38)."]
+    problems: list[str] = []
+    entries = _entries(subject.budget)
+    claimed: dict[tuple[str, str | None], int] = {}
+    for path, unit, _size, _target in measured:
+        claimed[(path, unit)] = claimed.get((path, unit), 0) + 1
+    for path in sorted({path for (path, _unit), count in claimed.items() if count > 1}):
+        problems.append(f"{path} is matched by more than one class, so which target holds it "
+                        "is the order they are written in. Narrow a class's `files`.")
+    for path, unit, size, target in measured:
+        entry = entries.get((path, unit))
+        name = _named(path, unit)
+        if entry is None:
+            if _over(size, target):
+                problems.append(f"{name} is {_shown(size)}, above its target of "
+                                f"{_shown(target)}, and the baseline names no ceiling for it.")
+            continue
+        ceiling = _sizes(entry, "lines", "tokens")
+        if _over(size, ceiling):
+            problems.append(f"{name} is {_shown(size)}, above its ceiling of {_shown(ceiling)} "
+                            f"(target {_shown(target)}).")
+        elif not _over(size, target):
+            problems.append(f"{name} is {_shown(size)}, within its target of {_shown(target)}, "
+                            "so its entry comes off the baseline in this change.")
+    held = {(path, unit) for path, unit, _size, _target in measured}
+    for key in sorted(entries, key=_in_order):
+        if key not in held:
+            problems.append(f"the baseline names {_named(*key)}, which no class holds to a "
+                            "target: the file or the heading is gone, or its class states no "
+                            "target of that kind. Remove the entry.")
+    loaded = _block(subject.budget).get("always_loaded")
+    if loaded is not None:
+        try:
+            total, parts = _loaded(subject)
+        except Unreadable as exc:
+            return problems + [f"the always-loaded total could not be read: {exc}. ⛔ Never "
+                               "read as within budget (§ 38)."]
+        per_token = _block(subject.budget).get("chars_per_token")
+        tokens = total // per_token if isinstance(per_token, int) else total
+        loaded_ceiling = _block(loaded).get("tokens")
+        if isinstance(loaded_ceiling, int) and tokens > loaded_ceiling:
+            problems.append(f"the always-loaded total is {tokens} tokens, above its ceiling of "
+                            f"{loaded_ceiling}; it is made up of " + ", ".join(parts)
+                            + " characters.")
+    return problems
+
+
+def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
+    """No entry added and nothing raised against the base, and a seed over unchanged files."""
+    if subject.budget is None:
+        return []
+    base = subject.base
+    if base["unread"] is not None:
+        return [f"the base could not be read: {base['unread']}. ⛔ So whether this change "
+                "raises a ceiling is unread, which is never read as it raising none (§ 38)."]
+    now = _block(subject.budget)
+    then = base["budget"]
+    problems: list[str] = []
+    if then is None:
+        for path, unit in _entries(now):
+            before = base["texts"].get(path)
+            text = subject.read(path)
+            if before is None or isinstance(text, Exception):
+                problems.append(f"the seed names {_named(path, unit)}, which is not at the "
+                                f"base {base['name']}, so its size could be this change's.")
+                continue
+            if unit is None:
+                same = split_front(before)[1] == split_front(text)[1]
+            else:
+                same = units(split_front(before)[1]).get(unit) == \
+                    units(split_front(text)[1]).get(unit)
+            if not same:
+                problems.append(f"the seed names {_named(path, unit)}, which this change edits, "
+                                "so it could be over because of the change. A first budget "
+                                "names only what the change leaves as the base has it.")
+        return problems
+
+    def raised(key: str, was: Value, is_: Value) -> None:
+        if isinstance(was, int) and (not isinstance(is_, int) or is_ > was):
+            problems.append(f"`{key}` is {is_!r} where the base {base['name']} states {was!r}: "
+                            "a budget only shrinks once stated.")
+
+    def narrowed(key: str, was: list[str], is_: list[str]) -> None:
+        for gone in [one for one in was if one not in is_]:
+            problems.append(f"`{key}` no longer carries {gone!r}, which the base {base['name']} "
+                            "states: what it held is taken off the budget.")
+
+    raised("documents.budget.chars_per_token", then.get("chars_per_token"),
+           now.get("chars_per_token"))
+    at_base = _entries(then)
+    for key, entry in _entries(now).items():
+        was = at_base.get(key)
+        if was is None:
+            problems.append(f"the baseline adds {_named(*key)}, which the base {base['name']} "
+                            "does not carry: once seeded, the baseline only shrinks.")
+            continue
+        for size in ("lines", "tokens"):
+            raised(f"documents.budget.baseline {_named(*key)} {size}", was.get(size),
+                   entry.get(size))
+    classes = {_text(held.get("name")): held for held in _blocks(now.get("classes"))}
+    for held in _blocks(then.get("classes")):
+        name = _text(held.get("name"))
+        if name not in classes:
+            problems.append(f"the class {name!r} the base {base['name']} states is gone, which "
+                            "takes its files off every target.")
+            continue
+        for size in ("lines", "tokens", "unit_lines", "unit_tokens"):
+            raised(f"documents.budget.classes {name!r} {size}", held.get(size),
+                   classes[name].get(size))
+        narrowed(f"documents.budget.classes {name!r} files", _texts(held.get("files")),
+                 _texts(classes[name].get("files")))
+    if then.get("always_loaded") is not None:
+        was_loaded, is_loaded = _block(then.get("always_loaded")), _block(now.get("always_loaded"))
+        for size in ("tokens", "target"):
+            raised(f"documents.budget.always_loaded.{size}", was_loaded.get(size),
+                   is_loaded.get(size))
+        narrowed("documents.budget.always_loaded.frontmatter",
+                 _texts(was_loaded.get("frontmatter")), _texts(is_loaded.get("frontmatter")))
+        narrowed("documents.budget.always_loaded.commands",
+                 [_text(entry.get("command")) for entry in _blocks(was_loaded.get("commands"))],
+                 [_text(entry.get("command")) for entry in _blocks(is_loaded.get("commands"))])
+    return problems
+
+
+def budget_report(subject: Subject) -> list[str]:
+    """How far each baselined size is from its target, and each lower ceiling to write."""
+    if subject.budget is None:
+        return []
+    try:
+        measured = _budgeted(subject)
+    except Unreadable:
+        return []
+    said: list[str] = []
+    entries = _entries(subject.budget)
+    for path, unit, size, target in measured:
+        entry = entries.get((path, unit))
+        if entry is None:
+            continue
+        ceiling = _sizes(entry, "lines", "tokens")
+        line = (f"{_named(path, unit)}: {_shown(size)}, ceiling {_shown(ceiling)}, "
+                f"target {_shown(target)}")
+        lower = (min(size[0], ceiling[0] if ceiling[0] is not None else size[0]),
+                 min(size[1], ceiling[1] if ceiling[1] is not None else size[1]))
+        if lower != ceiling:
+            line += f"; write the ceiling as {_shown(lower)}"
+        said.append(line)
+    loaded = _block(subject.budget).get("always_loaded")
+    if loaded is not None:
+        try:
+            total, _parts = _loaded(subject)
+        except Unreadable:
+            return said
+        per_token = _block(subject.budget).get("chars_per_token")
+        tokens = total // per_token if isinstance(per_token, int) else total
+        said.append(f"the always-loaded total: {tokens} tokens, ceiling "
+                    f"{_block(loaded).get('tokens')}, target {_block(loaded).get('target')}")
+    return said
+
+
+def footprint(subject: Subject) -> list[str]:
+    """Each governed document's lines and characters, where no budget is stated."""
+    found: list[str] = []
+    for path in subject.set_now:
+        text = subject.read(path)
+        if not isinstance(text, Exception):
+            found.append(f"{path}: {len(text.splitlines())} lines, {len(text)} characters")
+    return found
+
+
+# The functions on the budget's path, which carry no numeric literal and read
+# no module-level name bound to one (§ 38). ⚠️ `headings` is the link check's
+# as much as the budget's, and its numbers are line offsets rather than sizes,
+# so it is named in `NOT_SIZES` rather than listed here; `UNIT_LEVELS` is the
+# heading depth a unit is cut at, never a size.
+BUDGET_FUNCTIONS = (
+    "split_front", "size_of", "units", "_sizes", "_over", "_shown", "_named", "_in_order",
+    "_entries", "_budgeted", "_loaded", "check_a_document_keeps_its_budget",
+    "check_the_budget_only_shrinks", "budget_report", "footprint", "read_budget",
+)
+NOT_SIZES = frozenset({"UNIT_LEVELS", "headings"})
+
+
+def read_budget(subject: Subject, root: str) -> None:
+    """What the budget reads beyond the governed set: its files, its commands, its base."""
+    budget = _block(subject.budget)
+    globs = [glob for held in _blocks(budget.get("classes")) for glob in _texts(held.get("files"))]
+    loaded = _block(budget.get("always_loaded"))
+    globs += _texts(loaded.get("frontmatter"))
+    named = {_text(entry.get("file")) for entry in _blocks(budget.get("baseline"))}
+    for path in subject.tracked:
+        if path in subject.text or not (governed(path, globs) or path in named):
+            continue
+        try:
+            with open(os.path.join(root, path), encoding="utf-8") as handle:
+                subject.text[path] = handle.read()
+        except (OSError, UnicodeDecodeError) as exc:
+            subject.text[path] = exc
+    for entry in _blocks(loaded.get("commands")):
+        command = _text(entry.get("command"))
+        try:
+            ran = subprocess.run(shlex.split(command), cwd=root, input=_text(entry.get("input")),
+                                 capture_output=True, text=True, check=False)
+        except (OSError, ValueError) as exc:
+            subject.printed[command] = exc
+            continue
+        subject.printed[command] = (
+            ran.stdout if ran.returncode == 0
+            else Unreadable(f"it exited {ran.returncode}: {ran.stderr.strip()}")
+        )
+    try:
+        name = merge_base(root, integration(root))
+        then = (BUDGET_AT or rendered_budget_at)(root, name)
+        texts = {path: shown_at(root, name, path) for path in sorted(named)}
+    except Unreadable as exc:
+        subject.base = {"name": "", "budget": None, "texts": {}, "unread": str(exc)}
+        return
+    subject.base = {"name": name, "budget": then, "texts": texts, "unread": None}
+
+
 CHECKS: list[tuple[str, str, Callable[[Subject], list[str]]]] = [
     ("every governed document has a row", COMPUTED,
      check_every_governed_document_has_a_row),
@@ -1270,6 +1758,8 @@ CHECKS: list[tuple[str, str, Callable[[Subject], list[str]]]] = [
     ("a box diagram keeps its edges", COMPUTED, check_a_box_diagram_keeps_its_edges),
     ("a quoted sentence is still in its document", QUOTING,
      check_a_quoted_sentence_is_still_in_its_document),
+    ("a document keeps its budget", COMPUTED, check_a_document_keeps_its_budget),
+    ("the budget only shrinks", COMPUTED, check_the_budget_only_shrinks),
 ]
 
 
@@ -1509,6 +1999,17 @@ def hold(subject: Subject) -> int:
         print()
         for warning in said:
             print(f"  warn  {warning}")
+    # ⛔ The footprint where no budget is stated, and the distance to each target
+    # where one is: a report, and never a verdict of its own (§ 38).
+    if subject.budget is None:
+        print("\n  size  no budget is stated (`documents.budget`), so no size is refused. "
+              "The footprint:")
+        for line in footprint(subject):
+            print(f"          {line}")
+    else:
+        print(f"\n  size  read against the base {subject.base['name'] or '(unread)'}:")
+        for line in budget_report(subject):
+            print(f"          {line}")
     # ⛔ Before the verdict and outside it: the copies are printed on the red
     # path and the green one alike, and nothing here reads them to decide the
     # status, which comes from `results` alone. The verdict is printed last, so
@@ -1537,6 +2038,8 @@ def hold(subject: Subject) -> int:
         "every relative link reaches a file and a heading the index holds"
         + (f" or {len(subject.exempt)} exempt glob(s) cover" if subject.exempt else ""),
         "no forbidden name appears",
+        ("every budgeted file and unit is within its ceiling or its target"
+         if subject.budget is not None else "no size is held"),
         "and every one keeps its own blocks"
         + (
             ", its box diagrams' edges included" if subject.diagrams_held
@@ -1594,6 +2097,33 @@ import tempfile  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as reader  # noqa: E402  -- the one reader, never a second parser
+import claim as carrier  # noqa: E402 -- the one derivation of the integration branch
+
+
+def _from_the_claim_carrier(root: str) -> str:
+    return carrier.integration_branch(root, "origin")
+
+
+def _budget_from_the_configuration(root: str, base: str) -> Block | None:
+    """The budget the configuration at the base states, `None` where it states none.
+
+    ⛔ A configuration at the base that could not be parsed is unread, never a
+    base stating no budget -- the reading `type_check.py` gives its baseline.
+    """
+    text = shown_at(root, base, reader.CONFIG_PATH)
+    if text is None:
+        return None
+    try:
+        data = reader._load_yaml(text, f"{reader.CONFIG_PATH} at {base}")
+    except reader.ConfigError as error:
+        raise Unreadable(str(error)) from None
+    budget = reader.as_block(reader.as_block(data).get(FACET)).get("budget")
+    plain = _plain(reader.as_block(budget)) if budget is not None else None
+    return plain if isinstance(plain, dict) else None
+
+
+DERIVE_BASE = _from_the_claim_carrier
+BUDGET_AT = _budget_from_the_configuration
 
 RENDER_SENTINEL = "# ---- the vendored half ends here "
 
@@ -2099,7 +2629,379 @@ def _plant_an_exemption_naming_another_document(subject: Subject) -> Subject:
     ])
 
 
+
+# --- the budget's own suite (§ 38 → A document's size) ----------------------
+#
+# ⛔ Asserted by the message each red carries rather than by the colour alone:
+# a plant that reddens the budget by another route -- a stale entry where a
+# grown unit was meant -- certifies nothing, so every assertion below names the
+# file or unit and the reading it expects.
+
+_SECTION = "\n## A long section\n\none\ntwo\nthree\n"
+
+
+def _a_budget() -> Block:
+    """A budget the budgeted fixture is within: one file and one unit baselined."""
+    return {
+        "chars_per_token": 4,
+        "classes": [
+            {"name": "carrier", "files": ["carriers/*/CARRIER.md"],
+             "lines": 4, "tokens": 20, "unit_lines": 3, "unit_tokens": 10},
+            {"name": "document", "files": ["docs/**/*.md"],
+             "lines": 4, "tokens": 100, "unit_lines": 3, "unit_tokens": 10},
+        ],
+        "baseline": [
+            {"file": "docs/a-document.md", "lines": 9, "tokens": 30},
+            {"file": "docs/a-document.md", "unit": "a-long-section", "lines": 5, "tokens": 30},
+        ],
+        "always_loaded": {"frontmatter": ["carriers/*/CARRIER.md"], "commands": [],
+                          "tokens": 10, "target": 5},
+    }
+
+
+def _with_a_budget(subject: Subject) -> Subject:
+    """The fixture under a budget it is within, read against a base stating the same."""
+    _add(subject, "docs/a-document.md", _SECTION)
+    subject.budget = _a_budget()
+    subject.base = {"name": "a-base", "budget": _a_budget(),
+                    "texts": {"docs/a-document.md": _written(subject, "docs/a-document.md")},
+                    "unread": None}
+    return subject
+
+
+def _plant_a_unit_grown_past_its_ceiling(subject: Subject) -> Subject:
+    _with_a_budget(subject)
+    _add(subject, "docs/a-document.md", "four\n")
+    return subject
+
+
+def _plant_a_ceiling_raised_against_the_base(subject: Subject) -> Subject:
+    _with_a_budget(subject)
+    _blocks(_block(subject.budget).get("baseline"))[0]["lines"] = 10
+    return subject
+
+
+def _listed(block: Block | None, key: str) -> list[Value]:
+    """A list inside a planted budget, the list itself rather than a copy of it."""
+    value = _block(block).get(key)
+    if not isinstance(value, list):
+        raise TypeError(f"the planted budget carries no list under {key!r}")
+    return value
+
+
+def _budget_messages(subject: Subject) -> list[str]:
+    return check_a_document_keeps_its_budget(subject) + check_the_budget_only_shrinks(subject)
+
+
+def _numbers(node: ast.AST) -> list[str]:
+    """Every numeric literal but zero and one under a node."""
+    return [repr(inner.value) for inner in ast.walk(node)
+            if isinstance(inner, ast.Constant) and not isinstance(inner.value, bool)
+            and isinstance(inner.value, (int, float)) and inner.value not in (0, 1)]
+
+
+def _literals(source: str, names: Iterable[str]) -> list[str]:
+    """Every size the named functions of a source carry: written in, or read by name.
+
+    ⛔ Both forms, since a number bound to a module-level name and read inside
+    a function is the same number written in the check.
+    """
+    tree = ast.parse(source)
+    bound: dict[str, list[str]] = {}
+    for node in tree.body:
+        targets: list[ast.expr] = []
+        value: ast.expr | None = None
+        if isinstance(node, ast.Assign):
+            targets, value = list(node.targets), node.value
+        elif isinstance(node, ast.AnnAssign):
+            targets, value = [node.target], node.value
+        for target in targets:
+            if isinstance(target, ast.Name) and value is not None and target.id not in NOT_SIZES:
+                numbers = _numbers(value)
+                if numbers:
+                    bound[target.id] = numbers
+    found: list[str] = []
+    wanted = set(names)
+    for walked in ast.walk(tree):
+        if isinstance(walked, ast.FunctionDef) and walked.name in wanted:
+            found += [f"{walked.name}: {number}" for number in _numbers(walked)]
+            found += [f"{walked.name}: {inner.id} = {', '.join(bound[inner.id])}"
+                      for inner in ast.walk(walked)
+                      if isinstance(inner, ast.Name) and inner.id in bound]
+    return found
+
+
+def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
+    print("\nThe budget:")
+    green = _with_a_budget(_a_subject())
+    check("the budgeted fixture is within every ceiling and target",
+          _budget_messages(green) == [], f"{_budget_messages(green)}")
+    report = " ".join(budget_report(green))
+    check("a ceiling left above the size passes and the run prints the lower one",
+          "docs/a-document.md#a-long-section" in report and "write the ceiling as" in report,
+          report[:200])
+    check("and the distance to the target is printed", "target 3 lines" in report, report[:200])
+    check("and the lower ceiling printed is one an entry can state, both sizes written",
+          "write the ceiling as 5 lines / 8 tokens" in report, report[:300])
+
+    def reads(label: str, planted: Subject, *wanted: str) -> None:
+        found = _budget_messages(planted)
+        hit = [one for one in found if all(part in one for part in wanted)]
+        check(label, bool(hit), f"wanted {wanted!r} in {found!r}")
+
+    grown = _with_a_budget(_a_subject())
+    _add(grown, "docs/a-document.md", "four\n")
+    reads("a budgeted file grown above its ceiling names its size, ceiling and target",
+          grown, "docs/a-document.md is 10 lines", "ceiling of 9 lines", "target 4 lines")
+
+    shrank = _with_a_budget(_a_subject())
+    shrank.text["docs/a-document.md"] = (
+        "# The document\n" + _SECTION.replace("three\n", "three\nfour\n")
+    )
+    reads("a unit grown above its ceiling reddens where the file as a whole shrank",
+          shrank, "docs/a-document.md#a-long-section is 6 lines", "ceiling of 5 lines")
+    check("and the file itself is not what reddened",
+          not any(one.startswith("docs/a-document.md is") for one in _budget_messages(shrank)),
+          f"{_budget_messages(shrank)}")
+
+    unlisted = _with_a_budget(_a_subject())
+    unlisted.text["docs/a-document.md"] = (
+        "# The document\n### Another\na\nb\nc\n" + _SECTION
+    )
+    reads("an unlisted unit above its target reddens", unlisted,
+          "docs/a-document.md#another is 5 lines", "names no ceiling")
+
+    new = _with_a_budget(_a_subject())
+    new.tracked.append("carriers/b-role/CARRIER.md")
+    new.text["carriers/b-role/CARRIER.md"] = "# B\n\none\ntwo\nthree\nfour\n"
+    reads("a new file with no entry is held to its class's target", new,
+          "carriers/b-role/CARRIER.md is 6 lines", "above its target of 4 lines")
+
+    loaded = _with_a_budget(_a_subject())
+    loaded.text["carriers/a-role/CARRIER.md"] = _written(
+        loaded, "carriers/a-role/CARRIER.md").replace(
+        "name: a-role\n", "name: a-role\ndescription: a summary of the whole procedure\n")
+    reads("a longer frontmatter description pushes the always-loaded total over its ceiling",
+          loaded, "always-loaded total is", "ceiling of 10", "carriers/a-role/CARRIER.md")
+
+    commanded = _with_a_budget(_a_subject())
+    _block(_block(commanded.budget).get("always_loaded"))["commands"] = [{"command": "a-hook"}]
+    commanded.printed["a-hook"] = Unreadable("it exited 2")
+    reads("a command that could not run is unread, never a total of nothing", commanded,
+          "always-loaded total could not be read", "a-hook")
+
+    fallen = _with_a_budget(_a_subject())
+    fallen.text["docs/a-document.md"] = "# The document\n\n## A long section\n\none\n"
+    reads("a baselined unit that falls to its target comes off the baseline", fallen,
+          "docs/a-document.md#a-long-section is", "comes off the baseline")
+
+    gone = _with_a_budget(_a_subject())
+    _listed(gone.budget, "baseline").append(
+        {"file": "docs/a-document.md", "unit": "a-heading-nobody-wrote", "lines": 9,
+         "tokens": 9})
+    _listed(gone.base["budget"], "baseline").append(
+        {"file": "docs/a-document.md", "unit": "a-heading-nobody-wrote", "lines": 9,
+         "tokens": 9})
+    reads("an entry naming a heading that is gone is reported", gone,
+          "docs/a-document.md#a-heading-nobody-wrote", "Remove the entry")
+
+    twice = _with_a_budget(_a_subject())
+    _blocks(_block(twice.budget).get("classes"))[1]["files"] = ["docs/**/*.md", "carriers/**"]
+    reads("a file two classes match is reported", twice,
+          "carriers/a-role/CARRIER.md is matched by more than one class")
+
+    raised = _plant_a_ceiling_raised_against_the_base(_a_subject())
+    reads("a ceiling raised against the base names the key", raised,
+          "documents.budget.baseline docs/a-document.md lines", "a-base states 9")
+
+    added = _with_a_budget(_a_subject())
+    _listed(added.budget, "baseline").append(
+        {"file": "carriers/a-role/CARRIER.md", "lines": 9, "tokens": 99})
+    reads("an entry added against the base is reported", added,
+          "the baseline adds carriers/a-role/CARRIER.md")
+
+    loosened = _with_a_budget(_a_subject())
+    _blocks(_block(loosened.budget).get("classes"))[0]["unit_tokens"] = 11
+    reads("a class's target raised against the base is reported", loosened,
+          "documents.budget.classes 'carrier' unit_tokens")
+    estimate = _with_a_budget(_a_subject())
+    _block(estimate.budget)["chars_per_token"] = 5
+    reads("and so is the estimate", estimate, "documents.budget.chars_per_token")
+    ceiling = _with_a_budget(_a_subject())
+    _block(_block(ceiling.budget).get("always_loaded"))["tokens"] = 11
+    reads("and the always-loaded ceiling", ceiling, "documents.budget.always_loaded.tokens")
+    aimed = _with_a_budget(_a_subject())
+    _block(_block(aimed.budget).get("always_loaded"))["target"] = 9
+    reads("and the always-loaded target", aimed, "documents.budget.always_loaded.target")
+    globbed = _with_a_budget(_a_subject())
+    _block(_block(globbed.budget).get("always_loaded"))["frontmatter"] = ["nothing/*.md"]
+    reads("a frontmatter glob dropped against the base is a narrowing", globbed,
+          "always_loaded.frontmatter` no longer carries 'carriers/*/CARRIER.md'")
+    unclassed = _with_a_budget(_a_subject())
+    _blocks(_block(unclassed.budget).get("classes"))[0]["files"] = ["nothing/*.md"]
+    reads("and so is a class's glob", unclassed,
+          "classes 'carrier' files` no longer carries 'carriers/*/CARRIER.md'")
+
+    unread = _with_a_budget(_a_subject())
+    unread.base["unread"] = "no merge base against `main` could be found"
+    reads("a base that could not be read is never read as raising nothing", unread,
+          "the base could not be read", "no merge base")
+
+    seed = _with_a_budget(_a_subject())
+    seed.base["budget"] = None
+    check("a seed naming only what the base carries unchanged is green",
+          _budget_messages(seed) == [], f"{_budget_messages(seed)}")
+    edited = _with_a_budget(_a_subject())
+    edited.base["budget"] = None
+    edited.base["texts"]["docs/a-document.md"] = _written(
+        edited, "docs/a-document.md").replace("one\n", "")
+    reads("a seed naming a unit the change edits is refused", edited,
+          "the seed names docs/a-document.md#a-long-section, which this change edits")
+    reads("and so is one naming the file", edited,
+          "the seed names docs/a-document.md, which this change edits")
+    absent = _with_a_budget(_a_subject())
+    absent.base["budget"] = None
+    absent.base["texts"] = {}
+    reads("a seed naming a file the base does not carry is refused", absent,
+          "the seed names docs/a-document.md", "is not at the base")
+
+    plain = _a_subject()
+    check("no budget refuses nothing", _budget_messages(plain) == [],
+          f"{_budget_messages(plain)}")
+    check("and prints the footprint",
+          any(line.startswith("docs/a-document.md: 3 lines") for line in footprint(plain)),
+          f"{footprint(plain)}")
+
+    with open(os.path.abspath(__file__), encoding="utf-8") as handle:
+        source = handle.read()
+    found = _literals(source, BUDGET_FUNCTIONS)
+    check("no function reading a size carries a numeric literal", found == [], f"{found}")
+    planted = source.replace(
+        "    return len(text.splitlines()), len(text) // per_token\n",
+        "    return len(text.splitlines()), min(len(text) // per_token, 500)\n", 1)
+    check("and a ceiling written into one as a literal reddens that assertion",
+          _literals(planted, BUDGET_FUNCTIONS) == ["size_of: 500"],
+          f"{_literals(planted, BUDGET_FUNCTIONS)}")
+    named = source.replace(
+        "    return len(text.splitlines()), len(text) // per_token\n",
+        "    return len(text.splitlines()), min(len(text) // per_token, A_CAP)\n", 1
+    ) + "\nA_CAP = 500\n"
+    check("and so does one bound to a module-level name and read there",
+          _literals(named, BUDGET_FUNCTIONS) == ["size_of: A_CAP = 500"],
+          f"{_literals(named, BUDGET_FUNCTIONS)}")
+
+    repeated = "# T\n\n## Same\n\na\n\n## Same\n\nb\n\n### Deeper\n\n#### Inside\n\nc\n"
+    check("a unit is named by the anchor a link to it resolves against",
+          set(units(repeated)) <= anchors(repeated)
+          and set(units(repeated)) == {"same", "same-1", "deeper"},
+          f"{sorted(units(repeated))}")
+    check("and a `####` stays inside the unit above it",
+          "#### Inside" in units(repeated)["deeper"], units(repeated)["deeper"])
+    fronted = split_front("---\nname: a\n---\n# Body\n")
+    check("frontmatter is outside a file's measured body",
+          fronted == ("---\nname: a\n---\n", "# Body\n"), f"{fronted}")
+
+    _budget_through_git(check)
+
+
+def _commit(root: str, message: str) -> None:
+    subprocess.run(["git", "-C", root, "add", "-A"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", root, "-c", "user.name=suite", "-c", "user.email=suite@invalid",
+                    "commit", "-q", "-m", message], check=True, capture_output=True)
+
+
+def _budget_through_git(check: Callable[[str, bool, str], None]) -> None:
+    """The base read through git, in the toolkit's copy and in a rendered one.
+
+    ⛔ Here because every plant above sets the base by hand, and the one thing
+    memory cannot assert is that the merge base, the configuration at it and a
+    rendered copy's own `STATED` at it are read at all.
+    """
+    facet: Block = {
+        "carrier": LIST, "files": ["docs/**/*.md"], "entry_points": ["docs/a-document.md"],
+        "graph": [{"document": "docs/a-document.md", "may_name": [], "derived_from": []}],
+        "forbidden": [], "quoted": [],
+        "budget": {"chars_per_token": 4,
+                   "classes": [{"name": "document", "files": ["docs/**/*.md"],
+                                "lines": 2, "tokens": 100}],
+                   "baseline": [{"file": "docs/a-document.md", "lines": 3, "tokens": 100}]},
+    }
+    was = os.environ.get("GITHUB_BASE_REF")
+    os.environ["GITHUB_BASE_REF"] = "main"
+    try:
+        with tempfile.TemporaryDirectory() as where:
+            root = os.path.join(where, "a-project")
+            os.makedirs(os.path.join(root, "docs"))
+            os.makedirs(os.path.join(root, "toolkit"))
+            subprocess.run(["git", "init", "-q", "-b", "main", root], check=True,
+                           capture_output=True)
+            with open(os.path.join(root, "docs", "a-document.md"), "w", encoding="utf-8") as out:
+                out.write("# The document\n\none\n")
+            _commit(root, "a base stating no budget")
+            subprocess.run(["git", "-C", root, "checkout", "-q", "-b", "a-change"], check=True,
+                           capture_output=True)
+
+            # The toolkit's copy, reading the configuration at the base.
+            seeded = read_subject(root, facet)
+            check("a base whose configuration states no budget is read as a seed",
+                  seeded.base["unread"] is None and seeded.base["budget"] is None,
+                  f"{seeded.base}")
+            check("and a seed over a file the change leaves alone is green",
+                  check_the_budget_only_shrinks(seeded) == [],
+                  f"{check_the_budget_only_shrinks(seeded)}")
+            os.makedirs(os.path.join(root, ".claude"))
+            with open(os.path.join(root, reader.CONFIG_PATH), "w", encoding="utf-8") as out:
+                out.write("documents:\n  budget:\n    chars_per_token: 4\n    classes: []\n"
+                          "    baseline:\n      - {file: docs/a-document.md, lines: 3, "
+                          "tokens: 50}\n")
+            subprocess.run(["git", "-C", root, "checkout", "-q", "main"], check=True,
+                           capture_output=True)
+            _commit(root, "a base stating a budget")
+            subprocess.run(["git", "-C", root, "checkout", "-q", "a-change"], check=True,
+                           capture_output=True)
+            subprocess.run(["git", "-C", root, "merge", "-q", "main"], check=True,
+                           capture_output=True)
+            stated = read_subject(root, facet)
+            check("the configuration at the merge base is what the budget is compared with",
+                  _blocks(_block(stated.base["budget"]).get("baseline"))[0].get("tokens") == 50,
+                  f"{stated.base}")
+            found = check_the_budget_only_shrinks(stated)
+            check("and a ceiling above the base's is refused through git",
+                  any("docs/a-document.md tokens" in one for one in found), f"{found}")
+
+            # A rendered copy, reading its own `STATED` at the base.
+            copy_path = os.path.join(root, "toolkit", "documents.py")
+            lowered = copy.deepcopy(facet)
+            _block(lowered["budget"])["baseline"] = [
+                {"file": "docs/a-document.md", "lines": 3, "tokens": 50}]
+            with open(copy_path, "w", encoding="utf-8") as out:
+                out.write(render({"root": ".", "facet": lowered}))
+            subprocess.run(["git", "-C", root, "checkout", "-q", "main"], check=True,
+                           capture_output=True)
+            _commit(root, "the rendered copy at the base")
+            subprocess.run(["git", "-C", root, "checkout", "-q", "a-change"], check=True,
+                           capture_output=True)
+            subprocess.run(["git", "-C", root, "merge", "-q", "main"], check=True,
+                           capture_output=True)
+            with open(copy_path, "w", encoding="utf-8") as out:
+                out.write(render({"root": ".", "facet": facet}))
+            ran = subprocess.run([sys.executable, copy_path], cwd=root, capture_output=True,
+                                 text=True, check=False)
+            check("a rendered copy reads its own facet at the base and refuses the raise",
+                  ran.returncode == 1 and "docs/a-document.md tokens" in ran.stdout,
+                  f"exit {ran.returncode}: {ran.stdout[-400:]}{ran.stderr[-400:]}")
+    finally:
+        if was is None:
+            os.environ.pop("GITHUB_BASE_REF", None)
+        else:
+            os.environ["GITHUB_BASE_REF"] = was
+
+
 VIOLATIONS: list[tuple[str, str, Callable[[Subject], Subject]]] = [
+    ("a document keeps its budget", "a unit grown past its ceiling",
+     _plant_a_unit_grown_past_its_ceiling),
+    ("the budget only shrinks", "a ceiling raised against the base",
+     _plant_a_ceiling_raised_against_the_base),
     ("every governed document has a row", "a governed document no row declares",
      _plant_a_governed_document_with_no_row),
     ("every governed document has a row", "a row whose document is not there",
@@ -2929,6 +3831,8 @@ def self_test() -> int:
         linked = run(read_subject(root, facet))["every link resolves"]
         check("a link to a file on disk that the index does not hold is reported",
               len(linked) == 1 and "docs/unindexed.md" in linked[0], f"{linked}")
+
+    _budget_suite(check)
 
     if failures:
         print(

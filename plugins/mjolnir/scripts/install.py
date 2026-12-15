@@ -845,7 +845,9 @@ FACET_GATES = (
         says=("# Holds this repository's governed documents to the facet its configuration",
               "# states. The facet is rendered into the checker this runs; nothing about it",
               "# is written in this file."),
-        full_history=False,
+        # ⛔ The whole history: a stated budget is compared with the merge base
+        # (§ 38), and a shallow checkout has no base to read it at.
+        full_history=True,
     ),
     FacetGate(
         facet="e2e_register", carried="file", module=check_e2e_register,
@@ -861,7 +863,8 @@ FACET_GATES = (
 
 # ⛔ A pull request and nothing else. The register's change arm reads the base the
 # event states, and a run with no base has no change to hold; the documents' run
-# needs no base, and holding a change before it lands is what a gate is.
+# reads one only for a stated budget, and holding a change before it lands is
+# what a gate is.
 FACET_GATE_TRIGGER = "pull_request -> *"
 
 
