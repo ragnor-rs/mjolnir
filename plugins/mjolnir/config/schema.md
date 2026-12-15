@@ -56,6 +56,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - 4.1 Type
   - 4.2 Status — an ordered set of `(name, role, writer)`
   - An item answered with no change
+  - A status workflow that differs by item type
   - 4.3 Estimate
   - 4.4 Template
   - 4.5 Due date

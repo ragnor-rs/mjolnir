@@ -2395,6 +2395,10 @@ STATUS_LINE = "status:"
 # § 4.2's role an item under way stands in, which a taken claim advances the item to.
 IN_FLIGHT = "in_flight"
 
+# How a status line opens its reason where the move is the person's: the starting role puts it
+# to them rather than reporting a refusal.
+ASK_PERSON = "ask the person:"
+
 # § 32's trigger a release of an unlanded claim asks for a step back on.
 CLAIM_RELEASED = "claim_released"
 
@@ -2424,7 +2428,7 @@ def _status_moved(
         outcome = move(tracker)
         if isinstance(outcome, str):
             return f"{STATUS_LINE} not moved: {outcome} {stands}"
-        word = tracker.status_named(outcome.to_role) if outcome.to_role else None
+        word = tracker.status_named(outcome.to_role, item) if outcome.to_role else None
     except Exception as error:  # noqa: BLE001 -- any failure is reported, never raised past the claim
         return (
             f"{STATUS_LINE} not moved: the move raised {error.__class__.__name__}: "
@@ -2460,8 +2464,9 @@ def advance_claimed(item: str, *, skills_root: str | Path = ".") -> str:
     def move(tracker: port.Port) -> port.Outcome | str:
         role, word, why = tracker.role_held(item)
         stands_in = f"Item {item} is in the `{role}` status (`{word}`)." if role else ""
-        if tracker.status_named(IN_FLIGHT) is None:
-            # No status to stand short of: the port's own answer for an unmapped role.
+        if tracker.status_named(IN_FLIGHT, item) is None:
+            # No status to stand short of: the port's own answer for an unmapped role, or for
+            # an item whose type is unread under a workflow per type.
             return asked(tracker, stands_in)
         if role is None:
             return (
@@ -2470,11 +2475,22 @@ def advance_claimed(item: str, *, skills_root: str | Path = ".") -> str:
             )
         if role == IN_FLIGHT:
             return f"item {item} already stands in the `{IN_FLIGHT}` status (`{word}`)."
-        if role not in tracker.roles_before(IN_FLIGHT):
+        if role not in tracker.roles_before(IN_FLIGHT, item):
             return (
                 f"item {item} stands in the `{role}` status (`{word}`), which is not short of "
                 f"`{IN_FLIGHT}`: moving it there is a step backwards, and only a reverse edge "
                 "§ 32 rules performs one."
+            )
+        import port  # noqa: PLC0415 -- see `_load_tracker_port`
+
+        if tracker.status_writer(IN_FLIGHT, item) == port.ORDERER:
+            # ⛔ The person's move on this item's workflow (§ 4.2): put to them, never refused
+            # in silence, and made only on their recorded go.
+            return (
+                f"{ASK_PERSON} the `{IN_FLIGHT}` status (`{tracker.status_named(IN_FLIGHT, item)}`) "
+                f"on item {item}'s workflow is written by `{port.ORDERER}`, the person. Ask them, "
+                f"and on their go move it with `port.py --advance-to {IN_FLIGHT} --argument {item} "
+                "--approval <where their answer is recorded>`."
             )
         return asked(tracker, stands_in)
 
@@ -4100,15 +4116,34 @@ def _hold_status(suite: Suite) -> None:
         suite.ok("⛔ nor is one answering a status word no status here maps",
                  not moved and "could not be read" in said and "no status here maps" in said, said)
 
+        # § 4.2's workflow per item type, on the shipped example stating one for a Task: its
+        # in-flight status is the person's, so the claim puts the move to them.
+        kinds: dict[str, str] = {"12": "Task"}
+
+        def typed_reads(number: str) -> dict[str, object]:
+            return {**reads(number), **({"type": kinds[number]} if number in kinds else {})}
+
+        typed: dict[str, object] = {"read_item": typed_reads, "set_state": moves}
+        said = advanced(never, typed, "<not started>")
+        suite.ok("⛔ a type whose in-flight status the person writes is put to them, not moved",
+                 not moved and f"not moved: {ASK_PERSON}" in said and "`orderer`" in said
+                 and "--approval" in said, repr(moved) + " " + said)
+        kinds.clear()
+        said = advanced(never, typed, "<not started>")
+        suite.ok("⛔ and under a workflow per type an item whose type is unread is not moved",
+                 not moved and "could not be read" in said, said)
+
         said = advanced(two_state, whole, "open")
         suite.ok("⛔ a project mapping no `in_flight` role moves nothing and says so",
                  not moved and "not moved" in said and "No status here maps the `in_flight`" in said
                  and "claim stands" in said and "in the `initial` status (`open`)" in said, said)
 
-        said = advanced(never, whole, "<not started>")
+        # A Bug, which this example's workflow per type leaves on `statuses`.
+        kinds["12"] = "Bug"
+        said = advanced(never, typed, "<not started>")
         suite.ok("⛔ a status the procedure may not write is reported for its writer, never written",
                  not moved and "not moved" in said and "writer: never" in said
-                 and "claim stands" in said,
+                 and "claim stands" in said and ASK_PERSON not in said,
                  said)
 
         said = advanced(board, {"read_item": reads}, "Todo")

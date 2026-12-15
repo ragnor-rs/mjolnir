@@ -127,6 +127,14 @@ taking a moved or conflicting base into an item branch (issue 717)
 
 Looked up at: https://git-scm.com/docs/git-rebase
 
+## A workflow mapped per item type is read per type; a type with none of its own takes the default
+
+issue 714: work_item.type.statuses_by_type, and the Jira implementation reading
+/project/{key}/statuses per type
+
+Looked up at:
+https://developer.atlassian.com/cloud/jira/platform/rest/v2/api-group-workflow-schemes/
+
 ## A committed document never carries a figure computed from a file it names, moving with each edit
 
 the surface index listed each part's size, so every surface change rewrote it; it now keeps heading,

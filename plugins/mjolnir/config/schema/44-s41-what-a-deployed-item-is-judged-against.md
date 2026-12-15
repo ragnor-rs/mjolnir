@@ -214,7 +214,10 @@ refusal. § 4.2 closes the set an ask may be *made* as to the procedure and the 
 status's configured writer is neither — so an ask naming `procedure` is refused against the
 configured writer, and one naming `orderer` is refused before the configuration is read at all, as a
 claim to be somebody. There is therefore no writer this role could ask as, and the record carries a
-standing and no status word.
+standing and no status word. ⛔ Nor does it hand the go
+[§ 4.2](07-s4-work-item-facets.md#a-status-workflow-that-differs-by-item-type) moves an `orderer`
+status on: that go records an answer the person gave, and the answer this role would record is the
+judgement it may not give.
 
 ⛔ **Residue — a defect the pass found that belongs to no item — is named in the report in one line
 and is not filed.** Opening an item is the person's call. This is no exception to

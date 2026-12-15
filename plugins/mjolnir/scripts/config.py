@@ -5687,6 +5687,10 @@ CLASS_EMPTY = "empty"
 # change).
 CHANGE_WRITERS = ("automation", "deploy", "sweep")
 
+# § 4.2's workflow per item type: the key under `work_item.type` a type's own list of statuses
+# is stated under, in place of `statuses` for an item of that type.
+STATUSES_BY_TYPE = "statuses_by_type"
+
 # § 30's block and the three keys under it. ⛔ The two facets a class is built out
 # of are named here because a class entry's keys are **not** walked off the
 # surface: `_walk_keys` reads a key line, and an entry's first key sits behind a
@@ -11562,7 +11566,8 @@ def _validate_transition_fields(data: Block) -> None:
         )
     statuses = {
         str(status.get("name"))
-        for status in _walked(data.get("statuses"))
+        for listed in _status_lists(data)
+        for status in _walked(listed)
         if isinstance(status, dict)
     }
     seen: set[tuple[str, Value]] = set()
@@ -11580,7 +11585,7 @@ def _validate_transition_fields(data: Block) -> None:
         if not isinstance(status, str) or status not in statuses:
             raise ConfigError(
                 where,
-                f"names the status `{status}`, which no entry of `statuses` names. "
+                f"names the status `{status}`, which no list of statuses names (§ 4.2). "
                 "A move is to one of § 4.2's status words, so a field stated for "
                 "another one is never sent (§ 3).",
             )
@@ -11708,6 +11713,12 @@ COMMITMENT_VALUES = ("estimate", "due_date")
 COMMITTED_ROLE = "ready"
 
 
+def _status_lists(data: Block) -> list[Value]:
+    """`statuses`, then each type's own list (§ 4.2): every list an item may be held to."""
+    by_type = _get(data, f"work_item.type.{STATUSES_BY_TYPE}")
+    return [data.get("statuses"), *(by_type.values() if isinstance(by_type, dict) else ())]
+
+
 def _committed_status(statuses: Value) -> Block | None:
     """The one status whose role is § 4.2's `ready`, or None where none maps it."""
     for status in _walked(statuses):
@@ -11747,13 +11758,17 @@ def _validate_commitment_writers(data: Block, facts: Facts) -> None:
                 f"names a writer where no status maps the `{COMMITTED_ROLE}` role: "
                 "nothing gates an item here, so no commitment is written (§ 4.2).",
             )
-        if stated == "procedure" and (status or {}).get("writer") == "never":
-            raise ConfigError(
-                at,
-                f"is `procedure` while the `{COMMITTED_ROLE}` status is written "
-                "`never`: the tracker credential acts as a person's own account, so "
-                "the procedure writes nothing on it, the commitment included (§ 4.2).",
-            )
+        # ⛔ Every list an item may be held to: a type's own workflow whose `ready`
+        # status is written `never` refuses the same write the project-wide one does.
+        for listed in _status_lists(data):
+            held = _committed_status(listed)
+            if stated == "procedure" and (held or {}).get("writer") == "never":
+                raise ConfigError(
+                    at,
+                    f"is `procedure` while a `{COMMITTED_ROLE}` status (`{held and held.get('name')}`) "
+                    "is written `never`: the tracker credential acts as a person's own account, "
+                    "so the procedure writes nothing on it, the commitment included (§ 4.2).",
+                )
 
 
 def _validate_relations(data: Block) -> None:
@@ -14176,6 +14191,80 @@ def _held_to_the_class_globs(globs: list[Value], at: str) -> None:
             )
 
 
+def _held_to_a_status_list(statuses: list[Value], key: str, facts: Facts) -> None:
+    """One list of § 4.2's statuses, each entry held to that section's shape.
+
+    ⛔ **One statement for `statuses` and for every type's list under
+    `statuses_by_type`**, so a type's workflow is held to exactly the rules the
+    project-wide one is and the two cannot drift.
+    """
+    for index, status in enumerate(statuses):
+        where = f"{key}[{index}]"
+        if not isinstance(status, dict):
+            raise ConfigError(where, "must be a mapping of name, role and writer.")
+        classed = STATUS_WRITERS in status
+        if classed:
+            _held_to_a_status_writers(status, where, facts)
+        for field in ("role",) if classed else ("role", "writer"):
+            allowed = vocabulary(facts, field, f"a status {field}")
+            if field not in status:
+                raise ConfigError(f"{where}.{field}", "required (§ 4.2).")
+            if status[field] not in allowed:
+                raise ConfigError(
+                    f"{where}.{field}",
+                    f"is {status[field]!r}; the surface states "
+                    f"{' | '.join(allowed)}.",
+                )
+        if "name" not in status:
+            raise ConfigError(f"{where}.name", "required (§ 4.2).")
+
+
+def _held_to_statuses_by_type(data: Block, facts: Facts) -> None:
+    """`work_item.type.statuses_by_type`: a workflow per item type (§ 4.2).
+
+    ⛔ **Keyed by `type.values` and refused under `carrier: none`**, for
+    `template.by_type`'s reason: a key no type answers is a workflow no item is
+    ever held to, and a project carrying no type has no item to pick a list by.
+    ⛔ **A role is mapped at most once within one type's list**, refused here
+    rather than met against an item, the port's own refusal answering only a
+    configuration that did not come through this reader.
+    """
+    key = f"work_item.type.{STATUSES_BY_TYPE}"
+    if not _has(data, key):
+        return
+    by_type = _get(data, key)
+    if not isinstance(by_type, dict) or not by_type:
+        raise ConfigError(
+            key, "must be a mapping of a type to its list of statuses (§ 4.2)."
+        )
+    if _get(data, "work_item.type.carrier") == "none":
+        raise ConfigError(
+            key,
+            "is stated beside `work_item.type.carrier: none`, so no item carries a "
+            "type to pick a list by (§ 4.2). Delete it, or state the type's carrier.",
+        )
+    values = [as_text(value) for value in as_list(_get(data, "work_item.type.values") or [])]
+    for kind, listed in by_type.items():
+        where = f"{key}.{kind}"
+        if kind not in values:
+            raise ConfigError(
+                where,
+                f"names the type {kind!r}, which `work_item.type.values` does not "
+                f"list ({', '.join(values) or 'none'}). § 4.2 keys a workflow by a "
+                "type an item can carry.",
+            )
+        if not isinstance(listed, list):
+            raise ConfigError(where, "must be a list of statuses, as `statuses` is.")
+        _held_to_a_status_list(listed, where, facts)
+        roles = [as_text(as_block(status).get("role")) for status in listed]
+        for role in sorted({role for role in roles if roles.count(role) > 1}):
+            raise ConfigError(
+                where,
+                f"maps the `{role}` role to more than one status. § 4.2 maps a role "
+                "to at most one, so the move to it would be undefined.",
+            )
+
+
 def _held_to_a_status_writers(status: Block, where: str, facts: Facts) -> None:
     """§ 4.2's classed form: several writers of one status, a class each."""
     at = f"{where}.{STATUS_WRITERS}"
@@ -15682,25 +15771,8 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     statuses = _absent_as(_get(data, "statuses"), [])
     if not isinstance(statuses, list):
         raise ConfigError("statuses", "must be a list; `[]` where no status is mapped.")
-    for index, status in enumerate(statuses):
-        where = f"statuses[{index}]"
-        if not isinstance(status, dict):
-            raise ConfigError(where, "must be a mapping of name, role and writer.")
-        classed = STATUS_WRITERS in status
-        if classed:
-            _held_to_a_status_writers(status, where, facts)
-        for field in ("role",) if classed else ("role", "writer"):
-            allowed = vocabulary(facts, field, f"a status {field}")
-            if field not in status:
-                raise ConfigError(f"{where}.{field}", "required (§ 4.2).")
-            if status[field] not in allowed:
-                raise ConfigError(
-                    f"{where}.{field}",
-                    f"is {status[field]!r}; the surface states "
-                    f"{' | '.join(allowed)}.",
-                )
-        if "name" not in status:
-            raise ConfigError(f"{where}.name", "required (§ 4.2).")
+    _held_to_a_status_list(statuses, "statuses", facts)
+    _held_to_statuses_by_type(data, facts)
 
     # § 32. Read after `statuses` above rather than anywhere in this function,
     # because **one** of the refusals below is about the two keys agreeing: a
@@ -25432,6 +25504,36 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("an inherited entry that is not a string at all", "environment.inherits[0]",
          at("environment.inherits", [1])),
         ("a statuses list that is not a list", "statuses", at("statuses", "open")),
+        # § 4.2's workflow per item type, one plant per arm of `_held_to_statuses_by_type`.
+        ("a workflow per type that is not a mapping", f"work_item.type.{STATUSES_BY_TYPE}",
+         at(f"work_item.type.{STATUSES_BY_TYPE}", ["bug"])),
+        ("a workflow keyed by a type the project does not list",
+         f"work_item.type.{STATUSES_BY_TYPE}.no-such-type",
+         at(f"work_item.type.{STATUSES_BY_TYPE}", {"no-such-type": []})),
+        ("a type's workflow that is not a list", f"work_item.type.{STATUSES_BY_TYPE}.bug",
+         at(f"work_item.type.{STATUSES_BY_TYPE}", {"bug": "open"})),
+        ("a type's status with no name", f"work_item.type.{STATUSES_BY_TYPE}.bug[0].name",
+         at(f"work_item.type.{STATUSES_BY_TYPE}",
+            {"bug": [{"role": "initial", "writer": "procedure"}]})),
+        ("a type's workflow mapping one role twice", f"work_item.type.{STATUSES_BY_TYPE}.bug",
+         at(f"work_item.type.{STATUSES_BY_TYPE}", {"bug": [
+             {"name": "a", "role": "initial", "writer": "procedure"},
+             {"name": "b", "role": "initial", "writer": "procedure"}]})),
+        ("a workflow per type beside a type carried by nothing",
+         f"work_item.type.{STATUSES_BY_TYPE}",
+         at("work_item.type", {"carrier": "none", "absent_reason": "planted",
+                               STATUSES_BY_TYPE: {"bug": []}})),
+        ("a type's `ready` status written `never` beside a commitment the procedure writes",
+         "work_item.due_date.writer",
+         lambda data: at(f"work_item.type.{STATUSES_BY_TYPE}", {"bug": [
+             {"name": "held", "role": COMMITTED_ROLE, "writer": "never"}]})(
+             _committed("procedure", due_date={"carrier": "native", "writer": "procedure"})(data))),
+        ("a transition field for a status no list of statuses names",
+         "tracker.transitions.fields[0]",
+         lambda data: at("tracker.transitions.fields",
+                         [{"status": "no-such-status", "field": "a", "value": "b"}])(
+             at(f"work_item.type.{STATUSES_BY_TYPE}", {"bug": [
+                 {"name": "triaged", "role": "in_flight", "writer": "procedure"}]})(data))),
         ("a status entry that is not a block", "statuses[0]", at("statuses", ["open"])),
         ("a status with no name", "statuses[0].name",
          at("statuses", [{"role": "initial", "writer": "procedure"}])),
