@@ -1446,7 +1446,7 @@ def _figure_units(text: str) -> Iterator[tuple[int, str]]:
     lines = text.splitlines()
     fenced = {index for begin, end in fences(text)
               for index in range(begin, len(lines) if end is None else end + 1)}
-    start, held = 0, []
+    start, held = 0, list[str]()
     for index, line in enumerate(lines + [""]):
         row = line.lstrip().startswith("|")
         if index in fenced or not line.strip() or row or line.lstrip().startswith("#"):
