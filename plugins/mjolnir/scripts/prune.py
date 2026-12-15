@@ -2362,9 +2362,10 @@ def _activity_once(suite: Suite) -> None:
             log.write_text("")
             return sum("/activity" in line for line in text.splitlines())
 
-        def on_the_host(_root: str | Path, _remote: str) -> str | None:
+        def on_the_host(root: str | Path, remote: str) -> str | None:  # noqa: ARG001 -- its shape
             # This repository's own address, which `claim.host_slug` reads as the code host; the
-            # host itself is the counting stand-in above, so nothing reaches it.
+            # host itself is the counting stand-in above, so nothing reaches it. ⚠️ Named as the
+            # function it replaces names its parameters, which the strict check holds it to.
             return "https://github.com/ragnor-rs/mjolnir"
 
         was_url, was_path = claim.remote_url, os.environ.get("PATH", "")
