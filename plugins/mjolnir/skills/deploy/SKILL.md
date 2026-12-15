@@ -287,8 +287,8 @@ composed to satisfy it.
 
 ## 5a. The live data step, where the target carries one
 
-⛔ Read [`references/live-data.md`](references/live-data.md) when step 3's `live_data.py plan`
-did not exit 3: the target carries a live data step.
+⛔ Read [`references/live-data.md`](references/live-data.md) when the entry carries a live data
+step, which step 3's `live_data.py plan` ran for and answered with a plan rather than exit 3.
 
 ## 6. Invoke what the target states
 
