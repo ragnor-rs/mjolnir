@@ -92,22 +92,28 @@ inherits whatever this one let through. **The reply names what the source could 
 the conversation with whoever asked it; say so and stop. Filing it converts somebody's uncertainty
 into a commitment nobody made.
 
-⛔ Read [`references/priority.md`](references/priority.md) when `$ARGUMENTS` carries a priority; no
-tier is ever derived.
+⛔ Read [`references/priority.md`](references/priority.md) when `$ARGUMENTS` carries a priority.
 
-⛔ **Which grouping the item goes into is read through one command, never decided here**: read
-[`references/grouping.md`](references/grouping.md) where the project carries a grouping
-([`§ 4.8`](../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)).
+**Which grouping the item goes into is read through one command, never decided here.**
+[`§ 4.8`](../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into) states the
+order: a value given on the request wins, then the project's stated map from another facet, and
+otherwise the grouping is asked for.
 
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --grouping-default [--grouping <name>] \
+  [--from-value <the item's value of the mapped facet>] [--given <the grouping on the request>]
+```
+
+- ⛔ Read [`references/grouping.md`](references/grouping.md) when the answer is anything but a
+  refusal.
 - **A project carrying no grouping is a refusal naming the facet**, and the item is filed with
   none.
 
 ## 0a. The specification that governs, read before anything is judged against it
 
-⛔ Read [`references/spec-corpus.md`](references/spec-corpus.md) when the project keeps a
-specification corpus of its own
-([`§ 39`](../../config/schema.md#39-the-specification-corpus-and-which-copy-of-it-governs)), before
-the split and before §§ 2–3.
+⛔ Read [`references/spec-corpus.md`](references/spec-corpus.md) before the split and before §§ 2–3,
+when the project keeps a specification corpus of its own
+([`§ 39`](../../config/schema.md#39-the-specification-corpus-and-which-copy-of-it-governs)).
 
 **A project carrying no corpus files normally**, and the reply says **no corpus is configured**,
 never that nothing contradicts the request. The first is the absence of a subject and the second
@@ -127,8 +133,7 @@ to estimate, to review and to deduplicate, and one broad item hides duplicates i
 stalls.
 
 ⛔ Read [`references/exempt.md`](references/exempt.md) when the paths a unit would touch are already
-known: a unit whose change this project exempts from the loop is not an item, and that is asked
-while the split is still a proposal.
+known, before the split is put for confirmation.
 
 ⛔ **Present the split — whatever the facet above left in it — and have it confirmed before
 anything is written.** Skip the question only where the request is unambiguously one item. Without
@@ -376,7 +381,7 @@ An identifier is owed only where the source has one.
 
 ⛔ Read [`references/open-questions.md`](references/open-questions.md) when a question about what the
 request asks for is open — a source short of what the item needs, or an acceptance condition the
-request cannot yet support.
+request cannot yet support — and when this role is run on the answers to an item filed marked.
 
 ## 5. Write it, and record the relations
 
@@ -462,8 +467,8 @@ It carries:
 - every relation written, and which other items were edited to carry the reverse end;
 - the labels each item carries and § 4.9's verdict on the read-back, and every request the set
   could not place, with the set named;
-- **which copy of the specification corpus was read**, or **that no corpus is configured**, never
-  that nothing contradicts the request;
+- where the project carries no corpus, **that no corpus is configured**, never that nothing
+  contradicts the request;
 - **both of 2e's readings, per item filed**, as the two lines the last comparison printed, with
   every item that appeared between them and how it was judged — or, where the tracker has no search,
   the line `Backlog window: unmeasured`. **The reply is held to that before it is sent**, so a

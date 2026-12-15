@@ -1,17 +1,6 @@
 # File a work item: the grouping
 
-Contents: the order § 4.8 states, the command that answers it, and what each answer other than the
-refusal makes this role do.
-
-**Which grouping the item goes into is read through one command, never decided here.**
-[`§ 4.8`](../../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into) states the
-order: a value given on the request wins, then the project's stated map from another facet, and
-otherwise the grouping is asked for.
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --grouping-default [--grouping <name>] \
-  [--from-value <the item's value of the mapped facet>] [--given <the grouping on the request>]
-```
+Contents: what each answer of `--grouping-default` other than the refusal makes this role do.
 
 - **`--from-value` is the value handed or already on the item**, never one worked out — a map
   from the tier is not a licence to rank the work.
