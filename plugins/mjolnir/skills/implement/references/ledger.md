@@ -2,8 +2,8 @@
 
 **Where the project writes criteria before the work, the item's ledger is opened before the first
 edit.** That is `contract.scope` reading `item` or `grouping`
-([§ 46](../../../config/schema.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)),
-and the stage is [§ 50](../../../config/schema.md#the-stages-and-the-leg-that-carries-each)'s
+([§ 46](../../../config/schema/49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)),
+and the stage is [§ 50](../../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#the-stages-and-the-leg-that-carries-each)'s
 contract stage, which this role carries whether or not a pipeline runs. Where `ledger.py path`
 already reports a ledger kept, the criteria written then stand and nothing is opened again.
 Otherwise, in this order:
@@ -11,7 +11,7 @@ Otherwise, in this order:
 1. The proposed criteria are the condition step 3 read, one bullet each, worded as the item words
    them.
 2. Dispatch `mjolnir:critic` in its `contract` use, handed the item and those criteria
-   ([§ 45](../../../config/schema.md#the-four-uses)). Run its probes as § 45 states, and read
+   ([§ 45](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#the-four-uses)). Run its probes as § 45 states, and read
    `critic.py tally`. Nothing counted ⇒ open the ledger. A counted finding is about the item's own
    wording, which is the person's, so it is a bullet whose answer is a decision: asked in step 7's
    form, and no ledger is opened over criteria a reader showed cannot be read.
@@ -19,7 +19,7 @@ Otherwise, in this order:
    <a bullet> --root <work-root>`, with `--criterion` given once per bullet, in the item's order.
 
 **Where the item keeps a ledger, the test each criterion is read by is not this role's to write.**
-[§ 44 → The test a criterion is read by](../../../config/schema.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)
+[§ 44 → The test a criterion is read by](../../../config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)
 states the steps and what refuses each. Where `ledger.py path`, read again once the contract stage
 above has run, reports one kept, this role runs, per criterion with a test form:
 
@@ -44,7 +44,7 @@ above has run, reports one kept, this role runs, per criterion with a test form:
 
 4. Dispatch `mjolnir:critic` in its `test` use, handed the criterion, the brief, the test and the
    red's output. Run its probes as
-   [§ 45](../../../config/schema.md#a-finding-counts-only-where-it-was-reproduced) states, then:
+   [§ 45](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced) states, then:
 
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" confirm --item <the item> --criterion <id> \
@@ -64,7 +64,7 @@ above has run, reports one kept, this role runs, per criterion with a test form:
 time or all at once. The order changes only where step 3 takes the red.
 
 **Where the item keeps a ledger, each criterion is tied to the tests that exercise it.**
-[`§ 55`](../../../config/schema.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them) states
+[`§ 55`](../../../config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them) states
 what a criterion may name, what refuses it, and when a criterion has to name a scenario or a
 reason. This role ties them, since it knows which tests exercise the work:
 

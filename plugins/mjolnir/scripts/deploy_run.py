@@ -367,7 +367,7 @@ def self_test() -> int:
             print(f"  FAIL  {label}: {saw}")
 
     print("The surface states what this module reads:")
-    with open(config.SURFACE, encoding="utf-8") as handle:
+    with config.open_surface(config.SURFACE) as handle:
         facts = config.surface_facts(handle.read())
     declared = sorted(
         path[len("deploy.background."):]

@@ -2,12 +2,12 @@
 
 Where the project carries several code roots, two of those are the root's rather than the
 project's — the branch model and the host's runs, which
-[`§ 1`](../../../config/schema.md#a-projects-code-is-not-always-one-repository) states are read per
+[`§ 1`](../../../config/schema/04-s1-roots.md#a-projects-code-is-not-always-one-repository) states are read per
 code root — so the reader refuses a project-level read of the slug or of `host.checks`, and this
 role resolves the item's own root in step 2, once the item is in hand.
 
 **Then, where § 1's collection carries several code roots, which repository this item is in** —
-read off the item by [`§ 4.7`](../../../config/schema.md#47-code-root), with the same command and the
+read off the item by [`§ 4.7`](../../../config/schema/07-s4-work-item-facets.md#47-code-root), with the same command and the
 same mapping the starting role ran. Here rather than in step 1, because the item carries the
 answer; and before step 3, because the commit is the first act that addresses a repository:
 

@@ -851,7 +851,7 @@ def facet(configuration: config.Config) -> config.Block:
 
 
 def _surface_text() -> str:
-    with open(SURFACE, encoding="utf-8") as handle:
+    with config.open_surface(SURFACE) as handle:
         return handle.read()
 
 

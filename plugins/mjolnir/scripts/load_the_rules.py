@@ -129,6 +129,14 @@ CARRIER_CLASS = "rule"
 
 SURFACE = Path(__file__).resolve().parent.parent / "config" / "schema.md"
 
+
+def _surface_text() -> str:
+    """The surface's whole text, read through the one reader of its parts (`config.read_surface`)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config  # noqa: PLC0415 -- the path is set one line up
+
+    return config.read_surface(str(SURFACE))
+
 # The subsections whose tables this reads, by the anchors the code host would
 # give their headings. Grammar: a heading may be reworded without touching this
 # script only if its anchor survives, which is the bargain every citation of the
@@ -528,9 +536,9 @@ def answer(payload: Block) -> Block:
         tree = entering_a_tree(payload)
         if tree is None:
             return {}
-        loaded = context(SURFACE.read_text(encoding="utf-8"), tree, scopes=(TREE,))
+        loaded = context(_surface_text(), tree, scopes=(TREE,))
     else:
-        loaded = context(SURFACE.read_text(encoding="utf-8"), tree_standing_in(where))
+        loaded = context(_surface_text(), tree_standing_in(where))
     if not loaded:
         return {}
     return {
@@ -731,7 +739,7 @@ CARRIER_PLANTS: list[tuple[str, Callable[[str], str]]] = [
 
 def self_test() -> int:
     failures = 0
-    text = SURFACE.read_text(encoding="utf-8")
+    text = _surface_text()
     loaded = context(text)
 
     for rule in RULES:

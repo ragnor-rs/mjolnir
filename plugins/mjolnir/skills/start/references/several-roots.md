@@ -3,7 +3,7 @@
 **Which repository the item is in is resolved by one of the checks**, where § 1's collection carries
 several roots: `code_root_stated` is the predicate, and what answers it is one command rather than
 this role matching a carrier for itself —
-[`§ 4.7`](../../../config/schema.md#47-code-root) states the mapping.
+[`§ 4.7`](../../../config/schema/07-s4-work-item-facets.md#47-code-root) states the mapping.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<what the item carries>"

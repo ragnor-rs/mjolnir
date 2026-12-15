@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What the code host will close when one change lands, for the kinds it answers.
 
-[`schema.md § 3 → What a merge closes`](../../config/schema.md#what-a-merge-closes-and-the-comparison-that-holds-it)
+[`schema.md § 3 → What a merge closes`](../../config/schema/06-s3-tracker-port.md#what-a-merge-closes-and-the-comparison-that-holds-it)
 states the operation. Two kinds here reach it through the **same** host -- plain
 issues, and a board whose cards are views over them -- so the document that asks,
 the words that close and the shape of the answer live here once, for the reason

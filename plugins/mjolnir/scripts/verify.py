@@ -1694,7 +1694,7 @@ def self_test() -> int:
         # performs is asserted rather than bypassed.
         loaded: config.Config | None = None
         try:
-            with open(config.SURFACE, encoding="utf-8") as handle:
+            with config.open_surface(config.SURFACE) as handle:
                 facts = config.surface_facts(handle.read())
             for path in config._examples():
                 with open(path, encoding="utf-8") as handle:

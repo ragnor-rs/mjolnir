@@ -1,7 +1,7 @@
 # Finish: a `type_check` check, step 7
 
 - **A `type_check` check is answered out of each checker's verdict**, by
-  [`§ 54`](../../../config/schema.md#54-the-static-type-check-the-code-mjolnir-runs-is-held-to), which
+  [`§ 54`](../../../config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#54-the-static-type-check-the-code-mjolnir-runs-is-held-to), which
   states who answers each entry. One command reads which entries a host run answers and runs the
   rest at the tree:
 
@@ -11,7 +11,7 @@
   ```
 
   Where the project states a baseline, the answer is
-  [the ratchet's](../../../config/schema.md#the-baseline-and-the-ratchet-that-holds-it), and its
+  [the ratchet's](../../../config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#the-baseline-and-the-ratchet-that-holds-it), and its
   `baseline` block names each file added, kept after it passes, or failing unbaselined.
   Exit 0 answers the check. Exit 4 means nothing run here is red and each workflow under `host`
   still answers an entry: the check is answered once step 6 has read every one of them green, and

@@ -572,7 +572,7 @@ def self_test() -> int:
 
         print("\nThe seam, driven through the reader's own resolution:")
         try:
-            with open(config.SURFACE, encoding="utf-8") as handle:
+            with config.open_surface(config.SURFACE) as handle:
                 facts = config.surface_facts(handle.read())
             real = config._resolve(config._establishing(), config.EXAMPLES, facts, False)
             read = config.as_blocks(real.tier("end_to_end")["suites"])[0]

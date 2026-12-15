@@ -917,7 +917,7 @@ def main(argv: list[str]) -> int:
     with open(VOCABULARY, encoding="utf-8") as handle:
         declared = config.as_block(yaml_value(handle))
 
-    with open(os.path.join(PLUGIN_ROOT, "config", "schema.md"), encoding="utf-8") as handle:
+    with config.open_surface(os.path.join(PLUGIN_ROOT, "config", "schema.md")) as handle:
         surface_text = handle.read()
 
     unestablished: list[str] = []
@@ -1276,7 +1276,7 @@ def self_test() -> int:
     check("the role keys and the class words are disjoint",
           not set(role_keys) & class_words)
 
-    with open(os.path.join(PLUGIN_ROOT, "config", "schema.md"), encoding="utf-8") as handle:
+    with config.open_surface(os.path.join(PLUGIN_ROOT, "config", "schema.md")) as handle:
         surface_text = handle.read()
     # ⛔ The agreement arm is read through the same guard as the plants below it, and for the same
     # reason: the reading raises where the surface it reads has moved, so an arm that let that out

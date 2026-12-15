@@ -2,7 +2,7 @@
 
 ⛔ **Where step 3's resolution carries a `background` block, the command is not run here at all but
 started by its one consumer**, which is
-[`§ 33 → A run put in the background`](../../../config/schema.md#a-run-put-in-the-background-and-what-is-handed-over-while-it-runs)'s
+[`§ 33 → A run put in the background`](../../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#a-run-put-in-the-background-and-what-is-handed-over-while-it-runs)'s
 order performed rather than followed by eye:
 
 ```bash

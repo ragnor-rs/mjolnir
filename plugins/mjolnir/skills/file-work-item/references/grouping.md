@@ -20,7 +20,7 @@ Contents: what each answer of `--grouping-default` other than the refusal makes 
   open grouping the answer lists.
 - **`ask`** ⇒ the grouping is asked for, with the answer's reason, before anything is written.
 - **`discoverable`** ⇒ the tracker names the current grouping, and it is read there, through
-  [`§ 3`](../../../config/schema.md#the-operations-and-what-an-absent-capability-does)'s
+  [`§ 3`](../../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)'s
   `read_current_grouping`:
 
   ```bash

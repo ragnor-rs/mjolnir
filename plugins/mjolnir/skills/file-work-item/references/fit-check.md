@@ -3,7 +3,7 @@
 Contents: how the step sits beside the others, and what this role reads, writes and does when
 `fit.py decide` exits 0 or 1, and what the reply carries.
 
-[`§ 52`](../../../config/schema.md#52-whether-a-request-fits-the-projects-design-judged-before-it-is-filed)
+[`§ 52`](../../../config/schema/55-s52-whether-a-request-fits-the-projects.md#52-whether-a-request-fits-the-projects-design-judged-before-it-is-filed)
 states the step, the verdict and what it does, and how it sits beside § 3's contradiction outcome,
 § 0a's corpus read and § 42's step. What is this role's is where it falls: after 3b, once per
 confirmed item, and before section 4 writes a body.

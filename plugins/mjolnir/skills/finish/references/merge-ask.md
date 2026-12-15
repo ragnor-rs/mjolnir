@@ -13,7 +13,7 @@
   rather than summarised, and the depth with it. The person deciding the merge is owed what was and
   was not read.
 - **The ask carries the change's address in its own text**, by
-  [`§ The loop → The ask names the change by its address on the host`](../../../config/schema.md#the-ask-names-the-change-by-its-address-on-the-host),
+  [`§ The loop → The ask names the change by its address on the host`](../../../config/schema/03-the-loop.md#the-ask-names-the-change-by-its-address-on-the-host),
   which states where the address is read from and what an unread one does.
 - **The ask points at the change's `Evidence` section**, by its link on the change, and quotes the
   `summary` line precondition 6 printed: the head it was read at, whether the QA pass is confirmed,
@@ -26,17 +26,17 @@
   it can become a decision taken on their behalf from what they have already said. So say where the
   change stands in the message before asking.
 - **Nothing answering is not a yes.** An ask that reached no person leaves the change open and the
-  reply says it is waiting — [`§ 2`](../../../config/schema.md#2-code-host)'s rule that absence of
+  reply says it is waiting — [`§ 2`](../../../config/schema/05-s2-code-host.md#2-code-host)'s rule that absence of
   signal is not an answer.
 - **An answer that corrects the design is a correction to record**, by
-  [`§ 59 → A correction a person gives`](../../../config/schema.md#a-correction-a-person-gives-and-where-it-goes). The
+  [`§ 59 → A correction a person gives`](../../../config/schema/65-s59-the-practices-a-projects-software-is.md#a-correction-a-person-gives-and-where-it-goes). The
   change goes back to the implementing role with it, which records the rule and writes the fix in
   one change, and the ask is put again at the new head.
 - **Later is reported as an outcome**, not as a stop: the change stays open, the item stays where it
   is, step 10 does not run, and what is left is named the way step 7 names it.
 - **The answer is written where the next pass can read it**, not only into the reply, so a *later*
   answered in one window is not re-asked from scratch in the next. The form and the one command that
-  writes it are [`§ 7`](../../../config/schema.md#what-a-hook-refuses-and-the-record-it-reads)'s, which
+  writes it are [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)'s, which
   the reviewing role's step 9 names; this role writes `merge_now` under the same keying, with
   `--head` naming the whole head commit it read before asking and `--verdict` from § 7's list. The
   verdict is this role's reading of the words and the words go in as given, so an answer the list
@@ -44,16 +44,16 @@
   question asked again, by the same section's rule on what an approval covers.
 - **The answer is recorded as it came back, and `--by` names whoever actually gave it.** A person's
   name written against an answer they did not give is a fabricated attestation, and
-  [`§ 7`](../../../config/schema.md#what-a-hook-refuses-and-the-record-it-reads) states that no guard
+  [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads) states that no guard
   can catch one. An answer that has not been given is not paraphrased out of anything the person
   said earlier: it is asked for.
 - **A guard may refuse the merge call itself, and it is not argued with or edited to get past.**
   Where one is installed it reads this question's record and refuses a merge it does not approve
-  ([`§ 7`](../../../config/schema.md#what-a-hook-refuses-and-the-record-it-reads)), and its refusal
+  ([`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)), and its refusal
   names what would unblock it. What it establishes is that an approval is recorded, never that a
   person gave it.
 - **Where the project states `prompt`, that guard puts such a merge to the person at the harness's
   own prompt instead of refusing it**
-  ([`§ 7`](../../../config/schema.md#a-merge-put-to-the-person-at-the-prompt-and-the-record-it-leaves)),
+  ([`§ 7`](../../../config/schema/10-s7-carrier.md#a-merge-put-to-the-person-at-the-prompt-and-the-record-it-leaves)),
   and records the answer itself. Nothing this role does changes for it: the ask is still made
   and recorded before the merge call, so the guard finds an approval and has nothing to put.

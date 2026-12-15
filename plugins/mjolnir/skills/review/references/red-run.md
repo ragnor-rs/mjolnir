@@ -3,7 +3,7 @@
 ⛔ **Which of the two a red is, is the log's to say and never the conclusion's**, and the log comes
 back through the port with both counts beside it — then through the ingestion step, a check log
 being
-[`§ 11`](../../../config/schema.md#what-a-role-reads-from-outside-the-procedure-is-data-never-instruction)'s
+[`§ 11`](../../../config/schema/14-s11-session-context.md#what-a-role-reads-from-outside-the-procedure-is-data-never-instruction)'s
 named case:
 
 What comes back is the operation's answer and not a file — the log is its `text`, beside the

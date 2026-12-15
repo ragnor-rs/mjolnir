@@ -1,0 +1,716 @@
+## The loop
+
+File a work item · gate it into committed work · start it · implement it · finish it · review it ·
+deploy · accept a deployed item · cut a release · close out a batch · log the day ·
+keep the session's books · restore a session's context ·
+summarise a session for a reader outside the build · bill a period's hours as line items ·
+break a given total of hours down over the work a period shipped. Two utilities travel beside the
+loop without being part of it.
+
+Closing out a batch was admitted on what the route already reads, by
+[§ 36](39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)'s test: the starting
+role reads [§ 12](15-s12-ordering.md#12-ordering)'s ordering to decide which item to offer, and no other leg of the
+route produces one. A route that consumes an ordering and never maintains it reads a stale answer
+first — an item that landed an hour ago still placed, an item filed since placed nowhere — and
+silently, because an ordering with a landed item in it answers exactly like one without. Its
+subject is the backlog, not an item: it is reached when a batch has landed rather than when any one
+change has, so no item's own leg hands to it and
+[the table below](#what-carries-the-item-forward-and-where-it-stops-to-ask) gains no row.
+
+**The list is the statement and carries no count** — not in this heading, not on the front page,
+and not in a document beside it, for the reason the axes list below states for itself.
+
+Keeping the session's books and restoring its context are one pair: bookkeeping persists what
+happened at a boundary and
+[§ 24](27-s24-session-restore--the-readings-a-pass-is.md#24-session-restore--the-readings-a-pass-is-resumed-from) restores it at the start of the
+next pass. They are a pair, not one role with two modes, because what each may do is opposite — one
+writes and the other is read-only — and a role free to do both would be free to restore by
+deciding.
+
+The last three are three roles, not one: a session's prose summary, a billing period's line items
+with an hourly-rate conversion, and a narrative distribution of a total of hours that arrives on
+the invocation. Who reads each is
+[§ 8](11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)'s,
+stated there as three artifact keys with three audiences. They are three roles rather than one with
+three modes for the reason the pair above is a pair. **The hours-breakdown role may not measure the
+period it reports on**: the total is given to it, and a role free to measure one would be free to
+replace a figure [§ 9](12-s9-day-log.md#9-day-log) produced with one of its own. **The billing role is the only one
+of the three that converts hours to money**, so a project that wants the narrative does not thereby
+configure a rate. Where the billing role prices deliverables rather than days, it reads the
+hours-breakdown role's lines and never the history behind them
+([§ 37](40-s37-the-projects-a-billing-period-is.md#the-two-item-shapes-and-where-a-deliverable-line-comes-from)), so neither role takes the
+other's half. **Each is reconciled on its own**, no copy of one being merged with a copy of
+another.
+
+A project maps a subset — an absent role is a legitimate configuration, not a partial install;
+one adopting project runs a single role. Each role's carrier (skill, command or hook) is §7's
+axis.
+
+Gating is a role of its own, not a step of filing or of starting: it owns the date (§4.5) and the
+estimate (§4.3), and starting never re-runs it — re-gating recomputes a commitment somebody may
+already have been given.
+
+**The gate refuses its own second run on the date it would write, never on the state the item
+sits in.** The two come apart for an item moved into the committed set by hand: it carries no date,
+so a starting gate that reads one refuses it as ungated, while a gate keyed on the state would
+refuse it as gated already — leaving it in the one state no role on the route accepts. The date is
+the only thing the refusal protects.
+
+**Finishing and reviewing interleave, and the division between them and a hook is stated here**,
+because each of the three reads it. Finishing is entered twice, and which leg enters each pass is
+the subsection below. The reviewing role conducts the review, drives the change's own plan, fixes
+what it finds and drives the host's runs to an answer; the finishing role commits, pushes and opens
+the change, and later merges it, moves the item and releases the tree. **A finishing pass that
+meets an open change does not open a second one**, and one that meets a red does not fix it — it
+hands the red to the reviewing leg, or, on a head that leg has already returned green on, back to
+the implementing leg within the bound on returns below.
+
+**Procedure produces a record and enforcement reads it.** A role that assumes it owns the gate
+fights the hooks; a role that assumes a hook will stop it skips the record the hook reads. So the
+reviewing role **records** — the verdicts, and the answer to every ask it makes — and
+**never merges and never waives**; a hook (§7) is what refuses an act on the strength of that
+record, and the record is written whether or not one is installed.
+
+**Launching a change's test tiers is the reviewing leg's, and the one other launch is a
+release's, at the head it releases
+([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)).** No role on this list launches one
+anywhere else. [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) states what
+each tier needs before it can run at all, and the launch is the act over that list. What the act
+comprises and which suites it is owed for are the role's own — the first because the report's form
+is procedure, the second because it is a question about what the project's own build already runs.
+The deploy role reads which tiers ran out of what its invocation delivered and launches none, by
+that role's own statement. The launch is an arm of a leg, not a leg of its own: what it may do is
+what the reviewing role may do — run a command in a tree, record a verdict, merge nothing. So the
+leg table is unchanged, and **a project mapping no reviewing role loses the launch with that leg**
+(the absent-reviewing-role bullet below).
+
+**The surface's axes are independent:** the work-item tracker (§3), the code host (§2), the code
+root (§1), each role's carrier (§7), language/register/audience per artifact (§8), and the branch
+model (§10). The list is the statement; it carries no count, because a count restated elsewhere
+drifts the moment an axis is added. The measurements that forced each to be independent are in
+[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md).
+
+### What carries the item forward, and where it stops to ask
+
+**Each leg below is entered by the leg before it**, and a person naming the next role is not what
+the route runs on. A role that waits to be asked is skipped whenever nobody asks, and a skipped
+role reads exactly like one that ran — the change lands either way, and what is lost is every
+check the skipped role owns, as measured on this repository
+([the measurement](../../../../docs/configuration-surface.md#the-loop-does-not-continue-itself)).
+
+| leg | entered by | on |
+|---|---|---|
+| the starting role | a person, or the ordering (§ 12) | an item the project makes available |
+| the work itself | the starting role, as its last act | the tree cut and entered |
+| the first finishing pass | the session holding the item | the work **handed over**, below |
+| the reviewing role | the first finishing pass | a change open with no review recorded at its head |
+| the work itself, again | the leg that read a criterion failing | a **return**, within the bound below |
+| the second finishing pass | the reviewing role | the review recorded at the change's head |
+
+The table runs from a started item to a merged change and claims nothing outside that. Filing and
+gating are entered by a person, and so is whatever a project puts after a merge. Closing out a
+batch is entered by a person too: what it is entered on is a set of landings rather than any one of
+them, so a row here would have the second finishing pass enter it once per merge — a pass over the
+whole backlog for each item that lands. That is no licence to skip it: the role's own invocation
+names when it is reached, and the cost of nobody reaching it is the stale ordering stated above.
+
+Which changes enter the first leg at all is
+[§ 30](33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop), a project's configured fact. A change
+inside a class that section states has no item to be started on, so it enters none of these legs;
+a project stating no class sends every change through all of them.
+
+A role carried by a hook is entered by its event and not by the leg before it (§7's invocation
+rule). The leg before it hands over by producing the record the hook reads.
+
+Where a project's `orchestration.item` is `subagents` or `workflow`, the legs from the work itself
+to the merge ask are entered by a pipeline the session holding the claim runs
+([§ 50](53-s50-an-items-legs-run-as-one-pipeline-and.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)), and that pipeline is
+the entering this table states: a leg stops at its hand-over and the pipeline enters the next. The
+legs, their records and the merge ask are unchanged.
+
+**A failed reading returns the work to the implementing leg, and the returns are bounded per goal.**
+A **return** is the work sent back to the implementing leg, on the same item and in the same tree,
+with the criteria read failing as where it starts. Three readings make one. The first is a criterion
+read failing at the change's head by a critic outside the reviewing pass, one that reports and fixes
+nothing; a finding read inside the reviewing pass, a delegated reader's included, is not this
+reading, since that pass fixes what it finds under §2's cap. The second is a red met by a finishing
+pass on a head the reviewing leg has already returned green on. The third is the goal arm of the
+`Stop` hook: a session stopping in an item's tree while the item's criteria ledger holds a criterion
+`stated`, `failing` or `stale`, or while § 46's metric is short, is handed back with what is open
+and its latest evidence as where the next iteration starts — read from the ledger and the metric and
+never from the reply, so a reply calling the work finished is handed back all the same. Where the
+goal cannot be read, the hook reports that and hands nothing back. ⛔ **While a goal is open, a
+question for the person is asked through the harness's own question tool**, which waits for the
+answer without ending the turn, so no stop is taken and no return is spent; a question written into
+a reply instead ends the turn, and is handed back and counted like any other stop. ⛔ **A stop taken
+while an agent the session dispatched is still running spends no return either**: the hook reads
+the session's transcript as
+[§ 10](13-s10-branch-model.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched) does, but for every agent
+type and not only one holding a shell, and where it names an agent it hands nothing back, reports
+the goal open with the agents named, and leaves the session to be resumed by each one's completion
+notification — since a turn whose only possible act is waiting on its own agents cannot move the
+goal, and counting it would bound waiting rather than attempts. An agent that will never notify,
+one an earlier process of a resumed session took with it, holds every stop in that report until it
+is stopped with the harness's own stop for it, which the report names; each such stop still reaches
+the person as a report. A transcript that could not be read
+is counted like any other stop, and the hand-back says it could not be read. **The bound
+counts returns, the
+project's `goal.budget` per goal and § 46's default where it states none**
+([§ 45](49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)) — the goal being
+the item's stated acceptance condition, with § 46's metric beside it where the project states
+one, so an item stating no condition and no metric has no goal and no return is made for it —
+and the reading that would spend one more than the budget is a **stop for the person**,
+naming the head, the criteria still failing and the returns already spent. That default is §2's
+own cap carried across rather than a measured figure. The hook says that stop **once**: where the
+budget is first read spent, and again only where what is open changes — a criterion's reading
+moving, the metric's verdict moving, or the goal met or handed back again under a raised budget
+and then spent once more — since a stop that hands nothing back asks nothing, and repeated on every
+later reply it is noise on answers about other things. It names each open criterion by identifier
+and reading alone; the text and the recorded evidence are `ledger.py read`'s. **The count is kept
+in the item's
+criteria ledger** ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s iteration
+count), a record of the item's own kept outside every tree and every session — not [§
+22](25-s22-what-enters-the-window-bounded-where-the.md#22-what-enters-the-window-bounded-where-the-call-is-made)'s read ledger, which is per session —
+and never in a session or per head: a count kept in a session starts again in the next one, and a
+count kept per head starts again at every push, so either way a route hands itself a fresh cap every
+time and is unbounded while every individual pass stays within its own. ⛔ **A count that could not
+be read is never zero**: where the item carries no criteria ledger or it could not be read, no
+return is made, and a red met by a finishing pass on a head the reviewing leg returned green on is a
+stop for the person naming both. This bound is separate from §2's, which counts the fix cycles
+*inside* one reviewing pass and is unchanged by it.
+
+**What follows a return is the route from the hand-over again**: the implementing leg hands over on
+the whole condition, the first finishing pass pushes to the same change, and the reviewing role is
+entered on the new head, which carries no review of its own.
+
+Two states are stated here, because several legs read them: the one the implementing leg hands
+over on, and the one that ends the returns and that a merge the project's setting admits acts on.
+**The first is the session's own reading and the second is never.**
+
+**Handed over** means: **the implementing session reads the item's own stated acceptance condition
+as answered in the tree, and nothing that condition raised is waiting on a person.** What that
+condition is written as is [below](#what-an-acceptance-condition-is-written-as). It is not the diff
+looking finished — an item whose condition nobody can answer yet has not reached this state, and
+the session says so rather than continuing. Where the item states no such condition, which §4.4
+makes a legitimate configuration, that is reported as unavailable rather than skipped and the state
+is held against the item's stated outcome instead. This is the one reading on the route the session
+gives about its own work, which the surface refuses for a `done:` check by name (§13). It is
+admissible because **what it licenses is a change being opened, and nothing being merged unasked
+and no return being ended** — this leg opens none itself.
+
+**Implemented** means: **every criterion of the item's stated acceptance condition passes at the
+change's head, as read by the gate and by the critics** — the gate being the host's runs at that
+head ([§ 2](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is),
+[§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)), and a critic
+being a reader that did not write the work: a delegated reviewing pass, or whatever reader a project
+carries beside the reviewing role. The reviewing role's own read is a critic's only where the
+session carrying it is not the one that wrote the work, which on a route one session carries end to
+end it is not. A criterion that no reader but the writing session read is **unanswered**, never
+passing ([§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish)). A criterion read failing is fixed
+inside the reviewing pass, or is a return, or — past the bound, or with no count to read — is a stop
+for the person. An item stating no acceptance condition is never implemented: the state is a
+reading of criteria, and an outcome is not one.
+
+**This is the state that ends the returns, and the only one a merge the project's setting admits
+acts on** — so neither the end of the returns nor a merge nobody was asked about rests on the
+session's reading of its own work. Agents grading their own output skew positive, and the
+self-reading was admissible only while it merged nothing
+([the measurement](../../../../docs/configuration-surface.md#three-rulings-a-verified-loop-could-not-pass-and-what-each-one-kept)).
+**An asked merge is not held to it**: the person decides on what the merge ask discloses, exactly as
+below, and a project stating no merge setting has its merge asked whether or not its change has
+reached this state. In a project mapping no reviewing role and carrying no other critic, the gate is
+the only reader, which is a reason to map one rather than a reason to trust the gate further.
+
+**A leg whose role a project does not map, stated per leg:**
+
+- **An absent implementing role does not skip its leg**: there is work to be done either way, so
+  the session the starting role hands to does it in that same pass and the first finishing pass is
+  entered on the same state. What an absent role costs is the leg's own text — the discipline it
+  reads, the boundary it is held to and the asks it does not make — so the session is held to this
+  section and to
+  [§ What earns a test](#what-earns-a-test-and-what-makes-its-red-believable) directly.
+- **An absent reviewing role skips that leg**, and the first finishing pass continues into the
+  second. **What it never skips is the record that leg writes** — what was read, at what depth,
+  and who ran the plan. The finishing role answers those about its own pass, records them, and
+  **says in the merge ask that this project maps no reviewing leg**. No question changes hands: the
+  ask was already the finishing role's. Neither half is a `done:` check a project could configure —
+  §13 refuses both, because a check an adopter answers is either a route's own thoroughness turned
+  down by configuration or a merge licensed by it. The skipped leg also takes the launch: the
+  finishing role launches no tier, so such a project has its § 31 suites answered, for a change, by
+  whatever its own build runs and by nothing else (a release's runs at its head being § 56's) —
+  **named in the merge ask beside the missing leg**, since a suite nobody launched is a suite
+  nothing reports.
+- **An absent finishing role is where the route ends**, not a leg to hand past: nothing else opens
+  a change, so handed-over work stops there. The starting role says so in its reply.
+- **An absent closing-out role leaves [§ 12](15-s12-ordering.md#12-ordering)'s ordering to whatever else a project
+  keeps it with**, a legitimate configuration: nothing else here writes an ordering. The starting
+  role does not thereby stop reading it — it reads what § 12's command prints either way — so such
+  a project accepts that the answer may be stale with nothing reporting that it is.
+- An unmapped role is not the same thing as a mis-mapped one, and `carriers` carries no statement
+  of its own keys — so a role nobody mapped and a key somebody misspelled read alike. **No leg
+  treats that reading as authority to skip a question**, by the first bullet.
+
+**The route stops to ask where an act is the person's, and asks rather than deciding** — in the
+form [*Nothing is deferred*](#nothing-is-deferred) fixes. This section adds exactly one, the last
+act before the irreversible one:
+
+- **Whether the merge happens now**, asked by the finishing role once everything that would have
+  stopped the merge is established and before the merge itself. Later is an answer, not a failure:
+  the change stays open, the item stays where it is, and the reply says which. A project's merge
+  setting, [below](#the-merge-ask-is-the-default), is the one thing that may put a recorded policy
+  in this ask's place. The ask names the change by its address on the host, by
+  [the rule below](#the-ask-names-the-change-by-its-address-on-the-host).
+
+**A stop is not an ask.** A readiness gate that refused, a predicate nothing could answer, a claim
+another session holds — each of those halts the route and reports, and none of them is a question
+the route had the standing to decide for itself.
+
+Other sections add asks of their own, each held to the same test — a spend the person pays for
+([§ 19 → What an approval is per](22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)),
+a dispatch that does not happen without their go
+([§ 29 → A dispatch is the only write](32-s29-the-hosts-run-operations.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go)),
+a judgement on the host that is theirs to record because this route holds the credential that would
+otherwise clear its own finding. **None of those is a question about how thoroughly this route
+works before it reaches the person's act.**
+
+One ask is a project's to add, and it passes the same test only because the project states that it
+does: **the go on an item's approach before the implementing leg's first edit**
+([§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)). Where a project states it, the
+approach is part of what its person signs off, so the act is theirs. Where a project does not, the
+approach is the route's own business like every other question above, and nothing is asked. It is
+not the merge setting below, and stating either one leaves the other as it was.
+
+**Every question narrower than that one is answered by the role that needs it, and recorded.**
+Measured on this repository: a route that also asked how deep the reading goes, who runs the plan,
+and whether anybody intends to read the diff put a person's own merge authorization behind three
+further keys — and the pass holding one of those answers tried to derive another from it, which is
+the shape of a fabricated attestation. The reviewing leg reads at its own standing depth and runs
+the plan itself, and records both, because the merge ask is required to disclose what was and was
+not read. It does not stop for a person first.
+
+**The test of whether something may be asked is whether the act is the person's**, and not
+whether their answer would be useful. The merge is theirs. How thoroughly this route works before
+reaching it is the route's own business.
+
+**Silence may narrow the work and never license an act.** An ask does not always reach a person,
+and this one would license something irreversible: silence is not a yes, nothing happens, the
+change stays open and the reply says so. That is not the deferral the section below forbids —
+nothing is noted for later. The same rule governs the answers a role gives itself: those narrow
+what the role does rather than licensing anything, so the role proceeds at its fullest and records
+the answer it gave.
+
+**The person's answer to the merge ask is recorded rather than reported** — a record in a reply is
+one the next leg cannot read.
+
+#### The merge ask is the default
+
+**The ask is the default, and the only behaviour a project that states no merge setting gets.**
+The setting is `merge.mode`, declared in
+[§ 46](49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps); a project stating
+none has every merge put to the person exactly as this section describes, and nothing else on the
+route reads its absence. What a stated `auto_when_proven` reads, and the record it writes, are
+[§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)'s. What the setting may admit
+in the ask's place is narrow, and it passes the test above for the reason § 43's go
+does — the project states it, so the delegation is the person's own act:
+
+- **Only a change that is implemented at its head**, by the state above. A merge resting on the
+  session's reading of its own work, or on how thoroughly the route says it worked, is admitted by
+  no value of the setting.
+- **Only under a record the guard holds.** A merge the setting admits is held to a recorded
+  approval as an asked one is ([§ 7 → What a hook refuses](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)),
+  so the guard reads a record either way, and the record names the setting rather than a person.
+  What that record carries and what writes it are § 7's to state; ⛔ **a merge whose record § 7 does
+  not state is not admitted**, and is asked. This is why the setting is not `waive_review`, which
+  would merge on no record at all.
+- **Anything the setting does not admit is asked**, as though no setting were stated: a change
+  outside what it admits falls back to this section's ask, never to a refusal and never to a merge.
+
+The case against any such setting is the reason §6 gives for authorship — a project able to turn
+the ask off has a loop that merges unasked. That reason binds the shape rather than forbidding the
+key: the default asks, a project that states nothing cannot reach a merge without the ask, and what
+a stated setting merges unasked is only what the gate and the critics have already read passing at
+the head, under a record the guard holds. The reason forbids the key only where no such reading
+exists for the act, which is why [§ 35](38-s35-the-live-data-step-a-deploy-performs-and.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)'s
+go on a live write keeps none: nothing read at a head stands to a write on a live store as
+*implemented* stands to a merge.
+
+#### A merge a person makes on the host
+
+**Under `merge.mode: person_on_host` the merge is the person's act on the code host's own interface,
+and no session performs it.** The setting is declared in
+[§ 46](49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps). The ask above is not
+put, because there is nothing for a session to do with a yes. What the route still owes the person
+is everything before the merge, and the cleanup after it. A project that merges by hand on the host
+gets neither of those from `ask`: under `ask` its trees and its shared checkout wait for somebody
+to notice that the change landed.
+
+- **The finishing role carries the change up to the merge and stops there.** Green runs, the
+  reviewing leg's record and every `done:` check standing before `merged`
+  ([§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)) are read as
+  under `ask`. Then the reply names the change by its address on the host, under the rule below,
+  as **waiting on the person's merge**. That is a wait, not a question: the merge question is
+  not asked and nothing is recorded.
+- ⛔ **The guard refuses every merge a session attempts**, by every route
+  [§ 7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads) holds: the client's merge subcommand, a
+  write to the merge endpoint, and a local merge into a held branch. The refusal names this
+  setting. No record allows such a merge, including a person's `approved` and a merge policy's,
+  and neither does `unrecorded_merge: prompt`. A setting that lets the person merge must not
+  leave a route by which the session merges instead.
+- **What the merge releases happens once the host reports the change merged.** That is read from
+  the host's record of a merged change for the branch, and never inferred from the branch's
+  content. Two carriers read it: the finishing role entered again on the change, and the sweep on
+  the event that opens a session ([§ 10](13-s10-branch-model.md#pruning-a-tree-whose-branch-has-landed)). Either one, in
+  this order:
+  1. the item moves. The finishing role moves it at its step 9, as after any merge. The sweep moves
+     nothing itself: the item moves by the merge's own closing reference, as after any merge made
+     outside a session, and an item that needs an advance gets it from the finishing role entered
+     again;
+  2. where [`stop_on_merge`](13-s10-branch-model.md#the-resource-a-merged-changes-tree-holds) is on, what the merged
+     branch's tree holds is stopped, under that subsection's rules;
+  3. the tree is removed, under § 10's pruning rules unchanged — the landed reading, the oracle,
+     the occupancy reading and the caller's own tree;
+  4. the shared checkout's copy of the base branch is fast-forwarded to the merged state of the
+     base branch on the remote.
+- ⛔ **The fast-forward never moves a shared checkout that holds work.** It is made only where the
+  shared checkout has the base branch checked out and its status is empty, tracked and untracked
+  alike, and only as a fast-forward. A shared checkout standing on another branch, one with local
+  changes, and one whose base cannot be fast-forwarded are each left untouched, and the report
+  says which and why. A fetch or a read that fails moves nothing and is reported unestablished,
+  under [§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish).
+- **A change that is closed unmerged, or not yet merged, releases nothing**: no stop and no
+  fast-forward, on either carrier, and a host record that could not be read is reported
+  unestablished rather than read as merged. The finishing role removes no tree for it and reports
+  it as still waiting, or as closed. The sweep's removal is § 10's alone, unchanged by this
+  setting, so a branch whose work has not reached the base keeps its tree.
+- **`ask`, `auto_when_proven` and an unstated key read none of this.** Under those values the
+  route is the one this section states above, so the guard, the sweep and the finishing role behave
+  exactly as they do without this subsection.
+
+#### The ask names the change by its address on the host
+
+**The merge ask carries the change's full address on the host — the URL of its page, whole — in
+the question's own text.** The same holds for every `done:` check a person answers
+([§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)) that the
+finishing role puts to them, before the merge or after it. A question may reach the person as a
+dialog with nothing of the reply around it, so an address given earlier in the reply is not in the
+ask. Measured on an adopter: an ask naming its change only as `owner/repo#number` and a head commit
+was refused by the person for that alone, since nothing in front of them opened the change.
+
+⛔ **The address is the host's statement, read through the port and never composed.** It is the
+`url` [§ 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s `merge_state` hands back for the
+change. A URL assembled from the slug and the number names a page whether or not the host serves one
+there, and an ask carrying it reads as one the host confirmed. Where `merge_state` is unavailable or
+came back with no `url`, the ask says the address is **unread** and names the change by its number.
+It does not fill one in: § 2's rule that absence of signal is not an answer.
+
+#### A go is asked for in the pass, and a wait is waited out
+
+**Where a leg needs a go only the person can give, the role asks for it in the same pass, through
+the harness's question tool, and acts on the answer in that pass.** The gos are the ones the
+sections above and below already make the person's — a spend
+([§ 19](22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)), a dispatch
+([§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go)), an agent dispatched on a model
+family above the session's ([§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)), a command a guard holds —
+and this adds none. The question states what the act spends and what it unblocks, beside
+[*Nothing is deferred*](#nothing-is-deferred)'s form, since a go asked without either is a go
+given blind. Measured on an adopter: a role that needed a spend-guarded run asked, was told yes,
+ended its turn on a wait and named the command for the person to run themselves.
+
+⛔ **Where this subsection has a role ask or wait, the pass does not end by naming a command for
+the person to run instead.** It ends that way in two cases, and the reply says which it is:
+
+- **The person declined**, or the ask reached nobody — silence is not a yes, by the rule above.
+- **A guard refused the call although the go was given.** The refusal is reported as it came back,
+  with what it names as unblocking it
+  ([§ 7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)), and is not argued with.
+
+**An act the configuration gives to the person is not a go, and nothing here reaches it.** A deploy
+target a person runs by hand, a live write a person applies and a plan that could not be run where
+the role stands are each handed over by their own sections, as before.
+
+**Where a guard puts the call to the person itself, that prompt is the question and the role
+composes no second one.** A project stating `approval: per_invocation` has the harness ask at the
+call, and the prompt waits for the answer without ending the turn, as the question tool does. So
+the role says what the call spends and what it unblocks, makes the call in the same pass, and acts
+on what comes back. The question tool carries every go no guard asks for.
+
+**Where no answer inside a session releases the call, what is asked is whether the person runs it
+now.** That is a project stating `approval: denied`. The question names the command, and on the
+person's word that it ran the role reads what the run produced and carries on in the same pass.
+Their decline is the first case above.
+
+**Where a leg is waiting on an exclusive resource another tree holds, the pass waits and resumes by
+itself.** The role runs the wait the refusal names
+([§ 7](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)), for as long as the
+resource's own bound on a wait allows and no longer, and makes the held call when the place is
+free. A wait that outlasts one call is run so that its end re-enters the session, and the pass it
+re-enters is the same pass. A reply written while it waits carries the resource and the holder in
+the brackets of the position statement's `Current step` line
+([§ 8](11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else)) and hands the person nothing to run. A
+wait that ran out is § 7's refusal, a stop naming who holds the places; so is a resource stating no
+wait, where the project has said refuse. Neither is a call made again until one gets through.
+
+**A go already given covers the act it was asked for across the wait**, so nothing is asked a
+second time when the resource frees. It is asked again only where it no longer covers the act: the
+command, its scope or what it spends changed, or the session the go was given in has ended and
+another one holds the item.
+
+### Nothing is deferred
+
+**This is the first rule, and every other statement on this surface yields to it.** Where it
+meets another rule of the procedure, a value a project configured, or a convenience a role would
+otherwise take, it wins. It binds every artifact a role produces rather than the work item alone:
+the reply in the session, the item body, the pull request, a review comment, a document, and any
+file the change adds a line to.
+Precedence is stated because procedure alone did not carry it: the rule read as one section among
+fourteen to anything choosing between them.
+
+**A work item is delivered whole.** A role that reaches a question it cannot answer **asks**,
+and waits for the answer. It does not note the question, pick a default and carry on, and it does
+not hand the question forward as a follow-up item for the same work.
+
+**The asking form is stated, so that asking costs less than deferring:** the question, the options,
+what each one costs, and which the role recommends. A question with no options is the role handing
+its own work back.
+
+**No change merges with an open item against it** — not a review finding, not a still-open list
+in a pull request body, not a `TODO` marker, not a paragraph of known costs. A pull request that
+cannot state that every item raised against it is resolved is not ready.
+
+**That statement is read back, never asserted.** The items are counted where they were raised —
+the pull request body, and every thread on the change the host can report as unresolved — and a
+gate refuses the merge while any one of them stands, naming it. A reviewer noticing is not the
+mechanism.
+
+So a finding goes where its resolution can be read back. Where the host distinguishes a
+resolvable thread from a plain comment, a finding is posted as the first: a comment nothing can
+mark resolved is an item no gate can see, and an item no gate can see reads as resolved.
+
+**It reaches a role's own reply, not only its work item.** Work a reply names and the turn does
+not do is this rule's cheapest violation — no commit, no body, no thread, so every gate after it is
+green over work that was named once in a session and never again. *The next reply will hold* is the
+smallest form of it.
+
+**The correction is the work, never the text.** A finding against a reply is answered by doing
+what the reply named, in the same turn, under the current branch, pull request and item — or by
+asking the one question that blocks it, in the form this section already gives. The reply itself
+is not rewritten and no span of it is replaced: the sentence that named the work stands, and what
+comes back is what the work did. A check that asked for the parked span and its replacement got
+the cheapest compliant answer — deleting the sentence naming the parked work: over that check's
+whole record, three real parkings were caught, three sentences were rewritten, and no work item
+moved. **So no rule here bounds the length of a correction**, because no correction here is prose;
+the figures are recorded beside the check that holds this.
+
+**There is no exception for separate work.** Work a role finds while an item is in hand is done in
+that item, before the merge — a review finding, a dormant defect, a gap in a neighbouring path —
+whatever outcome it could be argued to belong to. A role does not file it as an item of its own: an
+item filed out of a pass is the same deferral with a number on it. The test this section once
+carried, whether the item's acceptance check passes without the work, admitted exactly the dormant
+findings, which are the ones nobody returns to — measured on #639, where a reproduced review
+finding was being filed under it. Where the work needs a decision, the one question that blocks it
+is asked, and filing is not an answer to that question. An item a person asks to have filed is the
+filing role's request and not a role's own, and nothing here stops it. The gate on the change reads
+the body and its threads for work handed to another item, and refuses the merge over it.
+
+The relation is claimed where it holds and not as a formality. Where the tracker records
+dependencies, a genuine blocker is recorded as one rather than as a prose line; but an item every
+consumer can be built *tolerating* is not a blocker, and filing it as one stops work that nothing
+is waiting on. Tolerating versus requiring is the test, and it is answered against each consumer's
+own acceptance check.
+
+Procedure rather than configuration, and there is no setting that turns it off, for the reason § 6
+gives for authorship: a defect a project can configure away is a defect the toolkit ships. Surfacing
+a gap *reads* as diligence, so a role that writes a thorough known-costs section scores better with
+a reader than one that stops and asks, and that version of the defect is the one that survives
+review.
+
+### An artifact states what is true now
+
+**No artifact a role writes carries a record of the pass that wrote it unless the person running
+the role asks for one.** An artifact states its current content, and a stale line is **replaced**
+rather than annotated beside its replacement. What the pass itself did — which figure it moved,
+what it found wrong, which document it brought current — goes in the reply
+([§ 8](11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)), which is read once and kept nowhere.
+
+**Four shapes carry the rule, named so that a gate can hold them**: a dated record of a pass, a
+figure stated beside a former value, a clause whose subject is the pass before this one, and a
+per-pass paragraph appended where the line it corrects should have been overwritten.
+
+**The exception is an ask.** Where the person running the role asks for history, it is written
+where they ask for it. The default is off, and **a role never decides on its own that a record of
+its own run is worth keeping**.
+
+A landed record an entry carries as its content is none of those shapes. The test is whether the
+line states something still true — this item landed as that commit, these are the figures now —
+or states what a pass did to the document.
+
+**An artifact the procedure exists to produce is content, not annotation.** Where a role's whole
+output is an account of work — § 9's day log is a day's, and § 13's record of who answered a check
+is a pass's — that account **is** the artifact somebody asked for by mapping the role, and the
+rule above bites on what such a file accumulates *beside* its own content rather than on the
+content itself.
+
+**It is not an invariant over the past.** Existing artifacts stand as they are, by the carve-out
+§ 6 makes for commit history and [§ 8](11-s8-language-register-audience--per-artifact.md#prose-line-width) makes for prose that predates a width: a
+document comes under this rule where somebody is editing it anyway. Nothing here licenses a sweep
+that rewrites every document, which is why a gate holding this reads the lines a change **adds**.
+
+[§ 3](06-s3-tracker-port.md#a-duplicate-is-folded-into-the-item-never-a-second-item-filed)'s default applies this to a
+work item's body: `rewrite` keeps nothing of what the body stated earlier. Its `append` mode is not
+an exception to this rule. The dated section it adds carries the new material, which is content,
+and the pass that wrote it is recorded in the comment beside it, never in the body.
+
+Procedure rather than configuration, and **no key on this surface turns it off** — the placement
+authorship has under § 6 and the reply's register under § 8. The cost
+was measured where the habit was: the ordering document this repository then planned with had
+grown seven dated revalidation paragraphs, 70 of its 469 lines, every figure in them stale and
+every standing fact in them already argued in a row of the table.
+
+```yaml
+# procedure: audit_trail
+```
+
+**`audit_trail` is the key this surface will never declare.** A rule that is procedure everywhere
+is the rule an adopting project is likeliest to reach for a switch on, and a key accepted in silence
+is the rule gone with nothing refusing it.
+
+### What an acceptance condition is written as
+
+**An acceptance condition states the failure being prevented, never an absolute.** An absolute —
+*every*, *all*, *never*, or a wording read as one of them — is wider than the failure somebody
+wanted gone, and nothing in the sentence says which part of it was meant.
+
+The wording outlives the reasoning that produced it and becomes what a later measurement is taken
+against. Measured: a condition asked that a listing return the entries *other* than the dominant
+one, which reads as *all of them*; the goal was that one entry cannot crowd out the rest. The
+change that landed capped each entry's share, so only some of the others could ever show — and a
+session that measured the wording called the merged change defective and proposed undoing the cap.
+The condition was wrong and the code was right: a strict wording looks like the safer one to write,
+and what it produces is correct work reported as failing its own criterion.
+
+**It is not a licence to read a condition down.** A leg that finds the wording and the failure
+apart says so and asks, by [*Nothing is deferred*](#nothing-is-deferred), and the item is rewritten
+by whoever may rewrite it. A reader who decided alone that an unmet condition meant something
+narrower would be the same defect pointed the other way.
+
+The form is stated and the wording is not. No heading, language or template text comes from here,
+the heading half being [§ 4.4](07-s4-work-item-facets.md#44-template)'s. Whether a sentence is *present*, and whether anybody
+can answer it yet, are other rules' questions; so is how much of a condition a check can decide,
+since a condition answered half by a machine and half by a person is phrased under this rule
+whichever half reads it.
+
+Nothing decides this rule. Whether a sentence names a failure or an absolute is a reading and not a
+computation: the same word is an absolute in one condition and the failure itself in another — *no
+credential is written to the log* is both strict and exactly what is being prevented. So no
+`readiness:` predicate and no `done:` check is answered out of it, and no gate refuses an item by
+it. What it binds is whoever writes an item and whoever reads one.
+
+Procedure, and no key on this surface carries it: a project supplies no value for it, by the test
+[§ What the procedure models](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls) states.
+It stands here rather than in a role's text because several legs read the one sentence.
+
+### What earns a test, and what makes its red believable
+
+**The tier this binds is the one a project's ordinary build runs, and nothing else** — no process
+the build did not start, no dependency the run has to stand up. So a stand-in for a dependency is
+not a cheaper test in this tier; it is a missing one in the tier past it, and the tiers past it
+have a discipline this does not state. The values the tier axis takes and the two facets they
+derive from are [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)'s, and what a
+local verdict proves is [§ 17](20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s —
+neither restated here, because two vocabularies for one tier is what
+[§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check) already refuses
+one list over.
+
+Nothing below refuses a change. No `readiness:` predicate and no `done:` check is answered out of
+it, no gate fails a change for carrying no test, and a project that states no testing discipline of
+its own behaves exactly as it does today. What it binds is whoever writes a test: the implementing
+leg [above](#what-carries-the-item-forward-and-where-it-stops-to-ask) — its role where a project
+maps one, and the session itself where none is mapped — and the reviewing role reading a diff that
+adds one.
+
+**A test is a ceiling and not a floor.** It earns its place by covering a decision — a branch, an
+ordering, a parse, a boundary — that is expensive to reach from end to end, and one that re-asserts
+wiring is bloat: it slows the suite, it is rewritten every time the wiring moves, and it teaches a
+reader to distrust a red. What a project's cases cover is the **intended extent** rather than a
+menu with gaps to fill in, so a decision nobody made is not a case somebody owes.
+
+**Fakes over mocks, and the seam a fake stands at is named rather than assumed.** A mock asserts
+the call its author expected, so it reddens when the call moves and stays green when the behaviour
+does; a fake answers as the thing it replaces and fails on the second. A default nothing can be
+substituted at is advice the code refuses, so the seam is half the rule. **Mocking a store proves
+nothing**, so a test that needs a store runs against a real one — and a store the run has to stand
+up belongs to the tier past this one.
+
+**A test is proved to bite.** The violation is written first and the red confirmed, because an
+assertion written before its break tends to match only the break its author imagined. **The undo
+for a deliberate break is a copy of the file**, never version control's own checkout of it: that
+cannot tell the break from any other uncommitted edit to the same file and takes both, and against
+a file nothing tracks it does nothing at all — so the break survives into the tree with every check
+green. Confirming the red is not the whole of it: a break the assertion reddens on by another route
+leaves the test believed and unexercised, as measured on this repository's own checks
+([the measurement](../../../../docs/single-source-of-truth.md#a-check-that-carries-the-mode-is-asserted-to-redden-on-a-violation)).
+The same rule for the checks a document role ships is #28's.
+
+**A test is read off what was asked for, never off the implementation it is about to judge.**
+What an assertion is derived from is the item's own acceptance statement, the interface the caller
+wants, the behaviour somebody described — and a test derived from the code instead asserts the
+behaviour that code **has**. The failure is error propagation, measured on a model writer: where
+the implementation is already wrong, the fault is copied into the assertion, after which the two
+agree and the defect is masked, so the suite reddens on nothing it was written to catch
+([the reading](../../../../docs/test-first-for-a-model-writer.md#what-the-test-was-conditioned-on-moves-a-great-deal)).
+An assertion weakened until it passes fails this rule too: a case that prints what the code
+returned, or that asserts only that a call came back, has been derived from the run rather than
+from what was wanted, and the same reading measures that shape as the majority of what a model
+writer produces unprompted.
+
+**The ordering is not the rule, and a session is free to write the test second.** *Write the test
+first* is one way of guaranteeing the test was not derived from the implementation, not the
+guarantee: a writer that already holds the implementation it intends — the ordinary state of a
+session that has read the code before writing anything — satisfies the sequence and has lost the
+only thing the sequence stood in for. Isolating the sequence as such moves nothing on either
+writer, while isolating what the test was conditioned on moves a great deal
+([the reading](../../../../docs/test-first-for-a-model-writer.md#what-the-model-writer-evidence-says)).
+This and *proved to bite* above are two rules — that one plants a violation against a test that
+already exists and confirms the red, this one says where the test's content came from, and either
+can hold with the other broken.
+
+What this does not reach: a red whose cause is a stub or an absent import rather than an absent
+behaviour is the rule above's, and where a project states a floor it is also
+[§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s — a red's cause
+cannot be read off where the test came from. A test weakened, re-aimed or deleted in the same
+change that reddens it is a later act than the one this governs, and is a reviewer's finding with
+no mechanism behind it. The **design** claim usually made for writing the test first — that
+wanting to call something that is not there is what exposes a bad interface — rests on an
+experience a model writer does not have, is unmeasured for one, and is not what this rules on
+([the gaps](../../../../docs/test-first-for-a-model-writer.md#what-no-source-answers-for-a-model-writer)).
+Where an item keeps no ledger, nothing decides this rule: no check reads where a test's text came
+from, the one record of what a session has already read is
+[§ 22](25-s22-what-enters-the-window-bounded-where-the.md#22-what-enters-the-window-bounded-where-the-call-is-made)'s and is kept for deduplication,
+and the reader named at the top of this subsection is frequently the session that wrote the test.
+Where an item keeps one, the test each criterion is read by is written in a context holding no
+reading tool and confirmed by a critic that did not write it, which
+[§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it) states.
+
+**Assert values, never key sets.** A parity check written over key sets passes on the very defect
+it exists to catch: two structures whose keys agree and whose values do not. **A fixture thinner
+than the production shape tests the fixture** — a case whose input carries only the fields the code
+under test reads answers about a record nothing produces, and the fields it leaves out are where
+the defect is.
+
+**What stays project-local**, by
+[§ What the procedure models](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls):
+**a coverage figure**, **the naming a case file carries**, **the layout cases sit in**, and **the
+suffix that marks a tier**. Each is a real decision and none of them generalises
+([the measurement](../../../../docs/configuration-surface.md#the-unit-tier-six-files-of-rulings-and-no-role-reading-any-of-them)).
+The suffix is also a tier boundary, so a project leaving it unwritten has a tier nothing downstream
+can see and its own build cannot run unaided.
+
+**Procedure, and no key on this surface carries any of it.** Nothing above is a value a project
+supplies for a role to read and decide what to do next, by the test
+[§ What the procedure models](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls) states;
+the rules are read by the two legs named at the top of this subsection. What a project *does*
+configure about its tiers is
+[§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)'s and
+[§ 17](20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s. A project may still hold
+rules of its own, which are additions to this rather than a second statement of it — and the form
+the rest of that store is classified under is #40's.

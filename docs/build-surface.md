@@ -38,7 +38,7 @@ instructions alone gets it wrong: its own front page is in a checkout that holds
 code, the code is in two repositories nested under it and ignored by it, and each of those has its
 own host, its own checks and its own verdict set — so "the code root" is a question the repository
 collection answers before a command root can. That is the shape
-[`schema § 1 → A command root is not a code root`](../plugins/mjolnir/config/schema.md#a-command-root-is-not-a-code-root)
+[`schema § 1 → A command root is not a code root`](../plugins/mjolnir/config/schema/04-s1-roots.md#a-command-root-is-not-a-code-root)
 was written from, and C confirms every clause of it but one: two package roots, each with its own
 manifest; `lint` **present in both and meaning different things** — a fixer in one root and a pure
 check in the other; and the test runner in one root with the type checker and the style linter in
@@ -58,7 +58,7 @@ them, and both of those have landed. A seventh project outside the six — not o
 targets, and so outside the survey — carries **four** nested repositories with no outer repository
 at all, which is the shape a single path cannot state even once. What answers all of it on the
 surface is
-[`schema § 1 → A project's code is not always one repository`](../plugins/mjolnir/config/schema.md#a-projects-code-is-not-always-one-repository),
+[`schema § 1 → A project's code is not always one repository`](../plugins/mjolnir/config/schema/04-s1-roots.md#a-projects-code-is-not-always-one-repository),
 whose named roots carry the path, the host with its checks, and the branch model per repository.
 
 **The root A's linters run in is not a directory of any checkout.** Its lint targets and its local
@@ -84,22 +84,22 @@ the host's checks declines to classify it for exactly that reason, and says so: 
 apart needs a path heuristic more fragile than the duplicate run it would prevent. A facet that
 states a command per root without stating whether that command *judges* or *changes* the tree
 cannot express this, and
-[`schema § 13`](../plugins/mjolnir/config/schema.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)
+[`schema § 13`](../plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)
 is where the distinction matters, because a `done:` check reads a verdict.
 
 ## What a pass does not prove: six shapes, in five projects
 
 [#66](https://github.com/ragnor-rs/mjolnir/issues/66) named two of these and recorded both as
 measured in one project; the facet they were written into is
-[`schema § 17`](../plugins/mjolnir/config/schema.md#17-the-local-verdict-and-the-conditions-under-which-it-counts).
+[`schema § 17`](../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts).
 Across six stacks the shapes are:
 
 | the shape | where | what defeats it |
 |---|---|---|
 | a **replay** — the build reports work it did not do | D and F both switch the build cache on in a properties file; D's stated gating command names nothing that defeats it, and the only such flag on F's host command is one whose subject is the build *daemon* rather than the cache or the incremental state. Read from the configuration: neither was executed twice to watch a second run skip the work | not a flag: the cache and the incremental state, each named |
-| a **suite that never ran** — its dependency was absent and skipping is correct | B, four suites gated on one environment variable, [measured and priced in the sibling document](configuration-surface.md#a-tier-that-executed-nothing-and-the-build-that-said-so) rather than here | the executed count, which is [`schema § 16`](../plugins/mjolnir/config/schema.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran) |
+| a **suite that never ran** — its dependency was absent and skipping is correct | B, four suites gated on one environment variable, [measured and priced in the sibling document](configuration-surface.md#a-tier-that-executed-nothing-and-the-build-that-said-so) rather than here | the executed count, which is [`schema § 16`](../plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran) |
 | the **wrong root** | A, where only the host's invocation reproduces the finding | the root, as above |
-| the **wrong tree** | A, whose runner derives the container name per checkout, because a constant sends every exec to whichever stack holds the default name — the linters then report on another branch and exit zero | [`schema § 10 → Which tree a verdict belongs to`](../plugins/mjolnir/config/schema.md#which-tree-a-verdict-belongs-to) |
+| the **wrong tree** | A, whose runner derives the container name per checkout, because a constant sends every exec to whichever stack holds the default name — the linters then report on another branch and exit zero | [`schema § 10 → Which tree a verdict belongs to`](../plugins/mjolnir/config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to) |
 | a command that **repairs what it judges** | C in both roots (`--fix`, `--write`), A in three targets, and C's host workflow runs the rewriting form and reports the diff | nothing in the facet today |
 | a **deploy** that replays | A: a named volume over the content directory is seeded from the image only while it is empty, so every staging deploy pulled a new image and served the old code until an entrypoint was made to copy it in on each start | emptying the volume — a state to destroy, not a form of a command |
 
@@ -108,20 +108,20 @@ measured staleness defeats are not forms of anything: a volume that has to be re
 generated source tree that has to be rebuilt before the type checker is believable (C compiles its
 message catalogue in the workflow step before the check). A string naming a flag expresses neither,
 and in both projects something already performs the defeat. What the facet says instead is
-[`schema § 17 → What a pass does not prove`](../plugins/mjolnir/config/schema.md#what-a-pass-does-not-prove-and-the-command-that-defeats-a-stale-one):
+[`schema § 17 → What a pass does not prove`](../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#what-a-pass-does-not-prove-and-the-command-that-defeats-a-stale-one):
 `invalidate` is a **command**, absent where nothing can go stale.
 
 None of that changes what the procedure may know, by
-[`schema § What the procedure models`](../plugins/mjolnir/config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls):
+[`schema § What the procedure models`](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls):
 each of these is a command or a state the project names, and the procedure runs it and reads an exit
 status.
 
 ## Preconditions a command does not check itself
 
 Eight classes, measured. The key already exists for one tier —
-[`schema § 16`](../plugins/mjolnir/config/schema.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)
+[`schema § 16`](../plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)
 declares `requires:` and states its form once — and
-[`schema § 17`](../plugins/mjolnir/config/schema.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)
+[`schema § 17`](../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)
 reads the same field for a local verdict, where a precondition is one a consumer evaluates. So what
 each class **is** decides whether that description holds:
 
@@ -141,9 +141,9 @@ a check whose tool is absent as a skip and exits 2 — *a check could not be run
 — and its deploy-policy and suite-guard branches do the same for a missing interpreter. F's docs
 gate reports one assertion as skipped because the tree it reads is not in the checkout, and the
 script declines to call the run a clean pass. That is
-[`schema § 11 → A report names what it could not establish`](../plugins/mjolnir/config/schema.md#a-report-names-what-it-could-not-establish)
+[`schema § 11 → A report names what it could not establish`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)
 arrived at independently, twice, and it is the behaviour
-[`schema § 17`](../plugins/mjolnir/config/schema.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)
+[`schema § 17`](../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)
 asks of an unmet `requires:`.
 
 **No measured precondition is a version.** Eight classes across six projects, and every one is a
@@ -170,7 +170,7 @@ The four carry six conditions between them, and only one is in all four:
 
 | the condition | which probes carry it |
 |---|---|
-| an empty check list is **no answer** rather than a pass — in C usually a conflict, in B a pending run exiting non-zero from the host's own client, so reading that status throws the answer away in the state the question was asked for | all four, and it is [`schema § 2`](../plugins/mjolnir/config/schema.md#2-code-host)'s *absence of signal is not an answer* arrived at independently |
+| an empty check list is **no answer** rather than a pass — in C usually a conflict, in B a pending run exiting non-zero from the host's own client, so reading that status throws the answer away in the state the question was asked for | all four, and it is [`schema § 2`](../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host)'s *absence of signal is not an answer* arrived at independently |
 | the run must be for **this commit** | B as head-equals-`HEAD`, F as a run listed for the sha, A and C by walking the change's own runs |
 | nothing the change touches is **uncommitted** | F alone, which refuses on a dirty tree because the host has never seen those edits |
 | the run **executed steps** | F alone, which counts the steps of every job in the run |
@@ -178,7 +178,7 @@ The four carry six conditions between them, and only one is in all four:
 | a **path-filtered** workflow means "the pull request has some live check" says nothing about the command in hand | B and C |
 
 So the facet is a union to state once, not a consensus, and the four-valued answer
-[`schema § 2`](../plugins/mjolnir/config/schema.md#reading-a-runs-answer-and-what-a-failure-is)
+[`schema § 2`](../plugins/mjolnir/config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)
 carries is what one of the four reached in full and three reached in part.
 
 F reaches all four of that section's preconditions — uncommitted work, a run for this commit, steps
@@ -191,17 +191,17 @@ type check among them, run only on a pull request whose base is a release branch
 ordinary change into the main line the host runs one path-filtered formatter and nothing else, and
 the local verdict is the only verdict there is. The condition is the **base branch**, which is a
 property of the change rather than of the command, and
-[`schema § 2 → What a trigger states`](../plugins/mjolnir/config/schema.md#what-a-trigger-states-the-event-the-types-of-it-and-the-ref)
+[`schema § 2 → What a trigger states`](../plugins/mjolnir/config/schema/05-s2-code-host.md#what-a-trigger-states-the-event-the-types-of-it-and-the-ref)
 carries the event, the types of it and the ref already; what reads it is
-[`schema § 17 → Whether the host's verdict covers this change`](../plugins/mjolnir/config/schema.md#whether-the-hosts-verdict-covers-this-change),
+[`schema § 17 → Whether the host's verdict covers this change`](../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#whether-the-hosts-verdict-covers-this-change),
 whose `counts_when` is stated in that same form.
 
 One guard acts on the answer, reading the union above.
-[`schema § 18`](../plugins/mjolnir/config/schema.md#18-the-guard-on-a-command-the-host-has-already-run)
+[`schema § 18`](../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)
 states that act, and it takes B's four conditions as its own: a run exists for this commit, it
 mirrors *this command* by the workflow's name, it saw this code, and it is
 operational. It does not take the conclusion, which F reads and
-[`schema § 2`](../plugins/mjolnir/config/schema.md#reading-a-runs-answer-and-what-a-failure-is)
+[`schema § 2`](../plugins/mjolnir/config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)
 carries as its fourth precondition. Read through the client's exit status, the conclusion makes the
 guard a no-op while the host runs and a blocker once it has finished, that client exiting non-zero
 while runs are pending *and* when one has failed. A run that failed has spent the time and answered;
@@ -227,7 +227,7 @@ fixing variants of its own checks, one command that is a fix in one package and 
 another, and the paid suites its host never runs at all. The second of those is why the list is
 configuration rather than a heuristic — telling the two apart needs a path heuristic more fragile
 than the duplicate run it would prevent, which is
-[`schema § 18 → What may be guarded`](../plugins/mjolnir/config/schema.md#what-may-be-guarded-and-the-two-ways-a-refusal-stands-down)'s
+[`schema § 18 → What may be guarded`](../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#what-may-be-guarded-and-the-two-ways-a-refusal-stands-down)'s
 own argument. C also carries a named override with the user saying why, which the same subsection
 states: a fail-open guard whose evidence is wrong once is a guard somebody deletes, and a deleted
 guard holds nothing afterwards.
@@ -242,7 +242,7 @@ supplies; **a deploy** in A, E and F; **a credential** in A, B and F; **material
 a case whose subject is absent from the live catalogue answers indistinguishably from a broken path;
 **money** in B and F.
 
-[`schema § 31`](../plugins/mjolnir/config/schema.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)
+[`schema § 31`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)
 was written from this reading, which differs from the item as filed on the retired need, on what an
 entry is, on where a verdict comes from, and on what is asked for. Each has a heading below; the
 rules are stated in the schema.
@@ -259,7 +259,7 @@ rules are stated in the schema.
 ### The first difference: `host_runnable` was never a property of a tier
 
 The first of the five needs is refused by name
-([`§ 31 → Why host_runnable is not one of the needs`](../plugins/mjolnir/config/schema.md#why-host_runnable-is-not-one-of-the-needs)).
+([`§ 31 → Why host_runnable is not one of the needs`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#why-host_runnable-is-not-one-of-the-needs)).
 Read down the *what the unrunnable ones need* column: some rows name a store **the host supplies as
 a service** and others a container daemon so the **run** can stand its own up. That is one tier
 whose dependency arrives two ways, so *the host cannot run this tier* is false for the first group
@@ -274,9 +274,9 @@ offers it in its own list of five.
 
 #60 refuses «a tier taxonomy imposed on adopters», and the four names everyone already uses survive
 that refusal only because they are **derivable**: this column pair is one axis and
-[`schema § 13`](../plugins/mjolnir/config/schema.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s
+[`schema § 13`](../plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s
 `answered_by` is the other. A, B, C, D, E and F between them name all four and invent none —
-[`§ 31 → The four values are derived`](../plugins/mjolnir/config/schema.md#the-four-values-are-derived-so-no-adopter-adopts-a-vocabulary)
+[`§ 31 → The four values are derived`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-four-values-are-derived-so-no-adopter-adopts-a-vocabulary)
 states the rule and holds each entry to its own name.
 
 The measurement also forced the entry to be a *suite* rather than a tier. Row F's *tiers
@@ -285,7 +285,7 @@ starting; keyed on the tier, F would have had to state one of them. So the entry
 identity is its verdict source, and several entries may share a tier.
 
 The tier word is never the project's
-([`§ 31 → The four values are derived`](../plugins/mjolnir/config/schema.md#the-four-values-are-derived-so-no-adopter-adopts-a-vocabulary)).
+([`§ 31 → The four values are derived`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-four-values-are-derived-so-no-adopter-adopts-a-vocabulary)).
 A calls its browser-driven suite «the acceptance scenarios» with nobody judging them, which is this
 surface's `end_to_end`; taking A's word for it files two different tiers under the person-judged
 name.
@@ -299,10 +299,10 @@ opaque project-supplied entry point and read its exit status?
 Measured against the six, it is neither: both answers add a second spelling of a command this
 surface already states once. Every one of the six states its
 verdict-producing commands in the two places
-[`schema § 2`](../plugins/mjolnir/config/schema.md#2-code-host)'s `checks` and
-[`schema § 17`](../plugins/mjolnir/config/schema.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s
+[`schema § 2`](../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host)'s `checks` and
+[`schema § 17`](../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s
 `checks_local` already model, and in no third. What the facet does with that is
-[`§ 31 → Where a tier's verdict comes from`](../plugins/mjolnir/config/schema.md#where-a-tiers-verdict-comes-from-and-the-tier-that-has-none)'s.
+[`§ 31 → Where a tier's verdict comes from`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#where-a-tiers-verdict-comes-from-and-the-tier-that-has-none)'s.
 
 The same subsection states the sourceless entry's reading, which keeps the absence rule the item's
 comment says must not weaken. One tier has no source by construction, the person-judged one: a
@@ -320,9 +320,9 @@ a fifth. So *opt-in* is a property a project states rather than one derivable fr
 why the facet carries the key instead of reading a price.
 
 The rail that performs an asking already exists and reads commands, which is
-[`schema § 19`](../plugins/mjolnir/config/schema.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
+[`schema § 19`](../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
 — so the facet states that a suite is opt-in and leaves the asking there:
-[`§ 31 → An opt-in tier is never started without being asked for`](../plugins/mjolnir/config/schema.md#an-opt-in-tier-is-never-started-without-being-asked-for).
+[`§ 31 → An opt-in tier is never started without being asked for`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#an-opt-in-tier-is-never-started-without-being-asked-for).
 It does not compare the two: F's single runner invokes its cheap suites and its paid tier alike,
 which is what makes a § 19 entry match arguments as well as a command — so a tier's one command
 could not be held against that list without a second implementation of the matching.
@@ -330,12 +330,12 @@ could not be held against that list without a second implementation of the match
 The *refused outright* column is populated for unrelated reasons: writing to a real third-party
 account in one row, and a quota that caps throughput in another. The refusal is an act and the
 target vocabulary is somebody else's —
-[`§ 31 → Which target a tier is refused against`](../plugins/mjolnir/config/schema.md#which-target-a-tier-is-refused-against)
+[`§ 31 → Which target a tier is refused against`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#which-target-a-tier-is-refused-against)
 holds an entry to being a name and nothing more, because what a deploy target *is* on this surface
 is #63's and that item disagrees with itself.
 
 The reading adds how a tier is *selected*, which
-[`§ 31 → What a tier states about its own cases`](../plugins/mjolnir/config/schema.md#what-a-tier-states-about-its-own-cases-and-what-it-costs-to-state-nothing)
+[`§ 31 → What a tier states about its own cases`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#what-a-tier-states-about-its-own-cases-and-what-it-costs-to-state-nothing)
 states. Three mechanisms:
 
 - **by marker** — F's cases declare one of three markers for what they reach, and the host selects
@@ -351,7 +351,7 @@ states. Three mechanisms:
 
 So a partial run reports in two measured forms — skipped-and-listed, and dropped-by-criterion — and
 the floor that catches the third case is already surface at
-[`schema § 16`](../plugins/mjolnir/config/schema.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran).
+[`schema § 16`](../plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran).
 A preference, labelled: of the three selection mechanisms, marker and named list are both honest
 and the choice between them is a project's, so nothing here recommends one. Of the three, B's named
 list can go stale without saying so — a suite added and not named drops out — and that is the fact
@@ -366,7 +366,7 @@ tier. Its coverage rule is a check over the **diff** rather than over a run: a c
 with no scenario and no register entry fails it. It is a host check, and A's local runner mirrors it
 like every other job, which matters because a check the host already runs is refused as a `done:`
 entry. That is
-[`schema § 15`](../plugins/mjolnir/config/schema.md#15-end-to-end-coverage-recorded) in use, in the
+[`schema § 15`](../plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded) in use, in the
 project whose host runs the fewest of its checks.
 
 ## What is pinned, and where
@@ -433,13 +433,13 @@ would be wrong in six cases out of six.
 **So "a project whose deploy is one script keeps that script" describes four of six.** C has no
 script to keep — its deploy is a configuration file a hosted service executes — and A's is a
 workflow dispatch, which is the host's. Neither is a gap, by
-[`schema § What the procedure models`](../plugins/mjolnir/config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls):
+[`schema § What the procedure models`](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls):
 a dispatch and a configured pipeline are both reached by a command, which is what the boundary
 already says configuration carries. What the measurement rules out is an assumption of a **file**,
 in two of six.
 
 **The facet that reads this is
-[`schema § 33`](../plugins/mjolnir/config/schema.md#33-the-deploy-targets-and-what-reaching-one-invokes)**,
+[`schema § 33`](../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)**,
 and the reading above is one of the two it rests on — this page read what each project *builds and
 deploys with*, and the carrier side read what each project's deploy *role* says it does
 ([the second reading](configuration-surface.md#seven-deploying-carriers-read-in-full-and-the-provisional-ruling-they-revise)).
@@ -462,15 +462,15 @@ role read it to decide what to do next — against everything the six projects p
 No role reads any of them, and the measured preconditions a command does not check for itself are
 presences, states and credentials rather than versions — so a version is not a `requires:` entry
 either. It is a non-goal, stated at
-[`schema § What the procedure models`](../plugins/mjolnir/config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls)
+[`schema § What the procedure models`](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)
 with the other facts a project's own command reads, and no key is owed for it.
 
 The argument for the opposite answer is a triple. Three parts of the surface separately know which
 tools a project builds and tests with —
 the capacity probe at
-[`schema § 10 → Exclusive resources`](../plugins/mjolnir/config/schema.md#exclusive-resources), the
+[`schema § 10 → Exclusive resources`](../plugins/mjolnir/config/schema/13-s10-branch-model.md#exclusive-resources), the
 spend guard's argument shape at
-[`schema § 19`](../plugins/mjolnir/config/schema.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
+[`schema § 19`](../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
 and the deploy script (#13) — which reads like three copies of
 one fact and therefore like a reason to declare the toolchain once. None of the three is derivable
 from a toolchain name, measured on one project:
@@ -486,19 +486,19 @@ from a toolchain name, measured on one project:
 A declared toolchain would therefore be a fourth statement beside three irreducible ones — a copy to
 keep in sync. So each of the three stays where it is, and nothing in the toolkit branches on what a
 probe is probing:
-[`schema § 7 → A lease on an exclusive resource`](../plugins/mjolnir/config/schema.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)
+[`schema § 7 → A lease on an exclusive resource`](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)
 is where that is stated for the one of the three this surface carries a key for.
 
 ## What the reading did not force
 
 - **No new axis.** Every finding above lands on a facet that exists or on an open item for one.
 - **No facet per stack.** That a tool or manifest name may not appear in a carrier's text is
-  [`schema § What the procedure models`](../plugins/mjolnir/config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s
+  [`schema § What the procedure models`](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s
   already, which also says the classes live in #19's sweep rather than on the surface; the sweep's
   stack class is in force, and nothing this reading found asks for a seventh ruling about it.
 - **No second ordered list.** The conditions under which a verdict counts are one facet's five keys
-  ([`schema § 17`](../plugins/mjolnir/config/schema.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)),
+  ([`schema § 17`](../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)),
   not a predicate list beside
-  [`schema § 5`](../plugins/mjolnir/config/schema.md#5-readiness-gate--an-ordered-predicate-list).
+  [`schema § 5`](../plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list).
 - **The commands stay project-local.** Six stacks produced six command sets with nothing in common
   but their shape, which is the measurement behind that boundary.
