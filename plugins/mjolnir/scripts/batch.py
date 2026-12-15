@@ -122,33 +122,27 @@ def backlog(tracker: port.Port, excludes: config.Block | None = None) -> Backlog
     }
 
 
-def deploy_moves(tracker: port.Port, item: config.Value, role: str) -> str | None:
-    """Why the deploy does not move `item` to `role` on its own type's workflow, or None (§ 4.2).
-
-    ⛔ **Read on the item's own list**, so a type whose workflow maps no status at the role, or
-    one some other writer writes, is left out of what an advance hands: listed, it would be an
-    item the deploy reports moving and never moves. ⚠️ Asked only where a workflow per type is
-    stated: on one list for every item the target's own `advances` writer is § 33's to report.
-    """
-    try:
-        writer = tracker.status_writer(role, item)
-        named = tracker.status_named(role, item)
-    except port.TypeUnread as unread:
-        return str(unread)
-    if named is None:
-        return f"its type's workflow maps no `{role}` status"
-    if writer is not None and writer != port.DEPLOY:
-        return f"its type's `{role}` status (`{named}`) is written by `{writer}`, not the deploy"
-    return None
-
-
-def handed_roles(tracker: port.Port, resolved: config.Block, purpose: str) -> list[str]:
-    """The roles § 33 hands the command for one purpose."""
+def handed_roles(
+    tracker: port.Port, resolved: config.Block, purpose: str, item: object = None
+) -> list[str]:
+    """The roles § 33 hands the command for one purpose -- on `item`'s own type's ladder,
+    handed one (§ 4.2). Raises `port.TypeUnread` where that type is unread."""
     if purpose == config.ADVANCE:
-        return tracker.roles_before(config.as_text(resolved["advances"]))[-1:]
+        return tracker.roles_before(config.as_text(resolved["advances"]), item)[-1:]
     if purpose == config.PRECONDITION:
-        return tracker.roles_before(config.as_text(resolved["requires_role"]))
+        return tracker.roles_before(config.as_text(resolved["requires_role"]), item)
     return []
+
+
+def _held_on_own_ladder(
+    tracker: port.Port, resolved: config.Block, purpose: str, entry: config.Block,
+    answered: config.Value,
+) -> bool:
+    """Whether one placed item stands in a role its own type's ladder hands (§ 4.2)."""
+    try:
+        return entry["role"] in handed_roles(tracker, resolved, purpose, answered)
+    except port.TypeUnread:
+        return False
 
 
 def _ran(command: str, where: str, given: str) -> tuple[int, str, str]:
@@ -182,17 +176,24 @@ def answer(tracker: port.Port, resolved: config.Block, read: Backlog | None,
     for one in config.as_blocks(resolved["purposes"]):
         purpose = config.as_text(one["purpose"])
         roles = handed_roles(tracker, resolved, purpose)
+        typed = tracker.differs_by_type()
+        # ⛔ Under a workflow per item type each item is drawn on its own type's ladder: the
+        # role before `advances` is that list's, which the project-wide one may not share.
         handed = (
             None if read is None
-            else [entry for entry in read["placed"] if entry["role"] in roles]
+            else [
+                entry for entry in read["placed"]
+                if (_held_on_own_ladder(tracker, resolved, purpose, entry,
+                                        read["answered"].get(_item(entry)))
+                    if typed else entry["role"] in roles)
+            ]
         )
         typed_out: list[config.Block] = []
-        if (handed is not None and read is not None and purpose == config.ADVANCE
-                and tracker.differs_by_type()):
+        if handed is not None and read is not None and purpose == config.ADVANCE and typed:
             advances = config.as_text(resolved["advances"])
             kept: list[config.Block] = []
             for entry in handed:
-                why = deploy_moves(tracker, read["answered"].get(_item(entry)), advances)
+                why = tracker.deploy_moves(advances, read["answered"].get(_item(entry)))
                 if why is None:
                     kept.append(entry)
                 else:
@@ -422,6 +423,17 @@ def self_test() -> int:
           and "`orderer`" in str(advance["left_out_by_type"]), advance)
     check("and a type with no workflow of its own is handed as before",
           advance["carried"] == ["4"], advance)
+    shipped = {**shipped, "work_item": {
+        **config.as_block(shipped["work_item"]),
+        "type": {**typing, config.STATUSES_BY_TYPE: {own: [
+            {"name": words[first], "role": first, "writer": "procedure"},
+            {"name": words[last], "role": last, "writer": "deploy"}]}}}}
+    advance = rows(answered(reader(), printing("3", "4"), items=[
+        {**item(3, first), "labels": [f"{prefix}{own}"]},
+        {**item(4, landed), "labels": [f"{prefix}{other}"]},
+    ]))[0]
+    check("⛔ an item is drawn from the role before the advance on its own type's ladder",
+          advance["handed"] == ["3", "4"] and advance["left_out_by_type"] == [], advance)
     shipped = shipped_kept
 
     print("The precondition:")

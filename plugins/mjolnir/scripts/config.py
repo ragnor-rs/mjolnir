@@ -11538,7 +11538,8 @@ def _validate_transition_fields(data: Block) -> None:
         )
     statuses = {
         str(status.get("name"))
-        for status in _walked(data.get("statuses"))
+        for listed in _status_lists(data)
+        for status in _walked(listed)
         if isinstance(status, dict)
     }
     seen: set[tuple[str, Value]] = set()
@@ -11556,7 +11557,7 @@ def _validate_transition_fields(data: Block) -> None:
         if not isinstance(status, str) or status not in statuses:
             raise ConfigError(
                 where,
-                f"names the status `{status}`, which no entry of `statuses` names. "
+                f"names the status `{status}`, which no list of statuses names (§ 4.2). "
                 "A move is to one of § 4.2's status words, so a field stated for "
                 "another one is never sent (§ 3).",
             )
@@ -11684,6 +11685,12 @@ COMMITMENT_VALUES = ("estimate", "due_date")
 COMMITTED_ROLE = "ready"
 
 
+def _status_lists(data: Block) -> list[Value]:
+    """`statuses`, then each type's own list (§ 4.2): every list an item may be held to."""
+    by_type = _get(data, f"work_item.type.{STATUSES_BY_TYPE}")
+    return [data.get("statuses"), *(by_type.values() if isinstance(by_type, dict) else ())]
+
+
 def _committed_status(statuses: Value) -> Block | None:
     """The one status whose role is § 4.2's `ready`, or None where none maps it."""
     for status in _walked(statuses):
@@ -11723,13 +11730,17 @@ def _validate_commitment_writers(data: Block, facts: Facts) -> None:
                 f"names a writer where no status maps the `{COMMITTED_ROLE}` role: "
                 "nothing gates an item here, so no commitment is written (§ 4.2).",
             )
-        if stated == "procedure" and (status or {}).get("writer") == "never":
-            raise ConfigError(
-                at,
-                f"is `procedure` while the `{COMMITTED_ROLE}` status is written "
-                "`never`: the tracker credential acts as a person's own account, so "
-                "the procedure writes nothing on it, the commitment included (§ 4.2).",
-            )
+        # ⛔ Every list an item may be held to: a type's own workflow whose `ready`
+        # status is written `never` refuses the same write the project-wide one does.
+        for listed in _status_lists(data):
+            held = _committed_status(listed)
+            if stated == "procedure" and (held or {}).get("writer") == "never":
+                raise ConfigError(
+                    at,
+                    f"is `procedure` while a `{COMMITTED_ROLE}` status (`{held and held.get('name')}`) "
+                    "is written `never`: the tracker credential acts as a person's own account, "
+                    "so the procedure writes nothing on it, the commitment included (§ 4.2).",
+                )
 
 
 def _validate_relations(data: Block) -> None:
@@ -25369,6 +25380,17 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          f"work_item.type.{STATUSES_BY_TYPE}",
          at("work_item.type", {"carrier": "none", "absent_reason": "planted",
                                STATUSES_BY_TYPE: {"bug": []}})),
+        ("a type's `ready` status written `never` beside a commitment the procedure writes",
+         "work_item.due_date.writer",
+         lambda data: at(f"work_item.type.{STATUSES_BY_TYPE}", {"bug": [
+             {"name": "held", "role": COMMITTED_ROLE, "writer": "never"}]})(
+             _committed("procedure", due_date={"carrier": "native", "writer": "procedure"})(data))),
+        ("a transition field for a status no list of statuses names",
+         "tracker.transitions.fields[0]",
+         lambda data: at("tracker.transitions.fields",
+                         [{"status": "no-such-status", "field": "a", "value": "b"}])(
+             at(f"work_item.type.{STATUSES_BY_TYPE}", {"bug": [
+                 {"name": "triaged", "role": "in_flight", "writer": "procedure"}]})(data))),
         ("a status entry that is not a block", "statuses[0]", at("statuses", ["open"])),
         ("a status with no name", "statuses[0].name",
          at("statuses", [{"role": "initial", "writer": "procedure"}])),

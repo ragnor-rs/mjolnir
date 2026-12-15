@@ -77,10 +77,10 @@ than a capability that is absent.
 
 **The writer is what makes this correct, not merely configurable.** The procedure asks
 the port to advance to a *role*, **as a writer**, and is **refused** where the configured writer is
-not the one asking. Of the set, `procedure` is what every role but one asks as, `deploy` is
-[§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)'s role and the only other one anything
-here asks as, `automation` fires off a merge, `orderer` is the person who ordered the work, and
-`sweep` is a mechanical path-based test needing no judgement.
+not the one asking, save an `orderer` move on the person's recorded go (below). Of the set,
+`procedure` is what every role but one asks as, `deploy` is [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)'s role and the only
+other one anything here asks as, `automation` fires off a merge, `orderer` is the person who
+ordered the work, and `sweep` is a mechanical path-based test needing no judgement.
 
 The ask carries the writer rather than the port deriving it from the caller, for the reason
 [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)'s reverse move is asked for and never
@@ -96,8 +96,8 @@ somebody** rather than a request, which is the fabrication
 refusal any caller could write any status by naming that status's own writer, and `never` would be
 the only word still refusing anything.
 
-`never` is the strictest real case: a project whose tracker credential is a person's own account,
-where every write reads as that person speaking, so the procedure writes nothing and reports.
+`never` is the strictest real case: the tracker credential is a person's own account, so the
+procedure writes nothing and reports.
 
 #### A status several writers reach, a class of item each
 
@@ -226,14 +226,22 @@ hold, where the implementation publishes its workflows per type (`read_vocabular
 states for every word. Neither reads a flattened list.
 
 **A status written `orderer` is the person's, and the procedure makes that move only on the
-person's recorded go**, handed with the ask (`port.py --advance-to <role> --go <record>`); without
-one it is refused for the person to make. Three roles read it:
+person's recorded go**, handed with the ask (`port.py --advance-to <role> --argument <item> --go
+<record>`); without one it is refused for the person to make. ⛔ The go names where the person's
+answer is written down with who gave it: the change's `merge_now` record
+([§ 7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)) for the move after a merge,
+and for the claim's move a comment on the item, written through the port's `comment`, quoting the
+answer. The port reads that one was handed, as it trusts the writer an ask is made as, and never
+reads the record: a role handing one no person answered has fabricated an attestation, which no
+guard catches. Three roles read it:
 
 - **The claim** puts an `in_flight` status written `orderer` to the person instead of reporting a
   refusal.
-- **The finishing role** reads `port.py --after-merge <item>`. Where the item's terminal status is
-  written `orderer`, that move is asked beside the merge ask, naming the status and the item by
-  identifier and title, and is made on the answer. It is never reported as another writer's.
+- **The finishing role** reads `port.py --after-merge <item>`, with the change's paths for a status
+  several writers reach. Where the item's terminal move is the person's, it is asked beside the
+  merge ask, naming the status and the item by identifier and title, and is made on the answer —
+  on a merge a policy admits too, which then asks rather than merging on its record. It is never
+  reported as another writer's.
 - **A deploy's batch** leaves out an item whose type's list maps no status at the target's
   `advances` role, or maps one the deploy does not write, naming the type.
 

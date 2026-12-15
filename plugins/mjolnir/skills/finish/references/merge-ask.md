@@ -22,10 +22,12 @@
 - ⛔ **The ask names each design decision the summary states**, by
   [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
 - **The item's own move after the merge is asked in the same message where it is the person's.**
-  `port.py --after-merge <item>` reads the item's terminal status on its own type's workflow
+  `port.py --after-merge <item> --path <each path the change touched>` reads the item's terminal
+  status on its own type's workflow
   ([`§ 4.2`](../../../config/schema/07-s4-work-item-facets.md#a-status-workflow-that-differs-by-item-type)).
   Where it answers `person`, the ask names that status and the item by identifier and title. On a
-  yes, step 9 makes the move with `--advance-to terminal --go <the merge_now record's address>`.
+  yes, step 9 makes the move with `--advance-to terminal --argument <item> --go <the merge_now
+  record's address>`.
   Without one the move is reported unmade, never as another writer's. `nobody` and `unread` are
   reported as they came back.
 - **Where the project maps no reviewing role, this ask says so**, and this pass answers that leg's

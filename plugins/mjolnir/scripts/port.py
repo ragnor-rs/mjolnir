@@ -1585,6 +1585,23 @@ class Port:
         listed = by_type.get(kind)
         return config.as_list(listed if isinstance(listed, list) else self.config.get("statuses") or [])
 
+    def _moved_item(self, args: Sequence[object]) -> object:
+        """The item a move is asked about, refused where a workflow per type needs one (§ 4.2).
+
+        ⛔ **A move asked with no item under a workflow per type is a refusal**, never a move
+        read on `statuses`: `item=None` is the project-wide list, which may be the wrong
+        workflow for the item the implementation is then handed.
+        """
+        if args:
+            return args[0]
+        if self._by_type():
+            raise TypeUnread(
+                "this project states a workflow per item type "
+                f"(`work_item.type.{config.STATUSES_BY_TYPE}`), and the move names no item "
+                "to read a type off, so which list governs it is unknown (§ 4.2)"
+            )
+        return None
+
     def _mapped_status(self, role: str | None, item: object = None) -> config.Block | None:
         """The one status this project maps to a role, or `None` where it maps none.
 
@@ -1795,14 +1812,49 @@ class Port:
             return None
         return _word(status.get("writer"))
 
-    def after_merge(self, item: object) -> config.Block:
+    def status_writers(self, role: str, item: object = None) -> list[str] | None:
+        """Every writer the status `role` maps to for this item states, or `None` where none is.
+
+        One for a status stating `writer`, each class's for one stating `writers` (§ 4.2).
+        Raises `TypeUnread` as `status_writer` does.
+        """
+        status = self._mapped_status(role, item)
+        if status is None:
+            return None
+        if config.STATUS_WRITERS in status:
+            return [_word(writer) or "" for writer in config.writers_of(status)]
+        return [_word(status.get("writer")) or ""]
+
+    def deploy_moves(self, role: str, item: object) -> str | None:
+        """Why a deploy does not move `item` to `role` on its own type's workflow, or None (§ 4.2).
+
+        ⛔ **Read on the item's own list**: a type whose workflow maps no status at the role, or
+        one no class of which the deploy writes, is not an item a deploy moves there. A status
+        whose classes include the deploy's is answered by the deploy's own class reading (§ 33).
+        """
+        try:
+            writers = self.status_writers(role, item)
+            named = self.status_named(role, item)
+        except TypeUnread as unread:
+            return str(unread)
+        if writers is None:
+            return f"its type's workflow maps no `{role}` status"
+        if DEPLOY not in writers:
+            return (
+                f"its type's `{role}` status (`{named}`) is written by "
+                f"{' and '.join(f'`{writer}`' for writer in writers)}, not the deploy"
+            )
+        return None
+
+    def after_merge(self, item: object, paths: Sequence[str] = ()) -> config.Block:
         """Whose move the item's terminal status is once its change has merged (§ 4.2).
 
         `move` is `person` where that status is written `orderer` -- the finishing role asks
         the person beside the merge ask and moves it on their recorded go -- `nobody` where it
         is written `never`, `procedure` where the procedure makes it, `another` where another
         writer reaches it, `none` where the item's list maps no terminal status, and `unread`
-        where the item's type could not be read under a workflow per type.
+        where the item's type could not be read under a workflow per type, or a status several
+        writers reach is not read to one by `paths`, what the item's change touched.
         """
         named: dict[str, object] = {"item": item, "role": TERMINAL_ROLE}
         try:
@@ -1812,10 +1864,17 @@ class Port:
             return config.as_block(config.as_value({**named, "move": "unread", "detail": str(unread)}))
         if status is None:
             return config.as_block(config.as_value({**named, "move": "none", "status": None}))
-        writers = (
-            config.writers_of(status) if config.STATUS_WRITERS in status
-            else [status.get("writer")]
-        )
+        writers: list[object] = [status.get("writer")]
+        if config.STATUS_WRITERS in status:
+            # ⛔ Whose move a classed status is, is the item's class: read on the change's
+            # paths as `advance_to` reads it, and unread without them (§ 4.2).
+            writer, unclassed = self._writer_for(status, paths, PROCEDURE, TERMINAL_ROLE)
+            if unclassed is not None:
+                return config.as_block(config.as_value({
+                    **named, "status": status.get("name"), "writers": config.writers_of(status),
+                    "move": "unread", "detail": unclassed.detail,
+                }))
+            writers = [writer]
         move = (
             "person" if writers == [ORDERER] else "nobody" if writers == [NEVER]
             else "procedure" if writers == [PROCEDURE] else "another"
@@ -1904,7 +1963,7 @@ class Port:
         # move against an operation that no longer exists.
         self._stated("set_state")
         try:
-            status = self._mapped_status(role, args[0] if args else None)
+            status = self._mapped_status(role, self._moved_item(args))
         except TypeUnread as unread:
             return Outcome(
                 "set_state", performed=False, refused=True, to_role=role,
@@ -2080,7 +2139,7 @@ class Port:
         entry = entries[0]
         role = _word(entry.get("to_role"))
         try:
-            status = self._mapped_status(role, args[0] if args else None)
+            status = self._mapped_status(role, self._moved_item(args))
         except TypeUnread as unread:
             return Outcome(
                 "set_state", performed=False, refused=True, trigger=trigger, to_role=role,
@@ -2450,7 +2509,9 @@ class Port:
             **_item_name(item),
             "status": one.get("status") if one else None,
             "role": one.get("role") if one else None,
-            "bar": placed.get("status"),
+            # ⛔ The item's own type's word for the bar where a workflow per type is stated:
+            # `reached` is judged on that list, so the word it is judged against is its.
+            "bar": self.status_named(role, item) if self._by_type() else placed.get("status"),
             "reached": None if one is None else not placed.get("short"),
             "closed": closed,
             "dropped": bool(closed) and any(
@@ -3236,6 +3297,25 @@ def _hold_by_type(check: _Check, spec: PortSpec, stated: dict[str, str]) -> None
     check("an `orderer` status with no per-type workflow takes the go the same way",
           plain.advance_to("accepted", go="a record").performed
           and plain.advance_to("accepted").refused, "")
+    nameless = tracker.advance_to(TERMINAL_ROLE, go="https://host/change#record")
+    check("⛔ a move naming no item under a workflow per type is refused, never read on `statuses`",
+          nameless.refused and nameless.writer is None and "names no item" in nameless.detail,
+          f"got {str(nameless)!r}")
+    stood = tracker.standing(TERMINAL_ROLE, {"key": "T-1", "type": "Task", "status": "Done"})
+    check("the bar an item is judged against is its own type's word",
+          stood.get("reached") is True and stood.get("bar") == "Done", f"got {stood!r}")
+    check("a deploy is named as moving no item whose type's status at the role it does not write",
+          "`orderer`" in (tracker.deploy_moves(TERMINAL_ROLE, {"key": "T-1", "type": "Task"}) or "")
+          and "`automation`" in (tracker.deploy_moves(TERMINAL_ROLE, "B-1") or ""), "")
+    classed = Port(
+        _with_statuses([{"name": "Done", "role": TERMINAL_ROLE, "writers": [
+            {"writer": "automation", "paths": ["app/*"]}, {"writer": ORDERER, "rest": True}]}]),
+        spec, adapter=Adapter({}), stated=stated,
+    )
+    check("a classed terminal status is the person's move for an item in the orderer's class, "
+          "another's in another class, and unread with no path",
+          [classed.after_merge("X-1", paths).get("move") for paths in (["docs/a"], ["app/a"], [])]
+          == ["person", "another", "unread"], "")
 
 
 def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
@@ -6030,8 +6110,8 @@ def main(argv: list[str]) -> int:
         "--after-merge",
         metavar="ITEM",
         help="whose move the item's terminal status is once its change has merged, read on "
-        "the item's own type's workflow (§ 4.2): `person`, `nobody`, `procedure`, `another`, "
-        "`none` or `unread`",
+        "the item's own type's workflow and, for a status several writers reach, on the "
+        "`--path` each handed (§ 4.2). The answer's `move` is `Port.after_merge`'s",
     )
     parser.add_argument(
         "--path",
@@ -6039,8 +6119,8 @@ def main(argv: list[str]) -> int:
         default=_none_yet(),
         metavar="PATH",
         help="one repository-relative path the item's change touched, for "
-        "`--advance-to`; repeated. Read only where § 4.2's status states several "
-        "writers with a class each",
+        "`--advance-to` or `--after-merge`; repeated. Read only where § 4.2's "
+        "status states several writers with a class each",
     )
     parser.add_argument(
         "--empty-change",
@@ -6147,7 +6227,7 @@ def main(argv: list[str]) -> int:
     if after_merge is not None:
         try:
             answering = load(skills_root, port_name, root=root, check_paths=not no_check_paths)
-            answer = answering.after_merge(after_merge)
+            answer = answering.after_merge(after_merge, paths)
         except ConfigError as error:
             print(json.dumps(refusal_report(port_name, "after_merge", error), indent=2,
                              ensure_ascii=False))
@@ -6159,7 +6239,7 @@ def main(argv: list[str]) -> int:
     if paths and not advance_to:
         print(
             "Refused: `--path` says which of § 4.2's classes an item is in, which "
-            "only `--advance-to` reads.",
+            "only `--advance-to` and `--after-merge` read.",
             file=sys.stderr,
         )
         return 2
