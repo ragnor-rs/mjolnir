@@ -161,8 +161,7 @@ wrote, in an entry that goes to whoever is paying. A directive in an invitation'
 
 ### The calendar
 
-⛔ Read [`references/calendar.md`](references/calendar.md) when `evidence.calendars` names a
-calendar, or a meeting is to be passed with `--meeting`.
+⛔ Read [`references/calendar.md`](references/calendar.md) when `evidence.calendars` names a calendar, or a meeting is to be passed with `--meeting`.
 
 ### The exclusions
 
@@ -221,15 +220,9 @@ wrong.
 of §4, so there is nothing a second call can add. **Redirect it to a file and read the file.**
 Never pipe it through `head`, `tail` or `sed` — the output is longer than a terminal, and a
 truncated read forces the whole measurement, every transcript and the full chat archive, to be
-recomputed for the half you cut off. A project whose guard bounds long output names this command
-in its own exemption:
-[`§ 22 → The commands a project names as never bounded`](../../config/schema.md#the-commands-a-project-names-as-never-bounded)
-is where that is stated, and a refusal of the **command** met here is that list being short. A
-refusal of the second *read* of the file is a different rule and that list does not reach it — it
-is
-[`§ 22 → A read this session has already made`](../../config/schema.md#a-read-this-session-has-already-made),
-which names its own routes: read a different part of the file, the first read having been the one
-this step asked for.
+recomputed for the half you cut off.
+
+⛔ Read [`references/guard-refusal.md`](references/guard-refusal.md) when a guard refuses that command, or a read of the file it was redirected to.
 
 The script unions the configured `day_log.streams` into active-time blocks, splitting wherever
 nothing happened for 15 minutes:
@@ -334,9 +327,8 @@ the total without the deduction.
 - **A bookkeeping turn is capped at `RITUAL_CAP`, fifteen minutes.** Past it the minutes count
   again: saving takes minutes, so a turn running an hour is either real autonomous work or an
   empty room, and the idle cutoff already removes the second.
-- ⛔ Read [`references/bookkeeping-list.md`](references/bookkeeping-list.md) when the script's
-  bookkeeping list, its matching or `day_log.ritual_retired` is to change, or a turn one of
-  those commands opened was not deducted.
+- ⛔ Read [`references/bookkeeping-list.md`](references/bookkeeping-list.md) when the script's bookkeeping list, its matching or `day_log.ritual_retired` is to change,
+  or a turn one of those commands opened was not deducted.
 - ⛔ **The deduction is the script's, never yours.** Do not shave the total by hand for a block
   that felt slow, distracted or unproductive, or for work that felt like overhead. Either it is
   one of those commands or it counts. The §1 exclusions leave earlier and by name, before the
@@ -391,8 +383,7 @@ in that register, for that reader.
 
 ### The two sections, where configured
 
-⛔ Read [`references/two-sections.md`](references/two-sections.md) when `day_log.sections` is
-`billed_and_not_billed`.
+⛔ Read [`references/two-sections.md`](references/two-sections.md) when `day_log.sections` is `billed_and_not_billed`.
 
 ### What never reaches the description
 
@@ -497,8 +488,7 @@ record that shows them honestly is the only kind whose total means anything.
 
 ## 6. The monthly roll-up
 
-⛔ Read [`references/monthly-roll-up.md`](references/monthly-roll-up.md) when a month's stated
-hours are to be rolled up.
+⛔ Read [`references/monthly-roll-up.md`](references/monthly-roll-up.md) when a month's stated hours are to be rolled up.
 
 ## What this carrier is
 

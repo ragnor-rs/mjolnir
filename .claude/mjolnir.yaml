@@ -1214,6 +1214,7 @@ documents:
         - "plugins/mjolnir/skills/day-report/references/bookkeeping-list.md"
         - "plugins/mjolnir/skills/day-report/references/calendar.md"
         - "plugins/mjolnir/skills/day-report/references/chat.md"
+        - "plugins/mjolnir/skills/day-report/references/guard-refusal.md"
         - "plugins/mjolnir/skills/day-report/references/monthly-roll-up.md"
         - "plugins/mjolnir/skills/day-report/references/two-sections.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -1225,6 +1226,9 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/day-report/references/chat.md"
       may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/day-report/references/guard-refusal.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/day-report/references/monthly-roll-up.md"
       may_name: []
