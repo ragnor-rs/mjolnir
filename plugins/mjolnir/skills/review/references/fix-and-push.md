@@ -32,8 +32,9 @@ rather than asserted here.
   reds: a check that fails is fixed wherever it lives, which is step 8's rule.
 - **A finding disagreed with is answered, not dropped.** Say why on its thread and let whoever
   raised it close the thread; silence reads as agreement and leaves the record wrong.
-- **A finding with two readings is surfaced before it is coded**, with the options. Picking one
-  silently is the same defect as deferring it.
+- ⛔ **A finding with two readings is settled or carried to the merge ask, never asked mid-fix**, by
+  [`§ The loop → A design question is asked before the first edit`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
+  Picking one silently is the same defect as deferring it.
 - **A finding that no check would have caught is a gap in the plan**, not only a defect in the
   change: the plan gains the check it should have had.
 
