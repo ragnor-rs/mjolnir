@@ -1709,7 +1709,7 @@ def self_test() -> int:
                                             "--by", "the agent"])) == 1, "")
         nine_bundle = load(path_nine, "9")
         nine_confirmed = reader.as_block(nine_bundle.get("confirmed"))
-        for shape, edit, wanted in (
+        nine_shapes: list[tuple[str, reader.Block, str]] = [
             ("a dormant finding with no dormancy",
              {"confirmed": {**nine_confirmed, "dormant": [{"id": "f2", "claim": "c"}]}}, "dormancy"),
             ("carried findings with nobody who carried them",
@@ -1719,7 +1719,8 @@ def self_test() -> int:
              {"passes": [{"head": head, "answer": "maybe", "by": "p", "taken": "t"}]}, "maybe"),
             ("a settled answer whose id is not s1, s2, ...",
              {"settled": [{"id": "x", "answer": "a", "record": "r", "taken": "t"}]}, "'x'"),
-        ):
+        ]
+        for shape, edit, wanted in nine_shapes:
             planted_nine: reader.Block = {**nine_bundle, **edit}
             ok, detail = refused(lambda: validate(planted_nine), wanted)
             check_that(f"a bundle carrying {shape} is refused", ok, detail)
