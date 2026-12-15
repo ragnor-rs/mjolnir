@@ -387,6 +387,10 @@ and the commits a push onto a held branch carries. Each act rewrites or adds to 
 sessions read, so it falls in the irreversible row [below](#which-direction-a-guard-fails-in). The
 open-change read is one host call within the guard's own bound.
 
+⚠️ What it does not reach: a push whose branch is assembled at run time, a deletion, `--all`,
+`--mirror`, a push naming no branch whose git setting pushes to a name other than its own, and a
+git setting that makes a bare pull fast-forward only — the call states the flag or is refused.
+
 ### An item created by hand, outside the filing role, held at the call
 
 **A work item is created through the filing role's own
@@ -400,7 +404,7 @@ the filing role as the route, run from the project whose tracker the item belong
 |---|---|
 | a tracker client's own create — `gh issue create`, `gh project item-create`, `jira issue create`, `acli jira workitem create` | it stands in a command position of the call, a launcher's included |
 | the host client's raw arm — `gh api` | its path is a repository's issue collection and it writes, by a stated method or by a field; or it is `graphql` and a field names `createIssue` or `addProjectV2DraftIssue` |
-| any client naming a create endpoint by its address — a repository's issue collection, Jira's `rest/api/<n>/issue` or `issue/bulk`, Trello's `1/cards` | the request states a write: a `POST`, or a body with no read method stated |
+| any client whose request is addressed to a create endpoint — a repository's issue collection, Jira's `rest/api/<n>/issue` or `issue/bulk`, Trello's `1/cards` | the request states a write: a `POST`, or a body with no read method stated; an address standing inside a body or a header is not the request's |
 
 ⛔ **The filing role's own create is never refused, and needs no allowance to be**: the port makes
 its client call inside its own process, so the hook sees `port.py --invoke create_item` and never
@@ -409,12 +413,8 @@ opposite default from the merge arm's: reading an issue collection is a call a r
 and a request stating no method reads it.
 
 ⚠️ What it does not reach: a create through a tool other than the shell, an MCP tracker tool
-included; a client or an endpoint not listed above; an address assembled at run time; and a create
-a person runs outside the session.
-
-⚠️ What it does not reach: a push whose branch is assembled at run time, a deletion, `--all`,
-`--mirror`, a push naming no branch whose git setting pushes to a name other than its own, and a
-git setting that makes a bare pull fast-forward only — the call states the flag or is refused.
+included; a client or an endpoint not listed above; an address assembled at run time; a mutation
+read from a file rather than named on the call; and a create a person runs outside the session.
 
 ### A done check a person answers holds the merge before the ask does
 

@@ -2217,7 +2217,9 @@ FILING_CLIENTS: dict[str, tuple[tuple[str, ...], ...]] = {
     "acli": (("jira", "workitem", "create"),),
 }
 FILING_VALUE_FLAGS = {"--repo", "-R", "--hostname", "--owner"}
-ISSUES_API = re.compile(r"^/?repos/[^/]+/[^/]+/issues/?(?:\?.*)?$")
+HELP_FLAGS = {"--help", "-h"}
+ISSUES_API = re.compile(
+    r"^(?:https?://[^/]+/(?:api/v3/)?|/)?repos/[^/]+/[^/]+/issues/?(?:\?.*)?$")
 FILING_MUTATIONS = ("createIssue", "addProjectV2DraftIssue")
 # ⚠️ A create endpoint by its address, ending where the collection does: an
 # address under it -- one item, its comments -- is not a create.
@@ -2228,11 +2230,22 @@ FILING_URL = re.compile(
 CREATE_METHOD = "POST"
 BODY_FLAGS = {"-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "--json",
               "-F", "--form", "--form-string"}
+# `-d` inside a cluster of short flags, as in `-sd @a-body.json`.
+CLUSTERED_BODY = re.compile(r"^-[A-Za-z]*d")
 # A body a request sends as its query string instead, which leaves it a read.
 GET_FLAGS = {"-G", "--get"}
+# ⛔ The flags whose value is text the request carries rather than its address:
+# an address standing there is quoted, not requested (§ 7).
+QUOTING_FLAGS = BODY_FLAGS | {"-H", "--header", "-e", "--referer", "-b", "--body", "-t",
+                              "--title", "-m", "--message", "-f", "--field", "--raw-field",
+                              "--input", "-o", "--output", "-u", "--user"}
+# HTTPie and its kin post wherever a data item is given, with no method stated;
+# `key==value` is a query parameter and `Name:value` a header, neither a body.
+HTTPIE_CLIENTS = {"http", "https", "xh", "xhs"}
+DATA_ITEM = re.compile(r"^[^-=:\s][^=:\s]*(?::=|=(?!=))")
 
 
-def _states_a_create(words: list[str]) -> bool:
+def _states_a_create(name: str, words: list[str]) -> bool:
     """Whether a request in these words states a `POST`, by a method or by a body.
 
     ⚠️ The opposite default from `_states_a_read`: a request stating nothing
@@ -2247,10 +2260,20 @@ def _states_a_create(words: list[str]) -> bool:
             if value.upper() == CREATE_METHOD:
                 return True
     stated_body = any(word.partition("=")[0] in BODY_FLAGS
-                      or (word.startswith("-d") and not word.startswith("--"))
+                      or (CLUSTERED_BODY.match(word) and not word.startswith("--"))
+                      or (name in HTTPIE_CLIENTS and DATA_ITEM.match(word))
                       for word in words)
     sent_as_query = any(word in GET_FLAGS for word in words)
-    return stated_body and not sent_as_query and not _states_a_read(words)
+    return bool(stated_body) and not sent_as_query and not _states_a_read(words)
+
+
+def _request_targets(arguments: list[str]) -> Iterator[str]:
+    """The create endpoints this request is addressed to, never one its text quotes."""
+    for index, word in enumerate(arguments):
+        found = FILING_URL.match(word)
+        if found and (index == 0 or arguments[index - 1].partition("=")[0]
+                      not in QUOTING_FLAGS):
+            yield found.group(0)
 
 
 def _filing_in(called: str, arguments: list[str]) -> str | None:
@@ -2258,7 +2281,7 @@ def _filing_in(called: str, arguments: list[str]) -> str | None:
     name = os.path.basename(called)
     leading = _positionals(arguments, FILING_VALUE_FLAGS)
     for form in FILING_CLIENTS.get(name, ()):
-        if tuple(leading[:len(form)]) == form:
+        if tuple(leading[:len(form)]) == form and not HELP_FLAGS & set(arguments):
             return " ".join([name, *form])
     if name == "gh":
         raw = _positionals(arguments, API_VALUE_FLAGS)
@@ -2272,10 +2295,9 @@ def _filing_in(called: str, arguments: list[str]) -> str | None:
                 for mutation in FILING_MUTATIONS:
                     if any(mutation in word for word in arguments):
                         return f"gh api graphql {mutation}"
-    for word in arguments:
-        found = FILING_URL.search(word)
-        if found and _states_a_create(arguments):
-            return f"{name} {CREATE_METHOD} {found.group(0)}"
+    for target in _request_targets(arguments):
+        if _states_a_create(name, arguments):
+            return f"{name} {CREATE_METHOD} {target}"
     return None
 
 
@@ -7297,6 +7319,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 "curl --request POST 'https://a-site.invalid/rest/api/2/issue/bulk'",
                 "curl -d name=a-card 'https://api.trello.invalid/1/cards?idList=a-list'",
                 "http POST https://a-site.invalid/rest/api/3/issue summary=a-summary",
+                "http https://a-site.invalid/rest/api/3/issue summary=a-summary",
+                f"gh api https://api.github.invalid/{issues} -f title=a-title",
+                f"curl -sd @a-body.json https://api.github.invalid/{issues}",
                 "env GH_REPO=an-owner/a-repository gh issue create --title a-title",
                 "git status && gh issue create --title a-title"):
             answered = filing_call(refused_call)
@@ -7315,6 +7340,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 f"curl -s https://api.github.invalid/{issues}",
                 f"curl -X POST https://api.github.invalid/{issues}/7/comments -d @a-body.json",
                 "curl -G https://a-site.invalid/rest/api/3/issue -d fields=summary",
+                "http https://a-site.invalid/rest/api/3/issue fields==summary",
+                f"gh api {issues}/7/comments -F 'body=see https://api.github.invalid/{issues}'",
+                f"gh pr create -d --title a-title --body 'see https://api.github.invalid/{issues}'",
+                f"curl -d @a-body.json -H 'Link: https://api.github.invalid/{issues}' "
+                "https://a-site.invalid/a-hook",
+                "gh issue create --help",
                 "grep -rn 'gh issue create' plugins",
                 "git commit -m 'gh issue create is refused'"):
             answered = filing_call(allowed_call)
