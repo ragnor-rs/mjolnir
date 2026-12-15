@@ -2468,9 +2468,12 @@ def _literals(source: str, names: Iterable[str]) -> list[str]:
     tree = ast.parse(source)
     bound: dict[str, list[str]] = {}
     for node in tree.body:
-        targets = node.targets if isinstance(node, ast.Assign) else (
-            [node.target] if isinstance(node, ast.AnnAssign) else [])
-        value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
+        targets: list[ast.expr] = []
+        value: ast.expr | None = None
+        if isinstance(node, ast.Assign):
+            targets, value = list(node.targets), node.value
+        elif isinstance(node, ast.AnnAssign):
+            targets, value = [node.target], node.value
         for target in targets:
             if isinstance(target, ast.Name) and value is not None and target.id not in NOT_SIZES:
                 numbers = _numbers(value)
@@ -2478,11 +2481,11 @@ def _literals(source: str, names: Iterable[str]) -> list[str]:
                     bound[target.id] = numbers
     found: list[str] = []
     wanted = set(names)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef) and node.name in wanted:
-            found += [f"{node.name}: {number}" for number in _numbers(node)]
-            found += [f"{node.name}: {inner.id} = {', '.join(bound[inner.id])}"
-                      for inner in ast.walk(node)
+    for walked in ast.walk(tree):
+        if isinstance(walked, ast.FunctionDef) and walked.name in wanted:
+            found += [f"{walked.name}: {number}" for number in _numbers(walked)]
+            found += [f"{walked.name}: {inner.id} = {', '.join(bound[inner.id])}"
+                      for inner in ast.walk(walked)
                       if isinstance(inner, ast.Name) and inner.id in bound]
     return found
 
