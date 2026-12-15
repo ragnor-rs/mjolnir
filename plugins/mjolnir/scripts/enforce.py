@@ -1015,22 +1015,54 @@ def probe_count(entry: Block, root: str | Path, run: ShellRun | None = None,
     with no complaint, because the leases are then the whole of the count.
     `most` shortens the probe's own limit for a caller with less time than that.
     """
+    counted, _holders, unestablished = probe_reading(entry, root, run=run, most=most)
+    return counted, unestablished
+
+
+def probe_reading(entry: Block, root: str | Path, run: ShellRun | None = None,
+                  most: float | None = None) -> tuple[int, list[str] | None, str | None]:
+    """The probe's count, the holders it names, and why the count is unestablished.
+
+    The holders are `None` where the probe prints a count (`probe_prints: count`,
+    the unwritten default), which names nobody, and one entry per non-blank line
+    where it prints `holders`, the count being how many there are.
+    """
     command = entry.get("probe")
     if command is None:
-        return 0, None
+        return 0, None, None
     runner: ShellRun = run if run is not None else _run_in_shell
     try:
         limit = _whole(entry.get("probe_timeout"), PROBE_TIMEOUT)
         code, out = runner(str(command), root, limit if most is None else min(limit, most))
     except Exception as error:  # noqa: BLE001 -- any failure is a named absence
-        return 0, f"{type(error).__name__} while asking how many are held"
+        return 0, None, f"{type(error).__name__} while asking how many are held"
     if code != 0:
-        return 0, "the probe exited non-zero, so how many are held is unestablished"
+        return 0, None, "the probe exited non-zero, so how many are held is unestablished"
+    if entry.get("probe_prints") == "holders":
+        named = [line.strip() for line in out.splitlines() if line.strip()]
+        return len(named), named, None
     first = out.strip().splitlines()[0].strip() if out.strip() else ""
     if not re.fullmatch(r"\d+", first):
-        return 0, (f"the probe printed {first[:40]!r} rather than a count, so how many are "
-                   "held is unestablished")
-    return int(first), None
+        return 0, None, (f"the probe printed {first[:40]!r} rather than a count, so how many "
+                         "are held is unestablished")
+    return int(first), None, None
+
+
+def standing_holders(entry: Block, holders: list[str] | None) -> list[str]:
+    """The holders the project marks as never freeing by themselves (`standing`)."""
+    patterns = [str(one) for one in as_list(entry.get("standing")) if str(one)]
+    marked: list[str] = []
+    for holder in holders or []:
+        for pattern in patterns:
+            try:
+                if re.search(pattern, holder):
+                    marked.append(holder)
+                    break
+            except re.error:
+                # ⛔ The reader refuses a pattern that does not compile; one reaching
+                # here marks nothing, which leaves the wait waiting as before.
+                continue
+    return marked
 
 
 def _run_in_shell(command: str, root: str | Path, timeout: float,
@@ -4386,14 +4418,15 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
     key = _tree_key(cwd) if entry.get("subject") == "tree" else None
     started = clock()
     deadline = started + bound
-    full: tuple[int, int, Held, float, dict[Path, str]] | None = None
+    full: tuple[int, int, Held, float, dict[Path, str], list[str] | None] | None = None
     # ⛔ A probe is given no longer than the wait has left, so the bound holds
     # whatever the probe's own limit is. The first reading is always taken, and
     # is held to what the caller has where the caller says.
     most = within
     while True:
         asked = clock()
-        counted, unestablished = probe_count(entry, config.skills_root, run=probe, most=most)
+        counted, holders, unestablished = probe_reading(entry, config.skills_root, run=probe,
+                                                         most=most)
         moment = clock()
         if unestablished and (full is None or moment < deadline):
             return (f"{name}: {unestablished}, so there is nothing to wait for and no place "
@@ -4424,7 +4457,24 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
                             f"{int(moment - started)}s, for its next claiming call, which is "
                             f"made now: it is given back after "
                             f"{entry['wait_holds_for']}s with no call taking it."), 0
-            full = (standing, counted, leases, moment, unknown)
+            # ⛔ Only where there is a wait to cut short: a resource stating none
+            # refuses below at once, naming the same holders.
+            stuck = (_nobody_frees(entry, standing, keys, counted, holders, first=full is None)
+                     if bound else None)
+            if stuck is not None:
+                if queued:
+                    # ⛔ Out of line: a place nobody frees is owed to nobody, and a
+                    # ticket left standing would count against the next waiter.
+                    _ticket_path(where, name, session).unlink(missing_ok=True)
+                return "\n".join([
+                    f"Refused: {name} is at its cap of {cap}, and no release of this loop "
+                    f"can free a place, so the wait stopped after {int(moment - started)}s "
+                    f"rather than waiting out {int(bound)}s ({LEASE_CITATION}).",
+                    f"  {stuck}. Whether to free one, or to wait for it, is the person's call.",
+                    *_holders(entry, leases, moment, counted, unknown),
+                    *_probed(entry, counted, holders),
+                ]), 1
+            full = (standing, counted, leases, moment, unknown, holders)
         if moment >= deadline:
             break
         rest(min(WAIT_REST, deadline - moment))
@@ -4432,7 +4482,7 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
         if most <= 0:
             break
     assert full is not None, "a wait that ends unanswered has always read the resource"
-    standing, counted, leases, moment, unknown = full
+    standing, counted, leases, moment, unknown, holders = full
     lines = [
         (f"Refused: {name} has {cap - standing} of its {cap} places free and every one of "
          "them promised to a session ahead in line, "
@@ -4446,6 +4496,7 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
         else "  the resource cannot be asked, so its leases are the whole of the count",
     ]
     lines.extend(_holders(entry, leases, moment, counted, unknown))
+    lines.extend(_probed(entry, counted, holders))
     if queued:
         line = live_tickets(where, name, moment)
         lines.append(
@@ -4461,7 +4512,7 @@ def _holders(entry: Block, leases: Held, now: float,
     """One line per lease on this resource: what holds it, and for how long."""
     _standing, _keys, added = occupancy(entry, leases, counted, now)
     return [
-        f"    - {lease.get('key')}, session {lease.get('session')} — "
+        f"    - {lease.get('key')}, a lease of session {lease.get('session')} — "
         f"{int(now - _number(lease.get('taken')))}s old of {lease.get('ttl')}s"
         + (", backgrounded" if lease.get("background") else "")
         + (", handed by a wait to this session's next claiming call" if lease.get("handed")
@@ -4471,6 +4522,44 @@ def _holders(entry: Block, leases: Held, now: float,
         + (f", counting until it expires: {unknown[path]}" if path in unknown else "")
         for path, lease in leases
         if lease.get("resource") == entry.get("name")
+    ]
+
+
+def _nobody_frees(entry: Block, standing: int, keys: set[str], counted: int,
+                  holders: list[str] | None, *, first: bool) -> str | None:
+    """Why no release of this loop can free a place on a full resource, or `None`.
+
+    Two readings, and only these. The holders `standing` marks fill the cap alone,
+    which the project stated. Or, on the wait's `first` reading only, no lease is
+    on the resource while the probe counts the cap full, which is inferred. ⛔ Only
+    the first: a lease that expired or was given back during the wait leaves work
+    that may still be ending, which the probe counts with no lease behind it.
+    """
+    cap = _whole(entry.get("cap"), 1)
+    if standing < cap:
+        return None
+    marked = standing_holders(entry, holders)
+    if len(marked) >= cap:
+        return (f"stated: the project marks {len(marked)} of the probe's holders as standing "
+                "(`standing`), and they fill the cap alone")
+    if first and not keys and counted > 0:
+        return ("inferred: every place is the probe's and no session's lease stands behind "
+                "any of them, though a holder started outside the loop may still end by itself")
+    return None
+
+
+def _probed(entry: Block, counted: int | None, holders: list[str] | None) -> list[str]:
+    """One line per holder the probe counts, or one saying it names none."""
+    if entry.get("probe") is None or not counted:
+        return []
+    if holders is None:
+        return [f"    - {counted} the probe's, unnamed: it prints a count rather than its "
+                "holders (`probe_prints`)"]
+    marked = set(standing_holders(entry, holders))
+    return [
+        f"    - {holder}, the probe's"
+        + (", stated standing by the project" if holder in marked else "")
+        for holder in holders
     ]
 
 
@@ -4492,7 +4581,7 @@ def held_report(config: Reading, *, now: float | None = None, store: Path | None
     unknown = end_background(stated, where, moment, config.skills_root, run=probe)
     leases = live_leases(where, moment)
     for entry in stated:
-        counted, unestablished = probe_count(entry, config.skills_root, run=probe)
+        counted, holders, unestablished = probe_reading(entry, config.skills_root, run=probe)
         standing, _keys, added = occupancy(
             entry, leases, None if unestablished else counted, moment
         )
@@ -4506,6 +4595,8 @@ def held_report(config: Reading, *, now: float | None = None, store: Path | None
         lines.extend(
             _holders(entry, leases, moment, None if unestablished else counted, unknown)
         )
+        if not unestablished:
+            lines.extend(_probed(entry, counted, holders))
         if entry.get("wait_holds_for") is not None:
             line = live_tickets(where, entry.get("name"), moment)
             lines.append(f"  {len(line)} session(s) in line, first arrival first")
@@ -5823,6 +5914,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         where = fresh("wait-slow")
         config = _a_config([_a_resource(cap=1, probe="a-command", wait_up_to=9)])
+        # ⛔ A session's lease beside the probe's count, so the wait has a holder that can
+        # leave and rests: a count with no lease behind it is stopped at once (issue 727).
+        guard_answer(_call("a-claiming-command"), config=config, now=1000.0, store=where,
+                     probe=_a_probe(count=0))
         clock = _Clock()
         report, status = wait_for(config, 1, store=where, probe=slowly(clock), clock=clock.now,
                                   rest=clock.rest)
@@ -5843,6 +5938,76 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                   wait_for(config, 1, within=seconds, store=where)[1] == 2)
         check("a resource that is not stated is misuse",
               wait_for(config, 2, store=where)[1] == 2)
+
+        out.append("")
+        out.append("A wait no holder will end stops at once, and every holder is named with its "
+                   "kind:")
+        stack = "the main checkout's stack"
+        naming = _a_probe(prints=f"{stack}\n")
+
+        def unowned(label: str, probe: ShellRun, held: bool = False,
+                    **entry: Value) -> tuple[str, int, _Clock, Path, _Loaded]:
+            where = fresh(label)
+            stated: Block = {"cap": 1, "probe": "a-command", "wait_up_to": 3600}
+            stated.update(entry)
+            config = _a_config([_a_resource(**stated)])
+            if held:
+                guard_answer(_call("a-claiming-command"), config=config, now=1000.0,
+                             store=where,
+                             probe=_a_probe(prints="" if stated.get("probe_prints") else "0\n"))
+            clock = _Clock()
+            report, status = wait_for(config, 1, store=where, probe=probe, clock=clock.now,
+                                      rest=clock.rest)
+            return report, status, clock, where, config
+
+        report, status, clock, _w, _c = unowned("unowned-named", naming, probe_prints="holders")
+        check("a probe's holder with no lease behind it stops the wait within one reading",
+              status == 1 and not clock.rests, report[:200])
+        check("naming the holder as the probe's, inferred, and the person's call",
+              f"{stack}, the probe's" in report and "inferred" in report
+              and "person's call" in report, report)
+        report, status, clock, _w, _c = unowned("unowned-count", _a_probe(count=1))
+        check("a counting probe's place with no lease stops it too, said to be unnamed",
+              status == 1 and not clock.rests and "unnamed" in report, report)
+        report, status, clock, _w, _c = unowned(
+            "unowned-standing", naming, held=True, probe_prints="holders",
+            standing=["main checkout"])
+        check("a holder the project marks standing stops it even beside a session's lease",
+              status == 1 and not clock.rests and "stated" in report
+              and "stated standing by the project" in report, report)
+        report, status, clock, _w, _c = unowned(
+            "unowned-leased", naming, held=True, probe_prints="holders", ttl=7200)
+        check("a probe's holder beside a session's lease is still waited on",
+              status == 1 and bool(clock.rests) and "inferred" not in report, report[:200])
+        report, status, clock, _w, _c = unowned(
+            "unowned-later", _a_probe(count=1), held=True, ttl=5, wait_up_to=60)
+        check("a lease ending mid-wait leaves work that may be ending, so the wait runs on",
+              status == 1 and clock.at == 1060.0 and "inferred" not in report,
+              f"{clock.at} {report[:200]}")
+        report, status, clock, _w, _c = unowned(
+            "unowned-leased", naming, held=True, probe_prints="holders", ttl=7200)
+        check("and the refusal after the bound names each holder with its kind",
+              "a lease of session a-session" in report and f"{stack}, the probe's" in report,
+              report)
+        lined = _a_config([_a_resource(cap=1, probe="a-command", wait_up_to=3600,
+                                       wait_holds_for=30, probe_prints="holders")])
+        where = fresh("unowned-lined")
+        clock = _Clock()
+        report, status = wait_for(lined, 1, session="first", store=where, probe=naming,
+                                  clock=clock.now, rest=clock.rest)
+        check("a stopped wait leaves no place in line behind it",
+              status == 1 and not live_tickets(where, "a-held-thing", clock.at), report[:200])
+        _r, _s, _c2, where, config = unowned("unowned-held", naming, held=True,
+                                             probe_prints="holders", ttl=7200)
+        printed, _ = held_report(config, now=1000.0, store=where, probe=naming)
+        check("the report names the session's lease and the probe's holder, each as its kind",
+              "a lease of session a-session" in printed and f"{stack}, the probe's" in printed,
+              printed)
+        lined_count, lined_holders, _none = probe_reading(
+            _a_resource(probe="a-command", probe_prints="holders"), outside,
+            run=_a_probe(prints="one\n\ntwo\n"))
+        check("a probe printing holders counts them by line",
+              lined_count == 2 and lined_holders == ["one", "two"])
 
         # ⛔ The guard answers at once whatever a resource states: waiting in a
         # hook is what its own time limit ends.

@@ -447,8 +447,8 @@ free. A wait that outlasts one call is run so that its end re-enters the session
 re-enters is the same pass. A reply written while it waits carries the resource and the holder in
 the brackets of the position statement's `Current step` line
 ([§ 8](11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else)) and hands the person nothing to run. A
-wait that ran out is § 7's refusal, a stop naming who holds the places; so is a resource stating no
-wait, where the project has said refuse. Neither is a call made again until one gets through.
+wait that ran out, a resource stating no wait and a wait § 7 stopped at its first reading are each a
+refusal naming the holders, never a call made again; the last puts freeing a holder to the person.
 
 **A go already given covers the act it was asked for across the wait**, so nothing is asked a
 second time when the resource frees. It is asked again only where it no longer covers the act: the

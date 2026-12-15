@@ -541,7 +541,20 @@ needs `probe`. No value lengthens a lease: work still running at its `ttl` loses
 A wait inside the hook is ended by the hook's own time limit, and a guard ended there lets its call
 through unheld. Where the resource states a `wait_up_to` ([§ 10](13-s10-branch-model.md#exclusive-resources)) the refusal
 names the command that waits, which rests until a place is free or the bound is reached, and never
-past the time its caller says it has. A wait that runs out refuses and names who holds the places.
+past the time its caller says it has. A wait that runs out refuses and names who holds the places,
+each with its kind: a session's lease, naming the session, or the probe's, naming the holder where
+the probe prints one. The report of what is held lists them the same way.
+
+⛔ **A wait whose holders no release of this loop can free stops at its first reading**: the cap
+is reached and either no live lease stands behind any place the probe counts, or the holders
+`standing` marks fill the cap alone ([§ 10](13-s10-branch-model.md#exclusive-resources)). The
+first is an inference — a build started outside the loop may still end by itself — so whether to
+wait for it is the person's call rather than `wait_up_to`'s. The stop names each holder, says
+whether it was stated standing or inferred, and leaves the line. A lease that ends during a wait
+leaves work that may still be ending, so after the first reading only `standing` stops it.
+Measured on one project: a standing stack the probe counted held a cap of one for a full hour's
+wait, and the refusal named only a count.
+
 What the role does with that wait, and with one that ran out, is
 [§ The loop → A go is asked for in the pass](03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
