@@ -1587,7 +1587,11 @@ class Asks(Protocol):
 
     def standing(self, role: str, item: Value) -> Block: ...
 
-    def roles_before(self, role: str, /) -> list[str]: ...
+    def roles_before(self, role: str, item: object = None, /) -> list[str]: ...
+
+    def differs_by_type(self) -> bool: ...
+
+    def deploy_moves(self, role: str, item: object, /) -> str | None: ...
 
 
 class Change(TypedDict):
@@ -2395,13 +2399,17 @@ def _counted(
     # the ordering record's sequence names, with the open listing unread (#640).
     counted["closed_value"] = (as_text(listing.get("state")) or "").lower() == "closed"
     closed = done = 0
+    bars: set[str] = set()
     for entry in held:
         try:
             stood = tracker.standing(TERMINAL, entry)
         except config.ConfigError as error:
             counted["unread"] = str(error)
             return counted
-        counted["bar"] = counted["bar"] or as_text(stood.get("bar")) or None
+        # ⛔ One word only where every item is judged against the same one: under a workflow
+        # per item type the bar is each type's own, and a set mixing them names none (§ 4.2).
+        bars.add(as_text(stood.get("bar")) or "")
+        counted["bar"] = next(iter(bars - {""}), None) if len(bars - {""}) == 1 else None
         reached = stood.get("reached")
         if reached is None:
             # ⛔ An open item nothing here places is still an open item: named, and
@@ -3099,20 +3107,29 @@ def record(root: str | Path, text: str, session: str) -> tuple[str | None, list[
     return path, []
 
 
-def moved_on_by(configuration: Project, tracker: Asks | None, role: Optional[str]) -> list[str]:
+def moved_on_by(
+    configuration: Project, tracker: Asks | None, role: Optional[str], item: object = None
+) -> list[str]:
     """The deploy targets that move an item on from the status role it stands in (§ 33).
 
     A target that advances items to a role past this one. ⛔ **The position is
     asked of the port**, which alone reads the status ladder (§ 4.2); what is
     read here is each target's own `advances`. Empty where the project states
-    none, which is an answer and not a failure.
+    none, which is an answer and not a failure. ⛔ Where a workflow per item type
+    is stated, the ladder and the writer are the item's own type's: a target is
+    named only where its deploy moves this item there (§ 4.2).
     """
     if tracker is None or not role:
         return []
+    typed = item is not None and tracker.differs_by_type()
     found: list[str] = []
     for target in as_blocks(configuration.get("deploy")):
         advances, name = as_text(target.get("advances")), as_text(target.get("name"))
-        if advances and name and role in tracker.roles_before(advances):
+        if not advances or not name:
+            continue
+        if typed and tracker.deploy_moves(advances, item) is not None:
+            continue
+        if role in tracker.roles_before(advances, item if typed else None):
             found.append(name)
     return found
 
@@ -3213,7 +3230,9 @@ def brief(
     known: dict[str, Stood] = {}
     for value in iterated["values"]:
         for landed in value["landed"]:
-            landed["owes"] = moved_on_by(configuration, tracker, landed["role"])
+            landed["owes"] = moved_on_by(
+                configuration, tracker, landed["role"], landed["item"]
+            )
         for waiting_one in value["open_items"]:
             known.setdefault(waiting_one["item"], waiting_one)
     plan_root = (
@@ -3594,9 +3613,15 @@ class _ATracker:
             "labels": [as_block(one).get("name") for one in as_list(held.get("labels"))],
         }
 
-    def roles_before(self, role: str, /) -> list[str]:
+    def roles_before(self, role: str, item: object = None, /) -> list[str]:
         ladder = ["initial", "in_flight", "code_landed", "terminal"]
         return ladder[: ladder.index(role)] if role in ladder else []
+
+    def differs_by_type(self) -> bool:
+        return False
+
+    def deploy_moves(self, role: str, item: object, /) -> str | None:
+        return None
 
 
 class _ARoot:
@@ -4528,6 +4553,22 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
           and moved_on_by(board, a_port, "terminal") == []
           and moved_on_by(board, a_port, None) == [] and moved_on_by(board, None, "initial") == [],
           repr(moved_on_by(board, a_port, "code_landed")))
+
+    class _ATypedTracker(_ATracker):
+        """A workflow per item type in which no deploy moves a task (§ 4.2)."""
+
+        def differs_by_type(self) -> bool:
+            return True
+
+        def deploy_moves(self, role: str, item: object, /) -> str | None:
+            return "a task's workflow is the person's" if item == "T-1" else None
+
+    typed_port = _ATypedTracker(reads)
+    check("⛔ under a workflow per item type, a landed item owes only the deploys that move its "
+          "own type",
+          moved_on_by(board, typed_port, "in_flight", "T-1") == []
+          and moved_on_by(board, typed_port, "in_flight", "B-1") == ["dev", "preview"],
+          repr(moved_on_by(board, typed_port, "in_flight", "T-1")))
     check("and the label checks are read off the project's own readiness list",
           label_checks(board.get("readiness")) == by_hand, repr(label_checks(board.get("readiness"))))
     check("the statuses a start accepts are the readiness list's own, and the first one "

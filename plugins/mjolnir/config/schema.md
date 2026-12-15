@@ -51,10 +51,11 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - An edge is a relation, and a body keeps the reasoning about it
   - A relation that blocks nothing
 - 4. Work-item facets
-  [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md) · 49.8 KB
+  [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md) · 52.6 KB
   - 4.1 Type
   - 4.2 Status — an ordered set of `(name, role, writer)`
   - An item answered with no change
+  - A status workflow that differs by item type
   - 4.3 Estimate
   - 4.4 Template
   - 4.5 Due date
@@ -301,7 +302,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - An ordering that does not exist yet, and the one act that is the person's
   - What a pass may not do, whatever the carrier
 - 41. What a deployed item is judged against, and the readings a person is handed
-  [44-s41-what-a-deployed-item-is-judged-against.md](schema/44-s41-what-a-deployed-item-is-judged-against.md) · 22.8 KB
+  [44-s41-what-a-deployed-item-is-judged-against.md](schema/44-s41-what-a-deployed-item-is-judged-against.md) · 23.1 KB
   - Its own role, and the two grounds that rule it apart from the reviewing one
   - What the criteria are read from, and the four buckets one falls in
   - `identity`, and the two readings of a deployed commit that are wrong

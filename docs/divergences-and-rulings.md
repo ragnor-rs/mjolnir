@@ -206,6 +206,12 @@ carrying the same header over one row.
 |---|---|---|---|
 | 83 | A change whose base moved was fixed by a rebase of its pushed branch, which needed a force push the harness refused and the person was asked to run by hand; nothing said which way the base is taken | **The base is merged into an item branch and pushed, and no merge commit reaches a held branch.** The person ruled it when the item was filed (#717). A change lands by the host's merge under `host.landing.method`, and a held branch takes its own remote by a fast-forward. `merge_commit` is not refused, since an adopter states it: the host's merge of a change is then the one merge commit admitted. A guard holds both rules at the call, over an approval and over a prompt alike | [schema § 2 → Which way history moves](../plugins/mjolnir/config/schema/05-s2-code-host.md#which-way-history-moves-between-an-item-branch-and-its-base), [schema § 7 → held at the call](../plugins/mjolnir/config/schema/10-s7-carrier.md#which-way-a-branchs-history-moves-held-at-the-call) |
 
+### 84. How a project states a status workflow that differs by item type
+
+| # | Divergence | Ruling | Outcome lives in |
+|---|---|---|---|
+| 84 | How a project states a status workflow that differs by item type, and who makes a move a person writes | **A per-type override of `statuses` under the type facet, and an `orderer` status moved by the procedure on the person's recorded go.** The person ruled both on 2026-12-15 (#714). The override (`work_item.type.statuses_by_type`) was chosen over a type class on #316's `writers`, which cannot state a status absent from one type's workflow: a Jira Task in the measured project has no merged or published state. It sits under the type facet because every configuration must carry exactly the top-level keys the surface declares. A move the person writes is made, rather than only reported, once their go is recorded, and a status written `never` still refuses every write | [schema § 4 → A status workflow that differs by item type](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#a-status-workflow-that-differs-by-item-type) |
+
 ### Where a ruling overrode a stated counter-argument
 
 - **(8) was procedure and is now a choice.** It held that a project able to configure it would be

@@ -127,6 +127,9 @@ CLOSE_ITEM = "close_item"
 # name a writer that does not exist.
 PROCEDURE = "procedure"
 NEVER = "never"
+# § 4.2's person who ordered the work: a status they write is the procedure's to write only on
+# their recorded go, handed over with the ask.
+ORDERER = "orderer"
 
 # The writer the deploying role asks as (§ 4.2, § 33). ⛔ A third constant rather
 # than a widening of `PROCEDURE`: the two are different answers to *who may write
@@ -1127,6 +1130,37 @@ def left_out_by(
     return None
 
 
+def type_of(item: object, *, type_carrier: str = "native", type_prefix: str = "") -> str | None:
+    """The one type an item carries where § 4.1 carries it, or `None` where none is read.
+
+    ⛔ **Read the way `left_out_by` reads a type**: the item's own type under `native`, the
+    label `type_prefix` + the type under `label`. ⚠️ `None` is *unread*, never a type: an
+    item answering two types is unread too, there being no one workflow to pick.
+    """
+    mapping = _mapping(item)
+    if mapping is None:
+        return None
+    if type_carrier == "label":
+        typed = [
+            label[len(type_prefix):]
+            for label in _named_words(mapping.get("labels"))
+            if type_prefix and label.startswith(type_prefix)
+        ]
+    else:
+        typed = _named_words(mapping.get("type"))
+    return typed[0] if len(typed) == 1 else None
+
+
+def _item_label(item: object) -> str:
+    """One item named for a sentence: its identifier where an answer carries one."""
+    named = identity_of(item) if _mapping(item) is not None else item
+    return f"`{named}`" if named not in (None, "") else "handed over"
+
+
+class TypeUnread(Exception):
+    """A workflow per type is stated and the item's type could not be read (§ 4.2)."""
+
+
 # --- what a vocabulary read answers with -----------------------------------
 #
 # ⛔ **Three answers and never two.** `read_vocabulary` (§ 3) is asked once per
@@ -1252,6 +1286,8 @@ class Port:
         # exactly when the toolkit was finished. `installed={}` states the
         # condition directly.
         self._installed = installed
+        # Whether `held_to_workflows` has read the tracker's per-type vocabulary (§ 4.2).
+        self._workflows_held = False
 
     @property
     def name(self) -> str:
@@ -1466,14 +1502,15 @@ class Port:
 
     # -- a criterion only a deploy target can answer (§ 41)
 
-    def status_writer(self, role: str) -> str | None:
+    def status_writer(self, role: str, item: object = None) -> str | None:
         """Who writes `role`'s status for an item whose change landed, or `None` where none does.
 
         The status's one `writer`, or under `writers` the `rest` class's (§ 4.2): the class an
         item carrying a change falls in where no `paths` class names it, which is the item a held
-        criterion is on.
+        criterion is on. Handed the item, the status is its own type's; raises `TypeUnread`
+        where a workflow per type is stated and the item's type is unread.
         """
-        status = self._mapped_status(role)
+        status = self._mapped_status(role, item)
         if status is None:
             return None
         writer = status.get("writer")
@@ -1563,7 +1600,119 @@ class Port:
 
     # -- the one operation the surface guards with more than a capability
 
-    def _mapped_status(self, role: str | None) -> config.Block | None:
+    def _typing(self) -> config.Block:
+        return config.as_block(
+            config.as_block(self.config.get("work_item") or {}).get("type") or {}
+        )
+
+    def _by_type(self) -> config.Block:
+        """`work_item.type.statuses_by_type`, or an empty block where none is stated."""
+        return config.as_block(self._typing().get(config.STATUSES_BY_TYPE) or {})
+
+    def differs_by_type(self) -> bool:
+        """Whether this project states a workflow per item type (§ 4.2)."""
+        return bool(self._by_type())
+
+    def held_to_workflows(self) -> None:
+        """Refuse a type's status its tracker's workflow for that type cannot hold (§ 4.2).
+
+        ⛔ **Read once per port, off the implementation's own per-type vocabulary** -- the
+        `statuses_by_type` one `read_vocabulary` publishes where its tracker states one -- and
+        raised as the reader's refusal, naming the entry. ⚠️ A tracker publishing no such
+        vocabulary, or a read that did not go through, refuses nothing here: whether the word
+        can be held is then the implementation's answer at the move, never assumed either way.
+        """
+        if self._workflows_held:
+            return
+        self._workflows_held = True
+        by_type = self._by_type()
+        if not by_type or not self.implements("read_vocabulary"):
+            return
+        outcome = self.invoke("read_vocabulary")
+        reading = config.as_block(
+            config.as_block(config.as_value(outcome.result or {})).get(config.STATUSES_BY_TYPE)
+            or {}
+        ) if outcome.performed else {}
+        if reading.get("answer") != VOCABULARY_READ:
+            return
+        workflows = config.as_block(reading.get("values") or {})
+        for kind, listed in by_type.items():
+            held = workflows.get(kind)
+            for index, status in enumerate(config.as_blocks(listed)):
+                name = status.get("name")
+                if not isinstance(held, list) or name not in held:
+                    raise ConfigError(
+                        f"work_item.type.{config.STATUSES_BY_TYPE}.{kind}[{index}].name",
+                        f"is {name!r}, which this tracker's workflow for `{kind}` does not hold"
+                        + (f" (it holds {', '.join(str(one) for one in held)})"
+                           if isinstance(held, list) else ", the tracker stating no such type")
+                        + " (§ 4.2).",
+                    )
+
+    def item_type(self, item: object) -> str | None:
+        """The type one item carries, read off the answer handed or off `read_item` (§ 4.1).
+
+        `None` is unread: no answer carries a type, `read_item` is absent or did not go through.
+        """
+        typing = self._typing()
+        carrier = config.as_text(typing.get("carrier")) or "native"
+        prefix = config.as_text(typing.get("label_prefix")) or ""
+        if _mapping(item) is not None:
+            return type_of(item, type_carrier=carrier, type_prefix=prefix)
+        if item is None or not self.implements("read_item"):
+            return None
+        outcome = self.invoke("read_item", item)
+        if not outcome.performed:
+            return None
+        return type_of(outcome.result, type_carrier=carrier, type_prefix=prefix)
+
+    def _statuses_for(self, item: object = None) -> list[config.Value]:
+        """The list of statuses that governs one item: its type's own, else `statuses` (§ 4.2).
+
+        ⛔ **The one place the per-type statement is read**, beside `_mapped_status`, so every
+        reader of the mapping -- a move, a placement, a ladder -- is held to the same list.
+        ⛔ **Where a workflow per type is stated and the item's type is unread, this raises
+        `TypeUnread`** rather than answering with `statuses`: the project-wide list may be the
+        wrong workflow for the item, and a move made against it would write a word its type's
+        workflow does not hold. `item=None` is a caller asking about the project-wide list.
+        """
+        by_type = self._by_type()
+        if item is None or not by_type:
+            return config.as_list(self.config.get("statuses") or [])
+        kind = self.item_type(item)
+        if kind is None:
+            raise TypeUnread(
+                f"this project states a workflow per item type "
+                f"(`work_item.type.{config.STATUSES_BY_TYPE}`), and the type of item "
+                f"{_item_label(item)} could not be read, so which list governs it is unknown "
+                "(§ 4.2)"
+            )
+        listed = by_type.get(kind)
+        if not isinstance(listed, list):
+            return config.as_list(self.config.get("statuses") or [])
+        # ⚠️ Only a type with a workflow of its own reads the tracker's: a type keeping
+        # `statuses` asks the tracker nothing it did not ask before the key existed.
+        self.held_to_workflows()
+        return config.as_list(listed)
+
+    def _moved_item(self, args: Sequence[object]) -> object:
+        """The item a move is asked about, refused where a workflow per type needs one (§ 4.2).
+
+        ⛔ **A move asked with no item under a workflow per type is a refusal**, never a move
+        read on `statuses`: `item=None` is the project-wide list, which may be the wrong
+        workflow for the item the implementation is then handed.
+        """
+        if args:
+            return args[0]
+        if self._by_type():
+            raise TypeUnread(
+                "this project states a workflow per item type "
+                f"(`work_item.type.{config.STATUSES_BY_TYPE}`), and the move names no item "
+                "to read a type off, so which list governs it is unknown (§ 4.2)"
+            )
+        return None
+
+    def _mapped_status(self, role: str | None, item: object = None) -> config.Block | None:
         """The one status this project maps to a role, or `None` where it maps none.
 
         ⛔ **One reader of `statuses`, shared by both directions.** § 4.2 puts the
@@ -1578,7 +1727,7 @@ class Port:
         """
         statuses = [
             status
-            for status in config.as_blocks(self.config.get("statuses") or [])
+            for status in config.as_blocks(self._statuses_for(item))
             if status.get("role") == role
         ]
         if not statuses:
@@ -1607,6 +1756,7 @@ class Port:
         to_role: str | None = None,
         trigger: str | None = None,
         grouping: str | None = None,
+        approval: str | None = None,
     ) -> Outcome | None:
         """§ 4.2's writer guard, in one statement for both directions.
 
@@ -1657,6 +1807,11 @@ class Port:
                 trigger=trigger,
                 grouping=grouping,
             )
+        if writer == ORDERER and approval:
+            # ⛔ The person's recorded go, handed over with the ask, makes a status the person
+            # writes the procedure's to write this once (§ 4.2). Trusted as the asked-as writer
+            # is: what is checked is that one was handed, and the record is the caller's.
+            return None
         if writer == NEVER:
             return Outcome(
                 operation,
@@ -1741,15 +1896,90 @@ class Port:
             "The move is reported for a person rather than made.",
         )
 
-    def status_named(self, role: str) -> str | None:
+    def status_named(self, role: str, item: object = None) -> str | None:
         """The status word this project maps to `role`, or `None` where it maps none.
 
         For a caller that has to *say* where a move put an item: the word is this
         layer's to resolve (§ 4.2), so a report naming it asks here rather than
-        reading `statuses` a second time.
+        reading `statuses` a second time. Handed the item, the word is its type's;
+        an item whose type is unread under a workflow per type answers `None`.
         """
-        status = self._mapped_status(role)
+        try:
+            status = self._mapped_status(role, item)
+        except TypeUnread:
+            return None
         return None if status is None else _word(status.get("name"))
+
+    def status_writers(self, role: str, item: object = None) -> list[str] | None:
+        """Every writer the status `role` maps to for this item states, or `None` where none is.
+
+        One for a status stating `writer`, each class's for one stating `writers` (§ 4.2).
+        Raises `TypeUnread` as `status_writer` does.
+        """
+        status = self._mapped_status(role, item)
+        if status is None:
+            return None
+        if config.STATUS_WRITERS in status:
+            return [_word(writer) or "" for writer in config.writers_of(status)]
+        return [_word(status.get("writer")) or ""]
+
+    def deploy_moves(self, role: str, item: object) -> str | None:
+        """Why a deploy does not move `item` to `role` on its own type's workflow, or None (§ 4.2).
+
+        ⛔ **Read on the item's own list**: a type whose workflow maps no status at the role, or
+        one no class of which the deploy writes, is not an item a deploy moves there. A status
+        whose classes include the deploy's is answered by the deploy's own class reading (§ 33).
+        """
+        try:
+            writers = self.status_writers(role, item)
+            named = self.status_named(role, item)
+        except TypeUnread as unread:
+            return str(unread)
+        if writers is None:
+            return f"its type's workflow maps no `{role}` status"
+        if DEPLOY not in writers:
+            return (
+                f"its type's `{role}` status (`{named}`) is written by "
+                f"{' and '.join(f'`{writer}`' for writer in writers)}, not the deploy"
+            )
+        return None
+
+    def after_merge(self, item: object, paths: Sequence[str] = ()) -> config.Block:
+        """Whose move the item's terminal status is once its change has merged (§ 4.2).
+
+        `move` is `person` where that status is written `orderer` -- the finishing role asks
+        the person beside the merge ask and moves it on their recorded go -- `nobody` where it
+        is written `never`, `procedure` where the procedure makes it, `another` where another
+        writer reaches it, `none` where the item's list maps no terminal status, and `unread`
+        where the item's type could not be read under a workflow per type, or a status several
+        writers reach is not read to one by `paths`, what the item's change touched.
+        """
+        named: dict[str, object] = {"item": item, "role": TERMINAL_ROLE}
+        try:
+            status = self._mapped_status(TERMINAL_ROLE, item)
+            named["type"] = self.item_type(item) if self._by_type() else None
+        except TypeUnread as unread:
+            return config.as_block(config.as_value({**named, "move": "unread", "detail": str(unread)}))
+        if status is None:
+            return config.as_block(config.as_value({**named, "move": "none", "status": None}))
+        writers: list[object] = [status.get("writer")]
+        if config.STATUS_WRITERS in status:
+            # ⛔ Whose move a classed status is, is the item's class: read on the change's
+            # paths as `advance_to` reads it, and unread without them (§ 4.2).
+            writer, unclassed = self._writer_for(status, paths, PROCEDURE, TERMINAL_ROLE)
+            if unclassed is not None:
+                return config.as_block(config.as_value({
+                    **named, "status": status.get("name"), "writers": config.writers_of(status),
+                    "move": "unread", "detail": unclassed.detail,
+                }))
+            writers = [writer]
+        move = (
+            "person" if writers == [ORDERER] else "nobody" if writers == [NEVER]
+            else "procedure" if writers == [PROCEDURE] else "another"
+        )
+        return config.as_block(config.as_value({
+            **named, "status": status.get("name"), "writers": writers, "move": move,
+        }))
 
     def role_held(self, item: object) -> tuple[str | None, str | None, str | None]:
         """`(the role the item stands in, its status word, why neither was read)`.
@@ -1766,7 +1996,10 @@ class Port:
         outcome = self.invoke("read_item", item)
         if not outcome.performed:
             return None, None, outcome.detail
-        ladder = self.roles()
+        try:
+            ladder = self.roles(outcome.result)
+        except TypeUnread as unread:
+            return None, _item_word(outcome.result), str(unread)
         if not ladder:
             return None, None, "no status here maps a role, so no item can be placed"
         placed = self._short_of(ladder[0], [outcome.result], None)["placed"]
@@ -1781,10 +2014,17 @@ class Port:
         *args: object,
         as_writer: str = ASKED_AS,
         paths: Sequence[str] = (),
+        approval: str | None = None,
         empty_change: bool = False,
         **kwargs: object,
     ) -> Outcome:
         """Ask for an advance to a status **role**, never to a status word.
+
+        `approval` is the address of the person's recorded go, handed only for a status written
+        `orderer` (§ 4.2): with it the procedure makes that move, and without it the move is
+        refused for the person to make. The list the role is read in is the item's own type's
+        where the project states a workflow per type, and an item whose type is unread there is
+        a refusal rather than a move against the project-wide list.
 
         `as_writer` is the writer the caller is asking as (§ 4.2), defaulting to
         the procedure — so every role but the deploying one asks exactly as it
@@ -1820,7 +2060,13 @@ class Port:
         # surface has renamed must stop this role rather than have it report a
         # move against an operation that no longer exists.
         self._stated("set_state")
-        status = self._mapped_status(role)
+        try:
+            status = self._mapped_status(role, self._moved_item(args))
+        except TypeUnread as unread:
+            return Outcome(
+                "set_state", performed=False, refused=True, to_role=role,
+                detail=f"Refused: {unread}. The move is reported for a person rather than made.",
+            )
         # ⛔ `to_role` is carried on every answer this method gives, including the
         # ones whose `detail` already names the role. The report's own rule is
         # that a fact a move or a refusal *names* is a field, and a direction
@@ -1874,6 +2120,7 @@ class Port:
             f"the `{role}` status (`{status.get('name')}`)",
             asked_as=as_writer,
             to_role=role,
+            approval=approval,
         )
         if refusal is not None:
             return refusal
@@ -1992,7 +2239,14 @@ class Port:
             )
         entry = entries[0]
         role = _word(entry.get("to_role"))
-        status = self._mapped_status(role)
+        try:
+            status = self._mapped_status(role, self._moved_item(args))
+        except TypeUnread as unread:
+            return Outcome(
+                "set_state", performed=False, refused=True, trigger=trigger, to_role=role,
+                detail=f"Refused: {unread}. The step back is reported for a person rather "
+                "than made.",
+            )
         if status is None:
             # ⚠️ The reader refuses this at load too, and this report does not
             # restate its reason either: a `to_role` no status maps is written in
@@ -2242,22 +2496,22 @@ class Port:
         outcome.grouping = _word(block.get("name"))
         return outcome
 
-    def roles(self) -> list[str]:
-        """Every role `statuses` maps, in § 4.2's own order.
+    def roles(self, item: object = None) -> list[str]:
+        """Every role `statuses` maps, in § 4.2's own order -- the item's type's, handed one.
 
         ⛔ **Here because the order is `statuses`', which this module alone
         reads**: a caller needing a position on the ladder asks for it rather
-        than reading the list a second time.
+        than reading the list a second time. Raises `TypeUnread` as `_statuses_for` does.
         """
         return [
             role
-            for status in config.as_list(self.config.get("statuses") or [])
+            for status in self._statuses_for(item)
             if isinstance(status, dict)
             for role in (status.get("role"),)
             if isinstance(role, str) and role
         ]
 
-    def roles_before(self, role: str) -> list[str]:
+    def roles_before(self, role: str, item: object = None) -> list[str]:
         """Every role mapped ahead of `role`, in § 4.2's own order (§ 33).
 
         § 33 derives the role an advance is drawn from as the one immediately
@@ -2266,7 +2520,7 @@ class Port:
         position, so nothing is before it and the answer is empty -- the reader
         refuses such a role where a target writes it.
         """
-        ladder = self.roles()
+        ladder = self.roles(item)
         return ladder[: ladder.index(role)] if role in ladder else []
 
     def excludes_of(self, target: str) -> config.Block:
@@ -2356,7 +2610,9 @@ class Port:
             **_item_name(item),
             "status": one.get("status") if one else None,
             "role": one.get("role") if one else None,
-            "bar": placed.get("status"),
+            # ⛔ The item's own type's word for the bar where a workflow per type is stated:
+            # `reached` is judged on that list, so the word it is judged against is its.
+            "bar": self.status_named(role, item) if self._by_type() else placed.get("status"),
             "reached": None if one is None else not placed.get("short"),
             "closed": closed,
             "dropped": bool(closed) and any(
@@ -2395,6 +2651,8 @@ class Port:
             else:
                 excluded.append({**_item_name(item), "by": by})
         items = kept
+        if self._by_type():
+            return self._short_of_by_type(role, items, excluded, type_unread)
         ladder = [
             status
             for status in config.as_list(self.config.get("statuses") or [])
@@ -2461,6 +2719,68 @@ class Port:
             + (
                 f"; {len(excluded)} more the target's `excludes` left out of the "
                 "set, the bar reading none of them."
+                if excluded
+                else "."
+            ),
+        }
+
+    def _short_of_by_type(
+        self,
+        role: str,
+        items: list[object],
+        excluded: list[dict[str, object]],
+        type_unread: list[dict[str, object]],
+    ) -> dict[str, object]:
+        """`_short_of` where a workflow per type is stated: each item on its own type's ladder.
+
+        ⛔ **An item is placed against the list its type picks, and the bar is that list's
+        status for `role`.** An item whose type is unread, whose word its list does not map, or
+        whose list maps no status at `role` is **unanswered** with the reason, never short and
+        never satisfied -- a Task whose workflow has no deployed status has not reached one and
+        is not short of one either. ⚠️ `status` on the answer is the project-wide bar's word,
+        or `None` where that list maps none: per item, the word is on the item.
+        """
+        placed: list[dict[str, object]] = []
+        short: list[dict[str, object]] = []
+        unanswered = list(type_unread)
+        for item in items:
+            named = _item_name(item)
+            word = _item_word(item)
+            try:
+                listed = [
+                    one for one in config.as_blocks(self._statuses_for(item)) if one.get("role")
+                ]
+            except TypeUnread as unread:
+                unanswered.append({**named, "word": word, "unread": str(unread)})
+                continue
+            order = {one["name"]: index for index, one in enumerate(listed)}
+            bar = next((index for index, one in enumerate(listed) if one["role"] == role), None)
+            folded = [stated for stated in order if str(stated).casefold() == str(word).casefold()]
+            matched = word if word in order else folded[0] if len(folded) == 1 else None
+            if matched is None or bar is None:
+                unanswered.append({
+                    **named, "word": word,
+                    **({} if bar is not None else {
+                        "unread": f"its type's workflow maps no `{role}` status (§ 4.2)"}),
+                })
+                continue
+            placed.append({**named, "status": matched, "role": listed[order[matched]]["role"]})
+            if order[matched] < bar:
+                short.append(placed[-1])
+        project = self._mapped_status(role)
+        return {
+            "role": role,
+            "status": None if project is None else project.get("name"),
+            "placed": placed,
+            "short": short,
+            "unanswered": unanswered,
+            "excluded": excluded,
+            "detail": f"{len(short)} of {len(items) + len(type_unread)} in the set are short "
+            f"of the `{role}` role on their own type's workflow, and {len(unanswered)} could "
+            "not be placed at all"
+            + (
+                f"; {len(excluded)} more the target's `excludes` left out of the set, the bar "
+                "reading none of them."
                 if excluded
                 else "."
             ),
@@ -2758,9 +3078,13 @@ def load(
     port takes no root, which is why this is a parameter rather than a rule.
     """
     configuration = config.load(skills_root, check_paths=check_paths)
-    return Port(
+    loaded = Port(
         configuration if root is None else configuration.root(root), port_spec(name)
     )
+    if name == TRACKER:
+        # § 4.2: a type's status its tracker's workflow cannot hold is refused at load.
+        loaded.held_to_workflows()
+    return loaded
 
 
 def load_every(skills_root: str = ".", *, check_paths: bool = True) -> dict[str, Port]:
@@ -3000,6 +3324,112 @@ class _Check(Protocol):
     """The suite's one assertion: a label, the condition, and what to say if it fails."""
 
     def __call__(self, label: str, condition: object, detail: str = "") -> None: ...
+
+
+def _hold_by_type(check: _Check, spec: PortSpec, stated: dict[str, str]) -> None:
+    """§ 4.2's workflow per item type, and the move a person writes made on their go.
+
+    The fixture is the measured case: a Task's workflow has its own in-flight and terminal
+    statuses, both the person's, while every other type keeps the project-wide list whose
+    terminal status a merge's automation writes.
+    """
+    configuration = _with_statuses([
+        {"name": "Open", "role": "initial", "writer": PROCEDURE},
+        {"name": "Doing", "role": "in_flight", "writer": PROCEDURE},
+        {"name": "Done", "role": TERMINAL_ROLE, "writer": "automation"},
+    ])
+    configuration.data["work_item"] = {
+        **config.as_block(configuration.data.get("work_item") or {}),
+        "type": {"carrier": "native", "values": ["Bug", "Task"], config.STATUSES_BY_TYPE: {
+            "Task": [
+                {"name": "To Do", "role": "initial", "writer": PROCEDURE},
+                {"name": "In Progress", "role": "in_flight", "writer": ORDERER},
+                {"name": "Done", "role": TERMINAL_ROLE, "writer": ORDERER},
+            ],
+        }},
+    }
+    kinds = {"T-1": "Task", "B-1": "Bug"}
+
+    def read_item(item: object, *_args: object, **_kwargs: object) -> object:
+        return {"key": item, "status": "Open", **({"type": kinds[str(item)]} if item in kinds else {})}
+
+    tracker = Port(
+        configuration, spec, adapter=Adapter({"read_item": read_item, "set_state": _echo_status}),
+        stated=stated,
+    )
+    bug = tracker.advance_to(TERMINAL_ROLE, "B-1")
+    check("a type with no workflow of its own is held to `statuses`",
+          bug.refused and bug.writer == "automation", f"got {str(bug)!r}")
+    task = tracker.advance_to(TERMINAL_ROLE, "T-1")
+    check("a type's own workflow decides its writer, and an `orderer` move with no go is refused",
+          task.refused and task.writer == ORDERER, f"got {str(task)!r}")
+    went = tracker.advance_to(TERMINAL_ROLE, "T-1", approval="https://host/change#record")
+    check("the person's recorded go makes the `orderer` move, with the type's own word",
+          went.performed and went.result == "Done", f"got {str(went)!r}")
+    unread = tracker.advance_to("in_flight", "U-1")
+    check("an item whose type is unread is refused, never moved against `statuses`",
+          unread.refused and not unread.performed and "could not be read" in unread.detail,
+          f"got {str(unread)!r}")
+    check("the word a role names is the item's type's",
+          tracker.status_named("in_flight", "T-1") == "In Progress"
+          and tracker.status_named("in_flight", "B-1") == "Doing",
+          f"{tracker.status_named('in_flight', 'T-1')!r}, {tracker.status_named('in_flight', 'B-1')!r}")
+    moves = {key: tracker.after_merge(key).get("move") for key in ("T-1", "B-1", "U-1")}
+    check("after a merge, a Task's terminal move is the person's and a Bug's another writer's",
+          moves == {"T-1": "person", "B-1": "another", "U-1": "unread"}, f"got {moves!r}")
+    placed = tracker.short_of(TERMINAL_ROLE, [
+        {"key": "T-1", "type": "Task", "status": "In Progress"},
+        {"key": "B-1", "type": "Bug", "status": "Done"},
+        {"key": "X-1", "status": "Open"},
+    ])
+    short = [one.get("item") for one in config.as_blocks(placed.get("short") or [])]
+    unanswered = [one.get("item") for one in config.as_blocks(placed.get("unanswered") or [])]
+    check("each item is placed on its own type's ladder, an unread type unanswered",
+          short == ["T-1"] and unanswered == ["X-1"], f"short {short!r}, unanswered {unanswered!r}")
+    def vocabulary(held: list[str]) -> object:
+        def read(*_args: object, **_kwargs: object) -> object:
+            return {config.STATUSES_BY_TYPE: {"answer": VOCABULARY_READ, "values": {"Task": held}}}
+        return read
+
+    def at_load(held: list[str]) -> str | None:
+        try:
+            Port(configuration, spec, adapter=Adapter({"read_vocabulary": vocabulary(held)}),
+                 stated=stated).held_to_workflows()
+        except ConfigError as error:
+            return error.key
+        return None
+
+    refused = at_load(["To Do", "Done"])
+    check("⛔ a type's status its tracker's workflow for that type cannot hold is refused at load",
+          refused == f"work_item.type.{config.STATUSES_BY_TYPE}.Task[1].name", f"got {refused!r}")
+    check("and a type whose every status its workflow holds loads",
+          at_load(["To Do", "In Progress", "Done"]) is None, "")
+    plain = Port(
+        _with_statuses([{"name": "Accepted", "role": "accepted", "writer": ORDERER}]), spec,
+        adapter=Adapter({"set_state": _echo_status}), stated=stated,
+    )
+    check("an `orderer` status with no per-type workflow takes the go the same way",
+          plain.advance_to("accepted", approval="a record").performed
+          and plain.advance_to("accepted").refused, "")
+    nameless = tracker.advance_to(TERMINAL_ROLE, approval="https://host/change#record")
+    check("⛔ a move naming no item under a workflow per type is refused, never read on `statuses`",
+          nameless.refused and nameless.writer is None and "names no item" in nameless.detail,
+          f"got {str(nameless)!r}")
+    stood = tracker.standing(TERMINAL_ROLE, {"key": "T-1", "type": "Task", "status": "Done"})
+    check("the bar an item is judged against is its own type's word",
+          stood.get("reached") is True and stood.get("bar") == "Done", f"got {stood!r}")
+    check("a deploy is named as moving no item whose type's status at the role it does not write",
+          "`orderer`" in (tracker.deploy_moves(TERMINAL_ROLE, {"key": "T-1", "type": "Task"}) or "")
+          and "`automation`" in (tracker.deploy_moves(TERMINAL_ROLE, "B-1") or ""), "")
+    classed = Port(
+        _with_statuses([{"name": "Done", "role": TERMINAL_ROLE, "writers": [
+            {"writer": "automation", "paths": ["app/*"]}, {"writer": ORDERER, "rest": True}]}]),
+        spec, adapter=Adapter({}), stated=stated,
+    )
+    check("a classed terminal status is the person's move for an item in the orderer's class, "
+          "another's in another class, and unread with no path",
+          [classed.after_merge("X-1", paths).get("move") for paths in (["docs/a"], ["app/a"], [])]
+          == ["person", "another", "unread"], "")
 
 
 def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
@@ -3624,6 +4054,8 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
         advanced.result != a_role,
         f"received the role `{a_role}` where its status word belongs",
     )
+    if "read_item" in stated:
+        _hold_by_type(check, spec, stated)
 
     # § 4.2's writer carried on the ask, in both directions and on both sides.
     # ⛔ The green arm is the one no refusal above reaches: a status a project
@@ -5878,13 +6310,27 @@ def main(argv: list[str]) -> int:
         "procedure, which is what every role but § 33's deploying one asks as",
     )
     parser.add_argument(
+        "--approval",
+        metavar="RECORD",
+        help="with `--advance-to`: the address of the person's recorded go, for a status "
+        "written `orderer` (§ 4.2). Handed, the procedure makes that move; omitted, it is "
+        "refused for the person to make",
+    )
+    parser.add_argument(
+        "--after-merge",
+        metavar="ITEM",
+        help="whose move the item's terminal status is once its change has merged, read on "
+        "the item's own type's workflow and, for a status several writers reach, on the "
+        "`--path` each handed (§ 4.2). The answer's `move` is `Port.after_merge`'s",
+    )
+    parser.add_argument(
         "--path",
         action="append",
         default=_none_yet(),
         metavar="PATH",
         help="one repository-relative path the item's change touched, for "
-        "`--advance-to`; repeated. Read only where § 4.2's status states several "
-        "writers with a class each",
+        "`--advance-to` or `--after-merge`; repeated. Read only where § 4.2's "
+        "status states several writers with a class each",
     )
     parser.add_argument(
         "--empty-change",
@@ -5925,6 +6371,8 @@ def main(argv: list[str]) -> int:
     landing_text: list[str] = args.landing_text
     as_writer: str = args.as_writer
     paths: list[str] = args.path
+    approval: str | None = args.approval
+    after_merge: str | None = args.after_merge
     empty_change: bool = args.empty_change
     no_check_paths: bool = args.no_check_paths
     self_test_asked: bool = args.self_test
@@ -5979,12 +6427,29 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
+    if approval is not None and not (advance_to and approval.strip()):
+        print(
+            "Refused: `--approval` is the person's recorded go for an `orderer` status, handed "
+            "with `--advance-to` and naming where the go is recorded (§ 4.2).",
+            file=sys.stderr,
+        )
+        return 2
+    if after_merge is not None:
+        try:
+            answering = load(skills_root, port_name, root=root, check_paths=not no_check_paths)
+            answer = answering.after_merge(after_merge, paths)
+        except ConfigError as error:
+            print(json.dumps(refusal_report(port_name, "after_merge", error), indent=2,
+                             ensure_ascii=False))
+            return 1
+        print(json.dumps(answer, indent=2, ensure_ascii=False, default=str))
+        return 0
     # ⛔ A path on any other route is a class nothing would read: § 32's reverse
     # edge carries a writer of its own and no class.
     if paths and not advance_to:
         print(
             "Refused: `--path` says which of § 4.2's classes an item is in, which "
-            "only `--advance-to` reads.",
+            "only `--advance-to` and `--after-merge` read.",
             file=sys.stderr,
         )
         return 2
@@ -6300,6 +6765,7 @@ def main(argv: list[str]) -> int:
                     *arguments,
                     as_writer=as_writer,
                     paths=paths,
+                    approval=approval,
                     empty_change=empty_change,
                 )
             )
