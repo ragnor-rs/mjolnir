@@ -1547,6 +1547,11 @@ def check_a_document_keeps_its_budget(subject: Subject) -> list[str]:
             problems.append(f"{name} is {_shown(size)}, within its target of {_shown(target)}, "
                             "so its entry comes off the baseline in this change.")
     held = {(path, unit) for path, unit, _size, _target in measured}
+    globs = [_texts(one.get("files")) for one in _blocks(_block(subject.budget).get("classes"))]
+    for path in subject.set_now:
+        if not any(governed(path, files) for files in globs):
+            problems.append(f"{path} is a governed document and no class of the budget holds it, "
+                            "so it has no target. Add it to a class's `files`.")
     for key in sorted(entries, key=_in_order):
         if key not in held:
             problems.append(f"the baseline names {_named(*key)}, which no class holds to a "
@@ -2647,10 +2652,11 @@ def _a_budget() -> Block:
         "classes": [
             {"name": "carrier", "files": ["carriers/*/CARRIER.md"],
              "lines": 4, "tokens": 20, "unit_lines": 3, "unit_tokens": 10},
-            {"name": "document", "files": ["docs/**/*.md"],
+            {"name": "document", "files": ["*.md", "docs/**/*.md"],
              "lines": 4, "tokens": 100, "unit_lines": 3, "unit_tokens": 10},
         ],
         "baseline": [
+            {"file": "README.md", "lines": 7, "tokens": 32},
             {"file": "docs/a-document.md", "lines": 9, "tokens": 30},
             {"file": "docs/a-document.md", "unit": "a-long-section", "lines": 5, "tokens": 30},
         ],
@@ -2664,7 +2670,8 @@ def _with_a_budget(subject: Subject) -> Subject:
     _add(subject, "docs/a-document.md", _SECTION)
     subject.budget = _a_budget()
     subject.base = {"name": "a-base", "budget": _a_budget(),
-                    "texts": {"docs/a-document.md": _written(subject, "docs/a-document.md")},
+                    "texts": {path: _written(subject, path)
+                              for path in ("README.md", "docs/a-document.md")},
                     "unread": None}
     return subject
 
@@ -2677,7 +2684,9 @@ def _plant_a_unit_grown_past_its_ceiling(subject: Subject) -> Subject:
 
 def _plant_a_ceiling_raised_against_the_base(subject: Subject) -> Subject:
     _with_a_budget(subject)
-    _blocks(_block(subject.budget).get("baseline"))[0]["lines"] = 10
+    for entry in _blocks(_block(subject.budget).get("baseline")):
+        if entry.get("file") == "docs/a-document.md" and entry.get("unit") is None:
+            entry["lines"] = 10
     return subject
 
 
@@ -2804,6 +2813,11 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
          "tokens": 9})
     reads("an entry naming a heading that is gone is reported", gone,
           "docs/a-document.md#a-heading-nobody-wrote", "Remove the entry")
+
+    unheld = _with_a_budget(_a_subject())
+    _blocks(_block(unheld.budget).get("classes"))[1]["files"] = ["docs/**/*.md"]
+    reads("a governed document no class holds is reported", unheld,
+          "README.md is a governed document and no class of the budget holds it")
 
     twice = _with_a_budget(_a_subject())
     _blocks(_block(twice.budget).get("classes"))[1]["files"] = ["docs/**/*.md", "carriers/**"]

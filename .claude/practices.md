@@ -83,3 +83,10 @@ issue 694: enforce.py record and the prompt arm's merge record; a non-idempotent
 retried blind
 
 Looked up at: https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2
+
+## A skill reference over 100 lines opens with a contents list of the sections it carries
+
+issue 670: the finish skill's longer references, each opening with a Contents paragraph as the
+review pilot's do
+
+Looked up at: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
