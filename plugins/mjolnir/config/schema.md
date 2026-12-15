@@ -119,7 +119,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - A report names what it could not establish
   - The store, and when an in-tree store is safe
 - 12. Ordering
-  [15-s12-ordering.md](schema/15-s12-ordering.md) · 6.1 KB
+  [15-s12-ordering.md](schema/15-s12-ordering.md) · 6.7 KB
   - A start with nothing named, and the plan the person stated
 - 13. What counts as done — an ordered check list, and who answers each check
   [16-s13-what-counts-as-done--an-ordered-check.md](schema/16-s13-what-counts-as-done--an-ordered-check.md) · 9.6 KB
