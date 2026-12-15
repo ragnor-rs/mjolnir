@@ -285,10 +285,13 @@ def disagreements(gate_marks: list[tuple[int, int, str, str]], ours: list[Headin
 
 
 def cited_anchors(skills: Path) -> list[str]:
-    """Every distinct anchor a role carrier's SKILL.md cites the surface at, from the tree now."""
+    """Every distinct anchor a role carrier's text cites the surface at, from the tree now.
+
+    A carrier's text is its SKILL.md and each file directly under its `references/` (§ 38).
+    """
     found: set[str] = set()
     pattern = re.compile(re.escape(SURFACE_NAME) + r"#([^)\s`]+)")
-    for path in sorted(skills.glob("*/SKILL.md")):
+    for path in sorted([*skills.glob("*/SKILL.md"), *skills.glob("*/references/*.md")]):
         for match in pattern.finditer(path.read_text(encoding="utf-8")):
             name: str = match.group(1)
             found.add(name)

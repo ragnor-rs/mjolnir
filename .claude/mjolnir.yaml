@@ -1218,6 +1218,67 @@ documents:
       may_name: ["plugins/mjolnir/config/schema.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/SKILL.md"
+      may_name:
+        - "plugins/mjolnir/config/schema.md"
+        - "plugins/mjolnir/skills/finish/references/first-pass-reply.md"
+        - "plugins/mjolnir/skills/finish/references/local-checks.md"
+        - "plugins/mjolnir/skills/finish/references/merge-ask.md"
+        - "plugins/mjolnir/skills/finish/references/merge-policy.md"
+        - "plugins/mjolnir/skills/finish/references/no-host-runs.md"
+        - "plugins/mjolnir/skills/finish/references/open-the-change.md"
+        - "plugins/mjolnir/skills/finish/references/person-checks.md"
+        - "plugins/mjolnir/skills/finish/references/person-on-host.md"
+        - "plugins/mjolnir/skills/finish/references/qa-batch.md"
+        - "plugins/mjolnir/skills/finish/references/red-run.md"
+        - "plugins/mjolnir/skills/finish/references/release-refused.md"
+        - "plugins/mjolnir/skills/finish/references/several-roots.md"
+        - "plugins/mjolnir/skills/finish/references/squash-subject.md"
+        - "plugins/mjolnir/skills/finish/references/teardown.md"
+        - "plugins/mjolnir/skills/finish/references/type-check.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/first-pass-reply.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/local-checks.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/merge-ask.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/merge-policy.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/no-host-runs.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/open-the-change.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/person-checks.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/person-on-host.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/qa-batch.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/red-run.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/release-refused.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/several-roots.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/squash-subject.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/teardown.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/type-check.md"
       may_name: ["plugins/mjolnir/config/schema.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/gate-work-item/SKILL.md"

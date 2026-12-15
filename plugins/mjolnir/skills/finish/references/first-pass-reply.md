@@ -1,0 +1,17 @@
+# Finish: the first pass's reply, step 6
+
+The first pass replies before it hands over, and step 11 is the second pass's. Three steps above owe
+the person a fact that nothing else will print, and the next role reads the change rather than this
+reply. What the first pass's reply carries:
+
+- what was resolved, and the item and change it resolved to;
+- what the commit took, and the dirty-tree finding of step 3 if there was one, as found and not
+  acted on;
+- the upstream check of step 4, and that it was found set if it was;
+- the merge state step 6 read, and where it was conflicting, that the conflicts were resolved and
+  pushed before any run was waited on;
+- every one of the preconditions that ran in step 6, each with its verdict, and every one that
+  could not be answered, said as unanswered;
+- that the reviewing role is being entered, and on what — or that the project maps none and this
+  pass is continuing to step 7 instead;
+- anything that could not be established, and anything needing the person, asked with the options.

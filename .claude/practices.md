@@ -62,3 +62,10 @@ issue 668: documents.copied_words; fenced code and headings are kept out of the 
 jscpd and mdsmith keep them out
 
 Looked up at: https://jscpd.dev/guides/how-detection-works
+
+## A skill reference over 100 lines opens with a contents list of the sections it carries
+
+issue 670: the finish skill's longer references, each opening with a Contents paragraph as the
+review pilot's do
+
+Looked up at: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
