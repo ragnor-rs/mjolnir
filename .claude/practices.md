@@ -70,6 +70,13 @@ and 0.4.0 are undated, so the ordering record states their sequence (§ 40 order
 
 Looked up at: https://docs.github.com/en/rest/issues/milestones#list-milestones
 
+## A skill reference over 100 lines opens with a contents list of the sections it carries
+
+issue 670: the finish skill's longer references, each opening with a Contents paragraph as the
+review pilot's do
+
+Looked up at: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
+
 ## A client waiting on GitHub reads it on a fixed schedule, never in its own watch
 
 issue 695: settle and conclusion read once a pass at LIST_SECONDS, serially, and keep the budget §
