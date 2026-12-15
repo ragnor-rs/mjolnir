@@ -2960,7 +2960,12 @@ ADAPTER = port.Adapter(binder=bind, operations={
 # time an item is given it, and there is no endpoint that creates one on its own.
 # So there is nothing to prepare, and `read_vocabulary` already answers the label
 # set unestablished for the same reason.
+#
+# `close_item` is absent because an issue here has no state apart from its
+# workflow status: the transition `set_state` takes into the `terminal` status is
+# the close, with whatever resolution that transition's fields carry.
 DELIBERATELY_ABSENT = (
+    "close_item",
     "link_for_close",
     "read_closing_change",
     "read_closing_list",

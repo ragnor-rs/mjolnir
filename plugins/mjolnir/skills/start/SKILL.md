@@ -89,7 +89,7 @@ grouping value rather than an item: the set it runs as is there.
 **Nothing named** — ⛔ **the person's recorded plan is read before anything else in this step.**
 [`§ 12 → A start with nothing named`](../../config/schema/15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated)
 states the four cases and the question, cited and not restated here. One command answers which case
-this start is in, and reads the ordering itself where a plan is recorded:
+this start is in, reading the ordering where a plan is recorded:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_first.py" read --root <skills-root>
@@ -98,7 +98,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_first.py" read --root <skills-root>
 | Exit | Row of that table | What this step does |
 |---|---|---|
 | 0 | no plan recorded | the bullets below, with the line it printed in the reply |
-| 3 | a plan recorded | puts the `question` it printed through the harness's question tool, each item named as printed, number and title (step 6's § 8 rule); an item the answer names enters step 3 as a named item |
+| 3 | a plan recorded | puts the `question` it printed through the harness's question tool, items named as printed (step 6's § 8 rule), and the reply carries its report, naming each candidate passed over; an item the answer names enters step 3 as named |
 | 4 | the plan unread | asks for an item by its identifier |
 | any other exit | none: the carrier failed | a stop, reported as it printed it |
 
@@ -113,10 +113,9 @@ takeable first, one identifier per line.
 - The first candidate in that order whose claim is free (step 4) is the item. A candidate whose
   claim is taken is skipped and **named in the reply**.
 - **Where the ordering is absent, say so and ask for an item by number.** § 12 makes that an
-  answer rather than a stop, and it never becomes a silent fallback to whatever the tracker
-  listed first — [`§ 2`](../../config/schema/05-s2-code-host.md#2-code-host)'s rule that absence of signal is not
-  an answer. The same holds for a command that failed: an ordering that could not be read is
-  reported as unread.
+  answer rather than a stop, never a silent fallback to whatever the tracker listed first —
+  [`§ 2`](../../config/schema/05-s2-code-host.md#2-code-host)'s rule that absence of signal is not an answer. So
+  for a failed command: an ordering that could not be read is reported as unread.
 
 What the tracker can tell you about the item is the port's:
 

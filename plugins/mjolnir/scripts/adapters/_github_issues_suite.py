@@ -85,6 +85,7 @@ COVERED = {
     "set_labels",
     "create_label",
     "set_state",
+    "close_item",
     "grouping_items",
     "create_grouping",
     "open_groupings",
@@ -749,6 +750,7 @@ def self_test() -> int:
     for operation, call, mark in (
         ("comment", lambda: under_test.comment(f"0{BLOCKED}", "a note"), "--body"),
         ("set_state", lambda: under_test.set_state(f"0{BLOCKED}", status="closed"), "close"),
+        ("close_item", lambda: under_test.close_item(f"0{BLOCKED}"), "completed"),
         ("set_labels", lambda: under_test.set_labels(f"0{BLOCKED}", ["infra"]), "--add-label"),
     ):
         writing = _Host()
@@ -760,6 +762,24 @@ def self_test() -> int:
                                 for args in wrote),
             f"sent {writing.sent!r}",
         )
+
+    # `close_item` closes as completed, and an issue already closed is left alone:
+    # this host fails a close of a closed issue.
+    shut = _Host(issues={BLOCKED: {**_issue(BLOCKED), "state": "CLOSED"}})
+    with_host(shut, lambda: under_test.close_item(BLOCKED))
+    check(
+        "`close_item` on an issue already closed reads it and writes nothing",
+        not [args for args in shut.sent if args[:2] == ["issue", "close"]],
+        f"sent {shut.sent!r}",
+    )
+    closing = _Host()
+    with_host(closing, lambda: under_test.close_item(BLOCKED))
+    check(
+        "and on an open one closes it with the reason `completed`",
+        [args[-2:] for args in closing.sent if args[:2] == ["issue", "close"]]
+        == [["--reason", "completed"]],
+        f"sent {closing.sent!r}",
+    )
 
     # --- the comments, whose shape both kinds on this host share -------------
     def _said(identifier: int, **other: Value) -> Block:

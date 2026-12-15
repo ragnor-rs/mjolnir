@@ -1331,17 +1331,23 @@ def _changed_paths(paths: Sequence[object], key: str) -> list[str]:
     return list({path: None for path in checked})
 
 
-def classed_writers(status: Block, paths: list[str]) -> list[Value]:
+def classed_writers(status: Block, paths: list[str], empty: bool = False) -> list[Value]:
     """The writers whose class covers one change whole (§ 4.2).
 
     One member is the writer this item's move belongs to; none and several are
     each a refusal the port words. ⛔ `every` changed path and never `any`, which
     is § 30's rule and is why `rest` exists: a change split between two classes
     is inside neither. ⛔ And `rest` answers only where a path was handed over --
-    an empty change is inside no class, the remainder included, since the
+    an empty path list is inside no class, the remainder included, since the
     remainder would otherwise claim every item nobody described.
+
+    ⛔ `empty` is the ask *stating* that the item's change is empty, which an
+    empty path list never does: only the entry stating `empty: true` answers it,
+    and `rest` never does (§ 4 → An item answered with no change).
     """
     entries = [as_block(entry) for entry in as_list(status[STATUS_WRITERS])]
+    if empty:
+        return [entry["writer"] for entry in entries if entry.get(CLASS_EMPTY)]
     held = _changed_paths(paths, f"statuses.{STATUS_WRITERS}")
     if not held:
         return []
@@ -5647,6 +5653,11 @@ CLOSE_OUT_ROLE = "close_out"
 # and the class that covers what no other entry does.
 STATUS_WRITERS = "writers"
 CLASS_REST = "rest"
+CLASS_EMPTY = "empty"
+# The writers that act on a change: none of them acts on an item answered with
+# no change, so none may hold the `empty` class (§ 4 → An item answered with no
+# change).
+CHANGE_WRITERS = ("automation", "deploy", "sweep")
 
 # § 4.2's workflow per item type: the key under `work_item.type` a type's own list of statuses
 # is stated under, in place of `statuses` for an item of that type.
@@ -14203,18 +14214,19 @@ def _held_to_a_status_writers(status: Block, where: str, facts: Facts) -> None:
     allowed = [w for w in vocabulary(facts, "writer", "a status writer") if w != "never"]
     seen: set[str] = set()
     claimed: dict[str, str] = {}
-    remainder = None
+    remainder: str | None = None
+    emptied: str | None = None
     for index, entry in enumerate(entries):
         each = f"{at}[{index}]"
         if not isinstance(entry, dict):
             raise ConfigError(each, "must be a mapping of a writer and its class (§ 4.2).")
         for key in entry:
-            if key not in ("writer", "paths", CLASS_REST):
+            if key not in ("writer", "paths", CLASS_REST, CLASS_EMPTY):
                 raise ConfigError(
                     f"{each}.{key}",
                     "is not a key of a classed writer; § 4.2 states `writer` and "
-                    f"one of `paths` and `{CLASS_REST}`. A key nothing reads is a "
-                    "narrowing nothing performs.",
+                    f"one of `paths`, `{CLASS_REST}` and `{CLASS_EMPTY}`. A key "
+                    "nothing reads is a narrowing nothing performs.",
                 )
         writer = entry.get("writer")
         if not isinstance(writer, str) or writer not in allowed:
@@ -14230,27 +14242,42 @@ def _held_to_a_status_writers(status: Block, where: str, facts: Facts) -> None:
                 "has one class, and its globs belong in one list (§ 4.2).",
             )
         seen.add(writer)
-        if ("paths" in entry) == (CLASS_REST in entry):
+        stated = [key for key in ("paths", CLASS_REST, CLASS_EMPTY) if key in entry]
+        if len(stated) != 1:
+            named = " and ".join(f"`{key}`" for key in stated) or "none"
             raise ConfigError(
                 each,
-                f"states {'both' if 'paths' in entry else 'neither'} of `paths` and "
-                f"`{CLASS_REST}`; § 4.2 takes exactly one, the class being what "
-                "separates this writer from the others.",
+                f"states {named} of `paths`, `{CLASS_REST}` and `{CLASS_EMPTY}`; "
+                "§ 4.2 takes exactly one, the class being what separates this "
+                "writer from the others.",
             )
-        if CLASS_REST in entry:
-            if entry[CLASS_REST] is not True:
+        for flag, held_by in ((CLASS_REST, remainder), (CLASS_EMPTY, emptied)):
+            if flag not in entry:
+                continue
+            if entry[flag] is not True:
                 raise ConfigError(
-                    f"{each}.{CLASS_REST}",
-                    f"is {entry[CLASS_REST]!r}; it takes `true` and is otherwise "
+                    f"{each}.{flag}",
+                    f"is {entry[flag]!r}; it takes `true` and is otherwise "
                     "left out (§ 4.2).",
                 )
-            if remainder is not None:
+            if held_by is not None:
                 raise ConfigError(
-                    f"{each}.{CLASS_REST}",
-                    f"is stated by {remainder!r} already. Two remainders are one "
-                    "class with two writers (§ 4.2).",
+                    f"{each}.{flag}",
+                    f"is stated by {held_by!r} already. Two entries stating "
+                    f"`{flag}` are one class with two writers (§ 4.2).",
                 )
+        if CLASS_REST in entry:
             remainder = writer
+            continue
+        if CLASS_EMPTY in entry:
+            if writer in CHANGE_WRITERS:
+                raise ConfigError(
+                    f"{each}.writer",
+                    f"is {writer!r} on the `{CLASS_EMPTY}` class. That writer acts on "
+                    "a change, and an item answered with no change has none, so it "
+                    "would never make the move (§ 4 → An item answered with no change).",
+                )
+            emptied = writer
             continue
         globs = entry["paths"]
         if not isinstance(globs, list) or not globs:
@@ -25377,6 +25404,17 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("two remainders", "statuses[0].writers[1].rest",
          _classed({"writer": "procedure", "rest": True},
                   {"writer": "deploy", "rest": True})),
+        ("a classed writer stating the remainder and the empty change",
+         "statuses[0].writers[1]",
+         _classed(TWO_WRITERS[0], {"writer": "deploy", "rest": True, "empty": True})),
+        ("an empty-change class that is not `true`", "statuses[0].writers[1].empty",
+         _classed(TWO_WRITERS[0], {"writer": "deploy", "empty": "yes"})),
+        ("an empty-change class held by a writer that acts on a change",
+         "statuses[0].writers[1].writer",
+         _classed(TWO_WRITERS[0], {"writer": "deploy", "empty": True})),
+        ("two empty-change classes", "statuses[0].writers[1].empty",
+         _classed({"writer": "procedure", "empty": True},
+                  {"writer": "deploy", "empty": True})),
         ("a class with no glob", "statuses[0].writers[1].paths",
          _classed(TWO_WRITERS[0], {"writer": "deploy", "paths": []})),
         ("a class whose glob matches everything", "statuses[0].writers[1].paths[0]",
