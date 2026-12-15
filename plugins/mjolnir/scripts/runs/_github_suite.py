@@ -1939,8 +1939,8 @@ def self_test() -> int:
         # made once more after the last.
         clock.now, clock.paused = 0.0, []
         events.clear()
-        light = "checkSuites(first: 100"
-        twice = _Client({light: [
+        states_read = "checkSuites(first: 100"
+        twice = _Client({states_read: [
             _Printed(1, "", PRIMARY_LIMIT), _Printed(1, "", PRIMARY_LIMIT), None,
         ]}, events)
         implementation.TRANSPORT = _through(twice, _Host(_settling(both)))
@@ -1955,19 +1955,19 @@ def self_test() -> int:
         )
         check(
             "each pause comes straight after the refused read, with no call made during it",
-            len(pauses) == 2 and all(light in events[index - 1] for index in pauses)
+            len(pauses) == 2 and all(states_read in events[index - 1] for index in pauses)
             and all(index + 1 < len(events) and not events[index + 1].startswith("pause")
                     for index in pauses),
             f"events {events!r}",
         )
         check(
             "and the refused read is made once more after the last pause",
-            sum(light in event for event in events[pauses[-1]:]) == 1 if pauses else False,
+            sum(states_read in event for event in events[pauses[-1]:]) == 1 if pauses else False,
             f"events {events!r}",
         )
         clock.now, clock.paused = 0.0, []
         events.clear()
-        standing = _Client({light: [_Printed(1, "", SECONDARY_LIMIT)]}, events)
+        standing = _Client({states_read: [_Printed(1, "", SECONDARY_LIMIT)]}, events)
         implementation.TRANSPORT = _through(standing, _Host(_settling(both)))
         at_bound = answer(port.Port(
             _configuration(TWO_REACHING), port.port_spec(PORT)
@@ -1983,10 +1983,10 @@ def self_test() -> int:
         # ⛔ A call tolerating its exit: a failure naming no limit comes back as
         # printed, and a refusal for a rate limit raises the throttle whatever
         # the exit was tolerated for.
-        viewed = f"run view {SECOND_RUN}"
+        tolerated = f"run view {SECOND_RUN}"
         events.clear()
-        refused_view = _Client({viewed: [_Printed(1, "", PRIMARY_LIMIT)]}, events)
-        failed_view = _Client({viewed: [_Printed(1, "X a-workflow failed", "")]}, events)
+        refused_view = _Client({tolerated: [_Printed(1, "", PRIMARY_LIMIT)]}, events)
+        failed_view = _Client({tolerated: [_Printed(1, "X a-workflow failed", "")]}, events)
         try:
             setattr(implementation, "subprocess", failed_view)
             failed_message = message(lambda: implementation._client(

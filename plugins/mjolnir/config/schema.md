@@ -8775,22 +8775,10 @@ while 4,428 of 5,000 requests remained, and the read refused was the merge guard
 
 A wait never asks the host's own watching client, which reads the host every three seconds.
 
-⛔ **A refusal for a rate limit is its own reading, and its wait lives in the operation.** A host
-that answers a call with its rate limit has answered, so the refusal is neither *the host did not
-answer* nor any operation's absence above: the operation reports it failed and throttled, with the
-wait in seconds beside it. The wait read is the refusal's own: its `retry-after` where it carries
-one, else the seconds until the reset its headers state where they say no request remains, else a
-minute, doubled on each further refusal of the same read that names none. An account's budget read apart from the
-refused call is not the wait: it may show requests remaining while the refused answer's own headers
-show none.
-
-⛔ Asked to wait, the operation pauses that wait out inside its own bound and serially, no call made
-during the pause and the refused read made again after it. A wait that would run past the bound ends
-the operation `throttled`, naming the wait — never `timed_out` and never a listing. Not asked to
-wait, the throttled failure is the answer. ⛔ The wait is never a role's: a role re-trying a
-throttled call on its own is the re-listing loop
-[§ 2](#a-changes-merge-state-is-read-before-its-runs) refuses, and never a hook's, by
-[§ 7](#which-direction-a-guard-fails-in).
+⛔ **A refusal for a rate limit is its own reading, never *the host did not answer*:** failed and
+throttled, its wait `retry-after`, else the time to the reset if none remains, else a
+minute, doubled per repeat. A wait pauses it serially in its bound, ending `throttled` past
+it; no role or hook waits ([§ 7](#which-direction-a-guard-fails-in)).
 
 ⛔ Every operation but `dispatch` writes nothing on the host. An implementation whose merge state,
 listing, conclusion or log makes a call that writes is a defect in that implementation, and is held

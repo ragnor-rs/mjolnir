@@ -2600,9 +2600,9 @@ What the implementation holds, and the suite beside it is where each can fail:
   never in the host's own watching client. The suite asserts that no watch is asked of the client,
   that each pass is paced at the stated interval, and that a wait that runs out says so.
 - **A refusal for a rate limit is read whatever the exit**, off the host's own refusal and never a
-  body, and is the port's throttled failure carrying the wait the refusal names. The suite plants the
-  refusal one level under the transport: a pass's read refused twice is paused out twice inside the
-  bound, each pause straight after its refusal, and a throttle standing at the bound ends
+  body, and is the port's throttled failure carrying the wait the refusal names. The suite plants
+  the refusal one level under the transport: a pass's read refused twice is paused out twice inside
+  the bound, each pause straight after its refusal, and a throttle standing at the bound ends
   `throttled` rather than `timed_out`.
 - **A supersession is read only where the project states a group.** § 2 makes an absent
   `host.runner.supersedes` a statement, so the implementation asks nothing there — asserted on the
