@@ -121,6 +121,12 @@ whatever else approves the merge
 Looked up at:
 https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
 
+## A branch with an open change takes its base by merge and push, never rebase and force push
+
+taking a moved or conflicting base into an item branch (issue 717)
+
+Looked up at: https://git-scm.com/docs/git-rebase
+
 ## A workflow mapped per item type is read per type; a type with none of its own takes the default
 
 issue 714: work_item.type.statuses_by_type, and the Jira implementation reading

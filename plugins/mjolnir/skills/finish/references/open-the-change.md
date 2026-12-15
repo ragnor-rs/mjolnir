@@ -54,6 +54,10 @@ git -C <work-root> rev-parse --abbrev-ref --symbolic-full-name @{upstream}
 - **An upstream pointing at the base** is the hazard. Clear it before pushing, and say in the reply
   that it was found set.
 
+⛔ **A conflict step 6 found, or a base that moved ahead, is taken by merging the base into the
+item branch and pushing.** Never a rebase of the pushed branch and a force push, which the guard
+refuses: [`§ 2 → Which way history moves`](../../../config/schema/05-s2-code-host.md#which-way-history-moves-between-an-item-branch-and-its-base).
+
 ## 5. The pull request
 
 The rules are [`§ 6 → The pull request title and
