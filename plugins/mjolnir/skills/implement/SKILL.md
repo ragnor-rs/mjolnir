@@ -33,6 +33,10 @@ This file does not carry how to write software: the work is bounded by the item,
 the surface's, and what is here is the order the readings are taken in, which command answers each,
 and where the pass stops.
 
+⛔ A part only some runs take is in `references/`, named where it applies with its condition, and
+read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
+It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
+
 ## 1. Resolve, and say what was resolved
 
 ```bash
@@ -53,6 +57,11 @@ row also states which half the agent does and which this session keeps:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role implement \
   --model "<the model the harness told this session it runs on>"
 ```
+
+⛔ Every dispatch this role makes of an agent the toolkit ships, in any step or reference, carries
+the arguments `levels.py dispatch --agent <its name> --model "<this session's model>"` prints, its
+exit 5 asked first, and each `unapplied` and `report` line goes in the reply
+([§ 57](../../config/schema.md#what-a-role-does-with-its-level)).
 
 The facets this role reads: the branch model that decides which tree every edit lands in, the
 tracker port's capabilities and fallbacks, the language and register of the reply and anything this
@@ -201,20 +210,9 @@ invocation, never because an item looks like it needs one. For `practices.py dec
   the reply mentions none.
 - **It exits 1** ⇒ a source matches no file. That is a stop naming the glob, never a step run over
   the sources that did match.
-- **It exits 0** ⇒ the files it lists are read as part of the research, and the item's topics are
-  named from them and from the item: each thing the item touches that a practice could govern.
-  Where a file read states the practice, that is the answer. Where none does and `lookup` came back
-  true, write the question as
-  [§ 59 → What a lookup sends](../../config/schema.md#what-a-lookup-sends-and-what-it-may-not)
-  bounds it. ⛔ Before any is sent, hold the questions, one to a line, to the carrier and then to
-  the outward check, and send none that either refuses:
-
-  ```bash
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" questions --file <the questions> --root <work-root>
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the questions> --surface "a web search"
-  ```
-
-  Otherwise the topic is written as unstated, with why.
+- **It exits 0** ⇒ ⛔ read [`references/practices.md`](references/practices.md): the files it
+  lists are read as part of the research, a practice none of them states is looked up, and the
+  note is kept.
 
 **`research.py decide` exits 3** ⇒ no worker runs, and the research is done in this window:
 
@@ -222,49 +220,17 @@ invocation, never because an item looks like it needs one. For `practices.py dec
    in the form `research.py form` prints. It binds the documents to the tree the research reads.
    `research.py write --item <the item> --kind plan --file <the plan> --root <work-root>`.
 2. Read the code the change will touch, the tracker for an item covering the same outcome, and the
-   practices as above. Send the practice questions to `mjolnir:web-reader` where a subagent can be
-   dispatched, under the brief § 59 states, and search in this window otherwise; what comes back
-   goes through the ingestion step before it is read.
+   practices as `practices.py decide` answered. Send the practice questions to
+   `mjolnir:web-reader` where a subagent can be dispatched, under the brief § 59 states, and search
+   in this window otherwise; what comes back goes through the ingestion step before it is read.
 3. Keep the research, what was read and what could not be established, with `--kind research`.
 
-**`research.py decide` exits 0** ⇒ the research is handed over, in this order:
+**`research.py decide` exits 0** ⇒ ⛔ read
+[`references/research-workers.md`](references/research-workers.md): the research is handed to
+workers, each with its brief, and assembled from what they return.
 
-1. Hold the definitions with `research.py agent`. A refused definition is not dispatched, and the
-   research runs in this window, as above, with the refusal named in the reply.
-2. Write one brief per worker `decide` listed, in the form `research.py form` prints, carrying the
-   `scripts` and `skills_root` paths `decide` printed and `<work-root>` as the `tree` every worker
-   works from
-   ([§ 10](../../config/schema.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched)).
-   The `practices` brief carries only the questions held above and the findings format, and names
-   no item. Keep the plan **before any dispatch**:
-   `research.py write --item <the item> --kind plan --file <the plan> --root <work-root>`.
-3. Dispatch each worker with its brief: a `web` or `practices` brief to `mjolnir:web-reader`, every
-   other one to `mjolnir:researcher`. The spec reader runs the specification command above, and
-   decides nothing. ⛔ Every dispatch this role makes of an agent the toolkit ships, here and
-   below, carries the arguments `levels.py dispatch --agent <its name> --model "<this session's
-   model>"` prints, its exit 5 asked first, and each `unapplied` and `report` line goes in the
-   reply ([§ 57](../../config/schema.md#what-a-role-does-with-its-level)).
-4. Put what came back through the ingestion step, then assemble the research, naming every
-   worker's findings and what each could not establish, and keep it with `--kind research`. A
-   refusal that the tree moved means something wrote while the workers ran. Read the tree's status,
-   report what was written, put it back, and run the research again.
-
-Either way, where `practices.py decide` exited 0, write the note in the form `practices.py form`
-prints and keep it, before the implementation plan:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" keep --item <the item> --file <the note> --root <work-root>
-```
-
-A refusal is fixed and handed over again. What the practices reader found is written into the note
-as `looked_up`; what a `web` reader found for the item is the research's, and is not. A practice
-that was looked up and that the design follows is written into the project's record, with the
-address it was read at, so the next item reads it as stated:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" record --rule "<the practice, as one sentence>" \
-  --case "<what it governs here>" --source "<the address>" --root <work-root>
-```
+Either way, where `practices.py decide` exited 0, the note is kept before the implementation
+plan, as [`references/practices.md`](references/practices.md) states.
 
 **3. The implementation plan, written from the research and the note.** The change, one step to a
 line: what is written and where. Where the practices step ran, a line `Practices:` cites the note,
@@ -287,24 +253,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" decide
 ```
 
 - **It exits 3** ⇒ the project asks nothing, and the reply mentions no ask.
-- **It exits 0** ⇒ read what the item already records, against the plan kept now:
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" read --item <the item> --root <work-root>`.
-  An approval of this same plan lets this role write, and nothing is asked again. Otherwise write
-  the ask in the form `approach.py form` prints — the reading, the condition and the plan, which is
-  the kept implementation plan whole, line for line and in its order — and hold it to that form
-  and to the kept plan with
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" check --file <the ask> --item <the item> --root <work-root>`.
-  Put it to the person as one question, approve or decline. Record their answer as it came back:
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" record --item <the item> --answer approved|declined --given "<their words>" --by "<who gave it>" --root <work-root>`.
-  The record is bound to the plan it answered. Then read it back, and make no edit unless the read
-  says so:
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" read --item <the item> --root <work-root>`.
-- ⛔ **Only an exit of 0 from `read` lets this role write.** A decline ends the pass with the claim
-  and the tree kept, and the reply says so. No record, an edited record and unread comments are each
-  a stop, named as they came back. A plan the person asked to change is changed in the kept
-  implementation plan, kept again, and asked again.
-- ⛔ **A run that cannot reach a person stops here.** It states the setting as unanswerable and
-  never records an answer itself; the carrier refuses a record given by the route.
+- **It exits 0** ⇒ ⛔ read [`references/approach.md`](references/approach.md): the ask, the
+  record bound to the plan it answered, and the read that alone lets this role write.
 
 **On a return, and wherever the person corrects the design in the session, the correction is
 recorded with the fix this role writes for it** — [`§ 59 → A correction a person gives`](../../config/schema.md#a-correction-a-person-gives-and-where-it-goes)
@@ -355,25 +305,9 @@ reading
 cites records it as the best-supported intervention of any it weighed, because the author and the
 assertion are not in the same place.
 
-It is declined on its class.
-[`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
-retired the ask whose subject is how thoroughly this route works before it reaches the person's own
-act; its test is whether the act is the person's. Reading a test is not the person's act; the merge
-is.
-
-The cost of the decline is unmeasured on people. The per-item figure that reading offers was
-produced by a stand-in for a person, so what the stop would cost per item is unknown — and a stop
-that asks per item lands on every item, on the one person a project carrying no role-to-person map
-([`§ 27`](../../config/schema.md#27-the-role-to-person-map)) has. The effect figures are not the
-missing number and are not quoted in its place.
-
-This role does not answer the question about its own work instead: a self-check puts the author and
-the assertion back in one place. The next reader the discipline names — the reviewing role reading
-the diff that adds the test — partially recovers the separation; a project mapping no reviewing role
-has no second reader at all, which is
-[`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s
-argument for mapping one. Where the item keeps a ledger, the separation is structural rather than
-partial: step 6's test writer never saw the code, and the test critic reads what it wrote.
+⛔ Read [`references/test-reading.md`](references/test-reading.md) when this pass writes or
+changes a test: why the reading is declined, what the decline costs, and who reads the test
+instead.
 
 ## 6. The work
 
@@ -392,91 +326,19 @@ from is named in what the attempt returns.
 Every edit lands in `<work-root>` and nowhere else, by step 2 — including a file written through a
 tool that takes no root, which lands wherever the session is standing.
 
-**Where the project writes criteria before the work, the item's ledger is opened before the first
-edit.** That is `contract.scope` reading `item` or `grouping`
-([§ 46](../../config/schema.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)),
-and the stage is [§ 50](../../config/schema.md#the-stages-and-the-leg-that-carries-each)'s
-contract stage, which this role carries whether or not a pipeline runs. Where `ledger.py path`
-below already reports a ledger kept, the criteria written then stand and nothing is opened again.
-Otherwise, in this order:
-
-1. The proposed criteria are the condition step 3 read, one bullet each, worded as the item words
-   them.
-2. Dispatch `mjolnir:critic` in its `contract` use, handed the item and those criteria
-   ([§ 45](../../config/schema.md#the-four-uses)). Run its probes as § 45 states, and read
-   `critic.py tally`. Nothing counted ⇒ open the ledger. A counted finding is about the item's own
-   wording, which is the person's, so it is a bullet whose answer is a decision: asked in step 7's
-   form, and no ledger is opened over criteria a reader showed cannot be read.
-3. Open it: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" init --item <the item> --criterion
-   <a bullet> --root <work-root>`, with `--criterion` given once per bullet, in the item's order.
-
-A project stating `none`, the default, opens no ledger here, and the reply mentions none.
-
-**Where the item keeps a ledger, the test each criterion is read by is not this role's to write.**
-[§ 44 → The test a criterion is read by](../../config/schema.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)
-states the steps and what refuses each. Whether a ledger is kept is the carrier's answer:
+**The item's ledger.** Whether one is kept is the carrier's answer:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" path --item <the item> --root <work-root>
 ```
 
-Where it reports one kept, this role runs, per criterion with a test form:
+⛔ Read [`references/ledger.md`](references/ledger.md) when `contract.scope` reads `item` or
+`grouping`
+([§ 46](../../config/schema.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)),
+or when `path` reports a ledger kept: the contract stage, the test each criterion is read by, and
+each criterion tied to the tests that exercise it.
 
-1. The brief. The interface statement is this role's, and it says how a caller reaches the behaviour
-   and nothing of how the code does it.
-
-   ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" brief --item <the item> --criterion <id> \
-     --interface <a file stating how the behaviour is called> --path <each file to create> \
-     --root <work-root>
-   ```
-
-2. Dispatch `mjolnir:test-writer` with the brief as its whole prompt, its definition held first by
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" writer`.
-3. The red, taken with `--base <the branch the claim was cut from>` where the work is already in the
-   tree:
-
-   ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" test --item <the item> --criterion <id> \
-     --file <each file it wrote> --command <its command> --root <work-root>
-   ```
-
-4. Dispatch `mjolnir:critic` in its `test` use, handed the criterion, the brief, the test and the
-   red's output. Run its probes as
-   [§ 45](../../config/schema.md#a-finding-counts-only-where-it-was-reproduced) states, then:
-
-   ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" confirm --item <the item> --criterion <id> \
-     --findings <the file> --root <work-root>
-   ```
-
-   A test the critic caught is never patched here. It is removed and written again from step 1,
-   with `--findings <the file>` on the brief so the writer is handed what the last test missed.
-5. Whenever the tree is to be read against the criterion:
-
-   ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" record --item <the item> --criterion <id> \
-     --root <work-root>
-   ```
-
-⛔ **Nothing fixes when this happens in the pass**: before the work or after it, a criterion at a
-time or all at once. The order changes only where step 3 takes the red.
-
-**Where the item keeps a ledger, each criterion is tied to the tests that exercise it.**
-[`§ 55`](../../config/schema.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them) states
-what a criterion may name, what refuses it, and when a criterion has to name a scenario or a
-reason. This role ties them, since it knows which tests exercise the work:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ties.py" tie --item <the item> --criterion <id> \
-  --test <a test's id, once per test> [--reason <why no scenario covers it>] --root <work-root>
-```
-
-A refused tie names why the suites do not hold the test, and the test or the tie is fixed. A
-criterion nothing exercises is tied to a reason and no test. Then
-`ties.py check --item <the item> --root <work-root>` holds every tie to the tree, and on a change
-§ 15 judges a criterion naming neither a scenario nor a reason is a bullet unanswered. Running the
-named tests is not this leg's: the reviewing leg launches them.
+A project stating `none`, the default, opens no ledger here, and the reply mentions none.
 
 Nothing this pass writes carries a record of the pass that wrote it
 ([`§ An artifact states what is true now`](../../config/schema.md#an-artifact-states-what-is-true-now)).

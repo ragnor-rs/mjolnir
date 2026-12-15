@@ -285,11 +285,15 @@ def disagreements(gate_marks: list[tuple[int, int, str, str]], ours: list[Headin
 
 
 def cited_anchors(skills: Path) -> list[str]:
-    """Every distinct anchor a role carrier's SKILL.md cites the surface at, from the tree now."""
+    """Every distinct anchor a role's procedure cites the surface at, from the tree now.
+
+    ⛔ A role's procedure is its skill file and its references, read by the one reader that says
+    so: an anchor cited only in a reference is still one a run reaches.
+    """
     found: set[str] = set()
     pattern = re.compile(re.escape(SURFACE_NAME) + r"#([^)\s`]+)")
-    for path in sorted(skills.glob("*/SKILL.md")):
-        for match in pattern.finditer(path.read_text(encoding="utf-8")):
+    for skill in sorted(skills.glob(f"*/{config.SKILL_FILE}")):
+        for match in pattern.finditer(config.role_text(str(skill.parent))):
             name: str = match.group(1)
             found.add(name)
     return sorted(found)
@@ -366,6 +370,16 @@ def self_test() -> int:
     # Every anchor the skills cite prints exactly the unit the gate's outline bounds.
     cited = cited_anchors(Path(config.PLUGIN_ROOT) / "skills")
     check("the skills cite the surface", bool(cited), "no citation found under skills/")
+    # ... and an anchor a role cites in a reference alone is one of them.
+    with tempfile.TemporaryDirectory() as planted:
+        role = Path(planted, "planted")
+        Path(role, config.SKILL_REFERENCES).mkdir(parents=True)
+        Path(role, config.SKILL_FILE).write_text("# Planted\n", encoding="utf-8")
+        Path(role, config.SKILL_REFERENCES, "moved.md").write_text(
+            f"See [the rule](../../../config/{SURFACE_NAME}#planted-anchor).\n", encoding="utf-8")
+        check("an anchor cited in a reference alone is read",
+              cited_anchors(Path(planted)) == ["planted-anchor"],
+              f"read {cited_anchors(Path(planted))}")
     wrong: list[str] = []
     for name in cited:
         code, out, err = _captured(root, f"../../config/{SURFACE_NAME}#{name}")

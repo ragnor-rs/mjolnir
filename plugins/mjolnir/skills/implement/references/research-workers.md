@@ -1,0 +1,21 @@
+# Implement: the research handed to workers, design stage step 2
+
+**`research.py decide` exits 0** ⇒ the research is handed over, in this order:
+
+1. Hold the definitions with `research.py agent`. A refused definition is not dispatched, and the
+   research runs in this window, as the skill's `research.py decide` exits 3 arm states, with the
+   refusal named in the reply.
+2. Write one brief per worker `decide` listed, in the form `research.py form` prints, carrying the
+   `scripts` and `skills_root` paths `decide` printed and `<work-root>` as the `tree` every worker
+   works from
+   ([§ 10](../../../config/schema.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched)).
+   The `practices` brief carries only the questions the practices step held and the findings
+   format, and names no item. Keep the plan **before any dispatch**:
+   `research.py write --item <the item> --kind plan --file <the plan> --root <work-root>`.
+3. Dispatch each worker with its brief: a `web` or `practices` brief to `mjolnir:web-reader`, every
+   other one to `mjolnir:researcher`. The spec reader runs step 3's specification command, and
+   decides nothing. Each dispatch carries the levels the skill's step 1 states.
+4. Put what came back through the ingestion step, then assemble the research, naming every
+   worker's findings and what each could not establish, and keep it with `--kind research`. A
+   refusal that the tree moved means something wrote while the workers ran. Read the tree's status,
+   report what was written, put it back, and run the research again.

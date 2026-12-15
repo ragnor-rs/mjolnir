@@ -1228,6 +1228,31 @@ documents:
     # configuration supplies, so the citation goes through the surface and the edge is the one that
     # records where content flowed in rather than the one held against the text.
     - document: "plugins/mjolnir/skills/implement/SKILL.md"
+      may_name:
+        - "plugins/mjolnir/config/schema.md"
+        - "plugins/mjolnir/skills/implement/references/approach.md"
+        - "plugins/mjolnir/skills/implement/references/ledger.md"
+        - "plugins/mjolnir/skills/implement/references/practices.md"
+        - "plugins/mjolnir/skills/implement/references/research-workers.md"
+        - "plugins/mjolnir/skills/implement/references/test-reading.md"
+      derived_from:
+        - "plugins/mjolnir/config/schema.md"
+        - "docs/test-first-for-a-model-writer.md"
+    - document: "plugins/mjolnir/skills/implement/references/approach.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/implement/references/ledger.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/implement/references/practices.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/implement/references/research-workers.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    # The reasons the reading of a test is declined moved here with the cost of declining it, so
+    # this reference derives from the reading as the skill file does.
+    - document: "plugins/mjolnir/skills/implement/references/test-reading.md"
       may_name: ["plugins/mjolnir/config/schema.md"]
       derived_from:
         - "plugins/mjolnir/config/schema.md"
