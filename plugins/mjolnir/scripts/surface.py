@@ -285,13 +285,15 @@ def disagreements(gate_marks: list[tuple[int, int, str, str]], ours: list[Headin
 
 
 def cited_anchors(skills: Path) -> list[str]:
-    """Every distinct anchor a role carrier's SKILL.md cites the surface at, from the tree now."""
-    found: set[str] = set()
+    """Every distinct anchor a role carrier cites the surface at, from the tree now.
+
+    ⛔ A role's references are its procedure as much as its skill file (`config.role_text`), so
+    an anchor cited only from a reference is one a role follows and is collected with the rest.
+    """
     pattern = re.compile(re.escape(SURFACE_NAME) + r"#([^)\s`]+)")
-    for path in sorted(skills.glob("*/SKILL.md")):
-        for match in pattern.finditer(path.read_text(encoding="utf-8")):
-            name: str = match.group(1)
-            found.add(name)
+    found: set[str] = set()
+    for skill in sorted(skills.glob(f"*/{config.SKILL_FILE}")):
+        found.update(pattern.findall(config.role_text(str(skill.parent))))
     return sorted(found)
 
 
@@ -366,6 +368,22 @@ def self_test() -> int:
     # Every anchor the skills cite prints exactly the unit the gate's outline bounds.
     cited = cited_anchors(Path(config.PLUGIN_ROOT) / "skills")
     check("the skills cite the surface", bool(cited), "no citation found under skills/")
+
+    # ... the references included: an anchor cited only from a reference is collected, and one
+    # cited from neither file is not.
+    with tempfile.TemporaryDirectory() as planted:
+        role = Path(planted, "a-role")
+        (role / config.SKILL_REFERENCES).mkdir(parents=True)
+        (role / config.SKILL_FILE).write_text(f"[a]({SURFACE_NAME}#in-the-skill)\n",
+                                              encoding="utf-8")
+        reference = role / config.SKILL_REFERENCES / "moved.md"
+        reference.write_text(f"[b](../{SURFACE_NAME}#in-a-reference)\n", encoding="utf-8")
+        check("an anchor cited only from a reference is collected",
+              cited_anchors(Path(planted)) == ["in-a-reference", "in-the-skill"],
+              repr(cited_anchors(Path(planted))))
+        reference.write_text("nothing cited\n", encoding="utf-8")
+        check("and one cited from neither file is not",
+              cited_anchors(Path(planted)) == ["in-the-skill"], repr(cited_anchors(Path(planted))))
     wrong: list[str] = []
     for name in cited:
         code, out, err = _captured(root, f"../../config/{SURFACE_NAME}#{name}")
