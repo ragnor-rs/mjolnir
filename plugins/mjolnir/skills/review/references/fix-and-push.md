@@ -44,6 +44,9 @@ marker from the message as it bars one from the change's body. The staging mode 
 role's own entry, staging being per role
 ([`§ 6`](../../../config/schema/09-s6-commit-behaviour.md#what-staging-is-per-and-the-two-rules-that-hold-regardless)). ⛔
 **Once the branch is pushed, a fix is a second commit** — never an amend and a force push.
+⛔ **A conflict, or a base that moved ahead, is taken by merging the base into the item branch
+and pushing** — never a rebase, which rewrites the change's commits and needs a force push the
+guard refuses ([`§ 2 → Which way history moves`](../../../config/schema/05-s2-code-host.md#which-way-history-moves-between-an-item-branch-and-its-base)).
 Rewriting an open change's history is not implied by *review this*.
 
 Before each fix commit, ask what the branch admits, with the staged paths

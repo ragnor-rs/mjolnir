@@ -105,3 +105,9 @@ issue 700: the session-start sweep and the Stop hook's goal arm reading an item'
 tracker
 
 Looked up at: https://code.claude.com/docs/en/hooks
+
+## A branch with an open change takes its base by merge and push, never rebase and force push
+
+taking a moved or conflicting base into an item branch (issue 717)
+
+Looked up at: https://git-scm.com/docs/git-rebase

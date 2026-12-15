@@ -541,6 +541,35 @@ meets a squashed message the first time somebody merges by hand. So § 10's land
 **both** of its tests — content, then the host's own record — and gets no cheaper for the method
 being stated.
 
+### Which way history moves between an item branch and its base
+
+**History moves one way: the base is merged into an item branch, and nothing is merged onto a
+held branch.** A held branch is the integration branch or one [`protected`](#how-a-pull-request-lands)
+names, which are the branches a change lands on and the branches a release moves between.
+
+| where the history moves | how | never |
+|---|---|---|
+| **into an item branch**, from a base that moved or that it conflicts with | the base merged into the item branch, the conflicts resolved in that merge, and the branch pushed | a rebase of a pushed item branch, which rewrites published commits and needs a force push |
+| **onto a held branch**, a change landing | the host's merge of the change, by `method` above | a merge commit, under `squash` and `rebase` |
+| **onto a held branch**, from its own remote | a fast-forward, `--ff-only`, or for a pull `--rebase` | a pull or merge stating neither, which writes a merge commit wherever the local branch moved |
+| **one held branch onto another**, a release onto the integration branch | a rebase or a fast-forward | a merge commit |
+
+**The item branch takes the merge, because it is the branch nobody else lands from.** Its commits
+are what a change's reviewers read and what a recorded approval names, so rewriting them invalidates
+both; the merge commit it gains is squashed or rebased away when the change lands under `squash` or
+`rebase`. ⛔ A role that meets a conflict merges the base in and pushes, and never asks a person to
+run a force push for it.
+
+**Under `merge_commit` the host's merge of a change is the one merge commit a held branch takes.**
+That is the project's stated method, and the reader admits it rather than refusing it: the method
+is a choice of how a change lands, and an adopter states it. Every other merge commit is refused as
+under the other two methods — a local merge or pull stating no linear form, and a push carrying a
+commit with two parents. The configuration reader says which of the three applies, under
+`history` in what it prints.
+
+[§ 7 → Which way a branch's history moves, held at the call](10-s7-carrier.md#which-way-a-branchs-history-moves-held-at-the-call)
+states the guard that holds both rules and what each of its refusals names.
+
 ### What a pull request title opens with
 
 ```yaml
