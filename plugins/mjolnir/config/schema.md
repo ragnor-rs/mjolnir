@@ -72,8 +72,9 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The rail under the authorship rule, and the three halves it cannot reach
   - The pull request title and body
 - 7. Carrier
-  [10-s7-carrier.md](schema/10-s7-carrier.md) · 42.5 KB
+  [10-s7-carrier.md](schema/10-s7-carrier.md) · 45.1 KB
   - An item a project routes to a carrier of its own
+  - An item routed to the person
   - Invocation
   - A hook in a project that states no configuration
   - What a hook can establish about the role it is running under
@@ -166,7 +167,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - When a save is owed, and the boundary it names
   - The artifact's form is the carrier's, not the role's
 - 24. Session restore — the readings a pass is resumed from
-  [27-s24-session-restore--the-readings-a-pass-is.md](schema/27-s24-session-restore--the-readings-a-pass-is.md) · 22.7 KB
+  [27-s24-session-restore--the-readings-a-pass-is.md](schema/27-s24-session-restore--the-readings-a-pass-is.md) · 22.8 KB
   - What a person needs to choose the work, and where the rest is kept
   - What a load may not assume survived
   - The plan a person stated for the next session

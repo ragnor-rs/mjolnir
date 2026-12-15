@@ -1744,6 +1744,7 @@ documents:
         - "plugins/mjolnir/skills/finish/references/no-host-runs.md"
         - "plugins/mjolnir/skills/finish/references/open-the-change.md"
         - "plugins/mjolnir/skills/finish/references/person-checks.md"
+        - "plugins/mjolnir/skills/finish/references/person-route.md"
         - "plugins/mjolnir/skills/finish/references/person-on-host.md"
         - "plugins/mjolnir/skills/finish/references/qa-batch.md"
         - "plugins/mjolnir/skills/finish/references/red-run.md"
@@ -1802,6 +1803,9 @@ documents:
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/person-route.md"
+      may_name: ["plugins/mjolnir/config/schema/10-s7-carrier.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/qa-batch.md"
       may_name: ["plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md"]
@@ -1945,6 +1949,7 @@ documents:
         - "plugins/mjolnir/skills/review/references/fix-and-push.md"
         - "plugins/mjolnir/skills/review/references/ledger-readings.md"
         - "plugins/mjolnir/skills/review/references/local-checks.md"
+        - "plugins/mjolnir/skills/review/references/person-route.md"
         - "plugins/mjolnir/skills/review/references/plan-not-run.md"
         - "plugins/mjolnir/skills/review/references/red-run.md"
         - "plugins/mjolnir/skills/review/references/several-roots.md"
@@ -1984,6 +1989,9 @@ documents:
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
         - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/person-route.md"
+      may_name: ["plugins/mjolnir/config/schema/10-s7-carrier.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/review/references/plan-not-run.md"
       may_name: []
@@ -2083,6 +2091,7 @@ documents:
         - "plugins/mjolnir/skills/start/references/built.md"
         - "plugins/mjolnir/skills/start/references/claim-refused.md"
         - "plugins/mjolnir/skills/start/references/grouping-run.md"
+        - "plugins/mjolnir/skills/start/references/person-route.md"
         - "plugins/mjolnir/skills/start/references/pipeline.md"
         - "plugins/mjolnir/skills/start/references/several-roots.md"
         - "plugins/mjolnir/skills/start/references/yields.md"
@@ -2097,6 +2106,9 @@ documents:
       may_name:
         - "plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md"
         - "plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/start/references/person-route.md"
+      may_name: ["plugins/mjolnir/config/schema/10-s7-carrier.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/pipeline.md"
       may_name:
@@ -2458,6 +2470,7 @@ documents:
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md"
+        - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
