@@ -14,4 +14,6 @@ reply. What the first pass's reply carries:
   could not be answered, said as unanswered;
 - that the reviewing role is being entered, and on what — or that the project maps none and this
   pass is continuing to step 7 instead;
-- anything that could not be established, and anything needing the person, asked with the options.
+- anything that could not be established, and each design decision the change carries for the
+  merge ask, named and not asked, by
+  [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).

@@ -11,9 +11,10 @@ and size, and the subsections it holds; a citation names the part's file and a h
   [02-the-file-itself.md](schema/02-the-file-itself.md) · 8.9 KB
   - A key the surface declares nowhere
 - The loop
-  [03-the-loop.md](schema/03-the-loop.md) · 54.3 KB
+  [03-the-loop.md](schema/03-the-loop.md) · 57.3 KB
   - What carries the item forward, and where it stops to ask
   - Nothing is deferred
+  - A design question is asked before the first edit, and never after it
   - An artifact states what is true now
   - What an acceptance condition is written as
   - What earns a test, and what makes its red believable

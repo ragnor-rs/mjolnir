@@ -188,10 +188,10 @@ over on, and the one that ends the returns and that a merge the project's settin
 **The first is the session's own reading and the second is never.**
 
 **Handed over** means: **the implementing session reads the item's own stated acceptance condition
-as answered in the tree, and nothing that condition raised is waiting on a person.** What that
-condition is written as is [below](#what-an-acceptance-condition-is-written-as). It is not the diff
-looking finished — an item whose condition nobody can answer yet has not reached this state, and
-the session says so rather than continuing. Where the item states no such condition, which §4.4
+as answered in the tree, and nothing it raised waits on a person but a decision carried to the
+merge ask.** What that condition is written as is [below](#what-an-acceptance-condition-is-written-as).
+It is not the diff looking finished: an item whose condition nobody can answer yet has not reached
+it, and the session says so. Where the item states no such condition, which §4.4
 makes a legitimate configuration, that is reported as unavailable rather than skipped and the state
 is held against the item's stated outcome instead. This is the one reading on the route the session
 gives about its own work, which the surface refuses for a `done:` check by name (§13). It is
@@ -467,7 +467,9 @@ fourteen to anything choosing between them.
 
 **A work item is delivered whole.** A role that reaches a question it cannot answer **asks**,
 and waits for the answer. It does not note the question, pick a default and carry on, and it does
-not hand the question forward as a follow-up item for the same work.
+not hand the question forward as a follow-up item for the same work. Where in the route a design
+question is put is [the next section](#a-design-question-is-asked-before-the-first-edit-and-never-after-it)'s:
+before the first edit, and after it only through the merge ask, which no merge passes unanswered.
 
 **The asking form is stated, so that asking costs less than deferring:** the question, the options,
 what each one costs, and which the role recommends. A question with no options is the role handing
@@ -493,13 +495,13 @@ smallest form of it.
 
 **The correction is the work, never the text.** A finding against a reply is answered by doing
 what the reply named, in the same turn, under the current branch, pull request and item — or by
-asking the one question that blocks it, in the form this section already gives. The reply itself
-is not rewritten and no span of it is replaced: the sentence that named the work stands, and what
-comes back is what the work did. A check that asked for the parked span and its replacement got
-the cheapest compliant answer — deleting the sentence naming the parked work: over that check's
-whole record, three real parkings were caught, three sentences were rewritten, and no work item
-moved. **So no rule here bounds the length of a correction**, because no correction here is prose;
-the figures are recorded beside the check that holds this.
+asking the one question that blocks it, in this section's form and where the next section puts
+it. The reply itself is not rewritten and no span of it is replaced: the sentence that named the
+work stands, and what comes back is what the work did. A check that asked for the parked span and
+its replacement got the cheapest compliant answer — deleting the sentence naming the parked work:
+over that check's whole record, three real parkings were caught, three sentences were rewritten,
+and no work item moved. **So no rule here bounds the length of a correction**, because no
+correction here is prose; the figures are recorded beside the check that holds this.
 
 **There is no exception for separate work.** Work a role finds while an item is in hand is done in
 that item, before the merge — a review finding, a dormant defect, a gap in a neighbouring path —
@@ -508,9 +510,10 @@ item filed out of a pass is the same deferral with a number on it. The test this
 carried, whether the item's acceptance check passes without the work, admitted exactly the dormant
 findings, which are the ones nobody returns to — measured on #639, where a reproduced review
 finding was being filed under it. Where the work needs a decision, the one question that blocks it
-is asked, and filing is not an answer to that question. An item a person asks to have filed is the
-filing role's request and not a role's own, and nothing here stops it. The gate on the change reads
-the body and its threads for work handed to another item, and refuses the merge over it.
+is asked where the next section puts it, and filing is not an answer to that question. An item a
+person asks to have filed is the filing role's request and not a role's own, and nothing here stops
+it. The gate on the change reads the body and its threads for work handed to another item, and
+refuses the merge over it.
 
 The relation is claimed where it holds and not as a formality. Where the tracker records
 dependencies, a genuine blocker is recorded as one rather than as a prose line; but an item every
@@ -523,6 +526,45 @@ gives for authorship: a defect a project can configure away is a defect the tool
 a gap *reads* as diligence, so a role that writes a thorough known-costs section scores better with
 a reader than one that stops and asks, and that version of the defect is the one that survives
 review.
+
+### A design question is asked before the first edit, and never after it
+
+**The person is asked about an item's design before the implementing leg writes its first edit,
+and not again until the merge ask.** Before that edit the questions are the design stage's
+([§ 47](50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)), the go on the
+approach where a project asks for one
+([§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)),
+and the contract stage's questions about the item's own wording, which run before any writer does.
+Measured on an adopter: a reviewing pass, fixing a critic's finding with two readings, stopped
+mid-fix to ask whether a self-service data delete keeps a patient's confirmed bookings, and the
+person answered that the question did not belong there.
+
+⛔ **From the first edit to the merge ask, no leg puts a design question to the person** through
+the harness's question tool or in a reply — the implementing leg, a return, and a reviewing pass
+fixing a finding alike. A decision that arises in that span takes one of two routes:
+
+- **Settled by the role.** Where the item's acceptance wording or the behaviour the code already
+  has supports one reading, the role takes that reading. The reply and the change's body state the
+  choice, the other readings and why this one, and the merge ask names it, so the person decides
+  the merge on it.
+- **Carried to the merge ask.** Where neither settles it, the decision is the person's and the role
+  picks no side. The leg ends without asking, handing over with the decision named, and the change
+  is opened with it stated in its body. A ledger criterion it governs stands uncovered with the
+  decision as its reason
+  ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)),
+  so no return is spent on it. The merge ask puts it beside the merge, and no merge policy admits
+  such a change in the ask's place
+  ([§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)).
+  An answer choosing a side is a return to the implementing leg on that side, and nothing merges
+  before the answer.
+
+A decision that could be foreseen from the item is not left for either route: the design stage is
+where it is raised. This section adds no setting, and a project stating nothing is held to it.
+
+The asks other sections own are not design questions and are unchanged by it: a spend, a dispatch's
+go, a model family above the session's, a command a guard holds
+([above](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)), the go on a changed plan where a
+project asks for one on the approach (§ 43), and a stop for the person at a spent return budget.
 
 ### An artifact states what is true now
 
