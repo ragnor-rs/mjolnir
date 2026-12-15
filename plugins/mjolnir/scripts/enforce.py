@@ -67,7 +67,8 @@ import tempfile
 import time
 from pathlib import Path
 from urllib.parse import quote
-from typing import TYPE_CHECKING, Callable, Mapping, Protocol, Sequence, TextIO, TypedDict, Union
+from typing import (TYPE_CHECKING, Callable, Iterator, Mapping, Protocol, Sequence, TextIO,
+                    TypedDict, Union)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -1671,7 +1672,13 @@ def _held_branches(directory: str, protected: Value, git: GitRun,
 
 def local_merge(command: str, cwd: str, protected: Value,
                 git: GitRun | None = None) -> LocalMerge | None:
-    """The local merge this call makes into a held branch, else None.
+    """The first local merge this call makes into a held branch, else None."""
+    return next(local_merges(command, cwd, protected, git=git), None)
+
+
+def local_merges(command: str, cwd: str, protected: Value,
+                 git: GitRun | None = None) -> Iterator[LocalMerge]:
+    """Every local merge this call makes into a held branch, in the call's order.
 
     What comes back names the branch merged into, the directory, and the refs it
     merges that are **changes** -- a ref that is the held branch's own upstream
@@ -1728,9 +1735,9 @@ def local_merge(command: str, cwd: str, protected: Value,
                 if ref in OWN_UPSTREAM or plain == branch:
                     continue
                 changes.append((ref if verb == "merge" else f"{remote}/{plain}", plain))
-            return {"into": branch, "dir": here, "changes": changes,
-                    "linear": linear_flags(verb, rest)}
-    return None
+            yield {"into": branch, "dir": here, "changes": changes,
+                   "linear": linear_flags(verb, rest)}
+            break
 
 
 def change_on_this_branch(slug: str,
@@ -1911,13 +1918,15 @@ LINEAR_METHODS = {"squash", "rebase"}
 PUSH = "push"
 FORCE_FLAGS = {"--force", "--force-with-lease", "--force-if-includes"}
 PUSH_VALUE_FLAGS = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
-PUSH_DELETES = {"--delete", "-d", "--all", "--mirror", "--tags"}
+PUSH_DELETES = {"--delete", "-d", "--all", "--mirror"}
+TAGS_ONLY = "--tags"
 LINEAR_MERGE_FLAGS = {"--ff-only", "--squash"}
 LINEAR_PULL_FLAGS = {"--ff-only", "--rebase", "-r"}
 NOT_LINEAR_FLAGS = {"--no-ff", "--no-rebase", "--rebase=false"}
 HOST_MERGE_FLAGS = {"--merge": "merge", "-m": "merge", "--squash": "squash", "-s": "squash",
                     "--rebase": "rebase", "-r": "rebase"}
-MERGE_METHOD_FIELD = re.compile(r"merge_method[\"']?\s*[=:]\s*[\"']?(?P<method>[a-z_]+)")
+MERGE_METHOD_FIELD = re.compile(
+    r"merge_method\\?[\"']?\s*[=:]\s*\\?[\"']?(?P<method>[a-z_]+)")
 
 
 class Push(TypedDict):
@@ -1935,6 +1944,8 @@ def linear_flags(verb: str, rest: Sequence[str]) -> bool:
     ⛔ Read off the call alone: a git setting that would make a bare pull
     fast-forward only is not read, so the call states the flag or is refused.
     """
+    if verb == "pull" and "--ff-only" in rest:
+        return True
     if any(word in NOT_LINEAR_FLAGS for word in rest):
         return False
     stated = LINEAR_MERGE_FLAGS if verb == "merge" else LINEAR_PULL_FLAGS
@@ -1985,7 +1996,10 @@ def pushes(command: str, cwd: str, git: GitRun | None = None) -> list[Push]:
                 code, configured = runner(here, ["config", "--get", f"branch.{current}.remote"])
                 remote = configured if code == 0 and configured else REMOTE
             updates: list[tuple[str, str, bool]] = []
-            for spec in named[1:] or ([current] if current else []):
+            # ⚠️ `--tags` naming no branch pushes tags alone; naming one, it
+            # updates that branch beside them, and the branch is read.
+            alone = [current] if current and TAGS_ONLY not in rest else []
+            for spec in named[1:] or alone:
                 plus = spec.startswith("+")
                 source, sep, target = spec.lstrip("+").partition(":")
                 if sep and not source:
@@ -2056,23 +2070,20 @@ def history_guard(config: Reading, command: str, cwd: str, *, host: HostRun | No
                 f"This command lands a change by a merge commit, and this project lands by "
                 f"`{stated}` (`{LANDING_METHOD}`), so its integration branch takes no merge "
                 f"commit ({HISTORY_RULE}; {HISTORY_CITATION}). Name `--{stated}` on the merge.")
-        return {}
-    merging = local_merge(command, cwd, protected, git=git)
-    if merging is not None and not merging["linear"]:
-        return _deny(
-            f"This command merges into `{merging['into']}`, which is held, and states none of "
-            f"`--ff-only`, `--squash` or (for a pull) `--rebase`, so it may write a merge commit "
-            f"onto it ({HISTORY_RULE}; {HISTORY_CITATION}). A held branch takes work by the "
-            f"host's merge of a change, and its own remote by `--ff-only`.")
+    for merging in local_merges(command, cwd, protected, git=git):
+        if not merging["linear"]:
+            return _deny(
+                f"This command merges into `{merging['into']}`, which is held, and states none "
+                f"of `--ff-only`, `--squash` or (for a pull) `--rebase`, so it may write a merge "
+                f"commit onto it ({HISTORY_RULE}; {HISTORY_CITATION}). A held branch takes work "
+                f"by the host's merge of a change, and its own remote by a fast-forward.")
     for push in pushes(command, cwd, git=git):
         for source, branch, plus in push["updates"]:
             if _held_name(push["dir"], branch, protected, runner):
-                tracked = f"refs/remotes/{push['remote']}/{branch}"
-                code, _ = runner(push["dir"], ["rev-parse", "--verify", "-q", tracked])
-                span = ([source or "HEAD", f"^{tracked}"] if code == 0
-                        else [source or "HEAD", "--not", f"--remotes={push['remote']}"])
-                code, merge = runner(push["dir"], ["rev-list", "--min-parents=2",
-                                                   "--max-count=1", *span])
+                span = _held_span(push["dir"], push["remote"], source or "HEAD", protected,
+                                  runner)
+                code, merge = (1, "") if span is None else runner(
+                    push["dir"], ["rev-list", "--min-parents=2", "--max-count=1", *span])
                 if code != 0:
                     return _deny(
                         f"This command pushes to `{branch}`, which is held, and which commits "
@@ -2081,9 +2092,10 @@ def history_guard(config: Reading, command: str, cwd: str, *, host: HostRun | No
                 if merge:
                     return _deny(
                         f"This command pushes `{merge[:12]}`, a commit with more than one "
-                        f"parent, onto `{branch}`, which is held ({HISTORY_RULE}; "
-                        f"{HISTORY_CITATION}). A held branch takes work by the host's merge of "
-                        f"a change; rebuild the branch without the merge commit.")
+                        f"parent that no held branch on `{push['remote']}` holds yet, onto "
+                        f"`{branch}`, which is held ({HISTORY_RULE}; {HISTORY_CITATION}). A held "
+                        f"branch takes work by the host's merge of a change; rebuild the branch "
+                        f"without the merge commit.")
                 continue
             if not (plus or push["forced"]):
                 continue
@@ -2100,6 +2112,27 @@ def history_guard(config: Reading, command: str, cwd: str, *, host: HostRun | No
                     f"commits ({HISTORY_RULE}; {HISTORY_CITATION}). Merge the base into the "
                     f"branch and push without force; a fix is a further commit.")
     return {}
+
+
+def _held_span(directory: str, remote: str, source: str, protected: Value,
+               git: GitRun) -> list[str] | None:
+    """The `rev-list` span of what a push brings that no held branch on the remote holds.
+
+    ⛔ Every held branch's copy on the remote is excluded, so a fast-forward of one
+    held branch onto another carries nothing new; an item branch's own copy is
+    not, since a merge commit pushed there first is still new to every held one.
+    Where the remote has no held branch at all, everything on the remote is. None
+    where the remote's branches could not be listed.
+    """
+    prefix = f"refs/remotes/{remote}/"
+    code, listed = git(directory, ["for-each-ref", "--format=%(refname)", prefix])
+    if code != 0:
+        return None
+    held = [ref for ref in listed.split()
+            if ref != prefix + "HEAD"
+            and _held_name(directory, ref[len(prefix):], protected, git)]
+    return ([source, *(f"^{ref}" for ref in held)] if held
+            else [source, "--not", f"--remotes={remote}"])
 
 
 def _open_changes(slug: str | None, branch: str,
@@ -3383,10 +3416,15 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
     # still one, and a person asked at the prompt would be approving it (§ 2).
     direction = history_guard(loaded, command, str(payload.get("cwd") or "."), host=host,
                               git=git)
-    if direction and (not refused or as_block(refused.get("hookSpecificOutput")).get(
-            "permissionDecision") == "ask"):
+    if direction:
+        # ⛔ Where the record refuses too, both are named, the direction first: a
+        # session sent only for the approval would get one for a merge this
+        # guard then refuses (§ 7).
+        held = as_block(refused.get("hookSpecificOutput")) if refused else {}
         asked.clear()
-        refused = direction
+        refused = direction if held.get("permissionDecision") != "deny" else _deny(
+            f"{as_block(direction['hookSpecificOutput'])['permissionDecisionReason']} "
+            f"And separately: {held.get('permissionDecisionReason')}")
     # ⛔ Settled on every call, and not only where it asks: the note is what the
     # exit event records an approval from, so a note a declined prompt left
     # behind is replaced or removed by the next answer to the same call rather
@@ -4511,11 +4549,13 @@ def _a_host(comments: list[str] | None = None, number: int | None = 7, code: int
 
 def _a_git(branch: str | None = "a-base", remotes: Sequence[str] = ("a-remote",),
            defaults: dict[str, str] | None = None,
-           commits: dict[str, str] | None = None, merges: str | None = "") -> GitRun:
+           commits: dict[str, str] | None = None, merges: str | None = "",
+           covers: Sequence[str] = ()) -> GitRun:
     """A stand-in for the local repository, answering the reads a local merge makes.
 
     `merges` is what a read of the commits with two parents prints: none by
-    default, and None where that read fails.
+    default, and None where that read fails. A span excluding one of `covers`
+    finds none, as a merge commit that ref already holds is not new to it.
 
     ⛔ Placeholder names: `a-base` is what the remote records as its default, and
     nothing here names a branch any project has.
@@ -4535,7 +4575,11 @@ def _a_git(branch: str | None = "a-base", remotes: Sequence[str] = ("a-remote",)
             ref = args[-1].removesuffix("^{commit}")
             return (0, held[ref]) if ref in held else (1, "")
         if args[0] == "rev-list":
+            if any(f"^{ref}" in args for ref in covers):
+                return 0, ""
             return (0, merges) if merges is not None else (1, "")
+        if args[0] == "for-each-ref":
+            return 0, "\n".join(ref for ref in held if ref.startswith(args[-1]))
         return 1, ""
 
     return run
@@ -6565,6 +6609,53 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                   (denied(answered) and stated in reason(answered)
                    and HISTORY_CITATION in reason(answered)) if refused_here
                   else answered == {}, reason(answered)[:200])
+
+        out.append("")
+        out.append("Every call in a command is read, whatever comes before it:")
+        answered = history_call("git push --force a-remote a-work-branch && gh pr merge 7 --squash")
+        check("a force push beside a host merge is still read",
+              denied(answered) and "force-pushes" in reason(answered), reason(answered)[:200])
+        answered = history_call("git pull --ff-only && git merge a-remote/a-base", git=_a_git())
+        check("a linear pull before a merge does not hide the merge",
+              denied(answered) and HISTORY_CITATION in reason(answered), reason(answered)[:200])
+        check("a force push naming a branch beside `--tags` is read",
+              denied(history_call("git push --force --tags a-remote a-work-branch")))
+        check("and `--tags` alone updates no branch, so nothing is read for it",
+              history_call("git push --force --tags", code=1) == {})
+        check("a push onto a held branch beside `--tags` is read",
+              denied(history_call("git push --tags a-remote a-base",
+                                  git=_a_git(merges=A_LATER_HEAD))))
+        escaped = ("curl -X PUT -d \"{\\\"merge_method\\\":\\\"squash\\\"}\" "
+                   "https://api.github.invalid/repos/an-owner/a-repository/pulls/7/merge")
+        check("an endpoint body with escaped quotes is read for its method",
+              host_merge_method(escaped) == "squash", repr(host_merge_method(escaped)))
+        check("a pull stating `--ff-only` beside `--no-rebase` is a fast-forward",
+              linear_flags("pull", ["--no-rebase", "--ff-only"]))
+        both = {"refs/remotes/a-remote/a-base": A_HEAD,
+                "refs/remotes/a-remote/release/one": A_HEAD}
+        check("a fast-forward of one held branch onto another carries no new merge commit",
+              history_call("git push a-remote a-base:release/one", project=guarded_release,
+                           git=_a_git(commits=both, merges=A_LATER_HEAD,
+                                      covers=("refs/remotes/a-remote/a-base",))) == {})
+        check("and a merge commit no held branch holds is still refused on the same push",
+              denied(history_call("git push a-remote a-base:release/one",
+                                  project=guarded_release,
+                                  git=_a_git(commits=both, merges=A_LATER_HEAD))))
+        prompting_squash = _a_config([])
+        as_block(prompting_squash.data["host"])["landing"] = {
+            "unrecorded_merge": UNRECORDED_PROMPT, "method": "squash"}
+        answered = guard_answer(_call("gh pr merge 7 --merge", mode="default"),
+                                config=prompting_squash, now=1000.0, store=fresh("history"),
+                                host=_a_host(comments=[]))
+        check("a merge commit the project would put to the person is refused instead",
+              denied(answered) and HISTORY_CITATION in reason(answered), reason(answered)[:200])
+        squashing = _a_config([])
+        as_block(squashing.data["host"])["landing"] = {"method": "squash"}
+        answered = guard_answer(_call("gh pr merge 7 --merge"), config=squashing, now=1000.0,
+                                store=fresh("history"), host=_a_host(comments=[]))
+        check("a merge commit with no record names both refusals, the direction first",
+              denied(answered) and reason(answered).index(HISTORY_CITATION)
+              < reason(answered).index("--question"), reason(answered)[:300])
 
         check("a configuration that does not resolve refuses a local merge into the "
               "integration branch",

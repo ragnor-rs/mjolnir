@@ -13385,15 +13385,15 @@ def classification_for(data: Block, labels: list[str]) -> Block:
 # it from the one place the guard (§ 7) reads the method from.
 INTO_AN_ITEM_BRANCH = ("the base merged into the item branch and pushed; never a rebase of a "
                        "pushed item branch and a force push")
+LINEAR_FORMS = ("a local merge or pull only in a form that writes no merge commit "
+                "(`--ff-only`, `--squash`, or a pull's `--rebase`)")
 ONTO_A_HELD_BRANCH = {
-    "squash": "a change by the host's squash merge; the branch's own remote by `--ff-only`; "
-              "no merge commit by any route",
-    "rebase": "a change by the host's rebase merge; the branch's own remote by `--ff-only`; "
-              "no merge commit by any route",
-    "merge_commit": "a change by the host's merge, as that change's one merge commit; the "
-                    "branch's own remote by `--ff-only`; no other merge commit, so a local merge "
-                    "or pull without a linear form and a push carrying a merge commit are "
-                    "refused as under the other methods",
+    "squash": f"a change by the host's squash merge; {LINEAR_FORMS}; no merge commit by any route",
+    "rebase": f"a change by the host's rebase merge; {LINEAR_FORMS}; no merge commit by any route",
+    "merge_commit": f"a change by the host's merge, as that change's one merge commit; "
+                    f"{LINEAR_FORMS}; no other merge commit, so a push carrying a merge commit "
+                    f"no held branch on the remote holds yet is refused as under the other "
+                    f"methods",
 }
 
 
@@ -13405,7 +13405,6 @@ def history_direction(method: Value) -> Block:
     """
     stated = str(method) if isinstance(method, str) else ""
     return {
-        "method": stated or None,
         "into_an_item_branch": INTO_AN_ITEM_BRANCH,
         "onto_a_held_branch": ONTO_A_HELD_BRANCH.get(
             stated, "unstated: `host.landing.method` names none of the three methods"),
@@ -18222,6 +18221,16 @@ def self_test() -> int:
           history_said["host_merge_commit_admitted"] is True
           and "no other merge commit" in str(history_said["onto_a_held_branch"]),
           repr(history_said))
+    with open_surface(SURFACE) as handle:
+        landing_facts = surface_facts(handle.read())
+    for method in ("rebase", "merge_commit"):
+        landing_example = _example_meeting("host.landing.method", method)
+        check(f"an example states `host.landing.method: {method}`", landing_example is not None)
+        if landing_example is not None:
+            printed = _resolve(copy.deepcopy(landing_example), EXAMPLES, landing_facts,
+                               False).to_dict()
+            check(f"and the reader prints `history` for it as `{method}` states it",
+                  printed.get("history") == history_direction(method), repr(printed.get("history")))
     check("and every method says an item branch takes its base by a merge, never a force push",
           all("never a rebase" in str(history_direction(m)["into_an_item_branch"])
               for m in ("squash", "rebase", "merge_commit")))

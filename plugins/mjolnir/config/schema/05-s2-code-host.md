@@ -457,7 +457,7 @@ host:
     delete_branch: host | procedure | never    # which side deletes the remote ref afterwards; required
     approval_covers: commit | content          # what a merge approval covers; default: commit
     admin_override: refused | allowed          # whether a merge may override the host's protections; default: refused
-    protected: ["release/*"]                   # branches a local merge into is held, beside the integration branch; default: []
+    protected: ["release/*"]                   # branches held beside the integration branch; default: []
     bases: ["release/*"]                       # branches a pull request lands on, beside the integration branch; default: []
     unrecorded_merge: deny | prompt            # what a merge no approval covers gets; default: deny
 ```
@@ -502,34 +502,40 @@ It reaches the remote ref and nothing else. The local branch and the tree are
 is one of the ways a landed claim stops existing, and that release's own test is *landed or held
 here* either way.
 
-**`approval_covers` is read by [§ 7's guard on a merge](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)
-and by nothing else.** `commit` is the rule stated there. `content` keeps an approval across a push
-that leaves the change's diff against its base the same — a rebase onto the base is the case. What
-is compared is every line of the diff but the line numbers and blob names. **A diff that could
-not be read whole keeps nothing**: a binary file it does not show, a commit the host no longer
-answers for, or a size the host refuses. What it does not see is position: one hunk moved
-between two places whose surrounding lines are identical reads as the same diff.
+**`approval_covers` is read by [§ 7's guard on a
+merge](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads) and by nothing else.** `commit`
+is the rule stated there. `content` keeps an approval across a push that leaves the change's diff
+against its base the same — the base merged in without a conflict is the case. What is compared is
+every line of the diff but the line numbers and blob names. **A diff that could not be read whole
+keeps nothing**: a binary file it does not show, a commit the host no longer answers for, or a size
+the host refuses. What it does not see is position: one hunk moved between two places whose
+surrounding lines are identical reads as the same diff.
 
-**`admin_override` and `protected` are read by the same guard and by nothing else**, and each
-widens or narrows one route [§ 7 → Every route to a merge](10-s7-carrier.md#every-route-to-a-merge-is-held-to-the-one-record)
-names. `refused` is the value a project stating nothing gets: an override of what the host holds the
-integration branch to is a merge the host's own protections did not admit, so it is one the project
-says it allows rather than one the guard assumes. `protected` adds branches to the integration
-branch, which is derived and never stated here, and a glob in it is matched against the whole
-branch name.
+**`admin_override` and `protected` are read by the same guard and by nothing else**, and each widens
+or narrows a route [§ 7 → Every route to a
+merge](10-s7-carrier.md#every-route-to-a-merge-is-held-to-the-one-record) names. `refused` is the
+value a project stating nothing gets: an override of what the host holds the integration branch to
+is a merge the host's own protections did not admit, so it is one the project says it allows rather
+than one the guard assumes. `protected` adds branches to the integration branch, which is derived
+and never stated here, and a glob in it is matched against the whole branch name. `protected` also
+widens what [the direction rule](#which-way-history-moves-between-an-item-branch-and-its-base)
+holds: a local merge into a branch it names, and a push onto one, are held to it as the integration
+branch is.
 
-**`bases` says where a change lands when that is not the integration branch alone**, and a role
-that reads landed work reads it on every branch the list matches as well as on the integration
-branch. Some projects merge each change into a grouping branch and move the integration branch
-only at release, by fast-forward or by a merge of the grouping branch. Read on the integration
-branch alone, the weeks between two releases show no landed work. Each glob is matched against
-the whole branch name, on the remote's copy where the integration branch is read there. **A
-change is counted once, on the first branch it landed on**: a commit reached from several
-branches is one change, and a merge whose other parent is already on one of those branches'
-first-parent history only moves landed work between them, so it is not a change of its own. An
-empty list, which is what a project stating nothing gets, reads the integration branch alone,
-exactly as before the key existed. It is not `protected`: one says where a local merge is held
-and the other where work lands, and a project may state either without the other.
+**`bases` says where a change lands when that is not the integration branch alone**, and a role that
+reads landed work reads it on every branch the list matches as well as on the integration branch.
+Some projects merge each change into a grouping branch and move the integration branch only at
+release, by a fast-forward or a rebase of the grouping branch, by [the direction
+rule](#which-way-history-moves-between-an-item-branch-and-its-base); a merge of it is what history
+written before that rule may still carry. Read on the integration branch alone, the weeks between
+two releases show no landed work. Each glob is matched against the whole branch name, on the
+remote's copy where the integration branch is read there. **A change is counted once, on the first
+branch it landed on**: a commit reached from several branches is one change, and a merge whose other
+parent is already on one of those branches' first-parent history only moves landed work between
+them, so it is not a change of its own. An empty list, which is what a project stating nothing gets,
+reads the integration branch alone, exactly as before the key existed. It is not `protected`: one
+says where a local merge is held and the other where work lands, and a project may state either
+without the other.
 
 **`unrecorded_merge` is read by the same guard and by nothing else**, and what each value does is
 [§ 7's](10-s7-carrier.md#a-merge-put-to-the-person-at-the-prompt-and-the-record-it-leaves) to state. Per
@@ -561,11 +567,12 @@ both; the merge commit it gains is squashed or rebased away when the change land
 run a force push for it.
 
 **Under `merge_commit` the host's merge of a change is the one merge commit a held branch takes.**
-That is the project's stated method, and the reader admits it rather than refusing it: the method
-is a choice of how a change lands, and an adopter states it. Every other merge commit is refused as
+That is the project's stated method, and the reader admits it rather than refusing it: the method is
+a choice of how a change lands, and an adopter states it. Every other merge commit is refused as
 under the other two methods — a local merge or pull stating no linear form, and a push carrying a
-commit with two parents. The configuration reader says which of the three applies, under
-`history` in what it prints.
+commit with two parents that no held branch on the remote holds yet. A fast-forward of one held
+branch onto another carries nothing new, so it passes. The configuration reader says which of the
+three applies, under `history` in what it prints.
 
 [§ 7 → Which way a branch's history moves, held at the call](10-s7-carrier.md#which-way-a-branchs-history-moves-held-at-the-call)
 states the guard that holds both rules and what each of its refusals names.
