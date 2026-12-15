@@ -1,0 +1,59 @@
+# Review: the running work read per criterion, step 8b
+
+### 8b. The running work, read per criterion, where the item keeps a ledger
+
+1. **Take a reading for every criterion of the ledger** — through the tiers step 8 launches, or
+   against the running work stood up from this tree — each with a command that prints
+   [`§ 16`](../../../config/schema.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s
+   `executed` line for what it exercised. Where a criterion is about behaviour, the command writes
+   an artifact outside the tree and names it:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" take --item <the item> --criterion <id> \
+     --command <the reading> [--artifact <a file it writes outside the tree>] --root <work-root>
+   ```
+
+   A criterion no reading can establish is stood uncovered with the reason, and never left blank:
+   `qa.py uncover --item <the item> --criterion <id> --reason <why> --root <work-root>`.
+2. **Dispatch `mjolnir:critic` in its `qa` use**, handed the criteria from `ledger.py read`, the
+   bundle from `qa.py read`, and the head. Write the id the harness returned for the dispatch into
+   its findings as `agent`
+   ([`§ 45`](../../../config/schema.md#a-finding-counts-only-where-it-was-reproduced)), as it came
+   back: a merge policy reads it against the harness's own record of that critic ending
+   ([`§ 49`](../../../config/schema.md#the-critic-is-not-the-implementing-session)), and a pass naming
+   none is read as one this session wrote itself. Put its probes through the ingestion step, run
+   them with `critic.py reproduce`, and record its pass:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" confirm --item <the item> --findings <the file> --root <work-root>
+   ```
+
+   A finding that counted is step 5's to fix, and every reading is then taken again: a fix moves
+   the head, and every reading taken before it is refused.
+3. **Run exactly the tests the item names**, as part of this step's launch, where the item ties
+   its criteria ([`§ 55`](../../../config/schema.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them)):
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ties.py" check --item <the item> --root <work-root>
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ties.py" run --item <the item> --root <work-root> \
+     [--against-target <the target this change is verified on>]
+   ```
+
+   A tie that does not hold is step 5's to fix, and no run is taken over it. A suite reported not
+   run names why — a refusal, a need unestablished, or a command § 19 says spends — and is never
+   folded into a green. A fix pushed after this moves the head, and the run is taken again.
+4. **Read the bundle**: `qa.py read --item <the item> --root <work-root>`. ⛔ Only an exit of 0 is a
+   bundle that holds. A criterion open, a reading refused as stale and a pass not confirmed are each
+   reported as they came back, and none is folded into a green.
+5. **Render it into the change's body**, whatever the read returned. Write the body as the host
+   holds it to a file outside the tree, then
+   `qa.py render --item <the item> --into <that file> --root <work-root>`, and write the file back
+   to the change. The section is never edited by hand, and the finishing role's merge ask is not
+   put over a section that differs from the render
+   ([`§ 48`](../../../config/schema.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds)).
+   A fix pushed after this moves the head, so the readings and the section are taken again after
+   it.
+
+⛔ **No reading here is taken against a live environment.** The carrier refuses the shapes it can
+read, and a target this change is verified on is the accepting role's at
+[`skills/accept/`](../../accept/), never a reading of this step.
