@@ -1458,6 +1458,12 @@ class Port:
 
     # -- a criterion only a deploy target can answer (§ 41)
 
+    def status_writer(self, role: str) -> str | None:
+        """The one writer this project names for `role`'s status, or `None` where it names none."""
+        status = self._mapped_status(role)
+        writer = status.get("writer") if status is not None else None
+        return writer if isinstance(writer, str) else None
+
     def state_is_the_record(self) -> bool:
         """Whether open and closed are this tracker's only record of where an item stands."""
         return self.adapter is not None and self.adapter.state_only
@@ -1477,7 +1483,12 @@ class Port:
         if not outcome.performed:
             return None, outcome.detail
         listed = _members((_mapping(outcome.result) or {}).get("comments"))
-        record = held.parse(listed or [])
+        identity: str | None = None
+        if self.adapter.implements("read_identity"):
+            who = self.invoke("read_identity")
+            login = (_mapping(who.result) or {}).get("login") if who.performed else None
+            identity = login if isinstance(login, str) and login else None
+        record = held.parse(listed or [], identity)
         return [f"{one['id']} ({one['criterion']})" for one in record["unread"]], ""
 
     def closing_reference(self, item: object) -> Outcome:
@@ -4612,7 +4623,8 @@ def _held_criteria_arms(spec: PortSpec, stated: dict[str, str], check: _Check) -
     """
     import held
 
-    if not {LINK_FOR_CLOSE, "read_comments", "set_state", CLOSING_LIST} <= set(stated):
+    if not {LINK_FOR_CLOSE, "read_comments", "read_identity", "set_state",
+            CLOSING_LIST} <= set(stated):
         return
     hold = held.render_hold([{"id": "c1", "criterion": "the rerun answers on the target",
                               "target": "a target", "reader": held.READER, "author": ""}])
@@ -4637,12 +4649,16 @@ def _held_criteria_arms(spec: PortSpec, stated: dict[str, str], check: _Check) -
         def _write(item: object, status: object) -> dict[str, object]:
             return {"number": item, "state": status}
 
+        def _identity() -> dict[str, object]:
+            return {"login": "builder"}
+
         configuration = _with_statuses([{"name": "open", "role": "initial", "writer": PROCEDURE},
                                         {"name": "closed", "role": TERMINAL, "writer": writer}])
         return Port(configuration, spec, stated=stated, adapter=Adapter({
             LINK_FOR_CLOSE: _link,
             "read_comments": _comments,
             "set_state": _write,
+            "read_identity": _identity,
             CLOSING_LIST: _closes,
         }, state_only=state_only))
 
@@ -4676,6 +4692,12 @@ def _held_criteria_arms(spec: PortSpec, stated: dict[str, str], check: _Check) -
           tracker(False, read).advance_to(TERMINAL, 7, as_writer=DEPLOY).performed)
     check("an unreadable hold refuses the last status",
           tracker(False, None).advance_to(TERMINAL, 7, as_writer=DEPLOY).refused)
+    spoofed = [*holding, {"author": "outsider", "body": hold},
+               {"author": "outsider", "body": passed}]
+    check("a look-alike reading from another identity clears nothing",
+          tracker(True, spoofed).closing_reference(7).refused)
+    check("a look-alike hold from another identity holds nothing",
+          tracker(True, [{"author": "outsider", "body": hold}]).closing_reference(7).performed)
     check("composing the reference's form reads no hold",
           tracker(True, None).invoke(LINK_FOR_CLOSE, 7).result == "Closes #7")
     check("an advance to another role reads no hold",

@@ -294,7 +294,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - An ordering that does not exist yet, and the one act that is the person's
   - What a pass may not do, whatever the carrier
 - 41. What a deployed item is judged against, and the readings a person is handed
-  [44-s41-what-a-deployed-item-is-judged-against.md](schema/44-s41-what-a-deployed-item-is-judged-against.md) · 21.9 KB
+  [44-s41-what-a-deployed-item-is-judged-against.md](schema/44-s41-what-a-deployed-item-is-judged-against.md) · 22.8 KB
   - Its own role, and the two grounds that rule it apart from the reviewing one
   - What the criteria are read from, and the four buckets one falls in
   - `identity`, and the two readings of a deployed commit that are wrong
@@ -420,7 +420,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - What a role does with its level
   - What the levels carrier holds
 - 58. The batch a person is asked to QA, and the verdict recorded per item
-  [61-s58-the-batch-a-person-is-asked-to-qa-and.md](schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md) · 10.3 KB
+  [61-s58-the-batch-a-person-is-asked-to-qa-and.md](schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md) · 10.4 KB
   - What the project states about a batch
   - What a batch is
   - The ask, made once

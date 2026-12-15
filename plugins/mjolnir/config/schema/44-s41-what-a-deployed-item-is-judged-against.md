@@ -40,7 +40,7 @@ each a thing the reviewing role does that this one may not:
 
 | the reviewing role | this role |
 |---|---|
-| writes the record a merge is refused on, and drives the change's own plan | ⛔ **writes no status at all**, the one it is about being `orderer`'s by § 4.2 |
+| writes the record a merge is refused on, and drives the change's own plan | ⛔ **writes no status at all**, the one it is about being `orderer`'s by § 4.2 — but for the close a last held reading writes, below |
 | fixes what it finds, under the same work item | ⛔ **fixes nothing**, a failing criterion stepping the item back instead |
 
 Neither ground is about when the two run. A reviewing pass that happened to run against a deployed
@@ -260,7 +260,8 @@ live traffic gives — cannot pass at a change's head, so it is never a line of 
 the item** with `held.py hold`, which writes a comment the port reads: the criterion, the target it
 is read on, and the role that reads it. The merge ask names each one with those three. Where the
 project maps no role reading a target (`verify.carrier: none`) the hold says so, the ask says so,
-and nothing reports the criterion as covered; a person records the reading. A tracker that cannot
+and nothing reports the criterion as covered; a person records the reading with `held.py
+reading`, under the procedure's own tracker credential. A tracker that cannot
 read its comments back holds nothing, and the hold is refused rather than written where no role
 after the merge could read it.
 
@@ -269,19 +270,25 @@ tracker:
 
 | the tracker | the closing reference | the last status |
 |---|---|---|
-| keeps a status beside open and closed | stays, and the item may close at the merge | the port refuses it to every writer, a deploy's sweep included, until each held criterion reads passing |
-| keeps only open and closed | withheld: `held.py closing` gives none, and [§ 3](06-s3-tracker-port.md#what-a-merge-closes-and-the-comparison-that-holds-it)'s comparison counts the item as not meant, so a body, commit or merge text that would close it stops the merge, naming that text | written by the reading that clears the last held criterion, in the withheld reference's place |
+| keeps a status beside open and closed | stays, and the item may close at the merge | the port refuses it to every writer that asks through it, a deploy's sweep included, until each held criterion reads passing. ⚠️ A status the host's own automation or a person writes outside the port is not reached, and `held.py hold` names that writer where the project's last status has one |
+| keeps only open and closed | withheld: `held.py closing` gives none, and [§ 3](06-s3-tracker-port.md#what-a-merge-closes-and-the-comparison-that-holds-it)'s comparison counts the item as not meant, so a body, commit or merge text that would close it stops the merge, naming that text | written by the reading that clears the last held criterion: directly where its writer is `automation`, the merge's own, in the withheld reference's place, and asked through the port as any other writer otherwise |
 
 A reading is recorded with `held.py reading`, as a comment, and a failing one keeps the item held.
-⛔ **A reading counts only where its author wrote the hold it answers.** A look-alike anyone can post
-may add a hold, the direction that fails safe, and never clears one. A hold whose comments could not
-be read is never read as none: the reference and the last status are both withheld until it is.
+⛔ **A hold and a reading count only from the identity the tracker authenticates as**, the
+procedure's own credential: a look-alike anyone else posts neither holds nor clears. Where that
+identity cannot be read, every hold counts and no reading does, so the item stays held. A hold
+whose comments could not be read is never read as none: the reference and the last status are both
+withheld until it is. A change whose reference is withheld lands with a message naming no item, so
+a reader that attributes landings by that reference — § 58's batch, the hours breakdown — does not
+count it for the item.
 
 ⛔ **A plan line is not moved out of the plan to get past review.** A plan line is a task-list line,
-and the plan is the first heading one stands under; one under any other heading — a heading
+bulleted or numbered, at any indent, and the plan is the section holding the most of them, its
+sub-headings included; one outside it — under a heading
 [§ 20](23-s20-the-sections-a-pull-request-body-must.md#20-the-sections-a-pull-request-body-must-carry) configures aside,
 whose section is its own — left the plan and is held as unrun. Such a line, or an unticked one,
-refuses the reviewing role's `plan_run_by` record, which reads the change's body before it writes.
+refuses the reviewing role's `plan_run_by` record, which reads the change's body before it writes,
+and withdraws the finishing role's merge ask, which reads it again.
 
 ### What a failing criterion does, and the step this facet does not invent
 

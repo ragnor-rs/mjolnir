@@ -25,6 +25,9 @@
   `ask`: the criterion, the target it is read on, and the role that reads it. Where that role is
   `no role this project maps`, the ask says nothing reads it after the merge and names nothing as
   covered. Exit 1 is the hold unread, and the ask says so rather than naming none.
+- **The ask is not put while the body's plan reads as not run**: `held.py plan --body <the body
+  file>` exiting 4 withdraws it, naming each line it printed, since a body edited after the
+  reviewing role's `plan_run_by` record is not read again by that record.
 - **Where the project maps no reviewing role, this ask says so**, and this pass answers that leg's
   own questions about itself and records them before asking. What moves is the record and never the
   ask — there is one ask either way.
