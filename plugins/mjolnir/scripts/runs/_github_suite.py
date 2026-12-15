@@ -994,12 +994,13 @@ def self_test() -> int:
         # concludes: one request a pass, and never the client's own watch, which
         # polls every three seconds (issue 695).
         clock.now, clock.paused = 0.0, []
-        watched = _Host(_answers({
+        watched = _Host({
+            **_answers(),
             f"actions/runs/{A_RUN}": _Sequence(
                 _run_record(conclusion=None), _run_record(conclusion=None),
                 _run_record(conclusion="failure"),
             ),
-        }))
+        })
         waited = _port(watched).invoke("conclusion", A_RUN, "yes")
         run_reads = [
             shown for shown in watched.asked if shown.endswith(f"actions/runs/{A_RUN}")

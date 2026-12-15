@@ -1645,18 +1645,12 @@ that turns each red into a different red is unbounded. An environment failure is
 consumes no cycle, because its remedy is not in the diff.
 
 **Never sleep, and never wait in a loop of the role's own.** The wait is [§
-29](#the-run-operations-and-what-each-absence-does)'s `settle` or `conclusion`, asked to wait. A
-sleep long enough to be worth writing is refused at the start of a command anyway, so a role that
-polls is a role that spins. ⛔ **The operation's pacing is the only one**, bounded and stated where
-its calls are, and it spends requests: every read is one against the limits every session on the
-machine shares, under one account. So the operation reads the host on a fixed schedule, at its
-implementation's stated interval, and keeps the request budget § 29 states. ⚠️ It does not wait in
-the host's own watching client either, which reads the host every three seconds and is not free:
-measured on this repository, one session was refused by the host while thousands of requests
-remained, and the read refused was the merge guard's. The window between a push and the host
-creating a run lasted up to sixteen minutes, so a wait is that many minutes of reads either way. A
-role's own re-listing loop is the poll this rule refuses, and its failures are silent: a watcher
-that cannot reach the host reads as *no runs yet*.
+29](#the-run-operations-and-what-each-absence-does)'s `settle` or `conclusion` asked to wait, which
+reads the host on a fixed schedule within the request budget that section states. ⚠️ No read is
+free: every session on a machine spends one account's limits, so the host's own watching client,
+which reads every three seconds, is not used either. A sleep worth writing is refused at the start
+of a command anyway. A role's own re-listing loop is the poll this rule refuses, and its failures
+are silent: a watcher that cannot reach the host reads as *no runs yet*.
 
 **An up-to-date verdict is not a run.** A job reporting nothing to do and a cached pass have both
 answered about an earlier state; by the rule above that is *no answer* for this commit, and the

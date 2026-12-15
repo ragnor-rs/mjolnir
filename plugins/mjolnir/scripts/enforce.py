@@ -7557,9 +7557,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
     # Issue 695: the guard's comment read asks for full pages, so a change with
     # 150 comments is two requests rather than five, and the last record read is
-    # the same. ⛔ The host is planted as it pages: `per_page` absent is thirty,
+    # the same. ⛔ The host is many_comments as it pages: `per_page` absent is thirty,
     # and each page is one request, counted.
-    planted = [f"comment {index}" for index in range(149)] + [
+    many_comments = [f"comment {index}" for index in range(149)] + [
         "<!-- a-last-record -->"]
     pages_asked: list[int] = []
 
@@ -7569,7 +7569,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         matched = re.search(r"[?&]per_page=(\d+)", path)
         if matched:
             size = min(int(matched.group(1)), 100)
-        pages = [planted[at:at + size] for at in range(0, len(planted), size)]
+        pages = [many_comments[at:at + size] for at in range(0, len(many_comments), size)]
         pages_asked.append(len(pages))
         return 0, "".join(_dumps([{"body": body} for body in page]) for page in pages)
 
@@ -7577,7 +7577,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("the merge guard reads a change's 150 comments in two requests, not five",
           pages_asked == [2], f"asked {pages_asked} page(s)")
     check("and reads every comment, the last record last",
-          unread_why is None and read_bodies == planted,
+          unread_why is None and read_bodies == many_comments,
           f"read {len(read_bodies)} comments, ending {read_bodies[-1:]!r}")
 
     print("\n".join(out))

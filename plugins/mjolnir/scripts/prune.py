@@ -2362,8 +2362,13 @@ def _activity_once(suite: Suite) -> None:
             log.write_text("")
             return sum("/activity" in line for line in text.splitlines())
 
+        def on_the_host(_root: str | Path, _remote: str) -> str | None:
+            # This repository's own address, which `claim.host_slug` reads as the code host; the
+            # host itself is the counting stand-in above, so nothing reaches it.
+            return "https://github.com/ragnor-rs/mjolnir"
+
         was_url, was_path = claim.remote_url, os.environ.get("PATH", "")
-        claim.remote_url = lambda _root, _remote: "https://github.com/an-owner/a-repo.git"
+        claim.remote_url = on_the_host
         os.environ["PATH"] = f"{bin_dir}{os.pathsep}{was_path}"
         try:
             alone = [claim.status(work, b, "origin", tree_dir=_trees(tmp)).report()
