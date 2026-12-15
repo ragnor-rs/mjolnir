@@ -2112,9 +2112,10 @@ def bundled_asks(text: str) -> list[str]:
     """Every sentence in `text` that puts the merge ask and a person's done check in one."""
     checks = [name for name in questions(vocabulary=DONE_VOCABULARY) if name in questions()]
     found: list[str] = []
-    for paragraph in re.split(r"\n\s*\n", text):
-        flat = " ".join(paragraph.split())
-        for sentence in re.split(r"(?<=[.!?])\s+", flat):
+    paragraphs: list[str] = re.split(r"\n\s*\n", text)
+    for paragraph in paragraphs:
+        sentences: list[str] = re.split(r"(?<=[.!?])\s+", " ".join(paragraph.split()))
+        for sentence in sentences:
             joined = JOINING_WORDS.search(sentence)
             if (joined and MERGE_ASK_WORDS.search(sentence)
                     and any(name in sentence for name in checks)
@@ -6356,19 +6357,19 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    "person answers both at once.")
         check("a planted line bundling them reddens", bool(bundled_asks(planted)),
               repr(bundled_asks(planted)))
-        for line in (
+        for prose in (
             "Ask the merge alongside `human_verification`, together, in the same question.",
             "Offer `merge_now` beside the `checklist_ticked` question.",
         ):
-            check(f"so does {line[:40]!r}", bool(bundled_asks(line)))
-        for line in (
+            check(f"so does {prose[:40]!r}", bool(bundled_asks(prose)))
+        for prose in (
             "The merge ask is put only once every such check is recorded as passing, and "
             "never in the same question group as `human_verification`.",
             "Put `human_verification` on its own, then the merge ask.",
             "A `done:` check a person answers is not the merge ask either.",
         ):
-            check(f"the conforming {line[:40]!r} stays green", not bundled_asks(line),
-                  repr(bundled_asks(line)))
+            check(f"the conforming {prose[:40]!r} stays green", not bundled_asks(prose),
+                  repr(bundled_asks(prose)))
         shipped = bundled_skill_lines()
         check("the shipped skills and references carry no bundling sentence", not shipped,
               "; ".join(shipped)[:300])
