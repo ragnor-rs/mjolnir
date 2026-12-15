@@ -311,17 +311,20 @@ def disagreements(gate_marks: list[tuple[int, int, str, str]], ours: list[Headin
 
 
 def cited_anchors(skills: Path) -> list[str]:
-    """Every distinct citation of the surface a role carrier's SKILL.md makes, as written there.
+    """Every distinct citation of the surface a role carrier makes, as written there.
 
-    A citation names the index (`schema.md#…`) or one part (`schema/NN-name.md#…`); each is kept
+    ⛔ A role is its skill file and its references (`config.role_files`): a citation made only from
+    a reference is made by the role all the same, and a reading of SKILL.md alone drops it. A
+    citation names the index (`schema.md#…`) or one part (`schema/NN-name.md#…`); each is kept
     from the file name on, which is what the reader is handed.
     """
     found: set[str] = set()
     pattern = re.compile(r"(" + re.escape(SURFACE_NAME) + r"|" + re.escape(PARTS_NAME)
                          + r"/[^)\s`/#]+\.md)#([^)\s`]+)")
-    for path in sorted(skills.glob("*/SKILL.md")):
-        for match in pattern.finditer(path.read_text(encoding="utf-8")):
-            found.add(f"{match.group(1)}#{match.group(2)}")
+    for skill in sorted(skills.glob(f"*/{config.SKILL_FILE}")):
+        for path in config.role_files(str(skill.parent)):
+            for match in pattern.finditer(Path(path).read_text(encoding="utf-8")):
+                found.add(f"{match.group(1)}#{match.group(2)}")
     return sorted(found)
 
 
@@ -398,6 +401,19 @@ def self_test() -> int:
     check("the skills cite the surface", bool(cited), "no citation found under skills/")
     check("every heading of every part maps to one of the whole surface", bool(parts),
           "the parts' headings and the whole text's differ in number")
+
+    # ... and a citation a role makes only from a reference is among them, planted in a scratch role.
+    with tempfile.TemporaryDirectory() as scratch:
+        role = Path(scratch, "a-role")
+        (role / config.SKILL_REFERENCES).mkdir(parents=True)
+        (role / config.SKILL_FILE).write_text("no citation here\n", encoding="utf-8")
+        (role / config.SKILL_REFERENCES / "part.md").write_text(
+            f"[the rule](../../../config/{PARTS_NAME}/01-a.md#planted-in-a-reference)\n",
+            encoding="utf-8")
+        from_reference = cited_anchors(Path(scratch))
+    check("a citation made only from a reference is read",
+          from_reference == [f"{PARTS_NAME}/01-a.md#planted-in-a-reference"],
+          f"read {from_reference!r}")
     wrong: list[str] = []
     for citation in cited:
         code, out, err = _captured(root, f"../../config/{citation}")

@@ -229,7 +229,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root> brie
 
 | argument | when it is passed |
 |---|---|
-| `--grouping-value` | where the invocation, the artifact or the person's plan names the value being worked in, on a project whose grouping is `current: stated` ([`§ 4.8`](../../config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)). ⛔ Never worked out by this role: with none named the carrier counts every open value and reports the one holding closed items, and its `report` says so. `--grouping` names which grouping where the project carries several. It is refused for a grouping the tracker marks the current value of |
+| `--grouping-value` | where the invocation, the artifact or the person's plan names the value being worked in, on a project whose grouping is `current: stated` ([`§ 4.8`](../../config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)). ⛔ Never worked out by this role: with none named the carrier counts every open value and reports the first open one in the order the ordering record states between them, or, where it states none, the one holding closed items, and its `report` says which. `--grouping` names which grouping where the project carries several. It is refused for a grouping the tracker marks the current value of |
 | `--open-question` | once for each question the artifact's `asked` field leaves open, in the artifact's own words. ⛔ An answered one is not passed, and none is composed here |
 | `--all-values` | only where the person asked to see every open value |
 

@@ -1,0 +1,42 @@
+# Start: a refused take, the pre-filter and the name, step 4
+
+- **Refused** ⇒ the item is taken, and the refusal already carries who holds it and since when, or
+  names whichever half it could not establish. Auto-picked: go back to step 2 and take the next
+  candidate. Named: stop and report the refusal as it came back.
+- **Refused as held on the tracker** ⇒ no ref claims the item, but the tracker reads it as somebody
+  else's, as under way, as this claim's own past its first status, or could not be read, and the
+  refusal names which —
+  [`§ 10 → What the tracker says before a claim is taken`](../../../config/schema/13-s10-branch-model.md#what-the-tracker-says-before-a-claim-is-taken)
+  states the reading, which runs whatever `readiness` lists. Auto-picked: skip it, name it with
+  what the tracker said, and take the next candidate. Named: stop and put it to the person, through
+  the harness's question tool, with three options — leave it, take it over keeping the existing
+  assignee, or take it over replacing them. Their answer is re-run as the same `take` with
+  `--take-over keep` or `--take-over replace`, and the reply carries the `assignee:` line saying
+  which was done. ⛔ **The take-over flag is never passed unasked.**
+- A cheap pre-filter avoids pointless attempts, asked about the work item rather than about one
+  name:
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" status --repo-root <code-root> --item <number>
+  --tree-dir <tree-dir>`.
+  The code root is stated for this subcommand exactly as it is for `take`, and is never inherited
+  from where the call is made — the carrier requires it and refuses the call before reading any
+  ref, so a form abbreviated down to the item alone asks nothing at all. The tree directory is
+  stated too: it is what the work-tree reading is keyed on, so a filter asked without it cannot see
+  that a candidate is held in a tree right here. ⛔ **The filter is advisory even when it is asked
+  correctly**: only one of the two ways of missing is a question a filter can be fixed to answer
+  ([`§ 10`](../../../config/schema/13-s10-branch-model.md#the-branch-name-a-claim-is-taken-on)). The attempt is the
+  authority.
+- `claim.py name` answers what a start would call the branch, for a reply that needs the name
+  before the claim exists. It is the same derivation and not a second one.
+- **A refusal reading `provisional` is read again, never asked about.** A start publishes its ref
+  before it cuts its tree, so that reading is what a sibling a minute into its own start looks like
+  from here — the carrier says which it is in the refusal itself
+  ([`§ 10`](../../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item)). Re-run the same attempt; a second
+  provisional answer means the sibling is working and the item is simply taken, which the bullet
+  above already disposes of.
+- ⛔ **An orphaned claim is not takeable by this role**, which is not the same thing as stopping
+  the pass. `status` reports one as an orphaned-candidate with both readings stated, and which of
+  the two answers above governs is decided by how the item was chosen:
+  - **Auto-picked** ⇒ skipped like any other refusal, the pass takes the next candidate, and the
+    orphan is **named in the reply** for a person to settle. The asking is about that claim's own
+    disposition and never about which item to start.
+  - **Named** ⇒ stop and ask, there being no next candidate to fall through to.

@@ -165,7 +165,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - When a save is owed, and the boundary it names
   - The artifact's form is the carrier's, not the role's
 - 24. Session restore — the readings a pass is resumed from
-  [27-s24-session-restore--the-readings-a-pass-is.md](schema/27-s24-session-restore--the-readings-a-pass-is.md) · 22.1 KB
+  [27-s24-session-restore--the-readings-a-pass-is.md](schema/27-s24-session-restore--the-readings-a-pass-is.md) · 22.7 KB
   - What a person needs to choose the work, and where the rest is kept
   - What a load may not assume survived
   - The plan a person stated for the next session

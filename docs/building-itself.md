@@ -155,13 +155,16 @@ role's prose performed and reported rather than a test asserting it.
   on, and
   [`schema.md § 4.2`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)
   is where the roles are stated.
-- **Nothing here groups work into anything**, so this repository is the project the grouping
-  facet's flat-backlog arm was written for. What is takeable next is the dependency graph and the
-  tier above it, read one item at a time; and a version is cut from whatever has landed rather
-  than planned into. Every role in the loop runs here against a facet whose carrier
-  is `none`, so *a project that plans in no grouping* is a shape the toolkit is exercised on. The
-  key is
-  [`schema.md § 4.8`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s.
+- **Every issue here is planned into a GitHub milestone, one per version**, which the issue
+  carries natively, and several are open at once with none marked current. So the ordering record
+  is that grouping, and the order between the milestones is a stated sequence: GitHub orders
+  milestones only by due date, and these carry none. What is takeable next is the milestones in
+  that order, then the dependency graph and the tier inside each. *A project that plans in no
+  grouping* is therefore exercised by the suites' fixtures rather than by this repository. The
+  keys are
+  [`schema.md § 4.8`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s
+  and
+  [`§ 40`](../plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#the-order-between-groupings-and-what-a-pass-over-them-reports)'s.
 
 ## What the loop carries here, derived
 

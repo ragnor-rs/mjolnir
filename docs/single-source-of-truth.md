@@ -1623,9 +1623,9 @@ the exemptions untestable in a change removing overruns.
   being breakable between them — a planted 144-column line of that shape is not reported. The
   stricter reading, *one* run, reddens the ordinary citation line this repository carries by the
   dozen. Nothing in the tree is exempt by this route.
-- **A document outside the repository.** The ordering document and the per-item working papers
-  live in the session store outside every tree (§ 11), where `git ls-files` cannot reach them and
-  no width is stated for them.
+- **A document outside the repository.** A project's ordering document (§ 40) and the per-item
+  working papers (§ 11) live outside every tree, where `git ls-files` cannot reach them and no
+  width is stated for them.
 - **The width as a configured *value*.** The sweep that forbids a configured value from appearing
   in a carrier root reads every scalar a configuration states, and a number is not one of them: a
   width is a bare integer, and a sweep that matched one would redden on every count, threshold
@@ -1684,12 +1684,12 @@ that the grammar stays narrow, and each of them reddens the moment the vocabular
 
 ### What this check deliberately does not hold
 
-- **The ordering document, which is where the rule was measured.** It lives outside every tree —
-  § 12's carrier resolves it, as § 26's destination port resolves the day log — so no diff reaches
-  either, and a check on the gate cannot read a file the gate never sees. What holds the rule
-  there is the close-out role, whose own text carries the forbidden forms for that reason. The day
-  log is not a second gap: its content **is** an account of work, which the rule's own carve-out
-  for an artifact the procedure exists to produce covers.
+- **A project's ordering document, which is where the rule was measured.** It lives outside every
+  tree — § 12's carrier resolves it, as § 26's destination port resolves the day log — so no diff
+  reaches either, and a check on the gate cannot read a file the gate never sees. What holds the
+  rule there is the close-out role, whose own text carries the forbidden forms for that reason.
+  The day log is not a second gap: its content **is** an account of work, which the rule's own
+  carve-out for an artifact the procedure exists to produce covers.
 - **A work item body, a pull request body or a review comment.** Those surfaces are not files, as
   for the width check. The nothing-deferred gate does read a body, but this grammar is lexical, and
   a body is where an author's own account of a pass is most likely to be what was asked for.
@@ -3779,7 +3779,15 @@ What it holds:
   listing the tracker cut, and a tracker that lists none. Which value is the iteration is asserted
   with four open values of which only the last holds closed items, with a value named, with none
   holding any, with every one asked for under a stated and under a marked value, with sixty listed
-  against the bound, and with two groupings of which one went unread. Where an item stands is
+  against the bound, and with two groupings of which one went unread. Where the ordering record
+  states an order between a grouping's values, it is asserted over fixtures where the
+  closed-items reading would show another value: undated milestones whose later one holds a
+  landed item, a sequence value closed or not held, an open value the sequence leaves out, dated
+  values whose order wins over the sequence, a listing the tracker cut, a sequence value spelt
+  in another case, `order: tracker` over an undated value and over a cut listing, an open
+  listing that did not answer with a closed value in the sequence, every value asked for, and no
+  grouping planned at all; and through `brief`, read key by key, with the record and report
+  lines for the first value and for every value asked for. Where an item stands is
   asserted for one closed on the host and short of the last status, one closed without its work,
   an open one nothing places, one past the statuses a start accepts, one held back by a label
   check, one blocked, one whose blockers went unread and one past the bound on how many are asked;
