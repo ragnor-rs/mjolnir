@@ -378,6 +378,9 @@ host:
     - workflow: "Plan first"
       mirrors: "python3 plugins/mjolnir/scripts/plan_first.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    - workflow: "Yielding label"
+      mirrors: "python3 plugins/mjolnir/scripts/yields.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     - workflow: "Named work"
       mirrors: "python3 plugins/mjolnir/scripts/named_work.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
@@ -560,7 +563,9 @@ statuses:
   # ⚠️ There is no `in_flight` role here, and an absent role is a legitimate configuration —
   # this repository is the proof of that claim rather than merely its author.
   - { name: "open",   role: initial,  writer: procedure }
-  - { name: "closed", role: terminal, writer: automation }
+  # A merge closes an item with a change, and the procedure closes one answered with no change,
+  # which no merge reaches (§ 4 → An item answered with no change).
+  - { name: "closed", role: terminal, writers: [{ writer: automation, rest: true }, { writer: procedure, empty: true }] }
 
 # § 32. No reverse edge is ruled here, and the honest reason is that the one case this
 # repository has is answered a different way: an item whose unmet bullet turns up after it
@@ -1794,6 +1799,7 @@ documents:
     - document: "plugins/mjolnir/skills/finish/references/person-checks.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -2100,6 +2106,7 @@ documents:
         - "plugins/mjolnir/skills/start/references/person-route.md"
         - "plugins/mjolnir/skills/start/references/pipeline.md"
         - "plugins/mjolnir/skills/start/references/several-roots.md"
+        - "plugins/mjolnir/skills/start/references/yields.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/built.md"
       may_name: []
@@ -2122,6 +2129,9 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/several-roots.md"
       may_name: ["plugins/mjolnir/config/schema/07-s4-work-item-facets.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/start/references/yields.md"
+      may_name: ["plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
   # ⛔ Nothing is forbidden by name here, and that is stated rather than left out. The forbidding
   # checks this repository runs — no audit trail, no other project's name, nothing deferred — are
@@ -2206,6 +2216,7 @@ documents:
       derived_from: []
     - document: "plugins/mjolnir/config/schema/05-s2-code-host.md"
       may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/04-s1-roots.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"

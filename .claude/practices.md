@@ -113,6 +113,14 @@ ask; one nothing settles is carried to that ask
 
 Looked up at: https://www.samuelfaj.com/en/blog/when-should-ai-agent-ask-clarifying-question/
 
+## A merge gate refuses while any one required person answer is unrecorded at the merging head
+
+issue 712: held_to_record reads each person-answered done check before merged beside merge_now,
+whatever else approves the merge
+
+Looked up at:
+https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
+
 ## A branch with an open change takes its base by merge and push, never rebase and force push
 
 taking a moved or conflicting base into an item branch (issue 717)

@@ -1846,6 +1846,17 @@ def _gate_entries(data: Block, *checks: str) -> list[tuple[int, Block]]:
     ]
 
 
+def _yields(entry: Block) -> bool:
+    """Whether a `readiness` entry is a label that yields once its grouping is exhausted (§ 5)."""
+    return entry.get(YIELDS_KEY, YIELDS_NEVER) != YIELDS_NEVER
+
+
+def _marks(data: Block) -> list[tuple[int, Block]]:
+    """The `label_absent` entries that can be § 5's mark: every one that never yields."""
+    return [(index, entry) for index, entry in _gate_entries(data, MARK_CHECK)
+            if not _yields(entry)]
+
+
 def _mappable_facets(facts: Facts) -> list[str]:
     """§ 4's facets a grouping default may be mapped from: those listing `values`.
 
@@ -2104,8 +2115,14 @@ def _grouping_facet(data: Block, facts: Facts) -> dict[str, Block]:
     # needed before a branch is cut. ⚠️ The reason quoted is the **project's
     # own**: `absent_reason` says why it plans in no grouping, and that is the
     # sentence whoever configured this gate has to read.
-    for index, entry in _gate_entries(data, IN_GROUPING_CHECK, GROUPING_REF_CHECK):
+    # ⛔ A label that yields once its grouping is exhausted reads the same facet
+    # the two checks do, so it is held to the same three refusals.
+    yielding = [(index, entry) for index, entry in _gate_entries(data, MARK_CHECK)
+                if _yields(entry)]
+    for index, entry in _gate_entries(data, IN_GROUPING_CHECK, GROUPING_REF_CHECK) + yielding:
         check = entry["check"]
+        if _yields(entry):
+            check = f"{MARK_CHECK}` with `{YIELDS_KEY}: {YIELDS_EXHAUSTED}"
         named = entry.get(GROUPING_ENTRY_KEY)
         if not carried:
             # ⛔ The **facet's** key and not the gate entry's, which is where
@@ -3023,7 +3040,7 @@ class Config:
         `ask`, where the filing role sets no mark.
         """
         mode = self.get(f"{OPEN_QUESTIONS_KEY}.mode")
-        marks = _gate_entries({"readiness": self.get("readiness")}, MARK_CHECK)
+        marks = _marks({"readiness": self.get("readiness")})
         marked = mode == OPEN_QUESTIONS_MARKED
         return {
             "mode": mode,
@@ -5637,6 +5654,14 @@ OPEN_QUESTIONS_KEY = "open_questions"
 OPEN_QUESTIONS_MARKED = "file_marked"
 OPEN_QUESTIONS_SECTION = "section"
 MARK_CHECK = "label_absent"
+# § 5's `yields` on a label entry: `never`, the label stopping the item whatever
+# else is takeable, or once the item's grouping is exhausted. ⛔ A yielding
+# label is never the mark: an item held for questions nobody answered is held
+# however its grouping stands, so the mark is read off the entries that never
+# yield.
+YIELDS_KEY = "yields"
+YIELDS_NEVER = "never"
+YIELDS_EXHAUSTED = "grouping_exhausted"
 SPEC_CORPUS_CARRIER = f"{SPEC_CORPUS_KEY}.carrier"
 SPEC_CORPUS_REPOSITORY = "repository"
 SPEC_CORPUS_GROUPING = f"{SPEC_CORPUS_KEY}.{GROUPING_ENTRY_KEY}"
@@ -11208,7 +11233,7 @@ def _validate_open_questions(data: Block) -> None:
     written_on = _get(data, f"{OPEN_QUESTIONS_KEY}.written_on")
     heading = _get(data, f"{OPEN_QUESTIONS_KEY}.heading")
     if mode == OPEN_QUESTIONS_MARKED:
-        marks = _gate_entries(data, MARK_CHECK)
+        marks = _marks(data)
         if len(marks) != 1:
             held = (
                 "configures none" if not marks else
@@ -15775,6 +15800,20 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                 f"{where}.on_fail",
                 f"is {entry['on_fail']!r}; the surface allows {' | '.join(on_fail)}.",
             )
+        if YIELDS_KEY in entry:
+            yields = vocabulary(facts, YIELDS_KEY, "when a readiness label yields")
+            if entry[YIELDS_KEY] not in yields:
+                raise ConfigError(
+                    f"{where}.{YIELDS_KEY}",
+                    f"is {entry[YIELDS_KEY]!r}; the surface allows {' | '.join(yields)}.",
+                )
+            if entry["check"] != MARK_CHECK:
+                raise ConfigError(
+                    f"{where}.{YIELDS_KEY}",
+                    f"is stated on `{entry['check']}`, and only a `{MARK_CHECK}` entry yields "
+                    "(§ 5): what yields is a label marking an item somebody would rather take "
+                    "than nothing, and no other check reads a mark of that kind.",
+                )
 
     # § 2. Where this project's jobs run, walked for its refusals alone -- the
     # value is read back through the accessor by whatever needs it. ⛔ Called
@@ -27001,6 +27040,16 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("readiness", [{"check": "vibes", "stop": "…"}])),
         ("an on_fail outside its alternation", "readiness[0].on_fail",
          at("readiness", [{"check": "state_is", "on_fail": "shout", "stop": "…"}])),
+        ("a yields outside its alternation", f"readiness[0].{YIELDS_KEY}",
+         at("readiness", [{"check": MARK_CHECK, "label": "x", YIELDS_KEY: "sometimes",
+                           "stop": "…"}])),
+        ("a yields on a check that names no label", f"readiness[0].{YIELDS_KEY}",
+         at("readiness", [{"check": "state_is", YIELDS_KEY: YIELDS_EXHAUSTED, "stop": "…"}])),
+        ("a yielding label naming no grouping while the project carries several",
+         "readiness[0]",
+         lambda data: at("readiness", [{"check": MARK_CHECK, "label": "x",
+                                        YIELDS_KEY: YIELDS_EXHAUSTED, "stop": "…"}])(
+             _two_groupings(data))),
         ("a done list that is not a list", "done", at("done", "green")),
         ("a done entry that is not a block", "done[0]", at("done", ["merged"])),
         ("a done entry with no check", "done[0].check",
@@ -31630,6 +31679,17 @@ def _open_questions_suite(check: Callable[[str, bool, str], None]) -> None:
     asking = _with_marks(_a_valid_example(), 2, mode="ask")
     check("ask loads beside any number of label_absent entries",
           _refused(asking) is None, f"refused on {_refused(asking)!r}")
+    # ⛔ A label that yields once its grouping is exhausted is never the mark, so one
+    # beside the mark leaves exactly one to file under (§ 5).
+    beside = _with_marks(_a_valid_example(), 1, mode="file_marked")
+    gate = beside["readiness"]
+    if isinstance(gate, list):
+        gate.append({"check": MARK_CHECK, "label": "by-hand", YIELDS_KEY: YIELDS_EXHAUSTED,
+                     "stop": "…"})
+    beside_said = _refused(beside)
+    check("file_marked beside a yielding label loads, and takes the mark that never yields",
+          beside_said is None and answered(beside)["label"] == f"{PLANTED_MARK}-0",
+          f"refused on {beside_said!r}")
     for count, label in ((0, "no"), (2, "two")):
         data = _with_marks(_a_valid_example(), count, mode="file_marked")
         said = _refusal_said(data)
