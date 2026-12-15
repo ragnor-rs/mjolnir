@@ -1302,31 +1302,32 @@ documents:
   # Twelve words, the window the surface's copies into the skills and documents were measured with.
   # The report holds nothing, so the length decides only how many stock phrases it prints.
   copied_words: 12
-  # The size budget (§ 38 → A document's size), seeded at the sizes of 2026-12-15 by issue 667's
-  # second change, which edits no file it names, so the seed rule holds. The targets are the
-  # person's ruling (ruling 79): a SKILL.md body or an agent file 500 lines and 5,000 tokens,
-  # Anthropic's guidance for a skill body; a `##` or `###` unit 200 lines and 2,000 tokens; a
-  # document, a skill's reference file and the surface held by their units alone. The always-loaded
-  # total is ceilinged at its size, and its target is about 100 tokens per skill or agent
-  # description plus the SessionStart hook's tables. ⛔ Every entry only shrinks: a change that
-  # takes a file or a unit to its target removes its entry, and the run prints each lower ceiling.
+  # The size budget (§ 38 → A document's size). The targets are the person's (ruling 79): a
+  # SKILL.md body or an agent file at Anthropic's guidance for a skill body, any `##` or `###` unit
+  # at the smaller figure below, and every other document held by its units alone. The baseline
+  # names what is over its target.
+  #
+  # ⚠️ The always-loaded ceiling is the total as the host's run reads it, in a checkout. The hook
+  # adds a sentence naming the tree to a session standing in one, so a run inside a worktree reads
+  # a few tokens more than this ceiling. The host's run is the gate. Its target is 100 tokens per
+  # skill or agent description plus the hook's tables, the person's figure.
   budget:
     chars_per_token: 4
     classes:
       - name: "skill-body"
-        files: ["plugins/mjolnir/skills/*/SKILL.md"]
+        files: ["plugins/*/skills/*/SKILL.md"]
         lines: 500
         tokens: 5000
         unit_lines: 200
         unit_tokens: 2000
       - name: "agent-file"
-        files: ["plugins/mjolnir/agents/*.md"]
+        files: ["plugins/*/agents/*.md"]
         lines: 500
         tokens: 5000
         unit_lines: 200
         unit_tokens: 2000
       - name: "prose-by-unit"
-        files: ["*.md", "docs/**/*.md", "plugins/mjolnir/config/*.md", "plugins/mjolnir/skills/*/references/*.md"]
+        files: ["*.md", "docs/**/*.md", "plugins/*/*.md", "plugins/*/config/*.md", "plugins/*/skills/*/references/*.md"]
         unit_lines: 200
         unit_tokens: 2000
     baseline:
@@ -1385,12 +1386,12 @@ documents:
       - {file: "plugins/mjolnir/config/schema.md", unit: "what-the-toolkit-installs-into-a-project-and-what-takes-it-out", lines: 103, tokens: 2188}
       - {file: "plugins/mjolnir/config/schema.md", unit: "what-a-project-is-asked-and-the-one-file-the-answers-are-written-into", lines: 148, tokens: 3210}
     always_loaded:
-      frontmatter: ["plugins/mjolnir/skills/*/SKILL.md", "plugins/mjolnir/agents/*.md"]
+      frontmatter: ["plugins/*/skills/*/SKILL.md", "plugins/*/agents/*.md"]
       commands:
         - command: "python3 plugins/mjolnir/scripts/load_the_rules.py"
           input: '{"hook_event_name": "SessionStart"}'
-      tokens: 5024
-      target: 5300
+      tokens: 5012
+      target: 4332
 
 # § 39. No specification corpus, and the reason is the one § 39 writes the absence down for: this
 # repository's specification **is** the configuration surface, which `documents` above already

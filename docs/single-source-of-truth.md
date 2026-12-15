@@ -3938,7 +3938,7 @@ Each check declares which of the three kinds it is, and the run prints the kind 
 | no document leaves a fence open | an opening delimiter with no matching close | computed |
 | a box diagram keeps its edges | where a project turns it on, every corner, tee and cross in a fenced box-character diagram meeting a line that reaches back, columns counted by display width | computed |
 | a quoted sentence is still in its document | the kind that does not work, performed as configured and warned about on every run | quoting |
-| a document keeps its budget | where a project states a budget, every file and `##`/`###` unit a class holds within its ceiling or its target, every baseline entry still needed, and the always-loaded total within its ceiling | computed |
+| a document keeps its budget | where a project states a budget, every governed document held by a class, every file and `##`/`###` unit a class holds within its ceiling or its target, every baseline entry still needed, and the always-loaded total within its ceiling | computed |
 | the budget only shrinks | where a project states a budget, nothing raised, added or narrowed against the configuration at the merge base, and a first budget naming only what the change leaves unchanged | computed |
 
 The quoting kind is admitted and not refused, as that section rules: refusing it would leave a
