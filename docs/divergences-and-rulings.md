@@ -212,6 +212,12 @@ carrying the same header over one row.
 |---|---|---|---|
 | 84 | How a project states a status workflow that differs by item type, and who makes a move a person writes | **A per-type override of `statuses` under the type facet, and an `orderer` status moved by the procedure on the person's recorded go.** The person ruled both on 2026-12-15 (#714). The override (`work_item.type.statuses_by_type`) was chosen over a type class on #316's `writers`, which cannot state a status absent from one type's workflow: a Jira Task in the measured project has no merged or published state. It sits under the type facet because every configuration must carry exactly the top-level keys the surface declares. A move the person writes is made, rather than only reported, once their go is recorded, and a status written `never` still refuses every write | [schema § 4 → A status workflow that differs by item type](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#a-status-workflow-that-differs-by-item-type) |
 
+### 85. What holds a role to handing a step it cannot take before a person's check
+
+| # | Divergence | Ruling | Outcome lives in |
+|---|---|---|---|
+| 85 | A finishing pass whose own tests stopped the running stack asked the person to start it inside the `human_verification` question, then put the check again | **The running change is put back before any check a person answers, and a step the session is refused is put on its own first, held by a sweep over the shipped text.** The person ruled it before the first edit (#732). The enforcement carrier reddens a shipped sentence that folds a setup step into such a check's question. It does not hold a question composed at run time, which the measured case was; one headless run is that evidence. A runtime question hook was weighed and not taken: both match wording, but the hook's false match would refuse a live question the person is waiting on, while the sweep's reddens a change before it merges | [schema § 53 → The running change as the role found it](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#the-running-change-as-the-role-found-it-and-a-step-it-cannot-take) |
+
 ### Where a ruling overrode a stated counter-argument
 
 - **(8) was procedure and is now a choice.** It held that a project able to configure it would be
