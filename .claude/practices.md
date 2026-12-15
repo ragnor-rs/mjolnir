@@ -105,3 +105,10 @@ issue 700: the session-start sweep and the Stop hook's goal arm reading an item'
 tracker
 
 Looked up at: https://code.claude.com/docs/en/hooks
+
+## After an item's first edit a decision is settled and recorded for review, never asked mid-leg
+
+issue 705: the implementing and reviewing legs settle a design decision and disclose it in the merge
+ask; one nothing settles is carried to that ask
+
+Looked up at: https://www.samuelfaj.com/en/blog/when-should-ai-agent-ask-clarifying-question/

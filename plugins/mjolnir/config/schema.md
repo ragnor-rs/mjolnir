@@ -11,9 +11,10 @@ and size, and the subsections it holds; a citation names the part's file and a h
   [02-the-file-itself.md](schema/02-the-file-itself.md) · 8.9 KB
   - A key the surface declares nowhere
 - The loop
-  [03-the-loop.md](schema/03-the-loop.md) · 54.3 KB
+  [03-the-loop.md](schema/03-the-loop.md) · 57.3 KB
   - What carries the item forward, and where it stops to ask
   - Nothing is deferred
+  - A design question is asked before the first edit, and never after it
   - An artifact states what is true now
   - What an acceptance condition is written as
   - What earns a test, and what makes its red believable
@@ -119,7 +120,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - A report names what it could not establish
   - The store, and when an in-tree store is safe
 - 12. Ordering
-  [15-s12-ordering.md](schema/15-s12-ordering.md) · 6.1 KB
+  [15-s12-ordering.md](schema/15-s12-ordering.md) · 6.7 KB
   - A start with nothing named, and the plan the person stated
 - 13. What counts as done — an ordered check list, and who answers each check
   [16-s13-what-counts-as-done--an-ordered-check.md](schema/16-s13-what-counts-as-done--an-ordered-check.md) · 9.6 KB
