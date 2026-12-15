@@ -218,6 +218,12 @@ carrying the same header over one row.
 |---|---|---|---|
 | 85 | A finishing pass whose own tests stopped the running stack asked the person to start it inside the `human_verification` question, then put the check again | **The running change is put back before any check a person answers, and a step the session is refused is put on its own first, held by a sweep over the shipped text.** The person ruled it before the first edit (#732). The enforcement carrier reddens a shipped sentence that folds a setup step into such a check's question. It does not hold a question composed at run time, which the measured case was; one headless run is that evidence. A runtime question hook was weighed and not taken: both match wording, but the hook's false match would refuse a live question the person is waiting on, while the sweep's reddens a change before it merges | [schema § 53 → The running change as the role found it](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#the-running-change-as-the-role-found-it-and-a-step-it-cannot-take) |
 
+### 86. An item created by hand, outside the filing role
+
+| # | Divergence | Ruling | Outcome lives in |
+|---|---|---|---|
+| 86 | Two items were filed from another project's session by a plain `gh issue create`, so neither got a grouping and the person had to ask why; no hook read whether an item was created through the filing role | **A tracker create a session writes by hand is refused at the call, and the refusal names the filing role.** The person ruled it when the item was filed (#738). The same guard as the merge holds it, at every command position: the clients' create subcommands, the host's raw arm and any client posting to a create endpoint. The filing role's own create needs no allowance, since the port makes its client call in its own process. An address is a create only where the call states a write, because reading an issue collection is a call roles make often. A create through an MCP tracker tool is not reached, the guard's matcher being the shell | [schema § 7 → An item created by hand](../plugins/mjolnir/config/schema/10-s7-carrier.md#an-item-created-by-hand-outside-the-filing-role-held-at-the-call) |
+
 ### Where a ruling overrode a stated counter-argument
 
 - **(8) was procedure and is now a choice.** It held that a project able to configure it would be
