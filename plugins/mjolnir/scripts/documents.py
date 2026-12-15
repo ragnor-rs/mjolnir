@@ -151,6 +151,9 @@ A_LINE_RANGE = re.compile(r"^L\d+(?:C\d+)?(?:-L?\d+(?:C\d+)?)?$")
 HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")
 # The underline of a setext heading, which makes the line above it a heading.
 UNDERLINE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
+# The opening of a block a setext underline cannot turn into a heading: a list
+# item, a table row or a quote, under which the line is a thematic break.
+NOT_A_PARAGRAPH = re.compile(r"^ {0,3}(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)|^ {0,3}[|>]")
 EXPLICIT_ANCHOR = re.compile(r"""<a\s[^>]*?\b(?:id|name)\s*=\s*["']([^"']+)["']""", re.I)
 MARKDOWN = (".md", ".markdown")
 
@@ -464,6 +467,12 @@ class Subject:
         }
         self.forbidden = [dict(entry) for entry in _blocks(facet.get("forbidden"))]
         self.quoted = [dict(entry) for entry in _blocks(facet.get("quoted"))]
+        # ⛔ `None` where the project states no run length: the copy report is
+        # then off, and no length is defaulted here (§ 38).
+        copied = facet.get("copied_words")
+        self.copied_words: int | None = (
+            copied if isinstance(copied, int) and not isinstance(copied, bool) else None
+        )
         # ⛔ Absent is `[]`: omitting the key exempts nothing, which is the
         # strict direction and the only one a default may take here (§ 38).
         self.exempt = _texts(facet.get("exempt_targets"))
@@ -577,6 +586,7 @@ class Subject:
         clone.rows = {doc: row.copy() for doc, row in self.rows.items()}
         clone.forbidden = [dict(entry) for entry in self.forbidden]
         clone.quoted = [dict(entry) for entry in self.quoted]
+        clone.copied_words = self.copied_words
         clone.exempt = list(self.exempt)
         clone.box_diagrams = (
             None if self.box_diagrams is None
@@ -1798,6 +1808,181 @@ def warnings(subject: Subject) -> list[str]:
     ]
 
 
+# --- copies: a run of words two governed documents share ----------------------
+#
+# ⛔ A report and never a check: it is not in `CHECKS`, it sets no exit status,
+# and nothing a copy turns out to be can turn a run red. The run length is the
+# project's (`documents.copied_words`) and no default is written here: absent,
+# the report does not run, and the run says so.
+
+
+class Copy(TypedDict):
+    """One run of words two governed documents carry verbatim."""
+
+    first: str
+    first_line: int
+    second: str
+    second_line: int
+    words: int
+    text: str
+
+
+def prose_words(text: str) -> list[tuple[int, str, int]]:
+    """Every word of a document's prose, as (segment, word, line).
+
+    ⛔ **A fenced line, a fence delimiter and a heading are not prose, and each
+    one ends a segment**, so a run can neither include one nor span one: a
+    command shown in two documents is an example rather than a copied rule, and
+    a heading repeated where it is cited is how a citation reads. A word is what
+    whitespace separates, compared exactly: the report is of verbatim copies.
+    """
+    inside, _open = fences(text)
+    lines = text.splitlines()
+    # ⛔ Frontmatter is the file's metadata, never its prose.
+    skipped: set[int] = set()
+    if lines and lines[0].strip() == "---":
+        for number, line in enumerate(lines[1:], 2):
+            if line.strip() in ("---", "..."):
+                skipped.update(range(1, number + 1))
+                break
+    found: list[tuple[int, str, int]] = []
+    segment = 0
+    paragraph: list[tuple[int, str]] = []
+
+    def flush(heading: bool) -> None:
+        if not heading:
+            found.extend(
+                (segment, word, number) for number, line in paragraph for word in line.split()
+            )
+        paragraph.clear()
+
+    for number, line in enumerate(lines, 1):
+        if number in skipped or number in inside or FENCE.match(line) or HEADING.match(line):
+            flush(False)
+            segment += 1
+        elif UNDERLINE.match(line):
+            # ⚠️ A setext underline makes the **whole paragraph** above it a
+            # heading, however many lines it wraps over; under a list item, a
+            # table row or a quote the same line is a thematic break instead.
+            flush(bool(paragraph) and not NOT_A_PARAGRAPH.match(paragraph[0][1]))
+            segment += 1
+        elif line.strip():
+            paragraph.append((number, line))
+        else:
+            flush(False)
+    flush(False)
+    return found
+
+
+def copies(subject: Subject) -> list[Copy]:
+    """Every maximal run of at least `copied_words` words two governed documents share.
+
+    Each window of that many words is keyed exactly. For each pair of documents,
+    the first one's windows the second also carries are walked in order, and
+    each is extended forward against the **first** place the second document
+    carries it, while the next word agrees, so one copy is one run however many
+    windows it spans. The words a run covers are not matched again.
+
+    ⚠️ Matched against one place and never against every pair of places: a
+    window repeated through two documents would otherwise be paired every way,
+    and the measured cost grew fourfold with each doubling of the repetition.
+    A run is reported once per pair, in the order the first document carries
+    it. ⛔ A run whose words lie inside a sentence a `quoted` entry declares is
+    left out: that copy is one the project already stated.
+    """
+    size = subject.copied_words
+    if size is None:
+        return []
+    streams: dict[str, list[tuple[int, str, int]]] = {}
+    for path in sorted(subject.set_now):
+        text = subject.read(path)
+        if not isinstance(text, Exception):
+            streams[path] = prose_words(text)
+    # Each window, to the places each document carries it, in order.
+    where: dict[tuple[str, ...], dict[str, list[int]]] = {}
+    for path, stream in streams.items():
+        for start in range(len(stream) - size + 1):
+            if stream[start][0] != stream[start + size - 1][0]:
+                continue
+            key = tuple(word for _segment, word, _line in stream[start:start + size])
+            where.setdefault(key, {}).setdefault(path, []).append(start)
+    starts: dict[tuple[str, str], set[int]] = {}
+    for places in where.values():
+        holders = sorted(places)
+        for index, first in enumerate(holders):
+            for second in holders[index + 1:]:
+                starts.setdefault((first, second), set()).update(places[first])
+    # Padded with a space each side, so a run lies inside a sentence word for
+    # word: a sentence carrying the run's first word as the end of a longer one
+    # does not exempt it.
+    quoted = [f" {flat(_text(entry.get('sentence')))} " for entry in subject.quoted]
+    found: list[Copy] = []
+    for (first, second), positions in sorted(starts.items()):
+        one, other = streams[first], streams[second]
+        covered = -1
+        for at in sorted(positions):
+            if at <= covered:
+                continue
+            key = tuple(word for _segment, word, _line in one[at:at + size])
+            there = where[key][second][0]
+            length = size
+            while (
+                at + length < len(one) and there + length < len(other)
+                and one[at + length][0] == one[at][0]
+                and other[there + length][0] == other[there][0]
+                and one[at + length][1] == other[there + length][1]
+            ):
+                length += 1
+            covered = at + length - 1
+            text = " ".join(word for _segment, word, _line in one[at:at + length])
+            if any(f" {text} " in sentence for sentence in quoted):
+                continue
+            found.append({
+                "first": first, "first_line": one[at][2],
+                "second": second, "second_line": other[there][2],
+                "words": length, "text": text,
+            })
+    return found
+
+
+def copy_report(subject: Subject) -> list[str]:
+    """The copies, grouped by pair of documents, the pair carrying most words first."""
+    if subject.copied_words is None:
+        return [
+            "copies: off -- `documents.copied_words` is not stated, so no run of words "
+            "two documents share is looked for. ⛔ Not a statement that nothing is copied."
+        ]
+    found = copies(subject)
+    pairs: dict[tuple[str, str], list[Copy]] = {}
+    for copy in found:
+        pairs.setdefault((copy["first"], copy["second"]), []).append(copy)
+    lines = [
+        f"copies: {len(found)} run(s) of {subject.copied_words} or more words carried "
+        f"verbatim by two governed documents, over {len(pairs)} pair(s). ⚠️ Reported and "
+        "never held: a copy may be a stock phrase or a citation's own wording, and only a "
+        "reader can tell a rule copied away from where it is stated."
+    ]
+    def most_words_first(
+        item: tuple[tuple[str, str], list[Copy]],
+    ) -> tuple[int, tuple[str, str]]:
+        return (-sum(copy["words"] for copy in item[1]), item[0])
+
+    def longest_first(copy: Copy) -> tuple[int, int, int]:
+        return (-copy["words"], copy["first_line"], copy["second_line"])
+
+    for (first, second), runs in sorted(pairs.items(), key=most_words_first):
+        lines.append(
+            f"  {first} <-> {second}: {len(runs)} run(s), "
+            f"{sum(c['words'] for c in runs)} words"
+        )
+        for copy in sorted(runs, key=longest_first):
+            lines.append(
+                f"    {copy['words']:>4} words  {first}:{copy['first_line']}  "
+                f"{second}:{copy['second_line']}  {copy['text'][:70]!r}"
+            )
+    return lines
+
+
 def hold(subject: Subject) -> int:
     """Run every check over one subject, print the verdict, and return the status.
 
@@ -1825,6 +2010,13 @@ def hold(subject: Subject) -> int:
         print(f"\n  size  read against the base {subject.base['name'] or '(unread)'}:")
         for line in budget_report(subject):
             print(f"          {line}")
+    # ⛔ Before the verdict and outside it: the copies are printed on the red
+    # path and the green one alike, and nothing here reads them to decide the
+    # status, which comes from `results` alone. The verdict is printed last, so
+    # a long report never pushes it out of the end of the log.
+    print()
+    for line in copy_report(subject):
+        print(f"  {line}")
     problems = [problem for found in results.values() for problem in found]
     if problems:
         print(f"\n{len(problems)} problem(s):\n")
@@ -1899,6 +2091,8 @@ def vendored_main(argv: list[str]) -> int:
 # states a rule about a document: a rule down here would be one the host's own
 # run of the rendered copy never executes.
 
+import contextlib  # noqa: E402
+import io  # noqa: E402
 import tempfile  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -2023,6 +2217,26 @@ def _written(subject: Subject, path: str) -> str:
     return text
 
 
+# The fixture's own run length, and a sentence longer than it that no document of
+# the fixture carries. ⛔ The suite's and not the report's: the report reads the
+# length from the facet, so a value written here reaches only the fixture.
+COPY_LENGTH = 6
+A_RULE = "every rule is stated once and cited wherever a role applies it"
+
+
+def _plant_a_copy(subject: Subject, words: int) -> Subject:
+    """The first `words` words of `A_RULE` written into two documents, as prose.
+
+    ⛔ The words on either side differ between the two documents, so the run is
+    exactly the words copied: a shared word beside it would lengthen the run and
+    the N - 1 plant would then assert nothing.
+    """
+    copied = " ".join(A_RULE.split()[:words])
+    _add(subject, "docs/a-document.md", f"\nThe surface says {copied} -- in its words.\n")
+    _add(subject, "carriers/a-role/CARRIER.md", f"\nThis role holds that {copied} here.\n")
+    return subject
+
+
 def _a_subject() -> Subject:
     """A project whose documents are governed, held and green.
 
@@ -2045,6 +2259,7 @@ def _a_subject() -> Subject:
              "stable_because": "the name was removed rather than renamed"},
         ],
         "quoted": [],
+        "copied_words": COPY_LENGTH,
     }
     text: dict[str, str | Exception] = {
         "README.md": (
@@ -3325,6 +3540,108 @@ def self_test() -> int:
         "and the quoted check is still performed rather than stood down",
         bool(by_name["a quoted sentence is still in its document"](quoting)),
     )
+
+    # ⛔ The copy report, which is a report and not a check: every arm below is
+    # asserted on what `copies` returns and on `hold`'s status, never on a
+    # problem count, since a copy is never a problem.
+    check("the fixture carries no copy", copies(subject) == [], f"{copies(subject)}")
+    found = copies(_plant_a_copy(subject.copy(), COPY_LENGTH))
+    check(
+        "a copy of N words appears, naming both documents and both lines",
+        len(found) == 1
+        and (found[0]["first"], found[0]["second"])
+        == ("carriers/a-role/CARRIER.md", "docs/a-document.md")
+        and found[0]["first_line"] == 9 and found[0]["second_line"] == 5
+        and found[0]["words"] == COPY_LENGTH,
+        f"{found}",
+    )
+    longer = copies(_plant_a_copy(subject.copy(), COPY_LENGTH + 3))
+    check(
+        "a copy longer than N is one run of its own length, not one per window",
+        [copy["words"] for copy in longer] == [COPY_LENGTH + 3], f"{longer}",
+    )
+    short = copies(_plant_a_copy(subject.copy(), COPY_LENGTH - 1))
+    check("a copy of N - 1 words does not appear", short == [], f"{short}")
+    declared = _plant_a_copy(subject.copy(), COPY_LENGTH)
+    declared.quoted = [{"sentence": A_RULE, "document": "docs/a-document.md"}]
+    check("a copy inside a declared quoted sentence does not appear",
+          copies(declared) == [], f"{copies(declared)}")
+    undeclared = _plant_a_copy(subject.copy(), COPY_LENGTH)
+    undeclared.quoted = [{"sentence": "a sentence sharing nothing with it",
+                          "document": "docs/a-document.md"}]
+    check("while a quoted sentence the copy is not inside exempts nothing",
+          len(copies(undeclared)) == 1, f"{copies(undeclared)}")
+    mid_word = _plant_a_copy(subject.copy(), COPY_LENGTH)
+    mid_word.quoted = [{"sentence": "x" + " ".join(A_RULE.split()[:COPY_LENGTH]) + "y",
+                        "document": "docs/a-document.md"}]
+    check("and a sentence carrying the copy only inside longer words exempts nothing",
+          len(copies(mid_word)) == 1, f"{copies(mid_word)}")
+    fenced = subject.copy()
+    _add(fenced, "docs/a-document.md", f"\n```\n{A_RULE}\n```\n")
+    _add(fenced, "carriers/a-role/CARRIER.md", f"\n~~~\n{A_RULE}\n~~~\n")
+    check("a copy inside fenced blocks does not appear", copies(fenced) == [],
+          f"{copies(fenced)}")
+    headed = subject.copy()
+    _add(headed, "docs/a-document.md", f"\n## {A_RULE}\n")
+    _add(headed, "carriers/a-role/CARRIER.md", f"\n{A_RULE}\n{'-' * 8}\n")
+    check("a copy in a heading, `#` or underlined, does not appear",
+          copies(headed) == [], f"{copies(headed)}")
+    setext = subject.copy()
+    wrapped_heading = f"\n{A_RULE}\nand its second line\n=====\n"
+    _add(setext, "docs/a-document.md", wrapped_heading)
+    _add(setext, "carriers/a-role/CARRIER.md", wrapped_heading)
+    check("a setext heading wrapped over two lines is a heading on both of them",
+          copies(setext) == [], f"{copies(setext)}")
+    broken = subject.copy()
+    _add(broken, "docs/a-document.md", f"\n- {A_RULE}\n---\n")
+    _add(broken, "carriers/a-role/CARRIER.md", f"\n- {A_RULE}\n---\n")
+    check("while a list item above a thematic break is still prose",
+          [copy["words"] for copy in copies(broken)] == [len(A_RULE.split()) + 1],
+          f"{copies(broken)}")
+    fronted = subject.copy()
+    fronted.text["docs/a-document.md"] = (
+        f"---\ndescription: {A_RULE}\n---\n\n" + _written(fronted, "docs/a-document.md")
+    )
+    _add(fronted, "carriers/a-role/CARRIER.md", f"\ndescription: {A_RULE}\n")
+    check("frontmatter is not prose", copies(fronted) == [], f"{copies(fronted)}")
+    repeated = subject.copy()
+    _add(repeated, "docs/a-document.md", "\n" + "x y z " * 400 + "\n")
+    _add(repeated, "carriers/a-role/CARRIER.md", "\n" + "x y z " * 400 + "\n")
+    check(
+        "a stretch repeated through two documents is one run, not one per pair of places",
+        [copy["words"] for copy in copies(repeated)] == [1200], f"{len(copies(repeated))}",
+    )
+    spanning = subject.copy()
+    half = len(A_RULE.split()) // 2
+    _add(spanning, "docs/a-document.md", f"\n{A_RULE}\n")
+    _add(spanning, "carriers/a-role/CARRIER.md", (
+        "\n" + " ".join(A_RULE.split()[:half]) + "\n\n## A heading\n\n"
+        + " ".join(A_RULE.split()[half:]) + "\n"
+    ))
+    check("and a run does not span a heading between its halves",
+          sorted(copy["words"] for copy in copies(spanning)) == [half, half],
+          f"{copies(spanning)}")
+    off = _plant_a_copy(subject.copy(), COPY_LENGTH)
+    off.copied_words = None
+    report = " ".join(copy_report(off))
+    check("with N absent the report says it is off", "off" in report, report[:120])
+    check("and looks for nothing", copies(off) == [], f"{copies(off)}")
+    with_copy = _plant_a_copy(subject.copy(), COPY_LENGTH)
+    shown = " ".join(copy_report(with_copy))
+    check(
+        "the report prints the copy with both places",
+        "docs/a-document.md:5" in shown and "carriers/a-role/CARRIER.md:9" in shown,
+        shown[:200],
+    )
+    for label, planted in (("a copy found", with_copy), ("the report off", off)):
+        with contextlib.redirect_stdout(io.StringIO()):
+            status = hold(planted)
+        check(f"{label} leaves the documents run's status at 0", status == 0, f"{status}")
+    red = _plant_an_unclosed_fence(_plant_a_copy(subject.copy(), COPY_LENGTH))
+    with contextlib.redirect_stdout(io.StringIO()):
+        status = hold(red)
+    check("and a red run with a copy in it stays 1, not another status", status == 1,
+          f"{status}")
 
     # ⛔ The third state's own obligation, which is the same shape: the rows a
     # project declines to enforce are counted on every run, and where that is

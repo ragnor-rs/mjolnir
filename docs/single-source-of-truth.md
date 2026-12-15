@@ -185,6 +185,13 @@ The printing alone did not stop the growth it was meant to show, which
 [`configuration-surface.md`](configuration-surface.md#why-there-is-no-threshold-on-the-surface)
 measures.
 
+A third report of the same kind is printed by the documents run rather than by this gate: every
+run of words two governed documents carry verbatim, at a length the configuration states
+([`schema § 38`](../plugins/mjolnir/config/schema.md#a-run-of-words-two-documents-share-reported-and-never-held)).
+It holds nothing for the reason the granularity check below leaves fidelity alone: whether a
+shared sentence is a rule copied away from its statement, a stock phrase or a citation's own
+wording is a reading, and a verdict on it would be the quoting kind.
+
 ### What the granularity check deliberately does not hold
 
 **Which subsection states the fact.** That is the *quoting* kind, so the verdict is confined to

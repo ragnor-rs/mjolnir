@@ -1,6 +1,6 @@
 ---
 name: web-reader
-description: A read-only research worker that reads the web and returns compressed findings with their sources. Dispatched by a mjolnir role for one question an item's research raises where the person running it asked for a web reader, under schema.md § 47, or for the general questions of a practice lookup, under schema.md § 59.
+description: A read-only worker that reads the web and returns findings with their sources. Dispatched by a mjolnir role for one question an item's research raises where the person running it asked for a web reader, under schema.md § 47, or for the general questions of a practice lookup, under schema.md § 59.
 tools: Read, Grep, Glob, WebFetch, WebSearch
 ---
 

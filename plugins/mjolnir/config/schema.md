@@ -5840,7 +5840,7 @@ spending it is the loop's business, not the harness's. The measurements, and why
 stated here, are in
 [`docs/configuration-surface.md`](../../../docs/configuration-surface.md#the-window-is-a-resource-the-loop-spends).
 
-Three rules bind everywhere and have no setting; one store is a project's fact.
+Its rules bind everywhere and have no setting; one store is a project's fact.
 
 This is a facet and not one of the axes: whether an in-tree store is legal at all is decided by
 `branch_model.kind` (§ 10), and the rule below is read off that key.
@@ -5848,6 +5848,21 @@ This is a facet and not one of the axes: whether an in-tree store is legal at al
 § 8's `artifacts` map and this block share a word and are different facets: § 8 fixes the language,
 register and audience an artifact is *written* in — these ones included — and this section says
 where it lives and whether it is committed.
+
+### A citation of this surface is read through its reader
+
+⛔ **A role resolves a citation of this surface through its reader, `surface.py` in the same scripts
+directory as the `config.py` every role runs first, and never by opening the surface or by a slice
+it sized itself.** It reads the copy [§ 1](#the-surface-is-resolved-beside-the-configuration)
+resolves for the skills root it is handed as `--root`, and its anchors are the ones the
+single-source gate holds every citation to.
+
+| What the role holds | What it runs, and what comes back |
+|---|---|
+| A citation, `schema.md#<anchor>` in any spelling a carrier writes | `surface.py <anchor>`: the heading, its text down to the next heading of the same or a higher level, and its size in lines and bytes |
+| A `##` section's anchor | The same command: the section's own text, then each unit directly under it with its anchor and size, every one read by its own anchor |
+| A rule it needs, and no citation | `surface.py` with no anchor: every `##` and `###` heading in surface order with its anchor and size, then the unit it names |
+| An anchor the reader refuses | The refusal, which names the anchor. Never the nearest heading in its place, and never the surface opened instead: a wrong section read as the right one is the failure |
 
 ### A role boundary is a window boundary, and the artifact is what crosses it
 
@@ -7421,6 +7436,9 @@ and `instead` is, and `args_match` is legitimately absent — stated in prose, f
   containment — a call carrying the form *and other things* is refused — so this compares a call
   against a form a project wrote and never becomes the match on the text of a call that
   [§ 19 → The command position](#the-command-position-and-why-the-whole-call-is-not-one) replaces.
+  ⛔ The bounded form of reading this surface is its reader, which
+  [§ 11](#a-citation-of-this-surface-is-read-through-its-reader) states: an entry refusing a read of
+  the whole surface names the reader's index — `surface.py` with no anchor — as its `instead`.
 - `reason` is what the call would put in the window, in the project's own terms, stated, not
   derived — the argument [§ 19](#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
   makes at its own `reason`.
@@ -11229,6 +11247,7 @@ documents:
   forbidden: []                    # required_when: documents.carrier = list
   quoted: []                       # required_when: documents.carrier = list
   exempt_targets: ["site/**"]      # link targets the build writes and no index holds; omitted, none
+  copied_words: 12                 # optional: fewest shared words a copy is named at; absent, off
   box_diagrams:                    # optional: absent holds no diagram, as today
     held: true                     # a boolean; `false` holds no diagram
     exempt: []                     # `[]` where no block is exempt
@@ -11540,6 +11559,30 @@ limits, in
 
 A project stating no `budget` gets the footprint — each governed document's lines and characters —
 and nothing is refused, so the run never reads as holding a size nobody stated.
+### A run of words two documents share, reported and never held
+
+A sentence copied from one governed document into another reads as a rule where it lands, cites
+nothing, and goes stale the first time its source is edited. No check above sees it: the copy is
+not a link, not a name and not a block. So the run reports the copies, and holds none of them.
+
+| what the report reads | what it leaves out |
+|---|---|
+| every governed document's prose, a word being what whitespace separates, compared exactly | the frontmatter, a fenced block, a fence's own delimiter and a heading — an underlined one on every line it wraps over — each of which also ends the run, so no copy spans one |
+| a run of at least `copied_words` consecutive words that two governed documents both carry, extended for as long as the next word still agrees against the first place the other document carries its opening words, so one copy is one run however long it is | a run inside one document, a stretch of one document already inside a reported run, and a run whose words lie inside a sentence a `quoted` entry declares word for word, since that copy is one the project already stated |
+
+Each copy is printed with both documents, both line numbers and its length in words, grouped by the
+pair of documents, the pair carrying the most words first.
+
+⛔ **The report refuses nothing and sets no status.** A copy may be a stock phrase, a citation's
+own wording or a sentence two roles both have to say, and only a reader can tell which of them is a
+rule copied away from where it is stated. That is the quoting kind's reading, which no check here
+performs. A run whose documents are otherwise green exits as it would without the report.
+
+`copied_words` is the project's, with no default, as a duplicate detector's minimum length is a
+required option: the length decides how many stock phrases the report carries, and that depends
+on how a project writes. A project that states no `copied_words` gets no report, and the run says
+the report is off rather than that nothing is copied. Stated, it is a whole number of words, at
+least two, since a run of one word is every word two documents share.
 
 ### Every check carries a violation it reddens on
 
@@ -11583,10 +11626,11 @@ consistent*. ⚠️ **`graph: []` is the wrong spelling of it**: that reads as a
 documents and has not written its rows yet.
 
 Stated as a list, the block states every key and none is defaulted, `exempt_targets`,
-`box_diagrams` and `budget` excepted, each for the reason its own subsection states —
+`box_diagrams`, `budget` and `copied_words` excepted, each for the reason its own subsection states —
 [the link check's](#a-link-resolves-to-something-the-repository-holds),
-[the diagram check's](#a-box-diagrams-edges-held-where-a-project-turns-the-check-on) and
-[the budget's](#a-documents-size-held-against-a-budget-the-configuration-states).
+[the diagram check's](#a-box-diagrams-edges-held-where-a-project-turns-the-check-on),
+[the budget's](#a-documents-size-held-against-a-budget-the-configuration-states) and
+[the copy report's](#a-run-of-words-two-documents-share-reported-and-never-held).
 `forbidden: []` and `quoted: []` are a project forbidding and quoting nothing, written; `files`,
 `entry_points` and `graph` carry no empty form, a governed set with nothing in it being a check that
 never fires while reading as one that does.

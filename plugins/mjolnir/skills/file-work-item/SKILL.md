@@ -1,6 +1,6 @@
 ---
 name: file-work-item
-description: Turn a request into well-formed work items — decomposed, checked against everything the tracker already holds, written to the project's own template, and related to what they block. Use when asked to file, create or open an issue, card or task, or to turn a request or a chat log into tracked work.
+description: Turns a request into well-formed work items, checked against the tracker and related to what they block. Use when asked to file, create or open an issue, card or task, or to turn a request or a chat log into tracked work.
 argument-hint: "[priority]"
 ---
 

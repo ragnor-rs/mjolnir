@@ -411,6 +411,9 @@ host:
     - workflow: "Spend guard"
       mirrors: "python3 plugins/mjolnir/scripts/spend.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
+    - workflow: "Surface reader"
+      mirrors: "python3 plugins/mjolnir/scripts/surface.py --self-test"
+      triggers: ["pull_request -> *", "push -> main"]
     - workflow: "Strict typing"
       mirrors: "python3 tools/check_typing.py --self-test"
       triggers: ["pull_request -> *", "push -> main"]
@@ -1257,6 +1260,9 @@ documents:
   # reworded into its opposite, so an entry here would be a check whose green says nothing — which
   # is what the reader warns about rather than refuses.
   quoted: []
+  # Twelve words, the window the surface's copies into the skills and documents were measured with.
+  # The report holds nothing, so the length decides only how many stock phrases it prints.
+  copied_words: 12
 
 # § 39. No specification corpus, and the reason is the one § 39 writes the absence down for: this
 # repository's specification **is** the configuration surface, which `documents` above already
