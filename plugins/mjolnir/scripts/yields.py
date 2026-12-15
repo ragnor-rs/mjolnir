@@ -8,16 +8,19 @@ that reading for the starting role, which runs the readiness list and asks this 
 yielding label the item carries.
 
 Usage:
-    yields.py read --root DIR --item ITEM --grouping-value VALUE [--grouping NAME]
+    yields.py read --root DIR [--code-root DIR] --item ITEM --grouping-value VALUE \
+        [--grouping NAME]
     yields.py --self-test
 
-`--root` is the skills root. `--grouping-value` is the value the item carries for the grouping, read
-off the item by the role as it reads the value `claim.py take` is handed; an item carrying none is
-run without it, and every yielding label it carries then holds.
+`--root` is the skills root, and `--code-root` the repository the item belongs to, whose refs are
+the claims read (the skills root where it is not given). `--grouping-value` is the value the item
+carries for the grouping, read off the item by the role as it reads the value `claim.py take` is
+handed; an item carrying none is run without it, and every yielding label it carries then holds.
 
 Exit status: 0 every yielding label the item carries yields, or it carries none; 3 at least one
 holds, each naming the item that is takeable instead; 2 a reading could not be taken, so the label
-holds and the output names what went unread; 1 the configuration or the command line was refused.
+holds and the output names what went unread, an item whose own reading went unread included; 1 the
+configuration or the command line was refused.
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ import json
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Optional, Protocol, TypedDict
+from typing import NoReturn, Optional, Protocol, TypedDict
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -139,15 +142,15 @@ def yielding_entries(readiness: object) -> list[config.Block]:
     return found
 
 
-def _startable(readiness: Sequence[config.Block]) -> set[str]:
-    """The status roles a start accepts: `state_is`'s roles, or the initial one where none is listed."""
-    roles: set[str] = set()
+def _startable(readiness: Sequence[config.Block]) -> Optional[set[str]]:
+    """The status roles `state_is` accepts, or None where the list carries no `state_is` (§ 5)."""
+    roles: Optional[set[str]] = None
     for entry in readiness:
         if entry.get("check") == STATE_CHECK:
-            listed: list[object] = list(entry.get("roles") or []) if isinstance(
-                entry.get("roles"), list) else []
-            roles.update(str(role) for role in listed if role)
-    return roles or {INITIAL}
+            stated = entry.get("roles")
+            listed: list[config.Value] = stated if isinstance(stated, list) else [INITIAL]
+            roles = (roles or set()) | {str(role) for role in listed if role}
+    return roles
 
 
 def _stopping_labels(readiness: Sequence[config.Block]) -> set[str]:
@@ -159,6 +162,7 @@ def _stopping_labels(readiness: Sequence[config.Block]) -> set[str]:
 def label_reading(
     tracker: Tracker, readiness: Sequence[config.Block], item: str, label: str,
     grouping: Optional[str], value: Optional[str], blockers: Blockers, claimed: Claimed,
+    own_repo: Optional[str] = None,
 ) -> Label:
     """Whether `label` still stops `item`: takeable is read for each other item in its grouping."""
     reading: Label = {"label": label, "grouping": grouping, "yields": False, "takeable": [],
@@ -187,6 +191,8 @@ def label_reading(
         return held(f"the tracker cut its listing of {value!r}, so it was not read whole")
     unasked = sorted({str(entry.get("check")) for entry in readiness} - ANSWERED_CHECKS)
     startable = _startable(readiness)
+    asks_blockers = any(entry.get("check") == BLOCKERS_CHECK for entry in readiness)
+    itself = False
     stopping = _stopping_labels(readiness)
     instead: list[str] = []
     raw = listing.get("items")
@@ -194,31 +200,43 @@ def label_reading(
     for one in others:
         stood = tracker.standing(TERMINAL, config.as_value(one))
         other = _text(stood.get("item")) or str(stood.get("item") or "")
-        if not other or other.lstrip("#") == item.lstrip("#"):
+        if not other:
+            continue
+        held_in = _text(stood.get("repo")) or None
+        # ⛔ A number is the item only in its own repository: one held in another is told apart.
+        elsewhere = held_in is not None and held_in != own_repo
+        if other.lstrip("#") == item.lstrip("#") and not elsewhere:
+            itself = True
             continue
         if stood.get("closed") or stood.get("reached"):
             continue
         # ⛔ Named for the person by number and title (§ 8), the title the listing carries.
-        shown = named_work.named(other.lstrip("#"), _text(stood.get("title")) or None,
+        shown = named_work.named(f"{held_in}#{other.lstrip('#')}" if elsewhere
+                                 else other.lstrip("#"), _text(stood.get("title")) or None,
                                  "the listing carried none")
         role = _text(stood.get("role"))
-        if role and role not in startable:
+        if startable is not None and role and role not in startable:
             continue
         if stopping & set(_labels_of(stood.get("labels"))):
             continue
-        waiting, unread = blockers(other)
-        if unread is not None:
-            reading["unanswered"].append(f"{shown}: what blocks it went unread ({unread})")
+        if elsewhere:
+            reading["unanswered"].append(
+                f"{shown}: held in another repository, whose claims are not read here")
             continue
-        if waiting:
-            continue
+        if asks_blockers:
+            waiting, unread = blockers(other)
+            if unread is not None:
+                reading["unanswered"].append(f"{shown}: what blocks it went unread ({unread})")
+                continue
+            if waiting:
+                continue
         taken = claimed(other)
         if taken is None:
             reading["unanswered"].append(f"{shown}: whether a ref claims it went unread")
             continue
         if taken:
             continue
-        if not role:
+        if startable is not None and not role:
             reading["unanswered"].append(f"{shown}: no status a start accepts was read")
             continue
         if unasked:
@@ -227,12 +245,15 @@ def label_reading(
             continue
         reading["takeable"].append(other)
         instead.append(shown)
+    if not itself:
+        return held(f"the item is not in the listing of {value!r}, so that is not the grouping "
+                    "it carries")
     if reading["takeable"]:
         reading["said"] = (f"`{label}` holds: {', '.join(instead)} in {value!r} "
                            f"is takeable instead ({CITATION}).")
     elif reading["unanswered"]:
-        reading["said"] = (f"`{label}` holds: whether {value!r} is exhausted could not be read "
-                           f"for {len(reading['unanswered'])} item(s) ({CITATION}).")
+        return held(f"whether {value!r} is exhausted could not be read for "
+                    f"{len(reading['unanswered'])} item(s): {'; '.join(reading['unanswered'])}")
     else:
         reading["yields"] = True
         reading["said"] = (f"`{label}` yields: no other item in {value!r} is takeable — each "
@@ -243,6 +264,7 @@ def label_reading(
 def decide(
     configuration: config.Config, tracker: Tracker, item: str, value: Optional[str],
     grouping: Optional[str], blockers: Blockers, claimed: Claimed,
+    own_repo: Optional[str] = None,
 ) -> Reading:
     """Every yielding label `item` carries, each read against the item's grouping."""
     raw = configuration.get("readiness")
@@ -263,6 +285,12 @@ def decide(
     item_answer: config.Block = {}
     if isinstance(answered.result, dict):
         item_answer = answered.result
+    if not isinstance(item_answer.get("labels"), list):
+        found["exit"] = UNREAD
+        found["report"] = [f"{named_work.named(item.lstrip('#'), None, 'its answer was unread')}:"
+                           f" the tracker's answer carries no label list, so every yielding label"
+                           f" is taken as holding ({CITATION})."]
+        return found
     carried = set(_labels_of(item_answer.get("labels")))
     for entry in entries:
         label = str(entry.get("label"))
@@ -271,7 +299,7 @@ def decide(
         named = entry.get("grouping")
         reading = label_reading(tracker, readiness, item, label,
                                 named if isinstance(named, str) else grouping,
-                                value, blockers, claimed)
+                                value, blockers, claimed, own_repo)
         found["labels"].append(reading)
         found["report"].append(reading["said"])
     if any(one["unread"] for one in found["labels"]):
@@ -286,14 +314,27 @@ def decide(
 
 
 def _claims(root: str) -> Claimed:
-    """Whether a published ref claims an item, read off one listing of the remote's refs."""
+    """Whether a claim holds an item, as § 10 reads one: a ref whose work landed holds none.
+
+    One listing of the remote's refs finds the candidates; only an item a ref names is read
+    through `claim.status_for_item`, whose `contending` leaves out a landed ref.
+    """
     import claim  # noqa: PLC0415 -- the one reading of the branch namespace
 
     try:
         refs = [branch for branch, _sha in claim.all_refs(root, "origin")]
     except Exception:  # noqa: BLE001 -- refs unread are said per item, never read as free
         return lambda _item: None
-    return lambda item: any(claim.ref_is_for_item(branch, item) for branch in refs)
+
+    def claimed(item: str) -> Optional[bool]:
+        if not any(claim.ref_is_for_item(branch, item) for branch in refs):
+            return False
+        try:
+            return bool(claim.status_for_item(root, item).contending())
+        except Exception:  # noqa: BLE001 -- a claim unread holds the label, never reads as free
+            return None
+
+    return claimed
 
 
 # ---- the suite. Each rule is first shown a planted violation it must redden on. ----
@@ -320,8 +361,12 @@ class _Fake:
     """A tracker holding one grouping's items: `(number, role, labels, closed)` each."""
 
     def __init__(self, items: list[tuple[str, str, list[str], bool]], cut: bool = False,
-                 lists: bool = True) -> None:
+                 lists: bool = True, *, elsewhere: Sequence[tuple[str, str]] = (),
+                 hidden: Sequence[str] = (), bare: bool = False) -> None:
         self.items, self.cut, self.lists = items, cut, lists
+        # `elsewhere`: (number, repository) of free items listed from another repository;
+        # `hidden`: numbers the listing leaves out; `bare`: an item answer with no label list.
+        self.elsewhere, self.hidden, self.bare = elsewhere, hidden, bare
 
     def implements(self, operation: str) -> bool:
         return self.lists or operation != "grouping_items"
@@ -330,21 +375,30 @@ class _Fake:
         number = str(args[0]) if args else ""
         for one, _role, labels, _closed in self.items:
             if one == number:
+                if self.bare:
+                    return _Said({"number": number, "title": f"Planted item {number}"})
                 return _Said({"number": number, "title": f"Planted item {number}",
                               "labels": [{"name": l} for l in labels]})
         return _Said(None, performed=False, detail="no such item")
 
     def items_in(self, grouping: Optional[str] = None, *args: object,
                  **kwargs: object) -> _Said:
-        listed: list[object] = [{"number": one} for one, _r, _l, _c in self.items]
+        listed: list[object] = [{"number": one} for one, _r, _l, _c in self.items
+                                if one not in self.hidden]
+        listed.extend({"number": one, "repo": repo} for one, repo in self.elsewhere)
         return _Said({"items": listed, "at_limit": self.cut})
 
     def standing(self, role: str, item: config.Value) -> config.Block:
         number = str(config.as_block(item).get("number"))
+        repo = config.as_block(item).get("repo")
+        if isinstance(repo, str):
+            return {"item": number, "repo": repo, "title": f"Planted item {number}",
+                    "role": INITIAL, "labels": [], "closed": False, "reached": False}
         for one, held, labels, closed in self.items:
             if one == number:
+                carried: list[config.Value] = list(labels)
                 return {"item": one, "title": f"Planted item {one}", "role": held,
-                        "labels": labels, "closed": closed, "reached": held == TERMINAL}
+                        "labels": carried, "closed": closed, "reached": held == TERMINAL}
         return {"item": number}
 
 
@@ -384,9 +438,10 @@ def self_test() -> int:
 
     def run(items: list[tuple[str, str, list[str], bool]], *, blockers: Blockers = none_block,
             claimed: Claimed = free, value: Optional[str] = "0.2", cut: bool = False,
-            lists: bool = True, configuration: config.Config = planted) -> Reading:
-        return decide(configuration, _Fake(items, cut, lists), "1", value, None, blockers,
-                      claimed)
+            lists: bool = True, configuration: config.Config = planted,
+            fake: Optional[_Fake] = None, own_repo: Optional[str] = None) -> Reading:
+        return decide(configuration, fake or _Fake(items, cut, lists), "1", value, None,
+                      blockers, claimed, own_repo)
 
     marked = ("1", INITIAL, [mark], False)
     print("The label holds while another item in the grouping is takeable:")
@@ -427,9 +482,24 @@ def self_test() -> int:
         ("a check the carrier cannot read for another item",
          run([marked, ("2", INITIAL, [], False)],
              configuration=_Planted(readiness + [{"check": "field_present", "field": "x"}]))),
+        ("a free item with the same number held in another repository",
+         run([], fake=_Fake([marked], elsewhere=[("1", "o/b")]), own_repo="o/a")),
+        ("an item the listing of the value handed over does not hold",
+         run([], fake=_Fake([marked], hidden=["1"]))),
+        ("an item answer carrying no label list", run([], fake=_Fake([marked], bare=True))),
     ):
-        check(label, reading["exit"] in (HOLDS, UNREAD)
+        check(label + ", said as unread", reading["exit"] == UNREAD
               and not any(one["yields"] for one in reading["labels"]), json.dumps(reading))
+
+    print("\nTakeable applies the list's own predicates, and no others:")
+    blocked_two = run([marked, ("2", "review", [], False)],
+                      blockers=lambda one: ((["9"], None) if one == "2" else ([], None)),
+                      configuration=_Planted([one for one in readiness
+                                              if one.get("check") == config.MARK_CHECK]))
+    check("a list carrying neither `state_is` nor `no_open_blockers` counts a blocked item in "
+          "any open status as takeable, as its own gate would admit it",
+          blocked_two["exit"] == HOLDS and blocked_two["labels"][0]["takeable"] == ["2"],
+          json.dumps(blocked_two))
 
     print("\nPlanted violations, each of which must be caught:")
 
@@ -437,8 +507,8 @@ def self_test() -> int:
     global _stopping_labels
     honest = _stopping_labels
 
-    def only_marks(entries: Sequence[config.Block]) -> set[str]:
-        return {str(one.get("label")) for one in entries
+    def only_marks(readiness: Sequence[config.Block]) -> set[str]:
+        return {str(one.get("label")) for one in readiness
                 if one.get("check") == config.MARK_CHECK and one.get("label")
                 and one.get(config.YIELDS_KEY) != config.YIELDS_EXHAUSTED}
 
@@ -451,7 +521,7 @@ def self_test() -> int:
     check("a reading leaving the yielding label out of what stops another item is caught: "
           "two marked items would each count the other takeable",
           planted_reading["exit"] == HOLDS and held_reading["exit"] == YIELDS,
-          json.dumps([planted_reading, held_reading]))
+          json.dumps(planted_reading) + json.dumps(held_reading))
     never = run([marked], configuration=_Planted(
         [dict(one, yields=config.YIELDS_NEVER) if one.get("label") == mark else one
          for one in readiness]))
@@ -461,6 +531,13 @@ def self_test() -> int:
                       none_block, free)
     check("an item carrying no yielding label reads nothing", unmarked["labels"] == [],
           json.dumps(unmarked))
+
+    try:
+        refused = main(["read", "--root", "."])
+    except SystemExit as stopped:
+        refused = stopped.code if isinstance(stopped.code, int) else UNREAD
+    check("a command line missing `--item` exits as refused, never as unread", refused == REFUSED,
+          str(refused))
 
     print("\nThe surface and the reader:")
     try:
@@ -480,17 +557,29 @@ class _Arguments(argparse.Namespace):
     self_test: bool = False
     command: Optional[str] = None
     root: str = "."
+    code_root: Optional[str] = None
     item: str = ""
     grouping_value: Optional[str] = None
     grouping: Optional[str] = None
 
 
+class _Parser(argparse.ArgumentParser):
+    """A parser whose refusal exits 1, the refused exit, and never 2, which means unread here."""
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        print(f"refused: {message}", file=sys.stderr)
+        sys.exit(REFUSED)
+
+
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = _Parser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="command")
     reading = sub.add_parser("read", help="whether each yielding label the item carries holds")
     reading.add_argument("--root", required=True, help="the skills root")
+    reading.add_argument("--code-root", default=None,
+                         help="the repository the item belongs to, whose refs are the claims")
     reading.add_argument("--item", required=True)
     reading.add_argument("--grouping-value", default=None,
                          help="the value the item carries for the grouping")
@@ -502,8 +591,10 @@ def main(argv: list[str]) -> int:
     if args.command != "read":
         parser.print_help()
         return REFUSED
+    code_root = args.code_root or args.root
     try:
         configuration = config.load(args.root)
+        import claim  # noqa: PLC0415 -- the one reading of a remote's repository
         import load  # noqa: PLC0415 -- the brief's own blocker reading
         import port  # noqa: PLC0415 -- the tracker, asked only here
 
@@ -512,11 +603,13 @@ def main(argv: list[str]) -> int:
         print(f"refused: {error}", file=sys.stderr)
         return REFUSED
 
+    own_repo = claim.host_slug(claim.remote_url(code_root, "origin") or "") or None
+
     def blockers(other: str) -> tuple[list[str], Optional[str]]:
-        return load.blockers_of(tracker, other)
+        return load.blockers_of(tracker, other, own_repo)
 
     got = decide(configuration, tracker, args.item, args.grouping_value, args.grouping,
-                 blockers, _claims(args.root))
+                 blockers, _claims(code_root), own_repo)
     print(json.dumps(got, indent=2, ensure_ascii=False))
     return got["exit"]
 

@@ -137,14 +137,15 @@ whatever else is. Measured on an adopter: once every other item in the release w
 or done, a start found nothing to claim while two marked items sat free.
 
 - **Takeable is a reading, never a stated fact.** Another item in the grouping counts when it is
-  open, in a status a start accepts, carries no `label_absent` label (a yielding one included, or
-  two marked items would each admit the other), has no open blocker by `read_blockers`, and no
-  published ref claims it. `scripts/yields.py` takes the reading and names each item that held the
-  label.
-- **A reading it could not take holds the label.** Another item whose blockers went unread, a
-  listing the tracker cut, a grouping it could not list, or a check this list carries that the
-  carrier cannot answer for another item (a field, a ref, a priority, a person) each leaves the
-  label stopping the item, named as unanswered: an item admitted over work a session could have
+  open, carries no `label_absent` label (a yielding one included, or two marked items would each
+  admit the other), passes the list's own `state_is` and `no_open_blockers` where it carries them,
+  and no claim holds it, a ref whose work landed holding none, as § 10 reads a claim.
+  `scripts/yields.py` takes the reading and names each item that held the label.
+- **A reading it could not take holds the label.** Another item whose blockers or claim went
+  unread, one held in another repository, a listing the tracker cut, a grouping it could not list,
+  the item's own labels unread or the item absent from the listing, or a check this list carries
+  that the carrier cannot answer for another item (a field, a ref, a priority, a person) each leaves
+  the label stopping the item, named as unread: an item admitted over work a session could have
   taken is the one outcome the label exists against.
 - **The grouping is the one the item carries**, named by `grouping` where the project carries
   several, and refused as `in_grouping` is: a project planning in no grouping, the single form
@@ -152,7 +153,8 @@ or done, a start found nothing to claim while two marked items sat free.
 - **A yielding label is never [the mark](#the-mark-that-says-an-item-is-not-ready-and-the-two-roles-that-read-it).**
   An item held for questions nobody answered is held however its grouping stands.
 - **A start says which way it went**: the label yielded, and the reading that showed the grouping
-  exhausted; or it held, and the item that is takeable instead.
+  exhausted; or it held, the entry failing as any other does, with the item takeable instead or
+  what went unread.
 
 ### An item filed with its questions open
 
@@ -172,8 +174,8 @@ and a project stating nothing files as it always has.
 
 - **The mark is `label_absent`'s label and no other.** A key naming a label of its own would be the
   second statement the subsection above rules out, and could name a label the gate does not refuse.
-  **A project stating `file_marked` while `readiness` configures no `label_absent`, or more than
-  one, is refused where the configuration is read.** With none there is no mark the gate refuses.
+  **A project stating `file_marked` while `readiness` configures no `label_absent` that never
+  yields, or more than one, is refused where the configuration is read.** With none there is no mark the gate refuses.
   With two, the filing role would be choosing which one the item carries.
 - **The questions are written on the item, never only in the reply.** `written_on` says where:
   under `comment`, in one comment written after the item is created; under `section`, in the body
