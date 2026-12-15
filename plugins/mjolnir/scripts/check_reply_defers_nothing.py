@@ -921,13 +921,13 @@ def _dispatched_running(transcript: str | None) -> tuple[list[str], str]:
     return [f'"{d.description}" ({d.subagent_type})' for d in live], ""
 
 
-def _git_branch(cwd: str) -> str | None:
+def _git_branch(cwd: str, timeout: float = 10) -> str | None:
     """The branch checked out at `cwd`; None where there is none to read."""
     import subprocess  # noqa: PLC0415 -- only the goal arm runs a command
 
     try:
         done = subprocess.run(["git", "-C", cwd, "symbolic-ref", "--short", "-q", "HEAD"],
-                              capture_output=True, text=True, timeout=10, check=False)
+                              capture_output=True, text=True, timeout=timeout, check=False)
     except (OSError, subprocess.SubprocessError):
         return None
     if done.returncode != 0:
@@ -935,14 +935,20 @@ def _git_branch(cwd: str) -> str | None:
     return done.stdout.strip() or None
 
 
-# The leaf of a branch that is a claim on an item: a number, or a tracker key and its number, then
-# the slug or nothing. ⚠️ Wider than `claim.item_in_branch`, which reads numbers only: a session on
-# a keyed item's branch holds that item, and reading it as holding none would send its found work
-# to a new item instead of to the change already open.
-CLAIM_LEAF = re.compile(r"^(?:[A-Za-z][A-Za-z0-9_]*-)?[1-9]\d*(?:-|$)")
+# The leaf of a branch that is a claim on an item: the item's number, or a tracker's upper-case key
+# and its number, at the head of the leaf, then the slug or nothing — the shape `claim.branch_for`
+# cuts. ⚠️ Wider than `claim.item_in_branch`, which reads numbers only, so a keyed item's branch is
+# held; and no wider, so a hand-cut `chore/bump-3-deps` or a bot's `…/checkout-4` holds nothing.
+CLAIM_LEAF = re.compile(r"^(?:[A-Z][A-Z0-9_]*-)?[1-9]\d*(?:-|$)")
 
-# What answers whether a branch landed: `(landed, unread)`, where `landed` is None when unread.
-LandedReader = Callable[[str, str], "tuple[bool | None, str]"]
+# What the hook spends in all, its goal arm included, held under the carrier's timeout with room to
+# answer: a hook the harness kills answers nothing, so the reply is held to nothing. The self-test
+# asserts the carrier's timeout exceeds it.
+STOP_BUDGET_SECONDS = 50
+
+# What answers whether a branch landed, given the seconds it may spend: `(landed, unread)`, where
+# `landed` is None when unread and `unread` is empty where there is no host to ask at all.
+LandedReader = Callable[[str, str, float], "tuple[bool | None, str]"]
 
 
 class Holding(TypedDict, total=False):
@@ -953,14 +959,18 @@ class Holding(TypedDict, total=False):
     unread: str   # where held only because the landing could not be read
 
 
-def _branch_landed(cwd: str, branch: str) -> tuple[bool | None, str]:
-    """Whether the host records a merged pull request whose head is this branch's commit.
+def _branch_landed(cwd: str, branch: str, seconds: float) -> tuple[bool | None, str]:
+    """Whether the host records a merged pull request carrying this branch's commit.
 
-    ⛔ The head and not the name: a branch name reused after an earlier merge is a new claim, and
-    a merge recorded for the old one says nothing about it. ⚠️ Bounded below the hook's timeout,
-    and a read cut short, refused or unparsable is unread rather than either answer.
+    ⛔ The commit and not the name: a branch name reused after an earlier merge is a new claim,
+    and a merge recorded for the old one says nothing about it. The commit may be the merged head
+    or any commit of the merged request, so a tree behind a head updated on the host still reads
+    as landed. ⚠️ Bounded by `seconds`; a read cut short, refused or unparsable is unread. No code
+    host to ask — no remote, one this hook does not read, or no client — is no reading and no
+    failure either, and says nothing beside the held route.
     """
-    import subprocess  # noqa: PLC0415 -- only a hand-back reads the host
+    import shutil  # noqa: PLC0415 -- only a hand-back reads the host
+    import subprocess  # noqa: PLC0415
 
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -968,14 +978,14 @@ def _branch_landed(cwd: str, branch: str) -> tuple[bool | None, str]:
 
         url = claim.remote_url(cwd, "origin")
         slug = claim.host_slug(url) if url else None
-        if not slug:
-            return None, "the remote is not a code host this hook reads"
+        if not slug or not shutil.which("gh"):
+            return None, ""
         head = subprocess.run(["git", "-C", cwd, "rev-parse", "HEAD"], capture_output=True,
-                              text=True, timeout=10, check=False).stdout.strip()
+                              text=True, timeout=seconds, check=False).stdout.strip()
         done = subprocess.run(
             ["gh", "pr", "list", "--repo", slug, "--head", branch, "--state", "merged",
-             "--json", "number,headRefOid"],
-            capture_output=True, text=True, timeout=claim.ROUTE_TIMEOUT_SECONDS, check=False)
+             "--json", "number,headRefOid,commits"],
+            capture_output=True, text=True, timeout=seconds, check=False)
     except Exception as error:  # noqa: BLE001 -- a host read that fails is unread, never landed
         return None, f"the host's record of {branch} could not be read ({type(error).__name__})"
     if done.returncode != 0 or not head:
@@ -984,27 +994,46 @@ def _branch_landed(cwd: str, branch: str) -> tuple[bool | None, str]:
         requests: object = json.loads(done.stdout or "[]")
     except json.JSONDecodeError:
         return None, f"the host's record of {branch} did not parse"
-    merged = [r for r in _items(requests) if _text(_block(r).get("headRefOid")) == head]
-    return bool(merged), ""
+    for request in (_block(r) for r in _items(requests)):
+        carried = {_text(request.get("headRefOid"))}
+        carried |= {_text(_block(c).get("oid")) for c in _items(request.get("commits"))}
+        if head in carried:
+            return True, ""
+    return False, ""
 
 
-def held_item(cwd: str | None, landed: LandedReader | None = None) -> Holding:
+def held_item(cwd: str | None, landed: LandedReader | None = None,
+              deadline: float | None = None) -> Holding:
     """Whether the session standing at `cwd` holds an open item. ⛔ Never raises.
 
     Nothing is held where the branch there names no item — the shared checkout on the
     integration branch, or a branch cut by hand — or where the item's branch has landed. A landing
     that could not be read keeps the item held, with why, so a hand-back never sends the work of
-    an open change to a new item on a reading nobody took.
+    an open change to a new item on a reading nobody took. `deadline` is the monotonic instant the
+    hook's budget ends; no read starts with less than a second of it left.
     """
-    branch = _git_branch(cwd or ".")
+    import time  # noqa: PLC0415 -- only a hand-back is timed
+
+    def left() -> float:
+        return 10.0 if deadline is None else deadline - time.monotonic()
+
+    if left() < 1:
+        return {"held": True, "unread": "the hook's time ran out before the branch was read"}
+    branch = _git_branch(cwd or ".", timeout=min(10.0, left()))
     if not branch:
         return {"held": False, "why": "no branch is checked out where it stands"}
     if not CLAIM_LEAF.match(branch.rsplit("/", 1)[-1]):
         return {"held": False, "why": f"it stands on {branch}, which is a claim on no item"}
-    found, unread = (landed or _branch_landed)(cwd or ".", branch)
+    if left() < 1:
+        return {"held": True, "unread": "the hook's time ran out before the host was read"}
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import claim  # noqa: PLC0415 -- the path is set one line up
+
+    found, unread = (landed or _branch_landed)(
+        cwd or ".", branch, min(claim.ROUTE_TIMEOUT_SECONDS, left()))
     if found:
         return {"held": False, "why": f"its branch {branch} has landed"}
-    if found is None:
+    if found is None and unread:
         return {"held": True, "unread": unread}
     return {"held": True}
 
@@ -1213,6 +1242,9 @@ def answer(payload: Mapping[str, object]) -> Answer:
     # nor the report belongs there — `schema.md § 7 → A hook in a project that
     # states no configuration`. ⚠️ Nothing is recorded either, so a project that
     # adopts the toolkit mid-session still has its one hand-back.
+    import time  # noqa: PLC0415 -- the budget is read only where a configuration is stated
+
+    deadline = time.monotonic() + STOP_BUDGET_SECONDS
     cwd = payload.get("cwd")
     where = cwd if isinstance(cwd, str) else None
     if not states_a_configuration(where):
@@ -1228,7 +1260,7 @@ def answer(payload: Mapping[str, object]) -> Answer:
     said_before = bool(goal.get("ledger")) and not spent_stop_is_new(goal)
     if goal.get("block"):
         return goal_answer(goal, found, payload)
-    graded = grammar_answer(found, payload)
+    graded = grammar_answer(found, payload, deadline)
     report = "" if said_before else goal.get("report")
     if report:
         line = f"Goal: {report}"
@@ -1298,11 +1330,13 @@ def goal_answer(goal: Goal, found: list[str], payload: Mapping[str, object]) -> 
     }
 
 
-def grammar_answer(found: list[str], payload: Mapping[str, object]) -> Answer:
+def grammar_answer(found: list[str], payload: Mapping[str, object],
+                   deadline: float | None = None) -> Answer:
     """The grammar arm's answer over one reply's findings; empty where there are none.
 
     ⛔ The route the ask names is read off where the session stands, and only once a finding
-    asks for one: a reply with nothing parked spends no read of the branch or the host.
+    asks for one: a reply with nothing parked spends no read of the branch or the host, and a
+    read the goal arm left no time for is not started.
     """
     if not found:
         return {}
@@ -1333,7 +1367,7 @@ def grammar_answer(found: list[str], payload: Mapping[str, object]) -> Answer:
     out: Answer = {
         "hookSpecificOutput": {
             "hookEventName": "Stop",
-            "additionalContext": context(found, block, unguarded, held_item(where)),
+            "additionalContext": context(found, block, unguarded, held_item(where, deadline=deadline)),
         }
     }
     if block:
@@ -1822,18 +1856,28 @@ def _holding_suite(planted: Path) -> int:
               + ("" if held else f": {detail}"))
         failures += 0 if held else 1
 
-    def never(_cwd: str, _branch: str) -> tuple[bool | None, str]:
+    def never(_cwd: str, _branch: str, _seconds: float) -> tuple[bool | None, str]:
         return False, ""
 
-    def merged(_cwd: str, _branch: str) -> tuple[bool | None, str]:
+    def merged(_cwd: str, _branch: str, _seconds: float) -> tuple[bool | None, str]:
         return True, ""
 
-    def unread(_cwd: str, _branch: str) -> tuple[bool | None, str]:
+    def unread(_cwd: str, _branch: str, _seconds: float) -> tuple[bool | None, str]:
         return None, "the host refused the read"
+
+    asked_host: list[str] = []
+
+    def counted(_cwd: str, branch: str, _seconds: float) -> tuple[bool | None, str]:
+        asked_host.append(branch)
+        return False, ""
 
     def switch(branch: str) -> None:
         subprocess.run(["git", "-C", str(root), "checkout", "-q", "-b", branch],
                        check=True, capture_output=True)
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(root), *args], check=True,
+                              capture_output=True, text=True).stdout.strip()
 
     print("\nAsserting the route follows whether the session holds an open item (issue 736):")
     root = planted / "holding"
@@ -1849,7 +1893,21 @@ def _holding_suite(planted: Path) -> int:
     by_hand = held_item(str(root), never)
     check("a branch cut by hand names no item, so nothing is held",
           by_hand.get("held") is False, by_hand)
+    # ⛔ A number inside a hand-cut or bot branch's leaf is no claim: the claim's number heads it.
+    for unclaimed in ("chore/bump-3-deps", "fix-2-typos", "dependabot/github_actions/checkout-4"):
+        switch(unclaimed)
+        read = held_item(str(root), counted)
+        check(f"{unclaimed} carries a number but no claim, so nothing is held",
+              read.get("held") is False and unclaimed not in asked_host, read)
     switch("feature/51-eval-table")
+    # ⛔ No code host to ask is a fixed state, not a failed read: the held route stays unchanged.
+    no_host = held_item(str(root))
+    check("an item's branch with no code host to ask is held, and the ask is unchanged",
+          no_host == {"held": True} and route(no_host) == ASK, no_host)
+    spent = held_item(str(root), counted, deadline=0.0)
+    check("with the hook's time spent, no read starts and the item is held, saying so",
+          spent.get("held") is True and "time ran out" in spent.get("unread", "")
+          and not asked_host, (spent, asked_host))
     landed = held_item(str(root), merged)
     check("an item's branch the host records as landed holds nothing, and names the branch",
           landed.get("held") is False and "has landed" in route(landed)
@@ -1865,6 +1923,34 @@ def _holding_suite(planted: Path) -> int:
     keyed = held_item(str(root), never)
     check("a keyed item's branch is held as well", keyed.get("held") is True, keyed)
     check("no reading at all is the held route, unchanged", route(None) == ASK, route(None))
+
+    # The host's record itself, through a planted client: a merged request carrying the tree's
+    # commit lands the branch whether that commit is its head or one behind it, and a request
+    # carrying neither leaves it held.
+    git("remote", "add", "origin", "https://github.com/example/repository.git")
+    behind = git("rev-parse", "HEAD")
+    client = planted / "client"
+    client.mkdir()
+    shown = client / "shown.json"
+    (client / "gh").write_text(f'#!/bin/sh\ncat "{shown}"\n', encoding="utf-8")
+    (client / "gh").chmod(0o755)
+    path = os.environ.get("PATH", "")
+    os.environ["PATH"] = f"{client}{os.pathsep}{path}"
+    try:
+        for label, record, landed_here in (
+            ("a merged request whose head is the tree's commit lands the branch",
+             [{"number": 1, "headRefOid": behind, "commits": [{"oid": behind}]}], True),
+            ("a merged request whose head moved past the tree's commit lands it as well",
+             [{"number": 1, "headRefOid": "f" * 40, "commits": [{"oid": behind}]}], True),
+            ("a merged request carrying none of the tree's commits leaves it held",
+             [{"number": 1, "headRefOid": "f" * 40, "commits": [{"oid": "e" * 40}]}], False),
+        ):
+            shown.write_text(json.dumps(record), encoding="utf-8")
+            read = held_item(str(root))
+            check(label, read.get("held") is (not landed_here), read)
+    finally:
+        os.environ["PATH"] = path
+
     blocked = context(["Completeness: a"], True, "", on_main)
     defers = [phrase for phrase in DEFERRALS if phrase in blocked.lower()]
     check("the new item's ask defers nothing", not defers, defers)
@@ -2179,6 +2265,8 @@ def _goal_suite() -> int:
     given = timeouts[0] if len(timeouts) == 1 else None
     check(f"the carrier's timeout for this hook exceeds the metric's {METRIC_TIMEOUT}s",
           isinstance(given, int) and given > METRIC_TIMEOUT + 5, timeouts)
+    check(f"and the hook's whole budget, {STOP_BUDGET_SECONDS}s, with room to answer",
+          isinstance(given, int) and given >= STOP_BUDGET_SECONDS + 5, timeouts)
     return failures
 
 
@@ -2229,6 +2317,11 @@ def self_test() -> int:
     # ⚠️ The planted project is no repository, so it holds no item and the ask it is handed is a
     # new item's (issue 736); the held route is `_holding_suite`'s to assert.
     asked = route(held_item(adopted))
+    if asked.startswith("This session holds no open item") and ASK not in asked:
+        print("  ok                     the planted project, no repository, is asked for a new item")
+    else:
+        print(f"  FAIL                   the planted project was read as holding an item: {asked}")
+        failures += 1
     blocked = answer({"last_assistant_message": reply, "prompt_id": "turn-A", "cwd": adopted})
     said = blocked.get("hookSpecificOutput", {}).get("additionalContext", "")
     if blocked.get("decision") == "block" and asked in said:

@@ -1481,12 +1481,14 @@ that named the parked work: over the record, three real parkings were caught, th
 rewritten, and **no work item moved**.
 
 The work it asks for goes under the item the session holds, read off where the session stands:
-a branch naming an item, which the host does not record as landed. On the integration branch, on a
-branch naming no item, or on one whose head the host records merged, it asks for a new item filed
-and started instead, since there is no current item to put the work under. Two limits are
-measured rather than closed: a landing the host could not be read for keeps the held route and
-says so, and an item closed with no pull request reads as held, because no host record joins its
-branch to the closing.
+a branch whose leaf opens with an item's number or key, which the host does not record as landed.
+On the integration branch, on a branch naming no item, or on one whose commit a merged request on
+the host carries, it asks for a new item filed and started instead, since there is no current item
+to put the work under. Its reads share one budget under the carrier's timeout, and none starts
+without time left. Three limits are measured rather than closed: a landing the host could not be
+read for keeps the held route and says so, while a project with no code host to ask keeps it
+silently; a tree that committed past the merged head reads as held; and an item closed with no
+pull request reads as held, because no host record joins its branch to the closing.
 
 ### What the record says, measured 2026-10-20
 
