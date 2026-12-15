@@ -183,7 +183,6 @@ CREATE_GROUPING = "create_grouping"
 # § 3's read of what a merge will close, which the comparison below is made over.
 CLOSING_LIST = "read_closing_list"
 LINK_FOR_CLOSE = "link_for_close"
-TERMINAL = "terminal"
 
 # The operation a writer refusal is reported against where the caller named none.
 # ⛔ § 4.2's guard is shared by three directions now -- the advance, § 32's step
@@ -1533,7 +1532,7 @@ class Port:
 
     def _terminal_held(self, role: str, args: tuple[object, ...]) -> Outcome | None:
         """The refusal of the last status while a held criterion is unread, to every writer."""
-        if role != TERMINAL or not args:
+        if role != TERMINAL_ROLE or not args:
             return None
         unread, why = self.held_unread(args[0])
         if unread == []:
@@ -4833,7 +4832,7 @@ def _held_criteria_arms(spec: PortSpec, stated: dict[str, str], check: _Check) -
             return {"login": "builder"}
 
         configuration = _with_statuses([{"name": "open", "role": "initial", "writer": PROCEDURE},
-                                        {"name": "closed", "role": TERMINAL, "writer": writer}])
+                                        {"name": "closed", "role": TERMINAL_ROLE, "writer": writer}])
         return Port(configuration, spec, stated=stated, adapter=Adapter({
             LINK_FOR_CLOSE: _link,
             "read_comments": _comments,
@@ -4863,15 +4862,15 @@ def _held_criteria_arms(spec: PortSpec, stated: dict[str, str], check: _Check) -
     check("the same body matches once the criterion reads passing",
           tracker(True, read).closing_against(9, ["7"])["matches"] is True)
     for state_only in (True, False):
-        refused = tracker(state_only, holding).advance_to(TERMINAL, 7, as_writer=DEPLOY)
+        refused = tracker(state_only, holding).advance_to(TERMINAL_ROLE, 7, as_writer=DEPLOY)
         check(f"no writer, the deploy's included, moves a held item to its last status "
               f"({'state-only' if state_only else 'a board'})",
               not refused.performed and refused.refused and "c1" in refused.detail,
               refused.detail)
     check("the last status is written once every held criterion reads passing",
-          tracker(False, read).advance_to(TERMINAL, 7, as_writer=DEPLOY).performed)
+          tracker(False, read).advance_to(TERMINAL_ROLE, 7, as_writer=DEPLOY).performed)
     check("an unreadable hold refuses the last status",
-          tracker(False, None).advance_to(TERMINAL, 7, as_writer=DEPLOY).refused)
+          tracker(False, None).advance_to(TERMINAL_ROLE, 7, as_writer=DEPLOY).refused)
     spoofed = [*holding, {"author": "outsider", "body": hold},
                {"author": "outsider", "body": passed}]
     check("a look-alike reading from another identity clears nothing",
