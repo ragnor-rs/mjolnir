@@ -125,7 +125,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
   --invoke merge_state --argument <the change's number>
 ```
 
-A conflicting change is reported as conflicting, its conflicts resolved on this branch and pushed —
+A conflicting change is reported as conflicting, the base merged into this branch and pushed —
 which is step 3 and step 4 again — and the merge state read again; no wait begins on it. An
 uncomputed one is read again. The call below is handed the change too, so the same reading is made
 inside it and a conflict that arrives while it waits is not waited through.

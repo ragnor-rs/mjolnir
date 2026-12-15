@@ -1980,6 +1980,7 @@ documents:
     - document: "plugins/mjolnir/skills/review/references/fix-and-push.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/09-s6-commit-behaviour.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"

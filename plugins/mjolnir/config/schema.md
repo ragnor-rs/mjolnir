@@ -25,7 +25,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The skills root is where the role runs
   - The surface is resolved beside the configuration
 - 2. Code host
-  [05-s2-code-host.md](schema/05-s2-code-host.md) · 49.5 KB
+  [05-s2-code-host.md](schema/05-s2-code-host.md) · 52.2 KB
   - What a trigger states: the event, the types of it, and the ref
   - A workflow whose jobs mirror more than one command
   - A command that runs other commands, and the parts its run answers for
@@ -33,6 +33,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - Where the host's jobs run
   - Reading a run's answer, and what a failure is
   - How a pull request lands
+  - Which way history moves between an item branch and its base
   - What a pull request title opens with
   - The facet against the host's own definitions
 - 3. Tracker port
@@ -74,7 +75,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The rail under the authorship rule, and the three halves it cannot reach
   - The pull request title and body
 - 7. Carrier
-  [10-s7-carrier.md](schema/10-s7-carrier.md) · 46.8 KB
+  [10-s7-carrier.md](schema/10-s7-carrier.md) · 49.4 KB
   - An item a project routes to a carrier of its own
   - An item routed to the person
   - Invocation
@@ -82,6 +83,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - What a hook can establish about the role it is running under
   - What a hook refuses, and the record it reads
   - Every route to a merge is held to the one record
+  - Which way a branch's history moves, held at the call
   - A done check a person answers holds the merge before the ask does
   - A merge put to the person at the prompt, and the record it leaves
   - Which direction a guard fails in

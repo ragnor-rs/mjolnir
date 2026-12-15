@@ -5384,6 +5384,9 @@ class Config:
             out["config"] = shown
         out["unavailable"] = [
             *self.unavailable(), *self.harness_derived_directories().values()]
+        # § 2 → Which way history moves: the reader says what the landing method
+        # admits, so the third method is stated rather than silently allowed.
+        out["history"] = history_direction(_get(self.data, "host.landing.method"))
         return out
 
 
@@ -13413,6 +13416,38 @@ def classification_for(data: Block, labels: list[str]) -> Block:
     }
 
 
+# § 2 → Which way history moves between an item branch and its base. What each
+# landing method admits onto a held branch, said by the reader so a role reads
+# it from the one place the guard (§ 7) reads the method from.
+INTO_AN_ITEM_BRANCH = ("the base merged into the item branch and pushed; never a rebase of a "
+                       "pushed item branch and a force push")
+LINEAR_FORMS = ("a local merge or pull only in a form that writes no merge commit "
+                "(`--ff-only`, `--squash`, or a pull's `--rebase`)")
+ONTO_A_HELD_BRANCH = {
+    "squash": f"a change by the host's squash merge; {LINEAR_FORMS}; no merge commit by any route",
+    "rebase": f"a change by the host's rebase merge; {LINEAR_FORMS}; no merge commit by any route",
+    "merge_commit": f"a change by the host's merge, as that change's one merge commit; "
+                    f"{LINEAR_FORMS}; no other merge commit, so a push carrying a merge commit "
+                    f"no held branch on the remote holds yet is refused as under the other "
+                    f"methods",
+}
+
+
+def history_direction(method: Value) -> Block:
+    """§ 2's two rules for this project's landing method, as the reader states them.
+
+    ⛔ `merge_commit` is admitted and not refused: it is a method an adopter states,
+    and what it admits is the host's own merge commit and nothing beside it.
+    """
+    stated = str(method) if isinstance(method, str) else ""
+    return {
+        "into_an_item_branch": INTO_AN_ITEM_BRANCH,
+        "onto_a_held_branch": ONTO_A_HELD_BRANCH.get(
+            stated, "unstated: `host.landing.method` names none of the three methods"),
+        "host_merge_commit_admitted": stated == "merge_commit",
+    }
+
+
 def host_landing_bases(data: Block) -> list[str]:
     """§ 2's `host.landing.bases`, held to its shape: the branches a change lands on.
 
@@ -18239,6 +18274,33 @@ def self_test() -> int:
 
     paths = _examples()
     check("the examples directory holds configurations", bool(paths))
+
+    for method in ("squash", "rebase"):
+        history_said = history_direction(method)
+        onto = str(history_said["onto_a_held_branch"])
+        check(f"under `{method}` the reader says no merge commit reaches a held branch",
+              history_said["host_merge_commit_admitted"] is False
+              and "no merge commit by any route" in onto, repr(history_said))
+    history_said = history_direction("merge_commit")
+    check("under `merge_commit` the reader says the host's own merge commit is admitted, "
+          "and nothing beside it",
+          history_said["host_merge_commit_admitted"] is True
+          and "no other merge commit" in str(history_said["onto_a_held_branch"]),
+          repr(history_said))
+    with open_surface(SURFACE) as handle:
+        landing_facts = surface_facts(handle.read())
+    for method in ("rebase", "merge_commit"):
+        landing_example = _example_meeting("host.landing.method", method)
+        check(f"an example states `host.landing.method: {method}`", landing_example is not None)
+        if landing_example is not None:
+            history_printed = _resolve(copy.deepcopy(landing_example), EXAMPLES,
+                                       landing_facts, False).to_dict()
+            check(f"and the reader prints `history` for it as `{method}` states it",
+                  history_printed.get("history") == history_direction(method),
+                  repr(history_printed.get("history")))
+    check("and every method says an item branch takes its base by a merge, never a force push",
+          all("never a rebase" in str(history_direction(m)["into_an_item_branch"])
+              for m in ("squash", "rebase", "merge_commit")))
 
     import tempfile  # noqa: PLC0415 -- one of the arms that needs a directory
 
