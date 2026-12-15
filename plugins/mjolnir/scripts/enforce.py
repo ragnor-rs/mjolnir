@@ -2455,8 +2455,10 @@ def folded_steps(text: str) -> list[str]:
     """
     checks = [name for name in questions(vocabulary=DONE_VOCABULARY) if name in questions()]
     found: list[str] = []
-    for paragraph in re.split(r"\n\s*\n", text):
-        for sentence in re.split(r"(?<=[.!?])\s+", " ".join(paragraph.split())):
+    paragraphs: list[str] = re.split(r"\n\s*\n", text)
+    for paragraph in paragraphs:
+        sentences: list[str] = re.split(r"(?<=[.!?])\s+", " ".join(paragraph.split()))
+        for sentence in sentences:
             if not (SETUP_WORDS.search(sentence) and any(name in sentence for name in checks)):
                 continue
             for folded in FOLDING_WORDS.finditer(sentence):
