@@ -1,0 +1,140 @@
+# Finish: the commit, the push and the pull request, steps 3 to 5
+
+Contents: step 3, the commit and what the branch admits; step 4, the push and the upstream
+hazard; step 5, the pull request — its title, its base, the summary, the driven test plan, the
+open items, the `Evidence` section and the outward check on the body.
+
+## 3. The commit
+
+Entirely [`§ 6`](../../../config/schema.md#6-commit-behaviour)'s — staging, the message mechanism, the
+style, and the authorship rule that
+[binds every author field](../../../config/schema.md#authorship-is-procedure-not-configuration).
+
+The message is held by a rail as well as by the rule,
+[`§ 6 → The rail`](../../../config/schema.md#the-rail-under-the-authorship-rule-and-the-three-halves-it-cannot-reach):
+a `commit-msg` hook takes tool attribution out of the message as it is written. It is not a reason
+to write the message any other way, and it reaches nothing in step 5 below.
+
+The staging mode read is this role's own entry and never another role's
+([`§ 6`](../../../config/schema.md#what-staging-is-per-and-the-two-rules-that-hold-regardless)). This
+commit rides an item's branch into a pull request, which is why this role's entry is usually the
+stricter one.
+
+Then ask what the branch admits, with the staged paths, before the commit
+([`§ 6 → What a commit may contain on a given branch`](../../../config/schema.md#what-a-commit-may-contain-on-a-given-branch),
+which states every verdict and what each one does):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --commit-rule-for <the staged paths> --on-branch <the item's branch> \
+  --ahead <every path the branch's unpushed commits carry>
+```
+
+`--ahead` is given with no path where nothing is unpushed. This role's push puts the change in
+front of review, so it reads `push_for_review` rather than `push`: both commits are pushed where it
+is true, and where it is false the push is not made, which is a stop naming the rule.
+
+The reply names every path it left out. A `stop` is a stop of this pass, with those paths named.
+
+A dirty tree here is **derived** from the branch model rather than configured, which is § 6's
+derivation over [`§ 10`](../../../config/schema.md#10-branch-model)'s key. Report what was found,
+state plainly that nothing was stashed or moved, and leave it alone.
+
+## 4. The push, and the upstream hazard
+
+Check the branch's upstream before any push. A branch cut without tracking disabled tracks the
+base, so a bare push writes to the base. The cut is the starting role's and the push is this one's,
+so the check belongs here.
+
+```bash
+git -C <work-root> rev-parse --abbrev-ref --symbolic-full-name @{upstream}
+```
+
+- **No upstream** is the wanted state. The first push names its own remote branch explicitly and
+  sets tracking then.
+- **An upstream pointing at the base** is the hazard. Clear it before pushing, and say in the reply
+  that it was found set.
+
+## 5. The pull request
+
+The rules are [`§ 6 → The pull request title and
+body`](../../../config/schema.md#the-pull-request-title-and-body) — the summary and the driven test
+plan, the closing reference being whatever the port's `link_for_close` says, what the title opens
+with, the language and register, the authorship rule, and the body being held to [*Nothing is
+deferred*](../../../config/schema.md#nothing-is-deferred). What this file carries is the shape those
+rules leave open.
+
+The body carries no generated-by marker and credits no tool, and this role is the only thing holding
+that. The rail under step 3 is a `commit-msg` hook, no git hook is given a pull request body, and
+the host offers no equivalent — so the marker is not written here.
+
+What the title opens with is read through the one consumer, never composed by eye. The form is
+[`§ 2`](../../../config/schema.md#what-a-pull-request-title-opens-with)'s and the gate that refuses a
+title reads the same derivation; its refusal lands on the host as a red check on the change.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/title_form.py" render --item <the item's number> \
+  --rest <the rest of the title>
+```
+
+- **It exits 3 where the project states no form**, which is a title that opens with no reference
+  and is the ordinary case: write the title as prose and say so.
+- **It exits 1 where this project's own form could not render the title asked for** — more than
+  one identifier on a form admitting one, for instance — and names which.
+- A change closing more than one item passes `--item` more than once, in the order the references
+  are to read; the form decides whether that is allowed and the refusal says so.
+- The title is read back after it is set, with `check --title`: what the host holds is what the
+  gate will read.
+
+**The base is the branch the claim was cut from**, asked of the same derivation that cut it and
+passed as the pull request's base rather than left to the host's default —
+[`§ 10`](../../../config/schema.md#the-claim-on-a-work-item):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" integration-branch --repo-root <code-root> \
+  [--grouping-value "<the value the item carries>" [--grouping <name>]]
+```
+
+**The summary** is what changed and why it is the answer to the item — not a list of the files
+touched, which the diff already states better. One paragraph, where one will do.
+
+**The test plan is driven, not published.** Every line is something that was actually run, carrying
+its verdict and the tree it ran in, which is
+[`§ 10`](../../../config/schema.md#which-tree-a-verdict-belongs-to)'s rule: a check run where another
+tree's build is bound answers about code this branch does not contain, in the direction that
+passes. A step that was not run is written as not run.
+
+⛔ **A check a `host.checks` workflow mirrors is answered by the host's run on the pushed commit,
+and its line quotes that run** — the workflow, the commit and the conclusion `settle` read — never
+a local run of the same command. [`§ 18`](../../../config/schema.md#18-the-guard-on-a-command-the-host-has-already-run)
+refuses that local run before the push as well as after it, since the host answers for it once the
+code is pushed. A local line is written only for a command no workflow mirrors, or for a run that
+section's escape admits.
+
+**The open items section states that there are none, and that statement is read back.** By
+*Nothing is deferred* the count is taken where the items were raised — this body, and every thread
+on the change the host can report unresolved — and the gate refuses the merge while one stands. The
+section carries what the count returned.
+
+**The `Evidence` section is rendered into the body, never written by hand**, by
+[`§ 48`](../../../config/schema.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds).
+Write the rest of the body to a file first, then:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" render --item <the item> --into <the body file> --root <work-root>
+```
+
+Where the item keeps no ledger, the section says so in one line. Where it keeps one, the readings
+are taken later by the reviewing role, which renders the section again.
+
+The body goes through the outward check before it is written, which is
+[`§ 14`](../../../config/schema.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)'s
+refusal. A driven test plan quotes what was actually run, and a command that was actually run
+carried whatever the shell handed it.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the body> --surface "the change"
+```
+
+A refusal names the kind and the position and never the value, so the refusal is quotable in the
+reply. What replaces it is the fact without the value — a run report naming the variable, never its
+contents.

@@ -285,13 +285,18 @@ def disagreements(gate_marks: list[tuple[int, int, str, str]], ours: list[Headin
 
 
 def cited_anchors(skills: Path) -> list[str]:
-    """Every distinct anchor a role carrier's SKILL.md cites the surface at, from the tree now."""
+    """Every distinct anchor a role carrier cites the surface at, from the tree now.
+
+    ⛔ A role is its skill file and its references (`config.role_files`): an anchor cited only from
+    a reference is cited by the role all the same, and a reading of SKILL.md alone drops it.
+    """
     found: set[str] = set()
     pattern = re.compile(re.escape(SURFACE_NAME) + r"#([^)\s`]+)")
-    for path in sorted(skills.glob("*/SKILL.md")):
-        for match in pattern.finditer(path.read_text(encoding="utf-8")):
-            name: str = match.group(1)
-            found.add(name)
+    for skill in sorted(skills.glob(f"*/{config.SKILL_FILE}")):
+        for path in config.role_files(str(skill.parent)):
+            for match in pattern.finditer(Path(path).read_text(encoding="utf-8")):
+                name: str = match.group(1)
+                found.add(name)
     return sorted(found)
 
 
@@ -366,6 +371,17 @@ def self_test() -> int:
     # Every anchor the skills cite prints exactly the unit the gate's outline bounds.
     cited = cited_anchors(Path(config.PLUGIN_ROOT) / "skills")
     check("the skills cite the surface", bool(cited), "no citation found under skills/")
+
+    # ... and an anchor a role cites only from a reference is among them, planted in a scratch role.
+    with tempfile.TemporaryDirectory() as scratch:
+        role = Path(scratch, "a-role")
+        (role / config.SKILL_REFERENCES).mkdir(parents=True)
+        (role / config.SKILL_FILE).write_text("no citation here\n", encoding="utf-8")
+        (role / config.SKILL_REFERENCES / "part.md").write_text(
+            f"[the rule](../../../config/{SURFACE_NAME}#planted-in-a-reference)\n", encoding="utf-8")
+        from_reference = cited_anchors(Path(scratch))
+    check("an anchor cited only from a reference is read",
+          from_reference == ["planted-in-a-reference"], f"read {from_reference!r}")
     wrong: list[str] = []
     for name in cited:
         code, out, err = _captured(root, f"../../config/{SURFACE_NAME}#{name}")
