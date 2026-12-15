@@ -117,7 +117,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - A report names what it could not establish
   - The store, and when an in-tree store is safe
 - 12. Ordering
-  [15-s12-ordering.md](schema/15-s12-ordering.md) · 7.3 KB
+  [15-s12-ordering.md](schema/15-s12-ordering.md) · 7.5 KB
   - A start with nothing named, and the plan the person stated
 - 13. What counts as done — an ordered check list, and who answers each check
   [16-s13-what-counts-as-done--an-ordered-check.md](schema/16-s13-what-counts-as-done--an-ordered-check.md) · 9.6 KB
@@ -165,7 +165,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - When a save is owed, and the boundary it names
   - The artifact's form is the carrier's, not the role's
 - 24. Session restore — the readings a pass is resumed from
-  [27-s24-session-restore--the-readings-a-pass-is.md](schema/27-s24-session-restore--the-readings-a-pass-is.md) · 22.7 KB
+  [27-s24-session-restore--the-readings-a-pass-is.md](schema/27-s24-session-restore--the-readings-a-pass-is.md) · 22.8 KB
   - What a person needs to choose the work, and where the rest is kept
   - What a load may not assume survived
   - The plan a person stated for the next session

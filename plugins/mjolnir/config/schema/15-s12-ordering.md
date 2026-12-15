@@ -67,14 +67,15 @@ reads it, held meaning taken and not landed. A claim that could not be read drop
 unread, never as free. This was measured on 2026-12-15 (#713): the question offered an item another
 session had claimed an hour earlier.
 
-The plan's **current step** is the first step that names an item or a value of the ordering
-record's grouping (§ 40): its `sequence` under `order: stated`, the tracker's open values
-otherwise, each matched as a whole word. ⛔ **A current step naming a grouping value and no item
-has already answered which work**, so the start asks nothing. It takes the first free candidate the
-tracker holds open in that value, quotes the step in its reply, and tries the next such candidate
-where the gate stops one. An item a `carrier_routes` entry matches (§ 7) is not the loop's work:
-it is named and never taken this way, and that is how an item kept for the person's own hands is
-marked. With no such candidate left, the question is put.
+The plan's **current step** is the first step that names an item the ordering offers, claimed or
+not, or a value of the ordering record's grouping (§ 40): its `sequence` under `order: stated`, the
+tracker's open values otherwise, each matched as a whole word. ⛔ **A current step naming one
+grouping value and no item has already answered which work**, so the start asks nothing. It takes
+the first free candidate the tracker places short of terminal in that value, quotes the step in its
+reply, and tries the next such candidate where the gate stops one. An item a `carrier_routes` entry
+matches (§ 7), on a label or on the type read off the item, is not the loop's work: it is named and
+never taken this way, and that is how an item kept for the person's own hands is marked. A step
+naming two values has not chosen between them. With no such candidate left, the question is put.
 
 ⛔ **Otherwise whether the ordering's first candidate serves the plan is the person's call, and the
 start does not make it.** The plan is the person's words, and deciding that a step such as *finish

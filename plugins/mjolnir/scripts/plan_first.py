@@ -36,7 +36,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Optional, TypedDict
 
@@ -379,14 +379,21 @@ def values_in(step: str, values: list[str]) -> list[str]:
         _EDGE.format(re.escape(value)), step, flags=re.IGNORECASE)]
 
 
-def current_step(steps: list[str], values: list[str]) -> tuple[Optional[int], list[str], list[str]]:
-    """(the plan's current step from one, the identifiers it names, the values it names).
+def current_step(
+    steps: list[str], values: list[str], offered: Optional[list[str]] = None,
+) -> tuple[Optional[int], list[str], list[str]]:
+    """(the plan's current step from one, the items it names, the values it names).
 
     The current step is the first that names an item or a grouping value: a step naming neither --
-    *wait*, *then the release* -- chooses no work for a start to take.
+    *wait*, *then the release* -- chooses no work for a start to take. ⚠️ An identifier is an
+    item here only where the ordering offered it, claimed or not, for `recommend`'s reason: the
+    pattern alone also matches a change's number or a token such as an encoding's name. Where the
+    ordering was not read (`offered` None), every identifier counts.
     """
+    items = None if offered is None else {_bare(one) for one in offered}
     for place, step in enumerate(steps, start=1):
-        named, valued = identifiers_in(step), values_in(step, values)
+        named = [one for one in identifiers_in(step) if items is None or _bare(one) in items]
+        valued = values_in(step, values)
         if named or valued:
             return place, named, valued
     return None, [], []
@@ -421,6 +428,14 @@ def read_grouping(root: str) -> Grouping:
     return {"values": values, "why": "read"}
 
 
+def _placed(item: Mapping[str, object]) -> str:
+    """An item's identifier as a listing or the port's placing names it."""
+    for key in ("item", "number", "key", "id"):
+        if item.get(key) not in (None, ""):
+            return str(item.get(key))
+    return ""
+
+
 def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
     """The items the tracker holds in `value` of the record's grouping, each with its route.
 
@@ -432,28 +447,44 @@ def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
 
     try:
         resolved = config.load(root)
+        tracker = port.load(root)
         grouping = config.as_text(resolved.get("ordering.record.grouping"))
-        outcome = port.load(root).items_in(grouping or None, value)
+        outcome = tracker.items_in(grouping or None, value)
         if outcome.failed or not outcome.performed:
             return None, f"the items in {value!r} could not be read: {outcome.detail}"
-        members: list[Member] = []
         listing = config.as_block(config.as_value(outcome.result))
-        for one in config.as_blocks(listing.get("items")):
+        items = config.as_blocks(listing.get("items"))
+        # ⛔ Open is the port's placing against `statuses` (§ 4.2), never a state word compared
+        # here: one tracker's word is not every project's. An item it could not place is not open.
+        placed = tracker.short_of("terminal", [*items])
+        short = {_placed(config.as_block(one)) for one in config.as_list(placed.get("short"))}
+        # ⚠️ A listing need not carry an item's type -- GitHub's milestone listing does not -- so
+        # where a route reads a type that is not a label, the type is read off the item itself.
+        by_type = resolved.get("work_item.type.carrier") != "label" and any(
+            entry.get("type") is not None
+            for entry in config.as_blocks(resolved.get("carrier_routes")))
+        members: list[Member] = []
+        for one in items:
+            number = _placed(one)
             labels = [config.as_text(config.as_block(label).get("name")) or str(label)
                       for label in config.as_list(one.get("labels"))]
+            kind = config.as_text(one.get("type"))
             routed: Optional[str] = None
+            if by_type and not kind and number in short:
+                read = tracker.invoke("read_item", number)
+                if read.failed or not read.performed:
+                    routed = "a type route, and the item's type could not be read"
+                else:
+                    kind = config.as_text(
+                        config.as_block(config.as_value(read.result)).get("type"))
             try:
-                route = resolved.route_for([*labels, config.as_text(one.get("type"))])
-                if route.get("routed"):
+                route = resolved.route_for([*labels, kind])
+                if route.get("routed") and routed is None:
                     routed = config.as_text(route.get("carrier")) or "a carrier"
             except config.ConfigError:
                 # ⛔ A route the reader refuses is still a route: the item is not the loop's.
                 routed = "a route the reader refused"
-            members.append({
-                "item": str(one.get("number") or one.get("key") or ""),
-                "open": str(one.get("state") or "").upper() != "CLOSED",
-                "routed": routed,
-            })
+            members.append({"item": number, "open": number in short, "routed": routed})
     except Exception as error:  # noqa: BLE001 -- members unread take nothing
         return None, f"the items in {value!r} could not be read ({type(error).__name__})"
     return members, "read"
@@ -564,9 +595,17 @@ def decide(
     dropped_lines = [f"Candidate {name(one['item'])} is not offered: {one['why']}."
                      for one in blank["dropped"]]
     place, named_here, valued = current_step(
-        plan["steps"], (grouper or read_grouping)(root)["values"])
+        plan["steps"], (grouper or read_grouping)(root)["values"], candidates)
+    # ⛔ The question is built whatever arm is taken: where the start takes an item and the gate
+    # then stops every one it may take, the question below is what it puts.
+    question = question_for(plan, free, name)
+    blank["question"] = question
     passed_over: list[str] = []
-    if place is not None and valued and not named_here and free is not None:
+    if place is not None and len(valued) > 1 and not named_here:
+        # A step naming two values -- *leave 0.2.0 for 0.3.0* -- has not said which one is the work.
+        passed_over.append(f"Step {place} names {', '.join(valued)}, more than one value, so it "
+                           "has not chosen the work and the question is put.")
+    elif place is not None and valued and not named_here and free is not None:
         value = valued[0]
         listed, listed_why = (members or read_members)(root, value)
         takeable, routed = grouping_take(free, value, listed)
@@ -579,9 +618,10 @@ def decide(
             blank["report"] = [
                 f"A plan the person stated {plan['stated']} is recorded {where}. Its step "
                 f"{place} reads \"{plan['steps'][place - 1]}\", which names {value}, so the start "
-                f"takes {name(take)}, the first free candidate the ordering offers in {value}, without "
-                f"a question ({CITATION}). Where the gate stops it, the next of "
-                f"{', '.join(takeable)} is tried, and none left puts the question.",
+                f"takes {name(take)}, the first free candidate the ordering offers in {value}, "
+                f"without a question ({CITATION}). Where the gate stops it, the next of "
+                f"{'; '.join(name(one) for one in takeable[1:]) or 'none'} is tried, and with "
+                "none left the question carried here is put.",
                 *dropped_lines, *passed_over,
             ]
             return blank
@@ -591,8 +631,6 @@ def decide(
             + ", so the question is put.")
     blank["case"] = RECORDED
     blank["exit"] = ASKS
-    question = question_for(plan, free, name)
-    blank["question"] = question
     said = [
         f"A plan the person stated {plan['stated']} is recorded {where} "
         f"({len(plan['steps'])} step(s)). The start shows it, its date and the ordering's "
@@ -833,9 +871,27 @@ def _holds_grouping_takes(decider: Full) -> bool:
     got = decider(_recorded(step, "cut 0.2.0 and switch to 0.3.0"),
                   _ordering_of(["5", "30", "12"]), _claims({"5": "feature/5-x"}),
                   _grouping("0.2.0", "0.3.0"), _members({"0.2.0": _in("5", "12")}))
-    return (got["case"] == TAKES and got["exit"] == GOES_ON and got["question"] is None
-            and got["take"] == "12" and got["take_step"] == 1
-            and any(step in line for line in got["report"]))
+    question = got["question"]
+    return (got["case"] == TAKES and got["exit"] == GOES_ON and got["take"] == "12"
+            and got["take_step"] == 1 and any(step in line for line in got["report"])
+            # The question is carried for the gate stopping every item it may take, never put.
+            and question is not None and question["options"][0]["claims"] == "30")
+
+
+def _holds_step_chooses(decider: Full) -> bool:
+    """A token that is no item never makes a step current, and a step naming two values asks."""
+    token = decider(_recorded("fix the " + "UTF" + "-8 export", "then work 0.2.0"),
+                    _ordering_of(["12"]), _claims({}), _grouping("0.2.0"),
+                    _members({"0.2.0": _in("12", "13")}))
+    two = decider(_recorded("leave 0.2.0 and switch to 0.3.0"), _ordering_of(["12", "40"]),
+                  _claims({}), _grouping("0.2.0", "0.3.0"),
+                  _members({"0.2.0": _in("12"), "0.3.0": _in("40")}))
+    fallback = decider(_recorded("work 0.2.0"), _ordering_of(["12", "13"]), _claims({}),
+                       _grouping("0.2.0"), _members({"0.2.0": _in("12", "13")}))
+    return (token["take"] == "12" and token["take_step"] == 2
+            and two["take"] is None and two["exit"] == ASKS
+            and fallback["takeable"] == ["12", "13"]
+            and any("#13 \"Name work by title\"" in line for line in fallback["report"]))
 
 
 def _holds_routed_not_taken(decider: Full) -> bool:
@@ -1014,6 +1070,17 @@ def self_test() -> int:
                  not _holds_nothing_named(takes_anyway),
                  "the nothing-named check held a start that asked nothing")
 
+        def first_value_taken(reader: Reader, orderer: Orderer, claims: Claims,
+                              grouper: Grouper, members: Members) -> Decision:
+            def first_only(root: str) -> Grouping:
+                found = grouper(root)
+                return {"values": found["values"][:1], "why": found["why"]}
+            return _full_real(reader, orderer, claims, first_only, members)
+
+        suite.ok("a step naming two values that takes from the first is caught",
+                 not _holds_step_chooses(first_value_taken),
+                 "the step check held a start that took from one of two values")
+
         def by_number(root: str, named: Optional[str], reader: Optional[Reader],
                       orderer: Optional[Orderer]) -> Decision:
             got = decide(root, named, reader, orderer, _titles)
@@ -1049,6 +1116,8 @@ def self_test() -> int:
                  _holds_routed_not_taken(_full_real))
         suite.ok("a plan naming neither an item nor a grouping value asks, unchanged",
                  _holds_nothing_named(_full_real))
+        suite.ok("a token that is no item makes no step current, two values ask, and the "
+                 "fallback items are named by title", _holds_step_chooses(_full_real))
         suite.ok("a grouping value is named as a whole word, a closing full stop included",
                  values_in("works on 0.2.0.", ["0.2.0"]) == ["0.2.0"]
                  and values_in("on 10.2.0 and 0.2.0-dev", ["0.2.0"]) == [])
