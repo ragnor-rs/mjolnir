@@ -194,6 +194,12 @@ carrying the same header over one row.
 |---|---|---|---|
 | 81 | Whether a change at a size ceiling may ask for a raise | **Only after offsetting the growth in the same file was tried, and only the person grants it.** The person ruled it on 2026-12-15 (#702, "budget increase must be justified and yes, only after human permission"). Working #700, the start, finish and review skills, the loop's leg unit and this table were each at their ceilings, and every new behaviour was read as needing a raise. A change tightens the file's text or moves a part only some readers need into a file read where its condition holds. An ask names each file and unit, its size and ceiling, the growth that could not be offset, and why. A re-seed is never offered beside the offset, and no `reseed` value is written before the answer | [schema § 38 → A document's size](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states) |
 
+### 82. An item the person writes by hand
+
+| # | Divergence | Ruling | Outcome lives in |
+|---|---|---|---|
+| 82 | An item the person writes by hand, which the starting role could neither enter nor hand to a carrier, so one project gated such items out and claimed them by hand | **`carrier_routes` gains the one value the toolkit ships: `kind: person`, naming no carrier.** The person ruled it when the item was filed (#700). It is not a new key or mode, and it reverses § 7's *the toolkit ships no such carrier* for this one value; § 36 is not reached, since a route sets which carrier a leg the loop already has is entered through. The start gates and claims such an item as any other and ends on the person's working brief. The person does the work and enters the finishing role, which writes no commit of its own and asks the person to commit what is uncommitted. The reviewing leg records findings and fixes none, and a return goes to the person | [schema § 7 → An item routed to the person](../plugins/mjolnir/config/schema/10-s7-carrier.md#an-item-routed-to-the-person) |
+
 ### Where a ruling overrode a stated counter-argument
 
 - **(8) was procedure and is now a choice.** It held that a project able to configure it would be
@@ -275,25 +281,6 @@ measurements are in `configuration-surface.md`.
 
 What counts as done also has each check state who answers it, forced by two projects splitting one
 rule in ways a single human-answered flag would have got wrong in opposite directions.
-
-### 81. An item the person writes by hand
-
-**Divergence.** One project labels items for the person to write by hand: sessions may review them
-and never author them. The starting role had two ways into the work, the implementing role or a
-carrier of the project's own, so the project gated such items out and cut their claims by hand —
-no ref, no tree, no assignee and no status move — and every other session read them as unstarted.
-
-**Ruling.** The person ruled it when the item was filed (issue 700).
-`carrier_routes` gains the one value the toolkit ships: `kind: person`, naming no carrier, on
-whatever label or type the project states. It is not a new key or mode, and it reverses § 7's
-*the toolkit ships no such carrier* for this one value; § 36 is not reached, since a route sets
-which carrier a leg the loop already has is entered through. The person does the work and enters
-the finishing role. The reviewing leg records findings and fixes none, and a return goes to the
-person. The finishing role writes no commit of its own and asks the person to commit what is
-uncommitted.
-
-**Outcome lives in**
-[schema § 7 → An item routed to the person](../plugins/mjolnir/config/schema/10-s7-carrier.md#an-item-routed-to-the-person).
 
 ## 5. What the last three day-log copies added
 
