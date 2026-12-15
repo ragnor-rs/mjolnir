@@ -2684,7 +2684,9 @@ def _plant_a_unit_grown_past_its_ceiling(subject: Subject) -> Subject:
 
 def _plant_a_ceiling_raised_against_the_base(subject: Subject) -> Subject:
     _with_a_budget(subject)
-    _blocks(_block(subject.budget).get("baseline"))[0]["lines"] = 10
+    for entry in _blocks(_block(subject.budget).get("baseline")):
+        if entry.get("file") == "docs/a-document.md" and entry.get("unit") is None:
+            entry["lines"] = 10
     return subject
 
 
