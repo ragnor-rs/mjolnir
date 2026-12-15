@@ -801,9 +801,9 @@ and the pass that wrote it is recorded in the comment beside it, never in the bo
 
 Procedure rather than configuration, and **no key on this surface turns it off** — the placement
 authorship has under § 6 and the reply's register under § 8. The cost
-was measured where the habit was: the ordering document this repository plans with had grown seven
-dated revalidation paragraphs, 70 of its 469 lines, every figure in them stale and every standing
-fact in them already argued in a row of the table.
+was measured where the habit was: the ordering document this repository then planned with had
+grown seven dated revalidation paragraphs, 70 of its 469 lines, every figure in them stale and
+every standing fact in them already argued in a row of the table.
 
 ```yaml
 # procedure: audit_trail
@@ -7747,6 +7747,7 @@ standing on the default branch reads no item off its own tree while sibling tree
 |---|---|
 | `discoverable` | The one the tracker marks. None marked, or several, is the iteration unread. ⛔ A value named on the invocation is refused for such a grouping: it would be a second answer beside the tracker's |
 | `stated`, and the invocation names a value | That value, and no other is counted |
+| `stated`, the invocation names none, and [§ 40](#the-order-between-groupings-and-what-a-pass-over-them-reports)'s record states an order between this grouping's values | Every open value is counted in that order, read as the closing-out pass reads it, and the first open one is reported. ⛔ The order and never the closed counts: a later value holding a landed item is still later. Under `order: tracker`, a value the tracker places nowhere leaves the order unread, said as such, and the row below answers |
 | `stated`, and the invocation names none | Every open value is counted, and the ones holding closed items are reported — the first the tracker lists where none holds any. ⛔ A value with closed items is never dropped for one with none: the tracker's listing order is not the order work is done in |
 
 ⛔ **Other open values are counted for that choice and not shown**, unless the invocation asks for

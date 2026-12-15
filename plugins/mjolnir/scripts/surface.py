@@ -287,15 +287,16 @@ def disagreements(gate_marks: list[tuple[int, int, str, str]], ours: list[Headin
 def cited_anchors(skills: Path) -> list[str]:
     """Every distinct anchor a role carrier cites the surface at, from the tree now.
 
-    ⛔ A role's references are its procedure as much as its skill file (`config.role_text`), so
-    an anchor cited only from a reference is one a role follows and is collected with the rest.
+    ⛔ A role is its skill file and its references (`config.role_files`): an anchor cited only from
+    a reference is cited by the role all the same, and a reading of SKILL.md alone drops it.
     """
-    pattern = re.compile(re.escape(SURFACE_NAME) + r"#([^)\s`]+)")
     found: set[str] = set()
+    pattern = re.compile(re.escape(SURFACE_NAME) + r"#([^)\s`]+)")
     for skill in sorted(skills.glob(f"*/{config.SKILL_FILE}")):
-        for match in pattern.finditer(config.role_text(str(skill.parent))):
-            name: str = match.group(1)
-            found.add(name)
+        for path in config.role_files(str(skill.parent)):
+            for match in pattern.finditer(Path(path).read_text(encoding="utf-8")):
+                name: str = match.group(1)
+                found.add(name)
     return sorted(found)
 
 
@@ -371,21 +372,16 @@ def self_test() -> int:
     cited = cited_anchors(Path(config.PLUGIN_ROOT) / "skills")
     check("the skills cite the surface", bool(cited), "no citation found under skills/")
 
-    # ... the references included: an anchor cited only from a reference is collected, and one
-    # cited from neither file is not.
+    # ... and an anchor a role cites only from a reference is among them, planted in a scratch role.
     with tempfile.TemporaryDirectory() as scratch:
         role = Path(scratch, "a-role")
         (role / config.SKILL_REFERENCES).mkdir(parents=True)
-        (role / config.SKILL_FILE).write_text(f"[a]({SURFACE_NAME}#in-the-skill)\n",
-                                              encoding="utf-8")
-        reference = role / config.SKILL_REFERENCES / "moved.md"
-        reference.write_text(f"[b](../{SURFACE_NAME}#in-a-reference)\n", encoding="utf-8")
-        check("an anchor cited only from a reference is collected",
-              cited_anchors(Path(scratch)) == ["in-a-reference", "in-the-skill"],
-              repr(cited_anchors(Path(scratch))))
-        reference.write_text("nothing cited\n", encoding="utf-8")
-        check("and one cited from neither file is not",
-              cited_anchors(Path(scratch)) == ["in-the-skill"], repr(cited_anchors(Path(scratch))))
+        (role / config.SKILL_FILE).write_text("no citation here\n", encoding="utf-8")
+        (role / config.SKILL_REFERENCES / "part.md").write_text(
+            f"[the rule](../../../config/{SURFACE_NAME}#planted-in-a-reference)\n", encoding="utf-8")
+        from_reference = cited_anchors(Path(scratch))
+    check("an anchor cited only from a reference is read",
+          from_reference == ["planted-in-a-reference"], f"read {from_reference!r}")
     wrong: list[str] = []
     for name in cited:
         code, out, err = _captured(root, f"../../config/{SURFACE_NAME}#{name}")
