@@ -5917,7 +5917,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             config = _a_config([_a_resource(**stated)])
             if held:
                 guard_answer(_call("a-claiming-command"), config=config, now=1000.0,
-                             store=where, probe=_a_probe(prints=""))
+                             store=where,
+                             probe=_a_probe(prints="" if stated.get("probe_prints") else "0\n"))
             clock = _Clock()
             report, status = wait_for(config, 1, store=where, probe=probe, clock=clock.now,
                                       rest=clock.rest)

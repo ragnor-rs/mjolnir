@@ -551,9 +551,10 @@ is reached and either no live lease stands behind any place the probe counts, or
 first is an inference — a build started outside the loop may still end by itself — so whether to
 wait for it is the person's call rather than `wait_up_to`'s. The stop names each holder, says
 whether it was stated standing or inferred, and leaves the line. A lease that ends during a wait
-leaves work that may still be ending, so after the first reading only `standing` stops it. Measured on one project: a
-standing stack the probe counted held a cap of one for a full hour's wait, and the refusal named
-only a count.
+leaves work that may still be ending, so after the first reading only `standing` stops it.
+Measured on one project: a standing stack the probe counted held a cap of one for a full hour's
+wait, and the refusal named only a count.
+
 What the role does with that wait, and with one that ran out, is
 [§ The loop → A go is asked for in the pass](03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
