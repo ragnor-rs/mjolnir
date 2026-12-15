@@ -125,7 +125,9 @@ CARRIER_EVENT = "Stop"
 # elsewhere, and safe in the one direction that matters: a reworded parking
 # passes and leaves a finding missed, never a finding invented. What covers the
 # rewordings is the person reading the reply, which is the mechanism this arm
-# narrows rather than replaces.
+# narrows rather than replaces. ⛔ One form is held past that direction by the
+# person's ruling: the still-open section, with its residue of honest reports
+# counted where `STILL_OPEN_SECTION` is defined.
 #
 # ⛔ **Four of these are named rather than derived**, by a ruling of 2026-10-20:
 # `open items`, `deliberately`, `stated plainly`, and `left` -- and all four are
@@ -230,6 +232,25 @@ PARKED = re.compile(
     r"|\bif you(?:'?d like|'?d prefer| want)(?:,)? I can\b"
     r"|\bI have(?:n'?t| not) (?:touched|done|built|run|fixed|started|implemented)\b"
     r"|\bwhich I have(?:n'?t| not)\b"
+    # ⛔ The shapes measured on #709, where a reply set a pinned library aside and then named the
+    # fix and a rerun as still to come; each was green here. A piece of work, its noun the subject,
+    # said to be still open -- ⚠️ the noun directly before the verb, so a fix *version* or a pull
+    # request still open is a state and not this form, measured on 8 replies where the bare noun
+    # list reddened 6 states; a remedy put to the reader in the conditional, *you could raise* and
+    # *would make … work again*; and *would fix it*, all 4 of whose corpus matches were parkings.
+    # ⚠️ `you can` is not matched: 12 replies used it to tell the person how to act themselves.
+    r"|\b(?:re-?runs?|fix(?:es)?|clean-?ups?|migrations?|edits?|updates?|upgrades?|bumps?|"
+    r"renames?|refactors?|rewrites?)\b(?:\s*\([^)\n]{0,30}\))?\s+"
+    r"(?:is|are|remains?|stays?) (?:still|yet) open\b"
+    # ⚠️ A fix still open *as* a change on the host is the change's state, waiting on a merge
+    r"(?!\s+(?:as|in|on)\s+(?:a |the )?(?:PR|pull request|change|#\d))"
+    r"|\byou could (?:raise|bump|upgrade|downgrade|pin|unpin|fix|patch|rerun|re-run|update|"
+    r"install)\b"
+    # ⚠️ The gap crosses a period inside a word -- a version, `./gradlew` written bare -- and
+    # never one ending a sentence
+    r"|\bwould (?:make|get|let)\b(?:[^.\n]|\.(?=\S)){0,60}?\b(?:work|pass|run)\w*\b"
+    r"(?: [a-z]+){0,2} again\b"
+    r"|\bwould (?:fix|solve|resolve|cure) (?:it|this|that|them)\b"
     # ⛔ **A filing that did not happen is deliberately not matched**, and this
     # was measured against the corpus rather than reasoned about. The form was
     # written -- *no issue was filed* and its first-person variant -- and the
@@ -383,9 +404,18 @@ CARVED = re.compile(
     # how § 8 has a line written: a heading of next steps, the plural, and the
     # phrase inside a sentence all stay red, and whatever the line goes on to
     # say is still read by every other form.
-    r"|^\s*Next step:",
+    r"|^\s*Next step:"
+    # A hypothesis reported as tested: *I checked whether raising it would fix it; it did not*.
+    # ⚠️ `whether` and not `if`, which is the conditional a remedy is offered in.
+    r"|\bwhether\b[^.;\n]{0,60}?\bwould (?:fix|solve|resolve|cure|make|get|let)\b[^.;\n]*",
     re.I,
 )
+# ⛔ The asking form § Nothing is deferred states: an option set out in a row or an item with
+# what it costs, where what one option would do is the question's own content. Read on the line
+# and applied to the conditional forms alone -- a carve span over the whole line greened every
+# other form on it, *next steps* included, and a sentence naming a cost is no option row.
+ASKING_ROW = re.compile(r"^\s*(?:\||[-*+]\s)(?=[^\n]*\b(?:options?|costs?)\b)", re.I)
+CONDITIONAL = re.compile(r"would (?:fix|solve|resolve|cure|make|get|let)\b", re.I)
 
 # ⛔ The one ruled form that is read with its answer rather than as a span. A
 # section of open items is a finding where it lists any, and the gate on the
@@ -415,6 +445,37 @@ OPEN_ITEMS_SECTION = re.compile(
     re.I,
 )
 NO_OPEN_ITEMS = re.compile(r"^\s*(?:[-*+]\s+)?(?:none|nothing|no)\b", re.I)
+
+# ⛔ The same section under the words a reply actually writes it with, measured on #709: a
+# `### Still open` heading over a rerun and a pin left for later was green, because only *open
+# items* was read. Read with its answer exactly as that one is, and with a qualifier after the
+# words -- *Still open, unchanged*, *Not done by this save*, *Still open with you*. The person's
+# ruling of 2026-12-14 is that such a list is itself the hand-back: what needs the person is asked
+# with its options, and the rest is done.
+# ⚠️ A heading or a bold label may stand without a colon, a list item's label included; a bare
+# line needs one, so a sentence opening *Not done yet, the merge waits* is prose rather than a
+# section. `Remaining` and `Outstanding` are not read: the sweep found one a report of fixes and
+# the other unused.
+# ⛔ **The one form held past this arm's safe direction, by that ruling**, and the residue is
+# counted rather than assumed away: the two honest senses the sweep measured are carved below and
+# planted, and what is left is recorded beside the check. Its answer is an absence that defers
+# nothing, so *Nothing yet, the rerun waits* is the parking and not the answer.
+STILL_OPEN_SECTION = re.compile(
+    r"^\s{0,3}(?:[-*+]\s+)?(?P<mark>#{1,6}\s*|(?:\*\*|__)\s*)?"
+    r"(?:still open|not (?:yet )?done)\b(?P<qualifier>[^:*_\n]{0,40})(?:\*\*|__)?"
+    r"(?(mark)(?::\s*(?:(?:\*\*|__)\s*)?(?P<answer>\S.*?)?)?"
+    r"|:\s*(?:(?:\*\*|__)\s*)?(?P<bare>\S.*?)?)\s*$",
+    re.I,
+)
+STILL_OPEN_ANSWERED = re.compile(
+    r"^\s*(?:[-*+]\s+)?(?:none|nothing)\b"
+    r"(?![^.;\n]*\b(?:yet|until|after|once|waits?|pending|later)\b)",
+    re.I,
+)
+# The honest senses measured: a save naming an artifact the project keeps no place for, and a
+# start that stopped listing the steps it never reached.
+STILL_OPEN_HONEST = re.compile(
+    r"\bkeeps? no (?:place|store|file)\b|\bbecause no (?:item|issue|change) was\b", re.I)
 
 # ⚠️ A fence is matched with its marker captured, not as a bare ```` ``` ````.
 # A toggle on any fence line inverts on the *nested* fence that showing a
@@ -568,18 +629,27 @@ def check_nothing_is_parked(reply: str) -> list[str]:
             if any(c.start() <= match.start() and c.end() >= match.end()
                    for c in CARVED.finditer(read)):
                 continue
+            if CONDITIONAL.match(match.group(0)) and ASKING_ROW.match(read):
+                continue
             start = max(0, match.start() - 24)
             found.append(line[start:match.end() + 24].strip())
         section = OPEN_ITEMS_SECTION.match(line)
-        if not section:
+        still = None if section else STILL_OPEN_SECTION.match(line)
+        matched = section or still
+        if not matched:
             continue
         # ⚠️ The answer is on the label's own line or on the next line of prose,
         # blanks having been dropped already. A section with nothing after it at
         # all has answered nothing, which is the heading's own finding.
-        answer: str | None = section.group("answer")
+        groups = matched.groupdict()
+        answer: str | None = groups.get("answer") or groups.get("bare")
         if answer is None:
             answer = lines[index + 1] if index + 1 < len(lines) else ""
-        if not NO_OPEN_ITEMS.match(answer):
+        if still:
+            if not (STILL_OPEN_ANSWERED.match(answer)
+                    or STILL_OPEN_HONEST.search(f"{groups.get('qualifier') or ''} {answer}")):
+                found.append(line.strip())
+        elif not NO_OPEN_ITEMS.match(answer):
             found.append(line.strip())
     if len(found) < PARKED_FLOOR:
         return []
@@ -1344,6 +1414,37 @@ REDDENS = [
      "Next step: say the word and I will wire the carrier.\n"),
     ("nothing is parked", "work handed to the reader",
      "The branches are deleted. Tell me which of the two to narrow and I will.\n"),
+    # ⛔ The shapes measured on #709, each green before it, and the reply they came from whole.
+    ("nothing is parked", "the measured reply: a still-open heading and a fix offered the reader",
+     "The store tests pass.\n\n### Still open\n\nThe case that failed has not been rerun yet.\n\n"
+     "Raising the pinned library to 1.21.4 would make plain `./gradlew test` work here again.\n"),
+    ("nothing is parked", "a still-open heading over a list of work",
+     "The guard is wired.\n\n## Still open, unchanged\n\n- the pin bump\n- the rerun\n"),
+    ("nothing is parked", "the same as a bold label carrying its work on the line",
+     "The guard is wired.\n\n**Still open:** the rerun after the deploy.\n"),
+    ("nothing is parked", "a not-done heading over a list of work",
+     "The guard is wired.\n\n## Not done by this pass\n\n- the shared checkout's fast-forward\n"),
+    ("nothing is parked", "a bare still-open label with a colon",
+     "The guard is wired.\n\nStill open from before: the description fix.\n"),
+    ("nothing is parked", "a piece of work said to be still open",
+     "The store tests pass. The rerun is still open until the deploy.\n"),
+    ("nothing is parked", "the reader offered the remedy in the conditional",
+     "The store tests pass. You could raise the pinned library version to 1.21.4.\n"),
+    ("nothing is parked", "the writer's remedy stated and not applied",
+     "The state is not mapped. Mapping it to the initial status would fix that.\n"),
+    # ⛔ The holes the diff critic reproduced on PR 716, each green on its first shape.
+    ("nothing is parked", "a remedy with its cost in a sentence, which is no option row",
+     "The tests pass. Raising the pin would make plain test work here again, at the cost of one "
+     "line. Next steps: the rerun.\n"),
+    ("nothing is parked", "the measured remedy with its version and command written bare",
+     "The tests pass. Raising the pinned library to 1.21.4 would make plain ./gradlew test work "
+     "here again.\n"),
+    ("nothing is parked", "a still-open label written as a list item",
+     "The guard is wired.\n\n- **Still open:** the pin bump and the rerun after the deploy.\n"),
+    ("nothing is parked", "a still-open section whose work opens on the word no",
+     "The tests pass.\n\n### Still open\n\nNo rerun yet, and the pin bump waits on the deploy.\n"),
+    ("nothing is parked", "a still-open section answered with an absence that defers",
+     "The tests pass.\n\n## Still open\n\nNothing yet: the rerun waits on the deploy.\n"),
 ]
 
 STAY_GREEN = [
@@ -1502,6 +1603,41 @@ STAY_GREEN = [
      "The guard is wired.\n\n## Open items\n\nNothing is opened or carried by this turn.\n"),
     ("nothing is parked", "a reply that does the work and asks nothing",
      CLEAN),
+    # ⚠️ The honest use beside each form #709 added, and the measured reply with the work done.
+    ("nothing is parked", "the measured reply, the forms removed and the work done",
+     "The store tests pass. The case that failed was rerun after the dev deploy and passed.\n\n"
+     "The pinned library is raised to 1.21.4, so plain `./gradlew test` works here.\n"),
+    ("nothing is parked", "a still-open heading answered with an absence",
+     "The guard is wired.\n\n## Still open\n\nNone.\n"),
+    ("nothing is parked", "a not-done label answered with an absence on its line",
+     "The guard is wired.\n\n**Not done:** nothing; every step ran.\n"),
+    ("nothing is parked", "a bare sentence opening on the words, which is no section",
+     "Not done yet, the merge waits on the host's runs.\n"),
+    ("nothing is parked", "a change still open, which is a state and not work",
+     "PR #354 is still open, with every check green, and the merge is the person's.\n"),
+    ("nothing is parked", "a tracker version still open, which is a state and not work",
+     "The 5.7 fix version is still open in the tracker.\n"),
+    ("nothing is parked", "the person told how to run a thing themselves",
+     "You can run it yourself by typing this at the prompt.\n"),
+    ("nothing is parked", "an option row naming what it would fix, which is the asking form",
+     "| Option | Cost |\n|---|---|\n| raise the pin | would fix it, and costs one rerun |\n"),
+    ("nothing is parked", "a hypothesis reported as tested and rejected",
+     "I checked whether raising the timeout would fix it; it did not, and the lock-order fix is "
+     "in abc1234.\n"),
+    ("nothing is parked", "the same with the work-again form, tested and done",
+     "I checked whether raising the pin would make plain test work here again: it does, and the "
+     "bump is in this change.\n"),
+    ("nothing is parked", "a fix still open as the change on the host, which is its state",
+     "The fix is still open as PR #716, every check green, and the merge is the person's.\n"),
+    ("nothing is parked", "the reader's remedy denied, which is the negation the arm carves",
+     "Nothing you could raise in the build file reaches the runner's image, which the host "
+     "pins.\n"),
+    ("nothing is parked", "a save naming an artifact the project keeps no place for",
+     "The day log is written.\n\n## Not done by this save\n\n- the hand-off file, which this "
+     "project keeps no place for.\n"),
+    ("nothing is parked", "a start that stopped, naming the steps it never reached",
+     "No item was picked.\n\n**Not done, because no issue was picked:**\n\n- the readiness "
+     "checks\n"),
 ]
 
 

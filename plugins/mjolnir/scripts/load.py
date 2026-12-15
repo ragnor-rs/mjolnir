@@ -1685,6 +1685,8 @@ class Offered(TypedDict):
     unchecked: Optional[str]
     cut: bool
     unread: Optional[str]
+    # The yielding labels the offered item carries, where nothing else was free (§ 5).
+    yielded: list[str]
 
 
 class Brief(TypedDict):
@@ -2278,6 +2280,13 @@ def label_checks(readiness: Value) -> list[tuple[str, str]]:
     return found
 
 
+def yielding_labels(readiness: Value) -> list[str]:
+    """The labels of § 5's list stated to yield once their grouping is exhausted."""
+    return [as_text(entry.get("label")).strip() for entry in as_blocks(readiness)
+            if entry.get("check") == LABEL_CHECK and as_text(entry.get("label")).strip()
+            and entry.get(config.YIELDS_KEY) == config.YIELDS_EXHAUSTED]
+
+
 def startable_roles(readiness: Value) -> tuple[str, ...]:
     """The status roles a start accepts: § 5's `state_is` roles, or the first one where none is listed."""
     found: list[str] = []
@@ -2702,6 +2711,7 @@ def next_offered(
     skills_root: str | Path, flights: list[Flight], *, titles: Titles | None = None,
     orderer: Orderer | None = None, gate: Gate | None = None,
     read: int = CANDIDATES_READ, namer: Callable[[str], str] | None = None,
+    yielding: Sequence[str] = (),
 ) -> Offered:
     """The item the ordering offers next that can actually be taken.
 
@@ -2719,12 +2729,17 @@ def next_offered(
     could not be read it is offered with `unchecked` saying so, never as free;
     and past `read` candidates the answer is `cut`, never a longer wait.
     `namer` names each item passed over, where a reader shows them with titles.
+
+    ⛔ **A candidate held only by labels that yield** (§ 5, `yielding`) is passed
+    over while anything later is free, and offered once nothing is, with
+    `yielded` naming them: the start's own reading of its grouping decides.
     """
     naming = namer or named_item
     offered: Offered = {
         "item": None, "title": None, "title_unread": None, "passed_over": [],
-        "unchecked": None, "cut": False, "unread": None,
+        "unchecked": None, "cut": False, "unread": None, "yielded": [],
     }
+    fallback: Optional[tuple[str, list[str], Optional[str]]] = None
     candidates, why = (orderer or read_ordering)(str(skills_root))
     if candidates is None:
         offered["unread"] = why
@@ -2752,6 +2767,11 @@ def next_offered(
                 return offered
             asked += 1
             stopped, waiting, unread = gate(bare)
+            only = [label for label in yielding if f"held back by `{label}`" in stopped]
+            if stopped and not waiting and len(only) == len(stopped) and fallback is None:
+                # ⚠️ A label that held it stopped the reading before its blockers were asked.
+                fallback = (bare, only,
+                            unread or "what blocks it was not read while a label held it")
             if stopped:
                 offered["passed_over"].append(f"{naming(bare)} ({'; '.join(stopped)})")
                 continue
@@ -2762,12 +2782,22 @@ def next_offered(
                 )
                 continue
             offered["unchecked"] = unread
-        offered["item"] = bare
-        if titles:
-            offered["title"], offered["title_unread"] = titles(bare)
-        else:
-            offered["title_unread"] = "the tracker was not asked"
-        return offered
+        return _offer(offered, bare, titles)
+    if fallback is not None:
+        bare, offered["yielded"], offered["unchecked"] = fallback
+        offered["passed_over"] = [one for one in offered["passed_over"]
+                                  if not one.startswith(f"{naming(bare)} (")]
+        return _offer(offered, bare, titles)
+    return offered
+
+
+def _offer(offered: Offered, bare: str, titles: Titles | None) -> Offered:
+    """`offered` naming `bare` as the item, with its title read where a reader is handed."""
+    offered["item"] = bare
+    if titles:
+        offered["title"], offered["title_unread"] = titles(bare)
+    else:
+        offered["title_unread"] = "the tracker was not asked"
     return offered
 
 
@@ -2982,9 +3012,15 @@ def brief_lines(
                 " Whether anything holds it back could not be checked."
                 if offered["unchecked"] else ""
             )
+            yielded = (
+                f" It carries {', '.join(f'`{one}`' for one in offered['yielded'])}, "
+                "which yields where nothing else in its grouping is takeable: nothing else in "
+                "the order was, and the start reads its grouping before it takes it."
+                if offered["yielded"] else ""
+            )
             entries.append([
                 f"{_named(offered['item'], offered['title'])} — the next item in the "
-                f"project's order that is free to start. Nothing was started.{doubt}"
+                f"project's order that is free to start. Nothing was started.{doubt}{yielded}"
             ])
     for number, entry in enumerate(entries, 1):
         lines.append(f"{number}. {entry[0]}")
@@ -3207,7 +3243,8 @@ def brief(
     offered = (
         next_offered(configuration.skills_root, everything, titles=titled, orderer=orderer,
                      gate=gate_from(tracker, configuration.skills_root, checks, known,
-                                    startable=startable, repo=repo))
+                                    startable=startable, repo=repo),
+                     yielding=yielding_labels(configuration.get("readiness")))
         if stated["plan"] is None and not stated["unestablished"] else None
     )
     holds = any(one["mine"] for one in everything)
@@ -3655,7 +3692,8 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         nothing = brief_lines(
             [empty], no_iteration, plan_reading(clone),
             {"item": "45", "title": "the title of 45", "title_unread": None,
-             "passed_over": [], "unchecked": None, "cut": False, "unread": None},
+             "passed_over": [], "unchecked": None, "cut": False, "unread": None,
+             "yielded": []},
         )
         check("⛔ with nothing in flight, nothing stale and nothing unread the opening fits "
               "one screen", len(nothing) <= 8, repr(nothing))
@@ -4404,7 +4442,7 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
                            "from_checkout": False, "unestablished": None, "report": []}
     free_one: Offered = {"item": "78", "title": "the title of 78", "title_unread": None,
                          "passed_over": ["#65 (held back by `hands-on`)"],
-                         "unchecked": None, "cut": False, "unread": None}
+                         "unchecked": None, "cut": False, "unread": None, "yielded": []}
     accepted = brief_lines([], named_one, no_plan, free_one,
                            questions=["Which stack does the demo run on?"],
                            stops=dict(by_hand))
@@ -4479,6 +4517,24 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
           and any("the rest were not checked" in line
                   for line in brief_lines([], no_iteration_here, no_plan, bounded)),
           repr(bounded))
+    unyielding = next_offered(os.getcwd(), [], orderer=lambda _root: (["65", "66"], "read"),
+                              gate=gated)
+    yielded = next_offered(os.getcwd(), [], orderer=lambda _root: (["65", "66"], "read"),
+                           gate=gated, yielding=["hands-on"])
+    still_held = next_offered(os.getcwd(), [],
+                              orderer=lambda _root: (["65", "66", "78"], "read"),
+                              gate=gated, yielding=["hands-on"])
+    check("⛔ a candidate held only by a label that yields is offered once nothing else in the "
+          "order is free, saying so and never as unchecked-free, and held while anything is",
+          unyielding["item"] is None and yielded["item"] == "65"
+          and yielded["yielded"] == ["hands-on"] and yielded["unchecked"] is not None
+          and any("which yields" in line
+                  for line in brief_lines([], no_iteration_here, no_plan, yielded))
+          and still_held["item"] == "78", repr([unyielding, yielded, still_held]))
+    check("and the yielding labels are read off the list's own entries",
+          yielding_labels([{"check": "label_absent", "label": "hands-on",
+                            "yields": "grouping_exhausted"},
+                           {"check": "label_absent", "label": "blocked"}]) == ["hands-on"])
     board = _AProject(os.getcwd(), {
         "readiness": [{"check": "label_absent", "label": "hands-on",
                        "stop": "He writes it himself."},

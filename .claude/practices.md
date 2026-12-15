@@ -113,6 +113,14 @@ ask; one nothing settles is carried to that ask
 
 Looked up at: https://www.samuelfaj.com/en/blog/when-should-ai-agent-ask-clarifying-question/
 
+## A merge gate refuses while any one required person answer is unrecorded at the merging head
+
+issue 712: held_to_record reads each person-answered done check before merged beside merge_now,
+whatever else approves the merge
+
+Looked up at:
+https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
+
 ## A workflow mapped per item type is read per type; a type with none of its own takes the default
 
 issue 714: work_item.type.statuses_by_type, and the Jira implementation reading
