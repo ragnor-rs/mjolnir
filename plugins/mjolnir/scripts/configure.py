@@ -774,6 +774,12 @@ ANSWERED_BY: dict[str, Answer] = {
         "second is for a predicate whose failure is not a defect -- an item that "
         "is correct and merely early has nothing for its author to fix.",
     ),
+    "yields": ask(
+        "Does this label stop an item only while another item in its grouping is takeable? "
+        "⚠️ For a label marking work the person would rather write themselves, and would "
+        "still rather a session took than nothing; `never` keeps it stopping whatever else "
+        "is (§ 5).",
+    ),
     "done.check": ask(
         "Which checks say a change here is done? ⛔ A menu off the surface's own "
         "vocabulary, for the reason the readiness list is one.",
@@ -2962,6 +2968,7 @@ ANCHORS = {
     "writer": "statuses",
     "check": "readiness",
     "on_fail": "readiness",
+    "yields": "readiness",
 }
 
 

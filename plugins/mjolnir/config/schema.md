@@ -11,7 +11,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   [02-the-file-itself.md](schema/02-the-file-itself.md) · 8.9 KB
   - A key the surface declares nowhere
 - The loop
-  [03-the-loop.md](schema/03-the-loop.md) · 57.3 KB
+  [03-the-loop.md](schema/03-the-loop.md) · 58.4 KB
   - What carries the item forward, and where it stops to ask
   - Nothing is deferred
   - A design question is asked before the first edit, and never after it
@@ -62,8 +62,9 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - 4.8 Grouping — what a set of items is planned into
   - 4.9 Classification — the closed set of labels an item is filed under
 - 5. Readiness gate — an ordered predicate list
-  [08-s5-readiness-gate--an-ordered-predicate.md](schema/08-s5-readiness-gate--an-ordered-predicate.md) · 12.9 KB
+  [08-s5-readiness-gate--an-ordered-predicate.md](schema/08-s5-readiness-gate--an-ordered-predicate.md) · 15.0 KB
   - The mark that says an item is not ready, and the two roles that read it
+  - A label that yields once its grouping is exhausted
   - An item filed with its questions open
 - 6. Commit behaviour
   [09-s6-commit-behaviour.md](schema/09-s6-commit-behaviour.md) · 16.5 KB
@@ -73,7 +74,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The rail under the authorship rule, and the three halves it cannot reach
   - The pull request title and body
 - 7. Carrier
-  [10-s7-carrier.md](schema/10-s7-carrier.md) · 46.0 KB
+  [10-s7-carrier.md](schema/10-s7-carrier.md) · 47.7 KB
   - An item a project routes to a carrier of its own
   - An item routed to the person
   - Invocation
@@ -81,6 +82,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - What a hook can establish about the role it is running under
   - What a hook refuses, and the record it reads
   - Every route to a merge is held to the one record
+  - A done check a person answers holds the merge before the ask does
   - A merge put to the person at the prompt, and the record it leaves
   - Which direction a guard fails in
   - A lease on an exclusive resource, and the exit paths that release it

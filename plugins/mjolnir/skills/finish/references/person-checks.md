@@ -39,3 +39,15 @@
   what they saw.** An answer arriving in conversation and living only in this reply is one the next
   pass cannot read ([`§ 11`](../../../config/schema/14-s11-session-context.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)),
   and § 13 asks for a record. Nothing is ticked on the strength of an answer that was not recorded.
+  It is recorded under the check's own name, with the verdict and the head it was put about:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py" record --change <owner>/<repo>#<number> \
+    --question <the check> --head <the head it was put about> --verdict '<the verdict>' \
+    --given '<the answer as it came back>' --by '<who answered>'
+  ```
+
+- ⛔ **Each such check is put on its own and answered before the merge ask, never in one question
+  group with it**, by
+  [`§ 7 → A done check a person answers holds the merge before the ask does`](../../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
+  The merge guard holds the merge on each of them by the same section.
