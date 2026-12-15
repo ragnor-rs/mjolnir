@@ -111,7 +111,7 @@ statuses:
 
 **An entry states its writer and exactly one class**: `paths`, in
 [§ 30](33-s30-the-changes-that-do-not-go-through-the.md#what-a-class-is-and-the-conjunction-that-makes-it-one)'s glob grammar with the forms that
-section refuses, or `rest: true`. Each writer is stated once and `never` is none of them, being
+section refuses, `rest: true`, or `empty: true`. Each writer is stated once and `never` is none of them, being
 the absence of a writer rather than a party holding a class.
 
 **The class is the item's, read off the paths its change touched, and it decides the writer
@@ -138,6 +138,27 @@ change did not touch is not caught — that is trusted as the asked-as writer is
 
 A status stating `writer` is asked for no path, and one handed over is not read. What a grouping's
 close needs of a classed status is [§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into)'s.
+
+#### An item answered with no change
+
+Some items are answered by something other than a diff — a reading, a confirmed no-fix, an
+investigation — and their branch ends with no change. **The ask says so, and says it in its own
+words**: `--empty-change` beside `--advance-to`, never an empty path list, which stays the unread
+case above and is refused as it is there. An ask stating both an empty change and a path is
+refused, as two descriptions of one change.
+
+**`empty: true` is the class that answers it, and at most one entry states it.** The writer whose
+entry states it moves the item, held to the ask as any classed writer is. `rest` never answers an
+empty change, since an empty change is the one no other class was written for either. A status
+stating `writers` with no `empty` entry refuses the ask naming the status, so the move is reported
+for a person, and the project adds the entry to state who makes it. A status stating `writer` is
+moved by that writer, as for any item.
+
+The empty change is the role's statement, trusted as its paths are, and the route that makes it is
+the finishing role's ([`skills/finish/references/no-change.md`](../../skills/finish/references/no-change.md)): it
+holds the answer up to a reader that did not write it before the ask is made. Where the move to
+`terminal` goes through on such an ask, the port closes the item through `close_item`
+([§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)) as well, because no merge will.
 
 #### A commitment written apart from the move
 

@@ -24,8 +24,7 @@ is entered on, and what *handed over* and *implemented* mean are
 other. This file holds where each of its two passes begins and ends: the first runs steps 1 to 6
 and hands over; the second runs steps 1 and 2 again, then resumes at step 6 — not step 7.
 
-- **Step 1** because a pass may be a new window entirely, and nothing carries a resolution across
-  one.
+- **Step 1** because a pass may be a new window, and nothing carries a resolution across one.
 - **Step 2** because the second pass is usually handed a *change's* address, whose number read as
   an item's would land step 9's move on whatever item shares it — the step that cannot be taken
   back.
@@ -74,20 +73,17 @@ number as the change's:
 | an item's address | its last path segment |
 | a **change's** address | ⛔ the host's record of what that change closes — **never** the last path segment, which is the *change's* number |
 
-The last two are not one rule. A change's address can end in a number that is a live item of its
-own — on this repository a change numbered 132 closed item 76 — so reading the segment finishes an
-item nobody named. The resolution is corrected here because the stop below only catches the arm
-with a branch to disagree with. On a tracker whose keys are not integers a path segment is never an
-item key at all.
+A change's address can end in a number that is a live item of its own — on this repository a change
+numbered 132 closed item 76 — so reading the segment finishes an item nobody named. The resolution
+is corrected here because the stop below only catches the arm with a branch to disagree with. On a
+tracker whose keys are not integers a path segment is never an item key.
 
 Reading what a change closes is a capability and not a given
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). Where it is
-unavailable this role says so and asks for the item number rather than deriving one — the same
-answer `item_number`'s own fallback gives below.
+unavailable this role says so and asks for the item number rather than deriving one.
 
-An argument that disagrees with the branch is a stop that prints both values. The two readings are
-*finish the item I named* and *finish the branch I am standing on*, and a role that picks one
-silently finishes work nobody asked it to.
+An argument disagreeing with the branch reads as *finish the item I named* or *finish the branch I
+am on*, and a role that picks one silently finishes work nobody asked it to.
 
 | what the invocation carries | what the role does |
 |---|---|
@@ -99,6 +95,9 @@ silently finishes work nobody asked it to.
 Where neither the argument nor the branch states a number, the port's `item_number` fallback
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)) is the answer
 and it is a stop: a role with no number does not invent one.
+
+⛔ Read [`references/no-change.md`](references/no-change.md) when the branch carries no change
+against its base: the item is closed there, and steps 3 to 10 do not run.
 
 ## 3, 4 and 5. The commit, the push and the pull request
 

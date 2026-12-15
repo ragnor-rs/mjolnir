@@ -35,7 +35,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - What a pull request title opens with
   - The facet against the host's own definitions
 - 3. Tracker port
-  [06-s3-tracker-port.md](schema/06-s3-tracker-port.md) · 38.8 KB
+  [06-s3-tracker-port.md](schema/06-s3-tracker-port.md) · 39.2 KB
   - What each kind's block carries
   - The operations, and what an absent capability does
   - What a search covers, and what it says it did not
@@ -49,7 +49,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - An edge is a relation, and a body keeps the reasoning about it
   - A relation that blocks nothing
 - 4. Work-item facets
-  [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md) · 48.1 KB
+  [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md) · 49.5 KB
   - 4.1 Type
   - 4.2 Status — an ordered set of `(name, role, writer)`
   - 4.3 Estimate
@@ -327,7 +327,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - Where it is kept
   - What the ledger's carrier holds, and what it never decides
 - 45. The critic, and the reader that judges work it did not write
-  [48-s45-the-critic-and-the-reader-that-judges.md](schema/48-s45-the-critic-and-the-reader-that-judges.md) · 8.7 KB
+  [48-s45-the-critic-and-the-reader-that-judges.md](schema/48-s45-the-critic-and-the-reader-that-judges.md) · 8.9 KB
   - The four uses
   - Read-only by its tool list, never by an instruction
   - A critic critiques and never fixes
