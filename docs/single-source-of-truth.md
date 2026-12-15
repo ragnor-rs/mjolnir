@@ -2446,9 +2446,9 @@ can silently disable.
   pattern that does not compile — a pattern matching nothing is a resource that reads as guarded and
   holds nothing — but a pattern that compiles and matches the wrong commands is a project's own
   statement about its own commands, and nothing here can tell a narrow one from a mistaken one.
-- **What a probe's count means.** The procedure runs the command and reads one number. A probe that
-  counts the wrong thing, counts it twice, or reports a stale figure answers this check exactly as a
-  correct one does. The boundary at
+- **What a probe's count means.** The procedure runs the command and reads one number, or one
+  holder per line under `probe_prints: holders`. A probe counting the wrong thing, twice, or stale
+  answers this check as a correct one does. The boundary at
   [schema § What the procedure models](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)
   is that the procedure knows nothing of what the probe is probing.
 - **Two identical commands in flight in one session.** A place under `subject: call` is keyed by the
