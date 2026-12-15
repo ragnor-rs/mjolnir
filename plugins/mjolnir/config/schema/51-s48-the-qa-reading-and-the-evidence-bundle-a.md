@@ -93,27 +93,30 @@ answered, with that answer's record. Each one kept is named in the `Evidence` se
 merge ask, so the person reads it there. Neither is chased with a fix or a reading taken again.
 
 **The settled answers are the person's answers given before the first edit**, § 43's record among
-them. The implementing role keeps each one with `qa.py settle`, naming where it was given, and
-`qa.py read` prints them, so the brief that hands a QA critic the bundle hands it them too.
-⚠️ The carrier holds their shape. Whether an answer was the person's, and given before the first
-edit, is the role's to keep true.
+them. The implementing role keeps each one with `qa.py settle`, naming where it was given and who
+gave it, and `qa.py read` prints them, so the brief that hands a QA critic the bundle hands it them
+too. ⛔ `settle` refuses an answer the route gave itself, by § 43's reading, and refuses any answer
+once the bundle holds a reading, since one kept after the critic read the work could be written to
+meet a finding. ⚠️ That the answer was given before the first edit is the role's to keep true.
 
 ⛔ **A probe reproduces a finding against the running work or an artifact a reading kept**, never
 against the text of the command a reading ran or of the bundle. A probe that searches the reading's
 own script still reproduces after the reading is fixed in substance, so what it counts is the text
 and not the defect.
 
-⛔ **The QA critic's passes that refuse on one head are bounded by `qa_passes`** (§ 46, default 3).
-Each pass refused on a firing finding is recorded in the bundle against the head. Once that many
+⛔ **The QA critic's passes that refuse on one head are bounded by `qa_passes`** (§ 46).
+Each pass refused on a firing finding is recorded in the bundle against the head, by a digest of
+what the critic wrote, so the same pass handed over again is not counted twice. Once that many
 have refused at one head, `confirm` refuses the next before judging it, and the reviewing role
 stops and asks the person, naming the open findings, whether to keep going or to carry them to the
 merge ask. The answer is recorded with `qa.py at-cap`, which refuses one the route gave itself, by
-§ 43's reading. `keep` allows as many passes again. `carry` lets the next pass confirm with its
-firing findings kept as carried, under the person's name, and a merge policy admits no change whose
-pass carries one. The stop is a bound, like a spent return budget, and not a design question
+§ 43's reading. `keep` allows as many passes again. `carry` lets the pass the person was shown,
+and only that one, confirm with its firing findings kept as carried, under the person's name, and a
+merge policy admits no change whose pass carries one. The stop is a bound, like a spent return budget, and not a design question
 ([§ The loop](03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it)).
-A fix moves the head, and a pass at the new head starts its own count: a fix cycle is § 2's to
-count.
+A fix moves the head, and a pass at the new head starts its own count. ⛔ A fix made for a firing
+QA finding is one of § 2's fix cycles on the pass, so a loop that fixes at every head is bounded
+there, and a loop that only reads again is bounded here.
 
 ⛔ **The bundle holds only where every criterion of the ledger reads `passing` at the tree's state
 now or `uncovered` with a reason, under a QA critic's pass taken at that same state.** A criterion

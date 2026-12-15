@@ -87,4 +87,5 @@ holds `merge.tiers` to the shape § 49 states, and holds `contract.grouping` to 
 or `grouping` for the single form, which is the name the reader gives it.
 
 These keys belong to no facet of [§ 4](07-s4-work-item-facets.md#4-work-item-facets) and to no leg of [§ The loop](03-the-loop.md#the-loop):
-no `carriers` entry answers for them. Which role reads each one is that role's own file.
+no `carriers` entry answers for them. Which role reads each one is that role's own file, and while a
+key is marked no role's file reads it.

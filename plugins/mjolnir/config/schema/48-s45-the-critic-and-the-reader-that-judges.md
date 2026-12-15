@@ -103,11 +103,9 @@ finding that reproduced is kept on the confirmation and does not refuse it, by
 [§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it): only a
 firing one does. A critic can always name one more, so a confirmation waiting on none never comes.
 
-In the qa use a finding may also name, under `answered`, an answer the person gave before the first
-edit that it contradicts, out of the settled answers the brief hands over
-([§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)). It is kept on the
-confirmation as answered, with the record of that answer, and does not refuse it either: the person
-has already decided it.
+In the qa use a finding may also name, under `answered`, a settled answer of the person's that it
+contradicts, and what that does is
+[§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)'s.
 
 ### How many critics run
 

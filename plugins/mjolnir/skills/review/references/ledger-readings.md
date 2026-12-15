@@ -29,13 +29,14 @@
    ```
 
    The brief carries the settled answers `qa.py read` prints. A firing finding that counted is
-   step 5's to fix, and every reading is then taken again: a fix moves the head, and every reading
-   taken before it is refused. ⛔ A dormant finding, and one naming a settled answer, is kept on the
-   pass and never chased
+   step 5's to fix, and one of § 2's fix cycles, and every reading is then taken again: a fix moves
+   the head, and every reading taken before it is refused. ⛔ A dormant finding, and one naming a
+   settled answer, is kept on the pass and never chased
    ([§ 48](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)).
    ⛔ Where `confirm` says the pass cap is reached, stop and ask the person, naming each open
-   finding, whether to keep going or to carry them to the merge ask, and record the answer with
-   `qa.py at-cap --item <the item> --answer keep|carry --by <who answered> --root <work-root>`.
+   finding, whether to keep going or to carry them to the merge ask; record the answer with
+   `qa.py at-cap --item <the item> --answer keep|carry --by <who answered> --root <work-root>`,
+   and on `carry` run `confirm` again over the pass they were shown.
 3. **Run exactly the tests the item names**, as part of this step's launch, where the item ties
    its criteria ([`§ 55`](../../../config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them)):
 
