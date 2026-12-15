@@ -14,9 +14,9 @@ commit against the preconditions that make them an answer, and a stated record o
 [`skills/finish/`](../finish/); the enforcement that holds a merge until a record exists is a hook's
 (step 11). What this role produces is the record.
 
-A part only some runs take is in `references/`, named where it applies with the condition it
-is read whole on. ⛔ A reference is read unsubstituted: the plugin-root placeholder its commands
-open with stands for `${CLAUDE_PLUGIN_ROOT}`.
+⛔ A part only some runs take is in `references/`, named where it applies with its condition, and
+read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
+It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
 
 ## 1. Resolve, and say what was resolved
 
@@ -47,7 +47,7 @@ language and register the findings and the reply are written in, and where an ar
 role boundary lives.
 Each has a section of the surface and this file cites it.
 
-Read [`references/several-roots.md`](references/several-roots.md) when § 1's collection carries several code
+⛔ Read [`references/several-roots.md`](references/several-roots.md) when § 1's collection carries several code
 roots.
 
 Throughout, `<work-root>` is the tree the work is in — which
@@ -83,7 +83,7 @@ about and reports it under the number they did.
 ⛔ **Never run on the integration branch.** A pass standing on the base commits its fixes there, and
 step 5 would do it without a word. The branch under review is a branch, or this role does not run.
 
-Where § 1's collection carries several code roots, read [`references/several-roots.md`](references/several-roots.md)
+⛔ Where § 1's collection carries several code roots, read [`references/several-roots.md`](references/several-roots.md)
 for which repository this change is in, before any step below.
 
 ## 3. Read the whole conversation first
@@ -153,12 +153,12 @@ change's own plan, the threads, the gate, and step 9's record. Step 5 is not swi
   the reply — because the finishing role is required to carry it into the merge ask.
 - **Delegated does not replace this role's own read**, for the two reasons 4b opens with.
 
-**4b. The diff.** Read [`references/diff.md`](references/diff.md) when 4a did not come back `skip`, which is
+**4b. The diff.** ⛔ Read [`references/diff.md`](references/diff.md) when 4a did not come back `skip`, which is
 the standing case.
 
 ## 5. Fix what it found, and push it
 
-Read [`references/fix-and-push.md`](references/fix-and-push.md) when a finding, a failed plan item, a red,
+⛔ Read [`references/fix-and-push.md`](references/fix-and-push.md) when a finding, a failed plan item, a red,
 a conflict step 8 found, or a design correction the person gave in the conversation step 3 read, is
 this pass's to fix or push.
 
@@ -191,7 +191,7 @@ and the process holding it is never killed to unblock a tool.
 
 ## 7. Answer every thread
 
-Read [`references/threads.md`](references/threads.md) when step 3 counted a review, a thread or a comment
+⛔ Read [`references/threads.md`](references/threads.md) when step 3 counted a review, a thread or a comment
 on the change.
 
 ## 8. Drive the gate green
@@ -242,7 +242,7 @@ head is asked about instead. Where `settle` is unavailable, the fallback the por
 the listing through `runs_for_ref`, compared against what `covers` reports reached, then each run
 through `conclusion` — a reached workflow with no run being precondition 2 unanswered.
 
-Read [`references/red-run.md`](references/red-run.md) when a reached run concluded red: which of the two a red
+⛔ Read [`references/red-run.md`](references/red-run.md) when a reached run concluded red: which of the two a red
 is, is its log's to say.
 
 ⛔ **The checks are read even where the review found nothing and nothing was committed.** A review
@@ -264,7 +264,7 @@ both states, and its escape admits only the reasons that section's table lists.
 else will ever answer it — already mirrored being a comparison against whatever an entry mirrors
 rather than against one string, which is [`§ 2`](../../config/schema.md#2-code-host)'s fact.
 
-Read [`references/local-checks.md`](references/local-checks.md) when this pass may run a check locally — a
+⛔ Read [`references/local-checks.md`](references/local-checks.md) when this pass may run a check locally — a
 static type check the project states, a `checks_local` entry, or any command it has to tell
 mirrored from local — or a local check needs an exclusive resource.
 
@@ -289,7 +289,7 @@ finding-only rule does not cover.
 ([`§ 10`](../../config/schema.md#which-tree-a-verdict-belongs-to)): every verdict that *was*
 produced names the tree and the commit it came from.
 
-Read [`references/test-tiers.md`](references/test-tiers.md) when the project states test tiers, which this step launches.
+⛔ Read [`references/test-tiers.md`](references/test-tiers.md) when the project states test tiers, which this step launches.
 
 **The machine verdicts and the person-observed items are two facts, and neither covers the
 other.** A green gate with an unticked plan is not a verified change, and a ticked plan with no gate
@@ -305,8 +305,8 @@ the carrier's answer:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" path --item <the item> --root <work-root>
 ```
 
-Where it reports none kept, nothing here runs and the reply says so. Read
-[`references/ledger-readings.md`](references/ledger-readings.md) when it reports one kept.
+Where it reports none kept, nothing here runs and the reply says so.
+⛔ Read [`references/ledger-readings.md`](references/ledger-readings.md) when it reports one kept.
 
 ## 9. The two answers this role records
 
@@ -400,7 +400,7 @@ runs, which is the `ready_for_review` type's fact
 
 ## 10. Where the plan could not be run here
 
-Read [`references/plan-not-run.md`](references/plan-not-run.md) when part of the plan cannot be run here.
+⛔ Read [`references/plan-not-run.md`](references/plan-not-run.md) when part of the plan cannot be run here.
 
 ## 11. What this role does not own, and what a hook owns instead
 
