@@ -98,7 +98,7 @@ renumbered every reference below, and the run stayed green.
 
 | # | Name | Check | Scope | Kind |
 |---|---|---|---|---|
-| 0 | `every document has a role` | Every markdown document that may cite the schema has a declared role in the script | root `*.md`, `docs/**`, `plugins/**` | forbidding |
+| 0 | `every document has a role` | Every markdown document that may cite the schema has a declared role | root `*.md`, `docs/**`, `plugins/**` | forbidding |
 | 1 | `citations resolve` | Every citation of the schema resolves — **both its path and its fragment**, the fragment against the headings of the part the path names | every document with a role | computed |
 | 2 | `no orphan section` | Every schema heading below the title is cited by at least one document | every level the schema uses, container sections excepted | computed |
 | 3 | `outcomes live in the surface or a work item` | Every ruling's outcome cell resolves, and the section it names — by number or by heading — agrees with its link | the `Outcome lives in` column of every rulings table, outside fences | computed |
@@ -111,8 +111,9 @@ renumbered every reference below, and the run stayed green.
 | 10 | `no document leaves a fence open` | No document ends inside a fenced block | every document with a role, the schema included | computed |
 | 11 | `the front page names every carrier` | Every carrier the plugin ships is offered on the front page as a command **and** linked in the inventory below it, and neither list names a carrier that does not ship | both lists, fenced examples excepted | computed |
 | 12 | `ruling ordinals are unique and contiguous` | Every ruling's ordinal names one row, and every ordinal from one to the largest stated names a row | the first column of every rulings table, one in a ruling's own `###` unit included, not the order its rows are written in | computed |
-| 13 | `the index lists every part as it stands` | The surface's index is, byte for byte, what the parts render: each part's heading, file, size and `###` headings, in the order the parts are read, and no file in the parts' directory left out | the index against every part | computed |
-| 14 | `no leg asks a design question after the first edit` | No leg's text from the first edit asks with options or the question tool unless before the first edit; both citers cite the loop's rule | implement, review, first finishing pass | forbidding |
+| 13 | `the index lists every part as it stands` | The index is byte for byte the parts' render: each one's heading, file and `###` headings, in order | the index against every part | computed |
+| 14 | `no leg asks a design question after the first edit` | No leg asks with options or the question tool after the first edit; both citers cite the rule | implement, review, first finishing pass | forbidding |
+| 15 | `no artifact carries a figure computed from the repository's files` | No undated size or line count beside a file of this repository | every document with a role | forbidding |
 
 Check 2 runs in the direction nobody checks by hand: a section added to the schema with nothing
 recording why it has that shape fails the build when it is added. It holds **every level the
