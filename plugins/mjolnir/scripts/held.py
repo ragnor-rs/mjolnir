@@ -37,11 +37,13 @@ import json
 import os
 import re
 import sys
-from typing import Iterable, Optional, Sequence, TypedDict
+from typing import Callable, Iterable, Optional, Protocol, Sequence, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+
+import config as reader  # noqa: E402 -- the one reader, never a second parser
 
 CITATION = "schema.md § 41 → A criterion only a deploy target can answer"
 HOLD_MARK = "<!-- mjolnir:held-criteria -->"
@@ -84,6 +86,37 @@ class Record(TypedDict):
     held: list[Held]
     readings: list[Reading]
     unread: list[Held]
+
+
+class Answer(Protocol):
+    """What the port answers about one operation: the fields this carrier reads."""
+
+    @property
+    def performed(self) -> bool: ...
+    @property
+    def result(self) -> object: ...
+    @property
+    def detail(self) -> str: ...
+    @property
+    def refused(self) -> bool: ...
+    @property
+    def failed(self) -> bool: ...
+
+
+class Tracker(Protocol):
+    """The tracker port, as far as this carrier asks it anything."""
+
+    def implements(self, operation: str) -> bool: ...
+    def invoke(self, operation: str, *args: object, **kwargs: object) -> Answer: ...
+    def state_is_the_record(self) -> bool: ...
+    def status_named(self, role: str) -> str | None: ...
+    def closing_reference(self, item: object) -> Answer: ...
+
+
+class Settings(Protocol):
+    """The configuration, as far as this carrier reads it."""
+
+    def get(self, path: str, default: reader.Value = None) -> reader.Value: ...
 
 
 class Plan(TypedDict):
@@ -155,6 +188,22 @@ def _text(value: object) -> str:
     return value if isinstance(value, str) else ""
 
 
+def _mapping(value: object) -> dict[str, object]:
+    """`value` where it is a mapping, else an empty one."""
+    if isinstance(value, dict):
+        mapping: dict[str, object] = value
+        return mapping
+    return {}
+
+
+def _members(value: object) -> list[object]:
+    """`value` where it is a list, else an empty one."""
+    if isinstance(value, list):
+        members: list[object] = value
+        return members
+    return []
+
+
 def parse(comments: Iterable[object]) -> Record:
     """Every held criterion and every counted reading, in the order the comments were written.
 
@@ -164,7 +213,7 @@ def parse(comments: Iterable[object]) -> Record:
     """
     held: list[Held] = []
     readings: list[Reading] = []
-    entries = [one for one in comments if isinstance(one, dict)]
+    entries = [_mapping(one) for one in comments]
     for entry in entries:
         body = _text(entry.get("body")).strip()
         author = _text(entry.get("author"))
@@ -248,39 +297,34 @@ def plan_refusal(found: Plan) -> Optional[str]:
 # --- the carrier --------------------------------------------------------------
 
 
-def _configuration(skills_root: str) -> object:
-    import config as reader  # noqa: E402 -- the one reader, imported where a run needs it
-
+def _configuration(skills_root: str) -> Settings:
     return reader.load(skills_root)
 
 
-def _targets(configuration: object) -> list[str]:
-    stated = getattr(configuration, "get")("deploy") or []
-    return [_text(one.get("name")) for one in stated if isinstance(one, dict)]
+def _targets(configuration: Settings) -> list[str]:
+    return [reader.as_text(one.get("name")) for one in reader.as_blocks(configuration.get("deploy"))]
 
 
-def _reader(configuration: object) -> str:
-    carrier = getattr(configuration, "get")("verify.carrier")
+def _reader(configuration: Settings) -> str:
+    carrier = configuration.get("verify.carrier")
     return NO_READER if carrier in (None, "none") else READER
 
 
-def _comments(tracker: object, item: str) -> tuple[Optional[list[object]], str]:
-    outcome = getattr(tracker, "invoke")("read_comments", item)
+def _comments(tracker: Tracker, item: str) -> tuple[Optional[list[object]], str]:
+    outcome = tracker.invoke("read_comments", item)
     if not outcome.performed:
         return None, outcome.detail
-    result = outcome.result if isinstance(outcome.result, dict) else {}
-    listed = result.get("comments")
-    return (list(listed) if isinstance(listed, list) else []), ""
+    return _members(_mapping(outcome.result).get("comments")), ""
 
 
 def _emit(report: dict[str, object]) -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
-def hold(tracker: object, configuration: object, item: str, criteria: Sequence[str],
+def hold(tracker: Tracker, configuration: Settings, item: str, criteria: Sequence[str],
          targets: Sequence[str]) -> int:
     for needed in ("read_comments", "comment"):
-        if not getattr(tracker, "implements")(needed):
+        if not tracker.implements(needed):
             _emit({"item": item, "held": [], "detail":
                    f"Refused: this tracker does not implement `{needed}`, so nothing a role "
                    "reads after the merge could hold the criterion. Nothing was written, and "
@@ -313,13 +357,13 @@ def hold(tracker: object, configuration: object, item: str, criteria: Sequence[s
                       "criterion": " ".join(criterion.split()), "target": target,
                       "reader": reader, "author": ""})
     if fresh:
-        outcome = getattr(tracker, "invoke")("comment", item, render_hold(fresh))
+        outcome = tracker.invoke("comment", item, render_hold(fresh))
         if not outcome.performed:
             _emit({"item": item, "held": [], "detail":
                    f"Not written: {outcome.detail} Read the item's comments before writing "
                    "the hold again."})
             return 1
-    state_only = bool(getattr(tracker, "state_is_the_record")())
+    state_only = tracker.state_is_the_record()
     _emit({
         "item": item,
         "held": [dict(h) for h in fresh],
@@ -338,8 +382,8 @@ def hold(tracker: object, configuration: object, item: str, criteria: Sequence[s
     return 4 if reader == NO_READER else 0
 
 
-def read(tracker: object, item: str) -> int:
-    if not getattr(tracker, "implements")("read_comments"):
+def read(tracker: Tracker, item: str) -> int:
+    if not tracker.implements("read_comments"):
         _emit({"item": item, "held": [], "unread": [], "detail":
                "This tracker does not implement `read_comments`, so nothing can be held on the "
                f"item ({CITATION})."})
@@ -360,19 +404,19 @@ def read(tracker: object, item: str) -> int:
     return 4 if record["unread"] else 0
 
 
-def closing(tracker: object, item: str) -> int:
+def closing(tracker: Tracker, item: str) -> int:
     """The closing reference the body carries, or why it carries none."""
-    outcome = getattr(tracker, "closing_reference")(item)
+    outcome = tracker.closing_reference(item)
     _emit({"item": item, "reference": outcome.result if outcome.performed else None,
-           "withheld": bool(getattr(outcome, "refused", False)), "detail": outcome.detail})
+           "withheld": outcome.refused, "detail": outcome.detail})
     if outcome.performed:
         return 0
-    if getattr(outcome, "refused", False):
+    if outcome.refused:
         return 4
-    return 1 if getattr(outcome, "failed", False) else 3
+    return 1 if outcome.failed else 3
 
 
-def reading(tracker: object, item: str, identifier: str, verdict: str, text: str,
+def reading(tracker: Tracker, item: str, identifier: str, verdict: str, text: str,
             by: str) -> int:
     if verdict not in VERDICTS:
         _emit({"item": item, "detail": f"Refused: a verdict is one of {list(VERDICTS)}."})
@@ -387,9 +431,8 @@ def reading(tracker: object, item: str, identifier: str, verdict: str, text: str
         _emit({"item": item, "detail": f"Refused: nothing on item {item} holds `{identifier}` "
                f"({[h['id'] for h in record['held']]}). Nothing was written."})
         return 2
-    identity = getattr(tracker, "invoke")("read_identity")
-    login = (_text(identity.result.get("login"))
-             if identity.performed and isinstance(identity.result, dict) else "")
+    identity = tracker.invoke("read_identity")
+    login = _text(_mapping(identity.result).get("login")) if identity.performed else ""
     if login not in {h["author"] for h in holds}:
         _emit({"item": item, "detail":
                f"Refused: a reading counts only from the author of the hold it answers "
@@ -397,7 +440,7 @@ def reading(tracker: object, item: str, identifier: str, verdict: str, text: str
                f"{login or 'nobody it could name'}. Nothing was written ({CITATION})."})
         return 2
     written: Reading = {"id": identifier, "verdict": verdict, "reading": text, "by": by}
-    outcome = getattr(tracker, "invoke")("comment", item, render_reading(written))
+    outcome = tracker.invoke("comment", item, render_reading(written))
     if not outcome.performed:
         _emit({"item": item, "detail": f"Not written: {outcome.detail} Read the item's "
                "comments before writing the reading again."})
@@ -410,7 +453,7 @@ def reading(tracker: object, item: str, identifier: str, verdict: str, text: str
     return 4 if after["unread"] else 0
 
 
-def _clear(tracker: object, item: str) -> str:
+def _clear(tracker: Tracker, item: str) -> str:
     """What the last passing reading does: on a state-only tracker it closes the item.
 
     ⛔ It closes in the withheld reference's place, so it writes the status the reference would
@@ -418,16 +461,33 @@ def _clear(tracker: object, item: str) -> str:
     toolkit's own tracker. On a tracker that keeps a status it moves nothing: the last status's
     own writer may write it now.
     """
-    if not getattr(tracker, "state_is_the_record")():
+    if not tracker.state_is_the_record():
         return ("nothing: every held criterion reads passing, so the last status's own writer "
                 "may write it now")
-    word = getattr(tracker, "status_named")(TERMINAL)
+    word = tracker.status_named(TERMINAL)
     if not isinstance(word, str):
         return f"nothing: no status here maps the `{TERMINAL}` role"
-    outcome = getattr(tracker, "invoke")("set_state", item, status=word)
+    outcome = tracker.invoke("set_state", item, status=word)
     if outcome.performed:
         return f"closed: the item now reads `{word}`, in the withheld reference's place"
     return f"not closed: {outcome.detail}"
+
+
+class _Arguments(argparse.Namespace):
+    """The command line, typed: every value argparse writes is named here."""
+
+    self_test: bool = False
+    skills_root: str = "."
+    arm: Optional[str] = None
+    item: str = ""
+    criterion: list[str] = []
+    on: list[str] = []
+    id: str = ""
+    verdict: str = ""
+    reading: str = ""
+    by: str = ""
+    body: str = ""
+    heading: list[str] = []
 
 
 def main(argv: Sequence[str]) -> int:
@@ -454,7 +514,7 @@ def main(argv: Sequence[str]) -> int:
     planning.add_argument("--heading", action="append", default=[],
                           help="a heading the project configures (§ 20); read from the "
                                "configuration where none is given")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
     if args.arm == "plan":
@@ -490,8 +550,8 @@ def configured_headings(skills_root: str) -> list[str]:
         configuration = _configuration(skills_root)
     except Exception:  # noqa: BLE001 -- an unreadable configuration configures no heading
         return []
-    stated = getattr(configuration, "get")("body_sections") or []
-    return [_text(one.get("heading")) for one in stated if isinstance(one, dict)]
+    return [reader.as_text(one.get("heading"))
+            for one in reader.as_blocks(configuration.get("body_sections"))]
 
 
 # --- the suite ----------------------------------------------------------------
@@ -518,7 +578,7 @@ class _Tracker:
     def state_is_the_record(self) -> bool:
         return self.state_only
 
-    def closing_reference(self, item: str) -> _Outcome:
+    def closing_reference(self, item: object) -> _Outcome:
         if self.state_only and parse(self.comments)["unread"]:
             return _Outcome(False, detail="withheld", refused=True)
         return _Outcome(True, f"Closes #{item}")
@@ -541,10 +601,10 @@ class _Tracker:
 
 
 class _Configuration:
-    def __init__(self, values: dict[str, object]) -> None:
+    def __init__(self, values: dict[str, reader.Value]) -> None:
         self.values = values
 
-    def get(self, path: str, default: object = None) -> object:
+    def get(self, path: str, default: reader.Value = None) -> reader.Value:
         return self.values.get(path, default)
 
 
@@ -560,34 +620,34 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     quiet = open(os.devnull, "w", encoding="utf-8")
     real = sys.stdout
 
-    def run(call: object, *args: object) -> int:
+    def run(call: Callable[[], int]) -> int:
         sys.stdout = quiet
         try:
-            return int(getattr(call, "__call__")(*args))
+            return call()
         finally:
             sys.stdout = real
 
     staged = _Configuration({"deploy": [{"name": "staging"}], "verify.carrier": "skill"})
     tracker = _Tracker("builder", state_only=True)
     check("a hold is written and read back as unread",
-          run(hold, tracker, staged, "7", ["the rerun answers on staging"], ["staging"]) == 0
-          and run(read, tracker, "7") == 4)
+          run(lambda: hold(tracker, staged, "7", ["the rerun answers on staging"], ["staging"])) == 0
+          and run(lambda: read(tracker, "7")) == 4)
     check("the same criterion is not held twice",
-          run(hold, tracker, staged, "7", ["the  rerun answers on staging"], ["staging"]) == 0
+          run(lambda: hold(tracker, staged, "7", ["the  rerun answers on staging"], ["staging"])) == 0
           and len(parse(tracker.comments)["held"]) == 1)
     check("a target the project does not state is refused",
-          run(hold, tracker, staged, "7", ["x"], ["production"]) == 2)
+          run(lambda: hold(tracker, staged, "7", ["x"], ["production"])) == 2)
     check("a criterion with no target is refused",
-          run(hold, tracker, staged, "7", ["x"], []) == 2)
+          run(lambda: hold(tracker, staged, "7", ["x"], [])) == 2)
     check("a tracker that cannot read comments back holds nothing",
-          run(hold, _Tracker("b", state_only=True, writes=False), staged, "7", ["x"],
-              ["staging"]) == 2)
+          run(lambda: hold(_Tracker("b", state_only=True, writes=False), staged, "7", ["x"],
+              ["staging"])) == 2)
     unmapped = _Configuration({"deploy": [], "verify.carrier": "none"})
     check("no role reading a target is said, never read as covered",
-          run(hold, _Tracker("b", state_only=False), unmapped, "8", ["x"], ["anywhere"]) == 4)
+          run(lambda: hold(_Tracker("b", state_only=False), unmapped, "8", ["x"], ["anywhere"])) == 4)
 
     spoofed = _Tracker("builder", state_only=True)
-    run(hold, spoofed, staged, "7", ["the rerun answers on staging"], ["staging"])
+    run(lambda: hold(spoofed, staged, "7", ["the rerun answers on staging"], ["staging"]))
     spoofed.comments.append({"author": "outsider", "body": render_reading(
         {"id": "c1", "verdict": PASS, "reading": "fine", "by": "outsider"})})
     check("a look-alike reading from another author does not clear a hold",
@@ -602,27 +662,27 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
           parse(quoted.comments)["held"] == [])
 
     check("the closing reference is withheld while a criterion is unread",
-          run(closing, tracker, "7") == 4)
+          run(lambda: closing(tracker, "7")) == 4)
     check("a reading by another identity is refused",
-          run(reading, _Tracker("other", state_only=True), "7", "c1", PASS, "x", "y") == 2)
+          run(lambda: reading(_Tracker("other", state_only=True), "7", "c1", PASS, "x", "y")) == 2)
     other = _Tracker("other", state_only=True)
     other.comments = list(tracker.comments)
     check("a reading by an identity that wrote no hold is refused",
-          run(reading, other, "7", "c1", PASS, "read", "me") == 2 and other.state == "open")
+          run(lambda: reading(other, "7", "c1", PASS, "read", "me")) == 2 and other.state == "open")
     check("an unknown verdict is refused",
-          run(reading, tracker, "7", "c1", "maybe", "x", "y") == 2)
+          run(lambda: reading(tracker, "7", "c1", "maybe", "x", "y")) == 2)
     check("a failing reading keeps the item open",
-          run(reading, tracker, "7", "c1", FAIL, "the rerun failed", "the accepting role") == 4
+          run(lambda: reading(tracker, "7", "c1", FAIL, "the rerun failed", "the accepting role")) == 4
           and tracker.state == "open")
     check("the last passing reading closes the item on a state-only tracker",
-          run(reading, tracker, "7", "c1", PASS, "the rerun passed", "the accepting role") == 0
-          and tracker.state == "closed" and run(read, tracker, "7") == 0
-          and run(closing, tracker, "7") == 0)
+          run(lambda: reading(tracker, "7", "c1", PASS, "the rerun passed", "the accepting role")) == 0
+          and tracker.state == "closed" and run(lambda: read(tracker, "7")) == 0
+          and run(lambda: closing(tracker, "7")) == 0)
     board = _Tracker("builder", state_only=False)
-    run(hold, board, staged, "7", ["x"], ["staging"])
+    run(lambda: hold(board, staged, "7", ["x"], ["staging"]))
     check("on a tracker keeping a status, the last reading moves nothing",
-          run(reading, board, "7", "c1", PASS, "read", "role") == 0 and board.state == "open")
-    check("an item holding nothing reads so", run(read, _Tracker("b", state_only=True), "7") == 3)
+          run(lambda: reading(board, "7", "c1", PASS, "read", "role")) == 0 and board.state == "open")
+    check("an item holding nothing reads so", run(lambda: read(_Tracker("b", state_only=True), "7")) == 3)
 
     escaped = render_hold([{"id": "c1", "criterion": "a | b", "target": "t", "reader": "r",
                             "author": ""}])

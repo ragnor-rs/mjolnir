@@ -64,7 +64,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The mark that says an item is not ready, and the two roles that read it
   - An item filed with its questions open
 - 6. Commit behaviour
-  [09-s6-commit-behaviour.md](schema/09-s6-commit-behaviour.md) · 16.5 KB
+  [09-s6-commit-behaviour.md](schema/09-s6-commit-behaviour.md) · 16.7 KB
   - What staging is per, and the two rules that hold regardless
   - What a commit may contain on a given branch
   - Authorship is procedure, not configuration

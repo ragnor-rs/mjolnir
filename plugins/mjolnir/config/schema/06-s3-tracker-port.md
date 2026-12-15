@@ -261,8 +261,8 @@ never relied on, whatever the method.
 `link_for_close` is absent, none where the base is not the default branch, not an item a sibling
 change still holds open, and not an item whose closing reference
 [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge)
-withholds, which the comparison reads off the item itself. They are stated from the work and never read back out of the body, which
-would compare it with itself.
+withholds, which the comparison reads off the item itself. They are stated from the work and
+never read back out of the body, which would compare it with itself.
 
 | the answer | what follows |
 |---|---|

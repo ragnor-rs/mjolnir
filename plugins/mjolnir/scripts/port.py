@@ -1460,7 +1460,7 @@ class Port:
 
     def state_is_the_record(self) -> bool:
         """Whether open and closed are this tracker's only record of where an item stands."""
-        return bool(self.adapter is not None and getattr(self.adapter, "state_only", False))
+        return self.adapter is not None and self.adapter.state_only
 
     def held_unread(self, item: object) -> tuple[list[str] | None, str]:
         """The criteria held on the item and not yet read passing, or `None` where unread.
@@ -1476,9 +1476,8 @@ class Port:
         outcome = self.invoke("read_comments", item)
         if not outcome.performed:
             return None, outcome.detail
-        result = outcome.result if isinstance(outcome.result, dict) else {}
-        listed = result.get("comments")
-        record = held.parse(listed if isinstance(listed, list) else [])
+        listed = _members((_mapping(outcome.result) or {}).get("comments"))
+        record = held.parse(listed or [])
         return [f"{one['id']} ({one['criterion']})" for one in record["unread"]], ""
 
     def closing_reference(self, item: object) -> Outcome:
@@ -4632,12 +4631,18 @@ def _held_criteria_arms(spec: PortSpec, stated: dict[str, str], check: _Check) -
                     "listed": ["7"], "mentions": [{"item": "7", "where": "body", "source": None,
                                                    "text": "Closes #7"}]}
 
+        def _link(item: object) -> str:
+            return f"Closes #{item}"
+
+        def _write(item: object, status: object) -> dict[str, object]:
+            return {"number": item, "state": status}
+
         configuration = _with_statuses([{"name": "open", "role": "initial", "writer": PROCEDURE},
                                         {"name": "closed", "role": TERMINAL, "writer": writer}])
         return Port(configuration, spec, stated=stated, adapter=Adapter({
-            LINK_FOR_CLOSE: lambda item: f"Closes #{item}",
+            LINK_FOR_CLOSE: _link,
             "read_comments": _comments,
-            "set_state": lambda item, status: {"number": item, "state": status},
+            "set_state": _write,
             CLOSING_LIST: _closes,
         }, state_only=state_only))
 
