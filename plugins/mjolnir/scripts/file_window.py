@@ -392,13 +392,15 @@ def self_test() -> int:
         check("a file that is no reading is a stop", stopped(lambda: _load(first)))
 
     print("The role:")
-    with open(os.path.join(HERE, "..", "skills", "file-work-item", "SKILL.md"),
-              encoding="utf-8") as handle:
-        role = handle.read()
+    role = config.role_text(os.path.join(HERE, "..", "skills", "file-work-item"))
     for what in ("read", "compare", "check"):
         check(f"the filing role runs `{what}`",
               f'/scripts/{os.path.basename(__file__)}" {what} ' in role)
     check("the filing role names the unmeasured statement", NOT_MEASURED in role)
+    held, reddened = config.probe_follows_a_move(
+        role, NOT_MEASURED, lambda text: NOT_MEASURED in text)
+    check("and still does where the statement is moved into a reference", held)
+    check("and reddens where it is deleted from both", reddened)
 
     print(f"\n{'FAILED' if failures else 'OK'}")
     return 1 if failures else 0

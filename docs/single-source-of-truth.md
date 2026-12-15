@@ -129,6 +129,13 @@ under which a skill states procedure for its own role legitimately; the hazard t
 *value* — [#19](https://github.com/ragnor-rs/mjolnir/issues/19)'s sweep. A skill's citations
 are still held by check 1.
 
+A skill's reference — a file directly under its `references/` directory — is classified as the
+skill's procedure by check 0's own rule for it, so check 1 holds its citations like the skill's,
+and a citation left at the depth of the skill it was moved out of resolves to no file and reddens.
+Check 0 matches a rule one path segment at a time, so a file under a reference directory's own
+subdirectory is classified by nothing and reddens: the layout is one level, by
+[schema § 38](../plugins/mjolnir/config/schema.md#38-the-documents-a-project-holds-to-a-checkable-property).
+
 Check 3 permits a third, partial home. A ruling whose outcome is split between the surface and the
 skill that carries it may name `the skill` **alongside** a section — ruling 6 does — but never
 instead of one.
@@ -176,6 +183,13 @@ points into**: a role settling one sentence against the schema pays for every li
 window degrades before it fills carries no number either. A budget is a judgement, and a judgement
 hardcoded in a check is the copy the section below rules out. It is also unenforceable at run
 time: the harness exposes context utilization to no hook but `SessionStart` on a resume.
+
+A third report of the same kind is printed by the documents run rather than by this gate: every
+run of words two governed documents carry verbatim, at a length the configuration states
+([`schema § 38`](../plugins/mjolnir/config/schema.md#a-run-of-words-two-documents-share-reported-and-never-held)).
+It holds nothing for the reason the granularity check below leaves fidelity alone: whether a
+shared sentence is a rule copied away from its statement, a stock phrase or a citation's own
+wording is a reading, and a verdict on it would be the quoting kind.
 
 ### What the granularity check deliberately does not hold
 
