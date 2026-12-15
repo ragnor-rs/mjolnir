@@ -2460,10 +2460,11 @@ def folded_steps(text: str) -> list[str]:
             if not (SETUP_WORDS.search(sentence) and any(name in sentence for name in checks)):
                 continue
             for folded in FOLDING_WORDS.finditer(sentence):
-                clause = re.split(r"[;:]", sentence[:folded.start()])[-1]
+                before = sentence[:folded.start()]
+                clause = before[max(before.rfind(";"), before.rfind(":")) + 1:]
                 if NEGATING_WORDS.search(clause):
                     continue
-                if folded.group("sequence") and not SETUP_WORDS.search(clause):
+                if folded.start("sequence") >= 0 and not SETUP_WORDS.search(clause):
                     continue
                 found.append(sentence)
                 break
