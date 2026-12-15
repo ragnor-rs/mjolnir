@@ -518,8 +518,8 @@ work_item:
     carrier: none
     absent_reason: >-
       Nothing here would write one. There is no gating role to map — a plain issue is open or
-      closed, so there is no committed state between them — and the ordering document is what
-      this build commits to rather than a date per issue.
+      closed, so there is no committed state between them — and the milestone an issue is
+      planned into is what this build commits to rather than a date per issue.
     revisit_when: >-
       Someone outside the build starts asking when a given issue lands, which is the same
       trigger the estimate above carries and would be answered by the same role.
@@ -539,21 +539,18 @@ work_item:
     # reports the tier it would have suggested instead of writing one.
     writer: orderer
   grouping:
-    # § 4.8's absent case, and this repository is the project the facet's flat-backlog arm was
-    # written for rather than merely its author: a plain issue here sits in no iteration, no
-    # release scope and no milestone, and the ordering document is what this build commits to.
-    # ⛔ Stated rather than omitted — the whole point of the facet is that a project planning
-    # in no grouping and a project that has not thought about one read identically otherwise.
-    carrier: none
-    absent_reason: >-
-      Nothing groups these issues. What is takeable next is the dependency graph and the tier
-      above, read by the ordering command below, and that is a statement about one item at a
-      time rather than a set of them planned together. A version is cut from whatever has
-      landed, so no issue is planned into one.
-    revisit_when: >-
-      Work here starts being committed to in sets — a batch an adopter is waiting on, or a
-      version this plugin is published under — which is the first moment a grouping would
-      carry anything the ordering document does not.
+    # § 4.8. Every issue here is planned into the GitHub milestone of the version this plugin is
+    # cut as, which the issue carries natively. Several milestones are open at once and none is
+    # marked current, so the one being worked in is `stated` — named on a role's invocation, and
+    # read by the load role as the first open one in the order `ordering.record` states.
+    carrier: native_milestone
+    kind: milestone
+    current: stated
+    # A milestone states no acceptance of its own: each issue carries its own check.
+    has_own_acceptance: false
+    # Closing a milestone closes none of its issues; an issue closes by its own change.
+    closes_items: false
+    closed_by: orderer
 
 statuses:
   # Two states, and that is the whole vocabulary: a plain issue is open or closed.
@@ -790,19 +787,24 @@ context:
     committed: false
 
 ordering:
-  # ⚠️ The ordering here is a row table in a document that lives outside every tree. That is why
-  # this facet is a command rather than a tracker query: the command is the project's, the contract
-  # on its output is the surface's, and the argument for the order stays in the document beside it.
+  # The command is the project's and the contract on its output is the surface's (§ 12): it prints
+  # the takeable issues milestone by milestone, in the order the record below states.
   carrier: command
   command: "python3 plugins/mjolnir/scripts/close_out.py --queue"
   record:
-    # § 40. There is no board and no `in_flight` role here, so there is no grouping for an order to
-    # live in — the document carrier is what a plain-issues tracker leaves.
-    carrier: document
-    # ⛔ `dir` is not here: it is a path on whoever's machine keeps the document, which this
-    # repository may not hold, so `private` below is what supplies it (§ 28, § 40). The
-    # document's own name is committed — it names nothing.
-    document: "execution-plan-2026-10-17.md"
+    # § 40. The order of work is the milestones: an issue's place is the milestone it is planned
+    # into, and the order within one is yield, the relations' layers stating the rest.
+    carrier: grouping
+    grouping: "grouping"
+    # GitHub orders milestones only by due date, and these carry none, so the order between them
+    # is stated here, earliest first. ⚠️ Where every open milestone later carries a due date, the
+    # tracker's order wins and a sequence disagreeing with it is reported as a conflict. A new
+    # milestone is added here when it is created; until then a pass reports it as outside the
+    # order and holds its issues in it.
+    order: stated
+    sequence: ["0.2.0", "0.3.0", "0.4.0"]
+    # ⛔ `dir` is not here: it is a path on whoever's machine keeps the baseline, which this
+    # repository may not hold, so `private` below is what supplies it (§ 28, § 40).
 
 people:
   # § 27. One person writes every line here and nobody else takes work from this backlog, so there
@@ -827,10 +829,10 @@ private:
   # configuration for a value under a `# private` key, and this one is what it sweeps.
   carrier: file
   source: ".claude/mjolnir.private.yaml"
-  # ⛔ One key, and it is the one § 28 predicted: § 40's ordering document outlives the work and
-  # sits in no tree, so its directory is a path on whoever's machine keeps it — the one class of
-  # value with no absent case, and the class the gate beside this file sweeps every tracked
-  # configuration for. The document's own name is committed above, naming nothing.
+  # ⛔ One key, and it is the one § 28 predicted: § 40's baseline outlives the work and sits in
+  # no tree, so its directory is a path on whoever's machine keeps it — the one class of value
+  # with no absent case, and the class the gate beside this file sweeps every tracked
+  # configuration for.
   keys:
     - ordering.record.dir
 
@@ -1329,8 +1331,8 @@ documents:
 # governs as prose and which no branch carries a second copy of. ⛔ Not a project that has one
 # somewhere the surface cannot reach — a wiki, a document store — which is the other reading of
 # this carrier and the one `revisit_when` is the trigger for. ⚠️ And the grouping half is absent
-# twice over: `work_item.grouping.carrier` is `none` here, so there is no version for a ref to be
-# named after even if a corpus existed.
+# too: the milestone `work_item.grouping` carries names a version but no ref (`ref_prefix` is
+# unset), so no branch is named after one for a corpus to be read at.
 spec_corpus:
   carrier: none
   absent_reason: >-
