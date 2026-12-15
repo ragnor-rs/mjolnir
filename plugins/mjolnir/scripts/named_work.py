@@ -334,8 +334,9 @@ def hook(source: Readable) -> str:
 
 
 def _payload(*options: str, question: str = "Which work does this start take?",
-             tool: str = QUESTION_TOOL) -> dict[str, object]:
-    listed: list[object] = [{"label": one, "description": ""} for one in options]
+             tool: str = QUESTION_TOOL, preview: str = "") -> dict[str, object]:
+    listed: list[object] = [{"label": one, "description": "", "preview": preview}
+                            for one in options]
     asked: dict[str, object] = {"question": question, "header": "Item", "options": listed,
                                 "multiSelect": False}
     return {"tool_name": tool, "cwd": "/nowhere", "tool_input": {"questions": [asked]}}
@@ -416,11 +417,8 @@ def self_test() -> int:
         ("a count after an act", _payload("Start 2 agents in parallel, or review 3 files first?")),
         ("a list of counts after an act", _payload("Start 2 or 3 agents?")),
         ("a time after an act", _payload("Start 10:30 tomorrow, or 14:00?")),
-        ("a colour in an option's preview", {
-            "tool_name": QUESTION_TOOL, "cwd": "/nowhere", "tool_input": {"questions": [{
-                "question": "Which header style?", "header": "Style",
-                "options": [{"label": "Dark", "description": "",
-                             "preview": "h1 { color: #333; }"}]}]}}),
+        ("a colour in an option's preview", _payload(
+            "Dark", question="Which header style?", preview="h1 { color: #333; }")),
         ("a keyed item titled", _payload(f'Take {key}-7 "Bill per deliverable"')),
         ("numbers that name no work", _payload(
             "Step 2 of the plan", question="§ 12 says 3 things on 2026-12-11; see UTF-8.")),
