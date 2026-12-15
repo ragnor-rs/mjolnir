@@ -307,7 +307,7 @@ ceiling and its target:
 | grows the always-loaded total above its ceiling | the total, the ceiling and every file and command making it up |
 | raises a ceiling, a target or `chars_per_token`, adds an entry, or drops a glob, a command or a class, against the base | the key, its value at the base and its value now |
 | states a first budget naming a file or a unit the change adds or edits | the entry, which could be over because of the change |
-| carries a paragraph asking for a re-seed that does not name the offset and why it could not hold | the document and the paragraph's line |
+| carries a paragraph that asks for a re-seed without naming the offset and why it could not hold, and one that offers it beside the offset | the document and the paragraph's line |
 | could not be read | a file, a command, a base that could not be found, or a configuration at the base that could not be read — ⛔ never read as within budget |
 
 **The ratchet is [§ 54's](57-s54-the-static-type-check-the-code-mjolnir.md#the-baseline-and-the-ratchet-that-holds-it), read against the

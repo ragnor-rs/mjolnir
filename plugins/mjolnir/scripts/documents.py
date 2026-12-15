@@ -125,6 +125,10 @@ RESEED = re.compile(r"\bre-?seed", re.I)
 ASKED = re.compile(r"\b(ask|offer)", re.I)
 OFFSET_NAMED = re.compile(r"\boffset", re.I)
 WHY = re.compile(r"\bwhy\b", re.I)
+# A re-seed put as the alternative to the offset, inside one sentence or table cell: § 38's
+# "never as an option beside it", which naming both words and a why does not answer.
+BESIDE = re.compile(r"offset[^.|]*\bor\b[^.|]*\bre-?seed|\bre-?seed[^.|]*\bor\b[^.|]*offset",
+                    re.I)
 LIST_ITEM = re.compile(r"^[ \t]*([-*+]|[0-9]+[.)])[ \t]")
 
 # A markdown inline link or image destination. The fragment is dropped: an
@@ -1591,7 +1595,7 @@ def check_a_reseed_is_asked_only_with_its_offset_and_why(subject: Subject) -> li
 
     ⚠️ A text match, read one paragraph at a time outside fences, a list item and a table row
     each being a paragraph of its own: one naming a re-seed and an ask is held to naming
-    `offset` and `why`.
+    `offset` and `why`, and to no sentence joining the two with an `or`.
     An ask for a raise that never says re-seed is not read, and neither is whether the offset it
     names was really tried — both a reviewer's.
     """
@@ -1603,11 +1607,16 @@ def check_a_reseed_is_asked_only_with_its_offset_and_why(subject: Subject) -> li
         if isinstance(text, Exception):
             continue
         for number, paragraph in _paragraphs(text):
-            if RESEED.search(paragraph) and ASKED.search(paragraph) and not (
-                    OFFSET_NAMED.search(paragraph) and WHY.search(paragraph)):
+            if not (RESEED.search(paragraph) and ASKED.search(paragraph)):
+                continue
+            if BESIDE.search(paragraph):
+                problems.append(f"{path}:{number}: offers a re-seed as an option beside the "
+                                "offset. A re-seed is asked for only after the offset was tried "
+                                "(§ 38).")
+            elif not (OFFSET_NAMED.search(paragraph) and WHY.search(paragraph)):
                 problems.append(f"{path}:{number}: asks for a re-seed without naming the offset "
                                 "tried in the same file and why it could not hold the ceiling. "
-                                "Offset the growth, or name both in the ask (§ 38).")
+                                "Offset the growth first, and name both in the ask (§ 38).")
     return problems
 
 
@@ -2814,14 +2823,22 @@ def _plant_a_ceiling_raised_against_the_base(subject: Subject) -> Subject:
 
 
 AN_ASK = "\nAsk the person for a re-seed of the ceiling.\n"
+AN_ASK_BESIDE = "\nOffset the growth, or offer a re-seed and say why.\n"
 AN_ASK_JUSTIFIED = ("\nAsk for a re-seed only once the offset failed, naming the file and why "
                     "it could not hold.\n")
 
 
-def _plant_a_reseed_offered_beside_the_offset(subject: Subject) -> Subject:
+def _plant_a_reseed_asked_with_no_offset_and_no_why(subject: Subject) -> Subject:
     """A role's text putting a re-seed to the person, with no offset and no why."""
     _with_a_budget(subject)
     _add(subject, "carriers/a-role/CARRIER.md", AN_ASK)
+    return subject
+
+
+def _plant_a_reseed_offered_beside_the_offset(subject: Subject) -> Subject:
+    """A role's text putting a re-seed as the offset's alternative, a why named beside it."""
+    _with_a_budget(subject)
+    _add(subject, "carriers/a-role/CARRIER.md", AN_ASK_BESIDE)
     return subject
 
 
@@ -2904,16 +2921,20 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
           not any(RESEED.search(one) for one in _budget_messages(grown)),
           f"{_budget_messages(grown)}")
 
-    # Two lines taken out of the file's opening and two added as a unit of its own: the file
-    # stays at its ceiling of 9 lines, and neither unit passes its own.
+    # A unit of two lines added to a file at its ceiling of 9 lines: unoffset it reddens, and
+    # with two lines taken out of the file's opening it is green, the baseline as it was.
+    unoffset = _with_a_budget(_a_subject())
+    _add(unoffset, "docs/a-document.md", "### Another\nx\n")
+    reads("a growth not offset in the file reddens it", unoffset,
+          "docs/a-document.md is 11 lines", "ceiling of 9 lines")
     offset = _with_a_budget(_a_subject())
     offset.text["docs/a-document.md"] = _written(offset, "docs/a-document.md").replace(
         "\nIt names nothing.\n", "") + "### Another\nx\n"
-    check("a growth offset inside the same file is green, with no re-seed",
-          _budget_messages(offset) == [] and "reseed" not in _block(offset.budget),
+    check("the same growth offset inside the file is green, the baseline unchanged",
+          _budget_messages(offset) == [] and offset.budget == _a_budget(),
           f"{_budget_messages(offset)}")
 
-    asking = {name: check for name, _kind, check in CHECKS}[
+    asking = {name: held for name, _kind, held in CHECKS}[
         "a re-seed is asked only with its offset and why"]
 
     def asks(text: str, budgeted: bool = True) -> list[str]:
@@ -2921,24 +2942,30 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
         _add(planted, "carriers/a-role/CARRIER.md", text)
         return asking(planted)
 
+    def red(label: str, text: str) -> None:
+        check(label, asks(text) != [], f"{asks(text)}")
+
+    def green(label: str, text: str, budgeted: bool = True) -> None:
+        check(label, asks(text, budgeted) == [], f"{asks(text, budgeted)}")
+
     check("an ask for a re-seed with no offset and no why names the document and line",
           any(one.startswith("carriers/a-role/CARRIER.md:") for one in asks(AN_ASK)),
           f"{asks(AN_ASK)}")
-    check("an ask naming the offset but no why is red",
-          asks("\nOffer a re-seed beside the offset.\n") != [])
-    check("an ask naming the offset and why is green", asks(AN_ASK_JUSTIFIED) == [],
-          f"{asks(AN_ASK_JUSTIFIED)}")
-    check("a table row asking for one is read as a paragraph of its own",
-          asks("\n| a | b |\n|---|---|\n| ask for a reseed | now |\n") != [])
-    check("an ask shown inside a fence is not read", asks("\n```\n" + AN_ASK + "```\n") == [])
-    check("a list item is a paragraph of its own, so another item's words do not answer it",
-          asks("\n- Offset first, and say why.\n- Offer a re-seed.\n") != [])
-    check("and an item's ask is not read against the item beside it",
-          asks("\n- An ask goes to the person.\n- A re-seed is the person's ruling.\n") == [])
-    check("a re-seed named with no ask is not read",
-          asks("\nA re-seed is the person's ruling.\n") == [])
-    check("and a project stating no budget is held to nothing here",
-          asks(AN_ASK, budgeted=False) == [])
+    red("an ask naming the offset but no why is red", "\nOffer a re-seed beside the offset.\n")
+    check("a re-seed offered as the offset's alternative is red though it says why",
+          any("beside the offset" in one for one in asks(AN_ASK_BESIDE)), f"{asks(AN_ASK_BESIDE)}")
+    green("an ask after the offset, naming it and why, is green", AN_ASK_JUSTIFIED)
+    green("and a table cell ends the clause the alternative is read in",
+          "\n| a | b |\n|---|---|\n| ask for a re-seed after the offset, saying why | or not |\n")
+    red("a table row asking for one is read as a paragraph of its own",
+        "\n| a | b |\n|---|---|\n| ask for a reseed | now |\n")
+    green("an ask shown inside a fence is not read", "\n```\n" + AN_ASK + "```\n")
+    red("a list item is a paragraph of its own, so another item's words do not answer it",
+        "\n- Offset first, and say why.\n- Offer a re-seed.\n")
+    green("and an item's ask is not read against the item beside it",
+          "\n- An ask goes to the person.\n- A re-seed is the person's ruling.\n")
+    green("a re-seed named with no ask is not read", "\nA re-seed is the person's ruling.\n")
+    green("and a project stating no budget is held to nothing here", AN_ASK, budgeted=False)
 
     shrank = _with_a_budget(_a_subject())
     shrank.text["docs/a-document.md"] = (
@@ -3247,6 +3274,8 @@ VIOLATIONS: list[tuple[str, str, Callable[[Subject], Subject]]] = [
      _plant_a_unit_grown_past_its_ceiling),
     ("the budget only shrinks", "a ceiling raised against the base",
      _plant_a_ceiling_raised_against_the_base),
+    ("a re-seed is asked only with its offset and why", "a re-seed asked with no offset or why",
+     _plant_a_reseed_asked_with_no_offset_and_no_why),
     ("a re-seed is asked only with its offset and why", "a re-seed offered beside the offset",
      _plant_a_reseed_offered_beside_the_offset),
     ("every governed document has a row", "a governed document no row declares",
