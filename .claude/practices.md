@@ -106,6 +106,13 @@ tracker
 
 Looked up at: https://code.claude.com/docs/en/hooks
 
+## After an item's first edit a decision is settled and recorded for review, never asked mid-leg
+
+issue 705: the implementing and reviewing legs settle a design decision and disclose it in the merge
+ask; one nothing settles is carried to that ask
+
+Looked up at: https://www.samuelfaj.com/en/blog/when-should-ai-agent-ask-clarifying-question/
+
 ## A branch with an open change takes its base by merge and push, never rebase and force push
 
 taking a moved or conflicting base into an item branch (issue 717)

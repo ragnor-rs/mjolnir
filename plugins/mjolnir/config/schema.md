@@ -11,9 +11,10 @@ and size, and the subsections it holds; a citation names the part's file and a h
   [02-the-file-itself.md](schema/02-the-file-itself.md) · 8.9 KB
   - A key the surface declares nowhere
 - The loop
-  [03-the-loop.md](schema/03-the-loop.md) · 54.3 KB
+  [03-the-loop.md](schema/03-the-loop.md) · 57.3 KB
   - What carries the item forward, and where it stops to ask
   - Nothing is deferred
+  - A design question is asked before the first edit, and never after it
   - An artifact states what is true now
   - What an acceptance condition is written as
   - What earns a test, and what makes its red believable
@@ -50,9 +51,10 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - An edge is a relation, and a body keeps the reasoning about it
   - A relation that blocks nothing
 - 4. Work-item facets
-  [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md) · 48.1 KB
+  [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md) · 49.8 KB
   - 4.1 Type
   - 4.2 Status — an ordered set of `(name, role, writer)`
+  - An item answered with no change
   - 4.3 Estimate
   - 4.4 Template
   - 4.5 Due date
@@ -120,7 +122,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - A report names what it could not establish
   - The store, and when an in-tree store is safe
 - 12. Ordering
-  [15-s12-ordering.md](schema/15-s12-ordering.md) · 6.1 KB
+  [15-s12-ordering.md](schema/15-s12-ordering.md) · 6.7 KB
   - A start with nothing named, and the plan the person stated
 - 13. What counts as done — an ordered check list, and who answers each check
   [16-s13-what-counts-as-done--an-ordered-check.md](schema/16-s13-what-counts-as-done--an-ordered-check.md) · 9.6 KB
@@ -330,7 +332,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - Where it is kept
   - What the ledger's carrier holds, and what it never decides
 - 45. The critic, and the reader that judges work it did not write
-  [48-s45-the-critic-and-the-reader-that-judges.md](schema/48-s45-the-critic-and-the-reader-that-judges.md) · 8.7 KB
+  [48-s45-the-critic-and-the-reader-that-judges.md](schema/48-s45-the-critic-and-the-reader-that-judges.md) · 8.8 KB
   - The four uses
   - Read-only by its tool list, never by an instruction
   - A critic critiques and never fixes

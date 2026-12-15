@@ -468,9 +468,8 @@ role writes to: the change's body, a review comment, and this reply.
 - whether any exclusive resource is still held, and by what;
 - on a hand-over: the instructions themselves, and plainly that nothing was ticked, nothing was
   recorded as inspected and nothing was merged;
-- anything that could not be established, named rather than omitted, and anything needing the
-  person running this, asked with the options — the shared reply rules; the pass is not finished
-  while a question it raised is open.
+- anything that could not be established, named rather than omitted, and each design decision
+  settled or carried to the merge ask, which step 5 states.
 
 ⛔ **Then this role enters the second finishing pass itself**, which is the leg
 [`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
