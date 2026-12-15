@@ -2103,9 +2103,12 @@ def check_unpassed(config: Reading, slug: str, number: str, base: str, head: str
 # reads as the rule restated rather than broken.
 MERGE_ASK_WORDS = re.compile(r"merge ask|merge_now|\bask(?:s|ing|ed)? (?:for )?the merge\b",
                              re.IGNORECASE)
-JOINING_WORDS = re.compile(r"same question|one question|question group|together|alongside|"
-                           r"\bbeside\b|bundl\w*|at once", re.IGNORECASE)
-NEGATING_WORDS = re.compile(r"\b(?:never|not|no|nor|without)\b", re.IGNORECASE)
+JOINING_WORDS = re.compile(r"\b(?:same|one|single) (?:question|ask|prompt)\b|question group|"
+                           r"together|alongside|\bbeside\b|bundl\w*|at once", re.IGNORECASE)
+# ⛔ Read over the few words just before the joining words, so a negation elsewhere
+# in the sentence does not clear a line that bundles the two.
+NEGATING_WORDS = re.compile(r"\b(?:never|not|no|nor|without)\b(?:\W+\w+){0,2}\W*$",
+                            re.IGNORECASE)
 
 
 def bundled_asks(text: str) -> list[str]:
@@ -6360,12 +6363,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         for prose in (
             "Ask the merge alongside `human_verification`, together, in the same question.",
             "Offer `merge_now` beside the `checklist_ticked` question.",
+            "Without waiting for an answer, put `human_verification` and the merge ask in one "
+            "question group.",
+            "Put `human_verification` and `merge_now` to the person in a single question.",
+            "Ask the merge in the same prompt as `checklist_ticked`.",
         ):
             check(f"so does {prose[:40]!r}", bool(bundled_asks(prose)))
         for prose in (
             "The merge ask is put only once every such check is recorded as passing, and "
             "never in the same question group as `human_verification`.",
             "Put `human_verification` on its own, then the merge ask.",
+            "The merge ask is not put in one question with `human_verification`.",
             "A `done:` check a person answers is not the merge ask either.",
         ):
             check(f"the conforming {prose[:40]!r} stays green", not bundled_asks(prose),

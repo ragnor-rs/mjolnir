@@ -50,4 +50,4 @@
 - ⛔ **Each such check is put on its own and answered before the merge ask, never in one question
   group with it**, by
   [`§ 7 → A done check a person answers holds the merge before the ask does`](../../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
-  The merge guard refuses the merge while one of them has no `approved` record at the head.
+  The merge guard holds the merge on each of them by the same section.

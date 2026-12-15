@@ -8,8 +8,7 @@
   of that kind is asked beside it. The reviewing leg answers its own — the depth it read at, and the
   plan it ran — and records both; § The loop states why. An ask a different section owns is not
   that — a spend the person pays for, a dispatch needing their go — and each is made where its own
-  section puts it. A `done:` check a person answers is put and recorded before this ask, by
-  [`§ 7`](../../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
+  section puts it.
 - **Read the reviewing leg's record and say what it holds in the same message as the ask**, quoted
   rather than summarised, and the depth with it. The person deciding the merge is owed what was and
   was not read.
@@ -52,9 +51,11 @@
   Where one is installed it reads this question's record and refuses a merge it does not approve
   ([`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)), and its refusal
   names what would unblock it. What it establishes is that an approval is recorded, never that a
-  person gave it.
+  person gave it. A `done:` check a person answers holds the merge on its own record before this
+  one is read, by
+  [`§ 7`](../../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
 - **Where the project states `prompt`, that guard puts such a merge to the person at the harness's
   own prompt instead of refusing it**
   ([`§ 7`](../../../config/schema/10-s7-carrier.md#a-merge-put-to-the-person-at-the-prompt-and-the-record-it-leaves)),
-  and records the answer itself. Nothing this role does changes for it: the ask is still made
+  and records the answer itself — except a merge such a check holds, which it refuses. Nothing this role does changes for it: the ask is still made
   and recorded before the merge call, so the guard finds an approval and has nothing to put.

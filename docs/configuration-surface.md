@@ -4503,10 +4503,10 @@ agents press merge*). The rule is
   [`schema.md § 49 → The record the policy writes`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-record-the-policy-writes)
   and
   [`schema.md § 7 → What a hook refuses`](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads).
-  The guard reads one record either way, which is what keeps #300's closing of every unguarded route
-  intact. A policy record is allowed only where the project states the setting, only naming a bundle
-  digest, and only at its exact head, and the record command refuses the policy's name so a session
-  cannot type one.
+  The guard reads one merge-ask record either way, which is what keeps #300's closing of every
+  unguarded route intact. A policy record is allowed only where the project states the setting,
+  only naming a bundle digest, and only at its exact head, and the record command refuses the
+  policy's name so a session cannot type one.
 - **The carrier writes nothing it did not read, and decides nothing about the tiers**, at
   [`schema.md § 49 → What the policy's carrier holds`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#what-the-policys-carrier-holds-and-what-it-never-decides).
   `decide` and `admit` are two subcommands rather than one so that a person can see what the policy
