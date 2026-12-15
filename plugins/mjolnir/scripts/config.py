@@ -15229,7 +15229,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
             facts, "branch_model.exclusive_resources.background_end",
             "how the end of background work is established",
         )
-        forms = vocabulary(
+        outputs = vocabulary(
             facts, "branch_model.exclusive_resources.probe_prints", "what a probe prints",
         )
         for index, entry in enumerate(resources):
@@ -15319,10 +15319,10 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                         "is stated beside `probe: null`, so there is no output for it to "
                         "describe (§ 10).",
                     )
-                if prints not in forms:
+                if prints not in outputs:
                     raise ConfigError(
                         f"{at}.probe_prints",
-                        f"is {prints!r}; § 10 states {' | '.join(forms)}.",
+                        f"is {prints!r}; § 10 states {' | '.join(outputs)}.",
                     )
             marks = entry.get("standing")
             if marks is not None:

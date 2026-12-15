@@ -5622,7 +5622,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("A wait no holder will end stops at once, and every holder is named with its "
                    "kind:")
         stack = "the main checkout's stack"
-        named = _a_probe(prints=f"{stack}\n")
+        naming = _a_probe(prints=f"{stack}\n")
 
         def unowned(label: str, probe: ShellRun, held: bool = False,
                     **entry: Value) -> tuple[str, int, _Clock, Path, _Loaded]:
@@ -5637,7 +5637,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                       rest=clock.rest)
             return report, status, clock, where, config
 
-        report, status, clock, _w, _c = unowned("unowned-named", named, probe_prints="holders")
+        report, status, clock, _w, _c = unowned("unowned-named", naming, probe_prints="holders")
         check("a probe's holder with no lease behind it stops the wait within one reading",
               status == 1 and not clock.rests, report[:200])
         check("naming the holder as the probe's, inferred, and the person's call",
@@ -5647,15 +5647,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("a counting probe's place with no lease stops it too, said to be unnamed",
               status == 1 and not clock.rests and "unnamed" in report, report)
         report, status, clock, _w, _c = unowned(
-            "unowned-standing", named, held=True, probe_prints="holders",
+            "unowned-standing", naming, held=True, probe_prints="holders",
             standing=["main checkout"])
         check("a holder the project marks standing stops it even beside a session's lease",
               status == 1 and not clock.rests and "stated" in report
               and "stated standing by the project" in report, report)
         report, status, clock, _w, _c = unowned(
-            "unowned-leased", named, held=True, probe_prints="holders", ttl=7200)
+            "unowned-leased", naming, held=True, probe_prints="holders", ttl=7200)
         check("a probe's holder beside a session's lease is still waited on",
-              status == 1 and clock.rests and "inferred" not in report, report[:200])
+              status == 1 and bool(clock.rests) and "inferred" not in report, report[:200])
         check("and the refusal after the bound names each holder with its kind",
               "a lease of session a-session" in report and f"{stack}, the probe's" in report,
               report)
@@ -5663,19 +5663,21 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                        wait_holds_for=30, probe_prints="holders")])
         where = fresh("unowned-lined")
         clock = _Clock()
-        report, status = wait_for(lined, 1, session="first", store=where, probe=named,
+        report, status = wait_for(lined, 1, session="first", store=where, probe=naming,
                                   clock=clock.now, rest=clock.rest)
         check("a stopped wait leaves no place in line behind it",
               status == 1 and not live_tickets(where, "a-held-thing", clock.at), report[:200])
-        _r, _s, _c2, where, config = unowned("unowned-held", named, held=True,
-                                             probe_prints="holders")
-        printed, _ = held_report(config, now=1000.0, store=where, probe=named)
+        _r, _s, _c2, where, config = unowned("unowned-held", naming, held=True,
+                                             probe_prints="holders", ttl=7200)
+        printed, _ = held_report(config, now=1000.0, store=where, probe=naming)
         check("the report names the session's lease and the probe's holder, each as its kind",
               "a lease of session a-session" in printed and f"{stack}, the probe's" in printed,
               printed)
+        lined_count, lined_holders, _none = probe_reading(
+            _a_resource(probe="a-command", probe_prints="holders"), outside,
+            run=_a_probe(prints="one\n\ntwo\n"))
         check("a probe printing holders counts them by line",
-              probe_reading(_a_resource(probe="a-command", probe_prints="holders"), outside,
-                            run=_a_probe(prints="one\n\ntwo\n"))[:2] == (2, ["one", "two"]))
+              lined_count == 2 and lined_holders == ["one", "two"])
 
         # ⛔ The guard answers at once whatever a resource states: waiting in a
         # hook is what its own time limit ends.
