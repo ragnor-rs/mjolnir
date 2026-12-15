@@ -675,15 +675,27 @@ def _plan_at(directory: str, item: str, root: str | None = None) -> dict[str, ob
 
 
 def write(directory: str, root: str, item: str, kind: str, text: str,
-          note: str | None = None) -> dict[str, object]:
+          note: str | None = None, person: bool | None = False) -> dict[str, object]:
     """Keep one document, in the order § 47 states, and refuse what the order forbids.
 
     `note` is where § 59's practice note for the item is kept, where that step runs, and None
     where it does not: an implementation plan is written from the practices, so it is refused
     before the note is kept and where it does not cite it.
+
+    `person` is § 7's route for the item: True where it is the person's to write by hand, and
+    None where the route went unread. ⛔ The plan is the implementing leg's first write, so a plan
+    for the person's item is refused here -- the one place the leg cannot be entered past -- and
+    so is one whose route went unread.
     """
     if kind not in KINDS:
         raise ResearchError(f"`{kind}` is none of {', '.join(KINDS)} ({CITATION}).")
+    if kind == "plan" and person is not False:
+        raise ResearchError(
+            f"item {item} is routed to the person, who writes it by hand, so the implementing "
+            "leg is not entered and no plan is kept (§ 7)." if person else
+            f"whether item {item} is routed to the person went unread, so no plan is kept until "
+            "it is read (§ 7)."
+        )
     if not text.strip():
         raise ResearchError(f"the {kind} document is empty ({CITATION}).")
     if kind == "plan":
@@ -869,8 +881,13 @@ def main(argv: list[str]) -> int:
             _print({"item": item, "directory": directory})
             return 0
         if chosen == "write":
+            import claim  # noqa: PLC0415 -- only a plan write reads the item's route
+
+            person = claim.route_of(item, skills_root=resolved.skills_root,
+                                    timeout=claim.ROUTE_TIMEOUT_SECONDS).person
             _print(write(directory, root, item, _arg(args, "kind") or "",
-                         _read_text(_arg(args, "file") or ""), _note(resolved, root, item)))
+                         _read_text(_arg(args, "file") or ""), _note(resolved, root, item),
+                         person=person))
             return 0
         held = read(directory, root, item)
         _print(held)
@@ -1185,6 +1202,14 @@ def self_test() -> int:
                 shaped.setdefault("tree", root)
             ok, detail = refused(_writer(directory, root, json.dumps(shaped)), fragment)
             check_that(f"{name} is refused", ok, detail)
+        # ⛔ § 7's route to the person: the implementing leg's first write is refused on an
+        # item the person writes by hand, and on one whose route went unread.
+        ok, detail = refused(lambda: write(directory, root, "7", "plan", plan, person=True),
+                             "routed to the person")
+        check_that("⛔ a plan for an item routed to the person is refused", ok, detail)
+        ok, detail = refused(lambda: write(directory, root, "7", "plan", plan, person=None),
+                             "went unread")
+        check_that("⛔ and so is one whose route went unread", ok, detail)
         write(directory, root, "7", "plan", plan)
         ok, detail = refused(lambda: write(directory, root, "7", "implementation", "step 1"),
                              "no research is kept")
