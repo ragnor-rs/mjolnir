@@ -14097,8 +14097,8 @@ def _held_to_a_status_writers(status: Block, where: str, facts: Facts) -> None:
     allowed = [w for w in vocabulary(facts, "writer", "a status writer") if w != "never"]
     seen: set[str] = set()
     claimed: dict[str, str] = {}
-    remainder = None
-    emptied = None
+    remainder: str | None = None
+    emptied: str | None = None
     for index, entry in enumerate(entries):
         each = f"{at}[{index}]"
         if not isinstance(entry, dict):

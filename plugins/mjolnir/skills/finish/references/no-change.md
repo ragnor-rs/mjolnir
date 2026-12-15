@@ -56,7 +56,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --invoke set_state --argument <i
 ```
 
 The port holds the ask to the writer of the `terminal` status's `empty` class. Where that move goes
-through, the port also closes the item through `close_item`, and `closed` on the answer says
+through, the port also closes the item through `close_item`, and the answer's closed field says
 whether it did. A refusal is reported as it came back, with the writer it names. A status with no
 `empty` class is refused naming the status, and the project states the class to name who moves
 such an item. ⛔ It is never retried with `--path`, and never with paths from another change.
@@ -71,5 +71,5 @@ step 4 moved to `terminal` stays there, and the `status:` line says no step back
 
 - the item by identifier and title, and the address of the comment that holds the answer;
 - which reader read it and what came back: the critic's tally, or the person's answer;
-- the move's answer as it came back, with its `writer` and `closed`;
+- the move's answer as it came back, with the writer it names and whether it closed the item;
 - step 10's release lines, as they came back.

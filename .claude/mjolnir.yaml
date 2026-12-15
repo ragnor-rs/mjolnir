@@ -1737,6 +1737,7 @@ documents:
         - "plugins/mjolnir/skills/finish/references/local-checks.md"
         - "plugins/mjolnir/skills/finish/references/merge-ask.md"
         - "plugins/mjolnir/skills/finish/references/merge-policy.md"
+        - "plugins/mjolnir/skills/finish/references/no-change.md"
         - "plugins/mjolnir/skills/finish/references/no-host-runs.md"
         - "plugins/mjolnir/skills/finish/references/open-the-change.md"
         - "plugins/mjolnir/skills/finish/references/person-checks.md"
@@ -1812,6 +1813,12 @@ documents:
       may_name:
         - "plugins/mjolnir/config/schema/04-s1-roots.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/no-change.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
+        - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/squash-subject.md"
       may_name: []

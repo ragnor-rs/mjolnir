@@ -3623,7 +3623,7 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
         f"reported {both_ways!r}",
     )
 
-    def _closing(implemented: dict[str, Callable[..., object]], empty: bool) -> Outcome:
+    def _closing(implemented: dict[str, object], empty: bool) -> Outcome:
         return Port(
             _with_statuses([{"name": "done", "role": TERMINAL_ROLE,
                              "writers": [shipped, answered]}]),
@@ -3631,8 +3631,11 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
         ).advance_to(TERMINAL_ROLE, 7, as_writer=PROCEDURE, empty_change=empty)
 
     closes: list[object] = []
-    closed = _closing({"set_state": _echo_status,
-                       CLOSE_ITEM: lambda number: closes.append(number)}, True)
+
+    def _close_recorded(number: object) -> None:
+        closes.append(number)
+
+    closed = _closing({"set_state": _echo_status, CLOSE_ITEM: _close_recorded}, True)
     check(
         "a stated-empty move to `terminal` also closes the item, and says so",
         closed.performed and closed.closed is True and closes == [7]
@@ -3647,20 +3650,24 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
         and f"`{CLOSE_ITEM}`:" in left_open.detail,
         f"got {str(left_open)!r}",
     )
-    landed: list[object] = []
+    closed_on_a_change: list[object] = []
+
+    def _close_on_a_change(number: object) -> None:
+        closed_on_a_change.append(number)
+
     through_a_change = Port(
         _with_statuses([{"name": "done", "role": TERMINAL_ROLE,
                          "writers": [{"writer": PROCEDURE, "paths": ["ci/*"]}, answered
                                      | {"writer": DEPLOY}]}]),
         spec,
-        adapter=Adapter({"set_state": _echo_status,
-                         CLOSE_ITEM: lambda number: landed.append(number)}),
+        adapter=Adapter({"set_state": _echo_status, CLOSE_ITEM: _close_on_a_change}),
         stated=stated,
     ).advance_to(TERMINAL_ROLE, 7, as_writer=PROCEDURE, paths=["ci/a"])
     check(
         "an item whose change has paths is moved as before, and nothing closes it here",
-        through_a_change.performed and through_a_change.closed is None and landed == [],
-        f"got {str(through_a_change)!r}, closed {landed!r}",
+        through_a_change.performed and through_a_change.closed is None
+        and closed_on_a_change == [],
+        f"got {str(through_a_change)!r}, closed {closed_on_a_change!r}",
     )
     for asker in [w for w in config.facts_for("writer") if w not in ASKABLE_AS]:
         classed = _classed_ask(
