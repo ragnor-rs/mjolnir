@@ -1270,11 +1270,17 @@ def recorded_answer(comments: list[str], question: str) -> dict[str, str] | None
 
 def host_comments(slug: str, number: str,
                   run: HostRun | None = None) -> tuple[list[str], str | None]:
-    """Every comment on a change, or why they could not be read."""
+    """Every comment on a change, or why they could not be read.
+
+    ⛔ Full pages of a hundred, the host's largest: its default is thirty, and every merge
+    attempt reads the whole list again, so a change of 150 comments was five requests an attempt
+    where it is two (issue 695).
+    """
     runner = run if run is not None else _run_host
     try:
         code, out = runner(
-            ["api", "--paginate", f"repos/{slug}/issues/{number}/comments"], HOST_TIMEOUT
+            ["api", "--paginate", f"repos/{slug}/issues/{number}/comments?per_page=100"],
+            HOST_TIMEOUT,
         )
     except Exception as error:  # noqa: BLE001 -- any failure is a named absence
         return [], f"{type(error).__name__} while reading the change's own comments"
@@ -7548,6 +7554,31 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("and it answers at fewer of them than the sweep does",
           set(BEHIND_EVENTS) < set(RELEASE_EVENTS),
           "it answers at every release event, so the two points are not two")
+
+    # Issue 695: the guard's comment read asks for full pages, so a change with
+    # 150 comments is two requests rather than five, and the last record read is
+    # the same. ⛔ The host is many_comments as it pages: `per_page` absent is thirty,
+    # and each page is one request, counted.
+    many_comments = [f"comment {index}" for index in range(149)] + [
+        "<!-- a-last-record -->"]
+    pages_asked: list[int] = []
+
+    def paging_host(args: list[str], _timeout: int) -> tuple[int, str]:
+        path = args[-1]
+        size = 30
+        matched = re.search(r"[?&]per_page=(\d+)", path)
+        if matched:
+            size = min(int(matched.group(1)), 100)
+        pages = [many_comments[at:at + size] for at in range(0, len(many_comments), size)]
+        pages_asked.append(len(pages))
+        return 0, "".join(_dumps([{"body": body} for body in page]) for page in pages)
+
+    read_bodies, unread_why = host_comments("an-owner/a-repo", "7", run=paging_host)
+    check("the merge guard reads a change's 150 comments in two requests, not five",
+          pages_asked == [2], f"asked {pages_asked} page(s)")
+    check("and reads every comment, the last record last",
+          unread_why is None and read_bodies == many_comments,
+          f"read {len(read_bodies)} comments, ending {read_bodies[-1:]!r}")
 
     print("\n".join(out))
     print()
