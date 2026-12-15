@@ -1856,6 +1856,236 @@ def tracker_identifier(item: str, *, skills_root: str | Path = ".") -> str:
     return answered or item
 
 
+# --------------------------------------------------------------------------------------------
+# An item routed to the person (§ 7 -> An item routed to the person)
+# --------------------------------------------------------------------------------------------
+
+# Where an item's own answer carries the words a route is matched on, in the host's own field
+# names: a label list, and a type, at the top or under `fields`.
+ROUTE_FIELDS = ("labels", "type", "issuetype", "issue_type")
+
+# What reads an item's labels and type: the words, or a `ClaimError` naming why they went unread.
+WordsReader = Callable[[str], list[str]]
+
+
+@dataclass
+class Route:
+    """§ 7's route for one item, read off the item itself.
+
+    `person` is None where the route went unread, and `why` then says why: an unread route is
+    never read as *not the person's* by a caller that would otherwise ask a person about it, nor
+    as *the person's* by one that would otherwise hand work back.
+    """
+
+    person: bool | None
+    answer: Mapping[str, object] | None = None
+    why: str | None = None
+
+    def line(self) -> str:
+        if self.person is None:
+            return f"route: unread: {self.why}"
+        if self.person:
+            return "route: the person's, by hand (§ 7)."
+        detail = (self.answer or {}).get("detail")
+        return f"route: not the person's: {detail}"
+
+
+def _words_from_tracker(skills_root: str | Path) -> WordsReader:
+    """The tracker's `read_item`, read for the words § 7's routes match on."""
+    import config  # noqa: PLC0415 -- only a route read needs the configuration
+    import port  # noqa: PLC0415 -- only a route read needs the tracker
+
+    def read(item: str) -> list[str]:
+        configuration, why = config.read_or_why(str(skills_root))
+        if configuration is None:
+            raise ClaimError(why or "no configuration is stated at the skills root")
+        tracker = _load_tracker_port(configuration)
+        if not tracker.implements("read_item"):
+            raise ClaimError("this tracker cannot be asked for an item")
+        try:
+            answered = tracker.invoke("read_item", item)
+        except config.ConfigError as refused:
+            raise ClaimError(str(refused)) from refused
+        if not answered.performed:
+            raise ClaimError(str(answered.detail))
+        held = config.as_block(config.as_value(answered.result))
+        places = [held, config.as_block(held.get("fields"))]
+        words: list[str] = []
+        for place in places:
+            for key in ROUTE_FIELDS:
+                words += port._named_words(place.get(key))  # noqa: SLF001 -- the port's one reader
+        return words
+
+    return read
+
+
+# How long a route read may wait on the tracker before it is unread. ⚠️ The hooks that read a route
+# run under their own timeout, so this bound is what keeps a slow tracker from silencing the hook
+# whole -- a goal arm cut off by its hook gives no answer at all, which reads as a goal met.
+ROUTE_TIMEOUT_SECONDS = 10.0
+
+# What `claim.py route` exits with: the person's, not the person's, and unread. ⚠️ Not 2, which
+# argparse spends on a malformed invocation and which would read as the same unread answer.
+ROUTE_EXITS = {True: 0, False: 3, None: 4}
+
+
+def person_route_stated(configuration: config.Config) -> bool:
+    """Whether the project states any route to the person at all (§ 7)."""
+    import config  # noqa: PLC0415 -- only a route read needs the configuration
+
+    stated = configuration.get(config.ROUTES_KEY)
+    return isinstance(stated, list) and any(
+        isinstance(entry, dict) and entry.get("kind") == config.PERSON_KIND for entry in stated
+    )
+
+
+def _bounded(read: WordsReader, item: str, timeout: float | None) -> list[str]:
+    """`read(item)`, or a `ClaimError` where it has not answered within `timeout` seconds."""
+    if timeout is None:
+        return read(item)
+    import threading  # noqa: PLC0415 -- only a bounded read needs a thread
+
+    answered: list[list[str]] = []
+    failed: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            answered.append(read(item))
+        except BaseException as error:  # noqa: BLE001 -- carried back to the caller as is
+            failed.append(error)
+
+    # ⛔ A daemon, so a read the bound gave up on never holds the process open behind it.
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(timeout)
+    if failed:
+        raise failed[0]
+    if not answered:
+        raise ClaimError(f"the tracker did not answer within {timeout:.0f}s")
+    return answered[0]
+
+
+def route_of(
+    item: str | None, *, skills_root: str | Path = ".", read: WordsReader | None = None,
+    timeout: float | None = None,
+) -> Route:
+    """Whether § 7 routes `item` to the person, read from the item's own labels and type.
+
+    ⛔ **Never raises.** Every reader of it is a reading that already has an answer without it --
+    the claim's table, the goal arm's ledger -- so what it could not read is said and the caller
+    keeps that answer. ⛔ **A project stating no route to the person is answered from its
+    configuration alone**, with no tracker read, so it runs exactly as it did before the route
+    existed. `item` is None where a branch names none readably, which is unread on a project
+    that states a route to the person.
+    """
+    import config  # noqa: PLC0415 -- only a route read needs the configuration
+
+    try:
+        configuration, why = config.read_or_why(str(skills_root))
+        if configuration is None:
+            return Route(None, why=why or "no configuration is stated at the skills root")
+        if not person_route_stated(configuration):
+            return Route(False, answer={
+                "detail": "this project states no route to the person, so nothing was read (§ 7)."
+            })
+        if not item:
+            return Route(None, why="no item could be read off the branch to read its route")
+        named = item if read else tracker_identifier(item, skills_root=skills_root)
+        words = _bounded(read or _words_from_tracker(skills_root), named, timeout)
+        answer = configuration.route_for(words)
+    except ClaimError as unread:
+        return Route(None, why=f"item {item}'s labels and type went unread: {unread}")
+    except config.ConfigError as stopped:
+        return Route(None, why=f"item {item}'s route is a stop: {stopped}")
+    except Exception as failed:  # noqa: BLE001 -- a reader failure is the same unread answer
+        return Route(None, why=f"item {item}'s route went unread: {type(failed).__name__}")
+    return Route(answer.get("kind") == config.PERSON_KIND, answer=answer)
+
+
+# Each of these opens a line of the person's brief, so a reader of it finds the line by its word.
+BRIEF_LINES = ("tree:", "branch:", "upstream:", "checks:", "commit:", "push:", "when done:")
+
+
+def _configured_commands(configuration: config.Config) -> list[str]:
+    """Every command the project states for its checks, quoted as stated, with where it is stated."""
+    def entries(value: object) -> list[Mapping[str, object]]:
+        return [one for one in value if isinstance(one, Mapping)] if isinstance(value, list) else []
+
+    found: list[str] = []
+    for entry in entries(configuration.get("host.checks")):
+        workflow = entry.get("workflow")
+        mirrors = [entry.get("mirrors")] + [job.get("mirrors") for job in entries(entry.get("jobs"))]
+        found += [f"`{command}` (the host's run `{workflow}`)" for command in mirrors if command]
+    for entry in entries(configuration.get("checks_local")):
+        if entry.get("command"):
+            found.append(f"`{entry['command']}` (`checks_local`, run by nothing but you)")
+    return found
+
+
+def brief(
+    repo_root: str | Path, item: str, branch: str, tree: str, *,
+    remote: str = "origin", skills_root: str | Path = ".",
+) -> str:
+    """The person's working brief for a claimed item routed to them (§ 7), from the tree as cut.
+
+    ⛔ The tree and the branch are the ones the claim reported, never derived again here; the base
+    and the upstream are read off the repository, and the commands off the configuration.
+    """
+    import config  # noqa: PLC0415 -- only the brief needs the configuration
+
+    base, _recorded = base_branch(repo_root, remote, branch)
+    upstream = git(tree, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}",
+                   check=False)
+    tracked = upstream.stdout.strip() if upstream.returncode == 0 else ""
+    if not tracked:
+        upstream_line = "none, which is wanted: the first push names the remote branch below."
+    elif tracked.split("/", 1)[-1] == branch:
+        upstream_line = f"`{tracked}`, this claim's own branch."
+    else:
+        upstream_line = (
+            f"`{tracked}`, which is not this claim's branch: clear it with "
+            f"`git -C {tree} branch --unset-upstream` before any push, or a bare push writes there."
+        )
+    configuration, why = config.read_or_why(str(skills_root))
+    commands = _configured_commands(configuration) if configuration is not None else []
+    if configuration is None:
+        checks = [f"unread: {why or 'no configuration is stated at the skills root'}."]
+    elif commands:
+        checks = ["the commands this project configures, as configured:"] + [
+            f"  - {command}" for command in commands
+        ]
+    else:
+        checks = ["this project configures none."]
+    lines = [
+        f"Item {item} is yours to write by hand (§ 7 → An item routed to the person). "
+        "Nothing was written into the tree.",
+        f"tree: `{tree}`",
+        f"branch: `{branch}`, cut from `{base}`",
+        f"upstream: {upstream_line}",
+        f"checks: {checks[0]}",
+        *checks[1:],
+        f"commit: `git -C {tree} add <paths>`, then `git -C {tree} commit`.",
+        f"push: the first time `git -C {tree} push --set-upstream {remote} {branch}`, "
+        f"then `git -C {tree} push`.",
+        f"when done: invoke the finishing role on item {item} from the tree. It commits "
+        "nothing of its own and names any uncommitted path for you to commit, pushes, opens "
+        "the change and reads the host's runs; the reviewing role then records its findings and "
+        "fixes none, so each one comes back to you; the merge is asked of you.",
+    ]
+    return "\n".join(lines)
+
+
+def brief_misses(text: str, tree: str, branch: str) -> list[str]:
+    """What a brief lacks of what § 7 says it carries; empty where it carries all of it."""
+    missing = [f"no `{word}` line" for word in BRIEF_LINES
+               if not any(line.startswith(word) for line in text.splitlines())]
+    if f"`{tree}`" not in text:
+        missing.append("the tree's path")
+    if f"`{branch}`" not in text:
+        missing.append("the branch")
+    return missing
+
+
 def _role_to_assign(configuration: config.Config, stated: str | None) -> tuple[str | None, str]:
     """`(the role whose holder is written, what the output says about the choice)`.
 
@@ -3605,6 +3835,94 @@ def _status_project(root: Path, example: str, reversal: str | None = None) -> st
     stated.parent.mkdir(parents=True, exist_ok=True)
     stated.write_text(text)
     return str(root)
+
+
+def _hold_person_route(suite: Suite) -> None:
+    """§ 7's route to the person, read off the item, and the brief the starting role ends on."""
+    print("\nan item routed to the person:")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "project"
+        _status_project(root, "github-issues.yaml")
+        stated = root / ".claude" / "mjolnir.yaml"
+        stated.write_text(stated.read_text().replace(
+            "carrier_routes: []",
+            'carrier_routes:\n  - label: "by-hand"\n    kind: person', 1,
+        ))
+
+        def words(*held: str) -> WordsReader:
+            return lambda _item: list(held)
+
+        def unread(_item: str) -> list[str]:
+            raise ClaimError("the tracker could not be reached")
+
+        mine = route_of("5", skills_root=root, read=words("by-hand", "other"))
+        suite.ok("an item carrying the person's label is the person's",
+                 mine.person is True and "the person's" in mine.line(), mine.line())
+        theirs = route_of("5", skills_root=root, read=words("other"))
+        suite.ok("an item carrying no routed label is not",
+                 theirs.person is False, theirs.line())
+        # ⛔ Unread is neither answer: a reader that read it as *not the person's* would put the
+        # claim to a person as an orphan, and one that read it as *the person's* would hand
+        # nothing back on a goal that is a session's.
+        lost = route_of("5", skills_root=root, read=unread)
+        suite.ok("⛔ a route that went unread is neither, and says why",
+                 lost.person is None and "could not be reached" in lost.line(), lost.line())
+
+        def slow(_item: str) -> list[str]:
+            time.sleep(5)
+            return ["by-hand"]
+
+        late = route_of("5", skills_root=root, read=slow, timeout=0.2)
+        suite.ok("⛔ a tracker slower than the bound is unread, never waited out",
+                 late.person is None and "did not answer" in late.line(), late.line())
+        nameless = route_of(None, skills_root=root, read=words("by-hand"))
+        suite.ok("⛔ a branch naming no item readably is unread where a person route is stated",
+                 nameless.person is None, nameless.line())
+
+        # ⛔ A project stating no route to the person reads nothing off the tracker at all.
+        plain = Path(tmp) / "plain"
+        _status_project(plain, "github-issues.yaml")
+        asked: list[str] = []
+
+        def counted(item: str) -> list[str]:
+            asked.append(item)
+            return ["by-hand"]
+
+        ordinary = route_of("5", skills_root=plain, read=counted)
+        suite.ok("⛔ a project stating no route to the person is answered with no tracker read",
+                 ordinary.person is False and not asked, f"{ordinary.line()} asked={asked}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        _, one, _two = _bare_world(stack)
+        tree = str(Path(tmp) / "trees" / "5-x")
+        take(one, "feature/5-x", tree)
+        project = Path(tmp) / "project"
+        _status_project(project, "github-issues.yaml")
+        said = brief(one, "5", "feature/5-x", tree, skills_root=project)
+        suite.ok("the brief carries every line § 7 names, the tree and the branch",
+                 not brief_misses(said, tree, "feature/5-x"), said)
+        # ⛔ The planted violation: a brief with the tree's path taken out reddens the check.
+        planted = said.replace(f"`{tree}`", "`the tree`")
+        suite.ok("⛔ a brief missing the tree's path is refused by name",
+                 "the tree's path" in brief_misses(planted, tree, "feature/5-x"),
+                 str(brief_misses(planted, tree, "feature/5-x")))
+        suite.ok("the brief names the first push with its remote branch",
+                 "push --set-upstream origin feature/5-x" in said, said)
+        # ⛔ The reply the starting role composes is held by the same command: one quoting the
+        # brief holds, and one that dropped the tree's path is refused by name.
+        reply = Path(tmp) / "reply.md"
+        reply.write_text(f"Item 5 was claimed.\n\n{said}\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            whole = main(["brief", "--repo-root", one, "--item", "5", "--branch", "feature/5-x",
+                          "--tree", tree, "--reply", str(reply)])
+        reply.write_text(f"Item 5 was claimed.\n\n{planted}\n")
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            cut = main(["brief", "--repo-root", one, "--item", "5", "--branch", "feature/5-x",
+                        "--tree", tree, "--reply", str(reply)])
+        suite.ok("⛔ a reply missing the tree's path is refused, and one quoting the brief holds",
+                 whole == 0 and cut == 1 and "the tree's path" in printed.getvalue(),
+                 printed.getvalue())
 
 
 def _hold_identifier(suite: Suite) -> None:
@@ -5988,6 +6306,7 @@ def self_test() -> int:
     _hold_assignee(suite)
     _hold_status(suite)
     _hold_identifier(suite)
+    _hold_person_route(suite)
     _hold_tracker_reading(suite)
     _hold_attempts(suite)
     _hold_throttled_reads(suite)
@@ -6061,6 +6380,7 @@ class _Arguments:
     keep_ref: bool
     assign_role: str | None
     take_over: str | None
+    reply: str | None
 
 
 def _tracker_gate(
@@ -6148,6 +6468,26 @@ def main(argv: list[str]) -> int:
         )
 
     grouping_flags(integration)
+
+    # § 7's route read off the item itself, for every role that acts differently on an item the
+    # person writes by hand, and the brief the starting role ends on for one.
+    router = sub.add_parser("route", help="whether § 7 routes the item to the person")
+    router.add_argument("--item", required=True, help="the item's own identifier")
+    router.add_argument("--skills-root", default=".", help="where the configuration resolves")
+    briefer = sub.add_parser(
+        "brief", help="the person's working brief for a claimed item routed to them (§ 7)"
+    )
+    briefer.add_argument("--repo-root", required=True, help="the code root, stated")
+    briefer.add_argument("--item", required=True, help="the item's own identifier")
+    briefer.add_argument("--branch", required=True, help="the branch the claim reported")
+    briefer.add_argument("--tree", required=True, help="the tree the claim reported")
+    briefer.add_argument("--remote", default="origin")
+    briefer.add_argument("--skills-root", default=".", help="where the configuration resolves")
+    briefer.add_argument(
+        "--reply", default=None,
+        help="a reply file to hold to the brief's lines, the tree and the branch, instead of "
+        "printing the brief",
+    )
 
     for name, help_text in (
         ("take", "claim the item: publish the ref, then cut the tree"),
@@ -6254,6 +6594,24 @@ def main(argv: list[str]) -> int:
         # `status` all ask about the ref one form of the item names.
         if args.command in ("name", "take", "status") and args.item:
             args.item = tracker_identifier(args.item, skills_root=args.skills_root)
+        if args.command == "route":
+            found = route_of(args.item or "", skills_root=args.skills_root,
+                             timeout=ROUTE_TIMEOUT_SECONDS)
+            print(found.line())
+            # A caller branches on the exit, never on the wording.
+            return ROUTE_EXITS[found.person]
+        if args.command == "brief":
+            if args.reply:
+                # ⛔ The reply the starting role composed, held to what the brief carries: a reply
+                # that dropped the tree's path or any line is refused by name before it is sent.
+                with open(args.reply, encoding="utf-8") as handle:
+                    missing = brief_misses(handle.read(), args.tree or "", args.branch or "")
+                print("\n".join(f"missing: {what}" for what in missing) or "holds")
+                return 1 if missing else 0
+            said = brief(args.repo_root, args.item or "", args.branch or "", args.tree or "",
+                         remote=args.remote, skills_root=args.skills_root)
+            print(said)
+            return 1 if brief_misses(said, args.tree or "", args.branch or "") else 0
         if args.command == "name":
             # All three are required by `name`'s parser, so none is ever absent here.
             print(branch_for(args.branch_prefix or "", args.item or "", args.title or ""))
