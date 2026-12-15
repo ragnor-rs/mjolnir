@@ -61,7 +61,8 @@ takes to fill, and a verdict belongs on the item.
   form ([§ 2](05-s2-code-host.md#what-a-pull-request-title-opens-with)), and an item is named by the number that
   message carries. So a project whose landed messages carry neither forms no batch: where a squash
   keeps the change's title and drops its description, the reference has to be in the title or the
-  subject the finishing role passes. ⛔ Where the tracker composes no reference and the project
+  subject the finishing role passes. A change whose reference § 41 withholds names no item in its
+  message, and is not counted for one. ⛔ Where the tracker composes no reference and the project
   states no title form, the read stops as unread.
 - **It is named** by the item-naming landings it runs between, oldest then newest.
 - **A change naming no item** is shown in the batch and counted in its size, and carries no verdict,
