@@ -3064,19 +3064,41 @@ class Config:
                 "detail": "no route matches the item, so its work is entered "
                 "through `carriers.implement` (§ 7).",
             }
-        carriers = {entry["carrier"] for _, entry, _ in matched}
+        # ⛔ Who a route hands the work to is its carrier, or the person where its
+        # kind is `person` and it names none: a person's route beside a carrier's
+        # is two answers, and stops as two carriers do.
+        carriers = {
+            PERSON_KIND if entry.get("kind") == PERSON_KIND else entry["carrier"]
+            for _, entry, _ in matched
+        }
         if len(carriers) > 1:
             raise ConfigError(
                 ROUTES_KEY,
                 "routes this item to "
                 + " and to ".join(
-                    f"`{entry['carrier']}` (entry {index}, by {on})"
+                    f"`{entry.get('carrier') or 'the person'}` (entry {index}, by {on})"
                     for index, entry, on in matched
                 )
                 + ". Which carrier the work belongs to is the project's to state, "
                 "so this is a stop rather than the first of them (§ 7).",
             )
         index, entry, on = matched[0]
+        if entry.get("kind") == PERSON_KIND:
+            # ⛔ No file is read: the person is no carrier under the skills root,
+            # and the implementing leg is not entered in the person's place.
+            return {
+                "routed": True,
+                "carrier": None,
+                "kind": PERSON_KIND,
+                "by": {on: entry[on]},
+                "present": None,
+                "read_at": None,
+                "detail": (
+                    "the item's work is the person's, by hand: the starting role gates and "
+                    "claims it, enters neither `carriers.implement` nor a pipeline, writes "
+                    "nothing into the tree and ends on the person's working brief (§ 7)."
+                ),
+            }
         carrier, kind = as_text(entry["carrier"]), as_text(entry["kind"])
         present: str | bool
         where: str | None
@@ -11555,6 +11577,10 @@ ROUTE_PLACES = {
     "skill": (".claude", "skills", "{name}", "SKILL.md"),
     "command": (".claude", "commands", "{name}.md"),
 }
+# The one kind the toolkit ships a route to: the person, who does the work by
+# hand. ⛔ It names no carrier and has no place, so a `carrier` beside it is a
+# second answer to who does the work and is refused at load.
+PERSON_KIND = "person"
 
 
 def _validate_carrier_routes(data: Block, facts: Facts) -> None:
@@ -11604,11 +11630,20 @@ def _validate_carrier_routes(data: Block, facts: Facts) -> None:
                 + ". A type nothing reads off an item routes nothing (§ 7).",
             )
         carrier = entry.get("carrier")
-        if not isinstance(carrier, str) or not carrier.strip():
+        if entry.get("kind") == PERSON_KIND:
+            if carrier is not None:
+                raise ConfigError(
+                    where,
+                    f"routes to the person and also names the carrier {carrier!r}. A route "
+                    "to the person names no carrier: the person does the work by hand, so "
+                    "a carrier beside it is a second answer to who does it (§ 7).",
+                )
+        elif not isinstance(carrier, str) or not carrier.strip():
             raise ConfigError(
                 where,
                 "names no `carrier`. The route is the carrier an item is handed to, "
-                "so an entry without one hands it to nothing (§ 7).",
+                "so an entry without one hands it to nothing; a route to the person "
+                "states `kind: person` (§ 7).",
             )
         if entry.get("kind") not in kinds:
             raise ConfigError(
@@ -20665,11 +20700,25 @@ def self_test() -> int:
     # exists against is a route that quietly lands on the loop's own leg, which
     # is an ordinary-looking answer rather than an error.
     check(
-        "every kind § 7 allows a route has a place its carrier is read at",
+        "every kind § 7 allows a route but the person has a place its carrier is read at",
         sorted(vocabulary(facts, f"{ROUTES_KEY}.kind", "a routed carrier's kind"))
-        == sorted(ROUTE_PLACES),
+        == sorted([*ROUTE_PLACES, PERSON_KIND]),
         f"the surface allows {vocabulary(facts, f'{ROUTES_KEY}.kind', 'kind')!r}",
     )
+    # ⛔ The person's route, read whole: an answer of `loop` here is the planted
+    # violation the route exists against -- an item the person writes by hand
+    # handed to the implementing leg -- and it reddens this arm.
+    by_hand: Block = {"label": PLANTED_ROUTE_LABEL, "kind": PERSON_KIND}
+    person_cases: list[tuple[str, list[Value], str]] = [
+        ("an item a label routes to the person is the person's, never the loop's",
+         [by_hand], f"{PERSON_KIND} None None"),
+        ("a route to the person beside a carrier's route for the same item is a stop",
+         [by_hand, {"label": "another label", "carrier": "another", "kind": "skill"}],
+         f"stop {ROUTES_KEY}"),
+    ]
+    for label, routes, wanted in person_cases:
+        answered = _routed(routes, [PLANTED_ROUTE_LABEL, "another label"], written=False)
+        check(label, answered == wanted, f"answered {answered!r}")
     design: Block = {"label": PLANTED_ROUTE_LABEL, "carrier": PLANTED_CARRIER, "kind": "skill"}
     route_cases: list[tuple[str, list[Value], list[str | _Held], bool, str]] = [
         ("an item no route matches enters the loop's own leg",
@@ -22081,9 +22130,10 @@ def self_test() -> int:
     green_refused = _refused(_with_typed_routes(_a_valid_example(), [
         {"label": "a", "carrier": "c", "kind": "skill"},
         {"type": PLANTED_ROUTE_TYPE, "carrier": "c", "kind": "command"},
+        {"label": "b", "kind": PERSON_KIND},
     ]))
-    check("a route on a label and one on a type load together", green_refused is None,
-          f"refused {green_refused!r}")
+    check("a route on a label, one on a type and one to the person load together",
+          green_refused is None, f"refused {green_refused!r}")
     # ⛔ And a project stating no route at all loads as it did before the key
     # existed, which is § 7's absent reading rather than a refusal.
     unstated = _a_valid_example()
@@ -25000,6 +25050,10 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          }}}),
         ("a route with no carrier", f"{ROUTES_KEY}[0]",
          lambda data: _with_typed_routes(data, [{"label": "a", "kind": "skill"}])),
+        ("a route to the person that also names a carrier", f"{ROUTES_KEY}[0]",
+         lambda data: _with_typed_routes(data, [{
+             "label": "a", "carrier": "c", "kind": PERSON_KIND,
+         }])),
         ("a route to a carrier with no invocation name", f"{ROUTES_KEY}[0]",
          lambda data: _with_typed_routes(data, [{
              "label": "a", "carrier": "c", "kind": "hook",

@@ -893,7 +893,8 @@ def _criterion_lines(reading: Mapping[str, object], kept: Mapping[str, object]) 
     return lines
 
 
-def goal_reading(cwd: str, transcript: str | None = None) -> Goal:
+def goal_reading(cwd: str, transcript: str | None = None,
+                 person: Callable[[str], bool | None] | None = None) -> Goal:
     """Read the goal of the item the tree at `cwd` is on. ⛔ Never raises.
 
     Nothing where no goal is held here: no branch naming an item, or an item no
@@ -984,6 +985,18 @@ def goal_reading(cwd: str, transcript: str | None = None) -> Goal:
         # Met: nothing to say, and the ledger named so a spent stop said earlier
         # is said again if the goal reopens.
         return {"ledger": path}
+    # ⛔ An item § 7 routes to the person is the person's to work, so a session
+    # stopping in its tree is handed nothing back and spends no return. Read off
+    # the item, and only where a hand-back would otherwise follow; an unread
+    # route keeps the goal's own answer.
+    try:
+        theirs = (person or (lambda named_item: claim.route_of(
+            named_item, skills_root=reader.hook_root(cwd),
+            timeout=claim.ROUTE_TIMEOUT_SECONDS).person))(item)
+    except Exception:  # noqa: BLE001 -- an unread route keeps the goal's answer
+        theirs = None
+    if theirs:
+        return {}
 
     held = read.get("iterations")
     spent = held if isinstance(held, int) else 0
@@ -1696,6 +1709,20 @@ def _goal_suite() -> int:
     check("an item whose key is not a number is found by its kept ledger, and blocks",
           keyed.get("decision") == "block" and "Item key-7's goal" in keyed.get("reason", ""),
           keyed)
+
+    print("\nAsserting an item routed to the person is handed nothing back:")
+    root = _goal_project(planted / "by-hand", condition)
+    resolved = reader.load(root)
+    path = ledger.path_for(resolved, root, "7")
+    ledger.init(path, "7", ["the export carries the field"])
+    # ⛔ The same open goal, read twice: the person's route hands nothing back and spends no
+    # return, and the route unread keeps the hand-back it would otherwise be.
+    by_hand_goal = goal_reading(root, person=lambda _item: True)
+    check("an open goal on an item the person writes by hand blocks nothing and says nothing",
+          by_hand_goal == {} and iterations(path) in (None, 0), (by_hand_goal, iterations(path)))
+    unread_goal = goal_reading(root, person=lambda _item: None)
+    check("⛔ and with its route unread the same goal is handed back",
+          unread_goal.get("block") is True, unread_goal)
 
     print("\nAsserting a stop over agents the session dispatched spends no return:")
     import entering  # noqa: PLC0415 -- the path is set at the top of this suite

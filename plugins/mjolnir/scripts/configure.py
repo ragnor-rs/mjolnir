@@ -850,17 +850,19 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "carrier_routes.label": ask(
         "Is there a label whose items this project works through a carrier of "
-        "its own rather than the loop's implementing leg?",
+        "its own, or that the person writes by hand, rather than the loop's "
+        "implementing leg?",
     ),
     "carrier_routes.type": ask(
         "Or a type whose items go to a carrier of its own -- one of the types "
         "this project states?",
     ),
     "carrier_routes.carrier": ask(
-        "Which carrier takes those items, by its own invocation name?",
+        "Which carrier takes those items, by its own invocation name? None "
+        "where the person writes them by hand.",
     ),
     "carrier_routes.kind": ask(
-        "Is that carrier a skill or a command?",
+        "Is that carrier a skill or a command -- or the person, by hand?",
     ),
 
     # --- § 8. Language, register, audience ---------------------------------
