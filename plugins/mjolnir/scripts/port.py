@@ -1502,14 +1502,15 @@ class Port:
 
     # -- a criterion only a deploy target can answer (§ 41)
 
-    def status_writer(self, role: str) -> str | None:
+    def status_writer(self, role: str, item: object = None) -> str | None:
         """Who writes `role`'s status for an item whose change landed, or `None` where none does.
 
         The status's one `writer`, or under `writers` the `rest` class's (§ 4.2): the class an
         item carrying a change falls in where no `paths` class names it, which is the item a held
-        criterion is on.
+        criterion is on. Handed the item, the status is its own type's; raises `TypeUnread`
+        where a workflow per type is stated and the item's type is unread.
         """
-        status = self._mapped_status(role)
+        status = self._mapped_status(role, item)
         if status is None:
             return None
         writer = status.get("writer")
@@ -1678,7 +1679,6 @@ class Port:
         by_type = self._by_type()
         if item is None or not by_type:
             return config.as_list(self.config.get("statuses") or [])
-        self.held_to_workflows()
         kind = self.item_type(item)
         if kind is None:
             raise TypeUnread(
@@ -1688,7 +1688,12 @@ class Port:
                 "(§ 4.2)"
             )
         listed = by_type.get(kind)
-        return config.as_list(listed if isinstance(listed, list) else self.config.get("statuses") or [])
+        if not isinstance(listed, list):
+            return config.as_list(self.config.get("statuses") or [])
+        # ⚠️ Only a type with a workflow of its own reads the tracker's: a type keeping
+        # `statuses` asks the tracker nothing it did not ask before the key existed.
+        self.held_to_workflows()
+        return config.as_list(listed)
 
     def _moved_item(self, args: Sequence[object]) -> object:
         """The item a move is asked about, refused where a workflow per type needs one (§ 4.2).
@@ -1904,18 +1909,6 @@ class Port:
         except TypeUnread:
             return None
         return None if status is None else _word(status.get("name"))
-
-    def status_writer(self, role: str, item: object = None) -> str | None:
-        """Who writes the status `role` maps to for this item, or `None` where none is mapped.
-
-        ⛔ **A status several writers reach answers `None`**: whose move it is depends on the
-        paths its change touched, which `advance_to` reads. Raises `TypeUnread` where a workflow
-        per type is stated and the item's type is unread, since no one writer is known then.
-        """
-        status = self._mapped_status(role, item)
-        if status is None or config.STATUS_WRITERS in status:
-            return None
-        return _word(status.get("writer"))
 
     def status_writers(self, role: str, item: object = None) -> list[str] | None:
         """Every writer the status `role` maps to for this item states, or `None` where none is.

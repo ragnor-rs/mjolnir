@@ -1026,9 +1026,18 @@ def self_test() -> int:
         _sites.clear()
         # The workflow of the type this suite's items carry holds the example's own words, so
         # a move is held to the type's set (§ 4.2) and a case that plants another set says so.
+        # ⛔ And each type the example states a workflow of its own for holds that workflow's
+        # words, so the port's refusal at load reads the example's own per-type statement.
         typed: dict[str, Answer] = {"statuses": [{
             "name": _a_type(configuration), "statuses": [{"name": word} for word in names],
-        }]}
+        }, *(
+            {"name": kind, "statuses": [
+                {"name": config.as_block(one).get("name")} for one in config.as_list(listed)
+            ]}
+            for kind, listed in config.as_block(
+                configuration.get(f"work_item.type.{config.STATUSES_BY_TYPE}") or {}
+            ).items()
+        )]}
         return _Host(
             configuration, {**typed, **(answers or {})}, issues, fields=fields, boards=boards,
             sprints=sprints, versions=versions, changelog=changelog,
@@ -1197,7 +1206,7 @@ def self_test() -> int:
     never_writing = host()
     # ⚠️ A Bug, whose type states no workflow of its own: the example states a Task's (§ 4.2),
     # and these arms are about `statuses`, which a move naming no item is never read against.
-    a_bug: config.Block = {"key": "PROJ-1", "type": "Bug"}
+    a_bug: config.Block = {"key": key(1), "type": "Bug"}
     for role in sorted(writers):
 
         def advance(role: str = role) -> port.Outcome:
