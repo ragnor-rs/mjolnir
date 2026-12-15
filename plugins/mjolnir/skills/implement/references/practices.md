@@ -1,0 +1,33 @@
+# Implement: the practices a project names, design stage step 2
+
+**`practices.py decide` exits 0** ⇒ the files it lists are read as part of the research, and the item's topics are
+named from them and from the item: each thing the item touches that a practice could govern.
+Where a file read states the practice, that is the answer. Where none does and `lookup` came back
+true, write the question as
+[§ 59 → What a lookup sends](../../../config/schema.md#what-a-lookup-sends-and-what-it-may-not)
+bounds it. ⛔ Before any is sent, hold the questions, one to a line, to the carrier and then to
+the outward check, and send none that either refuses:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" questions --file <the questions> --root <work-root>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the questions> --surface "a web search"
+```
+
+Otherwise the topic is written as unstated, with why.
+
+Once the research is kept, whether it was done in this window or by workers, write the note in the
+form `practices.py form` prints and keep it, before the implementation plan:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" keep --item <the item> --file <the note> --root <work-root>
+```
+
+A refusal is fixed and handed over again. What the practices reader found is written into the note
+as `looked_up`; what a `web` reader found for the item is the research's, and is not. A practice
+that was looked up and that the design follows is written into the project's record, with the
+address it was read at, so the next item reads it as stated:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" record --rule "<the practice, as one sentence>" \
+  --case "<what it governs here>" --source "<the address>" --root <work-root>
+```
