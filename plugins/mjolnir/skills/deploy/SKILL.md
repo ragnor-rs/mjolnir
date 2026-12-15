@@ -17,6 +17,10 @@ one of those is the project's, reached through what its target states, by
 ⛔ **The facet is [`§ 33`](../../config/schema.md#33-the-deploy-targets-and-what-reaching-one-invokes)
 and this file states none of it again.**
 
+⛔ A part only some runs take is in `references/`, named where it applies with its condition, and
+read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
+It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
+
 ## 1. Resolve, and say what was resolved
 
 ```bash
@@ -195,56 +199,9 @@ tracker at the point it is advanced** in step 8 — never from a value read here
   states a command, and has none where it does not — in which case the reply says the deploy
   carried no readable set, not that it carried nothing.
 
-**And where the entry names a grouping, the publishing set is read here too** — the set
-[`§ 33 → Publishing a grouping`](../../config/schema.md#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target)
-narrows the advance to and holds the precondition over:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" \
-  --in-grouping "<the entry's grouping>" --argument "<the grouping's own value>"
-```
-
-- ⛔ **The grouping's own value arrives on this role's invocation, and never by a guess** —
-  under either value of
-  [`§ 4.8`](../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s `current`,
-  because the read that key's other arm describes is performed by nothing
-  ([`§ 33`](../../config/schema.md#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target)
-  states that limit). So an invocation that named a grouping and no value is a **stop asking for the
-  value**, with the options where the project's own records name them — and the port refuses it
-  against that key, not against an argument list, which is the message to report.
-- **A grouping that could not be read is reported unread, never as holding nothing.** § 3's
-  fallback for the operation says what happens instead; an unread set and an empty set are the
-  same list, so the reply says which it was.
-- **What the answer names under `off_board` and `outside` goes in the reply**, by
-  [`§ 4.8`](../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into).
-- **An item in the batch the grouping does not hold is named and not advanced**, and an item the
-  grouping holds that the batch never named is named too: the batch stays the only source of
-  candidates, and the grouping is what narrows them.
-
-**And the precondition, where the entry states one** — ⛔ **read before step 5's go**:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" \
-  --short-of "<the entry's requires_role>" --in-grouping "<the entry's grouping>" \
-  --excluding-for "<the entry's name>"
-```
-
-- **What the target's `excludes` leaves out comes back under `excluded`, each item with the label
-  or type that left it out**, and the bar read none of them — the rule is
-  [`§ 33`](../../config/schema.md#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target)'s.
-  `batch.py run` leaves the same items out of every set it hands, so none of them is advanced
-  either; the reply names every one as left out.
-- **Where the entry names no grouping the same question is asked over what the batch's
-  `precondition` run carried** — `--short-of <role> --argument <each identifier>`, which is § 33's
-  other arm. ⚠️ **Never over the `advance` run's**: that run is handed items the bar may already
-  have passed, which is the precondition that holds nothing.
-- ⛔ **Anything short holds the whole target and nothing is invoked.** The reply names **every** such
-  item with the role it stands in, never the first, and the remedy is not this role's: § 4.2
-  maps that role to a status somebody else writes, so the stop is reported and the deploy ends.
-- **An item the answer could not place is a stop too**, by
-  [`§ 11`](../../config/schema.md#a-report-names-what-it-could-not-establish).
-- **A target stating `requires_role: none` has no precondition and this reads nothing**, which is a
-  stated configuration, not a check that passed.
+⛔ Read [`references/grouping-and-precondition.md`](references/grouping-and-precondition.md)
+when the entry names a grouping or states a `requires_role` other than `none`: the publishing
+set and the precondition, both read before step 5's go.
 
 **4b. What the changes in the batch owe this target**, where
 [`§ 20`](../../config/schema.md#20-the-sections-a-pull-request-body-must-carry) puts it: a section
@@ -330,112 +287,8 @@ composed to satisfy it.
 
 ## 5a. The live data step, where the target carries one
 
-⛔ **The facet is [`§ 35`](../../config/schema.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)
-and this file states none of it again.** The ordering is not performed here either: a role free to
-reach the write before the dump has been read back is a role with no rail at all, so the sequence
-is the carrier's and this step asks it.
-
-**The plan was taken in step 3 and is not taken again here**, so a rehearsal that is not there
-stops the deploy before the go, not after a dump has been taken.
-
-- **Lettered because its position is the configuration's.** `order` states which side of step 6 a
-  step falls on, and `sides` may place one phase of it on the other — the plan from step 3 carries
-  the side of every phase. Whatever falls `before_invoke` runs here, and whatever falls
-  `after_invoke` runs once step 6 has come back. Neither is this role's to choose: whether the new
-  code requires the schema is that project's knowledge of its own code. Where the step places a
-  choice there, the side is the value the run was handed or the choice's default, and the plan
-  names which.
-- **A target listing several steps is performed one step at a time**, in the order the plan lists
-  them, on each side in turn — every command below then carries `--step "<the step's name>"`, and
-  the carrier refuses one that names no step. A step whose phases fall on both sides is prepared
-  once per side, with `--side` naming the side being performed; the carrier refuses to run such a
-  step without one, and answers a side no phase of it falls on with nothing run and no stop.
-- **The order taken is named in the go below**, so the person rules on it. The configured value is
-  what this role proposes; where it is a choice, the value is the person's selection, and one
-  changed after the preparation is a different deploy, prepared again.
-
-**The preparation, which stops on its own:**
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/live_data.py" prepare --target "<the entry's name>" \
-  [--step "<the step's name>"] [--side <the side being performed>] \
-  [--choose "<a choice's name>=<a value>"] [--grouping-value "<the grouping's own value>"]
-```
-
-- ⛔ **A non-zero exit is a stop for the deploy and not for the step**, and the carrier names which
-  of the sequence it stopped at. Nothing after it runs and step 6 is not reached.
-- **The rehearsal's output is read.** A target stating no rehearsal is reported as *no
-  rehearsal*, never as a clean one, and the go below is asked with that said.
-- The carrier reads no word out of that output — § 35 makes the exit status the verdict — so what
-  the output says is a **person's** reading and this role carries it to them verbatim.
-
-**Then the go, which is a second ask and is not § 33's:**
-
-It is asked here because the evidence did not exist when step 5's question was put: a verified dump
-and a rehearsal's output. The test is
-[`§ The loop`](../../config/schema.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s —
-the write cannot be taken back — and ⛔ **no key turns it off**, `apply_by` deciding only who runs
-the command once it is recorded. The one go not asked is for a write that will not happen, below.
-
-**Show, in the question:** the target, that the entry states it live, the dump's path or name and
-that it was read back, or that the step takes no backup with the reason the plan quotes —
-the preview of the pending writes **whole** — or the path the carrier names where the step states
-`preview.at` — or that no preview is stated, the rehearsal's output **whole** or that there was
-none, the order being taken and that it is the configured one — or, where the side is a choice, the
-side taken, whether the run chose it, and the warning declared for it — and who the entry says
-performs the write. ⛔ **A go on a chosen side names that side**, and the carrier refuses one that
-does not. ⛔ **The preview is shown as a preview and never as the rehearsal**: it runs nothing
-against the store, so a step stating one and no `rehearse` is still asked with *no rehearsal* said.
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/live_data.py" apply --target "<the entry's name>" \
-  [--step "<the step's name>"] --given "<the option they picked, verbatim, or what they typed>" \
-  [--choose "<a choice's name>=<a value>"] [--grouping-value "<the grouping's own value>"]
-```
-
-**Where the preparation reports nothing pending, the go is not asked.** The step's preview stated
-it by its own exit status or by a command
-([`§ 35`](../../config/schema.md#a-preview-that-establishes-nothing-is-pending-and-the-go-that-is-then-not-asked)),
-so `apply` runs with no `--given` and records the step as `written: no-op`, writing nothing. The
-reply names the step and says no go was asked because nothing was pending. ⛔ That is the
-carrier's reading, never this role's: a preview whose text *looks* empty of writes is still asked
-for its go, and `apply` with no `--given` on a step with writes pending is refused.
-
-⛔ **One go per write, asked once that step's own dump, preview and rehearsal are on record** — never
-one go for every step of a target, and never before the rehearsal a later side still owes. The
-carrier refuses the write while any of them is missing, whichever order was asked for, and on a
-listed step it refuses a go that does not name that step.
-
-⚠️ **The flag is `--given`**, this toolkit's own word for an answer a gate reads back — not the
-shorter spelling, which the names check reads as the build tool of the same name and refuses the
-whole command.
-
-**Put as an option set, as step 5's question is.** The approving option's label states every value
-the plan lists as what the go must name, as values rather than as the plan's descriptions of them,
-in any order that reads as a sentence — for example
-`Go staging before-image 5.7, rehearsal clean, no backup` for target `staging`, step
-`before-image`, grouping value `5.7`, a rehearsal that ran and a step taking no backup — with
-*no rehearsal* in the verdict's place where the step states none. The other option declines. The
-label states what the evidence above showed and nothing it did not: a rehearsal that ran is
-labelled with a verdict word, never on a step that states none.
-
-- ⛔ **The option the person picks is their answer, handed to `--given` verbatim** — the label
-  exactly as it was shown, or the free text they typed instead, never edited between the pick and
-  the call. Nothing is composed after the answer to satisfy the carrier. It refuses a go missing any
-  value it binds to — the target's name, a verdict word (*clean*, *passed*, *ok*, *no divergence*)
-  or *no rehearsal*, the step on a listed target, *no backup* on a step taking none, the side taken
-  where it is a choice, the grouping value where the step places one — and that refusal is
-  reported, not worked around: the question is put again with the label the plan states.
-- **Silence is not a yes.** Nothing is invoked, the deploy stays unmade, and the reply says the
-  question went unanswered.
-- **Where `apply_by` is `person` the carrier makes no write and hands the command over**, and the
-  reply reports **no apply made** in those words — § 33's `by_hand` one level down.
-- **Where the write ran and failed, what the store is left holding is named rather than
-  omitted**, along with the dump a recovery reads. A command that exited zero is still a fact
-  about the invocation and not about the store.
-- **Where the target lists several steps, any stop names every step by name as written, a no-op,
-  handed over or not made** — the carrier's `writes`, read from this deploy — above all a stop after
-  step 6, where the new code is already serving.
+⛔ Read [`references/live-data.md`](references/live-data.md) when the entry carries a live data
+step, which step 3's `live_data.py plan` ran for and answered with a plan rather than exit 3.
 
 ## 6. Invoke what the target states
 
@@ -448,34 +301,8 @@ labelled with a verdict word, never on a step that states none.
 | `dispatch` | the run is asked for through the port, against the entry's `ref` and carrying every input step 3 printed |
 | `by_hand` | ⛔ **nothing is run.** The workflow, the ref and every input are handed over, and the reply reports **no deploy made** |
 
-⛔ **Where step 3's resolution carries a `background` block, the command is not run here at all but
-started by its one consumer**, which is
-[`§ 33 → A run put in the background`](../../config/schema.md#a-run-put-in-the-background-and-what-is-handed-over-while-it-runs)'s
-order performed rather than followed by eye:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/deploy_run.py" start --target "<the entry's name>" \
-  --choose "<a choice's name>=<a value>" [--grouping-value "<the grouping's own value>"]
-```
-
-- ⛔ **The log and the follow command it prints go to the person before anything waits**, as a
-  message of their own, so a run the session is about to block on can be followed while it runs.
-- **Then the wait, bounded per call**, repeated until the run is no longer running:
-
-  ```bash
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/deploy_run.py" wait --target "<the entry's name>" --up-to 540
-  ```
-
-  Exit 5 is the run still running, and the call is made again rather than read as an outcome.
-  ⛔ **Step 7 is not entered until the state is `ended`**, and a `lost` run, ended with no status
-  written, holds every advance, every `after` step and the grouping's mark: what it delivered is
-  reported **unestablished**, with the log named for a person to read.
-- **Exit 1 is a run of this target still in flight from an earlier session**, and that run is waited
-  on and read rather than started again; `status` lists every run the store records, which is what a
-  session resuming a deploy reads first.
-- ⚠️ **A session that ends during the wait leaves the record behind** in the artifact store, and
-  that record is the report of the run in flight; the reply says so where the pass ends before the
-  run does.
+⛔ Read [`references/background-run.md`](references/background-run.md) when step 3's resolution
+carries a `background` block: the command is then not run here at all.
 
 ⚠️ **A dispatch made inside the port is not a shell call**, so the rails that read one — § 19's and
 § 21's — never saw it. The go in step 5 stands in that place, which is why it is asked for every
@@ -535,145 +362,26 @@ What a run delivered is read from its **log**, through the port's own operation,
   **What it reports holding is held**: the target is deployed either way, and what is withheld is
   the advance of the batch, never the target and never the grouping's mark. Which checks a target
   requires, and the default where it names none, are § 33's.
-- **Then the `after` steps, and only those** — the `before` ones were performed in step 4b, and
-  a step is never moved between the two, the place being the entry's own fact. In whatever order
-  the project's own record gives, and after the delivery has been read, not beside it.
-- **The same two answerers as step 4b**, read off the entry: `procedure` runs what the section
-  states, and `human` asks — even on a target stating `not_live: true`, since such a target is
-  never asked for the go that would have carried the question.
-  ⚠️ **A command finishing is not a step finishing**: anything that queues work has barely started
-  when the command exits, so it is judged on progress and reported as still running with the
-  readings it was judged on.
-- ⛔ **An `after` step that failed, or that nothing answered, holds the items resting on it**, not
-  the deploy, by
-  [`§ 33`](../../config/schema.md#what-a-change-in-the-batch-owes-this-target-and-where-the-step-falls)'s
-  second row. The target is deployed either way; what is withheld is the move, and the reply says
-  which items and what they wait on.
-- **The answer is recorded with the step and the change it came out of, and never inferred from
-  the deploy having succeeded.** The record here is the reply, and no guard reads it (§ 33).
-- **Then the target's own steps after its verification**, where the entry states
-  `after_verified` — planned by the carrier and never composed here, over the same outcomes
-  handed to `--advance-for`, the run's choices and the commit the deploy serves:
-
-  ```bash
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --after-verified-for "<the target>" \
-    --reading "<check>=<outcome>" --choose "<name>=<value>" --deployed-commit "<the commit>" \
-    [--grouping-value "<the grouping's own value>"]
-  ```
-
-  Where it reports the verification not clean, no step runs, and the reply names the checks
-  that held it. Otherwise each step runs **in the order it printed**, the command it printed run
-  whole where it printed: `procedure` runs it, and `human` hands the printed command to the
-  person running this and asks whether it was done. The first step that is not `done` stops
-  the sequence; then every outcome read is handed back with `--step "<name>=<outcome>"` added to
-  the same call, and what it reports left standing goes in the reply. What those steps are, their
-  outcomes, and why a failed one is not a failed deploy are
-  [`§ 33`](../../config/schema.md#what-runs-after-a-verified-deploy-and-what-a-failed-step-leaves-standing)'s
-  and are not restated here.
+- ⛔ Read [`references/after-steps.md`](references/after-steps.md) when step 4b collected an
+  `after` step.
+- ⛔ Read [`references/after-verified.md`](references/after-verified.md) when the entry states
+  `after_verified`.
 
 ## 8. Advance the batch
 
 ⛔ **An entry whose `advances` is `none` moves nothing, and this step does not run.** The batch is
 still reported, and the reply says the target writes nothing on an item.
 
-**Where the entry states a tree condition holding the advance, step 3's command is run again
-here, before any move**, by
-[`§ 33`](../../config/schema.md#what-the-tree-must-be-for-the-deploy-and-for-the-advance)'s rule
-that a command which changed the tree changes the answer. A condition not met now holds **every**
-item and the grouping's mark in step 9; the reply names it and what the tree held, and nothing is
-moved.
-
-⛔ **Otherwise: only the items step 4a put in the batch, only where step 7's `--advance-for`
-verdict holds nothing, and only for an item none of whose `after` steps is holding it.** The move
-goes through the port, asked for as a **role** and never as a status word, and this role asks as the
-writer the deploy is:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" \
-  --advance-to "<the entry's advances>" --argument "<the item>" --as-writer deploy
-```
-
-**Where that status states several writers**
-([`§ 4.2`](../../config/schema.md#a-status-several-writers-reach-a-class-of-item-each)), the call
-also carries `--path <path>` once per path the item's own closing changes touched,
-repository-relative. Where a change could not be read, none is passed and the refusal goes in the
-reply with the item.
-
-⛔ **That flag is the only route to the move, and naming the operation underneath it is refused** —
-the writer guard sits inside the role resolution, so an invocation that named `set_state` would be
-writing a status word this role chose, which
-[`§ 3`](../../config/schema.md#3-tracker-port) forbids.
-
-- **Each item's current role is read where it is advanced**, by
-  [`§ 32`](../../config/schema.md#32-a-status-that-moves-backwards)'s rule: a reading taken in step
-  4a is not reused, since a step backwards can land between the two.
-- An item whose role is not the one this target's advance is made from is **named and not moved**.
-- **A refusal naming another writer is the configuration working**: the move is
-  reported for that writer to make, and nothing is written.
-- ⛔ **An item the tracker already holds at the role this target advances to, or past it, is named
-  and left alone** — the move a merge's automation made and the move this target makes are different
-  edges, and writing the second over the first is the double transition
-  [`§ 33 → Publishing a grouping`](../../config/schema.md#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target)
-  rules out. Which items those are is read, not judged, by the same question the precondition is
-  asked with, aimed at this target's own `advances`:
-
-  ```bash
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" \
-    --short-of "<the entry's advances>" --argument "<each item in the batch>"
-  ```
-
-  Everything it reports **short** is an item to advance; everything it placed and did not report
-  short is already at that role or past it, and is named, not written to. An item it could not
-  place is advanced by nothing and reported unplaced — the same direction the
-  precondition takes, for the same reason.
-- ⛔ **Nothing else about an item is touched.** Not its text, not a label, not a date —
-  [`§ An artifact states what is true now`](../../config/schema.md#an-artifact-states-what-is-true-now)
-  is not this role's to answer.
+⛔ Read [`references/advance.md`](references/advance.md) when the entry's `advances` is anything
+but `none`.
 
 ## 9. Mark the grouping released, where the entry publishes one
 
 ⛔ **A target whose `publishes` is `false` marks nothing, and this step does not run** — the reply
 says the target publishes no grouping.
 
-⛔ **Where the project states `test_tiers.at_release`, the grouping is not marked released until its
-runs hold at the commit the target serves**, by
-[`§ 56`](../../config/schema.md#56-the-runs-a-release-takes-at-the-head-it-releases). This role
-launches nothing at a target. It reads the record, in a tree standing at that commit:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_runs.py" read --skills-root <the skills root> \
-  --version "<the grouping's own value>" --item <each item the batch carries> \
-  --root <a tree at the commit the target serves>
-```
-
-Exit 0 or 3 lets the mark go on. Exit 1 is a stop: the mark is not made, and the reply names every
-refusal, the grouping staying open. The runs are the releasing role's, taken before its version
-bump, which is the one commit they stand across.
-
-**Otherwise the mark goes through the port, and the writer read is
-[`§ 4.8`](../../config/schema.md#48-grouping--what-a-set-of-items-is-planned-into)'s `closed_by`
-and never a status's**:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" \
-  --mark-released "<the entry's grouping>" --argument "<the grouping's own value>" \
-  --as-writer deploy
-```
-
-⛔ **That flag is the only route to the mark, and naming the operation underneath it is refused** —
-the writer guard sits inside the resolution, exactly as step 8's does for a status.
-
-- **The two writers are honoured independently**: a close refused for its writer says nothing
-  about the items, and items refused for theirs say nothing about the close. The reply reports both.
-- ⛔ **Where the capability is absent the run names the step and the grouping it is about, by the
-  value this deploy read, continues, and the reply records the grouping as still open.** That is
-  [`§ 3`](../../config/schema.md#the-operations-and-what-an-absent-capability-does)'s stated
-  fallback — never a grouping reported as marked, nor a step dropped in silence. No address is
-  composed for it: where a person goes to mark it is the tracker's own fact, which
-  [`the boundary`](../../config/schema.md#what-the-procedure-models-and-what-it-only-names-and-calls)
-  bars this role from inventing.
-- **After step 8 and not before it.** A grouping marked released over items that did not move is
-  a release announced for work the tracker still shows as unreleased.
+⛔ Read [`references/release-mark.md`](references/release-mark.md) when the entry's `publishes`
+is `true`.
 
 ## 10. The reply
 
