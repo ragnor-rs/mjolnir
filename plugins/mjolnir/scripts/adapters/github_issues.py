@@ -628,6 +628,20 @@ def set_state(number: int | str, *, status: str) -> Block:
     return read_item(_number(item))
 
 
+def close_item(number: int | str) -> Block:
+    """Close the item as completed, for one answered with no change (§ 4.2).
+
+    ⛔ Read first, as `set_state` reads: closing a closed issue fails on this
+    host, and a `terminal` status mapped to `closed` has closed it already.
+    """
+    item = read_item(number)
+    if _must_text(item["state"]).lower() == CLOSED:
+        return item
+    _gh(["issue", "close", str(item["number"]), "--repo", _repo(),
+         "--reason", "completed"], parse=False)
+    return read_item(_number(item))
+
+
 def comment(number: int | str, body: str) -> Block:
     """A note on the item -- a gate result being the measured case.
 
@@ -1339,6 +1353,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "create_item": create_item,
     "item_number": item_number,
     "set_state": set_state,
+    "close_item": close_item,
     "comment": comment,
     "read_comments": read_comments,
     "set_labels": set_labels,

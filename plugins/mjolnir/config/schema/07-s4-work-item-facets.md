@@ -58,8 +58,8 @@ The two vocabularies, stated once:
     writer: procedure | automation | deploy | orderer | sweep | never
 ```
 
-**A project maps a subset; an absent role is legitimate.** Vocabularies differ in length and in
-meaning, not merely in wording.
+**A project maps a subset; an absent role is legitimate.** Vocabularies differ in length and
+meaning, not only in wording.
 
 **A role is mapped by at most one status.** The procedure asks the port to advance to a role, so
 two status words answering one role leave the move undefined, and there is no first-match rule to
@@ -72,10 +72,10 @@ allowed to disagree with the first.
 **Whether the tracker can hold the word is the implementation's to answer, and it refuses
 naming `statuses`.** That is the one question the port cannot answer, there being no key on this
 surface for how many states a tracker has (§ 3: a capability is the adapter's fact). A project may
-map a subset of the roles; it may not invent a state its tracker has no room for, and that refusal
-is a defect in the text rather than a capability that is absent.
+not invent a state its tracker has no room for, and that refusal is a defect in the text rather
+than a capability that is absent.
 
-**The writer is what makes this correct rather than merely configurable.** The procedure asks
+**The writer is what makes this correct, not merely configurable.** The procedure asks
 the port to advance to a *role*, **as a writer**, and is **refused** where the configured writer is
 not the one asking. Of the set, `procedure` is what every role but one asks as, `deploy` is
 [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)'s role and the only other one anything
@@ -86,10 +86,10 @@ The ask carries the writer rather than the port deriving it from the caller, for
 [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)'s reverse move is asked for and never
 discovered: a port that worked out who was asking would be answering a question about the session
 rather than about the procedure. **The default is `procedure`**, so a role that names no writer
-is held exactly as every role was before a deploying one existed.
+is held as every role was before a deploying one existed.
 
-**Those are the whole of what an ask may be made as, refused before the configured writer is read
-at all.** The rest of the set names parties this procedure is not — a merge's automation, the
+**Those are the whole of what an ask may be made as, refused before the configured writer is
+read.** The rest of the set names parties this procedure is not — a merge's automation, the
 person who ordered the work, a mechanical path test — so an ask naming one is a **claim to be
 somebody** rather than a request, which is the fabrication
 [§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask) rules out. Without that
@@ -97,22 +97,22 @@ refusal any caller could write any status by naming that status's own writer, an
 the only word still refusing anything.
 
 `never` is the strictest real case: a project whose tracker credential is a person's own account,
-where every write reads as that person speaking, so the procedure writes nothing at all and
-reports instead.
+where every write reads as that person speaking, so the procedure writes nothing and reports.
 
 #### A status several writers reach, a class of item each
 
-A status two parties reach in two different cases states `writers` in place of `writer`:
+A status two parties reach in different cases states `writers` in place of `writer`:
 
 ```yaml
 statuses:
-  - { name: "…", role: terminal, writers: [{ writer: procedure, paths: ["ci/*"] }, { writer: deploy, rest: true }] }
+  - { name: "…", role: terminal, writers: [{ writer: procedure, paths: ["ci/*"] }, { writer: deploy, rest: true }, { writer: orderer, empty: true }] }
 ```
 
 **An entry states its writer and exactly one class**: `paths`, in
 [§ 30](33-s30-the-changes-that-do-not-go-through-the.md#what-a-class-is-and-the-conjunction-that-makes-it-one)'s glob grammar with the forms that
-section refuses, or `rest: true`. Each writer is stated once and `never` is none of them, being
-the absence of a writer rather than a party holding a class.
+section refuses, `rest: true`, or `empty: true`, the writer of an item answered with no change
+([below](#an-item-answered-with-no-change)). Each writer is stated once and `never` is none of
+them, being no party holding a class.
 
 **The class is the item's, read off the paths its change touched, and it decides the writer
 before the ask is compared with one.** Every changed path is inside the class and never merely one
@@ -122,7 +122,7 @@ the same status is refused and the refusal names whose move it is.
 
 **An item in no class or in two is refused, and the refusal names no writer**: the move is
 reported for a person. A glob stated by two writers is refused where the configuration is read, and
-two that merely overlap are not: the reader compares globs as they are written, so an overlap is
+two that merely overlap are not: the reader compares globs as written, so an overlap is
 met against the item that is in both.
 
 **`rest` covers a change no other class covers whole, and at most one entry states it.** A
@@ -133,8 +133,8 @@ item whose paths a role failed to read.
 The paths are handed over with the ask, as the writer is: the port reads no change. What supplies
 them is the change that closed the item, or each of them where it has several; a role that could
 not read one hands over none and the refusal is the answer. **Paths from the changes it did read
-are not the item's**, since they answer about a smaller change. A role handing over paths the
-change did not touch is not caught — that is trusted as the asked-as writer is.
+are not the item's**, since they answer about a smaller change. Paths a role hands over that the
+change did not touch are trusted, as the asked-as writer is.
 
 A status stating `writer` is asked for no path, and one handed over is not read. What a grouping's
 close needs of a classed status is [§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into)'s.
@@ -174,6 +174,30 @@ project that maps no `ready` status, where no gate commits anything.
 
 What the gating role reads is one answer, not three keys: `config.py --commitment` reports each
 carried value with its writer and where that writer came from, and the move with its own writer.
+
+### An item answered with no change
+
+Some items are answered by something other than a diff — a reading, a confirmed no-fix, an
+investigation — and their branch ends with no change. **The ask says so in its own words**:
+`--empty-change` beside `--advance-to`, never an empty path list, which stays the unread case of
+[§ 4.2](#a-status-several-writers-reach-a-class-of-item-each) and is refused as it is there. An ask
+stating both an empty change and a path is refused, as two descriptions of one change.
+
+**`empty: true` is the class that answers it, and at most one entry states it.** The writer whose
+entry states it moves the item, held to the ask as any classed writer is. `rest` never answers an
+empty change, and a writer that acts on a change — `automation`, `deploy`, `sweep` — never holds
+`empty`, which is refused where the configuration is read.
+
+**Where no writer is named for it, the ask is refused naming the status**, and the move is reported
+for a person until the project states who makes it. That is a status stating `writers` with no
+`empty` entry, and a status stating one `writer` that acts on a change. A status stating one
+`writer` that is `procedure`, `orderer` or `never` answers the ask as it answers any.
+
+The empty change is the role's statement, trusted as its paths are. The finishing role makes it,
+and holds the answer up to a reader that did not write it before the ask. Where the move to
+`terminal` goes through on such an ask, the port closes the item through `close_item`
+([§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)) as well, because no merge will. A tracker with
+no closed state apart from its status implements none, the move being the close there.
 
 ### 4.3 Estimate
 
