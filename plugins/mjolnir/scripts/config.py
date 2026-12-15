@@ -18254,10 +18254,11 @@ def self_test() -> int:
         landing_example = _example_meeting("host.landing.method", method)
         check(f"an example states `host.landing.method: {method}`", landing_example is not None)
         if landing_example is not None:
-            printed = _resolve(copy.deepcopy(landing_example), EXAMPLES, landing_facts,
-                               False).to_dict()
+            history_printed = _resolve(copy.deepcopy(landing_example), EXAMPLES,
+                                       landing_facts, False).to_dict()
             check(f"and the reader prints `history` for it as `{method}` states it",
-                  printed.get("history") == history_direction(method), repr(printed.get("history")))
+                  history_printed.get("history") == history_direction(method),
+                  repr(history_printed.get("history")))
     check("and every method says an item branch takes its base by a merge, never a force push",
           all("never a rebase" in str(history_direction(m)["into_an_item_branch"])
               for m in ("squash", "rebase", "merge_commit")))

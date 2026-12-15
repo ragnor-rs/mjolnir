@@ -6625,22 +6625,22 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("a push onto a held branch beside `--tags` is read",
               denied(history_call("git push --tags a-remote a-base",
                                   git=_a_git(merges=A_LATER_HEAD))))
-        escaped = ("curl -X PUT -d \"{\\\"merge_method\\\":\\\"squash\\\"}\" "
-                   "https://api.github.invalid/repos/an-owner/a-repository/pulls/7/merge")
+        escaped_body = ("curl -X PUT -d \"{\\\"merge_method\\\":\\\"squash\\\"}\" "
+                        "https://api.github.invalid/repos/an-owner/a-repository/pulls/7/merge")
         check("an endpoint body with escaped quotes is read for its method",
-              host_merge_method(escaped) == "squash", repr(host_merge_method(escaped)))
+              host_merge_method(escaped_body) == "squash", repr(host_merge_method(escaped_body)))
         check("a pull stating `--ff-only` beside `--no-rebase` is a fast-forward",
               linear_flags("pull", ["--no-rebase", "--ff-only"]))
-        both = {"refs/remotes/a-remote/a-base": A_HEAD,
-                "refs/remotes/a-remote/release/one": A_HEAD}
+        two_held = {"refs/remotes/a-remote/a-base": A_HEAD,
+                    "refs/remotes/a-remote/release/one": A_HEAD}
         check("a fast-forward of one held branch onto another carries no new merge commit",
               history_call("git push a-remote a-base:release/one", project=guarded_release,
-                           git=_a_git(commits=both, merges=A_LATER_HEAD,
+                           git=_a_git(commits=two_held, merges=A_LATER_HEAD,
                                       covers=("refs/remotes/a-remote/a-base",))) == {})
         check("and a merge commit no held branch holds is still refused on the same push",
               denied(history_call("git push a-remote a-base:release/one",
                                   project=guarded_release,
-                                  git=_a_git(commits=both, merges=A_LATER_HEAD))))
+                                  git=_a_git(commits=two_held, merges=A_LATER_HEAD))))
         prompting_squash = _a_config([])
         as_block(prompting_squash.data["host"])["landing"] = {
             "unrecorded_merge": UNRECORDED_PROMPT, "method": "squash"}
