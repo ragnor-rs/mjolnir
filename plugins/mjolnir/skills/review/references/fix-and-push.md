@@ -34,8 +34,7 @@ rather than asserted here.
   raised it close the thread; silence reads as agreement and leaves the record wrong.
 - ⛔ **A finding with two readings is settled or carried to the merge ask, never asked mid-fix**, by
   [`§ The loop → A design question is asked before the first edit`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
-  The reading taken, the others and why go in the reply and the change's body: picking one
-  silently is the same defect as deferring it.
+  Picking one silently is the same defect as deferring it.
 - **A finding that no check would have caught is a gap in the plan**, not only a defect in the
   change: the plan gains the check it should have had.
 

@@ -375,9 +375,9 @@ each reported with the bullet it is about:
 
 - **a bullet nobody can answer yet** — a reading nothing in this project can take, a dependency
   outside it, a fact a person holds. Named, with what would answer it;
-- **a bullet whose answer is a decision**, met before the first edit: asked with its options and
-  costs, in [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)'s form. ⛔ After
-  it: settled, or carried to the merge ask and handed over named, by
+- **a bullet whose answer is a decision**, met before the first edit: asked with its options,
+  in [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)'s form. ⛔ After
+  it, no stop: settled, or carried to the merge ask and handed over named, by
   [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it);
 - **a condition answered in part** — not a hand-over and not a question: the remaining bullets are
   this pass's work, and a reply offering the rest as a scope is the defect that section names.

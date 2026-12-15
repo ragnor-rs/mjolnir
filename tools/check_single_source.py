@@ -1357,17 +1357,26 @@ def check_ruling_ordinals_are_unique_and_contiguous(tree: Tree) -> list[str]:
 # first edit to the merge ask. ⛔ Two of them must cite the rule rather than restate it.
 DESIGN_QUESTION_PART = f"{PARTS}/03-the-loop.md"
 DESIGN_QUESTION_ANCHOR = "a-design-question-is-asked-before-the-first-edit-and-never-after-it"
-MID_LEG_CARRIERS = (f"{CARRIERS}/implement/", f"{CARRIERS}/review/")
+MID_LEG_CARRIERS = (
+    f"{CARRIERS}/implement/", f"{CARRIERS}/review/",
+    f"{CARRIERS}/finish/references/first-pass-reply.md",
+    f"{CARRIERS}/finish/references/open-the-change.md",
+)
 DESIGN_QUESTION_CITERS = (
     f"{CARRIERS}/implement/SKILL.md",
     f"{CARRIERS}/review/references/fix-and-push.md",
 )
-# A question put to the person with its options. ⚠️ Lexical: a mid-leg ask phrased without the
-# options passes, which is why the two citers are held to the rule as well.
+# A question put to the person, with its options or through the harness's question tool. ⚠️
+# Lexical: a mid-leg ask phrased neither way passes, which is why the two citers are held to the
+# rule as well. A bare *to the person* is not matched: the design stage puts its pre-edit asks so.
 ASKED_WITH_OPTIONS = re.compile(
-    r"\b(?:ask(?:ed|s)?|surfaced|put)\b(?:(?!\.\s).){0,80}?\bwith (?:its|the|their) options\b",
+    r"\b(?:ask(?:ed|s)?|surfac(?:e|ed|es)|put|puts)\b(?:(?!\.\s).){0,80}?"
+    r"(?:\bwith (?:its|the|their) options\b|\bthrough the (?:harness's )?question tool\b)",
     re.I)
-BEFORE_THE_FIRST_EDIT = re.compile(r"\bbefore the first edit\b", re.I)
+# An ask the rule admits names its point in the same sentence: before the first edit, or before
+# the edit a changed plan changes (§ 43's go).
+BEFORE_THE_FIRST_EDIT = re.compile(r"\bbefore (?:the|its|any) (?:first )?edit\b", re.I)
+SENTENCE_END = re.compile(r"(?<=[.;])\s+")
 LIST_ITEM = re.compile(r"^\s*(?:[-*]|\d+\.)\s")
 
 
@@ -1396,13 +1405,17 @@ def check_no_leg_asks_a_design_question_after_the_first_edit(tree: Tree) -> list
                 items[-1][1].append(line)
         for start, lines in items:
             joined = " ".join(" ".join(lines).split())
-            if ASKED_WITH_OPTIONS.search(joined) and not BEFORE_THE_FIRST_EDIT.search(joined):
-                problems.append(
-                    f"{path}: line {start + 1} puts a question to the person with its options "
-                    f"in a leg after the first edit -- \"{joined[:90]}…\". The decision is "
-                    f"settled or carried to the merge ask, by {DESIGN_QUESTION_PART}"
-                    f"#{DESIGN_QUESTION_ANCHOR}."
-                )
+            # ⛔ Per sentence: an item naming the first edit once does not exempt another
+            # sentence of it that asks mid-leg.
+            for sentence in SENTENCE_END.split(joined):
+                if ASKED_WITH_OPTIONS.search(sentence) \
+                        and not BEFORE_THE_FIRST_EDIT.search(sentence):
+                    problems.append(
+                        f"{path}: line {start + 1} puts a question to the person in a leg "
+                        f"after the first edit -- \"{sentence[:90]}…\". The decision is "
+                        f"settled or carried to the merge ask, by {DESIGN_QUESTION_PART}"
+                        f"#{DESIGN_QUESTION_ANCHOR}."
+                    )
     for path in DESIGN_QUESTION_CITERS:
         if f"03-the-loop.md#{DESIGN_QUESTION_ANCHOR})" not in tree.text.get(path, ""):
             problems.append(
@@ -2411,6 +2424,30 @@ def _plant_an_ask_wrapped_across_lines(tree: Tree) -> Tree:
     return tree
 
 
+def _plant_an_ask_through_the_question_tool(tree: Tree) -> Tree:
+    path = DESIGN_QUESTION_CITERS[1]
+    tree.text[path] += ("\n- a finding with two readings is put to the person through the "
+                        "question tool mid-fix.\n")
+    return tree
+
+
+def _plant_an_ask_beside_an_exempt_sentence(tree: Tree) -> Tree:
+    """An item naming the first edit once, then asking mid-leg in its next sentence."""
+    path = DESIGN_QUESTION_CITERS[0]
+    tree.text[path] += ("\n- met before the first edit, it is asked. After it, it is asked "
+                        "with its options mid-fix.\n")
+    return tree
+
+
+def _plant_a_first_pass_reply_asking(tree: Tree) -> Tree:
+    path = f"{CARRIERS}/finish/references/first-pass-reply.md"
+    if path not in tree.prose:
+        tree.prose.append(path)
+    tree.text[path] = tree.text.get(path, "") + (
+        "\n- anything needing the person, asked with the options.\n")
+    return tree
+
+
 def _plant_a_citer_that_restates_the_rule(tree: Tree) -> Tree:
     path = DESIGN_QUESTION_CITERS[1]
     tree.text[path] = tree.text[path].replace(
@@ -2508,6 +2545,12 @@ VIOLATIONS = [
      _plant_an_ask_wrapped_across_lines),
     ("no leg asks a design question after the first edit", "a citer that drops the rule",
      _plant_a_citer_that_restates_the_rule),
+    ("no leg asks a design question after the first edit", "an ask through the question tool",
+     _plant_an_ask_through_the_question_tool),
+    ("no leg asks a design question after the first edit",
+     "an ask beside a sentence naming the first edit", _plant_an_ask_beside_an_exempt_sentence),
+    ("no leg asks a design question after the first edit", "a first finishing pass asking",
+     _plant_a_first_pass_reply_asking),
 ]
 
 

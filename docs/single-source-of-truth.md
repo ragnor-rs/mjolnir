@@ -112,7 +112,7 @@ renumbered every reference below, and the run stayed green.
 | 11 | `the front page names every carrier` | Every carrier the plugin ships is offered on the front page as a command **and** linked in the inventory below it, and neither list names a carrier that does not ship | both lists, fenced examples excepted | computed |
 | 12 | `ruling ordinals are unique and contiguous` | Every ruling's ordinal names one row, and every ordinal from one to the largest stated names a row | the first column of every rulings table, one in a ruling's own `###` unit included, not the order its rows are written in | computed |
 | 13 | `the index lists every part as it stands` | The surface's index is, byte for byte, what the parts render: each part's heading, file, size and `###` headings, in the order the parts are read, and no file in the parts' directory left out | the index against every part | computed |
-| 14 | `no leg asks a design question after the first edit` | No implementing or reviewing text asks with options unless before the first edit; both citers cite the loop's rule | those two roles' files | forbidding |
+| 14 | `no leg asks a design question after the first edit` | No leg's text from the first edit asks with options or the question tool unless before the first edit; both citers cite the loop's rule | implement, review, first finishing pass | forbidding |
 
 Check 2 runs in the direction nobody checks by hand: a section added to the schema with nothing
 recording why it has that shape fails the build when it is added. It holds **every level the
