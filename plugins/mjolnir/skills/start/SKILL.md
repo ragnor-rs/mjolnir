@@ -88,8 +88,7 @@ grouping value rather than an item: the set it runs as is there.
 
 **Nothing named** — ⛔ **the person's recorded plan is read before anything else in this step.**
 [`§ 12 → A start with nothing named`](../../config/schema/15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated)
-states the four cases and the question, cited and not restated here. One command answers which case
-this start is in, and reads the ordering itself where a plan is recorded:
+states the cases and the question, cited and not restated. One command answers which case this is:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_first.py" read --root <skills-root>
@@ -97,8 +96,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_first.py" read --root <skills-root>
 
 | Exit | Row of that table | What this step does |
 |---|---|---|
-| 0 | no plan recorded | the bullets below, with the line it printed in the reply |
-| 0, `take` set | a plan recorded whose current step names a grouping value | `take` enters step 3 as the ordering's pick, named as printed, number and title, the step quoted in the reply; a gate that stops it passes to the next of `takeable`, and with none left the `question` it carries is put as exit 3's is |
+| 0 | no plan recorded, or its current step names one grouping value | the bullets below, with the line it printed; `take`, where set, is the pick, the step quoted; then `takeable` as the gate stops each; then `question` |
 | 3 | a plan recorded | puts the `question` it printed through the harness's question tool, each item named as printed, number and title (step 6's § 8 rule); an item the answer names enters step 3 as a named item |
 | 4 | the plan unread | asks for an item by its identifier |
 | any other exit | none: the carrier failed | a stop, reported as it printed it |
@@ -108,9 +106,8 @@ Where no plan is recorded, take the next item the project's ordering makes avail
 a command the project configures, run from the skills root, printing the takeable items most
 takeable first, one identifier per line.
 
-- **Read the ordering; never re-derive it.** A second derivation is a second answer to a question
-  the project has already answered. Not the priority tier, not the relation count, not the position
-  in the backlog.
+- **Read the ordering; never re-derive it** — not from tiers, relations or backlog position. A
+  second derivation is a second answer to a question the project has already answered.
 - The first candidate in that order whose claim is free (step 4) is the item. A candidate whose
   claim is taken is skipped and **named in the reply**.
 - **Where the ordering is absent, say so and ask for an item by number.** § 12 makes that an

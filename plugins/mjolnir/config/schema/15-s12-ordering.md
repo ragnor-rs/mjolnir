@@ -74,7 +74,8 @@ grouping value and no item has already answered which work**, so the start asks 
 the first free candidate the tracker places short of terminal in that value, quotes the step in its
 reply, and tries the next such candidate where the gate stops one. An item a `carrier_routes` entry
 matches (§ 7), on a label or on the type read off the item, is not the loop's work: it is named and
-never taken this way, and that is how an item kept for the person's own hands is marked. A step
+never taken this way. An item kept for the person's own hands is marked by a route to the person
+(§ 7 → An item routed to the person), so it is one of these. A step
 naming two values has not chosen between them. With no such candidate left, the question is put.
 
 ⛔ **Otherwise whether the ordering's first candidate serves the plan is the person's call, and the

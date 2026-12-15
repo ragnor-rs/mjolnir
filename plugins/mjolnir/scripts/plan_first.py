@@ -480,7 +480,8 @@ def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
             try:
                 route = resolved.route_for([*labels, kind])
                 if route.get("routed") and routed is None:
-                    routed = config.as_text(route.get("carrier")) or "a carrier"
+                    routed = config.as_text(route.get("carrier")) or (
+                        "the person" if route.get("kind") == "person" else "a carrier")
             except config.ConfigError:
                 # ⛔ A route the reader refuses is still a route: the item is not the loop's.
                 routed = "a route the reader refused"
