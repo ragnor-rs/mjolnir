@@ -19,6 +19,10 @@
   `summary` line precondition 6 printed: the head it was read at, whether the QA pass is confirmed,
   and whether the bundle holds. Every criterion that is not passing is named in the ask with its
   reading. The proof is the section, so the ask does not restate its rows.
+- ⛔ **The ask names each design decision the summary states**, the settled ones with the reading
+  taken and each carried one put beside the merge, by
+  [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
+  An answer choosing another side is a return, and nothing merges before it.
 - **Where the project maps no reviewing role, this ask says so**, and this pass answers that leg's
   own questions about itself and records them before asking. What moves is the record and never the
   ask — there is one ask either way.

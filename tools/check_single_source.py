@@ -1349,6 +1349,65 @@ def check_ruling_ordinals_are_unique_and_contiguous(tree: Tree) -> list[str]:
     return problems
 
 
+# The rule this check holds, by its anchor in the loop's part, and the carriers that run from the
+# first edit to the merge ask. ⛔ Two of them must cite the rule rather than restate it.
+DESIGN_QUESTION_PART = f"{PARTS}/03-the-loop.md"
+DESIGN_QUESTION_ANCHOR = "a-design-question-is-asked-before-the-first-edit-and-never-after-it"
+MID_LEG_CARRIERS = (f"{CARRIERS}/implement/", f"{CARRIERS}/review/")
+DESIGN_QUESTION_CITERS = (
+    f"{CARRIERS}/implement/SKILL.md",
+    f"{CARRIERS}/review/references/fix-and-push.md",
+)
+# A question put to the person with its options. ⚠️ Lexical: a mid-leg ask phrased without the
+# options passes, which is why the two citers are held to the rule as well.
+ASKED_WITH_OPTIONS = re.compile(
+    r"\b(?:ask(?:ed|s)?|surfaced|put)\b(?:(?!\.\s).){0,80}?\bwith (?:its|the|their) options\b",
+    re.I)
+BEFORE_THE_FIRST_EDIT = re.compile(r"\bbefore the first edit\b", re.I)
+LIST_ITEM = re.compile(r"^\s*(?:[-*]|\d+\.)\s")
+
+
+def check_no_leg_asks_a_design_question_after_the_first_edit(tree: Tree) -> list[str]:
+    """No implementing or reviewing text puts a design question mid-leg, and both cite the rule.
+
+    ⛔ Here because the reviewing role's step 5 told a pass to surface a two-reading finding with
+    its options, and an adopter's review stopped mid-fix to ask (issue 705). Read per list item or
+    paragraph, joined, so a wrap between the verb and the options is still read. An item that says
+    it is before the first edit is the design stage's ask, which the rule admits.
+    """
+    problems = []
+    for path in tree.prose:
+        if not path.startswith(MID_LEG_CARRIERS):
+            continue
+        text = tree.text.get(path, "")
+        shown = shown_lines(text)
+        items: list[tuple[int, list[str]]] = []
+        for index, line in enumerate(text.splitlines()):
+            if index in shown or not line.strip():
+                items.append((index, []))
+                continue
+            if LIST_ITEM.match(line) or not items or not items[-1][1]:
+                items.append((index, [line]))
+            else:
+                items[-1][1].append(line)
+        for start, lines in items:
+            joined = " ".join(" ".join(lines).split())
+            if ASKED_WITH_OPTIONS.search(joined) and not BEFORE_THE_FIRST_EDIT.search(joined):
+                problems.append(
+                    f"{path}: line {start + 1} puts a question to the person with its options "
+                    f"in a leg after the first edit -- \"{joined[:90]}…\". The decision is "
+                    f"settled or carried to the merge ask, by {DESIGN_QUESTION_PART}"
+                    f"#{DESIGN_QUESTION_ANCHOR}."
+                )
+    for path in DESIGN_QUESTION_CITERS:
+        if f"03-the-loop.md#{DESIGN_QUESTION_ANCHOR})" not in tree.text.get(path, ""):
+            problems.append(
+                f"{path}: does not cite {DESIGN_QUESTION_PART}#{DESIGN_QUESTION_ANCHOR}, the "
+                "one statement of when a design question may be put."
+            )
+    return problems
+
+
 CHECKS = [
     ("every document has a role", check_every_document_has_a_role),
     ("citations resolve", check_citations_resolve),
@@ -1372,6 +1431,9 @@ CHECKS = [
     ("ruling ordinals are unique and contiguous", check_ruling_ordinals_are_unique_and_contiguous),
     # ⛔ Appended for the record check's reason: the index restates the parts, and is held to them.
     ("the index lists every part as it stands", check_the_index_lists_every_part_as_it_stands),
+    # ⛔ Appended for the record check's reason.
+    ("no leg asks a design question after the first edit",
+     check_no_leg_asks_a_design_question_after_the_first_edit),
 ]
 
 
@@ -2294,6 +2356,35 @@ def _plant_a_ruling_numbered_in_a_digit_int_cannot_read(tree: Tree) -> Tree:
     return _renumber_a_ruling(tree, -1, lambda rows: "²")
 
 
+def _plant_a_review_line_asking_mid_fix(tree: Tree) -> Tree:
+    """The measured line: the reviewing role's step 5 as it read before issue 705."""
+    path = DESIGN_QUESTION_CITERS[1]
+    tree.text[path] += ("\n- **A finding with two readings is surfaced before it is coded**, with "
+                        "the options.\n")
+    return tree
+
+
+def _plant_an_ask_wrapped_across_lines(tree: Tree) -> Tree:
+    path = DESIGN_QUESTION_CITERS[0]
+    tree.text[path] += ("\n- **a bullet whose answer is a decision** — asked\n"
+                        "  with its options and their costs.\n")
+    return tree
+
+
+def _plant_a_citer_that_restates_the_rule(tree: Tree) -> Tree:
+    path = DESIGN_QUESTION_CITERS[1]
+    tree.text[path] = tree.text[path].replace(
+        f"#{DESIGN_QUESTION_ANCHOR})", "#nothing-is-deferred)")
+    return tree
+
+
+def _plant_an_ask_before_the_first_edit(tree: Tree) -> Tree:
+    path = DESIGN_QUESTION_CITERS[0]
+    tree.text[path] += ("\n- a contradiction met before the first edit is asked with its "
+                        "options.\n")
+    return tree
+
+
 VIOLATIONS = [
     ("every document has a role", "a document with no role", _plant_unroled_document),
     ("every document has a role", "a nested document with no role", _plant_unroled_nested_document),
@@ -2366,6 +2457,12 @@ VIOLATIONS = [
      _plant_a_part_grown_past_its_listed_size),
     ("the index lists every part as it stands", "a subsection the index does not list",
      _plant_a_subsection_the_index_omits),
+    ("no leg asks a design question after the first edit", "a review line asking mid-fix",
+     _plant_a_review_line_asking_mid_fix),
+    ("no leg asks a design question after the first edit", "an ask wrapped across two lines",
+     _plant_an_ask_wrapped_across_lines),
+    ("no leg asks a design question after the first edit", "a citer that drops the rule",
+     _plant_a_citer_that_restates_the_rule),
 ]
 
 
@@ -2404,6 +2501,8 @@ EXEMPTIONS = [
      _plant_a_second_table_after_the_record),
     ("the front page names every carrier", "a command shown as an example inside a fence",
      _plant_a_command_shown_inside_a_fence),
+    ("no leg asks a design question after the first edit", "an ask before the first edit",
+     _plant_an_ask_before_the_first_edit),
 ]
 
 

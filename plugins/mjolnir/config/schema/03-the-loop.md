@@ -188,10 +188,10 @@ over on, and the one that ends the returns and that a merge the project's settin
 **The first is the session's own reading and the second is never.**
 
 **Handed over** means: **the implementing session reads the item's own stated acceptance condition
-as answered in the tree, and nothing that condition raised is waiting on a person.** What that
-condition is written as is [below](#what-an-acceptance-condition-is-written-as). It is not the diff
-looking finished — an item whose condition nobody can answer yet has not reached this state, and
-the session says so rather than continuing. Where the item states no such condition, which §4.4
+as answered in the tree, and nothing it raised waits on a person but a decision carried to the
+merge ask.** What that condition is written as is [below](#what-an-acceptance-condition-is-written-as).
+It is not the diff looking finished: an item whose condition nobody can answer yet has not reached
+it, and the session says so. Where the item states no such condition, which §4.4
 makes a legitimate configuration, that is reported as unavailable rather than skipped and the state
 is held against the item's stated outcome instead. This is the one reading on the route the session
 gives about its own work, which the surface refuses for a `done:` check by name (§13). It is
@@ -467,7 +467,9 @@ fourteen to anything choosing between them.
 
 **A work item is delivered whole.** A role that reaches a question it cannot answer **asks**,
 and waits for the answer. It does not note the question, pick a default and carry on, and it does
-not hand the question forward as a follow-up item for the same work.
+not hand the question forward as a follow-up item for the same work. Where in the route a design
+question is put is [the next section](#a-design-question-is-asked-before-the-first-edit-and-never-after-it)'s:
+before the first edit, and after it only through the merge ask, which no merge passes unanswered.
 
 **The asking form is stated, so that asking costs less than deferring:** the question, the options,
 what each one costs, and which the role recommends. A question with no options is the role handing
@@ -523,6 +525,39 @@ gives for authorship: a defect a project can configure away is a defect the tool
 a gap *reads* as diligence, so a role that writes a thorough known-costs section scores better with
 a reader than one that stops and asks, and that version of the defect is the one that survives
 review.
+
+### A design question is asked before the first edit, and never after it
+
+**The person is asked about an item's design before the implementing leg writes its first edit,
+and not again until the merge ask.** Before that edit the questions are the design stage's
+([§ 47](50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)), the go on the
+approach where a project asks for one
+([§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)),
+and the contract stage's questions about the item's own wording, which run before any writer does.
+Measured on an adopter: a reviewing pass, fixing a critic's finding with two readings, stopped
+mid-fix to ask whether a self-service data delete keeps a patient's confirmed bookings, and the
+person answered that the question did not belong there.
+
+⛔ **From the first edit to the merge ask, no leg puts a design question to the person** through
+the harness's question tool or in a reply — the implementing leg, a return, and a reviewing pass
+fixing a finding alike. A decision that arises in that span takes one of two routes:
+
+- **Settled by the role.** Where the item's acceptance wording or the behaviour the code already
+  has supports one reading, the role takes that reading. The reply and the change's body state the
+  choice, the other readings and why this one, and the merge ask names it, so the person decides
+  the merge on it.
+- **Carried to the merge ask.** Where neither settles it, the decision is the person's and the role
+  picks no side. The leg stops without asking: the change is opened with the decision stated in
+  its body, and the merge ask puts it beside the merge. An answer choosing a side is a return to
+  the implementing leg on that side, and nothing merges before the answer.
+
+A decision that could be foreseen from the item is not left for either route: the design stage is
+where it is raised. This section adds no setting, and a project stating nothing is held to it.
+
+The asks other sections own are not design questions and are unchanged by it: a spend, a dispatch's
+go, a model family above the session's, a command a guard holds
+([above](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)), and a stop for the person at a
+spent return budget.
 
 ### An artifact states what is true now
 

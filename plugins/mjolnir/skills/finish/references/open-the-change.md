@@ -95,7 +95,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" integration-branch --repo-root 
 ```
 
 **The summary** is what changed and why it is the answer to the item — not a list of the files
-touched, which the diff already states better. One paragraph, where one will do.
+touched, which the diff already states better. One paragraph, where one will do. ⛔ Each design
+decision the route settled after the first edit is stated there with its other readings and why,
+and each it carried to the merge ask is stated as the person's, by
+[`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
 
 **The test plan is driven, not published.** Every line is something that was actually run, carrying
 its verdict and the tree it ran in, which is

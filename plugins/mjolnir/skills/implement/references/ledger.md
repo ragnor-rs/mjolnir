@@ -18,7 +18,8 @@ Otherwise, in this order:
    ([§ 45](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#the-four-uses)). Run its probes as § 45 states, and read
    `critic.py tally`. Nothing counted ⇒ open the ledger. A counted finding is about the item's own
    wording, which is the person's, so it is a bullet whose answer is a decision: asked in step 7's
-   form, and no ledger is opened over criteria a reader showed cannot be read.
+   form, since this stage runs before the first edit, and no ledger is opened over criteria a
+   reader showed cannot be read.
 3. Open it: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" init --item <the item> --criterion
    <a bullet> --root <work-root>`, with `--criterion` given once per bullet, in the item's order.
 4. ⛔ Classify every criterion before any writer is dispatched, by

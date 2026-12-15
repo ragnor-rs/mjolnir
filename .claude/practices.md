@@ -98,3 +98,10 @@ issue 695: settle and conclusion read once a pass at LIST_SECONDS, serially, and
 
 Looked up at:
 https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
+
+## After an item's first edit a decision is settled and recorded for review, never asked mid-leg
+
+issue 705: the implementing and reviewing legs settle a design decision and disclose it in the merge
+ask; one nothing settles is carried to that ask
+
+Looked up at: https://www.samuelfaj.com/en/blog/when-should-ai-agent-ask-clarifying-question/
