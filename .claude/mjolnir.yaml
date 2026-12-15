@@ -1674,7 +1674,6 @@ documents:
     - document: "plugins/mjolnir/skills/finish/SKILL.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
-        - "plugins/mjolnir/config/schema/04-s1-roots.md"
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
@@ -1685,18 +1684,104 @@ documents:
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
-        - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
-        - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
-        - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
         - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
-        - "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
-        - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
         - "plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
+        - "plugins/mjolnir/skills/finish/references/branch-deletion.md"
+        - "plugins/mjolnir/skills/finish/references/evidence-withdrawn.md"
+        - "plugins/mjolnir/skills/finish/references/first-pass-reply.md"
+        - "plugins/mjolnir/skills/finish/references/local-checks.md"
+        - "plugins/mjolnir/skills/finish/references/merge-ask.md"
+        - "plugins/mjolnir/skills/finish/references/merge-policy.md"
+        - "plugins/mjolnir/skills/finish/references/no-host-runs.md"
+        - "plugins/mjolnir/skills/finish/references/open-the-change.md"
+        - "plugins/mjolnir/skills/finish/references/person-checks.md"
+        - "plugins/mjolnir/skills/finish/references/person-on-host.md"
+        - "plugins/mjolnir/skills/finish/references/qa-batch.md"
+        - "plugins/mjolnir/skills/finish/references/red-run.md"
+        - "plugins/mjolnir/skills/finish/references/release-refused.md"
+        - "plugins/mjolnir/skills/finish/references/several-roots.md"
+        - "plugins/mjolnir/skills/finish/references/squash-subject.md"
+        - "plugins/mjolnir/skills/finish/references/teardown.md"
+        - "plugins/mjolnir/skills/finish/references/type-check.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/branch-deletion.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/evidence-withdrawn.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/first-pass-reply.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/local-checks.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/04-s1-roots.md"
+        - "plugins/mjolnir/config/schema/05-s2-code-host.md"
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
+        - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/merge-ask.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/05-s2-code-host.md"
+        - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/merge-policy.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/no-host-runs.md"
+      may_name: ["plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/open-the-change.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/05-s2-code-host.md"
+        - "plugins/mjolnir/config/schema/09-s6-commit-behaviour.md"
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
+        - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
+        - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
+        - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/person-checks.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/person-on-host.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/qa-batch.md"
+      may_name: ["plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/red-run.md"
+      may_name: ["plugins/mjolnir/config/schema/14-s11-session-context.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/release-refused.md"
+      may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/several-roots.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/04-s1-roots.md"
+        - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/squash-subject.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/teardown.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
+        - "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/type-check.md"
+      may_name: ["plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/gate-work-item/SKILL.md"
       may_name:
