@@ -73,7 +73,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The rail under the authorship rule, and the three halves it cannot reach
   - The pull request title and body
 - 7. Carrier
-  [10-s7-carrier.md](schema/10-s7-carrier.md) · 45.1 KB
+  [10-s7-carrier.md](schema/10-s7-carrier.md) · 46.0 KB
   - An item a project routes to a carrier of its own
   - An item routed to the person
   - Invocation
@@ -96,7 +96,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
 - 9. Day log
   [12-s9-day-log.md](schema/12-s9-day-log.md) · 6.5 KB
 - 10. Branch model
-  [13-s10-branch-model.md](schema/13-s10-branch-model.md) · 89.0 KB
+  [13-s10-branch-model.md](schema/13-s10-branch-model.md) · 88.8 KB
   - Where the work happens
   - Where a tree is created, and how the session comes to be in it
   - What a session standing in a tree can run

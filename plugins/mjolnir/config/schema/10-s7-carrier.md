@@ -489,7 +489,19 @@ needs `probe`. No value lengthens a lease: work still running at its `ttl` loses
 A wait inside the hook is ended by the hook's own time limit, and a guard ended there lets its call
 through unheld. Where the resource states a `wait_up_to` ([§ 10](13-s10-branch-model.md#exclusive-resources)) the refusal
 names the command that waits, which rests until a place is free or the bound is reached, and never
-past the time its caller says it has. A wait that runs out refuses and names who holds the places.
+past the time its caller says it has. A wait that runs out refuses and names who holds the places,
+each with its kind: a session's lease, naming the session, or the probe's, naming the holder where
+the probe prints one. The report of what is held lists them the same way.
+
+⛔ **A wait for a place nothing that holds one can give back stops at its first reading.** That is
+the case where the cap is reached and either no live lease stands behind any place the probe
+counts, or the holders `standing` marks fill the cap alone
+([§ 10](13-s10-branch-model.md#exclusive-resources)). No session will release such a place, so
+waiting out `wait_up_to` gives the next session nothing. The stop names each holder, says no session holds it
+and that freeing it is the person's call, says whether the project stated the holder as standing or
+the wait inferred it from the absent lease, and leaves the line. Measured on one project: a
+standing stack the probe counted held a cap of one for a full hour's wait, and the refusal named
+only a count.
 What the role does with that wait, and with one that ran out, is
 [§ The loop → A go is asked for in the pass](03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 

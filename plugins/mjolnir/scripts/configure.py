@@ -1059,6 +1059,14 @@ ANSWERED_BY: dict[str, Answer] = {
         "Can the resource be asked how many are held? ⚠️ A resource that cannot "
         "is not a resource whose count is zero.",
     ),
+    "branch_model.exclusive_resources.probe_prints": ask(
+        "Does that command print a count, or one line naming each holder? ⚠️ Only named "
+        "holders let a refusal say what holds a place rather than how many.",
+    ),
+    "branch_model.exclusive_resources.standing": ask(
+        "Which of those holders never free by themselves -- a stack kept up on purpose? "
+        "⚠️ Unstated, a wait infers one only where no session's lease stands behind it.",
+    ),
     "branch_model.exclusive_resources.grace": ask(
         "How many seconds after a launch does the resource's own count include it? ⚠️ "
         "Unstated, every live lease is added to that count.",

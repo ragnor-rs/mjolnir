@@ -333,7 +333,10 @@ branch_model:
       cap: 1
       subject: tree
       claimed_by: "<what the command that boots the instance is matched against>"
-      probe: "<prints how many instances are up>"
+      probe: "<prints one line naming each instance that is up>"
+      probe_prints: holders
+      # The main checkout's instance stays up by design, so a wait it alone holds stops at once.
+      standing: ["<what names the main checkout's instance>"]
       # An instance is in the probe's count within a minute of launch, and past that its lease is
       # not added to the count a second time.
       grace: 60
