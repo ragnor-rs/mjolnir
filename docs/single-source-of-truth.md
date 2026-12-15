@@ -178,11 +178,19 @@ points into**: a role settling one sentence against the schema pays for every li
   *and* has subsections, grouped by section with the documents that cite it. Check 6 holds the
   decidable end of this and nothing holds the rest.
 
-⛔ **Neither carries a threshold** — the local half of
+⛔ **Neither carries a threshold in this script** — the local half of
 [`schema § 11`](../plugins/mjolnir/config/schema.md#11-session-context), whose statement that the
 window degrades before it fills carries no number either. A budget is a judgement, and a judgement
-hardcoded in a check is the copy the section below rules out. It is also unenforceable at run
-time: the harness exposes context utilization to no hook but `SessionStart` on a resume.
+hardcoded in a check is the copy the section below rules out.
+
+A budget on the **window** stays refused, because it is also unenforceable at run time: the harness
+exposes context utilization to no hook but `SessionStart` on a resume. A budget on **files** is not
+that budget. Every size is readable from the tree, and the number lives once, in a project's
+configuration rather than in the check, so the documents facet holds it where a project states one
+([`schema § 38`](../plugins/mjolnir/config/schema.md#a-documents-size-held-against-a-budget-the-configuration-states)).
+The printing alone did not stop the growth it was meant to show, which
+[`configuration-surface.md`](configuration-surface.md#why-there-is-no-threshold-on-the-surface)
+measures.
 
 A third report of the same kind is printed by the documents run rather than by this gate: every
 run of words two governed documents carry verbatim, at a length the configuration states
@@ -3930,6 +3938,8 @@ Each check declares which of the three kinds it is, and the run prints the kind 
 | no document leaves a fence open | an opening delimiter with no matching close | computed |
 | a box diagram keeps its edges | where a project turns it on, every corner, tee and cross in a fenced box-character diagram meeting a line that reaches back, columns counted by display width | computed |
 | a quoted sentence is still in its document | the kind that does not work, performed as configured and warned about on every run | quoting |
+| a document keeps its budget | where a project states a budget, every file and `##`/`###` unit a class holds within its ceiling or its target, every baseline entry still needed, and the always-loaded total within its ceiling | computed |
+| the budget only shrinks | where a project states a budget, nothing raised, added or narrowed against the configuration at the merge base, and a first budget naming only what the change leaves unchanged | computed |
 
 The quoting kind is admitted and not refused, as that section rules: refusing it would leave a
 project already carrying such a check unable to state what holds its documents at all. So it runs,
@@ -3991,6 +4001,13 @@ text ([`schema.md
   as a line drawn to a label, so a box whose corner lands on a letter of its own content passes
   ([`schema.md § 38 → A box
   diagram's edges`](../plugins/mjolnir/config/schema.md#a-box-diagrams-edges-held-where-a-project-turns-the-check-on)).
+- **A budget removed whole.** The ratchet reads the budget this change states against the one at
+  the base, so a change deleting the `budget` block has nothing to read against and stays green.
+  That is an edit to the configuration a reviewer reads in the diff
+  ([`schema.md § 38 → A document's size`](../plugins/mjolnir/config/schema.md#a-documents-size-held-against-a-budget-the-configuration-states)).
+- **Whether a size is the right size.** A token is an estimate, characters divided by the
+  configured ratio, and a target is the project's judgement; the check holds a file to the number
+  and says nothing about whether the number is well chosen.
 - **Whether the graph is the right graph.** The rows for this repository were read off the text
   rather than composed, so they assert nothing about the commit that landed them; they assert every
   commit after it — an edge added with no row, and a row whose edge the text dropped, are each a
