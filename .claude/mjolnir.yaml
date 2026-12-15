@@ -1215,6 +1215,67 @@ documents:
       may_name: ["plugins/mjolnir/config/schema.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/SKILL.md"
+      may_name:
+        - "plugins/mjolnir/config/schema.md"
+        - "plugins/mjolnir/skills/file-work-item/references/audience.md"
+        - "plugins/mjolnir/skills/file-work-item/references/built-check.md"
+        - "plugins/mjolnir/skills/file-work-item/references/classification.md"
+        - "plugins/mjolnir/skills/file-work-item/references/contract.md"
+        - "plugins/mjolnir/skills/file-work-item/references/duplicate-append.md"
+        - "plugins/mjolnir/skills/file-work-item/references/exempt.md"
+        - "plugins/mjolnir/skills/file-work-item/references/fit-check.md"
+        - "plugins/mjolnir/skills/file-work-item/references/grouping.md"
+        - "plugins/mjolnir/skills/file-work-item/references/levels.md"
+        - "plugins/mjolnir/skills/file-work-item/references/open-questions.md"
+        - "plugins/mjolnir/skills/file-work-item/references/parent.md"
+        - "plugins/mjolnir/skills/file-work-item/references/priority.md"
+        - "plugins/mjolnir/skills/file-work-item/references/relation.md"
+        - "plugins/mjolnir/skills/file-work-item/references/several-roots.md"
+        - "plugins/mjolnir/skills/file-work-item/references/spec-corpus.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/audience.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/built-check.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/classification.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/contract.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/duplicate-append.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/exempt.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/fit-check.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/grouping.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/levels.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/open-questions.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/parent.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/priority.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/relation.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/several-roots.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/spec-corpus.md"
       may_name: ["plugins/mjolnir/config/schema.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/SKILL.md"
