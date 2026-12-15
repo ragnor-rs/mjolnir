@@ -1919,6 +1919,11 @@ ANSWERED_BY: dict[str, Answer] = {
     "documents.budget.baseline.tokens": ask(
         "And in estimated tokens -- its size today (§ 38).",
     ),
+    "documents.budget.reseed": skip(
+        "A re-seed is the person's ruling on one change that cannot pass a ratchet that only "
+        "shrinks, written by that change and naming where the ruling is recorded (§ 38). A "
+        "first configuration has no base to re-seed against, so setup writes none.",
+    ),
     "documents.budget.always_loaded.frontmatter": ask(
         "Should the text every session is handed before any work be held to a "
         "total -- skill and agent descriptions, what a SessionStart hook prints? "
