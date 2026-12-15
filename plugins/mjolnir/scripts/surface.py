@@ -371,15 +371,15 @@ def self_test() -> int:
     cited = cited_anchors(Path(config.PLUGIN_ROOT) / "skills")
     check("the skills cite the surface", bool(cited), "no citation found under skills/")
     # ... and an anchor a role cites in a reference alone is one of them.
-    with tempfile.TemporaryDirectory() as planted:
-        role = Path(planted, "planted")
+    with tempfile.TemporaryDirectory() as skills_planted:
+        role = Path(skills_planted, "planted")
         Path(role, config.SKILL_REFERENCES).mkdir(parents=True)
         Path(role, config.SKILL_FILE).write_text("# Planted\n", encoding="utf-8")
         Path(role, config.SKILL_REFERENCES, "moved.md").write_text(
             f"See [the rule](../../../config/{SURFACE_NAME}#planted-anchor).\n", encoding="utf-8")
         check("an anchor cited in a reference alone is read",
-              cited_anchors(Path(planted)) == ["planted-anchor"],
-              f"read {cited_anchors(Path(planted))}")
+              cited_anchors(Path(skills_planted)) == ["planted-anchor"],
+              f"read {cited_anchors(Path(skills_planted))}")
     wrong: list[str] = []
     for name in cited:
         code, out, err = _captured(root, f"../../config/{SURFACE_NAME}#{name}")
