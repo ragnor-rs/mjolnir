@@ -271,7 +271,7 @@ tracker:
 | the tracker | the closing reference | the last status |
 |---|---|---|
 | keeps a status beside open and closed | stays, and the item may close at the merge | the port refuses it to every writer that asks through it, a deploy's sweep included, until each held criterion reads passing. ⚠️ A status the host's own automation or a person writes outside the port is not reached, and `held.py hold` names that writer where the project's last status has one |
-| keeps only open and closed | withheld: `held.py closing` gives none, and [§ 3](06-s3-tracker-port.md#what-a-merge-closes-and-the-comparison-that-holds-it)'s comparison counts the item as not meant, so a body, commit or merge text that would close it stops the merge, naming that text | written by the reading that clears the last held criterion: directly where its writer is `automation`, the merge's own, in the withheld reference's place, and asked through the port as any other writer otherwise |
+| keeps only open and closed | withheld: `held.py closing` gives none, and [§ 3](06-s3-tracker-port.md#what-a-merge-closes-and-the-comparison-that-holds-it)'s comparison counts the item as not meant, so a body, commit or merge text that would close it stops the merge, naming that text | written by the reading that clears the last held criterion: directly where its writer — under `writers`, the `rest` class's — is `automation`, the merge's own, in the withheld reference's place, and asked through the port as any other writer otherwise |
 
 A reading is recorded with `held.py reading`, as a comment, and a failing one keeps the item held.
 ⛔ **A hold and a reading count only from the identity the tracker authenticates as**, the

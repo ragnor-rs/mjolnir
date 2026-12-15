@@ -1467,10 +1467,23 @@ class Port:
     # -- a criterion only a deploy target can answer (§ 41)
 
     def status_writer(self, role: str) -> str | None:
-        """The one writer this project names for `role`'s status, or `None` where it names none."""
+        """Who writes `role`'s status for an item whose change landed, or `None` where none does.
+
+        The status's one `writer`, or under `writers` the `rest` class's (§ 4.2): the class an
+        item carrying a change falls in where no `paths` class names it, which is the item a held
+        criterion is on.
+        """
         status = self._mapped_status(role)
-        writer = status.get("writer") if status is not None else None
-        return writer if isinstance(writer, str) else None
+        if status is None:
+            return None
+        writer = status.get("writer")
+        if isinstance(writer, str):
+            return writer
+        for entry in config.as_blocks(status.get("writers")):
+            if entry.get("rest") is True:
+                named = entry.get("writer")
+                return named if isinstance(named, str) else None
+        return None
 
     def state_is_the_record(self) -> bool:
         """Whether open and closed are this tracker's only record of where an item stands."""
@@ -4879,6 +4892,11 @@ def _held_criteria_arms(spec: PortSpec, stated: dict[str, str], check: _Check) -
           tracker(True, [{"author": "outsider", "body": hold}]).closing_reference(7).performed)
     check("composing the reference's form reads no hold",
           tracker(True, None).invoke(LINK_FOR_CLOSE, 7).result == "Closes #7")
+    split = Port(_with_statuses([{"name": "closed", "role": TERMINAL_ROLE, "writers": [
+        {"writer": "automation", "rest": True}, {"writer": PROCEDURE, "empty": True}]}]),
+        spec, stated=stated, adapter=Adapter())
+    check("the last status's writer for a landed change is read off the `rest` class",
+          split.status_writer(TERMINAL_ROLE) == "automation")
     check("an advance to another role reads no hold",
           tracker(False, None, PROCEDURE).advance_to("initial", 7).performed)
 
