@@ -132,8 +132,9 @@ LEG_WORK: dict[str, str] = {
         "dispatched for it, so ask for it below. Stop before the second finishing pass."),
     "tests": (
         "Carry the implementing leg up to its tests and not past them: its design stage, and "
-        "every criterion of the item's ledger left with a confirmed test or "
-        "stood uncovered with its reason (schema § 44). Write no implementation: {count} "
+        "every criterion of the item's ledger classified, and left with a confirmed test, "
+        "with the check the repository already runs, or stood uncovered with its reason "
+        "(schema § 44). Write no implementation: {count} "
         "attempts are cut from this tree after you hand over, each carrying the implementation, "
         "and each is graded by the tests you leave."),
     "attempt": (
@@ -493,7 +494,7 @@ def cut(resolved: reader.Config, item: str, root: str) -> reader.Block:
     """Cut the item's attempt trees from the claim tree's head, its tests laid over each.
 
     ⛔ Refused where fewer than two attempts run, and where a criterion carries neither a
-    confirmed test nor a written reason: an attempt would be graded on nothing for it.
+    confirmed test, a check nor a written reason: an attempt would be graded on nothing for it.
     """
     import claim
     import ledger
@@ -505,12 +506,14 @@ def cut(resolved: reader.Config, item: str, root: str) -> reader.Block:
     held = _held_ledger(resolved, root, item)
     unready = [reader.as_text(entry.get("id")) for entry in reader.as_blocks(held.get("criteria"))
                if entry.get("state") != ledger.UNCOVERED
+               and entry.get("form") != ledger.CHECK_FORM
                and not isinstance(reader.as_block(entry.get("test")).get("confirmed"), dict)]
     if unready:
         raise OrchestrateError(
-            f"criteria {', '.join(unready)} carry no confirmed test and stand uncovered with no "
-            f"reason, so an attempt would be graded on nothing for them. The tests leg leaves "
-            f"each one confirmed or uncovered before the cut ({CITATION}, § 44).")
+            f"criteria {', '.join(unready)} carry no confirmed test and no check and stand "
+            f"uncovered with no reason, so an attempt would be graded on nothing for them. The "
+            f"tests leg leaves each one confirmed, a check or uncovered before the cut "
+            f"({CITATION}, § 44).")
     laid = ledger.test_paths(held)
     try:
         if claim.attempt_trees(root, root):
@@ -597,12 +600,13 @@ def settle(resolved: reader.Config, item: str, root: str) -> reader.Block:
         raise OrchestrateError(str(error)) from error
     # ⛔ The grade recorded nothing, so the claim tree's ledger would still read every tested
     # criterion open over work that passes it, and the goal would spend a return on it. Each
-    # confirmed test is therefore run once more where the work now is, through `record`, the one
-    # path a criterion moves by (§ 44).
+    # confirmed test, and each check, is therefore run once more where the work now is, through
+    # `record`, the one path a criterion moves by (§ 44).
     path = ledger.path_for(resolved, root, item)
     recorded: list[reader.Value] = []
     for entry in reader.as_blocks(held.get("criteria")):
-        if not isinstance(reader.as_block(entry.get("test")).get("confirmed"), dict):
+        if entry.get("form") != ledger.CHECK_FORM and not isinstance(
+                reader.as_block(entry.get("test")).get("confirmed"), dict):
             continue
         ident = reader.as_text(entry.get("id"))
         try:

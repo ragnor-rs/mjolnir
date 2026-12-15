@@ -2,6 +2,10 @@
 
 **`practices.py decide` exits 0** ⇒ the files it lists are read as part of the research, and the item's topics are
 named from them and from the item: each thing the item touches that a practice could govern.
+Where it lists `enforcement` — the project names no source — those of the files that bear on what
+the item touches are read too, and named in the note's `read`: a rule the repository's lint or CI
+already enforces is a stated practice, and a criterion it answers is a check rather than a test
+somebody writes again.
 Where a file read states the practice, that is the answer. Where none does and `lookup` came back
 true, write the question as
 [§ 59 → What a lookup sends](../../../config/schema/65-s59-the-practices-a-projects-software-is.md#what-a-lookup-sends-and-what-it-may-not)
