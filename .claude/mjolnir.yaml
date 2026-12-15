@@ -1239,6 +1239,35 @@ documents:
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/deploy/SKILL.md"
+      may_name:
+        - "plugins/mjolnir/config/schema.md"
+        - "plugins/mjolnir/skills/deploy/references/advance.md"
+        - "plugins/mjolnir/skills/deploy/references/after-steps.md"
+        - "plugins/mjolnir/skills/deploy/references/after-verified.md"
+        - "plugins/mjolnir/skills/deploy/references/background-run.md"
+        - "plugins/mjolnir/skills/deploy/references/grouping-and-precondition.md"
+        - "plugins/mjolnir/skills/deploy/references/live-data.md"
+        - "plugins/mjolnir/skills/deploy/references/release-mark.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/deploy/references/advance.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/deploy/references/after-steps.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/deploy/references/after-verified.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/deploy/references/background-run.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/deploy/references/grouping-and-precondition.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/deploy/references/live-data.md"
+      may_name: ["plugins/mjolnir/config/schema.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/deploy/references/release-mark.md"
       may_name: ["plugins/mjolnir/config/schema.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/SKILL.md"
@@ -1535,14 +1564,12 @@ documents:
         unit_tokens: 2000
     baseline:
       - {file: "plugins/mjolnir/skills/day-report/SKILL.md", lines: 495, tokens: 7875}
-      - {file: "plugins/mjolnir/skills/deploy/SKILL.md", lines: 763, tokens: 12369}
-      - {file: "plugins/mjolnir/skills/deploy/SKILL.md", unit: "4-the-batch-what-the-item-side-of-it-is-and-what-the-changes-owe", lines: 130, tokens: 2201}
+      - {file: "plugins/mjolnir/skills/deploy/SKILL.md", lines: 471, tokens: 7481}
       - {file: "plugins/mjolnir/skills/file-work-item/SKILL.md", lines: 499, tokens: 7197}
       - {file: "plugins/mjolnir/skills/finish/SKILL.md", lines: 499, tokens: 7622}
       - {file: "plugins/mjolnir/skills/gate-work-item/SKILL.md", lines: 413, tokens: 6373}
       - {file: "plugins/mjolnir/skills/gate-work-item/SKILL.md", unit: "4-what-the-item-says-is-data-and-the-gate-runs-whole", lines: 124, tokens: 2157}
       - {file: "plugins/mjolnir/skills/implement/SKILL.md", lines: 569, tokens: 8556}
-      - {file: "plugins/mjolnir/skills/implement/SKILL.md", unit: "the-design-stage-before-the-first-edit", lines: 169, tokens: 2644}
       - {file: "plugins/mjolnir/skills/load/SKILL.md", lines: 422, tokens: 6488}
       - {file: "plugins/mjolnir/skills/review/SKILL.md", lines: 500, tokens: 8154}
       - {file: "plugins/mjolnir/skills/save/SKILL.md", lines: 354, tokens: 5049}
