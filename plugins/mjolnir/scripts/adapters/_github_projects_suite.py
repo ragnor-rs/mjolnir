@@ -84,6 +84,7 @@ from adapters.github_projects import (  # noqa: E402
     set_field,
     set_labels,
     set_state,
+    close_item,
     values_by_field,
 )
 
@@ -245,6 +246,7 @@ def _issue_payload(
     status: str | None = "Todo",
     on_board: bool = True,
     project_number: int = 0,
+    state: str = "OPEN",
 ) -> Block:
     """What `ITEM_QUERY` answers, in the shape the host answers it.
 
@@ -271,7 +273,7 @@ def _issue_payload(
                 "number": number,
                 "title": "an item",
                 "body": "what it is",
-                "state": "OPEN",
+                "state": state,
                 "url": f"https://example.invalid/issues/{number}",
                 "labels": _page_of([{"name": "port"}]),
                 "assignees": _page_of([{"login": "somebody"}]),
@@ -1496,6 +1498,28 @@ def self_test() -> int:
         "and nothing was written for it",
         not writes(unknown),
         f"called {unknown.calls}",
+    )
+
+    # --- `close_item`: the issue's own state, which no column writes ---------
+    def closes(host: _Host) -> list[list[str]]:
+        return [args for args in host.sent if args[:2] == ["issue", "close"]]
+
+    _boards.clear()
+    open_one = _Host({"Item": _issue_payload(7, status="Done"), "issue close": ""})
+    with_host(open_one, lambda: close_item(7))
+    check(
+        "`close_item` closes the open issue behind a card, with the reason `completed`",
+        [args[-2:] for args in closes(open_one)] == [["--reason", "completed"]],
+        f"sent {open_one.sent!r}",
+    )
+    _boards.clear()
+    shut = _Host({"Item": _issue_payload(7, status="Done", state="CLOSED"),
+                  "issue close": ""})
+    with_host(shut, lambda: close_item(7))
+    check(
+        "and leaves an issue already closed alone, since this host fails that close",
+        not closes(shut),
+        f"sent {shut.sent!r}",
     )
 
     _boards.clear()

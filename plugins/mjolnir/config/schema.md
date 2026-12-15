@@ -50,9 +50,10 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - An edge is a relation, and a body keeps the reasoning about it
   - A relation that blocks nothing
 - 4. Work-item facets
-  [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md) · 48.1 KB
+  [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md) · 49.8 KB
   - 4.1 Type
   - 4.2 Status — an ordered set of `(name, role, writer)`
+  - An item answered with no change
   - 4.3 Estimate
   - 4.4 Template
   - 4.5 Due date
@@ -61,8 +62,9 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - 4.8 Grouping — what a set of items is planned into
   - 4.9 Classification — the closed set of labels an item is filed under
 - 5. Readiness gate — an ordered predicate list
-  [08-s5-readiness-gate--an-ordered-predicate.md](schema/08-s5-readiness-gate--an-ordered-predicate.md) · 12.9 KB
+  [08-s5-readiness-gate--an-ordered-predicate.md](schema/08-s5-readiness-gate--an-ordered-predicate.md) · 15.0 KB
   - The mark that says an item is not ready, and the two roles that read it
+  - A label that yields once its grouping is exhausted
   - An item filed with its questions open
 - 6. Commit behaviour
   [09-s6-commit-behaviour.md](schema/09-s6-commit-behaviour.md) · 16.5 KB
@@ -72,7 +74,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - The rail under the authorship rule, and the three halves it cannot reach
   - The pull request title and body
 - 7. Carrier
-  [10-s7-carrier.md](schema/10-s7-carrier.md) · 45.1 KB
+  [10-s7-carrier.md](schema/10-s7-carrier.md) · 46.8 KB
   - An item a project routes to a carrier of its own
   - An item routed to the person
   - Invocation
@@ -80,6 +82,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - What a hook can establish about the role it is running under
   - What a hook refuses, and the record it reads
   - Every route to a merge is held to the one record
+  - A done check a person answers holds the merge before the ask does
   - A merge put to the person at the prompt, and the record it leaves
   - Which direction a guard fails in
   - A lease on an exclusive resource, and the exit paths that release it
@@ -329,7 +332,7 @@ and size, and the subsections it holds; a citation names the part's file and a h
   - Where it is kept
   - What the ledger's carrier holds, and what it never decides
 - 45. The critic, and the reader that judges work it did not write
-  [48-s45-the-critic-and-the-reader-that-judges.md](schema/48-s45-the-critic-and-the-reader-that-judges.md) · 8.7 KB
+  [48-s45-the-critic-and-the-reader-that-judges.md](schema/48-s45-the-critic-and-the-reader-that-judges.md) · 8.8 KB
   - The four uses
   - Read-only by its tool list, never by an instruction
   - A critic critiques and never fixes

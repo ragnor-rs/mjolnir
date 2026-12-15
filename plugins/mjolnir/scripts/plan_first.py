@@ -36,7 +36,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Optional, TypedDict
 
@@ -283,7 +283,7 @@ def _stops(gate: Gate, item: str, naming: Namer) -> tuple[list[str], Optional[st
 
 def question_for(plan: save.Plan, candidates: Optional[list[str]],
                  name: Optional[Namer] = None, gate: Optional[Gate] = None,
-                 ungated: str = UNGATED) -> Question:
+                 ungated: str = UNGATED, yielding: Sequence[str] = ()) -> Question:
     """The question a recorded plan puts: the plan's item, the ordering's candidate, or other work.
 
     ⛔ Nothing here decides whether the ordering's candidate serves the plan: that is the
@@ -292,7 +292,8 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     ⛔ An item offered to claim is one the readiness list admits, by the restoring role's own
     walk (`load.next_offered`), or it is said not to have been gated and why: the ordering offers
     and does not gate, so its first line can be an item the start would stop on (§ 12). `gate` is
-    None where no list was read, and `ungated` then says why.
+    None where no list was read, and `ungated` then says why. ⛔ A candidate held only by a label
+    in `yielding` is offered once nothing else is, saying the start reads its grouping (§ 5).
     """
     import load  # noqa: PLC0415 -- the one walk of the ordering through the gate
 
@@ -304,9 +305,14 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     cut = False
     if candidates:
         walked = load.next_offered("", [], orderer=lambda _root: (list(candidates), "read"),
-                                   gate=gate, namer=naming)
+                                   gate=gate, namer=naming, yielding=yielding)
         first, passed_over = walked["item"], walked["passed_over"]
         first_unchecked = ungated if gate is None else walked["unchecked"]
+        if walked["yielded"]:
+            first_unchecked = (
+                f"it carries {', '.join(f'`{one}`' for one in walked['yielded'])}, which "
+                "yields only where nothing else in its grouping is takeable; nothing else in the "
+                f"order was, and the start reads its grouping before it claims ({first_unchecked})")
         cut = walked["cut"]
         if cut:
             first_unchecked = None
@@ -585,6 +591,17 @@ def read_ordering(root: str) -> OrderingReading:
     return milestone.ordering(resolved)
 
 
+def read_yielding(root: str) -> list[str]:
+    """The labels the configuration at `root` states yield once their grouping is exhausted (§ 5)."""
+    import config  # noqa: PLC0415 -- only a recorded plan reads the gate
+    import load  # noqa: PLC0415 -- the one reading of the readiness list
+
+    try:
+        return load.yielding_labels(config.load(root).get("readiness"))
+    except (config.ConfigError, OSError, ValueError):
+        return []
+
+
 def read_gate(root: str) -> tuple[Optional[Gate], str]:
     """The readiness gate the configuration at `root` states, by the restoring role's reading.
 
@@ -674,7 +691,8 @@ def decide(
     gate, ungated = (gating or read_gate)(root)
     # The question is built whatever arm is taken: where the start takes an item and the gate
     # then stops every one it may take, this is the question it puts.
-    question = question_for(plan, free, name, gate, ungated or UNGATED)
+    question = question_for(plan, free, name, gate, ungated or UNGATED,
+                            read_yielding(root) if gating is None else ())
     blank["question"] = question
     where = (
         f"in the main checkout, on `{found['stated_on']}`, this branch having none of its own"
@@ -1351,6 +1369,15 @@ def self_test() -> int:
         suite.ok("a grouping value is named as a whole word, a closing full stop included",
                  values_in("works on 0.2.0.", ["0.2.0"]) == ["0.2.0"]
                  and values_in("on 10.2.0 and 0.2.0-dev", ["0.2.0"]) == [])
+        held_by_hand = question_for(_plan("upkeep"), ["65", "66"], None, _gate)
+        yielded_by_hand = question_for(_plan("upkeep"), ["65", "66"], None, _gate,
+                                       yielding=["hands-on"])
+        suite.ok("a candidate held only by a yielding label is offered once nothing else in the "
+                 "order is, saying the start reads its grouping, and held otherwise",
+                 held_by_hand["offered_item"] is None
+                 and yielded_by_hand["offered_item"] == "65"
+                 and "yields only where" in str(yielded_by_hand["offered_unchecked"]),
+                 repr([held_by_hand["offered_item"], yielded_by_hand["offered_unchecked"]]))
         suite.ok("the candidate offered is the first the readiness list admits, each one passed "
                  "over named with what stopped it", _holds_gated(_gated_question))
         suite.ok("a candidate offered ungated, or unread by the gate, says it was not gated",

@@ -1331,17 +1331,23 @@ def _changed_paths(paths: Sequence[object], key: str) -> list[str]:
     return list({path: None for path in checked})
 
 
-def classed_writers(status: Block, paths: list[str]) -> list[Value]:
+def classed_writers(status: Block, paths: list[str], empty: bool = False) -> list[Value]:
     """The writers whose class covers one change whole (§ 4.2).
 
     One member is the writer this item's move belongs to; none and several are
     each a refusal the port words. ⛔ `every` changed path and never `any`, which
     is § 30's rule and is why `rest` exists: a change split between two classes
     is inside neither. ⛔ And `rest` answers only where a path was handed over --
-    an empty change is inside no class, the remainder included, since the
+    an empty path list is inside no class, the remainder included, since the
     remainder would otherwise claim every item nobody described.
+
+    ⛔ `empty` is the ask *stating* that the item's change is empty, which an
+    empty path list never does: only the entry stating `empty: true` answers it,
+    and `rest` never does (§ 4 → An item answered with no change).
     """
     entries = [as_block(entry) for entry in as_list(status[STATUS_WRITERS])]
+    if empty:
+        return [entry["writer"] for entry in entries if entry.get(CLASS_EMPTY)]
     held = _changed_paths(paths, f"statuses.{STATUS_WRITERS}")
     if not held:
         return []
@@ -1840,6 +1846,17 @@ def _gate_entries(data: Block, *checks: str) -> list[tuple[int, Block]]:
     ]
 
 
+def _yields(entry: Block) -> bool:
+    """Whether a `readiness` entry is a label that yields once its grouping is exhausted (§ 5)."""
+    return entry.get(YIELDS_KEY, YIELDS_NEVER) != YIELDS_NEVER
+
+
+def _marks(data: Block) -> list[tuple[int, Block]]:
+    """The `label_absent` entries that can be § 5's mark: every one that never yields."""
+    return [(index, entry) for index, entry in _gate_entries(data, MARK_CHECK)
+            if not _yields(entry)]
+
+
 def _mappable_facets(facts: Facts) -> list[str]:
     """§ 4's facets a grouping default may be mapped from: those listing `values`.
 
@@ -2098,8 +2115,14 @@ def _grouping_facet(data: Block, facts: Facts) -> dict[str, Block]:
     # needed before a branch is cut. ⚠️ The reason quoted is the **project's
     # own**: `absent_reason` says why it plans in no grouping, and that is the
     # sentence whoever configured this gate has to read.
-    for index, entry in _gate_entries(data, IN_GROUPING_CHECK, GROUPING_REF_CHECK):
+    # ⛔ A label that yields once its grouping is exhausted reads the same facet
+    # the two checks do, so it is held to the same three refusals.
+    yielding = [(index, entry) for index, entry in _gate_entries(data, MARK_CHECK)
+                if _yields(entry)]
+    for index, entry in _gate_entries(data, IN_GROUPING_CHECK, GROUPING_REF_CHECK) + yielding:
         check = entry["check"]
+        if _yields(entry):
+            check = f"{MARK_CHECK}` with `{YIELDS_KEY}: {YIELDS_EXHAUSTED}"
         named = entry.get(GROUPING_ENTRY_KEY)
         if not carried:
             # ⛔ The **facet's** key and not the gate entry's, which is where
@@ -3017,7 +3040,7 @@ class Config:
         `ask`, where the filing role sets no mark.
         """
         mode = self.get(f"{OPEN_QUESTIONS_KEY}.mode")
-        marks = _gate_entries({"readiness": self.get("readiness")}, MARK_CHECK)
+        marks = _marks({"readiness": self.get("readiness")})
         marked = mode == OPEN_QUESTIONS_MARKED
         return {
             "mode": mode,
@@ -5628,6 +5651,14 @@ OPEN_QUESTIONS_KEY = "open_questions"
 OPEN_QUESTIONS_MARKED = "file_marked"
 OPEN_QUESTIONS_SECTION = "section"
 MARK_CHECK = "label_absent"
+# § 5's `yields` on a label entry: `never`, the label stopping the item whatever
+# else is takeable, or once the item's grouping is exhausted. ⛔ A yielding
+# label is never the mark: an item held for questions nobody answered is held
+# however its grouping stands, so the mark is read off the entries that never
+# yield.
+YIELDS_KEY = "yields"
+YIELDS_NEVER = "never"
+YIELDS_EXHAUSTED = "grouping_exhausted"
 SPEC_CORPUS_CARRIER = f"{SPEC_CORPUS_KEY}.carrier"
 SPEC_CORPUS_REPOSITORY = "repository"
 SPEC_CORPUS_GROUPING = f"{SPEC_CORPUS_KEY}.{GROUPING_ENTRY_KEY}"
@@ -5647,6 +5678,11 @@ CLOSE_OUT_ROLE = "close_out"
 # and the class that covers what no other entry does.
 STATUS_WRITERS = "writers"
 CLASS_REST = "rest"
+CLASS_EMPTY = "empty"
+# The writers that act on a change: none of them acts on an item answered with
+# no change, so none may hold the `empty` class (§ 4 → An item answered with no
+# change).
+CHANGE_WRITERS = ("automation", "deploy", "sweep")
 
 # § 30's block and the three keys under it. ⛔ The two facets a class is built out
 # of are named here because a class entry's keys are **not** walked off the
@@ -11194,7 +11230,7 @@ def _validate_open_questions(data: Block) -> None:
     written_on = _get(data, f"{OPEN_QUESTIONS_KEY}.written_on")
     heading = _get(data, f"{OPEN_QUESTIONS_KEY}.heading")
     if mode == OPEN_QUESTIONS_MARKED:
-        marks = _gate_entries(data, MARK_CHECK)
+        marks = _marks(data)
         if len(marks) != 1:
             held = (
                 "configures none" if not marks else
@@ -14125,18 +14161,19 @@ def _held_to_a_status_writers(status: Block, where: str, facts: Facts) -> None:
     allowed = [w for w in vocabulary(facts, "writer", "a status writer") if w != "never"]
     seen: set[str] = set()
     claimed: dict[str, str] = {}
-    remainder = None
+    remainder: str | None = None
+    emptied: str | None = None
     for index, entry in enumerate(entries):
         each = f"{at}[{index}]"
         if not isinstance(entry, dict):
             raise ConfigError(each, "must be a mapping of a writer and its class (§ 4.2).")
         for key in entry:
-            if key not in ("writer", "paths", CLASS_REST):
+            if key not in ("writer", "paths", CLASS_REST, CLASS_EMPTY):
                 raise ConfigError(
                     f"{each}.{key}",
                     "is not a key of a classed writer; § 4.2 states `writer` and "
-                    f"one of `paths` and `{CLASS_REST}`. A key nothing reads is a "
-                    "narrowing nothing performs.",
+                    f"one of `paths`, `{CLASS_REST}` and `{CLASS_EMPTY}`. A key "
+                    "nothing reads is a narrowing nothing performs.",
                 )
         writer = entry.get("writer")
         if not isinstance(writer, str) or writer not in allowed:
@@ -14152,27 +14189,42 @@ def _held_to_a_status_writers(status: Block, where: str, facts: Facts) -> None:
                 "has one class, and its globs belong in one list (§ 4.2).",
             )
         seen.add(writer)
-        if ("paths" in entry) == (CLASS_REST in entry):
+        stated = [key for key in ("paths", CLASS_REST, CLASS_EMPTY) if key in entry]
+        if len(stated) != 1:
+            named = " and ".join(f"`{key}`" for key in stated) or "none"
             raise ConfigError(
                 each,
-                f"states {'both' if 'paths' in entry else 'neither'} of `paths` and "
-                f"`{CLASS_REST}`; § 4.2 takes exactly one, the class being what "
-                "separates this writer from the others.",
+                f"states {named} of `paths`, `{CLASS_REST}` and `{CLASS_EMPTY}`; "
+                "§ 4.2 takes exactly one, the class being what separates this "
+                "writer from the others.",
             )
-        if CLASS_REST in entry:
-            if entry[CLASS_REST] is not True:
+        for flag, held_by in ((CLASS_REST, remainder), (CLASS_EMPTY, emptied)):
+            if flag not in entry:
+                continue
+            if entry[flag] is not True:
                 raise ConfigError(
-                    f"{each}.{CLASS_REST}",
-                    f"is {entry[CLASS_REST]!r}; it takes `true` and is otherwise "
+                    f"{each}.{flag}",
+                    f"is {entry[flag]!r}; it takes `true` and is otherwise "
                     "left out (§ 4.2).",
                 )
-            if remainder is not None:
+            if held_by is not None:
                 raise ConfigError(
-                    f"{each}.{CLASS_REST}",
-                    f"is stated by {remainder!r} already. Two remainders are one "
-                    "class with two writers (§ 4.2).",
+                    f"{each}.{flag}",
+                    f"is stated by {held_by!r} already. Two entries stating "
+                    f"`{flag}` are one class with two writers (§ 4.2).",
                 )
+        if CLASS_REST in entry:
             remainder = writer
+            continue
+        if CLASS_EMPTY in entry:
+            if writer in CHANGE_WRITERS:
+                raise ConfigError(
+                    f"{each}.writer",
+                    f"is {writer!r} on the `{CLASS_EMPTY}` class. That writer acts on "
+                    "a change, and an item answered with no change has none, so it "
+                    "would never make the move (§ 4 → An item answered with no change).",
+                )
+            emptied = writer
             continue
         globs = entry["paths"]
         if not isinstance(globs, list) or not globs:
@@ -15713,6 +15765,20 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                 f"{where}.on_fail",
                 f"is {entry['on_fail']!r}; the surface allows {' | '.join(on_fail)}.",
             )
+        if YIELDS_KEY in entry:
+            yields = vocabulary(facts, YIELDS_KEY, "when a readiness label yields")
+            if entry[YIELDS_KEY] not in yields:
+                raise ConfigError(
+                    f"{where}.{YIELDS_KEY}",
+                    f"is {entry[YIELDS_KEY]!r}; the surface allows {' | '.join(yields)}.",
+                )
+            if entry["check"] != MARK_CHECK:
+                raise ConfigError(
+                    f"{where}.{YIELDS_KEY}",
+                    f"is stated on `{entry['check']}`, and only a `{MARK_CHECK}` entry yields "
+                    "(§ 5): what yields is a label marking an item somebody would rather take "
+                    "than nothing, and no other check reads a mark of that kind.",
+                )
 
     # § 2. Where this project's jobs run, walked for its refusals alone -- the
     # value is read back through the accessor by whatever needs it. ⛔ Called
@@ -25297,6 +25363,17 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("two remainders", "statuses[0].writers[1].rest",
          _classed({"writer": "procedure", "rest": True},
                   {"writer": "deploy", "rest": True})),
+        ("a classed writer stating the remainder and the empty change",
+         "statuses[0].writers[1]",
+         _classed(TWO_WRITERS[0], {"writer": "deploy", "rest": True, "empty": True})),
+        ("an empty-change class that is not `true`", "statuses[0].writers[1].empty",
+         _classed(TWO_WRITERS[0], {"writer": "deploy", "empty": "yes"})),
+        ("an empty-change class held by a writer that acts on a change",
+         "statuses[0].writers[1].writer",
+         _classed(TWO_WRITERS[0], {"writer": "deploy", "empty": True})),
+        ("two empty-change classes", "statuses[0].writers[1].empty",
+         _classed({"writer": "procedure", "empty": True},
+                  {"writer": "deploy", "empty": True})),
         ("a class with no glob", "statuses[0].writers[1].paths",
          _classed(TWO_WRITERS[0], {"writer": "deploy", "paths": []})),
         ("a class whose glob matches everything", "statuses[0].writers[1].paths[0]",
@@ -26901,6 +26978,16 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("readiness", [{"check": "vibes", "stop": "…"}])),
         ("an on_fail outside its alternation", "readiness[0].on_fail",
          at("readiness", [{"check": "state_is", "on_fail": "shout", "stop": "…"}])),
+        ("a yields outside its alternation", f"readiness[0].{YIELDS_KEY}",
+         at("readiness", [{"check": MARK_CHECK, "label": "x", YIELDS_KEY: "sometimes",
+                           "stop": "…"}])),
+        ("a yields on a check that names no label", f"readiness[0].{YIELDS_KEY}",
+         at("readiness", [{"check": "state_is", YIELDS_KEY: YIELDS_EXHAUSTED, "stop": "…"}])),
+        ("a yielding label naming no grouping while the project carries several",
+         "readiness[0]",
+         lambda data: at("readiness", [{"check": MARK_CHECK, "label": "x",
+                                        YIELDS_KEY: YIELDS_EXHAUSTED, "stop": "…"}])(
+             _two_groupings(data))),
         ("a done list that is not a list", "done", at("done", "green")),
         ("a done entry that is not a block", "done[0]", at("done", ["merged"])),
         ("a done entry with no check", "done[0].check",
@@ -31530,6 +31617,17 @@ def _open_questions_suite(check: Callable[[str, bool, str], None]) -> None:
     asking = _with_marks(_a_valid_example(), 2, mode="ask")
     check("ask loads beside any number of label_absent entries",
           _refused(asking) is None, f"refused on {_refused(asking)!r}")
+    # ⛔ A label that yields once its grouping is exhausted is never the mark, so one
+    # beside the mark leaves exactly one to file under (§ 5).
+    beside = _with_marks(_a_valid_example(), 1, mode="file_marked")
+    gate = beside["readiness"]
+    if isinstance(gate, list):
+        gate.append({"check": MARK_CHECK, "label": "by-hand", YIELDS_KEY: YIELDS_EXHAUSTED,
+                     "stop": "…"})
+    beside_said = _refused(beside)
+    check("file_marked beside a yielding label loads, and takes the mark that never yields",
+          beside_said is None and answered(beside)["label"] == f"{PLANTED_MARK}-0",
+          f"refused on {beside_said!r}")
     for count, label in ((0, "no"), (2, "two")):
         data = _with_marks(_a_valid_example(), count, mode="file_marked")
         said = _refusal_said(data)

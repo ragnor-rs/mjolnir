@@ -1782,7 +1782,12 @@ ADAPTER = port.Adapter(binder=bind, operations={
 # `link_relation` and `read_relations` join the dependency's pair for its reason:
 # with no relation between two cards there is no link type to name, so a relation
 # that blocks nothing stays prose on the card, which is § 3's stated fallback.
+#
+# `close_item` is absent because a card has no closed state apart from its list:
+# its status is the list, which `set_state` already moved to `terminal`, and
+# archiving it is a different act that hides it from the board.
 DELIBERATELY_ABSENT = (
+    "close_item",
     "link_dependency",
     "read_blockers",
     "link_relation",
