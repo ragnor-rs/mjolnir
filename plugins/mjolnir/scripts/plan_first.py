@@ -44,6 +44,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import named_work  # noqa: E402 -- the one rendering of an item named for the person
 import save  # noqa: E402 -- the plan's one reading, never a second one
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
@@ -75,6 +76,8 @@ Reader = Callable[[str], save.PlanReading]
 # The ordering's lines, or None with why it could not be read.
 OrderingReading = tuple[Optional[list[str]], str]
 Orderer = Callable[[str], OrderingReading]
+# An item's title as the tracker holds it, or None with why it went unread.
+Titler = Callable[[str], "tuple[Optional[str], Optional[str]]"]
 
 # What the claim says of each candidate: (state, detail), the state one of the four below.
 FREE, HELD, LANDED, UNREAD_CLAIM = "free", "held", "landed", "unread"
@@ -141,6 +144,8 @@ class Decision(TypedDict):
     unestablished: Optional[str]
     candidates: list[str]
     dropped: list[Dropped]
+    candidates_named: list[str]
+    steps_named: list[str]
     ordering_unread: Optional[str]
     take: Optional[str]
     take_step: Optional[int]
@@ -196,31 +201,95 @@ def recommend(
     return chosen[0], chosen[1], False, missing
 
 
-def question_for(plan: save.Plan, candidates: Optional[list[str]]) -> Question:
+Namer = Callable[[str], str]
+
+
+def held_titles(titles: Titler) -> Titler:
+    """`titles`, each identifier read once however often it is named."""
+    held: dict[str, tuple[Optional[str], Optional[str]]] = {}
+
+    def read(identifier: str) -> tuple[Optional[str], Optional[str]]:
+        bare = _bare(identifier)
+        if bare not in held:
+            held[bare] = titles(bare)
+        return held[bare]
+
+    return read
+
+
+def namer_from(titles: Titler) -> Namer:
+    """Each identifier named for the person with its title (§ 8)."""
+    def name(identifier: str) -> str:
+        title, why = titles(identifier)
+        return named_work.named(_bare(identifier), title, why)
+
+    return name
+
+
+def _unasked(identifier: str) -> str:
+    """An identifier named where no tracker was asked: its title said to be unread."""
+    return named_work.named(_bare(identifier), None, "no tracker was asked")
+
+
+def read_titles(root: str) -> Titler:
+    """Each item's title through the tracker port's `read_item`, by the restoring role's reading.
+
+    ⛔ A port that cannot be loaded leaves every title unread, said so per item, and never a bare
+    number (§ 8).
+    """
+    import load  # noqa: PLC0415 -- the one reading of an item's title
+    import port  # noqa: PLC0415 -- asked only where a plan is recorded
+
+    try:
+        tracker = port.load(root)
+    except Exception as error:  # noqa: BLE001 -- the port's absence is reported per title
+        why = f"the tracker could not be reached ({type(error).__name__})"
+        return lambda _identifier: (None, why)
+    return load.titles_from(tracker, root)
+
+
+def _steps_named(steps: list[str], titles: Titler, key: Optional[str]) -> list[str]:
+    """The plan's steps with every piece of work they name followed by its title.
+
+    ⛔ Found by the grammar the question guard reads (`named_work`), never by `IDENTIFIER`: that
+    pattern also matches what is no item (an encoding's name), which `recommend` alone filters,
+    and it misses work named in words (*PR 598*), so a step shown through it is either asked
+    about a token or left bare.
+    """
+    def title_of(identifier: str) -> str:
+        return named_work.title_part(*titles(identifier))
+
+    return [named_work.titled_text(step, title_of, key) for step in steps]
+
+
+def question_for(plan: save.Plan, candidates: Optional[list[str]],
+                 name: Optional[Namer] = None) -> Question:
     """The question a recorded plan puts: the plan's item, the ordering's candidate, or other work.
 
     ⛔ Nothing here decides whether the ordering's candidate serves the plan: that is the
     person's call on their own words (§ 12). Whether a step is already done is not read here.
+    ⛔ Every item an option names carries its title, or says it is unread (§ 8).
     """
+    naming = name or _unasked
     item, place, unchecked, missing = recommend(plan["steps"], candidates)
     first = candidates[0] if candidates else None
     options: list[Option] = []
     if item is not None and first is not None and _bare(item) == _bare(first):
         options.append({
-            "label": f"Take {first}: step {place} of the plan names it and the ordering offers "
-                     "it first",
+            "label": f"Take {naming(first)}: step {place} of the plan names it and the ordering "
+                     "offers it first",
             "claims": first, "recommended": True,
         })
     else:
         if item is not None:
             checked = " (the ordering could not be read to check it)" if unchecked else ""
             options.append({
-                "label": f"Take {item}, which step {place} of the plan names{checked}",
+                "label": f"Take {naming(item)}, which step {place} of the plan names{checked}",
                 "claims": item, "recommended": True,
             })
         if first is not None:
             options.append({
-                "label": f"Take {first}, the ordering's first candidate",
+                "label": f"Take {naming(first)}, the ordering's first candidate",
                 "claims": first, "recommended": False,
             })
     options.append({
@@ -426,25 +495,28 @@ def read_ordering(root: str) -> OrderingReading:
 
 def decide(
     root: str, named: Optional[str], reader: Optional[Reader] = None,
-    orderer: Optional[Orderer] = None, claims: Optional[Claims] = None,
-    grouper: Optional[Grouper] = None, members: Optional[Members] = None,
+    orderer: Optional[Orderer] = None, titles: Optional[Titler] = None,
+    claims: Optional[Claims] = None, grouper: Optional[Grouper] = None,
+    members: Optional[Members] = None,
 ) -> Decision:
     """Which of § 12's four cases a start is in, the plan read before the ordering.
 
     ⛔ An item named is never read against the plan, and the ordering is read here only where a
-    plan is recorded: with none, the start reads it as it always has. ⛔ Where it is read, a
+    plan is recorded: with none, the start reads it as it always has. Titles are read only there
+    too, for every candidate and every identifier the plan names (§ 8). ⛔ Where it is read, a
     candidate whose claim is not free is dropped before anything is offered or taken.
     """
     blank: Decision = {
         "case": NAMED, "exit": GOES_ON, "plan": None, "plan_path": None, "stated_on": None,
         "from_checkout": False, "unestablished": None, "candidates": [], "dropped": [],
+        "candidates_named": [], "steps_named": [],
         "ordering_unread": None, "take": None, "take_step": None, "takeable": [], "question": None,
         "report": [],
     }
     if named:
         blank["report"] = [
-            f"Item {named} is named on the invocation, which already chose it: the plan is not "
-            f"read against it ({CITATION})."
+            "The item named on the invocation already chose the work: the plan is not read "
+            f"against it ({CITATION})."
         ]
         return blank
     found = (reader or save.read_plan)(root)
@@ -481,11 +553,15 @@ def decide(
         free, blank["dropped"] = free_only(
             list(candidates), (claims or read_claims)(root, list(candidates)))
     blank["candidates"] = list(free or [])
+    read = held_titles(titles or read_titles(root))
+    name = namer_from(read)
+    blank["candidates_named"] = [name(one) for one in blank["candidates"]]
+    blank["steps_named"] = _steps_named(plan["steps"], read, named_work.project_key(root))
     where = (
         f"in the main checkout, on `{found['stated_on']}`, this branch having none of its own"
         if found["from_checkout"] else f"on `{found['stated_on']}`"
     )
-    dropped_lines = [f"Candidate {one['item']} is not offered: {one['why']}."
+    dropped_lines = [f"Candidate {name(one['item'])} is not offered: {one['why']}."
                      for one in blank["dropped"]]
     place, named_here, valued = current_step(
         plan["steps"], (grouper or read_grouping)(root)["values"])
@@ -495,14 +571,15 @@ def decide(
         listed, listed_why = (members or read_members)(root, value)
         takeable, routed = grouping_take(free, value, listed)
         take = takeable[0] if takeable else None
-        passed_over = [f"Candidate {one['item']} is not taken: {one['why']}." for one in routed]
+        passed_over = [f"Candidate {name(one['item'])} is not taken: {one['why']}."
+                       for one in routed]
         if take is not None:
             blank.update({"case": TAKES, "exit": GOES_ON, "take": take, "take_step": place,
                           "takeable": takeable})
             blank["report"] = [
                 f"A plan the person stated {plan['stated']} is recorded {where}. Its step "
                 f"{place} reads \"{plan['steps'][place - 1]}\", which names {value}, so the start "
-                f"takes {take}, the first free candidate the ordering offers in {value}, without "
+                f"takes {name(take)}, the first free candidate the ordering offers in {value}, without "
                 f"a question ({CITATION}). Where the gate stops it, the next of "
                 f"{', '.join(takeable)} is tried, and none left puts the question.",
                 *dropped_lines, *passed_over,
@@ -514,7 +591,7 @@ def decide(
             + ", so the question is put.")
     blank["case"] = RECORDED
     blank["exit"] = ASKS
-    question = question_for(plan, free)
+    question = question_for(plan, free, name)
     blank["question"] = question
     said = [
         f"A plan the person stated {plan['stated']} is recorded {where} "
@@ -528,9 +605,9 @@ def decide(
     said.extend(passed_over)
     if question["named_not_offered"]:
         said.append(
-            "The plan names " + ", ".join(question["named_not_offered"]) + ", which the "
-            "ordering does not offer free, so none of them is recommended: each is a change, an "
-            "item claimed or not takeable now, or no item at all."
+            "The plan names " + ", ".join(name(one) for one in question["named_not_offered"])
+            + ", which the ordering does not offer free, so none of them is recommended: each "
+            "is a change, an item claimed or not takeable now, or no item at all."
         )
     blank["report"] = said
     return blank
@@ -653,9 +730,44 @@ def _holds_offered_only(question: Callable[[save.Plan, Optional[list[str]]], Que
     )
 
 
+_TITLES = {"5": "Pace the waits", "12": "Read the plan first", "13": "Name work by title"}
+
+
+def _titles(identifier: str) -> tuple[Optional[str], Optional[str]]:
+    """A tracker holding three titles, and saying no for any other item."""
+    held = _TITLES.get(identifier)
+    return (held, None) if held else (None, "planted: the tracker said no")
+
+
+def _put_to_the_person(got: Decision) -> str:
+    """Every line the start shows or asks from this decision, as the person reads them."""
+    question = got["question"]
+    said = list(got["report"]) + got["candidates_named"] + got["steps_named"]
+    if question is not None:
+        said.append(question["question"])
+        said.extend(one["label"] for one in question["options"])
+    return "\n".join(said)
+
+
+def _holds_titled(decider: Decider, root: str) -> bool:
+    """A recorded plan: every candidate, option, step and report line names its work by title.
+
+    ⚠️ Each candidate and each step is held alone as well as the whole: the check reads a reference
+    as named where any occurrence carries a title, and a step's items are titled in an option or
+    the report too, so the whole alone would pass a step shown bare.
+    """
+    got = decider(root, None, None, _ordering_of(["5", "12", "77"]))
+    shown = _put_to_the_person(got)
+    lines = got["candidates_named"] + got["steps_named"]
+    return (got["question"] is not None and named_work.bare(shown) == []
+            and all(named_work.bare(line) == [] for line in lines)
+            and '#12 "Read the plan first"' in shown and '#13 "Name work by title"' in shown
+            and f"#77 ({named_work.UNREAD}: planted: the tracker said no)" in shown)
+
+
 def _real(root: str, named: Optional[str], reader: Optional[Reader],
           orderer: Optional[Orderer]) -> Decision:
-    return decide(root, named, reader, orderer)
+    return decide(root, named, reader, orderer, _titles)
 
 
 # The plan arms over claims and a grouping: a decider handed every reader it reads.
@@ -664,7 +776,8 @@ Full = Callable[[Reader, Orderer, Claims, Grouper, Members], Decision]
 
 def _full_real(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
                members: Members) -> Decision:
-    return decide("/nowhere", None, reader, orderer, claims, grouper, members)
+    return decide("/nowhere", None, reader, orderer, titles=_titles, claims=claims,
+                  grouper=grouper, members=members)
 
 
 def _recorded(*steps: str) -> Reader:
@@ -901,6 +1014,32 @@ def self_test() -> int:
                  not _holds_nothing_named(takes_anyway),
                  "the nothing-named check held a start that asked nothing")
 
+        def by_number(root: str, named: Optional[str], reader: Optional[Reader],
+                      orderer: Optional[Orderer]) -> Decision:
+            got = decide(root, named, reader, orderer, _titles)
+            got["candidates_named"] = list(got["candidates"])
+            question = got["question"]
+            if question is not None:
+                for one in question["options"]:
+                    if one["claims"]:
+                        one["label"] = f"Take #{one['claims']}"
+            return got
+
+        suite.ok("a candidate or an option naming its item by number alone is caught",
+                 not _holds_titled(by_number, side),
+                 "the titled check held a question naming work by number")
+
+        def steps_as_recorded(root: str, named: Optional[str], reader: Optional[Reader],
+                              orderer: Optional[Orderer]) -> Decision:
+            got = decide(root, named, reader, orderer, _titles)
+            plan = got["plan"]
+            got["steps_named"] = list(plan["steps"]) if plan else []
+            return got
+
+        suite.ok("a plan step shown with its identifiers bare is caught",
+                 not _holds_titled(steps_as_recorded, side),
+                 "the titled check held a plan shown by number")
+
         print("\nthe rule, held:")
         suite.ok("a claimed candidate is dropped, named with its ref, and never offered",
                  _holds_claimed_dropped(_full_real))
@@ -913,6 +1052,18 @@ def self_test() -> int:
         suite.ok("a grouping value is named as a whole word, a closing full stop included",
                  values_in("works on 0.2.0.", ["0.2.0"]) == ["0.2.0"]
                  and values_in("on 10.2.0 and 0.2.0-dev", ["0.2.0"]) == [])
+        suite.ok("every candidate, option and step names its work by title, an unread one said so",
+                 _holds_titled(_real, side))
+        asked: list[str] = []
+
+        def recording(identifier: str) -> tuple[Optional[str], Optional[str]]:
+            asked.append(identifier)
+            return _titles(identifier)
+
+        steps = _steps_named(["land PR 598, then " + "UTF" + "-8 and #12"], recording, None)
+        suite.ok("a step's work named in words is titled, and a token that is no item is not "
+                 "asked about", asked == ["12", "598"] and named_work.bare(steps[0]) == [],
+                 f"asked {asked}, shown {steps}")
         suite.ok("an item named goes on, and neither the plan nor the ordering is read",
                  _holds_named(_real))
         suite.ok("no plan recorded goes on the ordering, saying so in one line",
