@@ -69,7 +69,11 @@ session had claimed an hour earlier.
 
 The plan's **current step** is the first step that names an item the ordering offers, claimed or
 not, or a value of the ordering record's grouping (§ 40): its `sequence` under `order: stated`, the
-tracker's open values otherwise, each matched as a whole word. ⛔ **A current step naming one
+tracker's open values otherwise, each matched as a whole word. ⛔ **A step whose named items are all
+done is finished and passed over**, where it names no grouping value. Done is the item standing at
+the terminal role (§ 4.2), read through the port and never by a status word, so a project whose last
+status is named otherwise reads the same. A step with any item not done, or not read, is not
+finished. ⛔ **A current step naming one
 grouping value and no item has already answered which work**, so the start asks nothing. It takes
 the first free candidate the tracker places short of terminal in that value and the readiness list
 below admits, quotes the step in its reply, and tries the next such candidate where the gate stops
@@ -102,5 +106,9 @@ recommended answer. A step's text can name what is no takeable item: a change, a
 closed, a token that only looks like a key. The ordering is what lists the takeable items, so an
 identifier it does not offer is named in the report and never recommended. Where the ordering could
 not be read there is nothing to check against: the first identifier named is recommended and said to
-be unchecked. Whether that step is already done is not something the carrier reads, so the start
-says so where a reading shows it, as the restoring role marks a step.
+be unchecked. ⛔ **A done item is never offered to claim, whatever the ordering's state.** A stop
+the gate reads can be lifted or overridden by a person; a done item has no work left to claim. The
+plan's item is the first one named that is not done, and where every item the plan names is done,
+the question offers no claim for the plan and says which step is done, naming each item and its
+status. This was measured on 2026-12-16 (#745): with the ordering unread, the question's first
+answer offered an item already in `Done`.
