@@ -795,6 +795,7 @@ verify:
 contract:
   scope: none
 critics: 1
+qa_passes: 3
 goal:
   source: condition
   budget: 3

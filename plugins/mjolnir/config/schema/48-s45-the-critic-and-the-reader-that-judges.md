@@ -98,10 +98,14 @@ runs any.
 
 Two answers are kept apart for every finding: whether the defect is real, which only the probe
 settles, and whether it is firing in the tree as it stands. A real defect that is not firing yet is
-still a finding, and states why it is dormant. In the test use a dormant finding that reproduced is
-kept on the confirmation and does not refuse it, by
+still a finding, and states why it is dormant. In the test use and the qa use alike, a dormant
+finding that reproduced is kept on the confirmation and does not refuse it, by
 [§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it): only a
-firing one does.
+firing one does. A critic can always name one more, so a confirmation waiting on none never comes.
+
+In the qa use a finding may also name, under `answered`, a settled answer of the person's that it
+contradicts, and what that does is
+[§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)'s.
 
 ### How many critics run
 
