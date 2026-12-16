@@ -1564,11 +1564,43 @@ def _throttled(printed: str, what: str, again: str = RERUN) -> str | None:
 
 
 def _words(command: str) -> list[str]:
+    """The call's words, with its shell comments taken out and nothing else.
+
+    ⛔ Not shlex's own comment handling: it reads a `#` inside a word as a comment too, so the
+    `<owner>/<repo>#<number>` the finishing role's command names dropped every word after it, a
+    merge chained behind that command included.
+    """
     try:
-        return shlex.split(command, comments=True)
+        return shlex.split(_without_comments(command), comments=False)
     except ValueError:
         found: list[str] = re.findall(r"[^\s;&|()]+", command)
         return found
+
+
+def _without_comments(command: str) -> str:
+    """The call with each shell comment removed: a `#` opening an unquoted word, to the line's end."""
+    out: list[str] = []
+    quote: str | None = None
+    previous, index = " ", 0
+    while index < len(command):
+        char = command[index]
+        if char == "\\" and quote != "'" and index + 1 < len(command):
+            out.append(command[index:index + 2])
+            previous, index = "x", index + 2
+            continue
+        if quote is not None:
+            quote = None if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        elif char == "#" and (previous.isspace() or previous in ";&|()"):
+            end = command.find("\n", index)
+            if end < 0:
+                break
+            previous, index = "\n", end
+            continue
+        out.append(char)
+        previous, index = char, index + 1
+    return "".join(out)
 
 
 def _flag_value(words: list[str], *names: str) -> str | None:
@@ -1626,6 +1658,10 @@ def merge_target(
             landed_slug, landed_number = landing["slug"], landing["number"]
             if landed_slug and landed_number:
                 return landed_slug, landed_number, f"{landed_slug}#{landed_number}"
+            # ⛔ A call of the command this grammar could not read exactly is a change named
+            # in a form nothing resolves, which the caller refuses rather than passes.
+            if landing["named"] is not None:
+                return None, None, landing["named"]
     # ⚠️ The words the client's own raw arm has already read, write or not: its
     # method rule is its own, so the address arm below does not read them again.
     read_by_client: set[str] = set()
@@ -7836,9 +7872,32 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check(f"under `{MERGE_MODE_POLICY}` the policy's record admits the finishing role's "
               "command",
               merged_by(_land_call(), project=policy_mode, comments=[policy_said]) == {})
-        check("a call of the command that it would itself refuse lands nothing and is not held",
-              merged_by("python3 plugins/mjolnir/scripts/land.py --change "
-                        "an-owner/a-repository#7 --method squash", comments=()) == {})
+        # ⛔ The command read in a form the guard cannot read exactly fails closed: the shell
+        # may hand it words the guard never saw (a review finding, reproduced).
+        for label, command in (
+            ("a call the command's own grammar refuses",
+             f"python3 {LAND_SCRIPT} --change an-owner/a-repository#7 --method squash"),
+            ("a change the shell expands",
+             f"C=an-owner/a-repository#7; python3 {LAND_SCRIPT} --change $C --method squash "
+             "--no-item"),
+        ):
+            check(f"{label}: refused over an approved record, as a change nothing resolves",
+                  denied(answered := merged_by(command)) and "resolve" in reason(answered),
+                  reason(answered)[:200])
+        for label, command in (
+            ("under an interpreter flag that takes a value",
+             _land_call().replace("python3", "python3 -X utf8", 1)),
+            ("through `uv run`", _land_call().replace("python3", "uv run", 1)),
+            ("followed by a shell comment", _land_call() + " # landing it"),
+        ):
+            check(f"the command {label}: held to the record, refused with none",
+                  denied(answered := merged_by(command, comments=()))
+                  and "--question" in reason(answered), reason(answered)[:200])
+        answered = merged_by(_land_call() + " && gh pr merge 8 --squash --repo "
+                             "an-owner/a-repository")
+        check("a merge by hand chained behind the command is refused, the `#` of its change "
+              "hiding nothing after it",
+              denied(answered) and BARE_CITATION in reason(answered), reason(answered)[:200])
         for label, command, git in (
             ("the base merged into a work branch", "git merge a-remote/a-base",
              _a_git(branch="a-work-branch")),
@@ -7856,10 +7915,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # ⛔ The planted violation: the same bare merge over the same approved record,
         # read by the record arm alone with this arm stood down, is allowed -- which the
         # first assertion of this section reddens on, so that assertion is the arm's.
-        planted = merge_guard(config, "gh pr merge 7 --squash",
+        stood_down = merge_guard(config, "gh pr merge 7 --squash",
                               host=_a_host(comments=recorded))
         check("planted: with the arm stood down the bare merge is allowed, so the refusal "
-              "above is the arm's", planted == {}, repr(planted)[:200])
+              "above is the arm's", stood_down == {}, repr(stood_down)[:200])
 
         out.append("")
         out.append("Every call in a command is read, whatever comes before it:")

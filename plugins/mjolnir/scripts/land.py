@@ -56,8 +56,13 @@ CITATION = "schema § 7 → A merge made outside the finishing role's command, h
 NAME = "land.py"
 METHODS = ("merge", "squash", "rebase")
 CHANGE = re.compile(r"^(?P<slug>[^/\s#]+/[^/\s#]+)#(?P<number>\d+)$")
-# An interpreter this command may be run under, with the flags that take no value before the file.
+# An interpreter this command may be run under, and the runners whose `run` it may stand behind.
 INTERPRETER = re.compile(r"^python(?:\d+(?:\.\d+)*)?$")
+RUNNERS = {"uv"}
+# A word the shell would expand before this command reads it, which the guard cannot read.
+EXPANSION = re.compile(r"[$`]|^~")
+# The flags whose value is text the change carries, never a landing's own word.
+TEXT_FLAGS = {"--subject", "--body"}
 # ⚠️ Generous, since a host's merge can wait on its own checks; a call cut short here is read back.
 MERGE_TIMEOUT = 300
 READ_TIMEOUT = 60
@@ -78,6 +83,7 @@ class Landing(TypedDict):
     ff_only: bool
     squash: bool
     item: Optional[str]
+    named: Optional[str]
 
 
 class _Arguments(argparse.Namespace):
@@ -177,29 +183,52 @@ def read(argv: Sequence[str]) -> tuple[_Arguments, Landing]:
 
 def _empty() -> Landing:
     return {"slug": None, "number": None, "method": None, "admin": False, "local": None,
-            "root": None, "ff_only": False, "squash": False, "item": None}
+            "root": None, "ff_only": False, "squash": False, "item": None, "named": None}
 
 
 def landing_of(called: str, arguments: Sequence[str]) -> Optional[Landing]:
     """The landing one command position makes through this command, else None.
 
-    ⛔ Recognised by its file name, run directly or under a Python interpreter. A call that does
-    not parse lands nothing, since this command refuses it before any merge.
+    ⛔ Recognised by its file name: run directly, under a Python interpreter wherever the file
+    stands among its arguments, or through `uv run`. ⛔ **A call naming this command that cannot
+    be read exactly fails closed**: one carrying a shell expansion, or one this grammar refuses,
+    comes back unresolved with `named` set, which the guard refuses as a change it cannot resolve.
+    The shell may hand this command words the guard never saw, so a call read as nothing would be
+    a merge held to nothing.
     """
     words = list(arguments)
+    if os.path.basename(called) in RUNNERS and words[:1] == ["run"]:
+        called, words = (words[1], words[2:]) if len(words) > 1 else ("", [])
     if INTERPRETER.match(os.path.basename(called)):
-        while words and words[0].startswith("-") and words[0] != "-":
-            words = words[1:]
-        if not words:
+        at = next((index for index, word in enumerate(words)
+                   if os.path.basename(word) == NAME), None)
+        if at is None:
             return None
-        called, words = words[0], words[1:]
+        called, words = words[at], words[at + 1:]
     if os.path.basename(called) != NAME:
         return None
+    words = _uncommented(words)
+    unresolved = _empty()
+    unresolved["named"] = " ".join([NAME, *words])
+    if any(EXPANSION.search(word) for word in words):
+        return unresolved
     try:
         args, landing = read(words)
     except Refused:
-        return None
+        return unresolved
     return None if args.self_test else landing
+
+
+def _uncommented(words: list[str]) -> list[str]:
+    """The words before a shell comment, a text flag's value excepted.
+
+    ⚠️ The words reach here with their quotes gone, so a word opening with `#` is read as a
+    comment unless it is the value `--subject` or `--body` takes, the one place it is text.
+    """
+    for index, word in enumerate(words):
+        if word.startswith("#") and not (index and words[index - 1] in TEXT_FLAGS):
+            return words[:index]
+    return words
 
 
 # --- the merge, and reading it back ----------------------------------------
@@ -360,9 +389,26 @@ def self_test() -> int:
         "number"] == "7")
     check("another file of the same interpreter is not it",
           landing_of("python3", ["/a/plugin/scripts/port.py", *words]) is None)
-    check("a call that would be refused lands nothing",
-          landing_of("python3", ["land.py", "--change", "o/r#7", "--method", "squash"]) is None)
     check("its self-test lands nothing", landing_of("python3", ["land.py", "--self-test"]) is None)
+    check("under an interpreter flag that takes a value, it is still read",
+          (landing_of("python3", ["-X", "utf8", "land.py", *words]) or _empty())["number"] == "7")
+    check("through `uv run`, it is still read",
+          (landing_of("uv", ["run", "land.py", *words]) or _empty())["number"] == "7")
+    check("a trailing shell comment is not read as its words",
+          (landing_of("python3", ["land.py", *words, "#", "a", "note"]) or _empty())["number"]
+          == "7")
+    check("a subject opening with `#` is text, not a comment",
+          (landing_of("python3", ["land.py", *words, "--subject", "#744 a subject"])
+           or _empty())["number"] == "7")
+    for label, unread in (
+        ("a call this grammar refuses", ["--change", "o/r#7", "--method", "squash"]),
+        ("a change the shell expands", ["--change", "$C", "--method", "squash", "--no-item"]),
+        ("a word the shell substitutes", [*words, "--subject", "`a-command`"]),
+    ):
+        found = landing_of("python3", ["land.py", *unread])
+        check(f"{label} fails closed: read as a landing whose change is unresolved",
+              found is not None and found["number"] is None and found["named"] is not None,
+              repr(found))
 
     print("\nThe merge is read back from state, never from the call's exit status:")
 

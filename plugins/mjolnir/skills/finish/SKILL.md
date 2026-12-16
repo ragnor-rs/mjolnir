@@ -319,7 +319,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/land.py" --change <owner>/<repo>#<number>
 
 It reads the merge back from the change's state, never the exit status, and never retries: a
 call that lands and dies on a local step exits non-zero for a merge that is in. Its exit is the
-landing's: 0 landed, 4 not, 2 unread. Whether the remote branch ref still exists is read beside
+landing's, as its usage states. Whether the remote branch ref still exists is read beside
 it, the one sign of a server-side deletion; under `procedure` it stands for step 10.
 
 Ancestry answers in one direction only. A true answer proves the content landed; a false answer

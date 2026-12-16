@@ -480,10 +480,15 @@ command as the route.
   never retries it. What it prints names the finishing role's steps that follow.
 
 No key configures it: it is procedure, as the filing guard is. The finishing role's own merge needs
-no allowance, since the command makes the client call inside its own process.
+no allowance, since the command makes the client call inside its own process. ⛔ A call of the
+command the guard cannot read exactly, such as one the command's own grammar refuses or one
+carrying a shell expansion, is refused as a change nothing resolves, since the shell may hand the
+command words the guard never saw.
 
 ⚠️ What it does not reach: a program planted under the command's file name, which the guard reads
-as the command; a merge made by a program the call does not name; and a merge a person makes
+as the command; the command run through a launcher other than a Python interpreter, `uv run` or
+the wrappers the command position names; a merge made by a program the call does not name; and a
+merge a person makes
 outside the session, on the host's interface included, which
 [§ 10's sweep](13-s10-branch-model.md#pruning-a-tree-whose-branch-has-landed) reaches after it.
 
