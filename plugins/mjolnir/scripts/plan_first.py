@@ -638,7 +638,7 @@ def read_finished(root: str) -> Finished:
     last status is `Done`, another's `Closed` or `Shipped`. An item that could not be read, or a
     port that could not be loaded, reads as not done, so a step resting on it stays current.
     """
-    import carrier  # noqa: PLC0415 -- the identifier as the tracker is asked for it
+    import claim  # noqa: PLC0415 -- the identifier as the tracker is asked for it
     import config  # noqa: PLC0415
     import load  # noqa: PLC0415 -- the terminal role's one name
     import port  # noqa: PLC0415 -- asked only where a plan is recorded
@@ -657,7 +657,7 @@ def read_finished(root: str) -> Finished:
         try:
             if tracker.implements("read_item"):
                 answered = tracker.invoke(
-                    "read_item", carrier.tracker_identifier(bare, skills_root=root))
+                    "read_item", claim.tracker_identifier(bare, skills_root=root))
                 if answered.performed and not answered.failed:
                     standing = tracker.standing(load.TERMINAL, config.as_value(answered.result))
                     if standing.get("reached") is True:
