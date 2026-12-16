@@ -5,8 +5,9 @@ name: Plan first
 # holds the carrier that reads it: that an item named is never read against the plan, that no plan
 # recorded goes on the ordering, that an unread plan is never taken for no plan, that a recorded
 # plan puts one question with the item it names first and an answer that claims nothing, that a
-# claimed candidate is never offered, and that a step naming one grouping value takes its first
-# free unrouted candidate -- each case first shown a planted violation.
+# claimed candidate is never offered, that a done item is never offered and a step whose items are
+# all done is passed over, and that a step naming one grouping value takes its first free unrouted
+# candidate -- each case first shown a planted violation.
 #
 # A workflow of its own rather than a second job of a sibling, per § 2 of
 # plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of

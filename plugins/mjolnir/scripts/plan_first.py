@@ -84,6 +84,11 @@ Gate = Callable[[str], "tuple[list[str], list[str], Optional[str]]"]
 # The gate the configuration at a root states, or None with why no gate could be read.
 Gating = Callable[[str], "tuple[Optional[Gate], str]"]
 UNGATED = "no readiness list was read for it"
+# Whether an item is done: the status it stands in where the tracker places it at the terminal
+# role (§ 4.2), else None -- not done, or not read, which a finished step never rests on.
+Finished = Callable[[str], Optional[str]]
+# The status a done item is named by where the tracker's answer carried no word for it.
+TERMINAL_UNNAMED = "the tracker's terminal status"
 
 # What the claim says of each candidate: (state, detail), the state one of the four below.
 FREE, HELD, LANDED, UNREAD_CLAIM = "free", "held", "landed", "unread"
@@ -129,6 +134,7 @@ class Question(TypedDict):
     recommended_unchecked: bool
     recommended_stopped: list[str]
     named_not_offered: list[str]
+    finished: list[str]
     offered_item: Optional[str]
     offered_unchecked: Optional[str]
     passed_over: list[str]
@@ -180,8 +186,13 @@ def _bare(identifier: str) -> str:
     return identifier.strip().lstrip("#")
 
 
+def _not_done(finished: Optional[Finished]) -> Callable[[str], bool]:
+    """Whether an identifier is not read as done; with no reading, none is."""
+    return lambda one: finished is None or finished(_bare(one)) is None
+
+
 def recommend(
-    steps: list[str], candidates: Optional[list[str]],
+    steps: list[str], candidates: Optional[list[str]], finished: Optional[Finished] = None,
 ) -> tuple[Optional[str], Optional[int], bool, list[str]]:
     """(the item recommended, its step from one, whether it went unchecked, named and not offered).
 
@@ -189,11 +200,13 @@ def recommend(
     what lists the takeable items (§ 12), so a step naming a change, an item not takeable now, or a
     token that only looks like a key recommends nothing. Where it could not be read there is
     nothing to check against, so the first identifier named is recommended and said to be
-    unchecked.
+    unchecked. ⛔ An item `finished` reads as done is never recommended, whatever the ordering's
+    state: no work is left on it to claim (§ 12).
     """
+    open_one = _not_done(finished)
     named: list[tuple[str, int]] = []
     for place, step in enumerate(steps, start=1):
-        named.extend((one, place) for one in identifiers_in(step))
+        named.extend((one, place) for one in identifiers_in(step) if open_one(one))
     if candidates is None:
         if named:
             return named[0][0], named[0][1], True, []
@@ -281,13 +294,37 @@ def _stops(gate: Gate, item: str, naming: Namer) -> tuple[list[str], Optional[st
     return held, unread
 
 
+def finished_steps(steps: list[str], finished: Optional[Finished],
+                   naming: Namer) -> list[str]:
+    """Each step whose named items are all done, said with every item and the status it is in.
+
+    ⛔ Done is the tracker's terminal role (`read_finished`), never a status word matched here. A
+    step with one item not done, or not read, is not finished.
+    """
+    if finished is None:
+        return []
+    said: list[str] = []
+    for place, step in enumerate(steps, start=1):
+        named = identifiers_in(step)
+        done = [(one, finished(_bare(one))) for one in named]
+        if named and all(status is not None for _one, status in done):
+            said.append(f"step {place} is done: " + ", ".join(
+                f"{naming(one)} is at {status}" if status == TERMINAL_UNNAMED
+                else f"{naming(one)} is in `{status}`" for one, status in done))
+    return said
+
+
 def question_for(plan: save.Plan, candidates: Optional[list[str]],
                  name: Optional[Namer] = None, gate: Optional[Gate] = None,
-                 ungated: str = UNGATED, yielding: Sequence[str] = ()) -> Question:
+                 ungated: str = UNGATED, yielding: Sequence[str] = (),
+                 finished: Optional[Finished] = None) -> Question:
     """The question a recorded plan puts: the plan's item, the ordering's candidate, or other work.
 
     ⛔ Nothing here decides whether the ordering's candidate serves the plan: that is the
-    person's call on their own words (§ 12). Whether a step is already done is not read here.
+    person's call on their own words (§ 12). ⛔ Whether a step is done is read, by `finished`: a
+    done item is never a `claims` value of any option, and a step whose items are all done is said
+    done rather than offered. A stop a person can lift -- a blocker, a label, an item in progress --
+    keeps its option, marked with the stop.
     ⛔ Every item an option names carries its title, or says it is unread (§ 8).
     ⛔ An item offered to claim is one the readiness list admits, by the restoring role's own
     walk (`load.next_offered`), or it is said not to have been gated and why: the ordering offers
@@ -298,7 +335,8 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     import load  # noqa: PLC0415 -- the one walk of the ordering through the gate
 
     naming = name or _unasked
-    item, place, unchecked, missing = recommend(plan["steps"], candidates)
+    item, place, unchecked, missing = recommend(plan["steps"], candidates, finished)
+    done_steps = finished_steps(plan["steps"], finished, naming)
     first: Optional[str] = None
     first_unchecked: Optional[str] = None
     passed_over: list[str] = []
@@ -318,6 +356,12 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
             first_unchecked = None
             passed_over.append(f"the rest, past the first {load.CANDIDATES_READ} asked, "
                                "were not checked")
+        status = finished(_bare(first)) if first is not None and finished is not None else None
+        if first is not None and status is not None:
+            # ⛔ The ordering lists takeable items, so a done one is its defect; it is still never
+            # offered to claim, since no work is left on it.
+            passed_over.append(f"{naming(first)}: already done, in `{status}`")
+            first, first_unchecked = None, None
     stopped: list[str] = []
     item_unread: Optional[str] = ungated if gate is None else None
     if item is not None:
@@ -360,9 +404,11 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
         "label": "Do other work the plan names; nothing is claimed",
         "claims": None, "recommended": False,
     })
+    done_said = "".join(f" Its {one}." for one in done_steps)
     return {
         "question": (
-            f"A plan stated {plan['stated']} is recorded. Which work does this start take?"
+            f"A plan stated {plan['stated']} is recorded.{done_said} Which work does this start "
+            "take?"
         ),
         "options": options,
         "recommended_item": item if recommended else None,
@@ -370,6 +416,7 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
         "recommended_unchecked": recommended and unchecked,
         "recommended_stopped": stopped,
         "named_not_offered": missing,
+        "finished": done_steps,
         "offered_item": first,
         "offered_unchecked": first_unchecked,
         "passed_over": passed_over,
@@ -447,6 +494,7 @@ def values_in(step: str, values: list[str]) -> list[str]:
 
 def current_step(
     steps: list[str], values: list[str], offered: Optional[list[str]] = None,
+    finished: Optional[Finished] = None,
 ) -> tuple[Optional[int], list[str], list[str]]:
     """(the plan's current step from one, the items it names, the values it names).
 
@@ -454,12 +502,16 @@ def current_step(
     *wait*, *then the release* -- chooses no work for a start to take. ⚠️ An identifier is an
     item here only where the ordering offered it, claimed or not, for `recommend`'s reason: the
     pattern alone also matches a change's number or a token such as an encoding's name. Where the
-    ordering was not read (`offered` None), every identifier counts.
+    ordering was not read (`offered` None), every identifier counts. ⛔ A step naming items and no
+    value, every one of them read done by `finished`, is finished and passed over (§ 12).
     """
     items = None if offered is None else {_bare(one) for one in offered}
+    open_one = _not_done(finished)
     for place, step in enumerate(steps, start=1):
         named = [one for one in identifiers_in(step) if items is None or _bare(one) in items]
         valued = values_in(step, values)
+        if named and not valued and not any(open_one(one) for one in named):
+            continue
         if named or valued:
             return place, named, valued
     return None, [], []
@@ -579,6 +631,45 @@ def grouping_take(
     return takeable, skipped
 
 
+def read_finished(root: str) -> Finished:
+    """Whether each item is done, as the tracker port places it against the terminal role (§ 4.2).
+
+    ⛔ The port's `standing` answers `reached`, never a status word compared here: one tracker's
+    last status is `Done`, another's `Closed` or `Shipped`. An item that could not be read, or a
+    port that could not be loaded, reads as not done, so a step resting on it stays current.
+    """
+    import carrier  # noqa: PLC0415 -- the identifier as the tracker is asked for it
+    import config  # noqa: PLC0415
+    import load  # noqa: PLC0415 -- the terminal role's one name
+    import port  # noqa: PLC0415 -- asked only where a plan is recorded
+
+    try:
+        tracker = port.load(root)
+    except Exception:  # noqa: BLE001 -- no port reads nothing as done
+        return lambda _identifier: None
+    held: dict[str, Optional[str]] = {}
+
+    def read(identifier: str) -> Optional[str]:
+        bare = _bare(identifier)
+        if bare in held:
+            return held[bare]
+        status: Optional[str] = None
+        try:
+            if tracker.implements("read_item"):
+                answered = tracker.invoke(
+                    "read_item", carrier.tracker_identifier(bare, skills_root=root))
+                if answered.performed and not answered.failed:
+                    standing = tracker.standing(load.TERMINAL, config.as_value(answered.result))
+                    if standing.get("reached") is True:
+                        status = config.as_text(standing.get("status")) or TERMINAL_UNNAMED
+        except Exception:  # noqa: BLE001 -- an item unread is not done
+            status = None
+        held[bare] = status
+        return status
+
+    return read
+
+
 def read_ordering(root: str) -> OrderingReading:
     """The ordering the configuration at `root` states, through its one runner (§ 12)."""
     import config  # noqa: PLC0415 -- only a recorded plan reads the ordering
@@ -629,6 +720,7 @@ def decide(
     orderer: Optional[Orderer] = None, titles: Optional[Titler] = None,
     gating: Optional[Gating] = None, claims: Optional[Claims] = None,
     grouper: Optional[Grouper] = None, members: Optional[Members] = None,
+    finished: Optional[Finished] = None,
 ) -> Decision:
     """Which of § 12's four cases a start is in, the plan read before the ordering.
 
@@ -689,10 +781,11 @@ def decide(
     blank["candidates_named"] = [name(one) for one in blank["candidates"]]
     blank["steps_named"] = _steps_named(plan["steps"], read, named_work.project_key(root))
     gate, ungated = (gating or read_gate)(root)
+    done = finished or read_finished(root)
     # The question is built whatever arm is taken: where the start takes an item and the gate
     # then stops every one it may take, this is the question it puts.
     question = question_for(plan, free, name, gate, ungated or UNGATED,
-                            read_yielding(root) if gating is None else ())
+                            read_yielding(root) if gating is None else (), done)
     blank["question"] = question
     where = (
         f"in the main checkout, on `{found['stated_on']}`, this branch having none of its own"
@@ -701,7 +794,7 @@ def decide(
     dropped_lines = [f"Candidate {name(one['item'])} is not offered: {one['why']}."
                      for one in blank["dropped"]]
     place, named_here, valued = current_step(
-        plan["steps"], (grouper or read_grouping)(root)["values"], candidates)
+        plan["steps"], (grouper or read_grouping)(root)["values"], candidates, done)
     passed_over: list[str] = []
     if place is not None and len(valued) > 1 and not named_here:
         # A step naming two values -- *leave 0.2.0 for 0.3.0* -- has not said which one is the work.
@@ -755,6 +848,9 @@ def decide(
         said.append(f"The ordering was not read: {why}. The question offers no candidate of it.")
     said.extend(dropped_lines)
     said.extend(passed_over)
+    if question["finished"]:
+        said.append("Finished, so passed over and offered to nobody: "
+                    + "; ".join(question["finished"]) + ".")
     if question["passed_over"]:
         said.append("Passed over before the candidate offered, by the readiness list: "
                     + "; ".join(question["passed_over"]) + ".")
@@ -1110,6 +1206,74 @@ def _holds_nothing_named(decider: Full) -> bool:
             and question is not None and question["options"][0]["claims"] == "5" and not asked)
 
 
+# A plan whose step 2 names an item already done, as measured on 2026-12-16 (issue 745).
+_DONE_PLAN = ("before all, test basic functions locally", "complete #12",
+              "then deploy staging", "then smoke both")
+
+DoneQuestioner = Callable[[save.Plan, Optional[list[str]], Optional[Finished]], Question]
+
+
+def _finished(done: Mapping[str, str]) -> Finished:
+    """A tracker placing each item in `done` at its terminal role, under the status word given."""
+    return lambda identifier: done.get(_bare(identifier))
+
+
+def _gate_done(item: str) -> tuple[list[str], list[str], Optional[str]]:
+    """The restoring role's gate as it reads a done item and one in progress: both `already in`."""
+    return {"12": (["already in `Done`"], [], None),
+            "67": (["already in `In Progress`"], [], None)}.get(item, ([], [], None))
+
+
+def _done_question(plan: save.Plan, candidates: Optional[list[str]],
+                   finished: Optional[Finished]) -> Question:
+    return question_for(plan, candidates, None, _gate_done, finished=finished)
+
+
+def _holds_done_not_offered(question: DoneQuestioner, status: str = "Done") -> bool:
+    """A done item is never claimed; a later open item is recommended; none left says it is done."""
+    done = _finished({"12": status})
+    alone = question(_plan(*_DONE_PLAN), None, done)
+    later = question(_plan(*_DONE_PLAN, "then #13"), None, done)
+    mixed = question(_plan("complete #12 and #13"), None, done)
+    read = question(_plan(*_DONE_PLAN), ["12", "13"], done)
+    labels = [one["label"] for one in alone["options"]]
+    return (
+        all(one["claims"] != "12" for got in (alone, later, mixed, read)
+            for one in got["options"])
+        and alone["recommended_item"] is None
+        and not any(one["claims"] for one in alone["options"])
+        and "Take an item the person names" in labels
+        and any("nothing is claimed" in one for one in labels)
+        and any("step 2 is done" in one and "#12" in one and f"`{status}`" in one
+                for one in alone["finished"])
+        and "step 2 is done" in alone["question"]
+        and later["recommended_item"] == "13" and later["recommended_from_step"] == 5
+        and mixed["recommended_item"] == "13" and mixed["finished"] == []
+        and read["offered_item"] == "13"
+    )
+
+
+def _holds_liftable_offered(question: DoneQuestioner) -> bool:
+    """An item in progress, not done, keeps #703's offer: marked with its stop, not recommended."""
+    got = question(_plan("complete #67"), None, _finished({"12": "Done"}))
+    return (any(one["claims"] == "67" and "In Progress" in one["label"] for one in got["options"])
+            and got["recommended_stopped"] == ["already in `In Progress`"]
+            and got["finished"] == [])
+
+
+Stepper = Callable[[list[str], Optional[Finished]], "tuple[Optional[int], list[str], list[str]]"]
+
+
+def _holds_finished_step_passed(stepper: Stepper) -> bool:
+    """`current_step` passes over a step whose items are all done, and only such a step."""
+    done = _finished({"12": "Done"})
+    steps = ["complete #12", "then #13"]
+    return (stepper(steps, done) == (2, ["13"], [])
+            and stepper(steps, _finished({})) == (1, ["12"], [])
+            and stepper(["complete #12 and #13"], done) == (1, ["12", "13"], [])
+            and stepper(["complete #12"], done) == (None, [], []))
+
+
 def self_test() -> int:
     suite = _Suite()
     print("Each case is shown a planted violation it must redden on, then the rule is held.\n")
@@ -1277,6 +1441,42 @@ def self_test() -> int:
                  not _holds_take_gated(lambda _root: (None, "planted: no list read")),
                  "the gated-take check held a start that took an item the list stops")
 
+        def done_unread(plan: save.Plan, candidates: Optional[list[str]],
+                        finished: Optional[Finished]) -> Question:
+            return question_for(plan, candidates, None, _gate_done)
+
+        suite.ok("a question offering a done item as `claims` is caught",
+                 not _holds_done_not_offered(done_unread),
+                 "the done check held a question offering a done item")
+
+        def by_word(plan: save.Plan, candidates: Optional[list[str]],
+                    finished: Optional[Finished]) -> Question:
+            def word(identifier: str) -> Optional[str]:
+                status = finished(identifier) if finished else None
+                return status if status == "Done" else None
+            return question_for(plan, candidates, None, _gate_done, finished=word)
+
+        suite.ok("done read by matching the word `Done` is caught on a last status named "
+                 "otherwise", not _holds_done_not_offered(by_word, "Shipped"),
+                 "the done check held a reading that matched a status word")
+
+        def stops_on_finished(steps: list[str], finished: Optional[Finished]
+                              ) -> tuple[Optional[int], list[str], list[str]]:
+            return current_step(steps, [])
+
+        suite.ok("a `current_step` that stops on a finished step is caught",
+                 not _holds_finished_step_passed(stops_on_finished),
+                 "the finished-step check held a step that is done")
+
+        def done_as_stop(plan: save.Plan, candidates: Optional[list[str]],
+                         finished: Optional[Finished]) -> Question:
+            return question_for(plan, candidates, None, _gate_done,
+                                finished=lambda _identifier: "Done")
+
+        suite.ok("an item in progress read as done, so no longer offered, is caught",
+                 not _holds_liftable_offered(done_as_stop),
+                 "the liftable check held an in-progress item taken for done")
+
         suite.ok("a step naming two values that takes from the first is caught",
                  not _holds_step_chooses(first_value_taken),
                  "the step check held a start that took from one of two values")
@@ -1354,6 +1554,25 @@ def self_test() -> int:
                  not _holds_cut_said(empty_as_none), "the cut check held an empty ordering")
 
         print("\nthe rule, held:")
+        suite.ok("a done item is never offered to claim; a later open item is recommended from "
+                 "its step; with none left the question says the step is done",
+                 _holds_done_not_offered(_done_question))
+        suite.ok("done is the tracker's terminal role, so a last status named `Shipped` reads "
+                 "the same", _holds_done_not_offered(_done_question, "Shipped"))
+        suite.ok("an item in progress is still offered with its stop, as #703 settled",
+                 _holds_liftable_offered(_done_question))
+        suite.ok("`current_step` passes over a step whose items are all done, and no other",
+                 _holds_finished_step_passed(
+                     lambda steps, finished: current_step(steps, [], None, finished)))
+        finished_report = decide("/nowhere", None, _recorded(*_DONE_PLAN), _ordering_of(None),
+                                 titles=_titles, gating=lambda _root: (_gate_done, ""),
+                                 claims=_claims({}), grouper=_grouping(), members=_members({}),
+                                 finished=_finished({"12": "Done"}))
+        finished_said = "\n".join(finished_report["report"])
+        suite.ok("the start's report names the finished step, its item by title and its status",
+                 '#12 "Read the plan first" is in `Done`' in finished_said
+                 and finished_report["question"] is not None
+                 and finished_report["question"]["recommended_item"] is None, finished_said)
         suite.ok("a claimed candidate is dropped, named with its ref, and never offered",
                  _holds_claimed_dropped(_full_real))
         suite.ok("a step naming the grouping takes its first free candidate, quoting the step",
