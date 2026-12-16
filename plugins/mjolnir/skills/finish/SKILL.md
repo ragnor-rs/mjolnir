@@ -309,20 +309,18 @@ local branch and the tree are step 10's release regardless of it.
 ⛔ Read [`references/branch-deletion.md`](references/branch-deletion.md) when the project states
 `delete_branch: procedure`, before the merge call.
 
-Read the merge back from state, never from the exit status: both success and refusal can print
-nothing.
+⛔ **The merge call is this role's own command**, and a merge made any other way is refused
+([`§ 7`](../../config/schema/10-s7-carrier.md#a-merge-made-outside-the-finishing-roles-command-held-at-the-call)):
 
 ```bash
-gh pr view <number> --json state,mergedAt,mergeCommit
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/land.py" --change <owner>/<repo>#<number> \
+  --method <method> [--subject <subject>] --item <the item>
 ```
 
-A call that lands the merge and then dies on a local step exits non-zero for an operation that
-succeeded, and a role trusting the status retries a merge that is already in. So how far it got is
-read rather than inferred from the error, which can be absent entirely: the change's own state and
-whether the branch ref still exists on the remote, the only thing that says whether a server-side
-deletion happened. Then finish whatever those two say is left. The ref standing here is not a
-failure under `procedure` — it is step 10's to delete — so this read settles the `host` arm and
-any merge performed by hand.
+It reads the merge back from the change's state, never the exit status, and never retries: a
+call that lands and dies on a local step exits non-zero for a merge that is in. Its exit is the
+landing's, as its usage states. Whether the remote branch ref still exists is read beside
+it, the one sign of a server-side deletion; under `procedure` it stands for step 10.
 
 Ancestry answers in one direction only. A true answer proves the content landed; a false answer
 proves nothing, because a squashed or rebased merge rewrites the commits and the branch's tip is

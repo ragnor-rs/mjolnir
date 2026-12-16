@@ -86,6 +86,8 @@ except Exception:  # noqa: BLE001 -- what the reader failing to load leaves is d
     if __name__ == "__main__" and sys.argv[1:2] in (["guard"], ["release"]):
         sys.exit(0)
     raise
+# After the reader, which it imports, so a reader that cannot load still exits as above.
+import land  # noqa: E402 -- the finishing role's merge command, and its one grammar
 
 # --- the shapes a guard reads and the readers it is handed -----------------
 #
@@ -212,6 +214,7 @@ ARM_ANCHORS = {
     "prompt": "a-merge-put-to-the-person-at-the-prompt-and-the-record-it-leaves",
     "history": "which-way-a-branchs-history-moves-held-at-the-call",
     "filing": "an-item-created-by-hand-outside-the-filing-role-held-at-the-call",
+    "bare": "a-merge-made-outside-the-finishing-roles-command-held-at-the-call",
 }
 
 RECORD_CITATION = "schema § 7 → What a hook refuses, and the record it reads"
@@ -1561,11 +1564,43 @@ def _throttled(printed: str, what: str, again: str = RERUN) -> str | None:
 
 
 def _words(command: str) -> list[str]:
+    """The call's words, with its shell comments taken out and nothing else.
+
+    ⛔ Not shlex's own comment handling: it reads a `#` inside a word as a comment too, so the
+    `<owner>/<repo>#<number>` the finishing role's command names dropped every word after it, a
+    merge chained behind that command included.
+    """
     try:
-        return shlex.split(command, comments=True)
+        return shlex.split(_without_comments(command), comments=False)
     except ValueError:
         found: list[str] = re.findall(r"[^\s;&|()]+", command)
         return found
+
+
+def _without_comments(command: str) -> str:
+    """The call with each shell comment removed: a `#` opening an unquoted word, to the line's end."""
+    out: list[str] = []
+    quote: str | None = None
+    previous, index = " ", 0
+    while index < len(command):
+        char = command[index]
+        if char == "\\" and quote != "'" and index + 1 < len(command):
+            out.append(command[index:index + 2])
+            previous, index = "x", index + 2
+            continue
+        if quote is not None:
+            quote = None if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        elif char == "#" and (previous.isspace() or previous in ";&|()"):
+            end = command.find("\n", index)
+            if end < 0:
+                break
+            previous, index = "\n", end
+            continue
+        out.append(char)
+        previous, index = char, index + 1
+    return "".join(out)
 
 
 def _flag_value(words: list[str], *names: str) -> str | None:
@@ -1596,9 +1631,14 @@ def _positionals(words: list[str], value_flags: set[str]) -> list[str]:
 
 
 def merge_target(
-    command: str, fallback_slug: str | None
+    command: str, fallback_slug: str | None, *, toolkit: bool = True
 ) -> tuple[str | None, str | None, str | None] | None:
     """(repository, number, the change as the command named it), else None.
+
+    ⛔ `toolkit` reads the finishing role's own merge command as the merge it
+    makes, so every caller of this grammar holds that command as it holds the
+    client's subcommand. The bare-merge arm reads with it off, which leaves only
+    the merges made by hand.
 
     The number is `None` where the command names no change -- the client's own
     form for *the change on this branch* -- and then the third member is `None`
@@ -1613,6 +1653,15 @@ def merge_target(
     words = _words(command)
     if not words:
         return None
+    if toolkit:
+        for landing in landings(command):
+            landed_slug, landed_number = landing["slug"], landing["number"]
+            if landed_slug and landed_number:
+                return landed_slug, landed_number, f"{landed_slug}#{landed_number}"
+            # ⛔ A call of the command this grammar could not read exactly is a change named
+            # in a form nothing resolves, which the caller refuses rather than passes.
+            if landing["named"] is not None:
+                return None, None, landing["named"]
     # ⚠️ The words the client's own raw arm has already read, write or not: its
     # method rule is its own, so the address arm below does not read them again.
     read_by_client: set[str] = set()
@@ -1715,13 +1764,27 @@ def _held_branches(directory: str, protected: Value, git: GitRun,
 
 
 def local_merge(command: str, cwd: str, protected: Value,
-                git: GitRun | None = None) -> LocalMerge | None:
+                git: GitRun | None = None, *, toolkit: bool = True) -> LocalMerge | None:
     """The first local merge this call makes into a held branch, else None."""
-    return next(local_merges(command, cwd, protected, git=git), None)
+    return next(local_merges(command, cwd, protected, git=git, toolkit=toolkit), None)
+
+
+def landings(command: str) -> Iterator[land.Landing]:
+    """Every landing this call makes through the finishing role's merge command.
+
+    ⛔ Read at every command position, by that command's own grammar and no
+    second one: a call this would read differently from the command itself is a
+    merge the guard holds to the wrong change, or one it does not see at all.
+    """
+    for segment in position.segments(command):
+        for token, args in position.command_chain(segment):
+            found = land.landing_of(token, args)
+            if found is not None:
+                yield found
 
 
 def local_merges(command: str, cwd: str, protected: Value,
-                 git: GitRun | None = None) -> Iterator[LocalMerge]:
+                 git: GitRun | None = None, *, toolkit: bool = True) -> Iterator[LocalMerge]:
     """Every local merge this call makes into a held branch, in the call's order.
 
     What comes back names the branch merged into, the directory, and the refs it
@@ -1737,6 +1800,15 @@ def local_merges(command: str, cwd: str, protected: Value,
             if token == "cd" and args and not args[0].startswith("-"):
                 directory = os.path.join(directory, args[0])
                 break
+            # ⛔ The finishing role's local landing is the merge it makes, read
+            # as that merge so it is held where the same `git merge` would be.
+            landing = land.landing_of(token, args) if toolkit else None
+            landed_ref = landing["local"] if landing is not None else None
+            landed_root = landing["root"] if landing is not None else None
+            if landing is not None and landed_ref and landed_root:
+                form = (["--ff-only"] if landing["ff_only"]
+                        else ["--squash"] if landing["squash"] else [])
+                token, args = "git", ["-C", landed_root, "merge", *form, landed_ref]
             if os.path.basename(token) != "git":
                 continue
             here, index = directory, 0
@@ -1843,7 +1915,12 @@ def merge_guard(config: Reading, command: str, *, host: HostRun | None = None, c
         return _person_refusal(
             f"{slug or 'this repository'}#{number}" if number
             else f"the change named {named!r}" if named else "the change on this branch")
-    if ADMIN_FLAG in _words(command) and str(config.get(ADMIN_OVERRIDE) or "") != OVERRIDE_ALLOWED:
+    # ⚠️ The finishing role's command is read by its own grammar too: the words
+    # above treat the `#` of its `<owner>/<repo>#<number>` as a comment, which
+    # would drop an override written after it.
+    overrides = ADMIN_FLAG in _words(command) or any(
+        landing["admin"] for landing in landings(command))
+    if overrides and str(config.get(ADMIN_OVERRIDE) or "") != OVERRIDE_ALLOWED:
         return _deny(
             f"This command merges with `{ADMIN_FLAG}`, which overrides the protections the host "
             f"holds the integration branch to, and this project does not state "
@@ -2079,6 +2156,9 @@ def host_merge_method(command: str) -> str | None:
     without one where nobody answers it, so no flag is None. The endpoint merges
     by `merge` where no `merge_method` is written, which is the host's default.
     """
+    for landing in landings(command):
+        if landing["slug"]:
+            return landing["method"]
     words = _words(command)
     for index, word in enumerate(words):
         if os.path.basename(word) != "gh":
@@ -2502,6 +2582,52 @@ def filing_guard(config: Reading, command: str) -> Block:
                     f"({FILING_CITATION}). File it through the filing role, whose create is the "
                     f"port's `create_item`, from the project whose tracker the item belongs in.")
     return {}
+
+
+# --- a merge made outside the finishing role's command (§ 7) ---------------
+#
+# ⛔ The finishing role's own merge is never refused here: `land.py` makes its
+# client call inside its own process, so the hook reads that command and holds
+# it to the record. What reaches this arm is a merge a session wrote by hand,
+# which skips the reads before the merge, the item's move and the release of its
+# tree and branch, whatever is recorded on the change.
+
+BARE_CITATION = ("schema § 7 → A merge made outside the finishing role's command, held at "
+                 "the call")
+LANDING_ROUTE = (
+    "Merge through the finishing role, whose merge is its own command: `python3 "
+    "<plugin>/scripts/land.py --change <owner>/<repo>#<number> --method <method> "
+    "--item <the item>`, with `--no-item` for a change that carries none, or `--local <ref> "
+    "--root <the checkout>` where the project lands by a local merge")
+
+
+def bare_merge_guard(config: Reading, command: str, cwd: str = ".",
+                     git: GitRun | None = None) -> Block:
+    """Refuse a merge made by any route but the finishing role's command, else `{}`.
+
+    ⛔ Read before any record, so an approval does not allow it and `prompt`
+    does not put it. ⛔ Under `person_on_host` the refusal is that setting's own,
+    unchanged: no session merges there by any route, this command included.
+    """
+    target = merge_target(command, _slug(config), toolkit=False)
+    what = None
+    if target is not None:
+        slug, number, named = target
+        what = (f"{slug or 'this repository'}#{number}" if number
+                else f"the change named {named!r}" if named else "the change on this branch")
+    else:
+        merging = local_merge(command, cwd, config.get(PROTECTED), git=git, toolkit=False)
+        if merging is not None and merging["changes"]:
+            what = f"`{merging['changes'][0][0]}` into `{merging['into']}`"
+    if what is None:
+        return {}
+    if person_merges(config):
+        return _person_refusal(what)
+    return _deny(
+        f"This command merges {what} by hand, outside the finishing role's own merge command, "
+        f"so the reads before the merge, the item's move and the release of its tree and branch "
+        f"are skipped ({BARE_CITATION}). ⛔ Refused whatever is recorded on the change, an "
+        f"approval included. {LANDING_ROUTE}.")
 
 
 def _person_refusal(what: str) -> Block:
@@ -3925,9 +4051,13 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
     if filed:
         return filed
     asked: dict[str, str] = {}
-    refused = merge_guard(loaded, command, host=host, asked=asked,
-                          mode=str(payload.get(live.PERMISSION_MODE) or ""),
-                          cwd=str(payload.get("cwd") or "."), git=git)
+    # ⛔ Before the record and the prompt are read: a merge made by hand is
+    # refused over an approval, and never put to the person (§ 7).
+    refused = bare_merge_guard(loaded, command, str(payload.get("cwd") or "."), git=git)
+    if not refused:
+        refused = merge_guard(loaded, command, host=host, asked=asked,
+                              mode=str(payload.get(live.PERMISSION_MODE) or ""),
+                              cwd=str(payload.get("cwd") or "."), git=git)
     # ⛔ The direction history moves is held over an approval and over a prompt
     # alike: an approved merge that writes a merge commit onto a held branch is
     # still one, and a person asked at the prompt would be approving it (§ 2).
@@ -5600,6 +5730,23 @@ def _call(command: str, session: str = "a-session", cwd: str = ".",
     return payload
 
 
+LAND_SCRIPT = "plugins/mjolnir/scripts/land.py"
+
+
+def _land_call(*rest: str, change: str = "an-owner/a-repository#7", method: str = "squash",
+             item: str | None = "1") -> str:
+    """The finishing role's merge command, as the role calls it (§ 7)."""
+    tail = ["--item", item] if item is not None else ["--no-item"]
+    return " ".join(["python3", LAND_SCRIPT, "--change", change, "--method", method, *rest,
+                     *tail])
+
+
+def _land_local(ref: str, *rest: str, root: str = ".") -> str:
+    """The same command landing a ref by a local merge into the held branch at `root`."""
+    return " ".join(["python3", LAND_SCRIPT, "--local", ref, "--root", root, *rest,
+                     "--item", "1"])
+
+
 def _exit(event: str, cwd: str, session: str = "a-session", command: str = "") -> Block:
     """An exit payload. ⛔ **The directory is stated and has no default.**
 
@@ -6702,7 +6849,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               == "yes, merge it now",
               repr(sent)[:160])
         check("and the guard allows a merge on exactly that comment",
-              guard_answer(_call("gh pr merge 7"), config=_a_config([]), now=1000.0,
+              guard_answer(_call(_land_call()), config=_a_config([]), now=1000.0,
                            store=fresh("written"), host=_a_host(comments=sent)) == {})
 
         # ⛔ § 41: the record that the plan was run reads the body first, and a plan line that
@@ -6737,13 +6884,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("The guard on a merge reads that record and nothing else:")
         config = _a_config([])
         for label, command in (
-            ("the client's own subcommand", "gh pr merge 7 --squash"),
-            ("the same with the repository named", "gh pr merge 7 --repo an-owner/a-repository"),
-            ("the same act through the raw arm",
-             "gh api --method PUT repos/an-owner/a-repository/pulls/7/merge"),
-            ("and through the raw arm with a field, which the client sends as a write",
-             "gh api repos/an-owner/a-repository/pulls/7/merge -f merge_method=squash"),
-            ("and with no number, resolved from the branch", "gh pr merge --squash"),
+            ("the finishing role's own command", _land_call()),
+            ("the same for a change that carries no item", _land_call(item=None)),
+            ("the same run directly rather than under the interpreter",
+             _land_call().removeprefix("python3 ")),
+            ("the same with the interpreter's own flags", _land_call().replace("python3",
+                                                                           "python3 -I", 1)),
         ):
             answered = guard_answer(_call(command), config=config, now=1000.0,
                                     store=fresh("merge"), host=_a_host(comments=[]))
@@ -6756,7 +6902,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # ⛔ The words say yes in every one of these, so what refuses is the verdict.
         for verdict in [*(word for word in verdicts() if word != APPROVED), "", "Approved"]:
             answered = guard_answer(
-                _call("gh pr merge 7"), config=config, now=1000.0, store=fresh("merge"),
+                _call(_land_call()), config=config, now=1000.0, store=fresh("merge"),
                 host=_a_host(comments=[*recorded, record_body(
                     MERGE_QUESTION, "yes, merge it now", "a-person", "y", A_HEAD, verdict)]))
             check(f"a last record whose verdict is {verdict!r} refuses the merge",
@@ -6767,19 +6913,19 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         before_records = [record_body(MERGE_QUESTION, "not yet", "a-person", "x", A_HEAD,
                                       "later"), *recorded]
         check("and an approval recorded after a later allows it",
-              guard_answer(_call("gh pr merge 7"), config=config, now=1000.0,
+              guard_answer(_call(_land_call()), config=config, now=1000.0,
                            store=fresh("merge"), host=_a_host(comments=before_records)) == {})
         bare = "\n".join([
             RECORD_MARKER, "", "| " + " | ".join(
                 name for name in RECORD_COLUMNS if name != "verdict") + " |",
             "|---|---|---|---|---|", f"| {MERGE_QUESTION} | yes | a-person | x | {A_HEAD} |"])
-        answered = guard_answer(_call("gh pr merge 7"), config=config, now=1000.0,
+        answered = guard_answer(_call(_land_call()), config=config, now=1000.0,
                                 store=fresh("merge"), host=_a_host(comments=[bare]))
         check("a record with no verdict column is refused as stating none",
               denied(answered) and "no verdict" in reason(answered)
               and "--verdict" in reason(answered), reason(answered)[:200])
         check("allowed once the person's own merge answer is on the change",
-              guard_answer(_call("gh pr merge 7"), config=config, now=1000.0,
+              guard_answer(_call(_land_call()), config=config, now=1000.0,
                            store=fresh("merge"), host=_a_host(comments=recorded)) == {})
         # ⛔ The pair this guard turns on, and the state no fixture reproduced
         # while the key was `read_by_a_person`: an answer under the retired
@@ -6791,18 +6937,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         retired_only = [record_body("read_by_a_person", "nobody is going to look", "a-person",
                                     "2026-01-01T00:00:00Z")]
         check("and refused where only the retired question was answered",
-              denied(guard_answer(_call("gh pr merge 7"), config=config, now=1000.0,
+              denied(guard_answer(_call(_land_call()), config=config, now=1000.0,
                                   store=fresh("merge"), host=_a_host(comments=retired_only))))
         check("and that refusal names the live question rather than the retired one",
               MERGE_QUESTION in reason(guard_answer(
-                  _call("gh pr merge 7"), config=config, now=1000.0,
+                  _call(_land_call()), config=config, now=1000.0,
                   store=fresh("merge"), host=_a_host(comments=retired_only))))
         out.append("")
         out.append("An approval covers the commit it was given for and no later one:")
 
         def merging(project: Configuration = config, comments: list[str] = recorded,
                     head: str | None = A_HEAD, diffs: dict[str, str] | None = None) -> Block:
-            return guard_answer(_call("gh pr merge 7"), config=project, now=1000.0,
+            return guard_answer(_call(_land_call()), config=project, now=1000.0,
                                 store=fresh("merge"),
                                 host=_a_host(comments=comments, head=head, diffs=diffs))
 
@@ -6898,15 +7044,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               isinstance(allowed, (int, float)) and HOST_TIMEOUT * MERGE_READS < allowed,
               f"{HOST_TIMEOUT} x {MERGE_READS}, {allowed}")
         check("a record that could not be read is refused, not read as absent",
-              denied(guard_answer(_call("gh pr merge 7"), config=config, now=1000.0,
+              denied(guard_answer(_call(_land_call()), config=config, now=1000.0,
                                   store=fresh("merge"), host=_a_host(code=1))))
         check("and that refusal says what it could not establish",
               "could not be established" in reason(
-                  guard_answer(_call("gh pr merge 7"), config=config, now=1000.0,
+                  guard_answer(_call(_land_call()), config=config, now=1000.0,
                                store=fresh("merge"), host=_a_host(code=1))))
-        check("a change nothing could resolve is refused too",
-              denied(guard_answer(_call("gh pr merge"), config=config, now=1000.0,
-                                  store=fresh("merge"), host=_a_host(number=None))))
+        check("a change nothing could resolve is refused too, by the record arm itself",
+              denied(merge_guard(config, "gh pr merge", host=_a_host(number=None))))
 
         # ⛔ A read the host refused for a rate limit, or one stopped at its bound,
         # is refused naming which it was, the wait or the bound, and the re-run --
@@ -6953,7 +7098,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         def reads_of(fragment: str) -> int:
             return sum(fragment in shown for shown in host_reads)
 
-        answered = merged_through("gh pr merge 7", refused_on("issues/7/comments", (1, limited)))
+        answered = merged_through(_land_call(), refused_on("issues/7/comments", (1, limited)))
         check("a comment read refused for a rate limit: refused, naming the limit",
               denied(answered) and "rate limit" in reason(answered), repr(answered)[:200])
         check("and naming the 60 s default wait and the re-run, never *did not answer*",
@@ -6961,19 +7106,19 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               and "did not answer for" not in reason(answered), reason(answered)[:300])
         check("in exactly one host call, and with no sleep inside the hook",
               len(host_reads) == 1 and not slept, f"{host_reads!r} {slept!r}")
-        answered = merged_through("gh pr merge 7",
+        answered = merged_through(_land_call(),
                                   refused_on("issues/7/comments", (1, limited_with_wait)))
         check("and naming the wait the host stated, where its answer states one",
               denied(answered) and "37 s" in reason(answered) and "retry-after" in reason(answered),
               reason(answered)[:300])
-        answered = merged_through("gh pr merge 7", refused_on("pulls/7", (1, limited)))
+        answered = merged_through(_land_call(), refused_on("pulls/7", (1, limited)))
         check("a head read refused for a rate limit: refused, naming the limit and the wait",
               denied(answered) and "rate limit" in reason(answered) and "60 s" in reason(answered)
               and reads_of("pulls/7") == 1 and not slept, reason(answered)[:300])
         for label, on, command in (
-            ("the comment read", "issues/7/comments", "gh pr merge 7"),
-            ("the head read", "pulls/7", "gh pr merge 7"),
-            ("the local merge guard's listing", "pr list", "git merge a-work-branch"),
+            ("the comment read", "issues/7/comments", _land_call()),
+            ("the head read", "pulls/7", _land_call()),
+            ("the local merge guard's listing", "pr list", _land_local("a-work-branch")),
         ):
             answered = merged_through(command, refused_on(on, timed_out_read))
             said = reason(answered)
@@ -7031,28 +7176,26 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # ⛔ The change named in a form this cannot read is refused rather than
         # resolved to the branch's, which would check one change's merge against
         # another change's record.
-        answered = guard_answer(_call("gh pr merge a-branch-name --squash"), config=config,
-                                now=1000.0, store=fresh("merge"),
-                                host=_a_host(comments=recorded))
+        # ⚠️ The record arm read directly: these are the client's own forms, which the
+        # bare-merge arm refuses before any record is read.
+        answered = merge_guard(config, "gh pr merge a-branch-name --squash",
+                               host=_a_host(comments=recorded))
         check("a change named by its branch is refused rather than resolved to the branch's",
               denied(answered), repr(answered)[:140])
         check("and the refusal quotes the name it could not resolve",
               "a-branch-name" in reason(answered), reason(answered)[:140])
         check("the same change named as an address is read",
-              guard_answer(
-                  _call("gh pr merge https://a-host.invalid/an-owner/a-repository/pull/7"),
-                  config=config, now=1000.0, store=fresh("merge"),
-                  host=_a_host(comments=recorded)) == {})
+              merge_guard(config,
+                          "gh pr merge https://a-host.invalid/an-owner/a-repository/pull/7",
+                          host=_a_host(comments=recorded)) == {})
         # ⚠️ The flag-value measurement: with `--repo`'s value read as a
         # positional, a merge naming no change was checked against the slug.
         check("a merge naming no change reads past the repository flag's value",
-              guard_answer(_call("gh pr merge --repo an-owner/a-repository --squash"),
-                           config=config, now=1000.0, store=fresh("merge"),
-                           host=_a_host(comments=recorded, number=7)) == {})
+              merge_guard(config, "gh pr merge --repo an-owner/a-repository --squash",
+                          host=_a_host(comments=recorded, number=7)) == {})
         check("and a merge naming no repository, with none configured, is refused",
-              denied(guard_answer(_call("gh pr merge 7"), config=_a_config([], repo=None),
-                                  now=1000.0, store=fresh("merge"),
-                                  host=_a_host(comments=recorded))))
+              denied(merge_guard(_a_config([], repo=None), "gh pr merge 7",
+                                 host=_a_host(comments=recorded))))
 
         # --- every route to a merge -----------------------------------------
         out.append("")
@@ -7074,13 +7217,20 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("the host's own client given the whole address",
              f"gh api -X PUT {endpoint}"),
         ):
-            answered = guard_answer(_call(command), config=config, now=1000.0,
-                                    store=fresh("route"), host=_a_host(comments=[]))
-            check(f"{label}: refused with no record",
+            # ⛔ The record arm reads each route, and the bare-merge arm refuses every
+            # one of them made by hand over the change's own approval (§ 7).
+            answered = merge_guard(config, command, host=_a_host(comments=[]))
+            check(f"{label}: the record arm holds it, refusing it with no record",
                   denied(answered) and "--question" in reason(answered), repr(answered)[:160])
-            check(f"{label}: and allowed on the change's own approval",
-                  guard_answer(_call(command), config=config, now=1000.0, store=fresh("route"),
-                               host=_a_host(comments=recorded)) == {})
+            check(f"{label}: and the record arm would allow it on the change's own approval",
+                  merge_guard(config, command, host=_a_host(comments=recorded)) == {})
+            answered = guard_answer(_call(command), config=config, now=1000.0,
+                                    store=fresh("route"), host=_a_host(comments=recorded))
+            check(f"{label}: made by hand, refused over that approval, naming the finishing "
+                  "role's command",
+                  denied(answered) and BARE_CITATION in reason(answered)
+                  and "land.py" in reason(answered) and "--question" not in reason(answered),
+                  reason(answered)[:200])
         for label, command in (
             ("a request stating a read method", f"curl -X GET {endpoint}"),
             ("a request for the headers alone", f"curl -I {endpoint}"),
@@ -7093,7 +7243,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         out.append("")
         out.append("The administrator override is refused unless the project allows it:")
-        answered = guard_answer(_call("gh pr merge 7 --squash --admin"), config=config,
+        answered = guard_answer(_call(_land_call("--admin")), config=config,
                                 now=1000.0, store=fresh("admin"),
                                 host=_a_host(comments=recorded))
         check("an override is refused where nothing is stated, an approval recorded or not",
@@ -7101,16 +7251,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         allowing = _a_config([])
         as_block(allowing.data["host"])["landing"] = {"admin_override": OVERRIDE_ALLOWED}
         check("and allowed where the project states it, on the change's own approval",
-              guard_answer(_call("gh pr merge 7 --squash --admin"), config=allowing,
+              guard_answer(_call(_land_call("--admin")), config=allowing,
                            now=1000.0, store=fresh("admin"),
                            host=_a_host(comments=recorded)) == {})
         check("where it is allowed it is still held to the record",
-              denied(guard_answer(_call("gh pr merge 7 --admin"), config=allowing, now=1000.0,
+              denied(guard_answer(_call(_land_call("--admin")), config=allowing, now=1000.0,
                                   store=fresh("admin"), host=_a_host(comments=[]))))
         refusing = _a_config([])
         as_block(refusing.data["host"])["landing"] = {"admin_override": "refused"}
         check("and refused where the project states that it is",
-              denied(guard_answer(_call("gh pr merge 7 --admin"), config=refusing, now=1000.0,
+              denied(guard_answer(_call(_land_call("--admin")), config=refusing, now=1000.0,
                                   store=fresh("admin"), host=_a_host(comments=recorded))))
 
         out.append("")
@@ -7129,9 +7279,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("the host's client writing to it", f"gh api -X PUT {endpoint}", on_host),
             ("a merge the project would otherwise put at the prompt", "gh pr merge 7",
              on_host_prompting),
+            ("the finishing role's own command", _land_call(), on_host),
+            ("the same landing locally", _land_local("a-work-branch"), on_host),
         ):
             answered = guard_answer(_call(command), config=on_host_config, now=1000.0,
-                                    store=fresh("on-host"), host=_a_host(comments=recorded))
+                                    store=fresh("on-host"), host=_a_host(comments=recorded),
+                                    git=_a_git(commits={"a-work-branch": A_HEAD}))
             check(f"{label}: refused over a recorded approval, naming the setting",
                   denied(answered) and MERGE_MODE_PERSON in reason(answered)
                   and "--question" not in reason(answered), repr(answered)[:200])
@@ -7150,8 +7303,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         for stated in ("ask", MERGE_MODE_POLICY):
             asking = _a_config([])
             asking.data["merge"] = {"mode": stated}
-            check(f"under `{stated}` the same approved merge is allowed, as before",
-                  guard_answer(_call("gh pr merge 7 --squash"), config=asking, now=1000.0,
+            check(f"under `{stated}` the finishing role's approved merge is allowed, as before",
+                  guard_answer(_call(_land_call()), config=asking, now=1000.0,
                                store=fresh("on-host"), host=_a_host(comments=recorded)) == {})
 
         out.append("")
@@ -7180,7 +7333,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         def done_merge(project: _Loaded, comments: list[str], mode: str = "default",
                     head: str = A_HEAD, diffs: dict[str, str] | None = None) -> Block:
-            return guard_answer(_call("gh pr merge 7 --squash", mode=mode), config=project,
+            return guard_answer(_call(_land_call(), mode=mode), config=project,
                                 now=1000.0, store=fresh("done-check"),
                                 host=_a_host(comments=comments, head=head, diffs=diffs))
 
@@ -7324,14 +7477,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                              "a-remote/a-work-branch": A_HEAD}))
 
         for command, linear in (
-                ("git merge a-work-branch", "git merge --ff-only a-work-branch"),
-                ("git merge --no-ff a-remote/a-work-branch",
-                 "git merge --squash a-remote/a-work-branch"),
-                ("git -C a-directory merge -m 'a message' a-work-branch",
-                 "git -C a-directory merge --ff-only a-work-branch"),
-                ("cd a-directory && git merge a-work-branch",
-                 "cd a-directory && git merge --ff-only a-work-branch"),
-                ("git pull a-remote a-work-branch", "git pull --rebase a-remote a-work-branch")):
+                (_land_local("a-work-branch"), _land_local("a-work-branch", "--ff-only")),
+                (_land_local("a-remote/a-work-branch"),
+                 _land_local("a-remote/a-work-branch", "--squash", "--subject", "a-subject")),
+                (_land_local("a-work-branch", root="a-directory"),
+                 _land_local("a-work-branch", "--ff-only", root="a-directory"))):
             answered = locally(command, comments=[])
             check(f"`{command}` into the integration branch: refused with no record",
                   denied(answered) and "--question" in reason(answered), repr(answered)[:160])
@@ -7341,17 +7491,28 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                   reason(answered)[:200])
             check(f"`{linear}`: allowed on the change's own approval at its head",
                   locally(linear) == {})
-        answered = locally("git merge a-work-branch",
+        for command in ("git merge a-work-branch", "git merge --ff-only a-work-branch",
+                        "git merge --squash a-remote/a-work-branch",
+                        "git -C a-directory merge --ff-only a-work-branch",
+                        "cd a-directory && git merge --ff-only a-work-branch",
+                        "git pull --rebase a-remote a-work-branch"):
+            answered = locally(command)
+            check(f"`{command}` made by hand: refused over the change's approval, naming the "
+                  "finishing role's command",
+                  denied(answered) and BARE_CITATION in reason(answered)
+                  and "--local" in reason(answered), reason(answered)[:200])
+        answered = locally(_land_local("a-work-branch", "--ff-only"),
                            git=_a_git(commits={"a-work-branch": A_LATER_HEAD}))
         check("a local ref that is not the change's head is refused, naming both",
               denied(answered) and A_HEAD in reason(answered)
               and A_LATER_HEAD in reason(answered), reason(answered)[:200])
         check("and a local ref that resolves to nothing is refused",
-              denied(locally("git merge a-work-branch", git=_a_git(commits={}))))
+              denied(locally(_land_local("a-work-branch", "--ff-only"),
+                             git=_a_git(commits={}))))
         opened: tuple[tuple[str, tuple[int, ...]], ...] = (
             ("no open change", ()), ("two open changes", (7, 8)))
         for label, numbers in opened:
-            answered = locally("git merge a-work-branch", listed=numbers)
+            answered = locally(_land_local("a-work-branch", "--ff-only"), listed=numbers)
             check(f"a branch that is the head of {label} is refused, naming the branch",
                   denied(answered) and "a-work-branch" in reason(answered),
                   reason(answered)[:200])
@@ -7580,15 +7741,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               shared_call("git checkout -t origin/a-prefix/7-a-thing && git commit -m 'a message'",
                           branch="a-base") == {})
         for stated, method_command, refused_here in (
+                ("squash", _land_call(method="merge"), True),
+                ("rebase", _land_call(method="merge"), True),
                 ("squash", "gh pr merge 7 --merge", True),
-                ("rebase", "gh pr merge 7 -m", True),
                 ("squash", f"gh api -X PUT {endpoint}", True),
                 ("squash", f"gh api -X PUT {endpoint} -f merge_method=merge", True),
-                ("squash", f"gh api -X PUT {endpoint} -f merge_method=squash", False),
-                ("squash", "gh pr merge 7 --squash", False),
-                ("rebase", "gh pr merge 7 --rebase", False),
-                (MERGE_COMMIT_METHOD, "gh pr merge 7 --merge", False),
-                (MERGE_COMMIT_METHOD, f"gh api -X PUT {endpoint}", False)):
+                ("squash", _land_call(method="squash"), False),
+                ("rebase", _land_call(method="rebase"), False),
+                (MERGE_COMMIT_METHOD, _land_call(method="merge"), False)):
             landing = _a_config([])
             as_block(landing.data["host"])["landing"] = {"method": stated}
             answered = guard_answer(_call(method_command), config=landing, now=1000.0,
@@ -7656,6 +7816,111 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                   not denied(answered), reason(answered)[:200])
 
         out.append("")
+        out.append("A merge made outside the finishing role's command is refused (§ 7):")
+        by_hand = (
+            "gh pr merge 7 --squash",
+            "gh pr merge 7 --repo an-owner/a-repository --squash --delete-branch",
+            "gh pr merge --squash",
+            "gh api --method PUT repos/an-owner/a-repository/pulls/7/merge",
+            f"curl -X PUT {endpoint}",
+            "git merge --ff-only a-work-branch",
+            "git pull --rebase a-remote a-work-branch",
+        )
+        local_git = _a_git(commits={"a-work-branch": A_HEAD,
+                                    "a-remote/a-work-branch": A_HEAD})
+        policy_mode = _a_config([])
+        policy_mode.data["merge"] = {"mode": MERGE_MODE_POLICY}
+        prompt_mode = _a_config([])
+        as_block(prompt_mode.data["host"])["landing"] = {"unrecorded_merge": UNRECORDED_PROMPT}
+        policy_said = record_body(MERGE_QUESTION, f"admitted on bundle {'0' * 64}", POLICY_BY,
+                                  "x", A_HEAD, APPROVED)
+
+        def merged_by(command: str, project: Configuration = config,
+                      comments: Sequence[str] = tuple(recorded),
+                      mode: str | None = None) -> Block:
+            return guard_answer(_call(command, mode=mode), config=project, now=1000.0,
+                                store=fresh("bare"), host=_a_host(comments=list(comments)),
+                                git=local_git)
+
+        for command in by_hand:
+            answered = merged_by(command)
+            check(f"`{command}` over an approved record at the head: refused, naming the "
+                  "finishing role and its command",
+                  denied(answered) and BARE_CITATION in reason(answered)
+                  and "finishing role" in reason(answered) and "land.py" in reason(answered),
+                  reason(answered)[:200])
+            check(f"`{command}` under `prompt`: refused, never put to the person",
+                  denied(merged_by(command, project=prompt_mode, mode="default")))
+            check(f"`{command}` over the policy's record under `{MERGE_MODE_POLICY}`: refused",
+                  denied(answered := merged_by(command, project=policy_mode,
+                                               comments=[policy_said]))
+                  and BARE_CITATION in reason(answered), reason(answered)[:200])
+            check(f"`{command}` under `{MERGE_MODE_PERSON}`: that setting's refusal, unchanged",
+                  denied(answered := merged_by(command, project=on_host))
+                  and MERGE_MODE_PERSON in reason(answered)
+                  and BARE_CITATION not in reason(answered), reason(answered)[:200])
+        for label, command in (
+            ("the finishing role's command, naming the item", _land_call()),
+            ("the same for a change that carries no item, stated", _land_call(item=None)),
+            ("the same landing locally", _land_local("a-work-branch", "--ff-only")),
+        ):
+            check(f"{label}: allowed on the approved record",
+                  merged_by(command) == {}, reason(merged_by(command))[:200])
+            check(f"{label}: and refused with no record, naming the merge ask",
+                  denied(answered := merged_by(command, comments=()))
+                  and "--question" in reason(answered), reason(answered)[:200])
+        check(f"under `{MERGE_MODE_POLICY}` the policy's record admits the finishing role's "
+              "command",
+              merged_by(_land_call(), project=policy_mode, comments=[policy_said]) == {})
+        # ⛔ The command read in a form the guard cannot read exactly fails closed: the shell
+        # may hand it words the guard never saw (a review finding, reproduced).
+        for label, command in (
+            ("a call the command's own grammar refuses",
+             f"python3 {LAND_SCRIPT} --change an-owner/a-repository#7 --method squash"),
+            ("a change the shell expands",
+             f"C=an-owner/a-repository#7; python3 {LAND_SCRIPT} --change $C --method squash "
+             "--no-item"),
+        ):
+            check(f"{label}: refused over an approved record, as a change nothing resolves",
+                  denied(answered := merged_by(command)) and "resolve" in reason(answered),
+                  reason(answered)[:200])
+        for label, command in (
+            ("under an interpreter flag that takes a value",
+             _land_call().replace("python3", "python3 -X utf8", 1)),
+            ("through `uv run`", _land_call().replace("python3", "uv run", 1)),
+            ("followed by a shell comment", _land_call() + " # landing it"),
+        ):
+            check(f"the command {label}: held to the record, refused with none",
+                  denied(answered := merged_by(command, comments=()))
+                  and "--question" in reason(answered), reason(answered)[:200])
+        answered = merged_by(_land_call() + " && gh pr merge 8 --squash --repo "
+                             "an-owner/a-repository")
+        check("a merge by hand chained behind the command is refused, the `#` of its change "
+              "hiding nothing after it",
+              denied(answered) and BARE_CITATION in reason(answered), reason(answered)[:200])
+        for label, command, git in (
+            ("the base merged into a work branch", "git merge a-remote/a-base",
+             _a_git(branch="a-work-branch")),
+            ("a held branch brought level with its own remote",
+             "git merge --ff-only a-remote/a-base", None),
+            ("a merge already begun, continued", "git merge --continue", None),
+            ("a merge already begun, abandoned", "git merge --abort", None),
+            ("a change's merge state read", "gh pr view 7 --json state,mergedAt,mergeCommit",
+             None),
+        ):
+            check(f"{label} lands no change and stays free",
+                  guard_answer(_call(command), config=config, now=1000.0, store=fresh("bare"),
+                               host=_a_host(code=1),
+                               git=git if git is not None else _a_git()) == {})
+        # ⛔ The planted violation: the same bare merge over the same approved record,
+        # read by the record arm alone with this arm stood down, is allowed -- which the
+        # first assertion of this section reddens on, so that assertion is the arm's.
+        stood_down = merge_guard(config, "gh pr merge 7 --squash",
+                              host=_a_host(comments=recorded))
+        check("planted: with the arm stood down the bare merge is allowed, so the refusal "
+              "above is the arm's", stood_down == {}, repr(stood_down)[:200])
+
+        out.append("")
         out.append("Every call in a command is read, whatever comes before it:")
         answered = history_call("git push --force a-remote a-work-branch && gh pr merge 7 --squash")
         check("a force push beside a host merge is still read",
@@ -7696,7 +7961,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               denied(answered) and HISTORY_CITATION in reason(answered), reason(answered)[:200])
         squashing = _a_config([])
         as_block(squashing.data["host"])["landing"] = {"method": "squash"}
-        answered = guard_answer(_call("gh pr merge 7 --merge"), config=squashing, now=1000.0,
+        answered = guard_answer(_call(_land_call(method="merge")), config=squashing, now=1000.0,
                                 store=fresh("history"), host=_a_host(comments=[]))
         check("a merge commit with no record names both refusals, the direction first",
               denied(answered) and reason(answered).index(HISTORY_CITATION)
@@ -7723,7 +7988,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         def at_prompt(project: Configuration = prompting, comments: Sequence[str] = (),
                       mode: str = "default", where: Path | None = None,
-                      command: str = "gh pr merge 7", code: int = 0, number: int | None = 7,
+                      command: str = _land_call(), code: int = 0, number: int | None = 7,
                       head: str | None = A_HEAD) -> Block:
             return guard_answer(_call(command, mode=mode), config=project, now=1000.0,
                                 store=where or fresh(f"prompt-{next(notes)}"),
@@ -7755,13 +8020,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("an approval covering this commit is allowed without a prompt",
               at_prompt(comments=recorded) == {})
         unanswered: tuple[tuple[str, _HostAnswers], ...] = (
+            # ⚠️ No change left unresolved: the finishing role's command always names its
+            # change, and the client's form naming none is refused as a merge by hand.
             ("a record the host did not answer for", {"code": 1}),
-            ("a change nothing could resolve", {"number": None}),
             ("a head the host did not answer for", {"head": None}))
         for label, host in unanswered:
-            command = "gh pr merge" if "number" in host else "gh pr merge 7"
             check(f"{label}: refused even where the project prompts",
-                  denied(at_prompt(command=command, **host)))
+                  denied(at_prompt(**host)))
 
         out.append("")
         out.append("An approval given at the prompt is recorded, or the report says it was not:")
@@ -7776,7 +8041,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         def finished(where: Path, event: str = "PostToolUse", project: Configuration = prompting,
                      code: int = 0) -> Block:
-            return release_answer({**_call("gh pr merge 7", mode="default"),
+            return release_answer({**_call(_land_call(), mode="default"),
                                    "hook_event_name": event},
                                   config=project, now=1000.0, store=where,
                                   host=recording(code),
@@ -7816,7 +8081,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             where = fresh(f"prompt-raised-{next(notes)}")
             at_prompt(where=where)
             said = str(release_answer(
-                {**_call("gh pr merge 7", mode="default"), "hook_event_name": CALL_FINISHED},
+                {**_call(_land_call(), mode="default"), "hook_event_name": CALL_FINISHED},
                 config=prompting, now=1000.0, store=where, host=raising(raised),
                 read=_no_reading).get("systemMessage") or "")
             if unknown:
@@ -7849,17 +8114,25 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         finished(where)
         check("a merge a recorded approval allowed writes no second record",
               len(bodies) == before)
+        check("the finishing role's local landing with no record is put to the person too",
+              decision(guard_answer(_call(_land_local("a-work-branch", "--ff-only"),
+                                          mode="default"), config=prompting,
+                                    now=1000.0, store=fresh("prompt-route"),
+                                    host=_a_host(comments=[]),
+                                    git=_a_git(commits={"a-work-branch": A_HEAD})))
+              == "ask")
         for label, command in (
+            ("the client's merge subcommand", "gh pr merge 7 --squash"),
             ("a local merge into the integration branch", "git merge --ff-only a-work-branch"),
             ("a write to the endpoint by its address",
              "curl -X PUT https://api.github.invalid/repos/an-owner/a-repository/pulls/7/merge"),
         ):
-            check(f"{label} with no record is put to the person too, where the project asks",
-                  decision(guard_answer(_call(command, mode="default"), config=prompting,
-                                        now=1000.0, store=fresh("prompt-route"),
-                                        host=_a_host(comments=[]),
-                                        git=_a_git(commits={"a-work-branch": A_HEAD})))
-                  == "ask")
+            answered = guard_answer(_call(command, mode="default"), config=prompting,
+                                    now=1000.0, store=fresh("prompt-route"),
+                                    host=_a_host(comments=[]),
+                                    git=_a_git(commits={"a-work-branch": A_HEAD}))
+            check(f"{label} made by hand is refused, never put to the person",
+                  denied(answered) and BARE_CITATION in reason(answered), reason(answered)[:200])
         allowed_after = _registered_timeout(CALL_FINISHED)
         check("and the write and the reads after it fit inside the exit hook's own timeout",
               isinstance(allowed_after, (int, float))
@@ -8788,7 +9061,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         for merge in ("gh pr merge 7", "gh pr merge", "gh pr merge a-branch --squash",
                       "gh pr merge 7 --repo an-owner/a-name",
                       "cd elsewhere && gh pr merge 7",
-                      "gh api -X PUT repos/an-owner/a-name/pulls/7/merge"):
+                      "gh api -X PUT repos/an-owner/a-name/pulls/7/merge",
+                      _land_call(change="an-owner/a-name#7")):
             refusal = guard_answer(_call(merge, cwd=unreadable), now=1000.0,
                                    store=fresh("unreadable-merge"), host=_a_host())
             said = str(as_block(refusal.get("hookSpecificOutput")).get(
@@ -9397,6 +9671,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           f"read {len(read_bodies)} comments, ending {read_bodies[-1:]!r}")
 
     print("\n".join(out))
+    print()
+    # ⛔ The finishing role's merge command is the half of the merge rule this guard
+    # admits, so its own suite runs here, with the guard that holds it.
+    print("The finishing role's merge command (land.py):")
+    if land.self_test() != 0:
+        failures.append("land.py's own self-test")
     print()
     if failures:
         print(f"FAILED: {len(failures)} — " + "; ".join(failures))
