@@ -7247,7 +7247,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("the same landing locally", _land_local("a-work-branch"), on_host),
         ):
             answered = guard_answer(_call(command), config=on_host_config, now=1000.0,
-                                    store=fresh("on-host"), host=_a_host(comments=recorded))
+                                    store=fresh("on-host"), host=_a_host(comments=recorded),
+                                    git=_a_git(commits={"a-work-branch": A_HEAD}))
             check(f"{label}: refused over a recorded approval, naming the setting",
                   denied(answered) and MERGE_MODE_PERSON in reason(answered)
                   and "--question" not in reason(answered), repr(answered)[:200])
@@ -7852,15 +7853,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                   guard_answer(_call(command), config=config, now=1000.0, store=fresh("bare"),
                                host=_a_host(code=1),
                                git=git if git is not None else _a_git()) == {})
-        # ⛔ The planted violation: with the arm stood down, a bare merge over an
-        # approved record at the head is allowed -- which the first assertion of this
-        # section reddens on, so that assertion is what holds the rule.
-        standing = globals()["bare_merge_guard"]
-        globals()["bare_merge_guard"] = lambda *_args, **_kwargs: {}
-        try:
-            planted = merged_by("gh pr merge 7 --squash")
-        finally:
-            globals()["bare_merge_guard"] = standing
+        # ⛔ The planted violation: the same bare merge over the same approved record,
+        # read by the record arm alone with this arm stood down, is allowed -- which the
+        # first assertion of this section reddens on, so that assertion is the arm's.
+        planted = merge_guard(config, "gh pr merge 7 --squash",
+                              host=_a_host(comments=recorded))
         check("planted: with the arm stood down the bare merge is allowed, so the refusal "
               "above is the arm's", planted == {}, repr(planted)[:200])
 
@@ -7964,8 +7961,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("an approval covering this commit is allowed without a prompt",
               at_prompt(comments=recorded) == {})
         unanswered: tuple[tuple[str, _HostAnswers], ...] = (
+            # ⚠️ No change left unresolved: the finishing role's command always names its
+            # change, and the client's form naming none is refused as a merge by hand.
             ("a record the host did not answer for", {"code": 1}),
-            ("a change nothing could resolve", {"number": None}),
             ("a head the host did not answer for", {"head": None}))
         for label, host in unanswered:
             check(f"{label}: refused even where the project prompts",

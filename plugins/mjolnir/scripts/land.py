@@ -153,8 +153,10 @@ def read(argv: Sequence[str]) -> tuple[_Arguments, Landing]:
             raise Refused("--method is required with --change, read from the configuration")
         if args.local is None and (args.root or args.ff_only or args.squash):
             raise Refused("--root, --ff-only and --squash belong to --local")
-        landing.update(slug=found.group("slug"), number=found.group("number"),
-                       method=args.method, admin=args.admin)
+        landing["slug"] = found.group("slug")
+        landing["number"] = found.group("number")
+        landing["method"] = args.method
+        landing["admin"] = args.admin
         return args, landing
     if not args.local or args.local.startswith("-") or args.local == "-":
         raise Refused("--local names no ref")
@@ -166,7 +168,10 @@ def read(argv: Sequence[str]) -> tuple[_Arguments, Landing]:
         raise Refused("--ff-only and --squash are two forms; state one")
     if args.squash and not args.subject:
         raise Refused("--squash with --local makes a commit, and --subject is its message")
-    landing.update(local=args.local, root=args.root, ff_only=args.ff_only, squash=args.squash)
+    landing["local"] = args.local
+    landing["root"] = args.root
+    landing["ff_only"] = args.ff_only
+    landing["squash"] = args.squash
     return args, landing
 
 
@@ -291,6 +296,14 @@ def land(args: _Arguments, landing: Landing, run: Runner) -> dict[str, object]:
 # --- self-test ---------------------------------------------------------------
 
 
+def _view(state: str, oid: Optional[str]) -> str:
+    """What the host's read of a change prints, in the fields this command reads."""
+    commit: Optional[dict[str, str]] = {"oid": oid} if oid else None
+    shown: dict[str, object] = {"state": state, "mergedAt": "x" if oid else None,
+                                "mergeCommit": commit}
+    return json.dumps(shown)
+
+
 def self_test() -> int:
     failures = 0
 
@@ -366,8 +379,7 @@ def self_test() -> int:
 
     args, landing = read(["--change", "o/r#7", "--method", "squash", "--subject", "a subject",
                           "--delete-branch", "--item", "12"])
-    run, calls = host(0, (0, json.dumps({"state": "MERGED", "mergedAt": "x",
-                                         "mergeCommit": {"oid": "abc"}})))
+    run, calls = host(0, (0, _view("MERGED", "abc")))
     report = land(args, landing, run)
     check("a merge the host reads as MERGED is landed, naming the item's steps",
           report["exit"] == LANDED and report["merge_commit"] == "abc"
@@ -375,13 +387,12 @@ def self_test() -> int:
     check("the method, the subject and the deletion are named on the client's call",
           calls[0] == ["gh", "pr", "merge", "7", "--repo", "o/r", "--squash", "--subject",
                        "a subject", "--delete-branch"], repr(calls[0]))
-    run, calls = host(1, (0, json.dumps({"state": "MERGED", "mergedAt": "x",
-                                         "mergeCommit": {"oid": "abc"}})))
+    run, calls = host(1, (0, _view("MERGED", "abc")))
     report = land(args, landing, run)
     check("a call that failed after the host merged is read as landed, and not retried",
           report["exit"] == LANDED and sum(c[:3] == ["gh", "pr", "merge"] for c in calls) == 1,
           repr(report))
-    run, _ = host(0, (0, json.dumps({"state": "OPEN", "mergedAt": None, "mergeCommit": None})))
+    run, _ = host(0, (0, _view("OPEN", None)))
     report = land(args, landing, run)
     check("a call that exited 0 with the change still open is not landed",
           report["exit"] == NOT_LANDED and report["landed"] is False, repr(report))
@@ -390,7 +401,7 @@ def self_test() -> int:
     check("a read-back the host did not answer is unread, never landed",
           report["exit"] == UNREAD and report["landed"] is None, repr(report))
     args, landing = read(["--change", "o/r#7", "--method", "merge", "--no-item"])
-    run, _ = host(0, (0, json.dumps({"state": "MERGED", "mergeCommit": {"oid": "abc"}})))
+    run, _ = host(0, (0, _view("MERGED", "abc")))
     report = land(args, landing, run)
     check("a change carrying no item lands with nothing to move",
           report["exit"] == LANDED and "no work item" in str(report["next"]), repr(report))
