@@ -405,6 +405,11 @@ def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
                        + (f" (moved: {', '.join(str(m) for m in moved)})" if moved else ""))
         return {"admits": False, "why": "the bundle does not hold: " + "; ".join(why or ["unread"])}
     confirmed = reader.as_block(bundle.get("confirmed"))
+    carried = [reader.as_text(entry.get("id")) for entry in reader.as_blocks(confirmed.get("carried"))]
+    if carried:
+        return {"admits": False,
+                "why": f"the QA critic's pass carries open findings {', '.join(carried)} the person "
+                       f"sent to the merge ask at the pass cap (§ 48), so the merge is asked"}
     digest = reader.as_text(confirmed.get("bundle"))
     return {"admits": True, "bundle": digest, "head": reader.as_text(confirmed.get("head"))}
 
@@ -965,6 +970,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a bundle whose reading was taken at an earlier head falls back to the ask",
                    stale_answer.get("holds") is False and stale.get("admits") is False
                    and "does not hold" in why(stale, "bundle"), why(stale, "bundle"))
+        carrying = _a_bundle()
+        reader.as_block(carrying["confirmed"]).update(
+            {"carried": [{"id": "f2", "claim": "the menu check reads the whole page"}],
+             "carried_by": "the person"})
+        carried = decided(bundle=carrying)
+        check_that("a pass carrying open findings to the merge ask falls back to the ask",
+                   carried.get("admits") is False and "f2" in why(carried, "bundle"),
+                   why(carried, "bundle"))
         moved = decided(tree_head=OTHER)
         check_that("a tree standing at another commit than the change's head falls back",
                    moved.get("admits") is False and "another commit" in why(moved, "bundle"),

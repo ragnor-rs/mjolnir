@@ -5,6 +5,7 @@ contract:
   scope: none | item | grouping           # default: none
   grouping: <a grouping § 4.8 carries>    # required_when: contract.scope = grouping
 critics: 1                                # default; unread
+qa_passes: 3                              # default
 goal:
   source: condition | metric              # default: condition
   metric: <a command exiting zero once the goal is met> # required_when: goal.source = metric
@@ -26,11 +27,9 @@ merge:
 ```
 
 A loop that drives an item to its criteria, checks it with readers that did not write it, and lands
-it reads five settings: what the criteria are written against, how many critics read them, what the
-goal is and how many returns it may spend, how far the legs are run for the person, and whether a
-proven change is merged without the ask. **Each default is the behaviour this surface states
-everywhere else**, so a project that states none of these keys reads exactly as one written before
-this section existed.
+it reads the settings above. **Each default is the behaviour this surface states everywhere else**,
+so a project that states none of these keys reads exactly as one written before this section
+existed.
 
 ⛔ **`# unread` marks a key no role on this surface acts on at any value but its default.** A value
 stated for such a key is still held to the key's alternation, so a misspelling is refused as it is
@@ -45,6 +44,7 @@ project stating a marked value is not configured for anything by stating it.
 |---|---|---|
 | `contract.scope` | **read**: `none`, the item's own acceptance condition ([§ 4.4](07-s4-work-item-facets.md#44-template)) is the only statement of what done means, and no criteria are written before the work for anything wider | `item`: the implementing leg opens the item's criteria ledger from its acceptance condition before its first edit, after the contract critic's pass over them ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from), [§ 45](48-s45-the-critic-and-the-reader-that-judges.md#45-the-critic-and-the-reader-that-judges-work-it-did-not-write)). `grouping` does the same for every item, and the grouping `contract.grouping` names keeps a contract of its own per value: criteria agreed by the person before any item is filed into it, every item filed naming the criteria it covers, and a QA over the whole grouping, by [§ 51](54-s51-a-groupings-contract-and-the-run-that.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set) |
 | `critics` | `1`: one critic runs at each point a role dispatches one, which for the diff use is the reviewing role's one delegated read, by [§ 45](48-s45-the-critic-and-the-reader-that-judges.md#how-many-critics-run) | a larger whole number, the critics run at each such point |
+| `qa_passes` | **read**: `3` QA critic passes may refuse on one head before the person is asked, by § 48 | a whole number of one or more |
 | `goal.source` | **read**: `condition`, the goal a return is counted against is the item's stated acceptance condition, as [§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask) states | `metric` adds a figure to it: the command in `goal.metric`, run at the tree's top, prints the figure and exits zero once it meets its target and non-zero while it is short of it. The target is the command's own, and no key states it |
 | `goal.budget` | **read**: the returns a goal may spend, the bound [§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask) counts in [§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s iteration count, the fence's default where the project states none | a whole number of one or more |
 | `goal.on_spent` | `stop`: the reading that would spend one return past the budget is a stop for the person, naming the head, the criteria still failing and the returns spent | `ask` puts the same facts to the person as one question with its options |
@@ -55,11 +55,10 @@ project stating a marked value is not configured for anything by stating it.
 | `orchestration.width` | **read**: `1`, a run over a grouping runs one item pipeline at a time | a whole number of two or more: the item pipelines one link of [§ 51](54-s51-a-groupings-contract-and-the-run-that.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set)'s chain runs side by side, and never more |
 | `merge.mode` | **read**: `ask`, every merge is put to the person, by [§ The loop → The merge ask is the default](03-the-loop.md#the-merge-ask-is-the-default) | `auto_when_proven` admits a change inside one of `merge.tiers` without the ask, where everything [§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads admits it, under the record that section writes. `person_on_host` leaves the merge to the person on the code host's own interface: the finishing role stops at it, the guard refuses every merge a session attempts, and the host's report of the merge releases the tree and fast-forwards the shared checkout, by [§ The loop → A merge a person makes on the host](03-the-loop.md#a-merge-a-person-makes-on-the-host) |
 
-**The keys here a role reads carry no mark: `contract.scope`, `contract.grouping`,
+**The keys here a role reads carry no mark: `contract.scope`, `contract.grouping`, `qa_passes`,
 `goal.source`, `goal.metric`, `goal.budget`, `orchestration.research`, `orchestration.item`,
 `orchestration.attempts`, `orchestration.milestone`, `orchestration.width`, `merge.mode` and
-`merge.tiers`.** What reads
-the two `merge` keys is the finishing role, through
+`merge.tiers`.** What reads the two `merge` keys is the finishing role, through
 [§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)'s carrier, and the guard on
 a merge, which holds the record that carrier writes. Under `person_on_host` the guard reads
 `merge.mode` to refuse every merge, and the sweep on the event that opens a session reads it to
@@ -73,13 +72,12 @@ implementing role does at each value of `orchestration.research`, and
 holding a claim does at each value of `orchestration.item` and `orchestration.attempts`, and
 [§ 51](54-s51-a-groupings-contract-and-the-run-that.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set) what a run over a
 grouping does at each value of `contract.scope`, `orchestration.milestone` and
-`orchestration.width`. An attempt count and a width are each a whole number of one or more, and zero
-is refused as it is for the budget. A
-stated budget is the bound, and the count it is held to is the ledger's, so a new window does not
-reset it. A budget of zero is refused, since it would not bound the returns but forbid them, and so
-is one written blank. A metric that is a figure with no target is not a goal, so the command
-carries the target itself: whether the figure meets it is its exit status, and the figure is what
-it prints.
+`orchestration.width`. A pass cap, an attempt count and a width are each a whole number of one or
+more, and zero is refused as it is for the budget. A stated budget is the bound, and the count it is
+held to is the ledger's, so a new window does not reset it. A budget of zero would not bound the
+returns but forbid them, and one written blank is refused too. A metric that is a figure with no
+target is not a goal, so the command carries the target itself: whether the figure meets it is its
+exit status, and the figure is what it prints.
 
 `goal.metric`, `contract.grouping` and `merge.tiers` carry no mark because they have no default to
 resolve to. Each is read only under its arm — `goal.source: metric`, `contract.scope: grouping`,

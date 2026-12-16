@@ -579,7 +579,8 @@ where it is raised. This section adds no setting, and a project stating nothing 
 The asks other sections own are not design questions and are unchanged by it: a spend, a dispatch's
 go, a model family above the session's, a command a guard holds
 ([above](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)), the go on a changed plan where a
-project asks for one on the approach (§ 43), and a stop for the person at a spent return budget.
+project asks for one on the approach (§ 43), and a stop for the person at a spent return budget or
+at the QA critic's pass cap (§ 48).
 
 ### An artifact states what is true now
 
