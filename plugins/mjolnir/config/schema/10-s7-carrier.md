@@ -329,7 +329,10 @@ different question from whether the ask that reaches a person is made.
 ### Every route to a merge is held to the one record
 
 **Every route by which a session lands a change is a merge, and each is held to the record
-above** — the host client's merge subcommand is one of them, not the definition. The others:
+above** — the host client's merge subcommand is one of them, not the definition. Made through the
+finishing role's own command each is held here; made by hand each is refused, by
+[the subsection below](#a-merge-made-outside-the-finishing-roles-command-held-at-the-call). The
+others:
 
 | the route | what makes it one | which change's record holds it |
 |---|---|---|
@@ -447,6 +450,42 @@ and a request stating no method reads it.
 ⚠️ What it does not reach: a create through a tool other than the shell, an MCP tracker tool
 included; a client or an endpoint not listed above; an address assembled at run time; a mutation
 read from a file rather than named on the call; and a create a person runs outside the session.
+
+### A merge made outside the finishing role's command, held at the call
+
+**A change lands through the finishing role's own merge command, and the same guard refuses a
+merge a session makes by any other route.** The finishing role makes the reads before the merge,
+the item's move and the release of its tree and branch around it; a merge made around the role
+skips each of them, and nothing after the merge reads that they were skipped. [No hook can tell
+which role is running](#what-a-hook-can-establish-about-the-role-it-is-running-under), so what is
+held is the act the event names — the call — and the refusal names the finishing role and its
+command as the route.
+
+| the call | what the guard does |
+|---|---|
+| `land.py --change <owner>/<repo>#<number> --method <method>`, with `--item <item>` or `--no-item` | holds it as the host's merge of that change: to the record above, the person-answered done checks, the direction rule and the administrator override |
+| `land.py --local <ref> --root <checkout>`, with `--ff-only`, or `--squash` and `--subject`, and the item or its absence | holds it as the local merge it makes into the held branch checked out there, for a project that lands by one |
+| any route [above](#every-route-to-a-merge-is-held-to-the-one-record) made by hand: the client's merge subcommand, a write to the merge endpoint, a local merge or pull into a held branch | refuses it at the call, whatever is recorded on the change, a policy's record included |
+
+- **The item is stated or its absence is.** A change carrying none, such as an epic branch landing
+  on its base, states `--no-item`, so leaving the item out never reopens the bare merge; the
+  command refuses a call stating neither.
+- ⛔ **Read before any record.** Under `unrecorded_merge: prompt` a merge made by hand is refused,
+  never put to the person. Under `merge.mode: person_on_host` the refusal is that setting's own,
+  unchanged, and under `auto_when_proven` a policy's record admits only this command.
+- **The calls that land no change stay free**: the base merged into a work branch, a held branch
+  brought level with its own remote, a merge already begun continued or abandoned, and a read of a
+  change's merge state.
+- **The command reads the merge back from the change's state**, never from its exit status, and
+  never retries it. What it prints names the finishing role's steps that follow.
+
+No key configures it: it is procedure, as the filing guard is. The finishing role's own merge needs
+no allowance, since the command makes the client call inside its own process.
+
+⚠️ What it does not reach: a program planted under the command's file name, which the guard reads
+as the command; a merge made by a program the call does not name; and a merge a person makes
+outside the session, on the host's interface included, which
+[§ 10's sweep](13-s10-branch-model.md#pruning-a-tree-whose-branch-has-landed) reaches after it.
 
 ### A done check a person answers holds the merge before the ask does
 

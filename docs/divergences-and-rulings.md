@@ -224,6 +224,12 @@ carrying the same header over one row.
 |---|---|---|---|
 | 86 | Two items were filed from another project's session by a plain `gh issue create`, so neither got a grouping and the person had to ask why; no hook read whether an item was created through the filing role | **A tracker create a session writes by hand is refused at the call, and the refusal names the filing role.** The person ruled it when the item was filed (#738). The same guard as the merge holds it, at every command position: the clients' create subcommands, the host's raw arm and any client posting to a create endpoint. The filing role's own create needs no allowance, since the port makes its client call in its own process. An address is a create only where the call states a write, because reading an issue collection is a call roles make often. A create through an MCP tracker tool is not reached, the guard's matcher being the shell | [schema § 7 → An item created by hand](../plugins/mjolnir/config/schema/10-s7-carrier.md#an-item-created-by-hand-outside-the-filing-role-held-at-the-call) |
 
+### 87. A merge made by hand, outside the finishing role
+
+| # | Divergence | Ruling | Outcome lives in |
+|---|---|---|---|
+| 87 | An adopter's session recorded the person's answers and then merged with a bare `gh pr merge` from the shared checkout; the guard allowed it, and the item's tree, branch and move were left behind until the person asked | **A change lands through the finishing role's own command, `land.py`, and every other merge route is refused at the call over any record.** The person ruled it when the item was filed (#744), extending (17) and (61) in (86)'s shape: no hook can tell the role, so the call is what is held, and the command makes the client call in its own process. The command is held to the record, the done checks, the direction rule and the override exactly as the client's subcommand was; a merge by hand is refused before any record is read, so `prompt` never puts it and `person_on_host` keeps its own refusal. A local landing and a change carrying no item each have a stated form of the same command. A program planted under the command's file name is not reached | [schema § 7 → A merge made outside the finishing role's command](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-merge-made-outside-the-finishing-roles-command-held-at-the-call) |
+
 ### Where a ruling overrode a stated counter-argument
 
 - **(8) was procedure and is now a choice.** It held that a project able to configure it would be
