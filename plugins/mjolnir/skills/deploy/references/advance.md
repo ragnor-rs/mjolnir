@@ -33,10 +33,10 @@ writing a status word this role chose, which
   4a is not reused, since a step backwards can land between the two.
 - An item whose role is not the one this target's advance is made from is **named and not moved**.
 - **A refusal naming another writer is the configuration working**: the move is
-  reported for that writer to make, and nothing is written. ⛔ **Except a refusal naming
-  `procedure`**: that move was the finishing role's after the merge and was missed, so the same call
-  is made again without `--as-writer`, with the same paths, and reported as that missed move made
-  here.
+  reported for that writer to make, and nothing is written. ⛔ **Except a move to `terminal`
+  refused naming `procedure`**: that move was the finishing role's after the merge and was missed,
+  so the same call is made again without `--as-writer`, with the same paths, and reported as that
+  missed move made here. Below `terminal` that refusal is the configuration working, as above.
 - ⛔ **An item the tracker already holds at the role this target advances to, or past it, is named
   and left alone** — the move a merge's automation made and the move this target makes are different
   edges, and writing the second over the first is the double transition

@@ -32,7 +32,7 @@
 - ⛔ **The ask names each design decision the summary states**, by
   [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
 - **The item's own move after the merge is asked in the same message where it is the person's.**
-  `port.py --after-merge <item> --path <each path the change touched>` reads the item's terminal
+  `port.py --after-merge <item> --path <each path the item's changes touched>` reads its terminal
   status on its own type's workflow
   ([`§ 4.2`](../../../config/schema/07-s4-work-item-facets.md#a-status-workflow-that-differs-by-item-type)).
   Where it answers `person`, the ask names that status and the item by identifier and title. On a

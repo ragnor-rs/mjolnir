@@ -1965,22 +1965,54 @@ def open_changes(root: str, remote: str) -> tuple[Optional[dict[str, Change]], O
     return found, None
 
 
-def closing_paths(tracker: Asks, repo: Optional[str]) -> Paths:
+# Runs the host's client for `closing_paths`: (exit status, what it printed, what it refused with).
+HostRun = Callable[[Sequence[str]], "tuple[int, str, str]"]
+
+
+def _host_run(command: Sequence[str]) -> tuple[int, str, str]:
+    """The host's client, run once and bounded; a client that could not run answers 127."""
+    import shutil  # noqa: PLC0415 -- only this arm looks for the host's client
+    import subprocess  # noqa: PLC0415 -- and only this arm runs it
+
+    if not shutil.which(command[0]):
+        return 127, "", "the host's own client is not installed here"
+    try:
+        proc = subprocess.run(list(command), capture_output=True, text=True, check=False,
+                              timeout=HOST_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return 124, "", f"the host did not answer within {HOST_TIMEOUT:.0f}s"
+    except OSError as error:
+        return 127, "", f"the host's client could not be run ({error})"
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+class Closes(Protocol):
+    """What `closing_paths` asks of the tracker port: which change closed an item."""
+
+    def implements(self, operation: str, /) -> bool: ...
+
+    def invoke(self, operation: str, *args: object, **kwargs: object) -> Answer: ...
+
+
+def closing_paths(tracker: Closes, repo: Optional[str], run: HostRun | None = None) -> Paths:
     """A reader of what the changes that closed one item touched, for § 4.2's class.
 
     The changes are the tracker's answer (`read_closing_change`), every merged
     reference it names, and their paths are the code host's. ⛔ **Unread is never
     no paths**: a tracker that cannot name the change, an item no merged change
     closed, a repository nobody states, a client that is missing and a host that
-    refused or did not answer each come back as `None` with the reason, and a
-    refusal for a rate limit names its wait rather than being asked again.
-    ⛔ **Paths of the changes it did read are not the item's** (§ 4.2), so one
-    change unread leaves the whole answer unread.
+    refused or did not answer each come back as `None` with the reason. ⛔ **Paths
+    of the changes it did read are not the item's** (§ 4.2), so one change unread
+    leaves the whole answer unread. ⛔ **A refusal is held for every later item the
+    same reader is asked about**, a rate limit's with the wait it names, and the
+    host is not asked again in the same opening (#694's rule, held here).
     """
-    import shutil  # noqa: PLC0415 -- only this arm looks for the host's client
-    import subprocess  # noqa: PLC0415 -- and only this arm runs it
+    running = run or _host_run
+    refused: list[str] = []
 
     def read(item: object) -> tuple[Optional[list[str]], Optional[str]]:
+        if refused:
+            return None, refused[0]
         if not tracker.implements("read_closing_change"):
             return None, "this tracker cannot say which change closed it"
         answered = tracker.invoke("read_closing_change", str(item))
@@ -1994,26 +2026,18 @@ def closing_paths(tracker: Asks, repo: Optional[str]) -> Paths:
             return None, "no merged change closed it"
         if not repo:
             return None, "the repository its changes are in could not be read"
-        if not shutil.which("gh"):
-            return None, "the host's own client is not installed here"
         touched: set[str] = set()
         for change in merged:
-            try:
-                proc = subprocess.run(
-                    ["gh", "api", "--paginate", f"repos/{repo}/pulls/{change}/files?per_page=100",
-                     "--jq", ".[].filename"],
-                    capture_output=True, text=True, check=False, timeout=HOST_TIMEOUT,
-                )
-            except subprocess.TimeoutExpired:
-                return None, f"the host did not answer within {HOST_TIMEOUT:.0f}s"
-            except OSError as error:
-                return None, f"the host's client could not be run ({error})"
-            if proc.returncode != 0:
-                refused = throttle.reading(throttle.refused_text(proc.stdout, proc.stderr))
+            code, out, err = running(["gh", "api", "--paginate",
+                                      f"repos/{repo}/pulls/{change}/files?per_page=100",
+                                      "--jq", ".[].filename"])
+            if code != 0:
                 missed = f"the files of change #{change} went unread"
-                return None, (throttle.noted(missed, refused) if refused is not None
-                              else f"{missed}: the host did not answer")
-            touched.update(line.strip() for line in proc.stdout.splitlines() if line.strip())
+                limited = throttle.reading(throttle.refused_text(out, err))
+                refused.append(throttle.noted(missed, limited) if limited is not None
+                               else f"{missed}: {err.strip() or 'the host did not answer'}")
+                return None, refused[0]
+            touched.update(line.strip() for line in out.splitlines() if line.strip())
         return sorted(touched), None
 
     return read
@@ -3223,9 +3247,10 @@ def moved_on_by(
     ⛔ **Where the status a target advances to states several writers, the item's
     own class decides whether the deploy is its writer at all** (#749): `paths`
     reads what the item's closing change touched, and is asked only for such a
-    status. The deploy is named only where the class is the deploy's; the
-    procedure's class is the finishing role's move, unmade, under `finishing`; and
-    a change that could not be read is `writer_unread`, never a deploy.
+    status. A target is named only where the writer, one stated or the class's, is
+    the deploy; a terminal status the procedure writes is the finishing role's
+    move, unmade, under `finishing`; and a change that could not be read is
+    `writer_unread`, never a deploy.
     """
     owed: Owed = {"owes": [], "finishing": [], "writer_unread": None}
     if tracker is None or not role:
@@ -3240,7 +3265,7 @@ def moved_on_by(
             continue
         if role not in tracker.roles_before(advances, item if typed else None):
             continue
-        _writer, _why, classed = tracker.class_writer(advances, item if typed else None)
+        writer, why, classed = tracker.class_writer(advances, item if typed else None)
         if classed:
             if read is None:
                 read = paths(item) if paths is not None else (
@@ -3254,12 +3279,14 @@ def moved_on_by(
             if writer is None:
                 owed["writer_unread"] = why
                 continue
-            if writer == PROCEDURE:
-                if advances not in owed["finishing"]:
-                    owed["finishing"].append(advances)
-                continue
-            if writer != DEPLOY:
-                continue
+        # ⛔ Only the terminal move is the finishing role's (`--after-merge` reads no other), and
+        # a status nobody but another writer reaches names no deploy either (#749).
+        if writer == PROCEDURE and advances == TERMINAL:
+            if advances not in owed["finishing"]:
+                owed["finishing"].append(advances)
+            continue
+        if writer != DEPLOY:
+            continue
         owed["owes"].append(name)
     return owed
 
@@ -3360,12 +3387,12 @@ def brief(
                              key: configuration.get(f"ordering.record.{key}")
                              for key in ("carrier", "grouping", "order", "sequence")}))
     known: dict[str, Stood] = {}
+    # ⛔ One reader for the whole opening, so a refusal it met is held for the next item.
+    read_paths = paths if paths is not None or tracker is None else closing_paths(tracker, repo)
     for value in iterated["values"]:
         for landed in value["landed"]:
             owed = moved_on_by(
-                configuration, tracker, landed["role"], landed["item"],
-                paths if paths is not None or tracker is None else closing_paths(tracker, repo),
-            )
+                configuration, tracker, landed["role"], landed["item"], read_paths)
             landed["owes"] = owed["owes"]
             landed["finishing"] = owed["finishing"]
             landed["writer_unread"] = owed["writer_unread"]
@@ -4765,7 +4792,14 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
     finishing_one = iteration(release, _ATracker(reads, listed=versions, held=planned),
                               stated={"release": "0.2"})
     finishing_value = finishing_one["values"][0]
-    finishing_value["landed"][0]["finishing"] = ["terminal"]
+    landed_one = finishing_value["landed"][0]
+
+    def owed_into(owed: Owed) -> None:
+        # What `brief` writes onto a landed item, from `moved_on_by`'s own answer.
+        landed_one["owes"], landed_one["finishing"] = owed["owes"], owed["finishing"]
+        landed_one["writer_unread"] = owed["writer_unread"]
+
+    owed_into(owed_document)
     finishing_lines = brief_lines([], finishing_one, no_plan, None)
     check("⛔ the brief names that move as the finishing role's and never a deploy, in flight "
           "and as the next work",
@@ -4775,13 +4809,104 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
                   for line in finishing_lines)
           and not any("deploy," in line or "needs a" in line for line in finishing_lines),
           repr(finishing_lines))
-    finishing_value["landed"][0]["finishing"] = []
-    finishing_value["landed"][0]["writer_unread"] = "this tracker cannot say which change closed it"
+    owed_into(owed_unread)
     unread_lines = brief_lines([], finishing_one, no_plan, None)
     check("and a writer that went unread is said as unread, with no deploy named",
           '- #70 "a landed item" is closed but not `Done`; which writer moves it on went '
           "unread." in unread_lines
           and not any("deploy" in line for line in unread_lines), repr(unread_lines))
+    owed_into(owed_image)
+    image_lines = brief_lines([], finishing_one, no_plan, None)
+    check("and an item in the deploy's class is said as needing that deploy, as before",
+          '- #70 "a landed item" is closed but not `Done`; it needs a `dev` deploy.' in image_lines
+          and not any("finishing role" in line for line in image_lines), repr(image_lines))
+
+    class _AOneWriterTracker(_ATracker):
+        """Every status written by one stated writer, `procedure` or `automation` (§ 4.2)."""
+
+        def __init__(self, operations: set[str], writer: str) -> None:
+            super().__init__(operations)
+            self.writer = writer
+
+        def class_writer(
+            self, role: str, item: object = None, paths: Sequence[str] | None = None, /,
+        ) -> tuple[str | None, str | None, bool]:
+            return self.writer, None, False
+
+    by_procedure = moved_on_by(board, _AOneWriterTracker(reads, "procedure"), "in_flight", "70",
+                               change_of)
+    by_automation = moved_on_by(board, _AOneWriterTracker(reads, "automation"), "in_flight",
+                                "70", change_of)
+    check("⛔ a status one writer states names a deploy only where that writer is the deploy: "
+          "the procedure's terminal status is the finishing role's move, and a status below it "
+          "the procedure writes is nobody's here",
+          by_procedure == {"owes": [], "finishing": ["terminal"], "writer_unread": None}
+          and by_automation == {"owes": [], "finishing": [], "writer_unread": None},
+          repr([by_procedure, by_automation]))
+    twice = _AProject(os.getcwd(), {"deploy": [
+        {"name": "dev", "invoke": "command", "advances": "terminal"},
+        {"name": "staging", "invoke": "command", "advances": "terminal"}]}, release)
+    before = len(asked_paths)
+    check("⛔ and the change is read once for an item, however many targets reach a status "
+          "several writers reach",
+          moved_on_by(twice, classed_port, "code_landed", "71", change_of)["owes"]
+          == ["dev", "staging"] and len(asked_paths) == before + 1, repr(asked_paths))
+
+    class _ACloser:
+        """A tracker naming the changes that closed an item, for `closing_paths`."""
+
+        def __init__(self, answers: dict[str, Value], can: bool = True) -> None:
+            self.answers = answers
+            self.can = can
+            self.asked: list[str] = []
+
+        def implements(self, operation: str, /) -> bool:
+            return self.can and operation == "read_closing_change"
+
+        def invoke(self, operation: str, *args: object, **kwargs: object) -> _AnAnswer:
+            self.asked.append(str(args[0]))
+            return _AnAnswer(self.answers.get(str(args[0])))
+
+    files: dict[str, tuple[int, str, str]] = {
+        "5": (0, "README.md\ndocs/a.md\n", ""), "6": (0, "app/main.py\n", ""),
+        "7": (1, "", "gh: API rate limit exceeded (HTTP 403)"),
+    }
+    host_asked: list[str] = []
+
+    def a_host(command: Sequence[str]) -> tuple[int, str, str]:
+        number = command[3].split("/pulls/")[1].split("/")[0]
+        host_asked.append(number)
+        return files[number]
+
+    closer = _ACloser({
+        "1": {"change": 6, "merged": True, "references": [
+            {"change": 5, "merged": True}, {"change": 9, "merged": False},
+            {"change": 6, "merged": True}]},
+        "2": {"change": 5, "merged": True},
+        "3": {"change": 4, "merged": False, "references": [{"change": 4, "merged": False}]},
+        "4": {"change": 7, "merged": True}, "8": {"change": 6, "merged": True},
+    })
+    reader = closing_paths(closer, "o/r", a_host)
+    several, single, unmerged = reader("1"), reader("2"), reader("3")
+    check("⛔ the closing changes' paths are every merged reference's together, a single answer "
+          "read where no references come back, and an item no merged change closed is unread",
+          several == (["README.md", "app/main.py", "docs/a.md"], None)
+          and single == (["README.md", "docs/a.md"], None)
+          and unmerged == (None, "no merged change closed it")
+          and host_asked == ["5", "6", "5"], repr([several, single, unmerged, host_asked]))
+    limited, after = reader("4"), reader("8")
+    check("⛔ a refusal is held: the next item is not asked of the tracker or the host again",
+          limited[0] is None and "change #7 went unread" in (limited[1] or "")
+          and "rate limit" in (limited[1] or "") and after == limited
+          and host_asked == ["5", "6", "5", "7"] and closer.asked == ["1", "2", "3", "4"],
+          repr([limited, after, host_asked, closer.asked]))
+    check("and a tracker that cannot name the change, or no repository, is unread and asks "
+          "the host nothing",
+          closing_paths(_ACloser({}, can=False), "o/r", a_host)("1")
+          == (None, "this tracker cannot say which change closed it")
+          and closing_paths(closer, None, a_host)("2")
+          == (None, "the repository its changes are in could not be read")
+          and host_asked == ["5", "6", "5", "7"], repr(host_asked))
     check("and the label checks are read off the project's own readiness list",
           label_checks(board.get("readiness")) == by_hand, repr(label_checks(board.get("readiness"))))
     check("the statuses a start accepts are the readiness list's own, and the first one "
