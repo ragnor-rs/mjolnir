@@ -47,8 +47,10 @@ or quiet:
   integration branch, so such a project states `code_landed`. ⛔ One closed without its work blocks
   at every bar, and one nothing could place counts as open. ⛔ Every reader of blocker standing
   applies the one bar, so a listing and a start never disagree; `read_blockers` answers each
-  blocker's state and no verdict. The reader refuses `clears_at` on another check, a role
-  `statuses` or a `statuses_by_type` list does not map, and two entries stating different bars.
+  blocker's state and no verdict. A grouping run's link (§ 51) also clears a blocker of this
+  repository whose claim has landed, ahead of a lagging status. The reader refuses `clears_at` on
+  another check, a role `statuses` or a `statuses_by_type` list does not map, and two entries
+  stating different bars.
 
 - **Some failures are not defects.** An item that is correct and merely early, or one whose
   board automation did not fire, stops without being flagged. A gate that flags those flags an

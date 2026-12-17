@@ -1772,11 +1772,6 @@ ONE_GROUPING = "grouping"
 STATE_CHECK = "state_is"
 INITIAL = "initial"
 
-# The readiness check that holds an item back by what blocks it (§ 5), and the
-# key on it naming the status role a blocker clears at -- `terminal` where unset.
-BLOCKERS_CHECK = "no_open_blockers"
-CLEARS_AT_KEY = "clears_at"
-
 # How many open values of a grouping one opening counts, how many items it asks
 # the tracker what blocks, and how many of the ordering's candidates it reads
 # before it says none of them is free. ⚠️ Each is a call to the tracker: a value
@@ -2310,8 +2305,9 @@ def blocker_bar(readiness: Value) -> str:
     refuses two entries stating different bars and a role no status list maps.
     """
     for entry in as_blocks(readiness):
-        if entry.get("check") == BLOCKERS_CHECK and as_text(entry.get(CLEARS_AT_KEY)):
-            return as_text(entry.get(CLEARS_AT_KEY))
+        if (entry.get("check") == config.BLOCKERS_CHECK
+                and as_text(entry.get(config.CLEARS_AT_KEY))):
+            return as_text(entry.get(config.CLEARS_AT_KEY))
     return TERMINAL
 
 

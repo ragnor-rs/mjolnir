@@ -488,16 +488,25 @@ def batch(tracker: ports.Port, grouping: str, value: str, offered: list[str] | N
             continue
         listed = reader.as_blocks(reader.as_block(reader.as_value(blockers.result))
                                   .get("blockers"))
-        reading = tracker.short_of(clears_at, [*listed]) if listed else {}
-        # The placing names each blocker and drops the rest of it, so the repository is read off
-        # the blockers as the tracker listed them. A number listed under another repository at
-        # all is held to its status.
+        # A number listed under another repository at all is held to its status.
         abroad = {_number(b) for b in listed
                   if reader.as_text(b.get("repo")).lower() not in ("", (repo or "").lower())}
         still: list[str] = []
         unread: list[str] = []
-        for entry in reader.as_list(reading.get("short")):
-            ident = _number(reader.as_block(entry))
+        cannot: list[str] = []
+        for listed_one in listed:
+            # ⛔ Read as `load.blockers_of` reads one: cleared at or past the bar or closed with
+            # its work done, open where it was closed without it, whatever bar is stated.
+            stood = tracker.standing(clears_at, listed_one)
+            ident = _number(listed_one)
+            if stood.get("dropped"):
+                still.append(ident)
+                continue
+            if stood.get("reached") or stood.get("closed"):
+                continue
+            if stood.get("reached") is None:
+                cannot.append(ident)
+                continue
             # ⛔ A blocker of this repository that has landed blocks nothing, whatever status it
             # still shows: its code is on the base the dependent's claim is cut from. One stating
             # another repository is held to its status, a landing read here being another item's.
@@ -509,7 +518,6 @@ def batch(tracker: ports.Port, grouping: str, value: str, offered: list[str] | N
                 unread.append(ident)
             elif state != LANDED:
                 still.append(ident)
-        cannot = [_number(reader.as_block(b)) for b in reader.as_list(reading.get("unanswered"))]
         if still or unread or cannot:
             why = [f"blocked by {', '.join(still)}"] if still else []
             if unread:
@@ -1320,6 +1328,16 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
     check("⛔ a link reads a blocker against the project's bar: open short of terminal by "
           "default, cleared once it stands at a lower bar stated",
           barred[0]["items"] == [] and barred[1]["items"] == ["2"], repr(barred))
+    dropped = {**item(1, "terminal"), "state_reason": "not_planned"}
+    held_by_dropped = [
+        batch(_planted_tracker(running, [item(2, "initial")], {"2": [dropped]}),
+              "grouping", "Sprint 4", ["2"], "read", lambda n: (FREE, "free"), 1),
+        batch(_planted_tracker(running, [item(2, "initial")], {"2": [dropped]}),
+              "grouping", "Sprint 4", ["2"], "read", lambda n: (FREE, "free"), 1,
+              clears_at="initial"),
+    ]
+    check("⛔ a blocker closed without its work holds a link at every bar, as it holds a start",
+          [one["items"] for one in held_by_dropped] == [[], []], repr(held_by_dropped))
     asked: list[str] = []
 
     def counting(number: str) -> tuple[str, str]:

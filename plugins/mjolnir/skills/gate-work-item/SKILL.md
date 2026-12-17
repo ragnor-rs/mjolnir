@@ -187,9 +187,9 @@ every reader of a blocker's standing applies. A blocker closed without its work 
 bar, and one whose standing could not be placed is open. The operation answers with each
 blocker's state alone, and the verdict is the bar's. Check the reverse direction too — an item
 nothing here declares, which declares this one as blocked, is a one-sided relation and neither
-moves until it is fixed. A dependency recorded in another tracker still holds the item, though this one cannot see
-it: the test is whether the work has landed, not which system records it. This failure is not a
-defect (§ 5) — the item is correct and merely early.
+moves until it is fixed. A dependency recorded in another tracker still holds the item, though
+this one cannot see it: the test is whether the work has reached the bar, not which system records
+it. This failure is not a defect (§ 5) — the item is correct and merely early.
 
 **4f. Nothing is on the item that may not be there.** What a project bars from reaching an item at
 all is [`§ 3`](../../config/schema/06-s3-tracker-port.md#a-write-forbidden-by-policy-rather-than-by-capability)'s

@@ -806,7 +806,15 @@ def tracker_over(loaded: config.Config) -> port.Port:
 
 
 def blocked_by_closure(over: port.Port, roots: list[int]) -> tuple[dict[int, str], list[str]]:
-    """Walk `read_blockers` transitively. Relations, never a line in a body."""
+    """Walk `read_blockers` transitively. Relations, never a line in a body.
+
+    ⛔ A blocker is open where it is short of § 5's `clears_at` bar, as every reader of blocker
+    standing reads it (`load.blocker_bar`): one closed with its work done is cleared, and one
+    closed without it still blocks.
+    """
+    import load  # noqa: PLC0415 -- the one reading of the bar a blocker clears at
+
+    bar = load.blocker_bar(over.config.get("readiness"))
     open_blockers: dict[int, str] = {}
     # ⛔ Asked-and-answered is tracked apart from found-as-a-blocker. Folding the two into one
     # set stops the walk one level past the roots, and a transitive closure that silently
@@ -831,7 +839,8 @@ def blocked_by_closure(over: port.Port, roots: list[int]) -> tuple[dict[int, str
             continue
         for one in listed(mapping(outcome.result).get("blockers")):
             blocker = mapping(one)
-            if str(blocker.get("state", "")).lower() != "open":
+            stood = over.standing(bar, blocker)
+            if not stood.get("dropped") and (stood.get("reached") or stood.get("closed")):
                 continue
             found = whole(blocker["number"])
             open_blockers.setdefault(found, str(blocker.get("title") or ""))
