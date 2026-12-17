@@ -353,7 +353,7 @@ several writers
 ([`§ 4.2`](../../config/schema/07-s4-work-item-facets.md#a-status-several-writers-reach-a-class-of-item-each)) it carries
 `--path <path>` once per path the item's changes touched. A refusal there is reported with the writer
 it names, or with the reason it names none. ⛔ Where `--after-merge` answers `procedure`, the
-terminal move is this role's, made so and reported, never left for a deploy.
+terminal move is this role's, made and reported, never left for a deploy.
 
 An item carrying more than one change does not advance until all of them have landed. The count is
 taken after this merge — the change just merged no longer answers, and one that reports itself still
