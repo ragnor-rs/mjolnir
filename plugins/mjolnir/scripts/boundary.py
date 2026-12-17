@@ -11,7 +11,9 @@ reading:
     read    show what renders as nothing in text a role is about to act on,
             and name an imperative aimed at the role
     write   refuse text carrying a credential shape onto a surface outside the
-            project, naming the kind and the position and never the value
+            project, naming the kind and the position and never the value; and
+            refuse, the same way, another project's identity on the target's
+            surface and a machine or person fact on any surface
     env     report every variable the shell holds that the project's own
             `environment.inherits` does not name
     hook    the same refusal as `write`, as a `PreToolUse` answer on the one
@@ -40,7 +42,8 @@ like, what an imperative looks like -- are grammar and live here.
 
 Usage:
     boundary.py read  [--file F] [--source S]   F, or stdin
-    boundary.py write [--file F] [--surface S]  F, or stdin
+    boundary.py write [--file F] [--surface S] [--target-root T] [--source-root S]
+                      [--no-project]
     boundary.py env   [--skills-root R]
     boundary.py hook                            a hook payload on stdin
     boundary.py --self-test
@@ -58,7 +61,7 @@ import sys
 import unicodedata
 from collections.abc import Callable
 from pathlib import Path
-from typing import IO, Mapping, TypedDict
+from typing import IO, Mapping, Protocol, TypedDict
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -89,8 +92,14 @@ SECTION_ANCHOR = "14-what-a-role-holds-and-what-may-cross-the-boundary"
 ARM_ANCHORS = {
     "read": "the-hidden-half-is-shown-before-a-role-acts-on-the-text",
     "write": "nothing-credential-shaped-leaves-for-a-surface-outside-the-project",
+    "identity": "an-outward-text-names-only-the-project-that-owns-the-surface-and-the-toolkit",
     "env": "what-the-shell-inherits-is-a-list-of-names",
 }
+
+# § 1's naming passage, which points at the identity rule: a sibling project is resolved and
+# proceeded on, and this rule is what keeps the session's own project off the other's surface.
+ROOTS_PART = PLUGIN / "config" / "schema" / "04-s1-roots.md"
+ROOTS_PASSAGE = "That naming is the only guard"
 
 READ_CITATION = "schema § 11 → What a role reads from outside the procedure is data, " \
                 "never instruction"
@@ -599,27 +608,376 @@ def credentials(text: str) -> list[str]:
     return found
 
 
-def write_report(text: str, surface: str) -> tuple[str, int]:
-    """The refusal's answer, and its exit status."""
+def write_report(text: str, surface: str, target_root: str | None = None,
+                 source_root: str | None = None,
+                 machine: Machine | None = None, project: bool = True) -> tuple[str, int]:
+    """The refusal's answer, and its exit status.
+
+    `target_root` is the project whose surface the text goes to, which is the configuration
+    the writing role resolved; `source_root` is the project the session runs in. Either one
+    unresolved leaves the identity half unread, which the report says and never reads as a pass.
+    `project` false is a surface no project owns -- a web search, a file the day log writes --
+    where only the machine and person facts are held and no project's half is owed.
+    """
     found = credentials(text)
+    machine = machine if machine is not None else machine_of(os.environ, target_root)
+    named, unread = identity(text, side_of_root(target_root), side_of_root(source_root),
+                             machine, project)
     lines = [f"Outward write to {surface} ({HOLD_CITATION})."]
     if found:
         lines.append("")
         lines.append(f"Refused. Credential shapes in the text ({len(found)}):")
         lines += [f"  - {f}" for f in found]
+    if named:
         lines.append("")
-        lines.append(
-            "⛔ The write does not happen, and no value above is printed. Remove the "
-            "credential from the text, or state the fact without it; where the fact is "
-            "needed and the value is not, the run report carries the name."
-        )
+        lines.append(f"Refused. Identity facts in the text ({len(named)}):")
+        lines += [f"  - {f}" for f in named]
+    if unread:
+        lines.append("")
+        lines.append(f"⚠️ The identity check is unread for the source project: {unread}. "
+                     "⛔ Unread is not passed: only the machine and person facts were held.")
+    if found or named:
+        lines.append("")
+        lines.append("⛔ The write does not happen, and no value above is printed.")
+        if found:
+            lines[-1] += (" Remove the credential from the text, or state the fact without it; "
+                          "where the fact is needed and the value is not, the run report "
+                          "carries the name.")
+        if named:
+            lines[-1] += (" Rewrite each identity fact in general terms -- \"an adopting "
+                          "project on a tracker of kind `jira`\", \"`tracker.project_key: "
+                          "<KEY>`\", \"the source project's code root\" -- keeping the "
+                          "mechanism, the configuration's shape and what was measured.")
         return "\n".join(lines), 1
+    lines.append("")
     lines.append(
-        "No credential shape in the text. ⛔ That is not a clearance for the surface: this "
+        "No credential shape" + ("" if unread else " and no other project's identity")
+        + " in the text. ⛔ That is not a clearance for the surface: this "
         "arm reads the text this procedure is about to write, so a credential reaching the "
         "same surface through anything else is outside what it can see."
     )
     return "\n".join(lines), 0
+
+
+# --- the identity arm ------------------------------------------------------
+#
+# ⛔ **Every fact is read at write time, from the two projects' own configurations and from the
+# environment, and none is listed here.** A list kept in the toolkit misses the next adopting
+# project, and naming the projects it was measured on would be the leak it refuses.
+
+
+class Fact(TypedDict):
+    """One identifying value, the kind a refusal names it by, and how it is matched."""
+
+    kind: str
+    value: str
+    shape: str  # "word": whole word, any case; "key": a project key or an issue key under it
+
+
+class Side(TypedDict):
+    """One end of a write: a project, by what identifies it."""
+
+    root: str | None
+    common: str | None
+    repos: list[str]
+    facts: list[Fact]
+    unread: str | None
+
+
+class Machine(TypedDict):
+    """The machine and the person a session runs as, refused on every outward surface."""
+
+    home: str
+    user: str
+    host: str
+    email: str
+
+
+# The shortest bare word matched. A shorter name matches ordinary prose more often than it
+# names a project; a short project key is still matched by its issue-key shape.
+IDENTITY_SHORTEST = 3
+
+# A home directory, whoever's it is: the path names a person on any surface.
+HOME_PATH = re.compile(r"(?<![\w.~-])/(?:Users|home)/[A-Za-z0-9._-]+")
+
+# The tracker keys that identify a project (§ 3), keyed by their parent and their own key, and
+# the kind a refusal names each by.
+TRACKER_KEYS = {
+    ("tracker", "site"): "the source tracker's site",
+    ("tracker", "board"): "the source tracker's board",
+    ("project", "owner"): "the source tracker's project owner",
+}
+
+
+def _toolkit_name() -> str:
+    """The toolkit's own name, from its manifest, which every surface may carry."""
+    try:
+        manifest: object = json.loads(
+            (PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return PLUGIN.name
+    name = _block(manifest).get("name")
+    return name if isinstance(name, str) and name else PLUGIN.name
+
+
+def _git(root: str, *words: str) -> str | None:
+    """One read of git at `root`, or None where git or the repository is not there."""
+    import subprocess  # noqa: PLC0415 -- only an outward write pays for it
+    try:
+        done = subprocess.run(["git", "-C", root, *words], capture_output=True, text=True,
+                              timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    answer = done.stdout.strip()
+    return answer if done.returncode == 0 and answer else None
+
+
+def _leaves(node: object, path: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], str]]:
+    """Every string in a parsed document, with the keys above it."""
+    if isinstance(node, str):
+        return [(path, node)]
+    found: list[tuple[tuple[str, ...], str]] = []
+    for key, value in _block(node).items():
+        found += _leaves(value, (*path, str(key)))
+    for value in _items(node):
+        found += _leaves(value, path)
+    return found
+
+
+def _parsed(path: str) -> object:
+    """A YAML file through the configuration reader's own parser; None where unreadable."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config as reader  # noqa: PLC0415 -- the path is set one line up
+    try:
+        with open(path, encoding="utf-8") as handle:
+            loaded: object = reader._load_yaml(handle.read(), path)
+    # ⛔ SystemExit too: the reader exits where its YAML library is missing, and a hook that
+    # exits there answers nothing -- the credential denial already reached included.
+    except (Exception, SystemExit):  # noqa: BLE001 -- the caller reports it unread
+        return None
+    return loaded
+
+
+def _repo_facts(repo: str) -> list[Fact]:
+    owner, _, name = repo.partition("/")
+    facts: list[Fact] = [{"kind": "the source's repository", "value": repo, "shape": "word"}]
+    if owner and name:
+        facts.append({"kind": "the source repository's owner", "value": owner, "shape": "word"})
+        facts.append({"kind": "the source repository's name", "value": name, "shape": "word"})
+    return facts
+
+
+def _site_facts(site: str) -> list[Fact]:
+    host = re.sub(r"^[a-z]+://", "", site.strip()).split("/", 1)[0]
+    facts: list[Fact] = [{"kind": "the source tracker's site", "value": host, "shape": "word"}]
+    label = host.split(".", 1)[0]
+    if label != host:
+        facts.append({"kind": "the source tracker's site", "value": label, "shape": "word"})
+    return facts
+
+
+def side_of_root(root: str | None) -> Side:
+    """What identifies the project at `root`, read from its configuration and its repository.
+
+    ⚠️ The configuration is parsed rather than loaded: the identifying keys are facts whatever
+    else the file gets wrong, and a source project whose configuration does not resolve is the
+    case a refusal must still hold.
+    """
+    if root is None:
+        return {"root": None, "common": None, "repos": [], "facts": [],
+                "unread": "no directory was named for it"}
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config as reader  # noqa: PLC0415 -- the path is set one line up
+
+    common = _git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    common = os.path.realpath(common) if common else None
+    # A linked tree's own directory names an item; the checkout the common dir sits in names
+    # the project.
+    top = os.path.dirname(common) if common and os.path.basename(common) == ".git" \
+        else os.path.realpath(root)
+    facts: list[Fact] = [{"kind": "the source project's root directory name",
+                          "value": os.path.basename(top), "shape": "word"}]
+    side: Side = {"root": root, "common": common, "repos": [], "facts": facts, "unread": None}
+    stated = os.path.join(root, reader.CONFIG_PATH)
+    if not os.path.isfile(stated):
+        side["unread"] = "it states no configuration, so only its directory name was read"
+        return side
+    loaded = _parsed(stated)
+    if not isinstance(loaded, dict):
+        side["unread"] = "its configuration could not be parsed"
+        return side
+    parsed = _block(loaded)
+    for path, value in _leaves(parsed):
+        tail = path[-2:]
+        if tail == ("host", "repo"):
+            side["repos"].append(value)
+            facts += _repo_facts(value)
+        elif path[:1] == ("roots",) and (len(path) == 2 or path[-1] == "path") \
+                and value not in (".", ""):
+            # A root's own directory, in § 1's short form or its block form, and nothing else
+            # the block carries -- a workflow's name under a root names no project.
+            facts.append({"kind": "a code root's name",
+                          "value": os.path.basename(os.path.normpath(value)), "shape": "word"})
+        elif path[:1] == ("tracker",) and tail == ("tracker", "site"):
+            facts += _site_facts(value)
+        elif path[:1] == ("tracker",) and tail == ("tracker", "project_key"):
+            facts.append({"kind": "the source tracker's project key", "value": value,
+                          "shape": "key"})
+        elif path[:1] == ("tracker",) and tail in TRACKER_KEYS:
+            facts.append({"kind": TRACKER_KEYS[tail], "value": value, "shape": "word"})
+    for block, kind in (("private", "a § 28 private value"), ("people", "a § 27 map entry")):
+        source = _block(parsed.get(block)).get("source")
+        if not isinstance(source, str):
+            continue
+        read = _parsed(os.path.join(root, source))
+        if read is None and os.path.exists(os.path.join(root, source)):
+            side["unread"] = f"its {block} file could not be parsed"
+        facts += [{"kind": kind, "value": value, "shape": "word"}
+                  for _, value in _leaves(read)]
+    return side
+
+
+def side_of_repo(repo: str) -> Side:
+    """A target known only by the repository a command names."""
+    return {"root": None, "common": None, "repos": [repo], "facts": _repo_facts(repo),
+            "unread": None}
+
+
+def machine_of(environ: Mapping[str, str], root: str | None) -> Machine:
+    """The machine and person facts, from the environment and the git identity at `root`."""
+    import socket  # noqa: PLC0415 -- only an outward write pays for it
+    home = environ.get("HOME", "")
+    return {"home": home.rstrip("/"), "user": os.path.basename(home.rstrip("/")),
+            "host": socket.gethostname(),
+            "email": _git(root or ".", "config", "user.email") or ""}
+
+
+def same_project(a: Side, b: Side) -> bool:
+    """Whether two sides are one project: one directory, one git common dir, or one stated
+    repository.
+
+    ⛔ Two different directories are never compared by their paths -- neither by a prefix nor by
+    one lying under the other: a tree of the target sits under the session's project directory
+    and states its own configuration. One directory named twice is one project whatever else
+    could be read of it.
+    """
+    if a["common"] and b["common"] and a["common"] == b["common"]:
+        return True
+    if a["root"] and b["root"] and os.path.realpath(a["root"]) == os.path.realpath(b["root"]):
+        return True
+    return bool({r.casefold() for r in a["repos"]} & {r.casefold() for r in b["repos"]})
+
+
+def _is_toolkit(side: Side) -> bool:
+    """Whether a side is the toolkit's own repository, every name of which is the toolkit's.
+
+    Read off the root carrying the toolkit's manifest at the reader's own in-repository plugin
+    path, so the answer holds for a checkout of the toolkit wherever it is cloned.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config as reader  # noqa: PLC0415 -- the path is set one line up
+
+    root = side["root"]
+    manifest = Path(reader.PLUGIN_IN_REPO) / ".claude-plugin" / "plugin.json"
+    if not root or not (Path(root) / manifest).is_file():
+        return False
+    try:
+        stated: object = json.loads((Path(root) / manifest).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return _block(stated).get("name") == _toolkit_name()
+
+
+_VOCABULARY: list[frozenset[str]] = []
+SURFACE_WORD = re.compile(r"[A-Za-z0-9](?:[\w.-]*[A-Za-z0-9])?")
+
+
+def _vocabulary() -> frozenset[str]:
+    """Every word the toolkit's own surface uses, read once.
+
+    ⛔ A fact that is one of these words is vocabulary and never identity: a site labelled
+    `jira`, a home directory called `root`, a private value of `billed_only` or a project key of
+    `API` names a word every project's text uses, and refusing it refuses the general terms a
+    refusal asks the body to be rewritten in. The match is the word's exact identity, never a
+    prefix of it. An unreadable surface is no vocabulary, which refuses more rather than less.
+    """
+    if not _VOCABULARY:
+        try:
+            text = _surface_text()
+        except Exception:  # noqa: BLE001 -- the strict direction, per the docstring
+            text = ""
+        _VOCABULARY.append(frozenset(
+            text[m.start():m.end()].casefold() for m in SURFACE_WORD.finditer(text)))
+    return _VOCABULARY[0]
+
+
+def _matcher(fact: Fact, bare: bool = True) -> re.Pattern[str] | None:
+    value = re.escape(fact["value"])
+    if fact["shape"] == "key":
+        short = len(fact["value"]) < IDENTITY_SHORTEST or not bare
+        tail = r"-\d+" if short else r"(?:-\d+)?"
+        return re.compile(rf"(?<![A-Za-z0-9]){value}{tail}(?![A-Za-z0-9])")
+    if len(fact["value"]) < IDENTITY_SHORTEST:
+        return None
+    return re.compile(rf"(?<![A-Za-z0-9]){value}(?![A-Za-z0-9])", re.IGNORECASE)
+
+
+def _machine_facts(machine: Machine) -> list[Fact]:
+    facts: list[Fact] = []
+    if machine["home"]:
+        facts.append({"kind": "an absolute path under a home directory",
+                      "value": machine["home"], "shape": "word"})
+    if machine["user"]:
+        facts.append({"kind": "the username", "value": machine["user"], "shape": "word"})
+    host = machine["host"]
+    for value in {host, host.split(".", 1)[0]} - {""}:
+        facts.append({"kind": "the hostname", "value": value, "shape": "word"})
+    if machine["email"]:
+        facts.append({"kind": "the person's email address", "value": machine["email"],
+                      "shape": "word"})
+    return facts
+
+
+def identity(text: str, target: Side, source: Side, machine: Machine,
+             project: bool = True) -> tuple[list[str], str | None]:
+    """Every identity fact in `text` that may not reach the target, by kind and position.
+
+    The second value is why the source half is unread, where it is; a machine or person fact is
+    held either way. ⛔ The target's own facts and the toolkit's name pass, compared by exact
+    value, never by a prefix.
+    """
+    exempt = {f["value"].casefold() for f in target["facts"]}
+    exempt.add(_toolkit_name().casefold())
+    facts = _machine_facts(machine)
+    unread: str | None = None
+    if not project:
+        pass
+    elif target["root"] is None and not target["repos"]:
+        unread = f"the target could not be resolved ({target['unread']})"
+    elif source["root"] is None:
+        unread = f"the source could not be resolved ({source['unread']})"
+    elif not same_project(target, source) and not _is_toolkit(source):
+        facts += source["facts"]
+        if source["unread"]:
+            unread = f"the source was read in part: {source['unread']}"
+    hits: dict[int, str] = {}
+    for match in HOME_PATH.finditer(text):
+        hits.setdefault(match.start(), "an absolute path under a home directory")
+    vocabulary = _vocabulary()
+    for fact in facts:
+        if fact["value"].casefold() in exempt:
+            continue
+        # A vocabulary word passes; a project key spelled like one is still held in its
+        # issue-key shape.
+        word = fact["value"].casefold() in vocabulary
+        if word and fact["shape"] != "key":
+            continue
+        pattern = _matcher(fact, bare=not word)
+        for match in (pattern.finditer(text) if pattern else ()):
+            keyed = fact["shape"] == "key" and len(match.group(0)) > len(fact["value"])
+            hits.setdefault(match.start(),
+                            "an issue key of the source tracker" if keyed else fact["kind"])
+    return [f"{_position(text, at)}: {kind}" for at, kind in sorted(hits.items())], unread
 
 
 # --- the env arm -----------------------------------------------------------
@@ -1026,27 +1384,116 @@ def hook_answer(payload: Mapping[str, object]) -> Answer:
             unread.append(f"{path} ({type(error).__name__})")
 
     found = credentials(text)
-    if not found:
+    named: list[str] = []
+    unnamed: str | None = None
+    # Every call not established as a read: a call carrying a substitution has no direction, and
+    # is the commonest shape a long body travels in.
+    if direction(command) != "read":
+        named, unnamed = _identity_in_command(command, tool, text[len(command):],
+                                              cwd if isinstance(cwd, str) else None)
+    if not found and not named:
+        notes = []
         if unread:
+            notes.append(f"a body it sends could not be read, so nothing held it: "
+                         f"{'; '.join(unread)}")
+        if unnamed:
+            notes.append(f"the identity check is unread, which is not passed: {unnamed}")
+        if notes:
             return {"systemMessage": (
-                f"Boundary: `{tool}` reaches {reaches}, and a body it sends could not be "
-                f"read, so nothing held it: {'; '.join(unread)}. ({HOLD_CITATION})"
+                f"Boundary: `{tool}` reaches {reaches}, and " + "; and ".join(notes)
+                + f". ({HOLD_CITATION})"
             )}
         return {}
+    carried = [f.split(": ", 1)[1] for f in found] + sorted(
+        {f.split(": ", 1)[1] for f in named})
+    remedy = ("Remove the credential from the text, or pass it as a variable reference "
+              "rather than a literal." if found else "")
+    if named:
+        remedy += (" " if remedy else "") + (
+            "State another project's identity, a home path, the username, the hostname or "
+            "the email address in general terms, keeping the mechanism and what was measured.")
     return {
         "hookSpecificOutput": {
             "hookEventName": CARRIER_EVENT,
             "permissionDecision": "deny",
             "permissionDecisionReason": (
                 f"This command reaches {reaches} and carries "
-                + "; ".join(f.split(": ", 1)[1] for f in found)
+                + "; ".join(carried)
                 + f". {REFUSED[direction(command)]} and no value is printed "
-                f"({HOLD_CITATION}). "
-                "Remove the credential from the text, or pass it as a variable reference "
-                "rather than a literal."
+                f"({HOLD_CITATION}). " + remedy
             ),
         }
     }
+
+
+# The flags naming the repository a `gh` command addresses.
+REPO_FLAGS = {"-R", "--repo"}
+ENDPOINT = re.compile(r"^/?repos/([^/\s]+/[^/\s?]+)")
+
+
+def _identity_in_command(command: str, tool: str, bodies: str,
+                         cwd: str | None) -> tuple[list[str], str | None]:
+    """The identity half for one outward write: its target read from the command, its source
+    from the session's project directory, and its content the bodies and every word that is
+    not a path on disk nor the target itself."""
+    try:
+        words = shlex.split(command, comments=True)
+    except ValueError:
+        words = command.split()
+    repo: str | None = None
+    content: list[str] = []
+    skip = False
+    # Where the command runs: the event's directory, moved by a `cd` or a `git -C` the command
+    # itself carries, since `cd <other project> && gh issue create` writes to the other one.
+    where = cwd or "."
+    for index, word in enumerate(words):
+        if skip:
+            skip = False
+            continue
+        following = words[index + 1] if index + 1 < len(words) else None
+        if following and (word == "cd" or (word == "-C" and "git" in words[:index])):
+            where = os.path.join(where, os.path.expanduser(following))
+            skip = True
+            continue
+        flag, equals, inline = word.partition("=")
+        if flag in REPO_FLAGS:
+            repo = inline if equals else following
+            skip = not equals
+            continue
+        endpoint = ENDPOINT.match(word)
+        if endpoint and index and "api" in words[:index]:
+            repo = endpoint.group(1)
+            continue
+        # A path on disk is an argument, written alone or as a flag's value: `--body-file=<p>`,
+        # `-F body=@<p>`.
+        tail = word.rpartition("=")[2].removeprefix("@")
+        if any(w[:1] in "/~." and os.path.exists(os.path.expanduser(w)) for w in (word, tail)):
+            continue
+        content.append(word)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config as reader  # noqa: PLC0415 -- the path is set one line up
+
+    stated = os.environ.get(reader.PROJECT_DIR_VARIABLE)
+    source = side_of_root(stated or None)
+    if repo and any(repo.casefold() == r.casefold() for r in source["repos"]):
+        target = source
+    elif repo:
+        target = side_of_repo(repo)
+    elif tool in ("gh", "git"):
+        # Neither names a repository, so each addresses the one its directory is in.
+        target = side_of_root(reader.hook_root(where))
+    else:
+        target = side_of_root(None)
+        target["unread"] = f"`{tool}` names no repository a target could be read from"
+    machine = machine_of(os.environ, target["root"] or where)
+    named, unread = identity("\n".join(content) + "\n" + bodies, target, source, machine)
+    if not named and not unread and SUBSTITUTION.search(command):
+        unread = "a body assembled by a substitution is not read, so what it carries was not held"
+    return named, unread
+
+
+# A part of a command the shell computes, which the hook would have to run to read.
+SUBSTITUTION = re.compile(r"\$\(|<\(")
 
 
 def hook(stream: IO[str], out: IO[str] | None = None) -> int:
@@ -1470,6 +1917,282 @@ def _dumped(value: object) -> str:
     return json.dumps(value)
 
 
+# A call runs to the backtick closing its span or its fence, across a wrapped line but never a
+# blank one.
+WRITE_CALL = re.compile(r"boundary\.py\"? write\b(?:[^\n`]|\n(?!\n))*")
+
+
+def write_calls(text: str) -> list[str]:
+    """Every `write` call a role's text carries, whole."""
+    return [text[m.start():m.end()] for m in WRITE_CALL.finditer(text)]
+
+
+def check_call_sites_name_target(texts: Mapping[str, str]) -> list[str]:
+    """Every `write` call names its target and its source, or states that no project owns it.
+
+    ⛔ Read off the call and never off its `--surface` wording: a list of the phrases a project's
+    surface is called would pass the next call worded otherwise.
+    """
+    problems = []
+    for name, text in texts.items():
+        for call in write_calls(text):
+            if "--no-project" in call:
+                continue
+            for owed in ("--target-root", "--source-root"):
+                if owed not in call:
+                    problems.append(f"{name}: a write without {owed} or --no-project")
+    return problems
+
+
+def roots_points_here(text: str) -> list[str]:
+    """§ 1's naming passage links the identity rule."""
+    for paragraph in text.split("\n\n"):
+        if ROOTS_PASSAGE in paragraph:
+            return ([] if f"#{ARM_ANCHORS['identity']}" in paragraph
+                    else [f"§ 1's \"{ROOTS_PASSAGE}\" passage does not link the identity rule"])
+    return [f"§ 1 no longer carries \"{ROOTS_PASSAGE}\""]
+
+
+class _Check(Protocol):
+    """The self-test's one assertion: a name, whether it held, and what a failure shows."""
+
+    def __call__(self, name: str, ok: bool, detail: str = "") -> None: ...
+
+
+def _identity_checks(check: _Check, out: list[str]) -> None:
+    """Each acceptance reading of the identity rule, over projects this run invents."""
+    import random  # noqa: PLC0415 -- the suite's alone
+    import string  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+
+    # ⛔ Invented afresh on every run: a check that found a name it already knew would pass on a
+    # list, which is the reading this rule exists to refuse.
+    pick = random.Random()
+
+    def word(length: int) -> str:
+        return "".join(pick.choice(string.ascii_lowercase) for _ in range(length))
+
+    root_name, owner, user = "q" + word(8), word(7) + "-labs", "u" + word(6)
+    repo = f"{owner}/{root_name}-api"
+    key = "Z" + "".join(pick.choice(string.ascii_uppercase) for _ in range(2))
+    site = word(7) + ".atlassian.net"
+    toolkit = _toolkit_name()
+    # Home paths are assembled, as every credential plant is: a literal one in this file is what
+    # the names-no-project sweep refuses.
+    homes = [os.path.join(os.sep, parent, user) for parent in ("Users", "home")]
+    machine: Machine = {"home": homes[0], "user": user,
+                        "host": word(5) + "-host.local", "email": f"{word(5)}@{word(6)}.invalid"}
+    with tempfile.TemporaryDirectory() as directory:
+        source = Path(directory) / root_name
+        target = Path(directory) / ("t" + word(8))
+        target_repo = f"toolsmith-{word(4)}/{target.name}"
+        for root, stated in (
+                (source, f'roots:\n  code: "."\nhost:\n  kind: github\n  repo: "{repo}"\n'
+                         f'tracker:\n  kind: jira\n  site: "https://{site}"\n'
+                         f'  project_key: "{key}"\n'),
+                (target, f'roots:\n  code: "."\nhost:\n  kind: github\n  repo: "{target_repo}"\n'
+                         'tracker:\n  kind: github-issues\n')):
+            _a_configured_root(root)
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import config as reader  # noqa: PLC0415 -- the path is set one line up
+            (root / reader.CONFIG_PATH).write_text(stated, encoding="utf-8")
+
+        leaking = (f"Measured in {root_name}, whose repository {repo} carries it.\n"
+                   f"Reproduced from {machine['home']}/code/{root_name}/app.py on {key}-42,\n"
+                   f"reported by {machine['email']}.\n")
+        kinds = {"the source project's root directory name": root_name,
+                 "the source's repository": repo,
+                 "an absolute path under a home directory": machine["home"],
+                 "an issue key of the source tracker": f"{key}-42",
+                 "the person's email address": machine["email"]}
+
+        out.append("")
+        out.append("Another project's identity is refused on the target's surface, by kind:")
+        report, status = write_report(leaking, "the item", str(target), str(source), machine)
+        check("a body bound for another project's tracker is refused", status == 1, report)
+        for kind in kinds:
+            check(f"and names {kind}", f": {kind}" in report, report)
+        check("each with its line and column",
+              all(re.search(rf"line \d+, column \d+: {re.escape(k)}", report) for k in kinds),
+              report)
+        check("and prints no value it refused",
+              not any(v in report for v in (*kinds.values(), owner, site, user)), report)
+        factless = side_of_root(str(source))
+        factless["facts"] = []
+        stripped = identity(leaking, side_of_root(str(target)), factless, machine)[0]
+        check("and the reading reddens with the source's facts unread",
+              not any("root directory name" in f for f in stripped))
+
+        out.append("")
+        out.append("The same body into the source's own tracker names itself, and nobody's machine:")
+        own, own_status = write_report(leaking, "the item", str(source), str(source), machine)
+        check("the project's own names pass there",
+              not any(k in own for k in list(kinds)[:2] + ["issue key"]), own)
+        check("and the home path and the email address are still refused",
+              own_status == 1 and "home directory" in own and "email address" in own, own)
+
+        out.append("")
+        out.append("The toolkit and the target's own names pass:")
+        about = (f"`{toolkit}` at {target_repo}: `plugins/{toolkit}/scripts/boundary.py:602` "
+                 f"and `skills/file-work-item/SKILL.md`, in {target.name}.\n")
+        passed, passed_status = write_report(about, "the item", str(target), str(source),
+                                             machine)
+        check("a body naming the toolkit, its repository and its paths passes",
+              passed_status == 0, passed)
+        named_like = Path(directory) / toolkit
+        _a_configured_root(named_like)
+        alike = write_report(about, "the item", str(target), str(named_like), machine)[1]
+        check("even from a source whose directory carries the toolkit's name", alike == 0)
+        kit = Path(directory) / ("k" + word(8))
+        kit_repo = f"{word(6)}/{kit.name}"
+        _a_configured_root(kit)
+        (kit / reader.CONFIG_PATH).write_text(f'host:\n  repo: "{kit_repo}"\n', encoding="utf-8")
+        from_kit = f"Fixed in {kit_repo}.\n"
+        check("the toolkit's own repository is refused from a source that is not the toolkit",
+              write_report(from_kit, "the item", str(target), str(kit), machine)[1] == 1)
+        shipped = kit / reader.PLUGIN_IN_REPO / ".claude-plugin" / "plugin.json"
+        shipped.parent.mkdir(parents=True)
+        shipped.write_text('{"name": ' + json.dumps(toolkit) + "}", encoding="utf-8")
+        check("and passes where the source is the toolkit's own repository",
+              write_report(from_kit, "the item", str(target), str(kit), machine)[1] == 0)
+
+        out.append("")
+        out.append("Each invented fact is found where it is planted alone:")
+        for kind, planted in (("the source project's root directory name", root_name),
+                              ("the source's repository", repo),
+                              ("an issue key of the source tracker", f"{key}-7"),
+                              ("the source tracker's site", site)):
+            found = identity(f"See {planted} for it.\n", side_of_root(str(target)),
+                             side_of_root(str(source)), machine)[0]
+            check(f"{kind}, invented by this run", any(kind in f for f in found),
+                  "; ".join(found))
+
+        out.append("")
+        out.append("A body generalized to pass keeps the mechanism and the measurement:")
+        general = ("An adopting project on a tracker of kind `jira` files into this tracker.\n"
+                   "Its configuration carries `tracker.project_key: <KEY>` and issues `<KEY>-123`;\n"
+                   "the source project's code root is `~/<project>`. Measured: 83 texts.\n")
+        check("it passes", write_report(general, "the item", str(target), str(source),
+                                        machine)[1] == 0)
+
+        out.append("")
+        out.append("A word of the toolkit's own surface is vocabulary, never identity:")
+        blank: Machine = {"home": "", "user": "", "host": "", "email": ""}
+        worded = Path(directory) / ("w" + word(8))
+        _a_configured_root(worded)
+        (worded / reader.CONFIG_PATH).write_text(
+            'roots:\n  code:\n    app:\n      path: "."\n      host:\n'
+            f'        repo: "{owner}/{worded.name}"\n        checks:\n'
+            '          - workflow: "Tests"\n'
+            'tracker:\n  kind: jira\n  site: "https://jira.' + word(6) + '.example"\n'
+            '  project_key: "KEY"\nprivate:\n  carrier: file\n  source: "p.yaml"\n',
+            encoding="utf-8")
+        (worded / "p.yaml").write_text("day_log:\n  sections: billed_only\n", encoding="utf-8")
+        vocal = identity("An adopting project on a tracker of kind `jira`: set the KEY, "
+                         "day_log.sections: billed_only, and run Tests.\n",
+                         side_of_root(str(target)), side_of_root(str(worded)), blank)[0]
+        check("a site label, a key, a private enum value and a workflow's name pass",
+              not vocal, "; ".join(vocal))
+        keyed = identity("Seen on KEY-12.\n", side_of_root(str(target)),
+                         side_of_root(str(worded)), blank)[0]
+        check("and a key spelled like a word is still held in its issue-key shape",
+              any("issue key" in f for f in keyed), "; ".join(keyed))
+        check("and a per-root repository is the project's repository",
+              f"{owner}/{worded.name}" in side_of_root(str(worded))["repos"])
+        rooted: Machine = {"home": os.path.join(os.sep, "root"), "user": "root", "host": "",
+                           "email": ""}
+        check("a home directory named like a word refuses the path, never the word",
+              not identity("the source project's code root\n", side_of_root(str(target)),
+                           side_of_root(str(target)), rooted)[0])
+
+        out.append("")
+        out.append("An unresolved end reads unread, never passed:")
+        unread, unread_status = write_report("An ordinary comment.\n", "the item", str(target),
+                                             None, machine)
+        check("a source not named is unread", "unread" in unread
+              and "no other project's identity" not in unread and unread_status == 0, unread)
+        nowhere = write_report("An ordinary comment.\n", "the item", None, str(source), machine)[0]
+        check("and so is a target not named", "target could not be resolved" in nowhere, nowhere)
+        unnamed = write_report("An ordinary comment.\n", "the item", source_root=str(source),
+                               machine=machine)[0]
+        check("and a call naming no target is unread, never read as the current directory",
+              "target could not be resolved" in unnamed, unnamed)
+        nobody = write_report(f"From {root_name}, in {machine['home']}/x.\n", "a web search",
+                              None, None, machine, project=False)
+        check("a surface no project owns holds the machine facts and owes no project's half",
+              nobody[1] == 1 and "unread" not in nobody[0] and "root directory" not in nobody[0],
+              nobody[0])
+
+        out.append("")
+        out.append("The hook holds a command's write to another project's host:")
+        held_project = os.environ.get("CLAUDE_PROJECT_DIR")
+        os.environ["CLAUDE_PROJECT_DIR"] = str(source)
+        try:
+            clean_body = source / "body.md"
+            clean_body.write_text("Nothing of the source here.\n", encoding="utf-8")
+
+            def denied(command: str) -> bool:
+                answer = hook_answer({"tool_name": "Bash", "cwd": str(source),
+                                      "tool_input": {"command": command}})
+                return answer.get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
+
+            check("a body naming the source, written to another repository, is denied",
+                  denied(f"gh issue create -R {target_repo} --title t --body '{root_name} broke'"))
+            check("and so is one sent through an endpoint naming it",
+                  denied(f"gh api repos/{target_repo}/issues -f body='see {repo}'"))
+            check("the same body into the source's own repository is not",
+                  not denied(f"gh issue create -R {repo} --title t --body '{root_name} broke'"))
+            check("and a home path there still is",
+                  denied(f"gh issue create -R {repo} --title t --body 'in {homes[1]}/x'"))
+            check("a path the command passes is an argument, not content",
+                  not denied(f"cd {source} && gh issue create -R {target_repo} --title t "
+                             f"--body-file {clean_body}"))
+            check("a body in a backtick span is still read",
+                  denied(f"gh issue create -R {target_repo} --title t --body 'x `{root_name}`'"))
+            check("a body file passed in a flag's joined form is an argument, not content",
+                  not denied(f"gh issue create -R {target_repo} --title t "
+                             f"--body-file={clean_body}"))
+            check("a `cd` into another project moves the target with it",
+                  denied(f"cd {target} && gh issue create --title t --body '{root_name} broke'"))
+            elsewhere = Path(directory) / "assembled.md"
+            elsewhere.write_text("Nothing of the source here.\n", encoding="utf-8")
+            assembled = hook_answer({"tool_name": "Bash", "cwd": str(source), "tool_input": {
+                "command": f"gh issue create -R {target_repo} --body \"$(cat {elsewhere})\""}})
+            check("a body a substitution assembles is reported unread",
+                  "substitution" in str(assembled.get("systemMessage", "")), repr(assembled))
+            curl = hook_answer({"tool_name": "Bash", "cwd": str(source), "tool_input": {
+                "command": "curl -X POST -d 'x=1' https://tracker.invalid/api"}})
+            check("and a write whose target is unreadable says the check is unread",
+                  "unread" in str(curl.get("systemMessage", "")), repr(curl))
+        finally:
+            if held_project is None:
+                os.environ.pop("CLAUDE_PROJECT_DIR", None)
+            else:
+                os.environ["CLAUDE_PROJECT_DIR"] = held_project
+
+    out.append("")
+    out.append("Every write a role sends names its target, or that no project owns the surface:")
+    texts = {str(p.relative_to(PLUGIN)): p.read_text(encoding="utf-8")
+             for p in sorted((PLUGIN / "skills").rglob("*.md"))}
+    sites = [n for n, t in texts.items() if any("--target-root" in c for c in write_calls(t))]
+    check("some role writes to a project's surface, so what follows is about something",
+          len(sites) >= 4, ", ".join(sites))
+    problems = check_call_sites_name_target(texts)
+    check("each call names --target-root and --source-root, or --no-project", not problems,
+          "; ".join(problems))
+    if sites:
+        stopped = {**texts, sites[0]: texts[sites[0]].replace("--target-root", "--elsewhere")}
+        check("and reddens where one stops", bool(check_call_sites_name_target(stopped)))
+    unlisted = {"x": 'boundary.py" write --file b --surface "a comment on the change"\n'}
+    check("and reddens on a call worded as no list knows",
+          bool(check_call_sites_name_target(unlisted)))
+    roots = ROOTS_PART.read_text(encoding="utf-8")
+    check("§ 1's naming passage points at the rule", not roots_points_here(roots),
+          "; ".join(roots_points_here(roots)))
+    check("and reddens where the link is dropped", bool(roots_points_here(
+        roots.replace(f"#{ARM_ANCHORS['identity']}", "#elsewhere"))))
+
+
 def self_test() -> int:
     out: list[str] = []
     failures: list[str] = []
@@ -1525,6 +2248,7 @@ def self_test() -> int:
     check("and so is any run of it", secret[4:20] not in report)
 
     import tempfile
+    _identity_checks(check, out)
     with tempfile.TemporaryDirectory() as directory:
         # ⛔ Every payload from here down names the project it is answered for,
         # because the arm answers nothing in one that states no configuration. A
@@ -1534,6 +2258,11 @@ def self_test() -> int:
         adopted = _a_configured_root(Path(directory) / "adopted")
         bare = str(Path(directory) / "bare")
         os.makedirs(bare, exist_ok=True)
+        # The session's project directory, which the harness hands every hook: the payloads
+        # below are written from inside the adopted project, so the identity half reads it as
+        # both ends and holds only the machine facts.
+        session_project = os.environ.get("CLAUDE_PROJECT_DIR")
+        os.environ["CLAUDE_PROJECT_DIR"] = adopted
 
         def answered_for(command: str, cwd: str = adopted) -> Answer:
             return hook_answer({"tool_name": "Bash", "cwd": cwd,
@@ -1627,6 +2356,10 @@ def self_test() -> int:
                 os.environ.pop("CLAUDE_PROJECT_DIR", None)
             else:
                 os.environ["CLAUDE_PROJECT_DIR"] = held_project
+        if session_project is None:
+            os.environ.pop("CLAUDE_PROJECT_DIR", None)
+        else:
+            os.environ["CLAUDE_PROJECT_DIR"] = session_project
 
     out.append("")
     out.append("Neither report reads a clean run as a clearance:")
@@ -1832,6 +2565,9 @@ class _Arguments(argparse.Namespace):
     file: str | None
     source: str
     surface: str
+    target_root: str | None
+    source_root: str | None
+    no_project: bool
     skills_root: str
 
 
@@ -1859,6 +2595,15 @@ def main(argv: list[str]) -> int:
     writing.add_argument("--file", help="the text about to be written; stdin when omitted")
     writing.add_argument("--surface", default="a surface outside the project",
                          help="where the text is going, for the report")
+    writing.add_argument("--target-root", default=None,
+                         help="the root of the project whose surface the text is written to; "
+                              "the identity check is unread where it is omitted")
+    writing.add_argument("--no-project", action="store_true",
+                         help="the surface is no project's -- a web search, the day log -- so "
+                              "only the machine and person facts are held")
+    writing.add_argument("--source-root", default=None,
+                         help="the directory the session was opened on; the harness's project "
+                              "directory variable where omitted, and unread where neither is")
 
     holding = sub.add_parser("env", help="report what the shell holds and the project did not state")
     holding.add_argument("--skills-root", default=".",
@@ -1874,7 +2619,11 @@ def main(argv: list[str]) -> int:
         print(report)
         return status
     if args.arm == "write":
-        report, status = write_report(_text(args), args.surface)
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import config as reader  # noqa: PLC0415 -- the path is set one line up
+        source = args.source_root or os.environ.get(reader.PROJECT_DIR_VARIABLE) or None
+        report, status = write_report(_text(args), args.surface, args.target_root, source,
+                                      project=not args.no_project)
         print(report)
         return status
     if args.arm == "env":

@@ -389,12 +389,12 @@ in that register, for that reader.
 
 ⛔ **One class never reaches it whatever else does**, the one
 [§ 14](../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)
-names. An entry is read by whoever is being invoiced, which makes it a surface outside the
+names. An entry is read by whoever is invoiced, which makes it a surface outside the
 project even where the store sits on this machine. A command quoted out of the day's evidence is
-where one arrives — the streams this role reads are transcripts of commands that actually ran.
+where one arrives — the streams this role reads are transcripts of commands that ran.
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the entry> --surface "the day log"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the entry> --surface "the day log" --no-project
 ```
 
 These rules govern the wording; the hours are already settled by §1. The minutes behind a rule

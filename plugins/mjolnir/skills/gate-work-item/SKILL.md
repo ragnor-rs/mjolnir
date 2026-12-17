@@ -292,17 +292,15 @@ it — the discipline
 [`§ 3`](../../config/schema/06-s3-tracker-port.md#a-duplicate-is-folded-into-the-item-never-a-second-item-filed) states
 for a rewritten item.
 
-The repair is subject to the gate it is trying to pass, 4f included: the sentence explaining why
-something is needed is where a path, an address or a credential arrives. Run what is about to be
-written through the boundary first:
+The repair is subject to the gate it is trying to pass, 4f included: a why-sentence is where a
+path, an address or a credential arrives. Run it through the boundary first:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the text> --surface "the item"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the text> --surface "the item" --target-root <skills-root> --source-root <the session's opening directory>
 ```
 
-An item repaired and then passed is reported as exactly that, never as a clean pass: that is the
-only record of who wrote the item's promises. The whole gate is re-run after a repair, not only the
-checks the repair touched.
+An item repaired and then passed is reported as that, never as a clean pass: it is the only record
+of who wrote the item's promises. The whole gate is re-run after a repair, not only what it touched.
 
 ## 6. On pass — the commitment, then the admission
 

@@ -30,7 +30,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --invoke comment --argument <ite
 
 The answer passes the outward check first, as every text this procedure writes outside itself
 does:
-`boundary.py write --file <the answer> --surface "a comment on the item"`. Where `comment` falls
+`boundary.py write --file <the answer> --surface "a comment on the item" --target-root <skills-root>
+--source-root <the session's opening directory>`. Where `comment` falls
 back to the description, the answer goes there and the reply says so.
 
 The comment's own address is read back, since `comment` answers with the item's:

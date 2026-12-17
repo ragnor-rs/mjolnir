@@ -14,7 +14,7 @@ the outward check, and send none that either refuses:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" questions --file <the questions> --root <work-root>
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the questions> --surface "a web search"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the questions> --surface "a web search" --no-project
 ```
 
 Otherwise the topic is written as unstated, with why.

@@ -1761,7 +1761,7 @@ What each arm holds:
 | arm | what it reads | kind | what it does on a finding |
 |---|---|---|---|
 | `read` | text a role is about to act on | **forbidding** for the hidden half, **quoting** for the imperative half | reports, exits non-zero; the role names it and stops |
-| `write` | text a role is about to send outward | **forbidding** | refuses, naming the kind and the position and never the value |
+| `write` | text a role is about to send outward, and the target and source projects | **forbidding** | refuses a credential, another project's identity or a machine fact, naming the kind and the position and never the value |
 | `env` | the names the process can see | **forbidding** on the name, **forbidding** on the value | reports, and exits zero whatever it finds |
 | `hook` | a `Bash` command, plus the bodies it sends by file, in a project that states a configuration | **forbidding** | denies the tool call, through `PreToolUse` |
 
@@ -1902,6 +1902,15 @@ anchors, that pass reddens on two of those files. Its scope is in the next subse
   reported as not stated. The list narrows the report and nothing else: the name grammar still
   matches a listed credential, so a reader withholding by name, `qa.py`'s `handed` among them,
   withholds it.
+- **A project name short, common or written another way.** The identity arm matches each fact read
+  from the source's configuration as a whole word of three or more characters. A fact that is a
+  word of the surface itself passes as vocabulary, and a project key spelled like one is held only
+  in its issue-key shape — so a root named like an ordinary word passes ordinary prose, and so does
+  a two-letter root name or one abbreviated, spaced or translated. A home path is refused whoever's
+  it is, a host runner's quoted from a check log included. Its hook half reads a write's target
+  from `gh`'s repository flag, a `repos/` endpoint, or the directory `gh` and `git` run in after
+  the command's own `cd` or `-C`; any other tool's write, and a body a substitution assembles,
+  report the check unread rather than passed.
 - **Whether a project's list is *minimal*.** The rule says a credential no role needs is not in the
   shell; a long list that honestly states a long inheritance satisfies this check as a short one
   does. The arm reports; what a role needs is a person's judgement.

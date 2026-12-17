@@ -228,7 +228,9 @@ configuration, a role stops; run from a *sibling project that has one*, it resol
 correctly and proceeds — and since the absolute code root is the configured `code` joined onto
 the resolved root, every `git` and `gh` call then addresses the other project's repository. No
 in-band test tells that apart from a deliberate run on that project, so the answer must be stated
-where the person can see it.
+where the person can see it. What such a run may write onto the other project's surface is held
+apart: [§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#an-outward-text-names-only-the-project-that-owns-the-surface-and-the-toolkit)
+refuses the session's own project's names there.
 
 ```yaml
 # retired: roots.skills

@@ -138,6 +138,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   [17-s14-what-a-role-holds-and-what-may-cross-the.md](schema/17-s14-what-a-role-holds-and-what-may-cross-the.md)
   - The hidden half is shown before a role acts on the text
   - Nothing credential-shaped leaves for a surface outside the project
+  - An outward text names only the project that owns the surface, and the toolkit
   - What the shell inherits is a list of names
 - 15. End-to-end coverage, recorded
   [18-s15-end-to-end-coverage-recorded.md](schema/18-s15-end-to-end-coverage-recorded.md)

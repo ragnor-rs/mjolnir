@@ -162,8 +162,13 @@ refusal. A driven test plan quotes what was actually run, and a command that was
 carried whatever the shell handed it.
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the body> --surface "the change"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the body> --surface "the change" \
+  --target-root <skills-root> --source-root <the session's opening directory>
 ```
+
+The same run refuses another project's names and the person's
+([§ 14](../../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#an-outward-text-names-only-the-project-that-owns-the-surface-and-the-toolkit)),
+by kind and position; the body is rewritten in general terms.
 
 A refusal names the kind and the position and never the value, so the refusal is quotable in the
 reply. What replaces it is the fact without the value — a run report naming the variable, never its
