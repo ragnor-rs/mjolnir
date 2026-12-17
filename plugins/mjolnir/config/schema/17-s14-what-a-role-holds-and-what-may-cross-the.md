@@ -65,8 +65,9 @@ this toolkit, and no other project.** A session runs in one project — the **so
 directory the harness opened it on — and may write to another's surface — the **target**, whose
 configuration the writing role resolved, or for a hook the repository the command addresses. Two
 roots are one project where they are one directory, share a git common directory or state one
-`host.repo`; two different directories are never compared by their paths. Where the source is not the target, every identity fact of the source is refused
-on the target's surface: its root directory's name and each code root's, each `host.repo` and its
+`host.repo`; two different directories are never compared by their paths. Where the source is not
+the target, every identity fact of the source is refused on the target's surface: its root
+directory's name and each code root's, each `host.repo` and its
 owner, the tracker's site, project key and the issue keys shaped by it, its board or project
 owner, a § 28 private value and a § 27 map entry. **The
 facts are read from the source's configuration at write time, and no list of them is kept.**

@@ -889,6 +889,7 @@ def _is_toolkit(side: Side) -> bool:
 
 
 _VOCABULARY: list[frozenset[str]] = []
+SURFACE_WORD = re.compile(r"[A-Za-z0-9](?:[\w.-]*[A-Za-z0-9])?")
 
 
 def _vocabulary() -> frozenset[str]:
@@ -906,7 +907,7 @@ def _vocabulary() -> frozenset[str]:
         except Exception:  # noqa: BLE001 -- the strict direction, per the docstring
             text = ""
         _VOCABULARY.append(frozenset(
-            w.casefold() for w in re.findall(r"[A-Za-z0-9](?:[\w.-]*[A-Za-z0-9])?", text)))
+            text[m.start():m.end()].casefold() for m in SURFACE_WORD.finditer(text)))
     return _VOCABULARY[0]
 
 
@@ -2182,9 +2183,9 @@ def _identity_checks(check: _Check, out: list[str]) -> None:
     if sites:
         stopped = {**texts, sites[0]: texts[sites[0]].replace("--target-root", "--elsewhere")}
         check("and reddens where one stops", bool(check_call_sites_name_target(stopped)))
-    worded = {"x": 'boundary.py" write --file b --surface "a comment on the change"\n'}
+    unlisted = {"x": 'boundary.py" write --file b --surface "a comment on the change"\n'}
     check("and reddens on a call worded as no list knows",
-          bool(check_call_sites_name_target(worded)))
+          bool(check_call_sites_name_target(unlisted)))
     roots = ROOTS_PART.read_text(encoding="utf-8")
     check("§ 1's naming passage points at the rule", not roots_points_here(roots),
           "; ".join(roots_points_here(roots)))
