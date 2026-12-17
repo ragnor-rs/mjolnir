@@ -1761,7 +1761,7 @@ What each arm holds:
 | arm | what it reads | kind | what it does on a finding |
 |---|---|---|---|
 | `read` | text a role is about to act on | **forbidding** for the hidden half, **quoting** for the imperative half | reports, exits non-zero; the role names it and stops |
-| `write` | text a role is about to send outward | **forbidding** | refuses, naming the kind and the position and never the value |
+| `write` | text a role is about to send outward, and the target and source projects | **forbidding** | refuses a credential, another project's identity or a machine fact, naming the kind and the position and never the value |
 | `env` | the names the process can see | **forbidding** on the name, **forbidding** on the value | reports, and exits zero whatever it finds |
 | `hook` | a `Bash` command, plus the bodies it sends by file, in a project that states a configuration | **forbidding** | denies the tool call, through `PreToolUse` |
 
@@ -1902,6 +1902,13 @@ anchors, that pass reddens on two of those files. Its scope is in the next subse
   reported as not stated. The list narrows the report and nothing else: the name grammar still
   matches a listed credential, so a reader withholding by name, `qa.py`'s `handed` among them,
   withholds it.
+- **A project name too short or too common to tell from prose, and a name written another way.**
+  The identity arm matches each fact read from the source's configuration as a whole word of three
+  or more characters, and a project key by its issue-key shape. A two-letter root name passes, a
+  root name that is also an ordinary word refuses ordinary prose, and a name abbreviated, spaced or
+  translated passes. Its hook half reads a write's target only from `gh`'s repository flag, a
+  `repos/` endpoint or the directory `gh` and `git` run in; any other tool's write reports the
+  check unread rather than passed.
 - **Whether a project's list is *minimal*.** The rule says a credential no role needs is not in the
   shell; a long list that honestly states a long inheritance satisfies this check as a short one
   does. The arm reports; what a role needs is a person's judgement.

@@ -351,17 +351,16 @@ agreed when it was assigned, so a vague condition now is protection given away. 
 read before the section is written.
 
 ⛔ **Observe `tracker.policy.forbid_on_item`**
-([`§ 3`](../../config/schema/06-s3-tracker-port.md#a-write-forbidden-by-policy-rather-than-by-capability)). Where a
-class of fact is barred from reaching an item, it goes in the reply instead, however useful the
-detail looks as context.
+([`§ 3`](../../config/schema/06-s3-tracker-port.md#a-write-forbidden-by-policy-rather-than-by-capability)). A
+barred class of fact goes in the reply instead, however useful.
 
-⛔ **One class is barred whatever that key says**:
-[`§ 14`](../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)'s
-refusal, not a policy value. A body quoting a reproduction is where one arrives, since a
-reproduction is a command somebody actually ran:
+⛔ **Two classes are barred whatever that key says**:
+[`§ 14`](../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#an-outward-text-names-only-the-project-that-owns-the-surface-and-the-toolkit)'s
+credentials and identities. What it refuses is rewritten in general terms, its kinds named in the
+reply:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the body> --surface "the item"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the body> --surface "the item" --target-root <skills-root> --source-root <the session's opening directory>
 ```
 
 **Language, register and audience are per artifact**

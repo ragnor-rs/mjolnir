@@ -12,7 +12,8 @@ refusal. A thread reply is the one write in this loop most likely to carry a cre
 it quotes the output of the command that reproduced the finding.
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the reply> --surface "the thread"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <the reply> --surface "the thread" \
+  --target-root <skills-root> --source-root <the session's opening directory>
 ```
 
 A refused reply is rewritten, never posted redacted by hand. What the thread needs is the finding,

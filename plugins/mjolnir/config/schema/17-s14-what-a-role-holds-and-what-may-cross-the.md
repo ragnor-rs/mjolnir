@@ -58,6 +58,33 @@ surface through a tool this procedure does not drive is outside what any arm her
 report says so. § 3's `policy.forbid_on_item` already bars `credentials` from reaching a card where
 a project states it; this binds **regardless of configuration** and on every outward surface.
 
+### An outward text names only the project that owns the surface, and the toolkit
+
+⛔ **A text written to a tracker, a change or a thread names the project that owns that surface and
+this toolkit, and no other project.** A session runs in one project — the **source**, the
+directory the harness opened it on — and may write to another's surface — the **target**, whose
+configuration the writing role resolved, or for a hook the repository the command addresses. Two
+roots are one project where they share a git common directory or state one `host.repo`, never by
+comparing paths. Where the source is not the target, every identity fact of the source is refused
+on the target's surface: its root directory's name and each code root's, each `host.repo` and its
+owner, the tracker's site, project key and the issue keys shaped by it, its board or project
+owner, a [§ 28](31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold) private
+value and a [§ 27](30-s27-the-role-to-person-map.md#27-the-role-to-person-map) map entry. **The
+facts are read from the source's configuration at write time, and no list of them is kept.**
+
+**A machine or person fact is refused on every outward surface, the source's own included**: an
+absolute path under a home directory, the username, the hostname, and the email address the
+session's git identity states.
+
+The target's own facts and the toolkit's name always pass, compared by exact value, and so does
+every fact of a source that is the toolkit's own repository, which names nothing but it. A refusal
+names the kind and the position and never the value, for the credential rule's reason. The role
+rewrites what was refused in general terms — *an adopting project on a tracker of kind `jira`*,
+`tracker.project_key: <KEY>` — keeping the mechanism, the configuration's shape and what was
+measured, and its report names which kinds it generalized. **Where the target or the source cannot
+be resolved, the identity check is reported unread, never passed.** An item in the source's own
+tracker may name the toolkit and the source itself.
+
 ### What the shell inherits is a list of names
 
 `inherits` is the variables a role's commands may read, **named and never valued**: a list of names
