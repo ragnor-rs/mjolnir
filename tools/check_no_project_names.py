@@ -164,14 +164,9 @@ SELF_FILE = "tools/check_no_project_names.py"
 # those are the only places a cited artifact's slug has business appearing.
 # Permitting one in a carrier root, in an example configuration or as a `repo:`
 # value would let the thing this check exists to catch through under cover of a
-# citation. Measured: before the scope existed, the second entry's slug passed
+# citation. Measured: before the scope existed, a cited slug passed
 # in a skill and as a `repo:` value in an example.
 CITED_ARTIFACTS = {
-    "cited/prior-art": (
-        "the public MIT plugin cited as prior art -- independent confirmation of "
-        "the status design",
-        ["docs/", "README.md"],
-    ),
     "humanlayer/advanced-context-engineering-for-coding-agents": (
         "the published practice § 11's window-as-a-resource measurements are "
         "drawn from",

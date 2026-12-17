@@ -179,7 +179,7 @@ able to say "this copy implements a third of that role".
 
 ### A status needs a writer, not only a role
 
-Both the obvious design and the prior art propose a roles map — indirecting the procedure away
+The obvious design proposes a roles map — indirecting the procedure away
 from a project's status words. The evidence says a role is not enough: **every bookkeeping copy
 independently forbids setting certain states, and names who does set them.**
 
@@ -1278,16 +1278,6 @@ rules file a person maintains, *so that the graph a machine walks and the statem
 maintains are one thing*. Same conclusion, reached in a different problem.
 
 Six instances, five stores, one pattern — which is itself an argument for the toolkit picking one.
-
-## Prior art
-
-A public MIT plugin for an adjacent process — spec-driven development and TDD rather than this
-loop — already solves the two hardest parts in the shape proposed here: one directory per tracker
-with a template for adding another, and a tracker configuration that is a status list plus a
-roles map indirecting the procedure away from the words — independent confirmation of the status
-design. It is superseded rather than adopted because of its
-adapters: seven entries, of which only two are real trackers, and **neither is one any project
-in scope runs**. 
 
 ## The window is a resource the loop spends
 
@@ -3783,7 +3773,7 @@ own words so that a role asked to read nothing cannot report that nothing contra
 A role that turns raw source material into a specification and then into work items was named as
 missed by the survey that produced the loop's roles, with two independent implementations behind
 the claim. Both exist, and the count behind the word *two* is the first thing that moves: one is a
-project's own skill and the other is the [public plugin cited as prior art](#prior-art), so across
+project's own skill and the other is a third-party plugin, so across
 the six projects here there has only ever been one copy of this role.
 
 | what was claimed | what the count says |
