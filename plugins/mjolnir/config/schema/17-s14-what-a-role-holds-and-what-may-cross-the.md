@@ -68,8 +68,7 @@ roots are one project where they share a git common directory or state one `host
 comparing paths. Where the source is not the target, every identity fact of the source is refused
 on the target's surface: its root directory's name and each code root's, each `host.repo` and its
 owner, the tracker's site, project key and the issue keys shaped by it, its board or project
-owner, a [§ 28](31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold) private
-value and a [§ 27](30-s27-the-role-to-person-map.md#27-the-role-to-person-map) map entry. **The
+owner, a § 28 private value and a § 27 map entry. **The
 facts are read from the source's configuration at write time, and no list of them is kept.**
 
 **A machine or person fact is refused on every outward surface, the source's own included**: an

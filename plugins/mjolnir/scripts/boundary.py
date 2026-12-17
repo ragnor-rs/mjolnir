@@ -1862,11 +1862,16 @@ PROJECT_SURFACES = ("the item", "the change", "a comment on the item", "the thre
 WRITE_CALL = re.compile(r"boundary\.py\"? write\b(?:[^\n`]|\n(?!\n))*")
 
 
+def write_calls(text: str) -> list[str]:
+    """Every `write` call a role's text carries, whole."""
+    return [text[m.start():m.end()] for m in WRITE_CALL.finditer(text)]
+
+
 def check_call_sites_name_target(texts: Mapping[str, str]) -> list[str]:
     """Every `write` call bound for a project's surface names its target and its source."""
     problems = []
     for name, text in texts.items():
-        for call in WRITE_CALL.findall(text):
+        for call in write_calls(text):
             if not any(f'--surface "{s}"' in call for s in PROJECT_SURFACES):
                 continue
             for owed in ("--target-root", "--source-root"):
@@ -1908,7 +1913,10 @@ def _identity_checks(check: _Check, out: list[str]) -> None:
     key = "Z" + "".join(pick.choice(string.ascii_uppercase) for _ in range(2))
     site = word(7) + ".atlassian.net"
     toolkit = _toolkit_name()
-    machine: Machine = {"home": f"/Users/{user}", "user": user,
+    # Home paths are assembled, as every credential plant is: a literal one in this file is what
+    # the names-no-project sweep refuses.
+    homes = [os.path.join(os.sep, parent, user) for parent in ("Users", "home")]
+    machine: Machine = {"home": homes[0], "user": user,
                         "host": word(5) + "-host.local", "email": f"{word(5)}@{word(6)}.invalid"}
     with tempfile.TemporaryDirectory() as directory:
         source = Path(directory) / root_name
@@ -1980,7 +1988,7 @@ def _identity_checks(check: _Check, out: list[str]) -> None:
               write_report(from_kit, "the item", str(target), str(kit), machine)[1] == 1)
         shipped = kit / reader.PLUGIN_IN_REPO / ".claude-plugin" / "plugin.json"
         shipped.parent.mkdir(parents=True)
-        shipped.write_text(json.dumps({"name": toolkit}), encoding="utf-8")
+        shipped.write_text('{"name": ' + json.dumps(toolkit) + "}", encoding="utf-8")
         check("and passes where the source is the toolkit's own repository",
               write_report(from_kit, "the item", str(target), str(kit), machine)[1] == 0)
 
@@ -2032,7 +2040,7 @@ def _identity_checks(check: _Check, out: list[str]) -> None:
             check("the same body into the source's own repository is not",
                   not denied(f"gh issue create -R {repo} --title t --body '{root_name} broke'"))
             check("and a home path there still is",
-                  denied(f"gh issue create -R {repo} --title t --body 'in /home/{user}/x'"))
+                  denied(f"gh issue create -R {repo} --title t --body 'in {homes[1]}/x'"))
             check("a path the command passes is an argument, not content",
                   not denied(f"cd {source} && gh issue create -R {target_repo} --title t "
                              f"--body-file {clean_body}"))
@@ -2051,14 +2059,14 @@ def _identity_checks(check: _Check, out: list[str]) -> None:
     texts = {str(p.relative_to(PLUGIN)): p.read_text(encoding="utf-8")
              for p in sorted((PLUGIN / "skills").rglob("*.md"))}
     sites = [n for n, t in texts.items() if any(f'--surface "{s}"' in c for c in
-                                                WRITE_CALL.findall(t) for s in PROJECT_SURFACES)]
+                                                write_calls(t) for s in PROJECT_SURFACES)]
     check("some role writes to one, so what follows is about something", len(sites) >= 4,
           ", ".join(sites))
     problems = check_call_sites_name_target(texts)
     check("each call names --target-root and --source-root", not problems, "; ".join(problems))
     if sites:
-        planted = {**texts, sites[0]: texts[sites[0]].replace("--target-root", "--elsewhere")}
-        check("and reddens where one stops", bool(check_call_sites_name_target(planted)))
+        stopped = {**texts, sites[0]: texts[sites[0]].replace("--target-root", "--elsewhere")}
+        check("and reddens where one stops", bool(check_call_sites_name_target(stopped)))
     roots = ROOTS_PART.read_text(encoding="utf-8")
     check("§ 1's naming passage points at the rule", not roots_points_here(roots),
           "; ".join(roots_points_here(roots)))
