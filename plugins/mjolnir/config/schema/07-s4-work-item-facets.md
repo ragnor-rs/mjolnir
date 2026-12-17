@@ -238,11 +238,12 @@ guard catches. Three roles read it:
 - **The claim** puts an `in_flight` status written `orderer` to the person instead of reporting a
   refusal.
 - **The finishing role** reads `port.py --after-merge <item>`, with the paths every change of the
-  item touched for a status several writers reach. Where the item's terminal move is the person's, it is asked beside the
-  merge ask, naming the status and the item by identifier and title, and is made on the answer —
-  on a merge a policy admits too, which then asks rather than merging on its record. It is never
-  reported as another writer's. ⛔ Where it answers `procedure`, the role makes the move itself
-  with the same paths and reports it, and the item is never reported as owed to a deploy.
+  item touched for a status several writers reach. Where the item's terminal move is the person's,
+  it is asked beside the merge ask, naming the status and the item by identifier and title, and is
+  made on the answer — on a merge a policy admits too, which then asks rather than merging on its
+  record. It is never reported as another writer's. ⛔ Where it answers `procedure`, the role makes
+  the move itself with the same paths and reports it, and the item is never reported as owed to a
+  deploy.
 - **A deploy's batch** leaves out an item whose type's list maps no status at the target's
   `advances` role, or maps one the deploy does not write, naming the type. ⛔ An advance to
   `terminal` refused naming `procedure` is the finishing role's missed move: the deploy makes it as

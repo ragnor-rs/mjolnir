@@ -4887,13 +4887,13 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         "4": {"change": 7, "merged": True}, "8": {"change": 6, "merged": True},
     })
     reader = closing_paths(closer, "o/r", a_host)
-    several, single, unmerged = reader("1"), reader("2"), reader("3")
+    both_merged, one_answer, unmerged = reader("1"), reader("2"), reader("3")
     check("⛔ the closing changes' paths are every merged reference's together, a single answer "
           "read where no references come back, and an item no merged change closed is unread",
-          several == (["README.md", "app/main.py", "docs/a.md"], None)
-          and single == (["README.md", "docs/a.md"], None)
+          both_merged == (["README.md", "app/main.py", "docs/a.md"], None)
+          and one_answer == (["README.md", "docs/a.md"], None)
           and unmerged == (None, "no merged change closed it")
-          and host_asked == ["5", "6", "5"], repr([several, single, unmerged, host_asked]))
+          and host_asked == ["5", "6", "5"], repr([both_merged, one_answer, unmerged, host_asked]))
     limited, after = reader("4"), reader("8")
     check("⛔ a refusal is held: the next item is not asked of the tracker or the host again",
           limited[0] is None and "change #7 went unread" in (limited[1] or "")
