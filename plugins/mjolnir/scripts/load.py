@@ -4698,8 +4698,10 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
           all({"75", "76"} <= set(waiting_at(bar)[0])
               for bar in (None, "in_flight", "code_landed", "deployed", "terminal")),
           repr([waiting_at(bar) for bar in ("in_flight", "deployed")]))
-    stated_bar = [{"check": "state_is", "roles": ["initial"]},
-                  {"check": "no_open_blockers", "clears_at": "code_landed", "stop": "Waits."}]
+    stated_bar: Value = [
+        {"check": "state_is", "roles": ["initial"]},
+        {"check": "no_open_blockers", "clears_at": "code_landed", "stop": "Waits."},
+    ]
     check("the bar is read off the list's own `no_open_blockers` entry, terminal where it states "
           "none or carries no such entry",
           blocker_bar(stated_bar) == "code_landed"

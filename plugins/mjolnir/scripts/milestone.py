@@ -1310,10 +1310,13 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
           "read here under the same number", abroad["items"] == [], repr(abroad))
     # § 5's `clears_at` (#748): this fixture maps two roles, so the bar is lowered to the first
     # to read a blocker standing at it as cleared, which the default bar reads as open.
-    barred = [batch(_planted_tracker(running, [item(2, "initial")], {"2": [item(1, "initial")]}),
-                    "grouping", "Sprint 4", ["2"], "read", lambda n: (FREE, "free"), 1,
-                    **({} if bar is None else {"clears_at": bar}))
-              for bar in (None, "initial")]
+    barred = [
+        batch(_planted_tracker(running, [item(2, "initial")], {"2": [item(1, "initial")]}),
+              "grouping", "Sprint 4", ["2"], "read", lambda n: (FREE, "free"), 1),
+        batch(_planted_tracker(running, [item(2, "initial")], {"2": [item(1, "initial")]}),
+              "grouping", "Sprint 4", ["2"], "read", lambda n: (FREE, "free"), 1,
+              clears_at="initial"),
+    ]
     check("⛔ a link reads a blocker against the project's bar: open short of terminal by "
           "default, cleared once it stands at a lower bar stated",
           barred[0]["items"] == [] and barred[1]["items"] == ["2"], repr(barred))

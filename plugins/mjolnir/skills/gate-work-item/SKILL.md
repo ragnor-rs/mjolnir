@@ -185,9 +185,9 @@ goes in the report rather than into the pass.
 states the bar: the role `no_open_blockers` names in `clears_at`, `terminal` where unset, which
 every reader of a blocker's standing applies. A blocker closed without its work blocks at every
 bar, and one whose standing could not be placed is open. The operation answers with each
-blocker's state alone, and the verdict is the bar's. Check the reverse direction too — an item nothing here
-declares, which declares this one as blocked, is a one-sided relation and neither moves until it is
-fixed. A dependency recorded in another tracker still holds the item, though this one cannot see
+blocker's state alone, and the verdict is the bar's. Check the reverse direction too — an item
+nothing here declares, which declares this one as blocked, is a one-sided relation and neither
+moves until it is fixed. A dependency recorded in another tracker still holds the item, though this one cannot see
 it: the test is whether the work has landed, not which system records it. This failure is not a
 defect (§ 5) — the item is correct and merely early.
 
