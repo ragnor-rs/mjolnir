@@ -839,7 +839,7 @@ def blocked_by_closure(over: port.Port, roots: list[int]) -> tuple[dict[int, str
             continue
         for one in listed(mapping(outcome.result).get("blockers")):
             blocker = mapping(one)
-            stood = over.standing(bar, blocker)
+            stood = over.standing(bar, config.as_value(blocker))
             if not stood.get("dropped") and (stood.get("reached") or stood.get("closed")):
                 continue
             found = whole(blocker["number"])
