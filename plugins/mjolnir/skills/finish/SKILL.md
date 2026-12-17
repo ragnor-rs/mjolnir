@@ -352,14 +352,15 @@ An advance this role asks for is asked by role, with `--advance-to`, and where t
 several writers
 ([`§ 4.2`](../../config/schema/07-s4-work-item-facets.md#a-status-several-writers-reach-a-class-of-item-each)) it carries
 `--path <path>` once per path the item's changes touched. A refusal there is reported with the writer
-it names, or with the reason it names none.
+it names, or with the reason it names none. ⛔ Where `--after-merge` answers `procedure`, the
+terminal move is this role's, made and reported, never left for a deploy.
 
 An item carrying more than one change does not advance until all of them have landed. The count is
 taken after this merge — the change just merged no longer answers, and one that reports itself still
 open is one the merge did not complete. Match the item's own reference rather than searching for
-its number: a host's search normalises away the punctuation a convention relies on, so a branch
-whose name contains those digits answers a search for a different item entirely. Where a sibling is
-open, **leave the item where it is and name the open changes in the reply.**
+its number: a host's search drops the punctuation a convention relies on, so a branch carrying
+those digits answers for another item. Where a sibling is open, **leave the item where it is and
+name the open changes in the reply.**
 
 ## 10. Release the tree
 

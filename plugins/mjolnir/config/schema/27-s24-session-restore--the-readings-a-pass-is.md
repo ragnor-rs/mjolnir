@@ -76,8 +76,8 @@ Measured again the same day (#634), on a project whose tracker marks no grouping
 holds four open: the opening counted the first three in the tracker's listing order, all future and
 all at nothing closed, and named the one being worked in, fourth, as *not counted*. Its lines
 carried counts only, so which items were open, landed or blocked was read by hand. The ordering's
-first candidates were items no session could start. The reply built on it was rejected twice as too
-long and as missing the current value. The shape below is the one the person accepted.
+first candidates were items no session could start. The reply built on it was rejected twice: too
+long, and missing the current value. The shape below is the one the person accepted.
 
 ⛔ **The reply is three blocks and a request for a go, and the carrier writes the blocks.** They are
 asked about the whole repository, never about the one tree the session stands in: a session
@@ -99,7 +99,7 @@ standing on the default branch reads no item off its own tree while sibling tree
 | `stated`, and the invocation names none | Every open value is counted, and the ones holding closed items are reported — the first the tracker lists where none holds any. ⛔ A value with closed items is never dropped for one with none: the tracker's listing order is not the order work is done in |
 
 ⛔ **Other open values are counted for that choice and not shown**, unless the invocation asks for
-every one — under either `current`, the marked value's neighbours included. They go to the record.
+every one. They go to the record.
 ⛔ **The values counted are held to the carrier's bound**, each being a call to the tracker, and the
 ones past it are named in the block as not counted: one of them may be the value in progress.
 
@@ -112,8 +112,10 @@ closed while its card is short of the last status is counted closed, is not coun
 status, and is listed under in flight with what it still owes: the deploy target that advances
 items past its status and that the project can invoke, read off [§ 4.2](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)'s ladder and
 [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)'s targets, or the status it is still in
-where no target moves it on. ⛔ It is never folded into *closed* in silence and never reported as
-*nothing in flight*. An item the host closed without its work — not planned, a duplicate — is
+where no target moves it on. ⛔ A status several writers reach names the target only for an item
+in the deploy's class, read off its change's paths; the `procedure`'s class owes the finishing
+role's move. It is never folded into *closed* in silence or reported as *nothing in
+flight*. An item the host closed without its work — not planned, a duplicate — is
 counted closed and owes nothing, read off the reason the tracker's answer carries.
 
 ⛔ **An open item nothing here places is named**: one off the board, with no status on its card, or
@@ -133,22 +135,20 @@ a value reads *nothing open*.
 - ⛔ **A claim that could not be read is reported unread, never as free**, and *nothing in
   progress* is said only where every listing was read.
 - ⛔ **Every call the blocks make is held to a bound**, and what did not answer inside it is
-  unread: the opening is the first thing a session reads, and a call that hangs is a session
-  that never starts. A claim's reading that passes its bound is stopped, with whatever it
-  started, and never left running behind the reply.
+  unread: a call that hangs is a session that never starts. A claim's reading that passes its
+  bound is stopped, with whatever it started, and never left running behind the reply.
 - ⛔ **The ordering is read and never re-derived**, by § 12, and the item it offers is named and
   not entered. ⛔ **An ordering offers and does not gate**, so a candidate is passed over, and not
   offered, where somebody holds it, where its work has already merged, where it is already
   started, where it is held back and where it is blocked — the readings the progress block
-  groups by. A candidate whose
-  standing went unread is offered saying so, and past the carrier's bound on candidates read the
-  block says none of the first is free rather than reading on.
+  groups by. A candidate whose standing went unread is offered saying so, and past the carrier's
+  bound on candidates read the block says none of the first is free rather than reading on.
 - ⛔ **A question the last save left open is the role's to hand over**, in the save's own words:
   the artifact that carries it is the role's to find and read
   ([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#23-session-bookkeeping--which-thirds-a-project-runs)), so the carrier is given the question
   and writes the line.
 - ⛔ **A reason another carrier worded is never written into the blocks.** A line says what went
-  unread in the opening's own words, and only where that changes what the block answers.
+  unread in its own words, where that changes what the block answers.
 - ⛔ **The blocks are written for a reader who does not know the procedure.** No *leg*, *route*,
   *tree*, *carrier* or *reading*, and an item is named by its identifier — with its title, quoted
   as the tracker holds it, wherever it is the subject of a line. The carrier writes the lines and
@@ -167,12 +167,11 @@ and does not say: what was checked to say nothing is in progress, every reason a
 unread, each open value counted and not shown and how the shown one was chosen, and each candidate
 passed over with why. The record is kept in the repository's own git directory beside the plans, so
 no tree shows it, no commit carries it and it needs no artifact store. There is one per session on
-a branch, since sessions opening on the default branch are the ordinary case and a record per
-branch let one session's replace another's. A record is kept thirty days from when it was written,
-and is removed by a later load on the same branch after that. It carries a section per reading,
-each opening with its verdict. One with a section missing, empty or carrying no verdict is
-refused: a record with a reading left out reads to the next person as a reading that found
-nothing.
+a branch, so one session's record never replaces another's. A record is kept thirty days from when
+it was written, and is removed by a later load on the same branch after that. It carries a section
+per reading, each opening with its verdict. One with a section missing, empty or carrying no
+verdict is refused: a record with a reading left out reads to the next person as a reading that
+found nothing.
 
 **A reading reaches the reply itself only where it changes what the person does next**: a dirty or
 unpushed tree, a claim that is possibly abandoned, an item whose state disagrees with its branch, a
