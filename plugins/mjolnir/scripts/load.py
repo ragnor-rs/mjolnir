@@ -1772,6 +1772,11 @@ ONE_GROUPING = "grouping"
 STATE_CHECK = "state_is"
 INITIAL = "initial"
 
+# The readiness check that holds an item back by what blocks it (§ 5), and the
+# key on it naming the status role a blocker clears at -- `terminal` where unset.
+BLOCKERS_CHECK = "no_open_blockers"
+CLEARS_AT_KEY = "clears_at"
+
 # How many open values of a grouping one opening counts, how many items it asks
 # the tracker what blocks, and how many of the ordering's candidates it reads
 # before it says none of them is free. ⚠️ Each is a call to the tracker: a value
@@ -2296,6 +2301,20 @@ def startable_roles(readiness: Value) -> tuple[str, ...]:
     return tuple(found) or (INITIAL,)
 
 
+def blocker_bar(readiness: Value) -> str:
+    """The status role a blocker clears at: § 5's `no_open_blockers` `clears_at`, else terminal.
+
+    ⛔ **One bar for every reader** -- the start gate, the progress listing, the
+    plan's candidates and the yields reading each take it from here, so a listing
+    and a start never disagree about the same item. The configuration reader
+    refuses two entries stating different bars and a role no status list maps.
+    """
+    for entry in as_blocks(readiness):
+        if entry.get("check") == BLOCKERS_CHECK and as_text(entry.get(CLEARS_AT_KEY)):
+            return as_text(entry.get(CLEARS_AT_KEY))
+    return TERMINAL
+
+
 def _forms(item: str) -> set[str]:
     """An identifier in each form a claim and a tracker may carry it in: the key, and its number."""
     keyed = carrier.KEYED_ITEM.match(item.lstrip("#"))
@@ -2311,15 +2330,17 @@ def _held_for(stopped_by: Sequence[str], started: bool, status: Optional[str]) -
 
 
 def blockers_of(
-    tracker: Asks, item: str, repo: str | None = None,
+    tracker: Asks, item: str, repo: str | None = None, clears_at: str = TERMINAL,
 ) -> tuple[list[str], Optional[str]]:
     """(the open items `item` waits on, why they went unread).
 
     ⛔ **Asked of the port's own `read_blockers`**, which is what § 5's blocker
     check reads, and never read off an item's body. ⛔ **A blocker is cleared
-    only by having landed**: one at the last status, or closed with its work
-    done. One closed without its work -- not planned, a duplicate -- still
-    blocks, since what the dependent waits on was never produced; and one whose
+    only by having reached the project's bar**: `clears_at`, the role § 5's
+    `no_open_blockers` states (`blocker_bar`), terminal where it states none --
+    a status at or past that role's, or closed with its work done. One closed
+    without its work -- not planned, a duplicate -- still blocks at any bar,
+    since what the dependent waits on was never produced; and one whose
     standing could not be placed is counted as open, an unplaced blocker read
     as landed being an item offered that a start would refuse. A blocker held
     in another repository than `repo` is named with its repository.
@@ -2335,7 +2356,7 @@ def blockers_of(
     waiting: list[str] = []
     for one in as_blocks(as_block(as_value(answered.result)).get("blockers")):
         try:
-            stood = tracker.standing(TERMINAL, one)
+            stood = tracker.standing(clears_at, one)
         except config.ConfigError as error:
             return [], str(error)
         if not stood.get("dropped") and (stood.get("reached") or stood.get("closed")):
@@ -2503,6 +2524,7 @@ def iteration(
     checks: Sequence[tuple[str, str]] = (), asked: int = BLOCKERS_ASKED,
     startable: Sequence[str] = (INITIAL,), repo: str | None = None,
     most: int = VALUES_COUNTED, ordered: Mapping[str, Block] | None = None,
+    clears_at: str = TERMINAL,
 ) -> Iteration:
     """How far the iteration the person is working in is, and where each open item stands.
 
@@ -2692,7 +2714,7 @@ def iteration(
             if left <= 0:
                 break
             left -= 1
-            waiting, unread = blockers_of(tracker, stood["item"], repo)
+            waiting, unread = blockers_of(tracker, stood["item"], repo, clears_at)
             if unread is None:
                 stood["blocked_by"], stood["blockers_read"] = waiting, True
             else:
@@ -3137,7 +3159,7 @@ def moved_on_by(
 def gate_from(
     tracker: Asks | None, skills_root: str | Path, checks: Sequence[tuple[str, str]],
     known: Mapping[str, Stood], *, startable: Sequence[str] = (INITIAL,),
-    repo: str | None = None,
+    repo: str | None = None, clears_at: str = TERMINAL,
 ) -> Gate:
     """What a start of one item would stop on, from what the iteration already read or the tracker."""
     by_form: dict[str, Stood] = {}
@@ -3173,7 +3195,7 @@ def gate_from(
                     return held, [], None
         except (carrier.ClaimError, config.ConfigError) as error:
             return [], [], str(error)
-        waiting, unread = blockers_of(tracker, named, repo)
+        waiting, unread = blockers_of(tracker, named, repo, clears_at)
         return [], waiting, unread
 
     return gate
@@ -3213,6 +3235,7 @@ def brief(
     key = project_key(configuration.skills_root)
     checks = label_checks(configuration.get("readiness"))
     startable = startable_roles(configuration.get("readiness"))
+    bar = blocker_bar(configuration.get("readiness"))
     repo = own_repo(configuration)
     flights = [
         in_flight(view.code_root, tree_dir=tree_dir, prefixes=prefixes, key=key, here=here,
@@ -3221,7 +3244,7 @@ def brief(
         for view in views.values()
     ]
     iterated = iteration(configuration.groupings, tracker, stated=stated_values, every=every,
-                         checks=checks, startable=startable, repo=repo,
+                         checks=checks, startable=startable, repo=repo, clears_at=bar,
                          ordered=ordered_groupings({
                              # ⛔ Key by key: the block holds a private key (`dir`), and the
                              # reader refuses a read of the block whole for that reason (§ 28).
@@ -3243,7 +3266,7 @@ def brief(
     offered = (
         next_offered(configuration.skills_root, everything, titles=titled, orderer=orderer,
                      gate=gate_from(tracker, configuration.skills_root, checks, known,
-                                    startable=startable, repo=repo),
+                                    startable=startable, repo=repo, clears_at=bar),
                      yielding=yielding_labels(configuration.get("readiness")))
         if stated["plan"] is None and not stated["unestablished"] else None
     )
@@ -3551,6 +3574,10 @@ class _AnAnswer:
         self.result = result
 
 
+# The fake tracker's status roles, in order.
+_LADDER = ["initial", "in_flight", "code_landed", "deployed", "accepted", "terminal"]
+
+
 class _ATracker:
     """A tracker port answering what the opening asks, from what a case plants in it."""
 
@@ -3600,12 +3627,16 @@ class _ATracker:
         state = as_text(held.get("state"))
         word = as_text(held.get("status")) or state
         ladder = {"open": "initial", "Todo": "initial", "In Progress": "in_flight",
-                  "Merged": "code_landed", "closed": "terminal", "Done": "terminal"}
+                  "Merged": "code_landed", "Published": "deployed", "Accepted": "accepted",
+                  "closed": "terminal",
+                  "Done": "terminal"}
         return {
             "item": held.get("number") or held.get("key"), "title": held.get("title"),
             "status": word if word in ladder else None, "role": ladder.get(word),
             "bar": "Done",
-            "reached": ladder[word] == "terminal" if word in ladder else None,
+            # Judged against the role asked, on the same order `roles_before` reads.
+            "reached": (_LADDER.index(ladder[word]) >= _LADDER.index(role)
+                        if word in ladder and role in _LADDER else None),
             "closed": state == "closed" if state else None,
             "dropped": state == "closed"
             and as_text(held.get("state_reason")) in ("not_planned", "duplicate"),
@@ -3614,8 +3645,7 @@ class _ATracker:
         }
 
     def roles_before(self, role: str, item: object = None, /) -> list[str]:
-        ladder = ["initial", "in_flight", "code_landed", "terminal"]
-        return ladder[: ladder.index(role)] if role in ladder else []
+        return _LADDER[: _LADDER.index(role)] if role in _LADDER else []
 
     def differs_by_type(self) -> bool:
         return False
@@ -4642,6 +4672,51 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
     check("⛔ a blocker closed without its work still blocks, one that landed does not, and "
           "one held in another repository is named with it",
           still_waiting == (["61", "another/place#63", "64"], None), repr(still_waiting))
+    # --- the bar a blocker clears at, § 5's `clears_at` (#748) ---------------------------
+    ladder_blockers: list[Value] = [
+        {"number": 71, "state": "open", "status": "Merged"},
+        {"number": 72, "state": "open", "status": "Published"},
+        {"number": 73, "state": "open", "status": "Done"},
+        {"number": 77, "state": "open", "status": "Accepted"},
+        {"number": 74, "state": "open", "status": "In Progress"},
+        {"number": 75, "state": "closed", "state_reason": "not_planned"},
+        {"number": 76, "state": "open", "status": "Somewhere nobody mapped"},
+    ]
+
+    def waiting_at(bar: str | None) -> tuple[list[str], Optional[str]]:
+        held = _ATracker(reads, blockers={"79": ladder_blockers})
+        return blockers_of(held, "79") if bar is None else blockers_of(held, "79", None, bar)
+
+    check("⛔ `clears_at: code_landed` clears a blocker at code_landed, deployed, accepted and "
+          "terminal, and not one short of it",
+          waiting_at("code_landed") == (["74", "75", "76"], None), repr(waiting_at("code_landed")))
+    check("⛔ with no bar stated, a blocker at code_landed, deployed or accepted still blocks",
+          waiting_at(None) == (["71", "72", "77", "74", "75", "76"], None)
+          and waiting_at("terminal") == waiting_at(None), repr(waiting_at(None)))
+    check("⛔ a blocker closed without its work blocks at every bar, terminal included, and one "
+          "whose standing could not be placed reads as open at every bar",
+          all({"75", "76"} <= set(waiting_at(bar)[0])
+              for bar in (None, "in_flight", "code_landed", "deployed", "terminal")),
+          repr([waiting_at(bar) for bar in ("in_flight", "deployed")]))
+    stated_bar = [{"check": "state_is", "roles": ["initial"]},
+                  {"check": "no_open_blockers", "clears_at": "code_landed", "stop": "Waits."}]
+    check("the bar is read off the list's own `no_open_blockers` entry, terminal where it states "
+          "none or carries no such entry",
+          blocker_bar(stated_bar) == "code_landed"
+          and blocker_bar([{"check": "no_open_blockers", "stop": "Waits."}]) == TERMINAL
+          and blocker_bar([]) == TERMINAL and blocker_bar(None) == TERMINAL)
+    bar_gate = gate_from(_ATracker(reads, blockers={"79": ladder_blockers}), os.getcwd(), (), {},
+                         clears_at="code_landed")
+    bar_listing = iteration(release, _ATracker(
+        reads, listed=versions, held=planned, blockers={"78": ladder_blockers}),
+        stated={"release": "0.2"}, clears_at="code_landed")
+    listed_78 = next(one for one in bar_listing["values"][0]["open_items"]
+                     if one["item"] == "78")
+    check("⛔ the start gate and the progress listing give the verdict `blockers_of` gives under "
+          "the one bar",
+          bar_gate("79") == ([], ["74", "75", "76"], None)
+          and listed_78["blocked_by"] == ["74", "75", "76"] and listed_78["blockers_read"],
+          repr([bar_gate("79"), listed_78]))
     two_groupings: dict[str, Block] = {"release": {"current": "stated"},
                                        "sprint": {"current": "discoverable"}}
     half_read = iteration(two_groupings, _ATracker(

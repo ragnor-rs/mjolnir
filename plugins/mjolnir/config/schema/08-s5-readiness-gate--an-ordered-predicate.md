@@ -3,7 +3,7 @@
 ```yaml
 readiness:                                   # required
   - { check: state_is,          roles: [initial],  stop: "…" }
-  - { check: no_open_blockers,                     stop: "…" }
+  - { check: no_open_blockers,  clears_at: terminal, stop: "…" } # a § 4.2 role, terminal unset; below
   - { check: field_present,     field: "…",        stop: "…" }
   - { check: label_absent,      label: "…",        stop: "…" }
   - { check: ref_exists,        ref: "…",          stop: "…" }
@@ -51,6 +51,18 @@ or quiet:
   when its code is on the integration branch; a non-code dependency only when it is finished, and
   requiring both bars stops every dependent. So the bar is this list's and never the tracker's:
   `read_blockers` answers with each blocker's own state and no verdict.
+
+- **`clears_at` states that bar as a [§ 4.2](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer) role, and unset it is
+  `terminal`.** A blocker clears once its status is at or past that role's, read off its own
+  type's list, or once it is closed with its work done; so `clears_at: code_landed` clears one
+  that has merged, deployed or been accepted. ⛔ **A blocker closed without its work** — not
+  planned, a duplicate — **still blocks at every bar**, `terminal` included, and **one whose
+  standing could not be placed counts as open**. ⛔ **Every reader of blocker standing applies the
+  one bar** — the start gate, [§ 24](27-s24-session-restore--the-readings-a-pass-is.md#24-session-restore--the-readings-a-pass-is-resumed-from)'s
+  listing, a recorded plan's candidates, a yielding label's reading and a grouping run's link — so
+  a listing and a start never disagree about the same item. The configuration reader refuses
+  `clears_at` on any other check, a role `statuses` or any `statuses_by_type` list does not map,
+  and two blocker entries stating different bars.
 
 - **Some failures are not defects.** An item that is correct and merely early, or one whose
   board automation did not fire, stops without being flagged. A gate that flags those flags an

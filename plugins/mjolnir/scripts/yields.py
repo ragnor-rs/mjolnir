@@ -605,8 +605,10 @@ def main(argv: list[str]) -> int:
 
     own_repo = claim.host_slug(claim.remote_url(code_root, "origin") or "") or None
 
+    bar = load.blocker_bar(configuration.get("readiness"))
+
     def blockers(other: str) -> tuple[list[str], Optional[str]]:
-        return load.blockers_of(tracker, other, own_repo)
+        return load.blockers_of(tracker, other, own_repo, bar)
 
     got = decide(configuration, tracker, args.item, args.grouping_value, args.grouping,
                  blockers, _claims(code_root), own_repo)
