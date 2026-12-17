@@ -136,11 +136,6 @@ not read one hands over none and the refusal is the answer. **Paths from the cha
 are not the item's**, since they answer about a smaller change. Paths a role hands over that the
 change did not touch are trusted, as the asked-as writer is.
 
-**An item in the `procedure`'s class is moved by the finishing role after its merge**, which
-`port.py --after-merge` answers as `procedure`, and is never reported as owed to another writer. A
-deploy whose ask for it is refused naming `procedure` makes that missed move as the procedure, with
-the same paths, and says it was the finishing role's.
-
 A status stating `writer` is asked for no path, and one handed over is not read. What a grouping's
 close needs of a classed status is [§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into)'s.
 
@@ -246,9 +241,12 @@ guard catches. Three roles read it:
   several writers reach. Where the item's terminal move is the person's, it is asked beside the
   merge ask, naming the status and the item by identifier and title, and is made on the answer —
   on a merge a policy admits too, which then asks rather than merging on its record. It is never
-  reported as another writer's.
+  reported as another writer's. ⛔ Where it answers `procedure`, the role makes the move itself
+  with the same paths and reports it, and the item is never reported as owed to a deploy.
 - **A deploy's batch** leaves out an item whose type's list maps no status at the target's
-  `advances` role, or maps one the deploy does not write, naming the type.
+  `advances` role, or maps one the deploy does not write, naming the type. ⛔ An advance refused
+  naming `procedure` is the finishing role's missed move: the deploy makes it as the procedure,
+  with the same paths, and says so.
 
 ### 4.3 Estimate
 
