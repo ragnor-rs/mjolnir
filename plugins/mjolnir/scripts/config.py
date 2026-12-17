@@ -5661,6 +5661,11 @@ MARK_CHECK = "label_absent"
 # yield.
 YIELDS_KEY = "yields"
 YIELDS_NEVER = "never"
+# § 5's `clears_at` on the blocker entry: the status role a blocker clears at,
+# `terminal` where unset.
+BLOCKERS_CHECK = "no_open_blockers"
+CLEARS_AT_KEY = "clears_at"
+TERMINAL_ROLE = "terminal"
 YIELDS_EXHAUSTED = "grouping_exhausted"
 SPEC_CORPUS_CARRIER = f"{SPEC_CORPUS_KEY}.carrier"
 SPEC_CORPUS_REPOSITORY = "repository"
@@ -14276,6 +14281,60 @@ def _held_to_statuses_by_type(data: Block, facts: Facts) -> None:
             )
 
 
+def _held_to_a_blocker_bar(data: Block, entry: Block, where: str, facts: Facts) -> None:
+    """A `no_open_blockers` entry's `clears_at`: a § 4.2 role every status list maps (§ 5).
+
+    ⛔ **Refused where it is written rather than met against a blocker**: a bar
+    naming a role a status list does not map is one no blocker held to that
+    list can ever reach, so every dependent would wait for ever. Every list is
+    read -- `statuses` and each of `statuses_by_type` -- because a blocker's
+    standing is read off its own type's list (§ 4.2).
+    """
+    at = f"{where}.{CLEARS_AT_KEY}"
+    if entry.get("check") != BLOCKERS_CHECK:
+        raise ConfigError(
+            at,
+            f"is stated on `{entry.get('check')}`, and only a `{BLOCKERS_CHECK}` entry "
+            "states the status a blocker clears at (§ 5).",
+        )
+    bar = entry[CLEARS_AT_KEY]
+    roles = vocabulary(facts, "role", "the status a blocker clears at")
+    if not isinstance(bar, str) or bar not in roles:
+        raise ConfigError(at, f"is {bar!r}; the surface states {' | '.join(roles)}.")
+    lists: list[tuple[str, Value]] = [("statuses", _absent_as(_get(data, "statuses"), []))]
+    by_type = _get(data, f"work_item.type.{STATUSES_BY_TYPE}")
+    if isinstance(by_type, dict):
+        lists.extend(
+            (f"work_item.type.{STATUSES_BY_TYPE}.{kind}", listed)
+            for kind, listed in by_type.items()
+        )
+    for named, listed in lists:
+        if bar not in {as_text(status.get("role")) for status in as_blocks(listed)}:
+            raise ConfigError(
+                at,
+                f"is {bar!r}, which no status in `{named}` maps (§ 5). A blocker held to "
+                "that list could never reach the bar, so every item it blocks would wait "
+                "for ever; map the role there, or name one every list maps.",
+            )
+
+
+def _one_blocker_bar(readiness: Value) -> None:
+    """At most one bar across `no_open_blockers` entries, unset reading as terminal (§ 5)."""
+    bars = {
+        index: as_text(entry.get(CLEARS_AT_KEY)) or TERMINAL_ROLE
+        for index, entry in enumerate(as_list(readiness))
+        if isinstance(entry, dict) and entry.get("check") == BLOCKERS_CHECK
+    }
+    if len(set(bars.values())) > 1:
+        raise ConfigError(
+            "readiness",
+            "states more than one bar a blocker clears at ("
+            + ", ".join(f"readiness[{index}]: `{bar}`" for index, bar in bars.items())
+            + "). § 5 reads one bar, so a listing and a start never disagree about the same "
+            "item; state one `clears_at`, or drop the second entry.",
+        )
+
+
 def _held_to_a_status_writers(status: Block, where: str, facts: Facts) -> None:
     """§ 4.2's classed form: several writers of one status, a class each."""
     at = f"{where}.{STATUS_WRITERS}"
@@ -15939,6 +15998,9 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                     "(§ 5): what yields is a label marking an item somebody would rather take "
                     "than nothing, and no other check reads a mark of that kind.",
                 )
+        if CLEARS_AT_KEY in entry:
+            _held_to_a_blocker_bar(data, entry, where, facts)
+    _one_blocker_bar(readiness)
 
     # § 2. Where this project's jobs run, walked for its refusals alone -- the
     # value is read back through the accessor by whatever needs it. ⛔ Called
@@ -22302,6 +22364,13 @@ def self_test() -> int:
     green_refused = _refused(_with_try_it()(_a_valid_example()))
     check("a not-live command target serving human_verification loads",
           green_refused is None, f"refused {green_refused!r}")
+    # And § 5's `clears_at` from the green side (#748): a bar every list maps loads.
+    stated_bar = copy.deepcopy(_a_valid_example())
+    stated_bar["readiness"] = [{"check": BLOCKERS_CHECK, CLEARS_AT_KEY: "terminal",
+                                "stop": "…"}]
+    green_refused = _refused(stated_bar)
+    check("a blocker bar every status list maps loads", green_refused is None,
+          f"refused {green_refused!r}")
     # And § 8's item triple from the green side: exempting a declared section
     # loads, and so does a triple exempting nothing.
     for label, planting in (
@@ -27200,6 +27269,25 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
                            "stop": "…"}])),
         ("a yields on a check that names no label", f"readiness[0].{YIELDS_KEY}",
          at("readiness", [{"check": "state_is", YIELDS_KEY: YIELDS_EXHAUSTED, "stop": "…"}])),
+        # § 5's `clears_at`, one plant per arm of `_held_to_a_blocker_bar` and
+        # `_one_blocker_bar` (#748).
+        ("a blocker bar on a check that reads no blocker", f"readiness[0].{CLEARS_AT_KEY}",
+         at("readiness", [{"check": "state_is", "roles": ["initial"],
+                           CLEARS_AT_KEY: "terminal", "stop": "…"}])),
+        ("a blocker bar outside the role vocabulary", f"readiness[0].{CLEARS_AT_KEY}",
+         at("readiness", [{"check": BLOCKERS_CHECK, CLEARS_AT_KEY: "sideways",
+                           "stop": "…"}])),
+        ("a blocker bar no status maps", f"readiness[0].{CLEARS_AT_KEY}",
+         at("readiness", [{"check": BLOCKERS_CHECK, CLEARS_AT_KEY: "code_landed",
+                           "stop": "…"}])),
+        ("a blocker bar one type's workflow does not map", f"readiness[0].{CLEARS_AT_KEY}",
+         lambda data: at("readiness", [{"check": BLOCKERS_CHECK, CLEARS_AT_KEY: "initial",
+                                        "stop": "…"}])(
+             at(f"work_item.type.{STATUSES_BY_TYPE}", {"bug": [
+                 {"name": "closed", "role": "terminal", "writer": "automation"}]})(data))),
+        ("two blocker entries stating different bars", "readiness",
+         at("readiness", [{"check": BLOCKERS_CHECK, "stop": "…"},
+                          {"check": BLOCKERS_CHECK, CLEARS_AT_KEY: "initial", "stop": "…"}])),
         ("a yielding label naming no grouping while the project carries several",
          "readiness[0]",
          lambda data: at("readiness", [{"check": MARK_CHECK, "label": "x",

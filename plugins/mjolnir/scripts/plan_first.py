@@ -755,7 +755,8 @@ def read_gate(root: str) -> tuple[Optional[Gate], str]:
     readiness = configuration.get("readiness")
     return load.gate_from(tracker, root, load.label_checks(readiness), {},
                           startable=load.startable_roles(readiness),
-                          repo=load.own_repo(configuration)), ""
+                          repo=load.own_repo(configuration),
+                          clears_at=load.blocker_bar(readiness)), ""
 
 
 def decide(

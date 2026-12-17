@@ -403,7 +403,7 @@ def _number(item: reader.Block) -> str:
 def batch(tracker: ports.Port, grouping: str, value: str, offered: list[str] | None,
           offered_why: str, taken: Taken, count: int,
           held_here: list[str] | None = None, landed_here: list[str] | None = None,
-          repo: str | None = None) -> reader.Block:
+          repo: str | None = None, clears_at: str = TERMINAL) -> reader.Block:
     """The items one link may start: open in the grouping, offered, unblocked, unclaimed, ≤ width.
 
     ⛔ The ordering is read and never re-derived: an open item the ordering does not offer is not
@@ -416,7 +416,9 @@ def batch(tracker: ports.Port, grouping: str, value: str, offered: list[str] | N
     `held_here` names the items this run claimed for an earlier link and that are still open; each
     is resumed first, before any new item, inside the same width, and an item named under both is
     refused. `repo` is the repository the claims are read in: an item or a blocker stating another
-    one is never read landed or claimed here.
+    one is never read landed or claimed here. `clears_at` is the status role a blocker clears at,
+    § 5's `no_open_blockers` bar as `load.blocker_bar` reads it, so a link and a start never
+    disagree about the same item.
     """
     if offered is None:
         raise MilestoneError(f"{offered_why}; name the items to start instead ({CITATION}).")
@@ -486,16 +488,25 @@ def batch(tracker: ports.Port, grouping: str, value: str, offered: list[str] | N
             continue
         listed = reader.as_blocks(reader.as_block(reader.as_value(blockers.result))
                                   .get("blockers"))
-        reading = tracker.short_of(TERMINAL, [*listed]) if listed else {}
-        # The placing names each blocker and drops the rest of it, so the repository is read off
-        # the blockers as the tracker listed them. A number listed under another repository at
-        # all is held to its status.
+        # A number listed under another repository at all is held to its status.
         abroad = {_number(b) for b in listed
                   if reader.as_text(b.get("repo")).lower() not in ("", (repo or "").lower())}
         still: list[str] = []
         unread: list[str] = []
-        for entry in reader.as_list(reading.get("short")):
-            ident = _number(reader.as_block(entry))
+        cannot: list[str] = []
+        for listed_one in listed:
+            # ⛔ Read as `load.blockers_of` reads one: cleared at or past the bar or closed with
+            # its work done, open where it was closed without it, whatever bar is stated.
+            stood = tracker.standing(clears_at, listed_one)
+            ident = _number(listed_one)
+            if stood.get("dropped"):
+                still.append(ident)
+                continue
+            if stood.get("reached") or stood.get("closed"):
+                continue
+            if stood.get("reached") is None:
+                cannot.append(ident)
+                continue
             # ⛔ A blocker of this repository that has landed blocks nothing, whatever status it
             # still shows: its code is on the base the dependent's claim is cut from. One stating
             # another repository is held to its status, a landing read here being another item's.
@@ -507,7 +518,6 @@ def batch(tracker: ports.Port, grouping: str, value: str, offered: list[str] | N
                 unread.append(ident)
             elif state != LANDED:
                 still.append(ident)
-        cannot = [_number(reader.as_block(b)) for b in reader.as_list(reading.get("unanswered"))]
         if still or unread or cannot:
             why = [f"blocked by {', '.join(still)}"] if still else []
             if unread:
@@ -534,9 +544,12 @@ def link_batch(resolved: reader.Config, tracker: ports.Port, grouping: str, valu
                root: str, taken: Taken, held_here: list[str],
                landed_here: list[str]) -> reader.Block:
     """One link's batch as the CLI takes it: the ordering run through its own command again."""
+    import load  # noqa: PLC0415 -- the one reading of the bar a blocker clears at
+
     offered, why = ordering(resolved)
     return batch(tracker, grouping, value, offered, why, taken, width(resolved), held_here,
-                 landed_here, repo_at(resolved, root))
+                 landed_here, repo_at(resolved, root),
+                 load.blocker_bar(resolved.get("readiness")))
 
 
 def repo_at(resolved: reader.Config, root: str) -> str | None:
@@ -1303,6 +1316,28 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
                    landed_here=["13"], repo="ours/here")
     check("⛔ a blocker in another repository is held to its status, never cleared by a landing "
           "read here under the same number", abroad["items"] == [], repr(abroad))
+    # § 5's `clears_at` (#748): this fixture maps two roles, so the bar is lowered to the first
+    # to read a blocker standing at it as cleared, which the default bar reads as open.
+    barred = [
+        batch(_planted_tracker(running, [item(2, "initial")], {"2": [item(1, "initial")]}),
+              "grouping", "Sprint 4", ["2"], "read", lambda n: (FREE, "free"), 1),
+        batch(_planted_tracker(running, [item(2, "initial")], {"2": [item(1, "initial")]}),
+              "grouping", "Sprint 4", ["2"], "read", lambda n: (FREE, "free"), 1,
+              clears_at="initial"),
+    ]
+    check("⛔ a link reads a blocker against the project's bar: open short of terminal by "
+          "default, cleared once it stands at a lower bar stated",
+          barred[0]["items"] == [] and barred[1]["items"] == ["2"], repr(barred))
+    dropped = {**item(1, "terminal"), "state_reason": "not_planned"}
+    held_by_dropped = [
+        batch(_planted_tracker(running, [item(2, "initial")], {"2": [dropped]}),
+              "grouping", "Sprint 4", ["2"], "read", lambda n: (FREE, "free"), 1),
+        batch(_planted_tracker(running, [item(2, "initial")], {"2": [dropped]}),
+              "grouping", "Sprint 4", ["2"], "read", lambda n: (FREE, "free"), 1,
+              clears_at="initial"),
+    ]
+    check("⛔ a blocker closed without its work holds a link at every bar, as it holds a start",
+          [one["items"] for one in held_by_dropped] == [[], []], repr(held_by_dropped))
     asked: list[str] = []
 
     def counting(number: str) -> tuple[str, str]:

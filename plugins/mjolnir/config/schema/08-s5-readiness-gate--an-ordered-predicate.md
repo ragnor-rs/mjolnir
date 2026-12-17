@@ -3,7 +3,7 @@
 ```yaml
 readiness:                                   # required
   - { check: state_is,          roles: [initial],  stop: "…" }
-  - { check: no_open_blockers,                     stop: "…" }
+  - { check: no_open_blockers,  clears_at: terminal, stop: "…" } # a § 4.2 role; below
   - { check: field_present,     field: "…",        stop: "…" }
   - { check: label_absent,      label: "…",        stop: "…" }
   - { check: ref_exists,        ref: "…",          stop: "…" }
@@ -33,24 +33,24 @@ or quiet:
   [`§ 3 → An edge is a relation`](06-s3-tracker-port.md#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it).
   **Where that capability is absent the check reports *unanswered*, never *no blockers*** —
   [§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish)'s rule: a tracker that cannot be asked reads
-  exactly like a tracker with nothing to report. This check is *not* refused where its source is
-  absent, unlike a check whose input is a facet a project **states** — where a configuration
-  carrying the check and not the facet is a contradiction the reader can see. A capability is not
-  stated: [§ 3](06-s3-tracker-port.md#who-declares-a-capability) puts it in the adapter, so nothing read at
-  configuration time knows whether this predicate will have a source, and the answer arrives per
-  item instead. So configuring this check on a tracker whose adapter has no such capability is a
-  gate that answers *unanswered* for every item forever, and no reader will say so.
-  **[§ 12](15-s12-ordering.md#12-ordering)'s ordering is not a second source for it.** That facet's whole output is
-  identifiers, most takeable first — it carries no blocker, no state and nothing about what a
-  blocker produced — so a verdict taken from an item's *presence* in that list is derived from the
-  backlog's shape, and neither bar below can be applied to a reading that does not say which
-  blocker is which. An ordering command may read the same relations, and that changes nothing: what
-  a project's command computed is not a fact the procedure can see.
+  exactly like a tracker with nothing to report. It is *not* refused where its source is absent: a
+  capability is the adapter's ([§ 3](06-s3-tracker-port.md#who-declares-a-capability)) and not a
+  stated facet, so nothing read at configuration time knows whether it has one, and on such a
+  tracker it answers *unanswered* for every item. **[§ 12](15-s12-ordering.md#12-ordering)'s
+  ordering is not a second source for it**: its output is identifiers alone, with no blocker and
+  no state to hold to a bar, and what a project's command computed is not a fact the procedure
+  can see.
 
-- **A dependency's bar depends on what the dependency produced.** A code dependency is satisfied
-  when its code is on the integration branch; a non-code dependency only when it is finished, and
-  requiring both bars stops every dependent. So the bar is this list's and never the tracker's:
-  `read_blockers` answers with each blocker's own state and no verdict.
+- **A blocker clears at the [§ 4.2](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)
+  role its entry's `clears_at` names, `terminal` where unset** — at or past that status on its own
+  type's list, or closed with its work done. A code dependency is met once its code is on the
+  integration branch, so such a project states `code_landed`. ⛔ One closed without its work blocks
+  at every bar, and one nothing could place counts as open. ⛔ Every reader of blocker standing
+  applies the one bar, so a listing and a start never disagree; `read_blockers` answers each
+  blocker's state and no verdict. A grouping run's link (§ 51) also clears a blocker of this
+  repository whose claim has landed, ahead of a lagging status. The reader refuses `clears_at` on
+  another check, a role `statuses` or a `statuses_by_type` list does not map, and two entries
+  stating different bars.
 
 - **Some failures are not defects.** An item that is correct and merely early, or one whose
   board automation did not fire, stops without being flagged. A gate that flags those flags an
@@ -77,11 +77,9 @@ or quiet:
   role that resolves its root then stops on. Where a project orders it after a check that reads a
   ref in the item's own repository — `claim_free` and `ref_exists` both do — those checks have no
   root to read against and are reported unanswered by
-  [§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish)'s rule rather than passed. Nothing holds the
-  gate to answering it through that resolution: a predicate here may have a shipped implementation
-  and `claim_free` does, but no list's own execution is anybody's implementation, so what keeps the
-  two from diverging is that the mapping is read in one place and a role addressing the project
-  instead of the root is refused by the reader (§ 1).
+  [§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish)'s rule rather than
+  passed. What keeps the gate and the roles from diverging is that the mapping is read in one
+  place, and a role addressing the project instead of the root is refused by the reader (§ 1).
 
 - **`in_grouping` and `grouping_ref_exists` read
   [`§ 4.8`](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into) and nothing else.** The first passes

@@ -129,7 +129,7 @@ a value reads *nothing open*.
 | already started | an item in flight names it, under either form a claim and a tracker carry an identifier in; or its status is past the ones a start accepts — § 5's `state_is` roles, the first status where the list states none. The line carries that status |
 | held back | it carries a label one of [§ 5](08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)'s `label_absent` checks names — an item reserved for a person, waiting on an answer, planned for later. The line carries the label and the project's own `stop` for it, quoted as written |
 | free to start | neither of those, and the port's `read_blockers` lists no item it still waits on |
-| blocked | `read_blockers` lists an item that has not landed, named beside it, with its repository where that is another one. ⛔ A blocker is cleared only by having landed: one closed without its work still blocks, and one whose standing could not be placed is counted as open |
+| blocked | `read_blockers` lists an item short of § 5's `clears_at` bar, `terminal` where unset, named beside it, with its repository where that is another one. ⛔ One closed without its work still blocks, and one whose standing could not be placed is counted as open |
 | not checked | what blocks it went unread, or it lies past the carrier's bound on how many are asked. ⛔ Never said as free |
 
 - ⛔ **A claim that could not be read is reported unread, never as free**, and *nothing in

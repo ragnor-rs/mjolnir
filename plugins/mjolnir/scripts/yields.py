@@ -55,7 +55,7 @@ HOLDS = 3
 # The checks of § 5's library this carrier reads for another item. ⛔ Every other check a project's
 # list carries is one it cannot answer for that item, so the item is unanswered and the label holds.
 STATE_CHECK = "state_is"
-BLOCKERS_CHECK = "no_open_blockers"
+BLOCKERS_CHECK = config.BLOCKERS_CHECK
 CLAIM_CHECK = "claim_free"
 ANSWERED_CHECKS = {STATE_CHECK, BLOCKERS_CHECK, config.MARK_CHECK, CLAIM_CHECK}
 INITIAL = "initial"
@@ -605,8 +605,10 @@ def main(argv: list[str]) -> int:
 
     own_repo = claim.host_slug(claim.remote_url(code_root, "origin") or "") or None
 
+    bar = load.blocker_bar(configuration.get("readiness"))
+
     def blockers(other: str) -> tuple[list[str], Optional[str]]:
-        return load.blockers_of(tracker, other, own_repo)
+        return load.blockers_of(tracker, other, own_repo, bar)
 
     got = decide(configuration, tracker, args.item, args.grouping_value, args.grouping,
                  blockers, _claims(code_root), own_repo)
