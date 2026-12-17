@@ -3480,15 +3480,16 @@ def _hold_by_type(check: _Check, spec: PortSpec, stated: dict[str, str]) -> None
     check("and the deploy's move of the item built into an image is made",
           two_writers.advance_to(TERMINAL_ROLE, "I-1", as_writer=DEPLOY, paths=image).performed,
           "")
+    unread_writer, unread_why, unread_classed = two_writers.class_writer(TERMINAL_ROLE, "D-1")
     check("⛔ which writer a landed item's move belongs to is read off its own class, unread with "
           "no change read, and a status one writer states is no class at all",
           two_writers.class_writer(TERMINAL_ROLE, "D-1", document) == (PROCEDURE, None, True)
           and two_writers.class_writer(TERMINAL_ROLE, "I-1", image) == (DEPLOY, None, True)
-          and two_writers.class_writer(TERMINAL_ROLE, "D-1")[:2] == (None, (
-              "the change that closed the item was not read, so its class is unread"))
+          and unread_writer is None and unread_classed
+          and unread_why == "the change that closed the item was not read, so its class is unread"
           and two_writers.class_writer("code_landed", "D-1") == ("automation", None, False)
           and two_writers.class_writer("accepted", "D-1") == (None, None, False),
-          repr(two_writers.class_writer(TERMINAL_ROLE, "D-1")))
+          repr((unread_writer, unread_why, unread_classed)))
 
 
 def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:

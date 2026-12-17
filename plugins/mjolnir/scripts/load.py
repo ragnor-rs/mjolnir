@@ -4832,7 +4832,8 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         "unread": None,
         "open_items": [{"item": "DLC-12", "title": None, "status": "Todo", "role": "initial",
                         "started": False, "stopped_by": [], "blocked_by": [],
-                        "blockers_read": True, "owes": []}],
+                        "blockers_read": True, "owes": [], "finishing": [],
+                        "writer_unread": None}],
     }
     keyed_flight: Flight = {
         "item": "12", "title": "a title", "title_unread": None, "branch": "feature/12-a",
