@@ -136,6 +136,11 @@ not read one hands over none and the refusal is the answer. **Paths from the cha
 are not the item's**, since they answer about a smaller change. Paths a role hands over that the
 change did not touch are trusted, as the asked-as writer is.
 
+**An item in the `procedure`'s class is moved by the finishing role after its merge**, which
+`port.py --after-merge` answers as `procedure`, and is never reported as owed to another writer. A
+deploy whose ask for it is refused naming `procedure` makes that missed move as the procedure, with
+the same paths, and says it was the finishing role's.
+
 A status stating `writer` is asked for no path, and one handed over is not read. What a grouping's
 close needs of a classed status is [§ 4.8](#48-grouping--what-a-set-of-items-is-planned-into)'s.
 

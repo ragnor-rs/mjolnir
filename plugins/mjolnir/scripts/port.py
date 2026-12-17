@@ -1981,6 +1981,31 @@ class Port:
             **named, "status": status.get("name"), "writers": writers, "move": move,
         }))
 
+    def class_writer(
+        self, role: str, item: object = None, paths: Sequence[str] | None = None,
+    ) -> tuple[str | None, str | None, bool]:
+        """`(the writer, why it went unread, whether the status is classed)` at `role` (§ 4.2).
+
+        The writer the item's own move to `role` belongs to, read as `advance_to` reads it: a
+        status stating one `writer` answers it whatever the paths, and one stating `writers`
+        answers the class the item's changed `paths` fall in. ⛔ **`paths` of `None` is a change
+        nobody read**, so a classed status answers no writer with the reason, and the third
+        element says a reader has to read the change for an answer. `(None, None, False)` is a
+        list mapping no status at `role`, which is § 4.2's legitimate absence.
+        """
+        try:
+            status = self._mapped_status(role, item)
+        except TypeUnread as unread:
+            return None, str(unread), False
+        if status is None:
+            return None, None, False
+        if config.STATUS_WRITERS not in status:
+            return _word(status.get("writer")), None, False
+        if paths is None:
+            return None, "the change that closed the item was not read, so its class is unread", True
+        writer, unclassed = self._writer_for(status, paths, PROCEDURE, role)
+        return writer, None if unclassed is None else unclassed.detail, True
+
     def role_held(self, item: object) -> tuple[str | None, str | None, str | None]:
         """`(the role the item stands in, its status word, why neither was read)`.
 
@@ -3430,6 +3455,40 @@ def _hold_by_type(check: _Check, spec: PortSpec, stated: dict[str, str]) -> None
           "another's in another class, and unread with no path",
           [classed.after_merge("X-1", paths).get("move") for paths in (["docs/a"], ["app/a"], [])]
           == ["person", "another", "unread"], "")
+    # ⛔ #749: a terminal status two writers reach, the procedure for the paths no image is built
+    # from and the deploy for the rest -- one item touching only a document, one touching code.
+    two_writers = Port(
+        _with_statuses([
+            {"name": "Merged", "role": "code_landed", "writer": "automation"},
+            {"name": "Done", "role": TERMINAL_ROLE, "writers": [
+                {"writer": PROCEDURE, "paths": ["README.md", "docs/*"]},
+                {"writer": DEPLOY, "rest": True}]}]),
+        spec, adapter=Adapter({"set_state": _echo_status}), stated=stated,
+    )
+    document, image = ["README.md"], ["app/main.py"]
+    check("⛔ after a merge, an item in the procedure's class is the procedure's move and one in "
+          "the deploy's class is another writer's",
+          [two_writers.after_merge("D-1", paths).get("move") for paths in (document, image)]
+          == ["procedure", "another"], "")
+    made = two_writers.advance_to(TERMINAL_ROLE, "D-1", paths=document)
+    by_deploy = two_writers.advance_to(TERMINAL_ROLE, "D-1", as_writer=DEPLOY, paths=document)
+    check("⛔ the finishing role's move of the document item to the terminal status is made, and "
+          "the deploy's ask for it is refused naming the procedure as its writer",
+          made.performed and made.result == "Done"
+          and by_deploy.refused and by_deploy.writer == PROCEDURE,
+          f"got {str(made)!r} / {str(by_deploy)!r}")
+    check("and the deploy's move of the item built into an image is made",
+          two_writers.advance_to(TERMINAL_ROLE, "I-1", as_writer=DEPLOY, paths=image).performed,
+          "")
+    check("⛔ which writer a landed item's move belongs to is read off its own class, unread with "
+          "no change read, and a status one writer states is no class at all",
+          two_writers.class_writer(TERMINAL_ROLE, "D-1", document) == (PROCEDURE, None, True)
+          and two_writers.class_writer(TERMINAL_ROLE, "I-1", image) == (DEPLOY, None, True)
+          and two_writers.class_writer(TERMINAL_ROLE, "D-1")[:2] == (None, (
+              "the change that closed the item was not read, so its class is unread"))
+          and two_writers.class_writer("code_landed", "D-1") == ("automation", None, False)
+          and two_writers.class_writer("accepted", "D-1") == (None, None, False),
+          repr(two_writers.class_writer(TERMINAL_ROLE, "D-1")))
 
 
 def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:

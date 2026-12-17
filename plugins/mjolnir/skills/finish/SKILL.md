@@ -354,6 +354,11 @@ several writers
 `--path <path>` once per path the item's changes touched. A refusal there is reported with the writer
 it names, or with the reason it names none.
 
+⛔ **The terminal move is this role's where `port.py --after-merge <item> --path <each path>`
+answers `procedure`**: make it with `--advance-to terminal --argument <item>` and the same paths, and
+report it. It is never left for a deploy: no deploy writes that status for this item
+([`§ 4.2`](../../config/schema/07-s4-work-item-facets.md#a-status-several-writers-reach-a-class-of-item-each)).
+
 An item carrying more than one change does not advance until all of them have landed. The count is
 taken after this merge — the change just merged no longer answers, and one that reports itself still
 open is one the merge did not complete. Match the item's own reference rather than searching for

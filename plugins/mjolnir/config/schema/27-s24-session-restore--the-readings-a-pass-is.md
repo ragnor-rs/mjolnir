@@ -112,7 +112,10 @@ closed while its card is short of the last status is counted closed, is not coun
 status, and is listed under in flight with what it still owes: the deploy target that advances
 items past its status and that the project can invoke, read off [§ 4.2](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)'s ladder and
 [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)'s targets, or the status it is still in
-where no target moves it on. ⛔ It is never folded into *closed* in silence and never reported as
+where no target moves it on. ⛔ Where that status states several writers, the target is named only
+for an item in the deploy's class, read off the paths its closing change touched: an item in the
+`procedure`'s class owes the finishing role's move, and one whose change went unread owes a writer
+nobody read. ⛔ It is never folded into *closed* in silence and never reported as
 *nothing in flight*. An item the host closed without its work — not planned, a duplicate — is
 counted closed and owes nothing, read off the reason the tracker's answer carries.
 

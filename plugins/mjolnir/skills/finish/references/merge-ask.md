@@ -38,8 +38,8 @@
   Where it answers `person`, the ask names that status and the item by identifier and title. On a
   yes, step 9 makes the move with `--advance-to terminal --argument <item> --approval <the merge_now
   record's address>`.
-  Without one the move is reported unmade, never as another writer's. `nobody` and `unread` are
-  reported as they came back.
+  Without one the move is reported unmade, never as another writer's. `procedure` is step 9's move
+  and asks nothing. `nobody` and `unread` are reported as they came back.
 - **Where the project maps no reviewing role, this ask says so**, and this pass answers that leg's
   own questions about itself and records them before asking. What moves is the record and never the
   ask — there is one ask either way.
