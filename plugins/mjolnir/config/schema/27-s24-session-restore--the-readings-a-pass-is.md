@@ -135,8 +135,8 @@ a value reads *nothing open*.
 - ⛔ **A claim that could not be read is reported unread, never as free**, and *nothing in
   progress* is said only where every listing was read.
 - ⛔ **Every call the blocks make is held to a bound**, and what did not answer inside it is
-  unread: a call that hangs is a session that never starts. A claim's reading that passes its bound is stopped, with whatever it
-  started, and never left running behind the reply.
+  unread: a call that hangs is a session that never starts. A claim's reading that passes its
+  bound is stopped, with whatever it started, and never left running behind the reply.
 - ⛔ **The ordering is read and never re-derived**, by § 12, and the item it offers is named and
   not entered. ⛔ **An ordering offers and does not gate**, so a candidate is passed over, and not
   offered, where somebody holds it, where its work has already merged, where it is already
