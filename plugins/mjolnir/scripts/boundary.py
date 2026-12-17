@@ -43,6 +43,7 @@ like, what an imperative looks like -- are grammar and live here.
 Usage:
     boundary.py read  [--file F] [--source S]   F, or stdin
     boundary.py write [--file F] [--surface S] [--target-root T] [--source-root S]
+                      [--no-project]
     boundary.py env   [--skills-root R]
     boundary.py hook                            a hook payload on stdin
     boundary.py --self-test
@@ -607,19 +608,21 @@ def credentials(text: str) -> list[str]:
     return found
 
 
-def write_report(text: str, surface: str, target_root: str | None = ".",
+def write_report(text: str, surface: str, target_root: str | None = None,
                  source_root: str | None = None,
-                 machine: Machine | None = None) -> tuple[str, int]:
+                 machine: Machine | None = None, project: bool = True) -> tuple[str, int]:
     """The refusal's answer, and its exit status.
 
     `target_root` is the project whose surface the text goes to, which is the configuration
     the writing role resolved; `source_root` is the project the session runs in. Either one
     unresolved leaves the identity half unread, which the report says and never reads as a pass.
+    `project` false is a surface no project owns -- a web search, a file the day log writes --
+    where only the machine and person facts are held and no project's half is owed.
     """
     found = credentials(text)
     machine = machine if machine is not None else machine_of(os.environ, target_root)
     named, unread = identity(text, side_of_root(target_root), side_of_root(source_root),
-                             machine)
+                             machine, project)
     lines = [f"Outward write to {surface} ({HOLD_CITATION})."]
     if found:
         lines.append("")
@@ -748,7 +751,9 @@ def _parsed(path: str) -> object:
     try:
         with open(path, encoding="utf-8") as handle:
             loaded: object = reader._load_yaml(handle.read(), path)
-    except Exception:  # noqa: BLE001 -- an unreadable file is reported unread by the caller
+    # ⛔ SystemExit too: the reader exits where its YAML library is missing, and a hook that
+    # exits there answers nothing -- the credential denial already reached included.
+    except (Exception, SystemExit):  # noqa: BLE001 -- the caller reports it unread
         return None
     return loaded
 
@@ -804,12 +809,15 @@ def side_of_root(root: str | None) -> Side:
     parsed = _block(loaded)
     for path, value in _leaves(parsed):
         tail = path[-2:]
-        if path[:1] == ("roots",) and value not in (".", ""):
-            facts.append({"kind": "a code root's name",
-                          "value": os.path.basename(os.path.normpath(value)), "shape": "word"})
-        elif tail == ("host", "repo"):
+        if tail == ("host", "repo"):
             side["repos"].append(value)
             facts += _repo_facts(value)
+        elif path[:1] == ("roots",) and (len(path) == 2 or path[-1] == "path") \
+                and value not in (".", ""):
+            # A root's own directory, in § 1's short form or its block form, and nothing else
+            # the block carries -- a workflow's name under a root names no project.
+            facts.append({"kind": "a code root's name",
+                          "value": os.path.basename(os.path.normpath(value)), "shape": "word"})
         elif path[:1] == ("tracker",) and tail == ("tracker", "site"):
             facts += _site_facts(value)
         elif path[:1] == ("tracker",) and tail == ("tracker", "project_key"):
@@ -845,10 +853,13 @@ def machine_of(environ: Mapping[str, str], root: str | None) -> Machine:
 
 
 def same_project(a: Side, b: Side) -> bool:
-    """Whether two sides are one project: one git common dir, else one stated repository.
+    """Whether two sides are one project: one directory, one git common dir, or one stated
+    repository.
 
-    ⛔ Never a path comparison: a tree of the target sits under the session's project directory
-    and states its own configuration.
+    ⛔ Two different directories are never compared by their paths -- neither by a prefix nor by
+    one lying under the other: a tree of the target sits under the session's project directory
+    and states its own configuration. One directory named twice is one project whatever else
+    could be read of it.
     """
     if a["common"] and b["common"] and a["common"] == b["common"]:
         return True
@@ -877,10 +888,33 @@ def _is_toolkit(side: Side) -> bool:
     return _block(stated).get("name") == _toolkit_name()
 
 
-def _matcher(fact: Fact) -> re.Pattern[str] | None:
+_VOCABULARY: list[frozenset[str]] = []
+
+
+def _vocabulary() -> frozenset[str]:
+    """Every word the toolkit's own surface uses, read once.
+
+    ⛔ A fact that is one of these words is vocabulary and never identity: a site labelled
+    `jira`, a home directory called `root`, a private value of `billed_only` or a project key of
+    `API` names a word every project's text uses, and refusing it refuses the general terms a
+    refusal asks the body to be rewritten in. The match is the word's exact identity, never a
+    prefix of it. An unreadable surface is no vocabulary, which refuses more rather than less.
+    """
+    if not _VOCABULARY:
+        try:
+            text = _surface_text()
+        except Exception:  # noqa: BLE001 -- the strict direction, per the docstring
+            text = ""
+        _VOCABULARY.append(frozenset(
+            w.casefold() for w in re.findall(r"[A-Za-z0-9](?:[\w.-]*[A-Za-z0-9])?", text)))
+    return _VOCABULARY[0]
+
+
+def _matcher(fact: Fact, bare: bool = True) -> re.Pattern[str] | None:
     value = re.escape(fact["value"])
     if fact["shape"] == "key":
-        tail = r"-\d+" if len(fact["value"]) < IDENTITY_SHORTEST else r"(?:-\d+)?"
+        short = len(fact["value"]) < IDENTITY_SHORTEST or not bare
+        tail = r"-\d+" if short else r"(?:-\d+)?"
         return re.compile(rf"(?<![A-Za-z0-9]){value}{tail}(?![A-Za-z0-9])")
     if len(fact["value"]) < IDENTITY_SHORTEST:
         return None
@@ -903,8 +937,8 @@ def _machine_facts(machine: Machine) -> list[Fact]:
     return facts
 
 
-def identity(text: str, target: Side, source: Side,
-             machine: Machine) -> tuple[list[str], str | None]:
+def identity(text: str, target: Side, source: Side, machine: Machine,
+             project: bool = True) -> tuple[list[str], str | None]:
     """Every identity fact in `text` that may not reach the target, by kind and position.
 
     The second value is why the source half is unread, where it is; a machine or person fact is
@@ -915,7 +949,9 @@ def identity(text: str, target: Side, source: Side,
     exempt.add(_toolkit_name().casefold())
     facts = _machine_facts(machine)
     unread: str | None = None
-    if target["root"] is None and not target["repos"]:
+    if not project:
+        pass
+    elif target["root"] is None and not target["repos"]:
         unread = f"the target could not be resolved ({target['unread']})"
     elif source["root"] is None:
         unread = f"the source could not be resolved ({source['unread']})"
@@ -926,10 +962,16 @@ def identity(text: str, target: Side, source: Side,
     hits: dict[int, str] = {}
     for match in HOME_PATH.finditer(text):
         hits.setdefault(match.start(), "an absolute path under a home directory")
+    vocabulary = _vocabulary()
     for fact in facts:
         if fact["value"].casefold() in exempt:
             continue
-        pattern = _matcher(fact)
+        # A vocabulary word passes; a project key spelled like one is still held in its
+        # issue-key shape.
+        word = fact["value"].casefold() in vocabulary
+        if word and fact["shape"] != "key":
+            continue
+        pattern = _matcher(fact, bare=not word)
         for match in (pattern.finditer(text) if pattern else ()):
             keyed = fact["shape"] == "key" and len(match.group(0)) > len(fact["value"])
             hits.setdefault(match.start(),
@@ -1343,7 +1385,9 @@ def hook_answer(payload: Mapping[str, object]) -> Answer:
     found = credentials(text)
     named: list[str] = []
     unnamed: str | None = None
-    if direction(command) == "write":
+    # Every call not established as a read: a call carrying a substitution has no direction, and
+    # is the commonest shape a long body travels in.
+    if direction(command) != "read":
         named, unnamed = _identity_in_command(command, tool, text[len(command):],
                                               cwd if isinstance(cwd, str) else None)
     if not found and not named:
@@ -1398,20 +1442,31 @@ def _identity_in_command(command: str, tool: str, bodies: str,
     repo: str | None = None
     content: list[str] = []
     skip = False
+    # Where the command runs: the event's directory, moved by a `cd` or a `git -C` the command
+    # itself carries, since `cd <other project> && gh issue create` writes to the other one.
+    where = cwd or "."
     for index, word in enumerate(words):
         if skip:
             skip = False
             continue
+        following = words[index + 1] if index + 1 < len(words) else None
+        if following and (word == "cd" or (word == "-C" and "git" in words[:index])):
+            where = os.path.join(where, os.path.expanduser(following))
+            skip = True
+            continue
         flag, equals, inline = word.partition("=")
         if flag in REPO_FLAGS:
-            repo = inline if equals else (words[index + 1] if index + 1 < len(words) else None)
+            repo = inline if equals else following
             skip = not equals
             continue
         endpoint = ENDPOINT.match(word)
         if endpoint and index and "api" in words[:index]:
             repo = endpoint.group(1)
             continue
-        if word[:1] in "/~." and os.path.exists(os.path.expanduser(word)):
+        # A path on disk is an argument, written alone or as a flag's value: `--body-file=<p>`,
+        # `-F body=@<p>`.
+        tail = word.rpartition("=")[2].removeprefix("@")
+        if any(w[:1] in "/~." and os.path.exists(os.path.expanduser(w)) for w in (word, tail)):
             continue
         content.append(word)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -1425,12 +1480,19 @@ def _identity_in_command(command: str, tool: str, bodies: str,
         target = side_of_repo(repo)
     elif tool in ("gh", "git"):
         # Neither names a repository, so each addresses the one its directory is in.
-        target = side_of_root(reader.hook_root(cwd))
+        target = side_of_root(reader.hook_root(where))
     else:
         target = side_of_root(None)
         target["unread"] = f"`{tool}` names no repository a target could be read from"
-    machine = machine_of(os.environ, target["root"] or cwd)
-    return identity("\n".join(content) + "\n" + bodies, target, source, machine)
+    machine = machine_of(os.environ, target["root"] or where)
+    named, unread = identity("\n".join(content) + "\n" + bodies, target, source, machine)
+    if not named and not unread and SUBSTITUTION.search(command):
+        unread = "a body assembled by a substitution is not read, so what it carries was not held"
+    return named, unread
+
+
+# A part of a command the shell computes, which the hook would have to run to read.
+SUBSTITUTION = re.compile(r"\$\(|<\(")
 
 
 def hook(stream: IO[str], out: IO[str] | None = None) -> int:
@@ -1854,9 +1916,6 @@ def _dumped(value: object) -> str:
     return json.dumps(value)
 
 
-# The surfaces a role's `write` call sends to another project's tracker, change or thread, each
-# of which names its target; a web search and the day log are not a project's surface.
-PROJECT_SURFACES = ("the item", "the change", "a comment on the item", "the thread")
 # A call runs to the backtick closing its span or its fence, across a wrapped line but never a
 # blank one.
 WRITE_CALL = re.compile(r"boundary\.py\"? write\b(?:[^\n`]|\n(?!\n))*")
@@ -1868,15 +1927,19 @@ def write_calls(text: str) -> list[str]:
 
 
 def check_call_sites_name_target(texts: Mapping[str, str]) -> list[str]:
-    """Every `write` call bound for a project's surface names its target and its source."""
+    """Every `write` call names its target and its source, or states that no project owns it.
+
+    ⛔ Read off the call and never off its `--surface` wording: a list of the phrases a project's
+    surface is called would pass the next call worded otherwise.
+    """
     problems = []
     for name, text in texts.items():
         for call in write_calls(text):
-            if not any(f'--surface "{s}"' in call for s in PROJECT_SURFACES):
+            if "--no-project" in call:
                 continue
             for owed in ("--target-root", "--source-root"):
                 if owed not in call:
-                    problems.append(f"{name}: a write to a project's surface without {owed}")
+                    problems.append(f"{name}: a write without {owed} or --no-project")
     return problems
 
 
@@ -2012,6 +2075,36 @@ def _identity_checks(check: _Check, out: list[str]) -> None:
                                         machine)[1] == 0)
 
         out.append("")
+        out.append("A word of the toolkit's own surface is vocabulary, never identity:")
+        blank: Machine = {"home": "", "user": "", "host": "", "email": ""}
+        worded = Path(directory) / ("w" + word(8))
+        _a_configured_root(worded)
+        (worded / reader.CONFIG_PATH).write_text(
+            'roots:\n  code:\n    app:\n      path: "."\n      host:\n'
+            f'        repo: "{owner}/{worded.name}"\n        checks:\n'
+            '          - workflow: "Tests"\n'
+            'tracker:\n  kind: jira\n  site: "https://jira.' + word(6) + '.example"\n'
+            '  project_key: "KEY"\nprivate:\n  carrier: file\n  source: "p.yaml"\n',
+            encoding="utf-8")
+        (worded / "p.yaml").write_text("day_log:\n  sections: billed_only\n", encoding="utf-8")
+        vocal = identity("An adopting project on a tracker of kind `jira`: set the KEY, "
+                         "day_log.sections: billed_only, and run Tests.\n",
+                         side_of_root(str(target)), side_of_root(str(worded)), blank)[0]
+        check("a site label, a key, a private enum value and a workflow's name pass",
+              not vocal, "; ".join(vocal))
+        keyed = identity("Seen on KEY-12.\n", side_of_root(str(target)),
+                         side_of_root(str(worded)), blank)[0]
+        check("and a key spelled like a word is still held in its issue-key shape",
+              any("issue key" in f for f in keyed), "; ".join(keyed))
+        check("and a per-root repository is the project's repository",
+              f"{owner}/{worded.name}" in side_of_root(str(worded))["repos"])
+        rooted: Machine = {"home": os.path.join(os.sep, "root"), "user": "root", "host": "",
+                           "email": ""}
+        check("a home directory named like a word refuses the path, never the word",
+              not identity("the source project's code root\n", side_of_root(str(target)),
+                           side_of_root(str(target)), rooted)[0])
+
+        out.append("")
         out.append("An unresolved end reads unread, never passed:")
         unread, unread_status = write_report("An ordinary comment.\n", "the item", str(target),
                                              None, machine)
@@ -2019,6 +2112,15 @@ def _identity_checks(check: _Check, out: list[str]) -> None:
               and "no other project's identity" not in unread and unread_status == 0, unread)
         nowhere = write_report("An ordinary comment.\n", "the item", None, str(source), machine)[0]
         check("and so is a target not named", "target could not be resolved" in nowhere, nowhere)
+        unnamed = write_report("An ordinary comment.\n", "the item", source_root=str(source),
+                               machine=machine)[0]
+        check("and a call naming no target is unread, never read as the current directory",
+              "target could not be resolved" in unnamed, unnamed)
+        nobody = write_report(f"From {root_name}, in {machine['home']}/x.\n", "a web search",
+                              None, None, machine, project=False)
+        check("a surface no project owns holds the machine facts and owes no project's half",
+              nobody[1] == 1 and "unread" not in nobody[0] and "root directory" not in nobody[0],
+              nobody[0])
 
         out.append("")
         out.append("The hook holds a command's write to another project's host:")
@@ -2044,6 +2146,19 @@ def _identity_checks(check: _Check, out: list[str]) -> None:
             check("a path the command passes is an argument, not content",
                   not denied(f"cd {source} && gh issue create -R {target_repo} --title t "
                              f"--body-file {clean_body}"))
+            check("a body in a backtick span is still read",
+                  denied(f"gh issue create -R {target_repo} --title t --body 'x `{root_name}`'"))
+            check("a body file passed in a flag's joined form is an argument, not content",
+                  not denied(f"gh issue create -R {target_repo} --title t "
+                             f"--body-file={clean_body}"))
+            check("a `cd` into another project moves the target with it",
+                  denied(f"cd {target} && gh issue create --title t --body '{root_name} broke'"))
+            elsewhere = Path(directory) / "assembled.md"
+            elsewhere.write_text("Nothing of the source here.\n", encoding="utf-8")
+            assembled = hook_answer({"tool_name": "Bash", "cwd": str(source), "tool_input": {
+                "command": f"gh issue create -R {target_repo} --body \"$(cat {elsewhere})\""}})
+            check("a body a substitution assembles is reported unread",
+                  "substitution" in str(assembled.get("systemMessage", "")), repr(assembled))
             curl = hook_answer({"tool_name": "Bash", "cwd": str(source), "tool_input": {
                 "command": "curl -X POST -d 'x=1' https://tracker.invalid/api"}})
             check("and a write whose target is unreadable says the check is unread",
@@ -2055,18 +2170,21 @@ def _identity_checks(check: _Check, out: list[str]) -> None:
                 os.environ["CLAUDE_PROJECT_DIR"] = held_project
 
     out.append("")
-    out.append("Every write a role sends to a project's surface names its target:")
+    out.append("Every write a role sends names its target, or that no project owns the surface:")
     texts = {str(p.relative_to(PLUGIN)): p.read_text(encoding="utf-8")
              for p in sorted((PLUGIN / "skills").rglob("*.md"))}
-    sites = [n for n, t in texts.items() if any(f'--surface "{s}"' in c for c in
-                                                write_calls(t) for s in PROJECT_SURFACES)]
-    check("some role writes to one, so what follows is about something", len(sites) >= 4,
-          ", ".join(sites))
+    sites = [n for n, t in texts.items() if any("--target-root" in c for c in write_calls(t))]
+    check("some role writes to a project's surface, so what follows is about something",
+          len(sites) >= 4, ", ".join(sites))
     problems = check_call_sites_name_target(texts)
-    check("each call names --target-root and --source-root", not problems, "; ".join(problems))
+    check("each call names --target-root and --source-root, or --no-project", not problems,
+          "; ".join(problems))
     if sites:
         stopped = {**texts, sites[0]: texts[sites[0]].replace("--target-root", "--elsewhere")}
         check("and reddens where one stops", bool(check_call_sites_name_target(stopped)))
+    worded = {"x": 'boundary.py" write --file b --surface "a comment on the change"\n'}
+    check("and reddens on a call worded as no list knows",
+          bool(check_call_sites_name_target(worded)))
     roots = ROOTS_PART.read_text(encoding="utf-8")
     check("§ 1's naming passage points at the rule", not roots_points_here(roots),
           "; ".join(roots_points_here(roots)))
@@ -2446,8 +2564,9 @@ class _Arguments(argparse.Namespace):
     file: str | None
     source: str
     surface: str
-    target_root: str
+    target_root: str | None
     source_root: str | None
+    no_project: bool
     skills_root: str
 
 
@@ -2475,8 +2594,12 @@ def main(argv: list[str]) -> int:
     writing.add_argument("--file", help="the text about to be written; stdin when omitted")
     writing.add_argument("--surface", default="a surface outside the project",
                          help="where the text is going, for the report")
-    writing.add_argument("--target-root", default=".",
-                         help="the root of the project whose surface the text is written to")
+    writing.add_argument("--target-root", default=None,
+                         help="the root of the project whose surface the text is written to; "
+                              "the identity check is unread where it is omitted")
+    writing.add_argument("--no-project", action="store_true",
+                         help="the surface is no project's -- a web search, the day log -- so "
+                              "only the machine and person facts are held")
     writing.add_argument("--source-root", default=None,
                          help="the directory the session was opened on; the harness's project "
                               "directory variable where omitted, and unread where neither is")
@@ -2498,7 +2621,8 @@ def main(argv: list[str]) -> int:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import config as reader  # noqa: PLC0415 -- the path is set one line up
         source = args.source_root or os.environ.get(reader.PROJECT_DIR_VARIABLE) or None
-        report, status = write_report(_text(args), args.surface, args.target_root, source)
+        report, status = write_report(_text(args), args.surface, args.target_root, source,
+                                      project=not args.no_project)
         print(report)
         return status
     if args.arm == "env":

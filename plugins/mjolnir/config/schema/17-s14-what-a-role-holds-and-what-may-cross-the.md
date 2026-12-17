@@ -64,8 +64,8 @@ a project states it; this binds **regardless of configuration** and on every out
 this toolkit, and no other project.** A session runs in one project — the **source**, the
 directory the harness opened it on — and may write to another's surface — the **target**, whose
 configuration the writing role resolved, or for a hook the repository the command addresses. Two
-roots are one project where they share a git common directory or state one `host.repo`, never by
-comparing paths. Where the source is not the target, every identity fact of the source is refused
+roots are one project where they are one directory, share a git common directory or state one
+`host.repo`; two different directories are never compared by their paths. Where the source is not the target, every identity fact of the source is refused
 on the target's surface: its root directory's name and each code root's, each `host.repo` and its
 owner, the tracker's site, project key and the issue keys shaped by it, its board or project
 owner, a § 28 private value and a § 27 map entry. **The
@@ -76,7 +76,10 @@ absolute path under a home directory, the username, the hostname, and the email 
 session's git identity states.
 
 The target's own facts and the toolkit's name always pass, compared by exact value, and so does
-every fact of a source that is the toolkit's own repository, which names nothing but it. A refusal
+every fact of a source that is the toolkit's own repository, which names nothing but it. So does a
+fact that is a word this surface itself uses — a site labelled `jira`, a home directory called
+`root`, a private value of `billed_only` — since that word is vocabulary every project's text
+carries; a project key spelled like one is still refused in its issue-key shape. A refusal
 names the kind and the position and never the value, for the credential rule's reason. The role
 rewrites what was refused in general terms — *an adopting project on a tracker of kind `jira`*,
 `tracker.project_key: <KEY>` — keeping the mechanism, the configuration's shape and what was
