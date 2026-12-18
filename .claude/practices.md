@@ -149,9 +149,9 @@ repository skipped
 
 Looked up at: https://git-scm.com/docs/git-worktree
 
-## A missing remote branch is told from an unreachable remote by git ls-remote --exit-code
+## A missing remote branch is told from an unreachable remote by git ls-remote's exit status
 
-issue 754: exit 2 alone means the remote answered with no match, so only it takes the default
-branch; any other failure still refuses
+issue 754: ls-remote exits 0 whenever it reached the remote, listing nothing for a missing head, so
+only that answer takes the default branch; a non-zero exit still refuses
 
 Looked up at: https://git-scm.com/docs/git-ls-remote

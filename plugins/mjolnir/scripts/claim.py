@@ -71,9 +71,6 @@ LEASE = "--force-with-lease={ref}:"
 
 REFS_PREFIX = "refs/heads/"
 
-# § 4.8's `ref_absent` value under which a value with no branch is cut from the remote's default.
-ABSENT_TAKES_DEFAULT = "default"
-
 # The variable in a local branch's configuration section that names the branch its claim was cut
 # from, where that is not the remote's default (§ 10 -> *The claim on a work item*).
 BASE_KEY = "mjolnir-base"
@@ -468,7 +465,7 @@ def _claim_base(
         return name, name, False
     # ⛔ § 4.8's `ref_absent: default`: only a remote that answered and holds no branch at the
     # composed ref sends the claim to the default. One that could not be read still refuses.
-    if grouping_ref_absent(skills_root, grouping) == ABSENT_TAKES_DEFAULT:
+    if absent_takes_default(skills_root, grouping):
         held, unread = _ref_on_remote(root, remote, composed, timeout)
         if unread:
             raise ClaimError(
@@ -489,15 +486,16 @@ def _claim_base(
     return composed, tracking, True
 
 
-def grouping_ref_absent(skills_root: str | Path, grouping: str | None = None) -> str:
-    """§ 4.8's `ref_absent` for the grouping, `refuse` where unset or unconfigured."""
+def absent_takes_default(skills_root: str | Path, grouping: str | None = None) -> bool:
+    """Whether § 4.8's `ref_absent` sends a value with no branch to the default, read off the
+    reader's own value so no second spelling of it lives here."""
     import config  # noqa: PLC0415 -- `grouping_ref` has already loaded it without a stop
 
     loaded, stop = config.read_or_why(str(skills_root))
     if stop or loaded is None:
-        return config.REF_ABSENT_REFUSE
+        return False
     try:
-        return loaded.grouping_ref_absent(grouping)
+        return loaded.grouping_ref_absent(grouping) == config.REF_ABSENT_DEFAULT
     except config.ConfigError as error:
         raise ClaimError(f"refused: {error}") from None
 
@@ -514,11 +512,17 @@ def absent_note(
     """The line saying a composed branch was absent and the default was taken, or None.
 
     ⛔ § 10: every claim that takes the default in place of a composed branch says so, naming the
-    ref it looked for, so a misspelt prefix shows on the first claim rather than never.
+    ref it looked for, so a misspelt prefix shows on the first claim rather than never. With no
+    remote, what was read is this repository's own branches, and the line says that.
     """
     composed = grouping_ref(skills_root, grouping_value, grouping) if grouping_value else None
     if not composed or composed == base:
         return None
+    if not remote_url(root, remote):
+        return (
+            f"`{composed}` is absent in this repository, which has no remote, so the base is this "
+            f"checkout's branch `{base}` (`ref_absent: default`, § 10)."
+        )
     return (
         f"`{composed}` is absent on `{remote}`, so the base is the remote's default `{base}` "
         "(`ref_absent: default`, § 10)."
@@ -530,21 +534,16 @@ def _ref_on_remote(
 ) -> tuple[bool, str | None]:
     """`(whether the remote holds the branch, why that could not be read)`.
 
-    `git ls-remote --exit-code` exits 2 only where the remote answered and no ref matched; any
-    other non-zero exit is a remote that could not be read. With no remote, the local branch is
-    the only one there is.
+    The one reader of the remote's heads, `remote_ref_sha`, answers it: a ref it lists is held, an
+    answer listing none is absent, and a refusal to answer is unread. With no remote, the local
+    branch is the only one there is.
     """
     if not remote_url(root, remote):
         return _local_branch(root, name), None
-    proc = git(
-        root, "ls-remote", "--exit-code", "--heads", remote, f"{REFS_PREFIX}{name}",
-        check=False, timeout=timeout,
-    )
-    if proc.returncode == 0:
-        return True, None
-    if proc.returncode == 2:
-        return False, None
-    return False, proc.stderr.strip() or f"exit {proc.returncode}"
+    try:
+        return remote_ref_sha(root, remote, name, timeout=timeout) is not None, None
+    except ClaimError as error:
+        return False, str(error)
 
 
 def _remote_tip(
@@ -6440,6 +6439,7 @@ def self_test() -> int:
             git(one, "remote", "set-url", "origin", url)
         suite.ok("⛔ a remote that could not be read refuses, cutting nothing",
                  code == 1 and "could not be read" in err and "`release/y`" in err
+                 and not published_at("14") and not _local_branch(one, "feature/14-x")
                  and not (Path(trees_dir) / "14-x").exists(), out + err)
 
         # ⛔ The branch created mid-flight: claim 11 was cut from the default for `y`.
@@ -6447,7 +6447,8 @@ def self_test() -> int:
         git(two, "push", "--quiet", "origin", "release/y")
         code, out, err = based("--grouping-value", "y", "--branch", "feature/11-x")
         suite.ok("⛔ a release branch created after the claim stops the base, naming both",
-                 code == 1 and "`main`" in err and "`release/y`" in err, out + err)
+                 code == 1 and "`main`" in err and "`release/y`" in err
+                 and "another checkout" in err, out + err)
         t_code, t_base, t_err = based("--grouping-value", "x", "--branch", "feature/12-x")
         suite.ok("and a claim cut from the branch it still derives passes",
                  (t_code, t_base) == (0, "release/x"), f"{t_code} {t_base} {t_err}")
@@ -6810,12 +6811,21 @@ def main(argv: list[str]) -> int:
             if args.branch:
                 # ⛔ § 10: the change is opened against the branch the claim was cut from. A
                 # branch created since moves the derivation, and the base is the person's call.
-                cut_from, _ = base_branch(args.repo_root, args.remote, args.branch)
+                cut_from, recorded = base_branch(args.repo_root, args.remote, args.branch)
                 if cut_from != derived:
+                    # ⛔ The record lives in the checkout that took the claim, so with none here
+                    # the cause is not knowable: a branch created since, or another checkout.
+                    why = (
+                        f"`{args.branch}` records `{cut_from}` as the branch it was cut from"
+                        if recorded else
+                        f"`{args.branch}` records no base in this checkout, so it reads as cut "
+                        f"from the default `{cut_from}`: either `{derived}` was created since "
+                        "the claim, or the claim was taken in another checkout"
+                    )
                     raise ClaimError(
-                        f"refused: `{args.branch}` was cut from `{cut_from}`, and the derivation "
-                        f"now answers `{derived}`. Which one the change is opened against is "
-                        "the person's call; nothing is opened on either (§ 10)."
+                        f"refused: {why}, and the derivation now answers `{derived}`. Which one "
+                        "the change is opened against is the person's call; nothing is opened "
+                        "on either (§ 10)."
                     )
             print(derived)
         elif args.command == "take":
