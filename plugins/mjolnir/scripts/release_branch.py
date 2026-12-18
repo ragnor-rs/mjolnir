@@ -425,6 +425,13 @@ def bring_back(configuration: Releasing, root: str, version: str, *, listing: bo
 # --- the suite -----------------------------------------------------------------
 
 
+class _HeadsRead(Protocol):
+    """`claim.remote_ref_sha`'s shape, which the suite plants a racing read in place of."""
+
+    def __call__(self, root: str | Path, remote: str, branch: str,
+                 timeout: float | None = None) -> str | None: ...
+
+
 class _Stated:
     """A configuration stating one grouping prefix and the release facet, and nothing else."""
 
@@ -543,15 +550,15 @@ def self_test() -> int:
         # planted away it fast-forwards the branch, which is the red this check reads.
         real_read = claim.remote_ref_sha
 
-        def raced(ref: str) -> Callable[..., str | None]:
+        def raced(ref: str) -> _HeadsRead:
             asked: list[str] = []
 
-            def read(root: str | Path, remote: str, name: str,
+            def read(root: str | Path, remote: str, branch: str,
                      timeout: float | None = None) -> str | None:
-                if name == ref and not asked:
-                    asked.append(name)
+                if branch == ref and not asked:
+                    asked.append(branch)
                     return None
-                return real_read(root, remote, name, timeout=timeout)
+                return real_read(root, remote, branch, timeout=timeout)
 
             return read
 
