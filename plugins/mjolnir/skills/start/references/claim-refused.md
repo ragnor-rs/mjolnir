@@ -13,6 +13,13 @@
   assignee, or take it over replacing them. Their answer is re-run as the same `take` with
   `--take-over keep` or `--take-over replace`, and the reply carries the `assignee:` line saying
   which was done. ⛔ **The take-over flag is never passed unasked.**
+- **Refused before any claim, an earlier value unbranched** ⇒ the item's value takes the default
+  and an earlier open value of its grouping has no branch either —
+  [`§ 10 → An earlier version with no branch`](../../../config/schema/13-s10-branch-model.md#an-earlier-version-with-no-branch-and-the-start-it-stops)
+  states it. Auto-picked or named alike: stop and put it to the person, through the harness's
+  question tool, with the two options the refusal names — branch the earlier value now, by the
+  release role's branch step, or go on with both on the default. The second is re-run as the same
+  `take` with `--earlier-on-default`. ⛔ **That flag is never passed unasked.**
 - A cheap pre-filter avoids pointless attempts, asked about the work item rather than about one
   name:
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" status --repo-root <code-root> --item <number>

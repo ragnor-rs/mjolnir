@@ -149,6 +149,34 @@ released. A file quoting the current version to a reader moves too, so between t
 the development version. Files carrying a version that already ends in the suffix are a
 stop: the step follows a cut, and a tree already between two releases has had it.
 
+### A version kept on a branch of its own, and its fixes brought back
+
+Where a grouping states a `ref_prefix`
+([§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)), a version's branch is
+`<ref_prefix><version>`, composed by the one composition and read on the remote by
+[§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)'s targeting rule. This role owns the branch's whole
+life, and no step of it is done by hand:
+
+| step | what it does, and what refuses it |
+|---|---|
+| **branch** | run when the person names a version to branch. It creates the ref on the remote at the remote default's tip under the claim's create-only lease, and reads the creation back. A ref that exists is refused by name, even behind the default, where a plain push would fast-forward it; a grouping stating no `ref_prefix` is refused naming the key. Every open claim of the version is named: each was cut from the default and stops at the finishing role, and the person decides each |
+| **the default's next version** | on a branch cut from the default, the development step with the branched version: the files move from its development version to the next one's, and the change lands through the finishing role. The branch keeps the branched version's development version |
+| **the cut** | where the remote holds the version's branch, the plan and the write are refused in a tree whose `HEAD` is not at that branch's remote tip, naming it, and nothing is written. The write lands on the branch as a change through the finishing role. The reply names the commit on the branch the tag belongs on, read off the remote with its files carrying the version; the tag stays the project's act. The development step after the tag runs on the branch too, in a tree at its remote tip, and moves it by a patch whatever `next` states (`0.2.1-dev` after a cut of `0.2.0`), so it never takes the version the default carries |
+| **bring back** | after the cut, and on request, on a branch cut from the default: every commit on the version's branch since it forked that the default lacks, read three ways, since a squash landing of several picks defeats patch equivalence and may rewrite their messages: `git cherry`'s patch equivalence, the `(cherry picked from commit …)` lines already on the default, and whether the commit's patch already applies in reverse at the branch's head. Each is replayed with `cherry-pick -x`, the rebase shape [§ 2](05-s2-code-host.md#which-way-history-moves-between-an-item-branch-and-its-base) admits for a release onto the integration branch, so the change holds no merge commit and lands through the finishing role |
+
+**What the bring-back does not carry is the version.** A commit that changes only version captures
+is a version write, the cut's or the branch's development step's, and is named, not carried. In a
+commit carrying more, a moved version capture is written back to the default's own before the commit
+is kept, and a commit left empty is dropped and named. A merge commit on the version's branch
+refuses the bring-back: a fix lands there as one commit. A conflict stops on the commit, left in the
+change's branch to resolve by § 2's rule for an item branch; the carrier then commits it with its
+`-x` line, which git writes only for a clean pick, and the default moving meanwhile does not refuse
+the resumed pick.
+
+**The branch is kept.** No role deletes a version's branch after its cut, and a release of a claim
+pointed at one is refused: a later item of that version whose branch were gone would read as having
+none, and be cut from the default.
+
 ### The changelog CI owns, which inverts the role
 
 ⛔ **Where `changelog_ci_owned` is true this role does not write the changelog, and says so rather

@@ -46,6 +46,8 @@ Usage:
     release.py develop [--next X.Y.Z]     after the tag: every pattern file at
                                           the next development version, where
                                           the project states the step
+    release.py develop --branched X.Y.Z   on the default, once X.Y.Z's branch is
+                                          created: X.Y.Z-dev to the next one
     release.py --self-test               assert every answer against planted
                                           trees, then report this project's own
 
@@ -133,6 +135,8 @@ class _Releasing(Protocol):
     def code_root(self) -> str: ...
 
     def unavailable(self) -> list[str]: ...
+
+    def grouping_ref(self, value: str, name: str | None = None) -> str | None: ...
 
 
 class _FileRecord(TypedDict):
@@ -376,6 +380,10 @@ def plan(configuration: _Releasing, version: str, items: list[str] | None = None
     at_head = _runs_at_head(configuration, version, items)
     report.extend(f"Not run or not passing at the head being released (§ 56): {why}"
                   for why in at_head)
+    # ⛔ § 34: a version kept on a branch of its own is cut there and nowhere else.
+    off_branch = _off_branch(configuration, version)
+    if off_branch:
+        report.append(f"Refused, nothing to be written: {off_branch}")
     return {
         "version": version,
         "code_root": root,
@@ -385,9 +393,27 @@ def plan(configuration: _Releasing, version: str, items: list[str] | None = None
         # ⛔ The whole plan holds or it does not, and the field says which before
         # a caller reads a single entry: an apply that wrote the files it could
         # is the half-bumped tree this module exists against.
-        "holds": not blocked and not at_head,
+        "holds": not blocked and not at_head and not off_branch,
         "report": report,
     }
+
+
+def _off_branch(configuration: _Releasing, version: str) -> str | None:
+    """Why this tree is not where `version` is cut (§ 34), or None.
+
+    A configuration whose grouping composes no ref -- a planted facet in this module's own suite
+    among them -- has no branch to be held to.
+    """
+    import release_branch  # noqa: PLC0415 -- it imports this module for the file composition
+
+    return release_branch.cut_refusal(configuration, version, configuration.code_root)
+
+
+def _branch_held(configuration: _Releasing, version: str) -> str | None:
+    """`version`'s own branch where the remote holds it, or None (§ 34)."""
+    import release_branch  # noqa: PLC0415 -- it imports this module for the file composition
+
+    return release_branch.held_ref(configuration, version, configuration.code_root)
 
 
 def _runs_at_head(configuration: _Releasing, version: str,
@@ -487,8 +513,13 @@ def _incremented(version: str, rule: str) -> str | None:
     return ".".join(str(part) for part in moved)
 
 
-def develop(configuration: _Releasing, given: str | None) -> Plan | None:
+def develop(configuration: _Releasing, given: str | None,
+            branched: str | None = None) -> Plan | None:
     """The post-cut step (§ 34): every `regex` file at the next development version.
+
+    With `branched`, the step § 34 runs on the default after a version's branch is
+    created: the files carry that version's development version, and the next one
+    is produced from the branched version rather than refused as already taken.
 
     `None` where no file carries a version. Where the project states no
     `development` block the answer holds nothing and writes nothing, which is
@@ -559,12 +590,30 @@ def develop(configuration: _Releasing, given: str | None) -> Plan | None:
         ))
         return answer
     current = carried[0]
-    if current.endswith(suffix):
+    released = current
+    if branched is not None:
+        if current != f"{branched}{suffix}":
+            answer["report"].insert(0, (
+                f"Nothing was written: the files carry {current}, not {branched}{suffix}, so "
+                f"this tree is not the default {branched} was branched from (§ 34)."
+            ))
+            return answer
+        released = branched
+    elif current.endswith(suffix):
         answer["report"].insert(0, (
             f"Nothing was written: the files already carry {current}, a development "
             "version. The step follows a cut, and this tree has had it (§ 34)."
         ))
         return answer
+    # ⛔ § 34: after a cut on a version's own branch, the step runs on that branch and moves it
+    # by a patch, so it never takes the next version's development version the default carries.
+    on_branch: str | None = None
+    if branched is None:
+        off_branch = _off_branch(configuration, current)
+        if off_branch:
+            answer["report"].insert(0, f"Nothing was written: {off_branch}")
+            return answer
+        on_branch = _branch_held(configuration, current)
     if given and given.endswith(suffix):
         answer["report"].insert(0, (
             f"Nothing was written: {given} already ends in the suffix {suffix!r}, which "
@@ -580,19 +629,22 @@ def develop(configuration: _Releasing, given: str | None) -> Plan | None:
         ))
         return answer
     else:
-        produced = _incremented(current, rule)
+        increment = "patch" if on_branch else rule
+        produced = _incremented(released, increment)
         if produced is None:
             answer["report"].insert(0, (
-                f"Nothing was written: {current} is not three dotted numbers, so "
-                f"the rule `next: {rule}` cannot produce the next version; hand "
+                f"Nothing was written: {released} is not three dotted numbers, so "
+                f"the rule `next: {increment}` cannot produce the next version; hand "
                 "it in with --next (§ 34)."
             ))
             return answer
-        following, source = produced, f"the project's rule `next: {rule}`"
-    before, after = _numbers(current), _numbers(following)
+        following, source = produced, (
+            f"`{on_branch}`, the version's own branch, which moves by a patch" if on_branch
+            else f"the project's rule `next: {rule}`")
+    before, after = _numbers(released), _numbers(following)
     if before is not None and after is not None and after <= before:
         answer["report"].insert(0, (
-            f"Nothing was written: {following} is not after {current}, the version "
+            f"Nothing was written: {following} is not after {released}, the version "
             "the files carry (§ 34)."
         ))
         return answer
@@ -606,7 +658,7 @@ def develop(configuration: _Releasing, given: str | None) -> Plan | None:
         # ⚠️ Said rather than passed over (§ 11): only three dotted numbers are
         # ordered here, so for any other scheme the check is unanswered.
         answer["report"].append(
-            f"Whether {following} is after {current} is not established: only "
+            f"Whether {following} is after {released} is not established: only "
             "versions of three dotted numbers are compared (§ 34)."
         )
     composed: list[tuple[str, str]] = []
@@ -750,6 +802,10 @@ class _Stated:
 
     def unavailable(self) -> list[str]:
         return []
+
+    # A grouping with no `ref_prefix`: no version here has a branch of its own (§ 34).
+    def grouping_ref(self, value: str, name: str | None = None) -> str | None:
+        return None
 
 
 def self_test() -> int:
@@ -1076,6 +1132,22 @@ def self_test() -> int:
           and any("handed in on the invocation" in line for line in developed["report"]),
           f"left {carried(root)!r}, answered {developed!r}")
 
+    # ⛔ The step on the default after a version is branched (§ 34): the files carry the branched
+    # version's development version, and the next one is produced from the branched version.
+    root = dev_tree("0.2.0-dev")
+    developed = develop(_Stated(root, **minor), None, branched="0.2.0")
+    check("after branching 0.2.0 the default's files move from 0.2.0-dev to 0.3.0-dev",
+          developed is not None and developed["holds"]
+          and carried(root)[0] == 'version = "0.3.0-dev"\n'
+          and carried(root)[1] == 'name = "m"\nversion = "0.3.0-dev"\n',
+          f"left {carried(root)!r}, answered {developed!r}")
+    before_step = carried(root)
+    developed = develop(_Stated(root, **minor), None, branched="0.2.0")
+    check("and asked again over 0.3.0-dev it stops and writes nothing",
+          developed is not None and not developed["holds"] and carried(root) == before_step
+          and any("not 0.2.0-dev" in line for line in developed["report"]),
+          f"answered {developed!r}")
+
     # The stops, each writing nothing.
     for label, facet_used, version, given in (
         ("a `next: given` project handing in no version",
@@ -1300,6 +1372,7 @@ class _Arguments:
     skills_root: str | None
     version: str | None
     next: str | None
+    branched: str | None
     items: list[str] | None
     self_test: bool
 
@@ -1310,6 +1383,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--version", dest="version")
     parser.add_argument("--next", dest="next")
+    parser.add_argument("--branched", dest="branched",
+                        help="for `develop`: the version just branched, which the files carry "
+                        "as its development version (§ 34)")
     parser.add_argument("--item", dest="items", action="append", default=None,
                         help="each item the release carries, where § 56 runs item tests")
     parser.add_argument("--self-test", action="store_true")
@@ -1346,7 +1422,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.what == "develop":
         if args.version:
             parser.error("`develop` takes the next version as --next, never --version")
-        developed = develop(configuration, args.next)
+        developed = develop(configuration, args.next, args.branched)
         if developed is None:
             print(json.dumps(_report(configuration), indent=2, ensure_ascii=False))
             return NO_FILES
@@ -1356,8 +1432,8 @@ def main(argv: list[str] | None = None) -> int:
         stated = configuration.release() or {}
         return NO_FILES if stated.get("development") is None else 1
 
-    if args.next:
-        parser.error(f"`{args.what}` takes --version; --next belongs to `develop`")
+    if args.next or args.branched:
+        parser.error(f"`{args.what}` takes --version; --next and --branched belong to `develop`")
     if not args.version:
         parser.error(f"`{args.what}` needs the version to cut: --version X.Y.Z")
 

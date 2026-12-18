@@ -27,6 +27,10 @@ it. The distinction is stated at
 [`§ 34`](../../config/schema/37-s34-the-files-that-carry-a-version-and-what.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes),
 where both roles read it.
 
+⛔ A part only some runs take is in `references/`, named where it applies with its condition, and
+read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
+It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
+
 ## 1. Resolve, and say what was resolved
 
 ```bash
@@ -68,6 +72,13 @@ about a project's scheme.
   to be taken.
 - **A file whose pattern matches nothing is the same stop**, reported against the **pattern**,
   not the file: the file is there, and what is wrong is the configuration that describes it.
+
+### A version kept on a branch of its own
+
+⛔ Read [`references/release-branch.md`](references/release-branch.md) when the person names a
+version to branch, when the project's grouping states a `ref_prefix` and the version being cut has
+its branch on the remote, or when that branch's fixes are to be brought back: the branch step, the
+cut from the branch and the bring-back are there, before step 4 plans anything.
 
 ## 3. Landed work is the precondition, and this role does not assume it
 

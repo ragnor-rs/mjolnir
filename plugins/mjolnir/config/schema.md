@@ -111,6 +111,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What a session standing in a tree can run
   - What entering a tree does to the agents a session dispatched
   - The claim on a work item
+  - An earlier version with no branch, and the start it stops
   - The branch name a claim is taken on
   - Which tree a verdict belongs to
   - Exclusive resources
@@ -250,6 +251,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   [37-s34-the-files-that-carry-a-version-and-what.md](schema/37-s34-the-files-that-carry-a-version-and-what.md)
   - The files a version is written in, and the two kinds of edit
   - The development version a cut is followed by
+  - A version kept on a branch of its own, and its fixes brought back
   - The changelog CI owns, which inverts the role
   - What a release publishes, and what this section does not carry
 - 35. The live data step a deploy performs, and the rails it is performed under
