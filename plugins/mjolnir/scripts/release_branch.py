@@ -644,7 +644,7 @@ def _arguments() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("what", nargs="?", choices=("branch", "tag-commit", "bring-back"))
     parser.add_argument("--version", dest="version")
-    parser.add_argument("--item", dest="items", action="append", default=[])
+    parser.add_argument("--item", dest="items", action="append", default=None)
     parser.add_argument("--repo-root", default=None)
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--remote", default=REMOTE)
@@ -659,7 +659,7 @@ class _Arguments(argparse.Namespace):
 
     what: str | None
     version: str | None
-    items: list[str]
+    items: list[str] | None
     repo_root: str | None
     skills_root: str | None
     remote: str
@@ -683,7 +683,7 @@ def main(argv: list[str] | None = None) -> int:
     except (config.ConfigError, OSError) as error:
         print(error, file=sys.stderr)
         return 2
-    items, listing, resume = list(args.items), args.listing, args.resume
+    items, listing, resume = list(args.items or []), args.listing, args.resume
     acts: dict[str, Callable[[], Answer]] = {
         "branch": lambda: branch(configuration, root, version, items, remote),
         "tag-commit": lambda: tag_commit(configuration, root, version, remote),
