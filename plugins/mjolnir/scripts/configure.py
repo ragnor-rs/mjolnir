@@ -289,6 +289,19 @@ def ask(question: str) -> Answer:
     return Answer(ASKED, question)
 
 
+def laid_out(answer: Answer) -> str:
+    """The question put for a key, the facts first and the ask last and alone (§ 8, a question
+    laid out in lines). An asked key's text is the ask, then what bears on it; a detected key that
+    could not be read is the fact that went unread, then the ask."""
+    if answer.how != ASKED:
+        return f"Not read here: {answer.detail}.\n\nWhat is it for this project?"
+    ask_ends = answer.detail.find("?") + 1
+    if not ask_ends:
+        return answer.detail
+    ask_said, rest = answer.detail[:ask_ends], answer.detail[ask_ends:].strip()
+    return f"{rest}\n\n{ask_said}" if rest else ask_said
+
+
 def skip(reason: str) -> Answer:
     return Answer(NOT_ASKED, reason)
 
@@ -1943,10 +1956,10 @@ ANSWERED_BY: dict[str, Answer] = {
         "(§ 38).",
     ),
     "documents.budget.baseline.lines": ask(
-        "Its ceiling in lines -- its size today (§ 38).",
+        "What is its ceiling in lines? Its size today (§ 38).",
     ),
     "documents.budget.baseline.tokens": ask(
-        "And in estimated tokens -- its size today (§ 38).",
+        "And its ceiling in estimated tokens? Its size today (§ 38).",
     ),
     "documents.budget.reseed": skip(
         "A re-seed is the person's ruling on one change that cannot pass a ratchet that only "
@@ -1969,8 +1982,8 @@ ANSWERED_BY: dict[str, Answer] = {
         "hook? Omit it where it reads nothing (§ 38).",
     ),
     "documents.budget.always_loaded.tokens": ask(
-        "Its ceiling in estimated tokens -- the total today. It may only shrink "
-        "(§ 38).",
+        "What is its ceiling in estimated tokens? The total today. It may only "
+        "shrink (§ 38).",
     ),
     "documents.budget.always_loaded.target": ask(
         "And the total you are aiming for? It is printed beside the total and never "
@@ -2869,10 +2882,7 @@ def questions(
         out.append({
             "key": path,
             "section": declared[path],
-            "question": (
-                answer.detail if answer.how == ASKED
-                else f"{answer.detail} -- which could not be read, so it is asked"
-            ),
+            "question": laid_out(answer),
             "detected_by": answer.by,
             # ⛔ The tracker's own vocabulary wins over the surface's where both
             # answer, and it is the **menu** rather than the value: a project's
@@ -6154,6 +6164,23 @@ def self_test() -> int:
           "; ".join(problems[:4]))
     check("and the walk reaches more than a handful of keys",
           len(declared) > 100, f"reached {len(declared)}")
+
+    print("Every question is laid out in lines, the ask last and alone (§ 8):")
+
+    def ask_last(text: str) -> bool:
+        lines = text.split("\n")
+        return lines[-1].endswith("?") and (len(lines) == 1 or lines[-2] == "")
+
+    put_keys = [key for key, one in ANSWERED_BY.items() if one.how in (ASKED, DETECTED)]
+    unlaid = [key for key in put_keys if not ask_last(laid_out(ANSWERED_BY[key]))]
+    check("every asked or detected key's question ends on its ask, alone", not unlaid,
+          f"{unlaid[:4]}")
+    one_paragraph = [key for key in put_keys
+                     if not ask_last(ANSWERED_BY[key].detail if ANSWERED_BY[key].how == ASKED
+                                     else f"{ANSWERED_BY[key].detail} -- which could not be "
+                                          "read, so it is asked")]
+    check("the one-paragraph form it replaced is caught", bool(one_paragraph),
+          "the layout check held every one-paragraph question")
 
     # ⛔ The arm the acceptance condition names, and the one that makes the
     # coverage check a *check* rather than a snapshot: a facet added to the

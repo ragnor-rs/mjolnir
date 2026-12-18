@@ -244,14 +244,20 @@ def _question(level: Level, model: str, session_model: Optional[str],
     who = f"{level['subject']} `{level['name']}`"
     on = family_of(session_model) if session_model else None
     if on is None:
-        session = ("this session's model went unread, so whether that family is above it is "
-                   "unestablished, and it is not read as held")
+        session = ("This session's model went unread, so whether that family is above it is "
+                   "unestablished, and it is not read as held.")
     else:
-        session = f"which is above this session's `{on}` family in the carrier's family order"
+        session = f"That family is above this session's `{on}` family in the carrier's family order."
     effort_said = f"effort `{effort}`" if effort != INHERIT else "the session's effort"
-    text = (f"The {who} is configured to run on the `{model}` family at {effort_said} "
-            f"({level['model_from']}), {session}. A higher family is a higher price class per "
-            f"token (the pricing page: {PRICING}). Which level should the dispatch run at?")
+    # ⛔ In lines, the ask last and alone (§ 8, a question laid out in lines).
+    text = "\n".join([
+        f"The {who} is configured to run on the `{model}` family at {effort_said} "
+        f"({level['model_from']}).",
+        session,
+        f"A higher family is a higher price class per token (the pricing page: {PRICING}).",
+        "",
+        "Which level should the dispatch run at?",
+    ])
     if on is None:
         first = (f"Runs on the `{model}` family at {effort_said}. Whether its price class is "
                  "above this session's went unread with the session's model.")
@@ -965,6 +971,14 @@ SWITCHING = ("switch", "/model", "change the session", "change this session")
 PRICE_MARKS = ("$", "mtok", "per million")
 
 
+def _laid_out(text: str) -> bool:
+    """Each fact on a line of its own and the ask last and alone (§ 8, a question laid out in
+    lines)."""
+    lines = text.split("\n")
+    return len(lines) >= 4 and lines[-2] == "" and lines[-1].endswith("?") and all(
+        "?" not in line for line in lines[:-1])
+
+
 def _holds_question(dispatcher: GoDispatcher) -> bool:
     """(c) no option asks to switch the session; (f) the question names the configured family
     and effort, carries the usage-credits line over the order's head and only there, links the
@@ -992,6 +1006,7 @@ def _holds_question(dispatcher: GoDispatcher) -> bool:
         if not (f"`{family}`" in first["description"] and f"`{effort}`" in first["description"]
                 and first["answer"] == family and question["pricing"] == PRICING
                 and PRICING in question["text"] and "?" in question["text"]
+                and _laid_out(question["text"])
                 and session not in said and len(question["options"]) >= 2
                 and question["on_no_answer"] == question["options"][-1]["answer"]
                 and question["on_no_answer"].startswith(f"{GO_NONE}:")
@@ -1416,6 +1431,12 @@ def self_test() -> int:
     def carries_a_price(question: Question) -> None:
         question["text"] += " It costs $8 per input MTok."
 
+    def one_paragraph(question: Question) -> None:
+        question["text"] = " ".join(line for line in question["text"].split("\n") if line)
+
+    suite.ok("a question run into one paragraph is caught",
+             not _holds_question(edits_the_question(one_paragraph)),
+             "the question check held a one-paragraph question")
     suite.ok("(f) a question missing the family and effort, the usage-credits line over the "
              "head, or carrying it elsewhere or a price figure, is caught",
              not any(_holds_question(edits_the_question(edit))

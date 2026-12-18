@@ -1776,6 +1776,7 @@ documents:
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
+        - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]

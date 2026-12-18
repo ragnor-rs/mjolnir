@@ -241,6 +241,14 @@ each was. The question is held to it before it is put: `scripts/named_work.py`, 
 question tool, refuses one naming work by number with no title anywhere in it. That is a reading of
 whether a referent is identified, not a judgement of the prose around it.
 
+⛔ **A question put to the person is laid out in lines.** The ask is the last line, alone. Each fact
+it rests on is a line or list item of its own. A title an option already carries is not repeated in
+the text, and a fact the choice does not turn on is left out, for the reply if anywhere. A carrier
+printing a question builds it so, and a role puts it with its lines kept. Measured on this toolkit:
+a start ran a plan, a held item and two blocked ones, all titled, and then the ask into one
+paragraph. Each carrier's self-test holds its own question to it. No hook does: a runtime question
+hook was declined, since a false match would refuse a live question the person is waiting on.
+
 **What separates `Notes` from the record is one test: whether the person would act differently, or
 believe something false, without the line.** What passes it stays in `Notes`, stated whole — a row
 that failed, a predicate nothing could answer, a fallback taken, a reading that went unread
