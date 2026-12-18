@@ -500,6 +500,97 @@ def absent_takes_default(skills_root: str | Path, grouping: str | None = None) -
         raise ClaimError(f"refused: {error}") from None
 
 
+def _open_values(configuration: config.Config, grouping: str | None) -> list[str] | None:
+    """The grouping's open values as the tracker lists them, or None where it went unread.
+
+    A seam the self-test replaces. A tracker with no `open_groupings` reads as unread, never as
+    no open value.
+    """
+    import config as reader  # noqa: PLC0415 -- the caller has already loaded it
+
+    tracker = _load_tracker_port(configuration)
+    if not tracker.implements("open_groupings"):
+        return None
+    try:
+        outcome = tracker.open_in(grouping)
+    except reader.ConfigError:
+        return None
+    if not outcome.performed or outcome.failed:
+        return None
+    answer = reader.as_block(reader.as_value(outcome.result))
+    return [
+        str(one.get("value"))
+        for key in ("open", "unplaced")
+        for one in reader.as_blocks(answer.get(key))
+        if one.get("value") is not None
+    ]
+
+
+def earlier_unbranched(
+    root: str | Path,
+    remote: str,
+    *,
+    grouping_value: str,
+    grouping: str | None,
+    skills_root: str | Path,
+) -> tuple[list[str], str | None]:
+    """`(the earlier open values with no branch, a note on what went unread)` (§ 10).
+
+    Read only where the value takes the default under `ref_absent: default`: two versions then
+    both land on the default, and a cut of the earlier one would carry the later one's work. The
+    order is `ordering.record.sequence`'s, the record kept for this grouping; which values are
+    open is the tracker's. A value whose branch could not be read is counted, since a start that
+    cannot tell is one that would carry the same hazard unseen.
+    """
+    import config as reader  # noqa: PLC0415 -- `grouping_ref` has already loaded it
+
+    loaded, stop = reader.read_or_why(str(skills_root))
+    if stop or loaded is None:
+        return [], None
+    record = reader.as_block(loaded.get("ordering.record"))
+    sequence = [str(one) for one in reader.as_list(record.get("sequence"))]
+    try:
+        named = loaded.grouping(grouping)["name"]
+        kept_for = loaded.grouping(str(record.get("grouping") or "") or None)["name"]
+    except reader.ConfigError:
+        return [], "no order between the grouping's values is stated, so none was read"
+    if record.get("carrier") != "grouping" or kept_for != named or grouping_value not in sequence:
+        return [], "no order between the grouping's values is stated, so none was read"
+    earlier = sequence[: sequence.index(grouping_value)]
+    listed = _open_values(loaded, grouping)
+    note = None if listed is not None else (
+        "which values are open went unread, so every earlier value in the order was read")
+    found: list[str] = []
+    for value in earlier:
+        if listed is not None and value not in listed:
+            continue
+        composed = loaded.grouping_ref(value, grouping)
+        if not composed:
+            continue
+        held, unread = _ref_on_remote(root, remote, composed, None)
+        if unread or not held:
+            found.append(value)
+    return found, note
+
+
+def version_branch(skills_root: str | Path, branch: str) -> str | None:
+    """The `ref_prefix` that composes `branch` as a version's branch, or None (§ 34).
+
+    A version's branch outlives its cut, so a release pointed at one is refused here rather than
+    deleting it. Read off every grouping the project carries; no configuration reads as none.
+    """
+    import config as reader  # noqa: PLC0415 -- every other subcommand runs without it
+
+    loaded, stop = reader.read_or_why(str(skills_root))
+    if stop or loaded is None or not branch:
+        return None
+    for block in loaded.groupings.values():
+        prefix = block.get("ref_prefix")
+        if isinstance(prefix, str) and prefix and branch.startswith(prefix):
+            return prefix
+    return None
+
+
 def absent_note(
     root: str | Path,
     remote: str,
@@ -1723,6 +1814,7 @@ def take(
     grouping_value: str | None = None,
     grouping: str | None = None,
     skills_root: str | Path = ".",
+    earlier_on_default: bool = False,
     _lease: bool = True,
     _require_created: bool = True,
     _release_on_tree_failure: bool = True,
@@ -1791,6 +1883,27 @@ def take(
         grouping_value=grouping_value, grouping=grouping, skills_root=skills_root,
     )
     base = git(root, "rev-parse", integration).stdout.strip()
+    # ⛔ § 10: a value taking the default while an earlier open value has no branch either puts
+    # two versions' work on one branch, so the start stops before any ref is published, unless the
+    # person has answered to go on with both on the default.
+    order_note = None
+    if (grouping_value and not grouped and not stated_base
+            and grouping_ref(skills_root, grouping_value, grouping)
+            and absent_takes_default(skills_root, grouping)):
+        earlier, order_note = earlier_unbranched(
+            root, remote, grouping_value=grouping_value, grouping=grouping,
+            skills_root=skills_root,
+        )
+        if earlier and not earlier_on_default:
+            unread = f" ({order_note})" if order_note else ""
+            raise ClaimError(
+                f"refused before any claim: {', '.join(repr(v) for v in earlier)} "
+                f"{'is' if len(earlier) == 1 else 'are'} earlier than {grouping_value!r} and "
+                f"unbranched{unread}, so both would land on `{cut_from}` and a cut of the earlier "
+                "would carry this one's work. Ask the person: branch the earlier value now (the "
+                "release role's branch step), or go on with both on the default "
+                "(`--earlier-on-default`) (§ 10)."
+            )
     url = remote_url(root, remote)
     published = False
 
@@ -1885,6 +1998,8 @@ def take(
         root, remote, grouping_value=grouping_value, grouping=grouping,
         skills_root=skills_root, base=cut_from,
     )
+    if note and order_note:
+        note = f"{note} Whether an earlier value is unbranched: {order_note}."
     return f"{said} {note}" if note else said
 
 
@@ -6442,6 +6557,57 @@ def self_test() -> int:
                  and not published_at("14") and not _local_branch(one, "feature/14-x")
                  and not (Path(trees_dir) / "14-x").exists(), out + err)
 
+        print("\n§ 10: a later value started while an earlier open value has no branch either:")
+        record_at = example.index("\n  record:\n")
+        record_end = example.index("\n  revisit_when:", record_at)
+        ordered = (
+            example[:record_at]
+            + '\n  record:\n    carrier: grouping\n    grouping: grouping\n    order: stated\n'
+            + '    sequence: ["v1", "v2"]\n    dir: "<a directory outside every tree>"'
+            + example[record_end:]
+        )
+        stated.write_text(ordered.replace(prefixed, prefixed + "    ref_absent: default\n", 1))
+        code, out, err = started("15", "--grouping-value", "v2")
+        suite.ok("⛔ starting v2 with v1 earlier and unbranched stops before any claim ref",
+                 code == 1 and "'v1'" in err and "earlier than 'v2'" in err
+                 and "--earlier-on-default" in err and not published_at("15")
+                 and not (Path(trees_dir) / "15-x").exists(), out + err)
+        suite.ok("and says the open values went unread where the tracker lists none",
+                 "went unread" in err, err)
+        code, out, err = started("16", "--grouping-value", "v2", "--earlier-on-default")
+        suite.ok("⛔ the person's answer to go on takes the claim on the default",
+                 code == 0 and head_of("16") == main_tip, out + err)
+        code, out, err = started("17", "--grouping-value", "v1")
+        suite.ok("the earliest value in the order is started with nothing to stop it",
+                 code == 0 and head_of("17") == main_tip, out + err)
+
+        def only_v2_open(_configuration: config.Config, _grouping: str | None) -> list[str]:
+            return ["v2"]
+
+        kept_open = _open_values
+        setattr(this_module, "_open_values", only_v2_open)
+        try:
+            code, out, err = started("18", "--grouping-value", "v2")
+        finally:
+            setattr(this_module, "_open_values", kept_open)
+        suite.ok("⛔ an earlier value the tracker lists closed stops nothing",
+                 code == 0 and head_of("18") == main_tip, out + err)
+        git(two, "checkout", "--quiet", "-b", "release/v1", "main")
+        git(two, "push", "--quiet", "origin", "release/v1")
+        code, out, err = started("19", "--grouping-value", "v2")
+        suite.ok("⛔ and once v1 is branched, v2 is started on the default with no stop",
+                 code == 0 and head_of("19") == main_tip, out + err)
+        stated.write_text(example.replace(prefixed, prefixed + "    ref_absent: default\n", 1))
+
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
+            code = main(["release", "--repo-root", one, "--skills-root", one,
+                         "--branch", "release/x"])
+        suite.ok("⛔ a release pointed at a version's branch is refused, and the branch is kept",
+                 code == 1 and bool(git(origin, "rev-parse", "--verify", "--quiet",
+                                        "refs/heads/release/x", check=False).stdout.strip()),
+                 printed.getvalue())
+
         # ⛔ The branch created mid-flight: claim 11 was cut from the default for `y`.
         git(two, "checkout", "--quiet", "-b", "release/y", "main")
         git(two, "push", "--quiet", "origin", "release/y")
@@ -6553,6 +6719,7 @@ class _Arguments:
     keep_ref: bool
     assign_role: str | None
     take_over: str | None
+    earlier_on_default: bool
     reply: str | None
 
 
@@ -6722,6 +6889,14 @@ def main(argv: list[str]) -> int:
                 "beside this one or replacing it -- the person's answer, never a default",
             )
             grouping_flags(node)
+            # ⛔ The person's answer to § 10's stop, never a default: an earlier value with no
+            # branch, and the person said to go on with both on the default.
+            node.add_argument(
+                "--earlier-on-default",
+                action="store_true",
+                help="take the claim on the default although an earlier open value of the "
+                "grouping has no branch either -- the person's answer, never a default",
+            )
         if name in ("take", "release"):
             # ⛔ Not required for `take` any more, and the refusal moved into `take` itself rather
             # than being dropped: one of `--tree-dir` and `--tree` is needed, which argparse states
@@ -6844,6 +7019,7 @@ def main(argv: list[str]) -> int:
                     grouping_value=args.grouping_value,
                     grouping=args.grouping,
                     skills_root=args.skills_root,
+                    earlier_on_default=args.earlier_on_default,
                     before_publish=_tracker_gate(args, already_ours),
                 )
             )
@@ -6864,6 +7040,13 @@ def main(argv: list[str]) -> int:
                 print(f"{ASSIGNEE_LINE} not written: the claim names no item to assign.")
                 print(f"{STATUS_LINE} not moved: the claim names no item to advance.")
         elif args.command == "release":
+            kept = version_branch(args.skills_root, args.branch or "")
+            if kept:
+                raise ClaimError(
+                    f"refused: `{args.branch}` is a version's branch, composed by the grouping's "
+                    f"`ref_prefix` {kept!r}, and no role deletes one: a later item of that version "
+                    "would be cut from the default (§ 34)."
+                )
             stated, unread = stated_before_removal(args.skills_root, args.repo_root)
             # ⛔ Read before the release: the ref and the tree are what answer it, and both are
             # gone after.

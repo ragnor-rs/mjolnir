@@ -602,6 +602,24 @@ invocation is put to the person. Where the person says to take it over, the take
 their answer — keep the existing assignee beside this one, or replace it. The `assignee:` line says
 which was done. ⛔ Taking an item over is a person's answer and is never the carrier's default.
 
+### An earlier version with no branch, and the start it stops
+
+Under `ref_absent: default`, a value with no branch on the remote is cut from the default. ⛔
+**Where an earlier open value of the same grouping has no branch either, the start stops before
+the claim ref is published**: both versions' work would land on the default, and a cut of the
+earlier one would carry the later one's changes. Earlier is the order `ordering.record.sequence`
+states for that grouping, by
+[§ 40](43-s40-the-record-a-projects-ordering-is-kept.md#40-the-record-a-projects-ordering-is-kept-in-and-what-brings-one-into-existence);
+open is the tracker's listing, and where it went unread every earlier value in the order counts and
+the stop says so. A branch that could not be read counts as absent.
+
+The stop names both values and offers the person two choices: branch the earlier value now, by
+[§ 34](37-s34-the-files-that-carry-a-version-and-what.md#a-version-kept-on-a-branch-of-its-own-and-its-fixes-brought-back)'s
+branch step, or go on with both on the default, which the claim carrier takes as the person's
+answer and never as a default. A project stating no order between values reads none, and the claim
+line says so. Neither a grouping without a `ref_prefix` nor one under `ref_absent: refuse` is
+reached, since neither cuts a version's claim from the default in place of its branch.
+
 ### The branch name a claim is taken on
 
 The name is `(prefix, number, slug)` — the prefix a function of the item's type

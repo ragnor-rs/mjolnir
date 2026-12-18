@@ -1,0 +1,46 @@
+name: Release branch carrier
+
+# A version's own branch, created, cut from and its fixes brought back, for the one role that cuts
+# a release. Held to the section of plugins/mjolnir/config/schema.md that states it; no copy of it
+# is carried here.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+#
+# ⚠️ This repository's grouping states no `ref_prefix`, so no version of it has a branch. What this
+# run holds is the carrier's own suite against a bare remote and clones of its own making.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No credential of any kind. The suite pushes only to a bare repository in a temporary directory of
+# its own making; it reaches no host, no tracker and no registry.
+permissions: {}
+
+jobs:
+  release-branch-carrier:
+    name: Release branch carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned rather than relying on whatever the runner image ships, for the reason the sibling
+      # workflows pin it: the carrier runs on the shared reader, which needs the parser, and a
+      # check that silently stops running is the failure this job exists to catch.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command, and the same string `host.checks` states this run mirrors.
+      - name: Hold the release branch carrier to the surface
+        run: python3 plugins/mjolnir/scripts/release_branch.py --self-test
