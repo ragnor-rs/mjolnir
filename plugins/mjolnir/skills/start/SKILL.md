@@ -97,7 +97,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_first.py" read --root <skills-root>
 | Exit | Row of that table | What this step does |
 |---|---|---|
 | 0 | no plan recorded, or its current step names one grouping value | the bullets below, with the line it printed; `take`, where set, is the pick, the step quoted; then `takeable` as the gate stops each; then `question` |
-| 3 | a plan recorded | puts the `question` it printed through the harness's question tool, items named as printed (step 6's § 8 rule), and the reply carries its report, naming each candidate passed over; an item the answer names enters step 3 as named |
+| 3 | a plan recorded | puts the `question` as printed, lines and titles kept (§ 8), through the question tool; the reply, never the question, carries its report and each candidate passed over; an item the answer names enters step 3 as named |
 | 4 | the plan unread | asks for an item by its identifier |
 | any other exit | none: the carrier failed | a stop, reported as it printed it |
 

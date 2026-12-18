@@ -348,7 +348,8 @@ def finished_steps(steps: list[str], finished: Optional[Finished],
 def question_for(plan: save.Plan, candidates: Optional[list[str]],
                  name: Optional[Namer] = None, gate: Optional[Gate] = None,
                  ungated: str = UNGATED, yielding: Sequence[str] = (),
-                 finished: Optional[Finished] = None) -> Question:
+                 finished: Optional[Finished] = None,
+                 shown_steps: Optional[list[str]] = None) -> Question:
     """The question a recorded plan puts: the plan's item, the ordering's candidate, or other work.
 
     ⛔ Nothing here decides whether the ordering's candidate serves the plan: that is the
@@ -440,12 +441,15 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
         "label": "Do other work the plan names; nothing is claimed",
         "claims": None, "recommended": False,
     })
-    done_said = "".join(f" Its {one}." for one in done_steps)
+    # ⛔ Laid out in lines, the ask last and alone (§ 8, a question laid out in lines): the
+    # steps are what the choice turns on, so they are shown, titled where `shown_steps` is given.
+    steps = list(shown_steps) if shown_steps is not None else list(plan["steps"])
+    lines = [f"A plan stated {plan['stated']} is recorded:"]
+    lines += [f"{place}. {step}" for place, step in enumerate(steps, start=1)]
+    lines += [f"Of these, {one}." for one in done_steps]
+    lines += ["", "Which work does this start take?"]
     return {
-        "question": (
-            f"A plan stated {plan['stated']} is recorded.{done_said} Which work does this start "
-            "take?"
-        ),
+        "question": "\n".join(lines),
         "options": options,
         "recommended_item": item if recommended else None,
         "recommended_from_step": place if recommended else None,
@@ -829,7 +833,8 @@ def decide(
     # The question is built whatever arm is taken: where the start takes an item and the gate
     # then stops every one it may take, this is the question it puts.
     question = question_for(plan, free, name, gate, ungated or UNGATED,
-                            read_yielding(root) if gating is None else (), done)
+                            read_yielding(root) if gating is None else (), done,
+                            blank["steps_named"])
     blank["question"] = question
     where = (
         f"in the main checkout, on `{found['stated_on']}`, this branch having none of its own"
@@ -1274,6 +1279,20 @@ def _done_question(plan: save.Plan, candidates: Optional[list[str]],
     return question_for(plan, candidates, None, _gate_done, finished=finished)
 
 
+def _holds_laid_out(question: DoneQuestioner) -> bool:
+    """The question is in lines: each step numbered, a done step its own line, the ask last alone.
+
+    § 8, a question laid out in lines: the measured question ran the plan, the items and the ask
+    into one paragraph, the ask buried at its end.
+    """
+    got = question(_plan(*_DONE_PLAN), None, _finished({"12": "Done"}))["question"]
+    lines = got.split("\n")
+    return (lines[-1] == "Which work does this start take?" and lines[-2] == ""
+            and all(f"{place}. {step}" in lines
+                    for place, step in enumerate(_DONE_PLAN, start=1))
+            and any(line.startswith("Of these, step 2 is done") for line in lines))
+
+
 def _holds_done_not_offered(question: DoneQuestioner, status: str = "Done") -> bool:
     """A done item is never claimed; a later open item is recommended; none left says it is done."""
     done = _finished({"12": status})
@@ -1533,6 +1552,18 @@ def self_test() -> int:
         suite.ok("a question offering a done item as `claims` is caught",
                  not _holds_done_not_offered(done_unread),
                  "the done check held a question offering a done item")
+
+        def one_paragraph(plan: save.Plan, candidates: Optional[list[str]],
+                          finished: Optional[Finished]) -> Question:
+            got = question_for(plan, candidates, None, _gate_done, finished=finished)
+            got["question"] = " ".join(line for line in got["question"].split("\n") if line)
+            return got
+
+        suite.ok("a question run into one paragraph is caught",
+                 not _holds_laid_out(one_paragraph),
+                 "the layout check held a one-paragraph question")
+        suite.ok("the question shows the plan's steps and the done step in lines, the ask last "
+                 "and alone", _holds_laid_out(_done_question))
 
         def by_word(plan: save.Plan, candidates: Optional[list[str]],
                     finished: Optional[Finished]) -> Question:
