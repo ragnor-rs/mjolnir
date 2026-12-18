@@ -11,7 +11,7 @@ name: Strict typing
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind: the checker reads the files in the checkout and nothing off the host.
 permissions: {}

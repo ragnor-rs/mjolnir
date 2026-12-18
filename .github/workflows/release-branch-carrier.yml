@@ -8,13 +8,14 @@ name: Release branch carrier
 # plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
 # either is carried here.
 #
-# ⚠️ This repository's grouping states no `ref_prefix`, so no version of it has a branch. What this
-# run holds is the carrier's own suite against a bare remote and clones of its own making.
+# ⚠️ This repository keeps a version on `release/<version>`, but a run cannot create one on its
+# remote. What this run holds is the carrier's own suite against a bare remote and clones of its
+# own making.
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind. The suite pushes only to a bare repository in a temporary directory of
 # its own making; it reaches no host, no tracker and no registry.

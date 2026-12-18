@@ -13,7 +13,7 @@ name: Named work
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind: the carrier reads planted questions and files in the tree.
 permissions: {}

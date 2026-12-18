@@ -18,7 +18,7 @@ name: Inventory carrier
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind: the suite reads only the configuration examples in the checkout and
 # a tree it stands up itself.

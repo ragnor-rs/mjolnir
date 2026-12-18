@@ -27,7 +27,7 @@ name: Live guard
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind, and no network. ⛔ Sharper here than on its siblings: a run holding
 # the guard that stands between a session and a machine has no business holding anything that

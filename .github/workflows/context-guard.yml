@@ -30,7 +30,7 @@ name: Context guard
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind, and no network. ⛔ The suite writes only under temporary directories
 # of its own — a replaced result's full text has to be written somewhere for the arm to be held to

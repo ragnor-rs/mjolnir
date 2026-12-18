@@ -19,7 +19,7 @@ name: Merge policy
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind: the suite builds its own repository, store and host.
 permissions: {}
