@@ -10279,16 +10279,9 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
                 f"`{condition.get('condition')}`. The try-it start stands in the item's tree, "
                 "clean and at the change's head, which is no other condition (§ 53).",
             )
-    done = _absent_as(_get(data, "done"), [])
-    if not isinstance(done, list) or not any(
-        isinstance(check, dict) and check.get("check") == "human_verification"
-        for check in done
-    ):
-        raise ConfigError(
-            TRY_IT_TARGET,
-            "is stated beside no `human_verification` entry in `done`, so it would stand "
-            "a stack up for a question nobody is asked (§ 53).",
-        )
+    # ⛔ No `human_verification` entry is required beside a target: the target is also
+    # the one source of the running change a review drives its plan against (§ 53, #760),
+    # so a project asking no person to verify can still state one for its reviews.
     for key, why in (
         ("branch_model.teardown", "nothing stops the stack before its tree is removed"),
         ("branch_model.resource_up", "nothing keeps a tree whose stack is still up, and the "
@@ -22438,6 +22431,11 @@ def self_test() -> int:
     green_refused = _refused(_with_try_it()(_a_valid_example()))
     check("a not-live command target serving human_verification loads",
           green_refused is None, f"refused {green_refused!r}")
+    # A target serves the review's plan as well as the check (#760), so one stated beside
+    # no `human_verification` entry loads too.
+    green_refused = _refused(_with_try_it(human=False)(_a_valid_example()))
+    check("⛔ a target serving only the review, beside no human_verification check, loads",
+          green_refused is None, f"refused {green_refused!r}")
     # And § 5's `clears_at` from the green side (#748): a bar every list maps loads.
     stated_bar = copy.deepcopy(_a_valid_example())
     stated_bar["readiness"] = [{"check": BLOCKERS_CHECK, CLEARS_AT_KEY: "terminal",
@@ -27135,8 +27133,6 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
                                    "workflow": "Deploy", "ref": "main"})),
         ("a try-it target no deploy entry carries", TRY_IT_TARGET,
          _with_try_it(try_it_over={"target": "elsewhere"})),
-        ("a try-it target serving no human_verification check", TRY_IT_TARGET,
-         _with_try_it(human=False)),
         ("a try-it target the release cannot see is up", TRY_IT_TARGET,
          _with_try_it(resource_up=False)),
         ("a try-it target the release cannot stop", TRY_IT_TARGET,

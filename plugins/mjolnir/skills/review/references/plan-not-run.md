@@ -15,7 +15,11 @@ What is written is instructions somebody can follow, not a summary of what would
 in this order:
 
 1. **How to get the thing up**, as the commands to run, and which checkout each one is bound to — a
-   service serving another branch answers about somebody else's code.
+   service serving another branch answers about somebody else's code. For an item that needs the
+   running change, the way up is step 6's source alone: the `try_it.py start --for review` command
+   for the item's tree, or, where `try_it.target` is `none` or its start could not come up from
+   this tree, `try_it.target` named as what would make it runnable. ⛔ Never a launch this role
+   composed.
 2. **Every item, in order**, as an act and an observation: load this, do this, look for this.
    An item copied over verbatim is not an instruction — the plan is written for a reader who
    already has the context and this is written for someone starting cold.
