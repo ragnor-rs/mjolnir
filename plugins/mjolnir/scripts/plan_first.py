@@ -1452,25 +1452,36 @@ def _holds_spent(decider: SpentDecider) -> bool:
             and both["take"] is None and "is spent" in said and "stated d," in said
             and "#1" in said and "#2" in said and said.count("in `Done`") == 2):
         return False
-    shapes = (
+    shapes: list[tuple[tuple[str, ...], dict[str, str], bool]] = [
         (("finish #1", "then #2"), {"1": "Done"}, False),
         (("finish #1", "then the release"), {"1": "Done"}, False),
         (("wait for the run", "then #1"), {"1": "Done"}, True),
         (("finish #1", "then 0.2.0"), {"1": "Done"}, False),
         (("upkeep", "then the release"), {}, False),
-    )
+    ]
     return all((decider(_recorded(*steps), _finished(done))["case"] == NO_PLAN) is reads_spent
                for steps, done, reads_spent in shapes)
 
 
+SpentReading = Callable[[list[str], list[str], Optional[Finished]],
+                        Optional[list[tuple[str, str]]]]
+
+
+def _never_spent(steps: list[str], values: list[str],
+                 finished: Optional[Finished]) -> Optional[list[tuple[str, str]]]:
+    """The planted violation's reading: no plan is ever spent."""
+    return None
+
+
 def _kept_current(reader: Reader, finished: Finished) -> Decision:
     """The planted violation: a reading that keeps a spent plan current."""
-    held = globals()["spent"]
-    globals()["spent"] = lambda *_args: None
+    module = sys.modules[__name__]
+    held: SpentReading = spent
+    setattr(module, "spent", _never_spent)  # noqa: B010 -- the planted reading, put back below
     try:
         return _spent_real(reader, finished)
     finally:
-        globals()["spent"] = held
+        setattr(module, "spent", held)  # noqa: B010
 
 
 # A plan whose step 2 names an item already done, as measured on 2026-12-16 (issue 745).

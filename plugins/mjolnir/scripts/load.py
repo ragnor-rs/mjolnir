@@ -6430,12 +6430,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
                     and open_one["plan"] is not None and open_one["spent"] is None)
 
         def kept_current(done: Mapping[str, str]) -> StatedPlan:
-            held = plan_first.spent
-            plan_first.spent = lambda *_args: None
+            held: plan_first.SpentReading = plan_first.spent
+            setattr(plan_first, "spent", plan_first._never_spent)  # noqa: B010, SLF001
             try:
                 return spent_read(done)
             finally:
-                plan_first.spent = held
+                setattr(plan_first, "spent", held)  # noqa: B010
 
         check("a reading that keeps a spent plan current is caught", not holds_spent(kept_current))
         check("⛔ a plan whose every work step is finished reads as no plan, one line naming it "
