@@ -20,7 +20,7 @@ name: Attribution rail
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind: a run holding what may be written into a commit message has no business
 # holding anything that could leave.

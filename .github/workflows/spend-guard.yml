@@ -24,7 +24,7 @@ name: Spend guard
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind, and no network: every assertion here is over a call string, a
 # configuration the suite writes for itself and two documents in this tree. A run holding a guard

@@ -16,7 +16,7 @@ name: Plan first
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind: the carrier reads plans it records in scratch repositories.
 permissions: {}

@@ -22,7 +22,7 @@ name: Close-out carrier
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind. Every tracker read in the suite goes to a fake built in the process,
 # so a run that needed one would be a run doing something this one does not.

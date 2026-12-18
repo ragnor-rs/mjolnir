@@ -14,7 +14,7 @@ name: Port contract
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind. ⚠️ This used to be justified by there being no implementation to
 # reach a tracker with; an implementation exists now and the self-test imports it, so the reason

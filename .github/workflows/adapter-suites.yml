@@ -19,7 +19,7 @@ name: Adapter suites
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind, for the reason the port contract's own workflow states: no case in
 # any of these suites performs an operation against a host. Each implementation's suite answers
