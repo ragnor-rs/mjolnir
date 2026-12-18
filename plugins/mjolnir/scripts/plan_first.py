@@ -349,7 +349,7 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
                  name: Optional[Namer] = None, gate: Optional[Gate] = None,
                  ungated: str = UNGATED, yielding: Sequence[str] = (),
                  finished: Optional[Finished] = None,
-                 shown_steps: Optional[list[str]] = None) -> Question:
+                 titles: Optional[Titler] = None, key: Optional[str] = None) -> Question:
     """The question a recorded plan puts: the plan's item, the ordering's candidate, or other work.
 
     ⛔ Nothing here decides whether the ordering's candidate serves the plan: that is the
@@ -442,11 +442,20 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
         "claims": None, "recommended": False,
     })
     # ⛔ Laid out in lines, the ask last and alone (§ 8, a question laid out in lines): the
-    # steps are what the choice turns on, so they are shown, titled where `shown_steps` is given.
-    steps = list(shown_steps) if shown_steps is not None else list(plan["steps"])
+    # steps are what the choice turns on, so they are shown. Each item a step names is titled
+    # once: an item an option offers is titled there, and its step points at it.
+    offered = {_bare(str(one["claims"])) for one in options if one["claims"]}
+
+    def title_of(identifier: str) -> str:
+        if _bare(identifier) in offered:
+            return "(offered below)"
+        return named_work.title_part(*titles(identifier)) if titles else ""
+
+    steps = [named_work.titled_text(step, title_of, key) if titles else step
+             for step in plan["steps"]]
     lines = [f"A plan stated {plan['stated']} is recorded:"]
     lines += [f"{place}. {step}" for place, step in enumerate(steps, start=1)]
-    lines += [f"Of these, {one}." for one in done_steps]
+    lines += [f"Of these, {one.split(':')[0]}." for one in done_steps]
     lines += ["", "Which work does this start take?"]
     return {
         "question": "\n".join(lines),
@@ -834,7 +843,7 @@ def decide(
     # then stops every one it may take, this is the question it puts.
     question = question_for(plan, free, name, gate, ungated or UNGATED,
                             read_yielding(root) if gating is None else (), done,
-                            blank["steps_named"])
+                            read, named_work.project_key(root))
     blank["question"] = question
     where = (
         f"in the main checkout, on `{found['stated_on']}`, this branch having none of its own"
@@ -1131,7 +1140,13 @@ def _holds_titled(decider: Decider, root: str) -> bool:
     got = decider(root, None, None, _ordering_of(["5", "12", "77"]))
     shown = _put_to_the_person(got)
     lines = got["candidates_named"] + got["steps_named"]
-    return (got["question"] is not None and named_work.bare(shown) == []
+    question = got["question"]
+    # ⛔ The payload the question tool is handed is held alone, as the hook reads it: the report
+    # and `steps_named` titling a step's item do not title it in the question.
+    payload = "\n".join([question["question"], *(one["label"] for one in question["options"])]
+                        ) if question is not None else ""
+    return (question is not None and named_work.bare(shown) == []
+            and named_work.bare(payload) == []
             and all(named_work.bare(line) == [] for line in lines)
             and '#12 "Read the plan first"' in shown and '#13 "Name work by title"' in shown
             and f"#77 ({named_work.UNREAD}: planted: the tracker said no)" in shown)
@@ -1291,6 +1306,27 @@ def _holds_laid_out(question: DoneQuestioner) -> bool:
             and all(f"{place}. {step}" in lines
                     for place, step in enumerate(_DONE_PLAN, start=1))
             and any(line.startswith("Of these, step 2 is done") for line in lines))
+
+
+TitledQuestioner = Callable[[save.Plan, list[str], Finished, Titler], Question]
+
+
+def _titled_question(plan: save.Plan, candidates: list[str], finished: Finished,
+                     titles: Titler) -> Question:
+    return question_for(plan, candidates, namer_from(titles), _gate_done, finished=finished,
+                        titles=titles)
+
+
+def _holds_titled_once(question: TitledQuestioner) -> bool:
+    """Each item the question names carries its title once: in its option where one offers it,
+    in its step otherwise, and a done step is said done without its items again (§ 8)."""
+    got = question(_plan("complete #12", "then #13", "then #5"), ["13"],
+                   _finished({"12": "Done"}), held_titles(_titles))
+    text = got["question"]
+    shown = "\n".join([text, *(one["label"] for one in got["options"])])
+    return (named_work.bare(shown) == []
+            and all(shown.count(f'"{_TITLES[one]}"') == 1 for one in ("12", "13", "5"))
+            and "#13 (offered below)" in text)
 
 
 def _holds_done_not_offered(question: DoneQuestioner, status: str = "Done") -> bool:
@@ -1564,6 +1600,21 @@ def self_test() -> int:
                  "the layout check held a one-paragraph question")
         suite.ok("the question shows the plan's steps and the done step in lines, the ask last "
                  "and alone", _holds_laid_out(_done_question))
+
+        def titled_twice(plan: save.Plan, candidates: list[str], finished: Finished,
+                         titles: Titler) -> Question:
+            got = question_for(plan, candidates, namer_from(titles), _gate_done,
+                               finished=finished)
+            got["question"] = "\n".join([*_steps_named(plan["steps"], titles, None),
+                                         *(f"Of these, {one}." for one in got["finished"]),
+                                         got["question"]])
+            return got
+
+        suite.ok("a question titling an item its option or its done step already titles is "
+                 "caught", not _holds_titled_once(titled_twice),
+                 "the titled-once check held a title repeated")
+        suite.ok("each item the question names is titled once, an offered one in its option",
+                 _holds_titled_once(_titled_question))
 
         def by_word(plan: save.Plan, candidates: Optional[list[str]],
                     finished: Optional[Finished]) -> Question:
