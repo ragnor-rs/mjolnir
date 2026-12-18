@@ -521,31 +521,30 @@ the item carries a value for a grouping that states a `ref_prefix`
 ([§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)), it is the ref that prefix composes
 from that value — the one composition, which
 [§ 5](08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)'s `grouping_ref_exists` confirms exists — read
-at the remote's tip rather than at a local branch of that name. Otherwise it is what the remote
-advertises as its default. The starting role hands over the value and never the ref, and the
-finishing role opens the pull request against the same branch, asked of the same derivation, so a
-change is never opened against a base it was not cut from. Where the composed ref cannot be read
-from the remote, the claim is refused naming it, never cut from the default in its place; where the
-default cannot be read, the role is told by name rather than handed a guess. ⚠️ A claim cut from the
-wrong base reads as a successful start.
+at the remote's tip, never at a local branch of that name. Otherwise it is the remote's default.
+The starting role hands over the value and never the ref, and the finishing role opens the pull
+request against the branch the same derivation answers, passing the claim's branch: a base it was
+cut from that differs from the derivation now is a stop naming both. Where the composed ref cannot
+be read from the remote, the claim is refused naming it, never cut from the default in its place;
+where the default cannot be read, the role is told by name. ⚠️ A claim cut from the wrong base
+reads as a successful start. Under `ref_absent: default` a remote that answered and holds no such
+head sends the claim to the default, its line naming the ref it looked for, so one version stays on
+its branch while the next lands on the default; whether a value has a branch is the remote's fact,
+never a list that could disagree with it.
 
 **Every reading of a tree's base is taken against the branch its claim was cut from, and the claim
 records that branch.** A change opened against a grouping's branch lands there and never on the
-remote's default, so a reading taken against the default answers about a branch the work does not
-land on. Three readings take a base, and each takes this one: whether the claim has landed, whether
+default. Three readings take a base, and each takes this one: whether the claim has landed, whether
 the branch has [fallen behind](10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at),
 and whether the branch's upstream is the base, which makes a bare push a write to the base. Against
-the default, the first keeps the claim live and its tree for ever, the second tells the session to
-bring in a branch its work never meets, and the third misses an upstream that writes to the
-grouping's branch. A reader of a tree is handed no item, the sweep below least of all, so the
-grouping value is not available to compose the branch again: the start records the branch the
-derivation above returned beside the claim's local branch, and every one of the three reads that
-record, through one derivation. The record is written only where the grouping composed the base, so
-a claim cut from the default records nothing and reads as before. It lives and dies with the local
-branch, so a machine without that branch reads the claim against the default. ⛔ **Where the
-recorded branch cannot be read from the remote, the reading is unestablished**, never taken against
-a stale tracking ref and never against the default: a landed reading reads as not landed, which
-keeps the tree, and the other two say which branch the remote could not answer for.
+the default, the first keeps the claim live and its tree for ever, the second brings in a branch
+the work never meets, and the third misses an upstream writing to the grouping's branch. A reader
+of a tree is handed no item, so the start records the branch the derivation returned beside the
+claim's local branch, and all three read that record through one derivation. It is written only
+where the grouping composed the base, and lives and dies with the local branch; a claim with none
+reads against the default. ⛔ **Where the recorded branch cannot be read from the remote, the
+reading is unestablished**, never taken against a stale tracking ref or the default: a landed
+reading reads as not landed, which keeps the tree, and the other two say which branch went unread.
 
 **The absent case is derived, not configured.** A code root with no remote cannot publish a ref, so
 the claim is local-only there and the role says so; the claim still holds against every session on

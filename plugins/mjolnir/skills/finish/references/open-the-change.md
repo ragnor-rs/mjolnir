@@ -99,8 +99,11 @@ passed as the pull request's base rather than left to the host's default —
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" integration-branch --repo-root <code-root> \
-  [--grouping-value "<the value the item carries>" [--grouping <name>]]
+  --branch <the claim's branch> [--grouping-value "<the value the item carries>" [--grouping <name>]]
 ```
+
+A refusal naming two branches is a base the claim was cut from that the derivation no longer
+answers, its cause in the refusal: the base is put to the person, and nothing is opened on either.
 
 **A criterion only a deploy target can answer is held on the item before the change is opened,
 and is never a line of its plan**, by

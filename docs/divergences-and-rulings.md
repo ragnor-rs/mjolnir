@@ -230,6 +230,12 @@ carrying the same header over one row.
 |---|---|---|---|
 | 87 | An adopter's session recorded the person's answers and then merged with a bare `gh pr merge` from the shared checkout; the guard allowed it, and the item's tree, branch and move were left behind until the person asked | **A change lands through the finishing role's own command, `land.py`, and every other merge route is refused at the call over any record.** The person ruled it when the item was filed (#744), extending (17) and (61) in (86)'s shape: no hook can tell the role, so the call is what is held, and the command makes the client call in its own process. The command is held to the record, the done checks, the direction rule and the override exactly as the client's subcommand was; a merge by hand is refused before any record is read, so `prompt` never puts it and `person_on_host` keeps its own refusal. A local landing and a change carrying no item each have a stated form of the same command. A program planted under the command's file name is not reached | [schema § 7 → A merge made outside the finishing role's command](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-merge-made-outside-the-finishing-roles-command-held-at-the-call) |
 
+### 88. A version on a release branch while the next lands on the default
+
+| # | Divergence | Ruling | Outcome lives in |
+|---|---|---|---|
+| 88 | A `ref_prefix` composed a branch for every value of its grouping and refused a value whose branch was absent, so one version on its release branch and the next on the default could not both be worked (#754) | **A grouping states `ref_absent: default`, and whether a value has a branch is read from the remote.** The item was filed with it over an explicit list of branched values, a second record of the remote's fact that could send a branched version's work to the default unseen. `git ls-remote`'s exit status keeps an absent head apart from an unreadable remote, so only the first takes the default and § 10's refusal holds for the second. The default stays `refuse`. A finishing role whose claim was cut from a base the derivation no longer answers stops naming both | [schema § 10 → The claim on a work item](../plugins/mjolnir/config/schema/13-s10-branch-model.md#the-claim-on-a-work-item), [schema § 4.8](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into) |
+
 ### Where a ruling overrode a stated counter-argument
 
 - **(8) was procedure and is now a choice.** It held that a project able to configure it would be

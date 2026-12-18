@@ -93,7 +93,9 @@ or quiet:
   a gate is the one role that may not ask for anything. The inverse is not required: a project may
   carry a grouping and gate on neither, a grouping having readers besides the gate.
   **`grouping_ref_exists` is refused where that grouping states no `ref_prefix`**, there being no
-  ref for it to compose; `ref_exists` is what names a ref the configuration spells out.
+  ref for it to compose; `ref_exists` is what names a ref the configuration spells out. It is
+  refused too where that grouping states `ref_absent: default`, whose values without a branch it
+  would refuse ([§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)).
 
 - **`field_present` naming a field a grouping's carrier names is refused, with the field
   named.** The two entries would be one question asked twice, and a gate that states the field is a

@@ -148,3 +148,10 @@ issue 737: enforce.py's shared-checkout arm; both directories absolute and canon
 repository skipped
 
 Looked up at: https://git-scm.com/docs/git-worktree
+
+## A missing remote branch is told from an unreachable remote by git ls-remote's exit status
+
+issue 754: ls-remote exits 0 whenever it reached the remote, listing nothing for a missing head, so
+only that answer takes the default branch; a non-zero exit still refuses
+
+Looked up at: https://git-scm.com/docs/git-ls-remote

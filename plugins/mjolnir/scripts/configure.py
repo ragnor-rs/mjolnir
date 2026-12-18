@@ -677,6 +677,11 @@ ANSWERED_BY: dict[str, Answer] = {
     "work_item.grouping.ref_prefix": ask(
         "What does a ref claiming a whole grouping start with?",
     ),
+    "work_item.grouping.ref_absent": ask(
+        "Where a value has no branch of that name on the remote -- the next version, "
+        "worked on the default branch -- is its claim refused, or cut from the "
+        "default branch?",
+    ),
     "work_item.grouping.default_from": ask(
         "Where the grouping is named on each request, does another facet decide "
         "its usual value -- the priority or the type, say? Leave it unstated to "

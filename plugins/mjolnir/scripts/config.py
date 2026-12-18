@@ -2109,6 +2109,24 @@ def _grouping_facet(data: Block, facts: Facts) -> dict[str, Block]:
                     "status's only one (§ 4.8, § 4.2).",
                 )
         _grouping_default(data, facts, entry, at)
+        # ⛔ § 4.8's `ref_absent`: what a value whose composed branch the remote does
+        # not hold is cut from. It means something only beside a prefix, so it is
+        # refused alone rather than read as a statement about no ref at all.
+        if REF_ABSENT_KEY in entry:
+            absent = entry[REF_ABSENT_KEY]
+            if absent not in REF_ABSENT_VALUES:
+                raise ConfigError(
+                    f"{at}.{REF_ABSENT_KEY}",
+                    f"is {absent!r}; the surface allows {' | '.join(REF_ABSENT_VALUES)} "
+                    "(§ 4.8).",
+                )
+            if not entry.get("ref_prefix"):
+                raise ConfigError(
+                    f"{at}.{REF_ABSENT_KEY}",
+                    "states what a value whose composed branch is absent is cut from, "
+                    "while this grouping states no `ref_prefix`, so no branch is ever "
+                    "composed for it to be absent (§ 4.8).",
+                )
 
     # ⛔ The gate's own two checks, each refused where the facet has nothing for
     # it to read -- § 4.6's direction rather than § 4.7's, the answer not being
@@ -2179,6 +2197,15 @@ def _grouping_facet(data: Block, facts: Facts) -> dict[str, Block]:
                 "own value, so with no prefix there is no ref to look for. "
                 "`ref_exists` is what names a ref the configuration spells out "
                 "(§ 5, § 4.8).",
+            )
+        if check == GROUPING_REF_CHECK and carried[name].get(REF_ABSENT_KEY) == REF_ABSENT_DEFAULT:
+            raise ConfigError(
+                f"{GROUPING_KEY}.{name}.{REF_ABSENT_KEY}" if collection
+                else f"{GROUPING_KEY}.{REF_ABSENT_KEY}",
+                f"is `{REF_ABSENT_DEFAULT}` while `readiness[{index}]` configures "
+                f"`{GROUPING_REF_CHECK}` for this grouping: the gate would refuse every "
+                "value whose branch is absent, which are the values this setting sends to "
+                "the remote's default (§ 5, § 4.8).",
             )
 
     # ⛔ § 39's corpus read against the same set, and read **here** for this
@@ -2568,6 +2595,14 @@ class Config:
         """
         prefix = self.grouping(name).get("ref_prefix")
         return f"{prefix}{value}" if prefix else None
+
+    def grouping_ref_absent(self, name: str | None = None) -> str:
+        """§ 4.8's `ref_absent`: `default` or `refuse`, `refuse` where unset.
+
+        What a claim is cut from where the remote answered and holds no branch at
+        the composed ref. A remote that could not be read refuses under either.
+        """
+        return str(self.grouping(name).get(REF_ABSENT_KEY) or REF_ABSENT_REFUSE)
 
     def grouping_default(
         self,
@@ -5581,6 +5616,12 @@ def _states(container: Value, key: str) -> bool:
 
 IN_GROUPING_CHECK = "in_grouping"
 GROUPING_REF_CHECK = "grouping_ref_exists"
+# § 4.8's `ref_absent`: what a value whose composed branch the remote does not hold
+# is cut from. `refuse` is the default and today's reading.
+REF_ABSENT_KEY = "ref_absent"
+REF_ABSENT_REFUSE = "refuse"
+REF_ABSENT_DEFAULT = "default"
+REF_ABSENT_VALUES = (REF_ABSENT_REFUSE, REF_ABSENT_DEFAULT)
 # § 4.8's stated default: the facet it is read from, and the map from that
 # facet's values to the grouping's.
 DEFAULT_FROM_KEY = "default_from"
@@ -20704,6 +20745,39 @@ def self_test() -> int:
         check(
             "a ref check on a grouping that names no prefix is refused, with the key named",
             broken == f"{GROUPING_KEY}.{reffed}.ref_prefix",
+            f"reported {broken!r}",
+        )
+
+        # ⛔ § 4.8's `ref_absent`: refused without a prefix, refused as `default`
+        # where the gate checks the ref, and read as `refuse` where unset.
+        falling = _must_block(_a_grouping_collection())
+        got_block(falling, f"{GROUPING_KEY}.{reffed}")[REF_ABSENT_KEY] = REF_ABSENT_DEFAULT
+        broken = _refused(falling)
+        check(
+            "⛔ `ref_absent: default` on a grouping the ref check names is refused",
+            broken == f"{GROUPING_KEY}.{reffed}.{REF_ABSENT_KEY}",
+            f"reported {broken!r}",
+        )
+        unprefixed = _must_block(_a_grouping_collection())
+        entry_of = got_block(unprefixed, f"{GROUPING_KEY}.{reffed}")
+        entry_of.pop("ref_prefix")
+        entry_of[REF_ABSENT_KEY] = REF_ABSENT_REFUSE
+        unprefixed["readiness"] = [
+            e for e in must_blocks(_get(unprefixed, "readiness"))
+            if e.get("check") != GROUPING_REF_CHECK
+        ]
+        broken = _refused(unprefixed)
+        check(
+            "⛔ `ref_absent` on a grouping stating no `ref_prefix` is refused, its path named",
+            broken == f"{GROUPING_KEY}.{reffed}.{REF_ABSENT_KEY}",
+            f"reported {broken!r}",
+        )
+        misspelt = _must_block(_a_grouping_collection())
+        got_block(misspelt, f"{GROUPING_KEY}.{reffed}")[REF_ABSENT_KEY] = "fallback"
+        broken = _refused(misspelt)
+        check(
+            "a `ref_absent` outside refuse | default is refused",
+            broken == f"{GROUPING_KEY}.{reffed}.{REF_ABSENT_KEY}",
             f"reported {broken!r}",
         )
 
