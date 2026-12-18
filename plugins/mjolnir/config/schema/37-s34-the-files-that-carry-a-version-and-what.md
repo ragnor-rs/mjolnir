@@ -164,8 +164,8 @@ life, and no step of it is done by hand:
 | **the cut** | where the remote holds the version's branch, the plan and the write are refused in a tree whose `HEAD` is not at that branch's remote tip, naming it, and nothing is written. The write lands on the branch as a change through the finishing role. The reply names the commit on the branch the tag belongs on, read off the remote with its files carrying the version; the tag stays the project's act |
 | **bring back** | after the cut, and on request, on a branch cut from the default: every commit on the version's branch since it forked that the default lacks, by `git cherry`'s patch equivalence and by the `(cherry picked from commit …)` lines already on the default, which a squash landing keeps where patch equivalence does not. Each is replayed with `cherry-pick -x`, the rebase shape [§ 2](05-s2-code-host.md#which-way-history-moves-between-an-item-branch-and-its-base) admits for a release onto the integration branch, so the change holds no merge commit and lands through the finishing role |
 
-**What the bring-back does not carry is the version.** A commit that changes only version captures is
-a version write and is named, not carried. In a commit carrying more, a moved version capture is
+**What the bring-back does not carry is the version.** A commit that changes only version captures
+is a version write and is named, not carried. In a commit carrying more, a moved version capture is
 written back to the default's own before the commit is kept, and a commit left empty is dropped and
 named. A merge commit on the version's branch refuses the bring-back: a fix lands there as one
 commit. A conflict stops on the commit, left in the change's branch to resolve by § 2's rule for an

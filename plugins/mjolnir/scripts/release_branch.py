@@ -288,7 +288,8 @@ def to_carry(configuration: Releasing, root: str,
     merges = _out(root, "rev-list", "--merges", f"{fork}..{tracking}").split()
     marked = _out(root, "cherry", "HEAD", tracking, fork)
     unmatched = {line[2:].strip() for line in marked.splitlines() if line.startswith("+ ")}
-    carried = set(CARRIED.findall(_out(root, "log", "--format=%B", f"{fork}..HEAD")))
+    carried = {found.group(1)
+               for found in CARRIED.finditer(_out(root, "log", "--format=%B", f"{fork}..HEAD"))}
     order = _out(root, "rev-list", "--reverse", "--no-merges", f"{fork}..{tracking}").split()
     candidates = [sha for sha in order if sha in unmatched and sha not in carried]
     writes = [sha for sha in candidates if version_only(configuration, root, sha)]
@@ -653,32 +654,45 @@ def _arguments() -> argparse.ArgumentParser:
     return parser
 
 
+class _Arguments(argparse.Namespace):
+    """What `main`'s parser hands back, an attribute per argument."""
+
+    what: str | None
+    version: str | None
+    items: list[str]
+    repo_root: str | None
+    skills_root: str | None
+    remote: str
+    listing: bool
+    resume: bool
+    self_test: bool
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _arguments()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
-    what: str | None = args.what
-    version: str | None = args.version
+    what, version, remote = args.what, args.version, args.remote
     if not what or not version:
         parser.error("name the act and the version: branch | tag-commit | bring-back --version V")
-    skills_root: str = args.skills_root or os.getcwd()
-    root: str = args.repo_root or skills_root
+    skills_root = args.skills_root or os.getcwd()
+    root = args.repo_root or skills_root
     try:
         configuration = config.load(skills_root)
     except (config.ConfigError, OSError) as error:
         print(error, file=sys.stderr)
         return 2
+    items, listing, resume = list(args.items), args.listing, args.resume
     acts: dict[str, Callable[[], Answer]] = {
-        "branch": lambda: branch(configuration, root, version, list(args.items), args.remote),
-        "tag-commit": lambda: tag_commit(configuration, root, version, args.remote),
-        "bring-back": lambda: bring_back(configuration, root, version, listing=args.listing,
-                                         resume=args.resume, remote=args.remote),
+        "branch": lambda: branch(configuration, root, version, items, remote),
+        "tag-commit": lambda: tag_commit(configuration, root, version, remote),
+        "bring-back": lambda: bring_back(configuration, root, version, listing=listing,
+                                         resume=resume, remote=remote),
     }
     answer = acts[what]()
     print(json.dumps(answer, indent=2, ensure_ascii=False))
     return 0 if answer["holds"] else 1
-
 
 if __name__ == "__main__":
     sys.exit(main())

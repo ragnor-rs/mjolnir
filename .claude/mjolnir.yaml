@@ -1538,6 +1538,10 @@ documents:
         - "plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md"
         - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
+        - "plugins/mjolnir/skills/cut-release/references/release-branch.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/cut-release/references/release-branch.md"
+      may_name: ["plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/day-report/SKILL.md"
       may_name:
@@ -2346,6 +2350,8 @@ documents:
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
         - "plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"
         - "plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md"
+        - "plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md"
+        - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/14-s11-session-context.md"
@@ -2639,6 +2645,7 @@ documents:
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md"
         - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"
       derived_from: []

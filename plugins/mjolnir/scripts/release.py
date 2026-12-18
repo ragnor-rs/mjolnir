@@ -74,7 +74,7 @@ import os
 import re
 import sys
 import tempfile
-from typing import Callable, Optional, Protocol, TextIO, TypedDict, cast
+from typing import Callable, Optional, Protocol, TextIO, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -135,6 +135,8 @@ class _Releasing(Protocol):
     def code_root(self) -> str: ...
 
     def unavailable(self) -> list[str]: ...
+
+    def grouping_ref(self, value: str, name: str | None = None) -> str | None: ...
 
 
 class _FileRecord(TypedDict):
@@ -399,16 +401,12 @@ def plan(configuration: _Releasing, version: str, items: list[str] | None = None
 def _off_branch(configuration: _Releasing, version: str) -> str | None:
     """Why this tree is not where `version` is cut (§ 34), or None.
 
-    Asked only of a configuration that composes a grouping's ref; one that cannot -- a planted
-    facet in this module's own suite -- has no branch to be held to.
+    A configuration whose grouping composes no ref -- a planted facet in this module's own suite
+    among them -- has no branch to be held to.
     """
     import release_branch  # noqa: PLC0415 -- it imports this module for the file composition
 
-    composes = getattr(configuration, "grouping_ref", None)
-    if not callable(composes):
-        return None
-    grouped = cast("release_branch.Releasing", configuration)
-    return release_branch.cut_refusal(grouped, version, configuration.code_root)
+    return release_branch.cut_refusal(configuration, version, configuration.code_root)
 
 
 def _runs_at_head(configuration: _Releasing, version: str,
@@ -785,6 +783,10 @@ class _Stated:
 
     def unavailable(self) -> list[str]:
         return []
+
+    # A grouping with no `ref_prefix`: no version here has a branch of its own (§ 34).
+    def grouping_ref(self, value: str, name: str | None = None) -> str | None:
+        return None
 
 
 def self_test() -> int:
