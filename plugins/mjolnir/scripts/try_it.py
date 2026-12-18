@@ -2,7 +2,8 @@
 """Stand a change up, and hold the run a person's verification is handed with.
 
 The rule is `plugins/mjolnir/config/schema.md § 53`, which states it and the
-argument behind it. Neither is restated here.
+argument behind it. Neither is restated here. It is also the one source of the
+running change the reviewing role drives a plan against, read with `--for review`.
 
 ⛔ **This module runs no try-it step.** Which steps exercise a change is the
 finishing role's reading of it. What is here is the part a carrier can hold:
@@ -21,6 +22,9 @@ Usage:
                                               comment the change carries and the
                                               question the person is asked
     try_it.py --self-test                     plant each refused shape and assert it
+
+`decide` and `start` take `--for finish|review` (default `finish`): the role the
+answer is worded for. The reviewing role reads `--for review`.
 
 Exit status: 0 the answer was produced, 1 the record, the tree or the target was
 refused or the target did not come up, 2 the configuration or the file could not
@@ -49,6 +53,11 @@ READ = "read"
 WRITE = "write"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 SUBCOMMANDS: tuple[str, ...] = ("decide", "start", "form", "check")
+# The two roles that stand a change up: the finishing role before `human_verification`, and
+# the reviewing role driving the change's plan (§ 53). Only the wording of an answer differs.
+FINISH = "finish"
+REVIEW = "review"
+ROLES: tuple[str, ...] = (FINISH, REVIEW)
 START_SECONDS = 900
 TAIL_LINES = 20
 
@@ -96,24 +105,36 @@ def step_kinds() -> list[str]:
 # --- the configured target --------------------------------------------------
 
 
-def decide(resolved: reader.Config) -> reader.Block:
-    """Whether a target is configured, and everything a run of it reads."""
+def decide(resolved: reader.Config, role: str = FINISH) -> reader.Block:
+    """Whether a target is configured, and everything a run of it reads, worded for `role`."""
     target = resolved.get(reader.TRY_IT_TARGET)
     if not isinstance(target, str) or target == NONE:
-        return {
-            "configured": False,
-            "reason": "`try_it.target` is `none`, so nothing is stood up before "
+        reason = (
+            "`try_it.target` is `none`, so the project states no source for a running change: "
+            "a plan item that needs one is not run, and is reported under review step 10 with "
+            "`try_it.target` named as what would make it runnable. ⛔ Never a launch this role "
+            "composes, on the host's ports or another tree's services and data (§ 53 → The "
+            "running change a review drives its plan against)."
+            if role == REVIEW
+            else "`try_it.target` is `none`, so nothing is stood up before "
             "`human_verification` is put, and the hand-over says no target is configured "
-            "(§ 53).",
-        }
+            "(§ 53)."
+        )
+        return {"configured": False, "reason": reason}
     return {
         "configured": True,
         "target": target,
         "services": [dict(one) for one in reader.as_blocks(resolved.get(reader.TRY_IT_SERVICES))],
         "steps": [dict(one) for one in reader.as_blocks(resolved.get(reader.TRY_IT_STEPS))],
-        "reason": f"`try_it.target` is `{target}`, so the finishing role stands it up from the "
-        "item's tree, runs every step against it and writes the run onto the change before "
-        "`human_verification` is put (§ 53).",
+        "reason": (
+            f"`try_it.target` is `{target}`, so the reviewing role starts it from the item's "
+            "tree at the change's head and drives its plan against that running copy alone "
+            "(§ 53 → The running change a review drives its plan against)."
+            if role == REVIEW
+            else f"`try_it.target` is `{target}`, so the finishing role stands it up from the "
+            "item's tree, runs every step against it and writes the run onto the change before "
+            "`human_verification` is put (§ 53)."
+        ),
     }
 
 
@@ -224,31 +245,48 @@ def _run(command: str, cwd: str, seconds: int, variables: dict[str, str]) -> rea
             "tail": [*(line for line in printed.splitlines()[-TAIL_LINES:])]}
 
 
-def start(resolved: reader.Config, tree: str, head: str) -> reader.Block:
-    decided = decide(resolved)
+def start(resolved: reader.Config, tree: str, head: str, role: str = FINISH) -> reader.Block:
+    decided = decide(resolved, role)
     if not decided["configured"]:
         raise NotConfigured(reader.as_text(decided["reason"]))
     tree = os.path.realpath(tree)
     _at_head(tree, head)
     invocation = _invocation(resolved, decided, tree)
     if not os.path.isdir(reader.as_text(invocation["runs_at"])):
-        raise TryItError(f"the directory `{invocation['runs_at']}` is not in the tree (§ 53).")
+        raise TryItError(
+            f"the directory `{invocation['runs_at']}` is not in the tree, so the target's "
+            "mechanism is absent on this branch: it is a launch this tree cannot take, runnable "
+            "once the branch carries what the target runs (§ 53)."
+        )
     ran = _run(reader.as_text(invocation["command"]), reader.as_text(invocation["runs_at"]),
                START_SECONDS, {"MJOLNIR_TREE": tree})
     started = ran["exit"] == 0
+    if started:
+        reason = (
+            "the target is up; drive the change's plan against it and nothing else (§ 53)."
+            if role == REVIEW
+            else "the target is up; run every step against it and record the run (§ 53)."
+        )
+    elif role == REVIEW:
+        reason = (
+            "the target did not come up from this tree, which is a launch this tree cannot "
+            "take: no plan item needing the running change is run, and each is reported under "
+            "review step 10 with this exit and tail and what would make it runnable. What the "
+            "start left running is the teardown's, which the release runs (§ 53)."
+        )
+    else:
+        reason = (
+            "the target did not come up, which is a stop: no step ran, so the check is "
+            "not put. Name this exit and tail in the reply; what the start left running is the "
+            "teardown's, which the release runs (§ 53)."
+        )
     return {
         "started": started,
         "target": decided["target"],
         "head": head,
         **ran,
         "services": decided["services"],
-        "reason": (
-            "the target is up; run every step against it and record the run (§ 53)."
-            if started
-            else "the target did not come up, which is a stop: no step ran, so the check is "
-            "not put. Name this exit and tail in the reply; what the start left running is the "
-            "teardown's, which the release runs (§ 53)."
-        ),
+        "reason": reason,
     }
 
 
@@ -448,6 +486,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--tree")
     parser.add_argument("--head")
     parser.add_argument("--file")
+    parser.add_argument("--for", dest="role", choices=ROLES, default=FINISH)
     parser.add_argument("--skills-root", default=".")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
@@ -473,12 +512,13 @@ def main(argv: list[str]) -> int:
     except reader.ConfigError as error:
         print(f"{reader.REFUSAL_PREFACE} {error}", file=sys.stderr)
         return 2
+    role = _arg(args, "role") or FINISH
     try:
         if command == "decide":
-            answer = decide(resolved)
+            answer = decide(resolved, role)
             code = 0 if answer["configured"] else 3
         elif command == "start":
-            answer = start(resolved, tree or "", head or "")
+            answer = start(resolved, tree or "", head or "", role)
             code = 0 if answer["started"] else 1
         else:
             try:
@@ -603,6 +643,48 @@ def self_test() -> int:
                    and answer["tail"] == ["it broke"]
                    and "the check is not put" in reader.as_text(answer["reason"]),
                    f"{answer}")
+        print("\nThe running change a review drives its plan against (§ 53):")
+        # The measured case (#760): no target, no ledger, and the pass ran the app host-side
+        # on the main checkout's database. The answer under `none` is a stop naming the key.
+        unset = reader.as_text(decide(unstated, REVIEW)["reason"])
+        check_that("⛔ with no target, the review answer names `try_it.target` as unset, the "
+                   "item reported under step 10, and no composed launch",
+                   decide(unstated, REVIEW)["configured"] is False
+                   and "`try_it.target` is `none`" in unset and "review step 10" in unset
+                   and "Never a launch this role composes" in unset
+                   and "human_verification" not in unset, unset)
+        check_that("and a configured target is the review's one source, started from the tree",
+                   "reviewing role starts it from the item's tree"
+                   in reader.as_text(decide(on, REVIEW)["reason"]))
+        ok, detail = refused(lambda: start(unstated, item, head, REVIEW), "review step 10")
+        check_that("⛔ a review start with no target is refused as not configured, naming step 10",
+                   ok, detail)
+        # A tree cut from a ref older than the project's run mechanism: the start finds nothing
+        # to run, so it is the launch this tree cannot take, never one composed in its place.
+        absent = _resolved(root, planted("test -f stack.yml || (echo no stack.yml; exit 1)"))
+        answer = start(absent, item, head, REVIEW)
+        reason = reader.as_text(answer["reason"])
+        check_that("⛔ a review start the tree cannot take names itself so, with what would make "
+                   "it runnable, and puts no check",
+                   answer["started"] is False and answer["tail"] == ["no stack.yml"]
+                   and "a launch this tree cannot take" in reason
+                   and "what would make it runnable" in reason
+                   and "check is not put" not in reason, f"{answer}")
+        review_up = start(on, item, head, REVIEW)
+        check_that("and a review start that came up drives the plan against it alone",
+                   review_up["started"] is True
+                   and "nothing else" in reader.as_text(review_up["reason"]), f"{review_up}")
+        skill = os.path.join(HERE, "..", "skills", "review", "SKILL.md")
+        with open(skill, encoding="utf-8") as handle:
+            body = handle.read()
+        step_six = body.split("## 6. ", 1)[-1].split("\n## ", 1)[0]
+        ledgerless = body.split("### 8b. ", 1)[-1].split("\n## ", 1)[0]
+        check_that("⛔ the shipped review step 6 reads its running change from this carrier",
+                   'try_it.py" decide --for review' in step_six
+                   and "try_it.target" in step_six, step_six[:200])
+        check_that("⛔ and 8b's absent-ledger case names step 6's source", "step 6's source"
+                   in ledgerless, ledgerless[:200])
+
         resolved_target = on.deploy_target(reader.TRY_IT_PLANTED_TARGET)
         ok, detail = refused(lambda: _refuse_unstartable({**resolved_target, "not_live": False}),
                              "is live")

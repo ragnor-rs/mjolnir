@@ -128,6 +128,33 @@ the check.
 The enforcement carrier holds the shipped text, not a question composed at run time: a skill
 sentence folding a setup step into a person-answered check's question reddens its suite.
 
+### The running change a review drives its plan against
+
+This holds whether or not the item keeps a ledger. It was measured on 2026-12-18 (#760). A
+reviewing pass on a change whose item kept no ledger, in a project stating `target: none`, was told
+to drive the plan against the running change and not where that change comes from. It ran the
+backend and frontend on the host and took its database from the main checkout's stack, so two
+changes under test at once would share one database and the host's ports. The project's own
+per-tree stack went unused. The branch was cut from a tag older than that stack, so the tree had
+none to start, and nothing said so.
+
+⛔ **The running change has one source, the target this facet names.** The reviewing role starts it
+through the carrier below, from the item's tree at the change's head, and drives the plan against
+that running copy and nothing else.
+
+- **Under `none`, a plan item that needs a running change is not run.** It is reported as one the
+  review could not run here, with `try_it.target` named as what would make it runnable. ⛔ It is
+  never run against a launch the role composes: a process on the host's ports, or a service, a
+  container or data belonging to another tree.
+- **A start the item's tree cannot take is reported as that.** This covers a target whose mechanism
+  is absent on the branch, and one that does not come up from the tree. The report gives the exit,
+  the end of what the start printed, and what would make it runnable, such as the mechanism landed
+  on that branch. No plan item that needs the running change is run.
+
+A plan item that needs no running change, such as a command over the tree or a read of a file, is
+run as before. The carrier reads `--for review` and words each answer for the reviewing role, so
+the stop under `none` names the key and not `human_verification`.
+
 ### The try-it carrier, and what it holds
 
 `plugins/mjolnir/scripts/try_it.py` is the one carrier.
@@ -138,6 +165,9 @@ sentence folding a setup step into a person-answered check's question reddens it
 | `start` | stands the target up from a tree, refusing a live target and a tree not at the change's head |
 | `form` | prints the run record's format |
 | `check --file` | holds a run record to this section, then prints the comment the change carries and the question the person is asked |
+
+`decide` and `start` take `--for finish` or `--for review`. The default is `finish`. The option
+changes the wording of an answer and nothing that it holds.
 
 The carrier runs no step itself: which steps exercise a change is the role's reading of it. What the
 carrier holds is that the record is complete. That means a head that is the tree's, the project's

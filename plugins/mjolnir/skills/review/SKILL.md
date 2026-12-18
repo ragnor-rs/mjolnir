@@ -76,10 +76,6 @@ that reports the state and how it got there: every step below would otherwise pu
 branch that will never land again and report a verdict about work that is already in. An item
 outside the state this loop puts work in means the route was left — say so and stop.
 
-The disagreement stop is about a *change*, not the item number the finishing role's rule is about: a
-role handed an address and then resolving a second one from the branch reviews code nobody asked
-about and reports it under the number they did.
-
 ⛔ **Never run on the integration branch.** A pass standing on the base commits its fixes there, and
 step 5 would do it without a word. The branch under review is a branch, or this role does not run.
 
@@ -134,11 +130,6 @@ asks a person nothing, and why, are
 | **quick** | 4b read by this role alone, with no delegated pass beside it | where no critic could be dispatched: the harness offers no subagent, the critic's tool list was refused, or the dispatch failed. ⚠️ A capability absent, reported the way [`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does) reports one, never two depths silently collapsing into one |
 | **skip** | 4b did not run: the diff was not read here, and no finding is raised from a reading | ⛔ **only where something stopped the reading**, which is named in the record and in the reply — never a depth this role selects for cheapness |
 
-The depth is not a person's to set, and this role does not stop to collect one. § The loop rules
-that every question narrower than the merge is answered by the role that needs it. What the person
-is owed is the record, which step 9 writes and which the finishing role's merge ask is required to
-disclose.
-
 The depth governs 4b and nothing else. Steps 5 to 12 run unchanged at every depth — the fixes, the
 change's own plan, the threads, the gate, and step 9's record. Step 5 is not switched off by
 `skip`: step 6 routes a failed plan item back into it and step 8 routes a red there.
@@ -150,7 +141,6 @@ change's own plan, the threads, the gate, and step 9's record. Step 5 is not swi
   that never read the diff has nothing to offer the merge ask but the fact that it did not read.
 - **The depth is recorded, not merely reported** — written where the next leg reads, not only into
   the reply — because the finishing role is required to carry it into the merge ask.
-- **Delegated does not replace this role's own read**, for the two reasons 4b opens with.
 
 **4b. The diff.** ⛔ Read [`references/diff.md`](references/diff.md) when 4a did not come back `skip`, which is
 the standing case.
@@ -170,6 +160,12 @@ than published**; this is the role that drives it, and the finishing role is the
 it.
 
 - **Every item is executed, and ticked only by something actually observed.**
+- ⛔ **A running change comes from one source**, by
+  [`§ 53`](../../config/schema/56-s53-the-running-change-a-persons.md#the-running-change-a-review-drives-its-plan-against):
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" decide --for review`, then its `start --for
+  review --tree <work-root> --head <the change's head>`. Exit 3 names `try_it.target` unset, and a
+  start the tree cannot take names itself: each item needing the running change is step 10's, never
+  run against a launch this role composes.
 - **What counts as an observation is the artifact the item is about** — the address loaded and
   what it returned, the requests that failed, the output read, an image where the item is about what
   something looks like. The absence of an error is not the observation: a page that renders with
@@ -305,7 +301,8 @@ the carrier's answer:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" path --item <the item> --root <work-root>
 ```
 
-Where it reports none kept, nothing here runs and the reply says so.
+Where it reports none kept, nothing here runs, the reply says so, and a running change any plan
+item needs is step 6's source alone.
 ⛔ Read [`references/ledger-readings.md`](references/ledger-readings.md) when it reports one kept.
 
 ## 9. The two answers this role records
