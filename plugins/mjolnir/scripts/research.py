@@ -150,7 +150,7 @@ GLOBAL_FLAG = "--skills-root"
 READ_OPERATIONS = ("read_item", "read_comments", "read_blockers", "read_relations",
                    "read_closing_change", "read_closing_list", "read_current_grouping",
                    "read_vocabulary", "search_items", "grouping_items", "open_groupings",
-                   "checklist_read", "item_number")
+                   "read_grouping_released", "checklist_read", "item_number")
 
 # The git subcommands that read and never write the index. `status`, `diff` and
 # `describe --dirty` are none of them: each refreshes the index and writes it

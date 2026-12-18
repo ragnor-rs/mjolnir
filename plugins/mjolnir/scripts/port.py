@@ -181,6 +181,7 @@ READ_CURRENT = "read_current_grouping"
 OPEN_GROUPINGS = "open_groupings"
 BY_POSITION_SOURCE = config.BY_POSITION
 MARK_RELEASED = "mark_grouping_released"
+READ_RELEASED = "read_grouping_released"
 CREATE_GROUPING = "create_grouping"
 
 # § 3's read of what a merge will close, which the comparison below is made over.
@@ -2417,6 +2418,23 @@ class Port:
         block = self.config.grouping(grouping)
         self._valued(block, args, GROUPING_ITEMS)
         outcome = self.invoke(GROUPING_ITEMS, *args, grouping=block, **kwargs)
+        outcome.grouping = _word(block.get("name"))
+        return outcome
+
+    def released_in(self, grouping: str | None = None, *args: object) -> Outcome:
+        """Whether one value of one of § 4.8's groupings carries the released mark (§ 3).
+
+        ⛔ **A read, so no writer is consulted**, and a method for `items_in`'s
+        reason: the implementation is handed the *block*. The mark is the one
+        `mark_grouping_released` writes, so a value this answers released is one
+        a release has published. ⚠️ An outcome that failed or was absent is the
+        value read **not released** by every caller, by § 3's fallback: a plan
+        step resting on it stays current (§ 12).
+        """
+        self._stated(READ_RELEASED)
+        block = self.config.grouping(grouping)
+        self._valued(block, args, READ_RELEASED)
+        outcome = self.invoke(READ_RELEASED, *args, grouping=block)
         outcome.grouping = _word(block.get("name"))
         return outcome
 
@@ -4858,6 +4876,68 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
     # describe that value as read, nothing reads it, and without this refusal the
     # ask fell through to the argument-count one -- which names the operation and
     # sends a reader to the port's contract to find out what a release is missing.
+    # § 3's released reading: the mark `mark_grouping_released` writes, read back
+    # for one value. ⛔ A read, so the block reaches the implementation with no
+    # writer consulted, a value is required, and an absent capability is the
+    # fallback -- the value read not released -- never a refusal or a failure.
+    if READ_RELEASED in stated:
+        def _reads_mark(*args: object, **kwargs: object) -> object:
+            return {"grouping": _record(kwargs.get("grouping") or {}).get("name"),
+                    "value": args[0] if args else None,
+                    "released": bool(args) and args[0] == "a closed value"}
+
+        reading = Port(
+            _with_grouping(
+                [{"name": "a status", "role": a_role, "writer": DEPLOY}],
+                {a_grouping: {CLOSED_BY: NEVER}},
+            ),
+            spec,
+            adapter=Adapter({READ_RELEASED: _reads_mark}),
+            stated=stated,
+        )
+        closed_value = reading.released_in(a_grouping, "a closed value")
+        open_value = reading.released_in(a_grouping, "an open value")
+        check(
+            f"`{READ_RELEASED}` hands the block and the value over, whoever closes the "
+            "grouping: a planted closed value reads released and an open one does not",
+            closed_value.performed and open_value.performed
+            and _record(closed_value.result).get("released") is True
+            and _record(open_value.result).get("released") is False
+            and _record(closed_value.result).get("grouping") == a_grouping
+            and closed_value.grouping == a_grouping,
+            f"got {str(closed_value)!r} and {str(open_value)!r}",
+        )
+        unasked = _refused(lambda: reading.released_in(a_grouping))
+        check(
+            f"`{READ_RELEASED}` asked with no value is refused, naming § 4.8's `current`",
+            unasked == f"{config.GROUPING_KEY}.{CURRENT}",
+            f"reported {unasked!r}",
+        )
+        unreadable = Port(
+            _with_grouping(
+                [{"name": "a status", "role": a_role, "writer": DEPLOY}],
+                {a_grouping: {CLOSED_BY: NEVER}},
+            ),
+            spec,
+            adapter=Adapter(),
+            stated=stated,
+        ).released_in(a_grouping, "a closed value")
+        check(
+            f"a tracker with no `{READ_RELEASED}` comes back with § 3's fallback",
+            not unreadable.performed and not unreadable.refused and not unreadable.failed
+            and unreadable.detail == stated[READ_RELEASED],
+            f"got {str(unreadable)!r}",
+        )
+        # ⛔ Every installed implementation, read off the registry rather than a
+        # list here: each one answers the reading, or is named taking the fallback.
+        for kind, installed in sorted(load_adapters(spec).items()):
+            answers = installed.implements(READ_RELEASED)
+            check(
+                f"`{kind}` " + (f"answers `{READ_RELEASED}`" if answers else
+                                f"leaves `{READ_RELEASED}` to § 3's fallback: "
+                                + stated[READ_RELEASED].split(", so")[0]),
+                answers or bool(stated[READ_RELEASED]),
+            )
     currents = config.facts_for(f"{config.GROUPING_KEY}.{CURRENT}")
     check(
         f"the surface states the `{config.GROUPING_KEY}.{CURRENT}` set these arms read",
@@ -6313,6 +6393,16 @@ def main(argv: list[str]) -> int:
         "answer lists every open value, and none or several is the role's to ask",
     )
     parser.add_argument(
+        "--released-of",
+        metavar="GROUPING",
+        nargs="?",
+        const="",
+        help="whether the value given with `--argument` of one of § 4.8's groupings "
+        "carries the mark `mark_grouping_released` writes, by the name that facet "
+        "keys the grouping on -- omitted where the project carries one. A read: "
+        "nothing is written, and a value not answered is not released (§ 3)",
+    )
+    parser.add_argument(
         "--in-grouping",
         metavar="GROUPING",
         nargs="?",
@@ -6423,6 +6513,7 @@ def main(argv: list[str]) -> int:
     from_value: str | None = args.from_value
     given_value: str | None = args.given
     current_of: str | None = args.current_of
+    released_of: str | None = args.released_of
     in_grouping: str | None = args.in_grouping
     short_of: str | None = args.short_of
     excluding_for: str | None = args.excluding_for
@@ -6563,6 +6654,14 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
+    if invoked == READ_RELEASED and released_of is None:
+        print(
+            f"Refused: `{READ_RELEASED}` is reached through `--released-of "
+            "[<grouping>] --argument <value>`, which hands the implementation § 4.8's "
+            "block for that grouping.",
+            file=sys.stderr,
+        )
+        return 2
     if invoked == OPEN_GROUPINGS:
         print(
             f"Refused: `{OPEN_GROUPINGS}` is reached through `--default-of "
@@ -6635,6 +6734,40 @@ def main(argv: list[str]) -> int:
         print(
             json.dumps(
                 invocation_report(answering.name, READ_CURRENT, outcome),
+                indent=2,
+                ensure_ascii=False,
+                default=str,
+            )
+        )
+        return 0 if outcome.performed else 1
+    if released_of is not None:
+        if every_port:
+            print(
+                "Refused: `--released-of` reads one grouping on one port, so it is "
+                "not asked of every port at once.",
+                file=sys.stderr,
+            )
+            return 2
+        try:
+            answering = load(
+                skills_root,
+                port_name,
+                root=root,
+                check_paths=not no_check_paths,
+            )
+            outcome = answering.released_in(released_of or None, *arguments)
+        except ConfigError as error:
+            print(
+                json.dumps(
+                    refusal_report(port_name, READ_RELEASED, error),
+                    indent=2,
+                    ensure_ascii=False,
+                )
+            )
+            return 1
+        print(
+            json.dumps(
+                invocation_report(answering.name, READ_RELEASED, outcome),
                 indent=2,
                 ensure_ascii=False,
                 default=str,

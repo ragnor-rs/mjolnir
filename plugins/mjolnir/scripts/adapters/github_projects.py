@@ -2256,6 +2256,11 @@ ADAPTER = port.Adapter(binder=bind, operations={
 # open. ⛔ Not implemented against the iteration's dates, which would be this
 # module inventing a release out of a calendar.
 #
+# `read_grouping_released` moves with it: the reading is the mark that write makes
+# read back, and a field value carries no mark to read. ⚠️ So § 3's fallback is
+# what a plan step resting on a value gets here: the value reads not released and
+# the step stays current.
+#
 # `create_grouping` is that same argument one act earlier and is absent for the
 # same reason: an iteration is an **option on the board's own field**, so bringing
 # one into existence is a change to the field's configuration rather than a write
@@ -2283,6 +2288,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
 DELIBERATELY_ABSENT = (
     "create_label",
     "mark_grouping_released",
+    "read_grouping_released",
     "create_grouping",
     "read_current_grouping",
     "link_relation",

@@ -73,7 +73,12 @@ tracker's open values otherwise, each matched as a whole word. ⛔ **A step whos
 done is finished and passed over**, where it names no grouping value. Done is the item standing at
 the terminal role (§ 4.2), read through the port and never by a status word, so a project whose last
 status is named otherwise reads the same. A step with any item not done, or not read, is not
-finished. ⛔ **A current step naming one
+finished. ⛔ **A step naming one grouping value and no item is finished once the tracker reads that
+value released** — the mark `mark_grouping_released` writes, read through § 3's
+`read_grouping_released` — and is passed over the same way, whatever the record's order. A value
+read not released, or whose reading failed or is absent on the tracker, leaves the step current. The
+question names a finished step done: its items with their statuses, or its value with the reading. A
+step naming items as well as a value keeps the item reading. ⛔ **A current step naming one
 grouping value and no item has already answered which work**, so the start asks nothing. It takes
 the first free candidate the tracker places short of terminal in that value and the readiness list
 below admits, quotes the step in its reply, and tries the next such candidate where the gate stops

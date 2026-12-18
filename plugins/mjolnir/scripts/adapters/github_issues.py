@@ -1240,6 +1240,25 @@ def mark_grouping_released(value: str, *, grouping: Block) -> Block:
     }
 
 
+def read_grouping_released(value: str, *, grouping: Block) -> Block:
+    """Whether the milestone this grouping's value names is closed, the release's own mark.
+
+    ⛔ **A read of the state `mark_grouping_released` writes, and nothing else**:
+    a closed milestone is released, an open one is not, and the issues in it are
+    not read -- whether they are done is each item's own state. A milestone this
+    repository does not hold is refused by name through the listing, as the close
+    refuses it, so a caller reads it as unread rather than as open.
+    """
+    _native_milestone(grouping, "read_grouping_released")
+    held = _milestone(value)
+    return {
+        "grouping": (grouping or {}).get("name"),
+        "value": held["title"],
+        "state": held.get("state"),
+        "released": str(held.get("state", "")).lower() == CLOSED,
+    }
+
+
 def open_groupings(*, grouping: Block) -> Block:
     """The open milestones, in the order of their due dates (§ 3).
 
@@ -1370,6 +1389,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "create_grouping": create_grouping,
     "open_groupings": open_groupings,
     "mark_grouping_released": mark_grouping_released,
+    "read_grouping_released": read_grouping_released,
     # ⛔ The operations this tracker has nothing to implement against are named
     # once, below, and read from there by the suite.
 }, state_only=True)  # a plain issue is open or closed, and nothing else records where it stands

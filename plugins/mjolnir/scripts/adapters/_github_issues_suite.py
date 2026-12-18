@@ -90,6 +90,7 @@ COVERED = {
     "create_grouping",
     "open_groupings",
     "mark_grouping_released",
+    "read_grouping_released",
     "read_closing_change",
     "read_closing_list",
     "read_vocabulary",
@@ -980,6 +981,27 @@ def self_test() -> int:
         and answered.get("marked") is False
         and answered.get("already") is True,
         f"sent {again.sent!r}, answered {answered!r}",
+    )
+
+    # ⛔ The released reading is the close's own state read back, and a read: the
+    # closed milestone reads released, the open one does not, and neither writes.
+    reading = _with_milestones(HELD)
+    shipped = with_host(reading, lambda: under_test.read_grouping_released(
+        "another release", grouping=MILESTONE))
+    ongoing = with_host(reading, lambda: under_test.read_grouping_released(
+        A_RELEASE, grouping=MILESTONE))
+    check(
+        "a closed milestone reads released and an open one does not, writing nothing",
+        shipped.get("released") is True and ongoing.get("released") is False
+        and not [args for args in reading.sent if "PATCH" in args or "POST" in args],
+        f"answered {shipped!r} and {ongoing!r}, sent {reading.sent!r}",
+    )
+    unheld = with_host(_with_milestones(HELD), lambda: refused(
+        lambda: under_test.read_grouping_released("no such release", grouping=MILESTONE)))
+    check(
+        "a value no milestone answers to is refused by name, never read as open",
+        unheld == "work_item.grouping",
+        f"reported {unheld!r}",
     )
 
     # --- § 40's bootstrap half: a milestone brought into existence ------------
