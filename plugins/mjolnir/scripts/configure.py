@@ -6166,11 +6166,11 @@ def self_test() -> int:
         lines = text.split("\n")
         return lines[-1].endswith("?") and (len(lines) == 1 or lines[-2] == "")
 
-    asked_keys = [key for key, one in ANSWERED_BY.items() if one.how in (ASKED, DETECTED)]
-    unlaid = [key for key in asked_keys if not ask_last(laid_out(ANSWERED_BY[key]))]
+    put_keys = [key for key, one in ANSWERED_BY.items() if one.how in (ASKED, DETECTED)]
+    unlaid = [key for key in put_keys if not ask_last(laid_out(ANSWERED_BY[key]))]
     check("every asked or detected key's question ends on its ask, alone", not unlaid,
           f"{unlaid[:4]}")
-    one_paragraph = [key for key in asked_keys
+    one_paragraph = [key for key in put_keys
                      if not ask_last(ANSWERED_BY[key].detail if ANSWERED_BY[key].how == ASKED
                                      else f"{ANSWERED_BY[key].detail} -- which could not be "
                                           "read, so it is asked")]

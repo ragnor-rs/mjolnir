@@ -669,10 +669,10 @@ def self_test() -> int:
         asked_lines = question.split("\n")
         check_that("the ask is the question's last line, alone, after the facts it rests on "
                    "(§ 8)", asked_lines[-1].endswith("?") and asked_lines[-2] == "", question)
-        planted = question.replace("\n\nDoes the change", " Does the change")
-        planted_lines = planted.split("\n")
+        run_on = question.replace("\n\nDoes the change", " Does the change")
+        planted_lines = run_on.split("\n")
         check_that("an ask run onto the last fact's line is caught",
-                   not (planted_lines[-1].endswith("?") and planted_lines[-2] == ""), planted)
+                   not (planted_lines[-1].endswith("?") and planted_lines[-2] == ""), run_on)
         check_that("the comment the change carries names the head and every step",
                    head in reader.as_text(answer["comment"])
                    and "a disabled clinic is refused" in reader.as_text(answer["comment"]))
