@@ -245,6 +245,17 @@ def _run(command: str, cwd: str, seconds: int, variables: dict[str, str]) -> rea
             "tail": [*(line for line in printed.splitlines()[-TAIL_LINES:])]}
 
 
+def _mechanism_present(runs_at: str) -> None:
+    """The directory the target runs in exists in the tree: a branch cut from a ref older than
+    the project's run mechanism carries none, which is a launch this tree cannot take (§ 53)."""
+    if not os.path.isdir(runs_at):
+        raise TryItError(
+            f"the directory `{runs_at}` is not in the tree, so the target's mechanism is absent "
+            "on this branch: it is a launch this tree cannot take, runnable once the branch "
+            "carries what the target runs (§ 53)."
+        )
+
+
 def start(resolved: reader.Config, tree: str, head: str, role: str = FINISH) -> reader.Block:
     decided = decide(resolved, role)
     if not decided["configured"]:
@@ -252,12 +263,7 @@ def start(resolved: reader.Config, tree: str, head: str, role: str = FINISH) -> 
     tree = os.path.realpath(tree)
     _at_head(tree, head)
     invocation = _invocation(resolved, decided, tree)
-    if not os.path.isdir(reader.as_text(invocation["runs_at"])):
-        raise TryItError(
-            f"the directory `{invocation['runs_at']}` is not in the tree, so the target's "
-            "mechanism is absent on this branch: it is a launch this tree cannot take, runnable "
-            "once the branch carries what the target runs (§ 53)."
-        )
+    _mechanism_present(reader.as_text(invocation["runs_at"]))
     ran = _run(reader.as_text(invocation["command"]), reader.as_text(invocation["runs_at"]),
                START_SECONDS, {"MJOLNIR_TREE": tree})
     started = ran["exit"] == 0
@@ -670,6 +676,14 @@ def self_test() -> int:
                    and "a launch this tree cannot take" in reason
                    and "what would make it runnable" in reason
                    and "check is not put" not in reason, f"{answer}")
+        ok, detail = refused(lambda: _mechanism_present(os.path.join(item, "stack")),
+                             "mechanism is absent on this branch")
+        check_that("⛔ a target whose directory the tree lacks is named as the launch the tree "
+                   "cannot take, with what would make it runnable",
+                   ok and "a launch this tree cannot take" in detail
+                   and "runnable once the branch carries" in detail, detail)
+        check_that("and a directory the tree carries is no refusal",
+                   not refused(lambda: _mechanism_present(item), "")[0])
         review_up = start(on, item, head, REVIEW)
         check_that("and a review start that came up drives the plan against it alone",
                    review_up["started"] is True
