@@ -60,7 +60,7 @@ readiness gate, so a start that stops at any of them leaves no ref, no assignee 
 | An item is named on the invocation | Takes that item. Naming it already chose it, so the plan is not read against it |
 | No plan is recorded | Proceeds on the ordering exactly as above, and its reply says in one line that no plan is recorded |
 | The plan could not be read | Reports it unread and asks for an item by its identifier. ⛔ It is never read as *no plan*: the start cannot tell whether the ordering's choice agrees with a plan it could not read. A skills root git places no repository at is this case, since whether a plan is recorded there could not be asked |
-| A plan is recorded | Reads the ordering after it and drops every candidate whose claim is not free, naming each with the ref that holds it. Where the plan's current step names a grouping value, takes the first free candidate in that value without a question. Otherwise shows the plan, when the person stated it, and the free candidates, then puts one question before any claim. An ordering that could not be read is named, and the question offers no candidate of it |
+| A plan is recorded | Reads the ordering after it and drops every candidate whose claim is not free, naming each with the ref that holds it. Where the plan's current step names a grouping value, takes the first free candidate in that value without a question, and with none asks inside that value. Otherwise shows the plan, when the person stated it, and the free candidates, then puts one question before any claim. An ordering that could not be read is named, and the question offers no candidate of it |
 
 ⛔ **A claimed candidate is never offered or taken.** Its claim is read as step 4 of the start
 reads it, held meaning taken and not landed. A claim that could not be read drops the candidate as
@@ -80,8 +80,13 @@ below admits, quotes the step in its reply, and tries the next such candidate wh
 one. An item a `carrier_routes` entry matches (§ 7), on a label or on the type read off the item, is
 not the loop's work, and neither is one the list stops: each is named and never taken this way. An
 item kept for the person's own hands is routed to the person (§ 7 → An item routed to the person)
-or held by a label the list stops on. A step naming two values has not chosen between them. With
-no such candidate left, the question is put.
+or held by a label the list stops on. A step naming two values has not chosen between them. ⛔ With
+no such candidate left, the question is put **confined to that value**: it names each open item of
+the value with what keeps it from being taken (its claim's ref, its route, the stop the list
+reads), and its only answers are an item the person names and other work the plan names. No item
+of another value is offered, so a later value in § 40's `sequence`, the next milestone, is
+reached only by the person naming its work. This was measured on 2026-12-18 (#763): the question
+offered the next milestone's first item while the plan's step was still the current one.
 
 ⛔ **Otherwise whether the ordering's first candidate serves the plan is the person's call, and the
 start does not make it.** The plan is the person's words, and deciding that a step such as *finish
