@@ -350,7 +350,7 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
                  ungated: str = UNGATED, yielding: Sequence[str] = (),
                  finished: Optional[Finished] = None,
                  titles: Optional[Titler] = None, key: Optional[str] = None,
-                 held: Optional[Sequence[str]] = None) -> Question:
+                 held: Optional[tuple[str, Sequence[tuple[str, str]]]] = None) -> Question:
     """The question a recorded plan puts: the plan's item, the ordering's candidate, or other work.
 
     ⛔ Nothing here decides whether the ordering's candidate serves the plan: that is the
@@ -365,7 +365,8 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     None where no list was read, and `ungated` then says why. ⛔ A candidate held only by a label
     in `yielding` is offered once nothing else is, saying the start reads its grouping (§ 5).
     ⛔ `held` confines the question to the grouping value the plan's current step names, where
-    none of its items can be taken: its lines say why each cannot, no item of the ordering or of
+    none of its items can be taken: a heading line, then each item with why it cannot be taken
+    (titled there, and pointed at from a step naming it), and no item of the ordering or of
     the plan is offered, and the only answers are an item the person names or other work (§ 12).
     """
     import load  # noqa: PLC0415 -- the one walk of the ordering through the gate
@@ -453,10 +454,13 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     # steps are what the choice turns on, so they are shown. Each item a step names is titled
     # once: an item an option offers is titled there, and its step points at it.
     offered = {_bare(str(one["claims"])) for one in options if one["claims"]}
+    listed = {_bare(one) for one, _why in (held[1] if held else [])}
 
     def title_of(identifier: str) -> str:
         if _bare(identifier) in offered:
             return "(offered below)"
+        if _bare(identifier) in listed:
+            return "(listed below)"
         return named_work.title_part(*titles(identifier)) if titles else ""
 
     steps = [named_work.titled_text(step, title_of, key) if titles else step
@@ -464,7 +468,9 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     lines = [f"A plan stated {plan['stated']} is recorded:"]
     lines += [f"{place}. {step}" for place, step in enumerate(steps, start=1)]
     lines += [f"Of these, {one.split(':')[0]}." for one in done_steps]
-    lines += list(held or [])
+    if held:
+        lines.append(held[0])
+        lines += [f"- {naming(one)}: {why}" for one, why in held[1]]
     lines += ["", "Which work does this start take?"]
     return {
         "question": "\n".join(lines),
@@ -854,7 +860,7 @@ def decide(
                             read_yielding(root) if gating is None else (), done,
                             read, named_work.project_key(root))
     blank["question"] = question
-    unconfined = question
+    confined_to: Optional[str] = None
     where = (
         f"in the main checkout, on `{found['stated_on']}`, this branch having none of its own"
         if found["from_checkout"] else f"on `{found['stated_on']}`"
@@ -894,29 +900,29 @@ def decide(
         offered = {_bare(one) for one in candidates or []}
         for one in takeable:
             why_not[_bare(one)] = "the readiness list stopped it when the start came to claim it"
+        items: list[tuple[str, str]] = []
         if listed is None:
-            held = [f"Step {place} names {value}, and its items could not be read ({listed_why})."]
+            heading = f"Step {place} names {value}, and its items could not be read ({listed_why})."
         else:
-            open_items = [one["item"] for one in listed if one["open"]]
-
-            def kept(one: str) -> str:
-                if _bare(one) in why_not:
-                    return why_not[_bare(one)]
-                if gate is not None:
+            for one in [member["item"] for member in listed if member["open"]]:
+                why_it = why_not.get(_bare(one))
+                if why_it is None and gate is not None:
                     # An item the ordering leaves out is read through the same gate, so a blocker
                     # is named as the blocker rather than as the ordering's silence.
                     stops, unread_gate = _stops(gate, one, name)
                     if stops or unread_gate:
-                        what = "; ".join(stops) or unread_gate
-                        return f"the readiness list would stop it ({what})"
-                return "held" if _bare(one) in offered else "the ordering does not offer it"
-
-            held = [f"- {name(one)}: {kept(one)}" for one in open_items]
-            held.insert(0, f"Step {place} names {value}, and none of its items can be taken:"
-                        if held else f"Step {place} names {value}, which holds no open item.")
+                        why_it = ("the readiness list would stop it "
+                                  f"({'; '.join(stops) or unread_gate})")
+                        passed_over.append(f"Candidate {name(one)} is not taken: {why_it}.")
+                if why_it is None:
+                    why_it = "held" if _bare(one) in offered else "the ordering does not offer it"
+                items.append((one, why_it))
+            heading = (f"Step {place} names {value}, and none of its items can be taken:" if items
+                       else f"Step {place} names {value}, which holds no open item.")
         question = question_for(plan, free, name, gate, ungated or UNGATED,
                                 read_yielding(root) if gating is None else (), done,
-                                read, named_work.project_key(root), held=held)
+                                read, named_work.project_key(root), held=(heading, items))
+        confined_to = value
         blank["question"] = question
         take = takeable[0] if takeable else None
         if take is not None:
@@ -944,6 +950,11 @@ def decide(
         f"({len(plan['steps'])} step(s)). The start shows it, its date and the ordering's "
         "candidates, and puts the question below before any claim. ⛔ Whether the ordering's "
         f"candidate serves the plan is the person's call ({CITATION})."
+    ] if confined_to is None else [
+        f"A plan the person stated {plan['stated']} is recorded {where} "
+        f"({len(plan['steps'])} step(s)). The start shows it and each open item of "
+        f"{confined_to} with what keeps it from being taken, and puts the question below before "
+        f"any claim, offering no item outside {confined_to} ({CITATION})."
     ]
     if candidates is None:
         said.append(f"The ordering was not read: {why}. The question offers no candidate of it.")
@@ -961,7 +972,7 @@ def decide(
         said.append(f"None of the first {load.CANDIDATES_READ} candidates asked is one the "
                     "readiness list admits and the rest were not asked, so the question offers "
                     "none of them.")
-    elif candidates and question["offered_item"] is None and question is unconfined:
+    elif candidates and question["offered_item"] is None and confined_to is None:
         said.append("No candidate of the ordering is one the readiness list admits and that is "
                     "not done, so the question offers none of them.")
     if question["offered_unchecked"]:
@@ -1279,19 +1290,24 @@ def _confined(question: Question) -> bool:
 
 def _holds_value_confined(decider: Full) -> bool:
     """A step naming 0.2.0 with its one item claimed offers nothing of 0.3.0, as on 2026-12-18."""
-    got = decider(_recorded("now let's wait while claude works on 0.2.0.",
+    got = decider(_recorded("now let's wait while claude works on 0.2.0.", "then land #5",
                             "cut 0.2.0 and switch to 0.3.0", "then start #13"),
                   _ordering_of(["5", "12"]), _claims({"5": "feature/5-x"}),
                   _grouping("0.2.0", "0.3.0"),
                   _members({"0.2.0": _in("5"), "0.3.0": _in("12", "13")}))
     question = got["question"]
     text = "" if question is None else question["question"]
+    said = "\n".join(got["report"])
     return (got["case"] == RECORDED and got["exit"] == ASKS and got["take"] is None
             and question is not None and _confined(question)
             and question["offered_item"] is None and question["recommended_item"] is None
             and "ordering's first candidate" not in text
             and '- #5 "Pace the waits": claimed by `feature/5-x`' in text
+            # Titled once (§ 8): the step naming #5 points at the line listing it.
+            and text.count("Pace the waits") == 1 and "then land #5 (listed below)" in text
             and text.rstrip().endswith("Which work does this start take?")
+            and '#5 "Pace the waits" is not offered: claimed by `feature/5-x`' in said
+            and "serves the plan" not in said
             and any("no item outside 0.2.0" in line for line in got["report"]))
 
 
@@ -1302,9 +1318,10 @@ def _holds_value_names_stops(gating: Gating) -> bool:
                  grouper=_grouping("0.2.0", "0.3.0"),
                  members=_members({"0.2.0": _in("5", "13"), "0.3.0": _in("12")}))
     question = got["question"]
+    stop = 'the readiness list would stop it (blocked by #5 "Pace the waits")'
     return (question is not None and _confined(question)
-            and ('- #13 "Name work by title": the readiness list would stop it '
-                 '(blocked by #5 "Pace the waits")') in question["question"])
+            and f'- #13 "Name work by title": {stop}' in question["question"]
+            and f'#13 "Name work by title" is not taken: {stop}' in "\n".join(got["report"]))
 
 
 def _holds_take_gated(gating: Optional[Gating]) -> bool:
