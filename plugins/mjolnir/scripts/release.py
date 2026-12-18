@@ -409,6 +409,13 @@ def _off_branch(configuration: _Releasing, version: str) -> str | None:
     return release_branch.cut_refusal(configuration, version, configuration.code_root)
 
 
+def _branch_held(configuration: _Releasing, version: str) -> str | None:
+    """`version`'s own branch where the remote holds it, or None (§ 34)."""
+    import release_branch  # noqa: PLC0415 -- it imports this module for the file composition
+
+    return release_branch.held_ref(configuration, version, configuration.code_root)
+
+
 def _runs_at_head(configuration: _Releasing, version: str,
                   items: list[str] | None) -> list[str]:
     """Why § 56 refuses this version at the code root's head; empty where it holds or is unstated."""
@@ -598,6 +605,15 @@ def develop(configuration: _Releasing, given: str | None,
             "version. The step follows a cut, and this tree has had it (§ 34)."
         ))
         return answer
+    # ⛔ § 34: after a cut on a version's own branch, the step runs on that branch and moves it
+    # by a patch, so it never takes the next version's development version the default carries.
+    on_branch: str | None = None
+    if branched is None:
+        off_branch = _off_branch(configuration, current)
+        if off_branch:
+            answer["report"].insert(0, f"Nothing was written: {off_branch}")
+            return answer
+        on_branch = _branch_held(configuration, current)
     if given and given.endswith(suffix):
         answer["report"].insert(0, (
             f"Nothing was written: {given} already ends in the suffix {suffix!r}, which "
@@ -613,15 +629,18 @@ def develop(configuration: _Releasing, given: str | None,
         ))
         return answer
     else:
-        produced = _incremented(released, rule)
+        increment = "patch" if on_branch else rule
+        produced = _incremented(released, increment)
         if produced is None:
             answer["report"].insert(0, (
                 f"Nothing was written: {released} is not three dotted numbers, so "
-                f"the rule `next: {rule}` cannot produce the next version; hand "
+                f"the rule `next: {increment}` cannot produce the next version; hand "
                 "it in with --next (§ 34)."
             ))
             return answer
-        following, source = produced, f"the project's rule `next: {rule}`"
+        following, source = produced, (
+            f"`{on_branch}`, the version's own branch, which moves by a patch" if on_branch
+            else f"the project's rule `next: {rule}`")
     before, after = _numbers(released), _numbers(following)
     if before is not None and after is not None and after <= before:
         answer["report"].insert(0, (

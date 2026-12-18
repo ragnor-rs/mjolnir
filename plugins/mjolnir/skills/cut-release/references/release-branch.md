@@ -42,7 +42,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_branch.py" tag-commit --version <
   --skills-root <the skills root>
 ```
 
-The reply names that commit. The tag is still step 8's, the project's own act.
+The reply names that commit. The tag is still step 8's, the project's own act. Step 9's
+development step then runs in a tree at the branch's remote tip as well: there it moves the branch
+by a patch, and anywhere else it refuses naming the branch.
 
 ## Bringing fixes back
 

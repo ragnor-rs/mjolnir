@@ -186,6 +186,18 @@ def cut_refusal(configuration: Releasing, version: str, root: str,
     return None
 
 
+def held_ref(configuration: Releasing, version: str, root: str,
+             remote: str = REMOTE) -> str | None:
+    """`<ref_prefix><version>` where the remote holds it; None where it does not or is unread."""
+    ref = composed_ref(configuration, version)
+    if not ref or not claim.remote_url(root, remote):
+        return None
+    try:
+        return ref if claim.remote_ref_sha(root, remote, ref) else None
+    except claim.ClaimError:
+        return None
+
+
 def tag_commit(configuration: Releasing, root: str, version: str,
                remote: str = REMOTE) -> Answer:
     """The commit on `<ref_prefix><version>` the tag belongs on, read off the remote."""
@@ -229,8 +241,8 @@ class _Ground(TypedDict):
     tracking: str
 
 
-def _ground(configuration: Releasing, root: str, version: str,
-            remote: str) -> tuple[_Ground | None, str | None]:
+def _ground(configuration: Releasing, root: str, version: str, remote: str,
+            resume: bool = False) -> tuple[_Ground | None, str | None]:
     ref = composed_ref(configuration, version)
     if not ref:
         return None, f"the grouping states no `{REF_PREFIX_KEY}`"
@@ -246,7 +258,10 @@ def _ground(configuration: Releasing, root: str, version: str,
     on_default = _fetched(root, remote, default)
     if not tracking or not on_default:
         return None, f"`{ref}` or `{default}` could not be read from `{remote}`"
-    if _git(root, "merge-base", "--is-ancestor", on_default, "HEAD").returncode != 0:
+    # A resumed pick is on the branch the first run accepted; the default moving since is the
+    # finishing role's to take in by merge, never a reason to strand the resolved pick.
+    if not resume and _git(root, "merge-base", "--is-ancestor", on_default,
+                           "HEAD").returncode != 0:
         return None, f"this branch was not cut from the tip of `{default}`; cut it again from there"
     fork = _git(root, "merge-base", on_default, tracking).stdout.strip()
     if not fork:
@@ -281,6 +296,20 @@ def version_only(configuration: Releasing, root: str, sha: str) -> bool:
     return True
 
 
+def _present(root: str, sha: str) -> bool:
+    """Whether the commit's changes are already in this tree: its patch applies in reverse.
+
+    What a squash landing of several picks leaves, where neither `git cherry` (one combined patch)
+    nor an `-x` line (a message the landing rewrote) recognises a commit already carried.
+    """
+    patch = _git(root, "diff", "--binary", f"{sha}~1", sha).stdout
+    if not patch.strip():
+        return True
+    checked = subprocess.run(["git", "-C", root, "apply", "--reverse", "--check", "-"],
+                             input=patch, capture_output=True, text=True)
+    return checked.returncode == 0
+
+
 def to_carry(configuration: Releasing, root: str,
              ground: _Ground) -> tuple[list[str], list[str], list[str]]:
     """`(the commits still to carry, oldest first; the version writes left; the merges)`."""
@@ -291,7 +320,8 @@ def to_carry(configuration: Releasing, root: str,
     carried = {found.group(1)
                for found in CARRIED.finditer(_out(root, "log", "--format=%B", f"{fork}..HEAD"))}
     order = _out(root, "rev-list", "--reverse", "--no-merges", f"{fork}..{tracking}").split()
-    candidates = [sha for sha in order if sha in unmatched and sha not in carried]
+    candidates = [sha for sha in order
+                  if sha in unmatched and sha not in carried and not _present(root, sha)]
     writes = [sha for sha in candidates if version_only(configuration, root, sha)]
     return [sha for sha in candidates if sha not in writes], writes, merges
 
@@ -343,7 +373,7 @@ def _settle_pick(configuration: Releasing, root: str, sha: str,
 def bring_back(configuration: Releasing, root: str, version: str, *, listing: bool = False,
                resume: bool = False, remote: str = REMOTE) -> Answer:
     """Carry every commit `<ref_prefix><version>` holds and the default does not, by `-x` picks."""
-    ground, why = _ground(configuration, root, version, remote)
+    ground, why = _ground(configuration, root, version, remote, resume)
     if ground is None:
         return {"holds": False, "report": [f"Refused: {why} (§ 34)."]}
     report: list[str] = []
@@ -508,6 +538,41 @@ def self_test() -> int:
         ahead = branch(stated, one, "0.9.0", [])
         check("⛔ an existing branch behind the default is refused, never fast-forwarded",
               not ahead["holds"] and _on_remote(origin, "release/0.9.0") == main_tip, ahead)
+        # ⛔ The lease's own arm: the ref appears after the read and before the push, planted by
+        # a read that answers absent once. With the lease the push is refused; with the lease
+        # planted away it fast-forwards the branch, which is the red this check reads.
+        real_read = claim.remote_ref_sha
+
+        def raced(ref: str) -> Callable[..., str | None]:
+            asked: list[str] = []
+
+            def read(root: str | Path, remote: str, name: str,
+                     timeout: float | None = None) -> str | None:
+                if name == ref and not asked:
+                    asked.append(name)
+                    return None
+                return real_read(root, remote, name, timeout=timeout)
+
+            return read
+
+        lease = claim.LEASE
+        for ref, planted in (("release/0.8.0", False), ("release/0.7.0", True)):
+            claim.git(two, "push", "--quiet", "origin", f"{main_tip}:refs/heads/{ref}")
+            setattr(claim, "remote_ref_sha", raced(ref))
+            if planted:
+                setattr(claim, "LEASE", "--verbose")
+            try:
+                raced_answer = branch(stated, one, ref.split("/")[1], [])
+            finally:
+                setattr(claim, "remote_ref_sha", real_read)
+                setattr(claim, "LEASE", lease)
+            moved = _on_remote(origin, ref) != main_tip
+            if planted:
+                check("and with the lease planted away the same race fast-forwards it",
+                      moved, raced_answer)
+            else:
+                check("⛔ a branch that appears between the read and the push is refused by the "
+                      "lease, unmoved", not raced_answer["holds"] and not moved, raced_answer)
         bare = branch(_Stated(None, FACET), one, "0.2.0", [])
         check("⛔ a grouping stating no ref_prefix is refused, naming the key",
               not bare["holds"] and REF_PREFIX_KEY in bare["report"][0], bare)
@@ -551,6 +616,23 @@ def self_test() -> int:
               and tip in tagged["report"][0]
               and '"0.2.0"' in claim.git(origin, "show", f"{tip}:{VERSION_FILE}").stdout,
               f"{cut} {tagged}")
+        claim.git(one, "fetch", "--quiet", "origin")
+        claim.git(one, "checkout", "--quiet", "-B", "feature/43-develop", "origin/release/0.2.0")
+        on_its_branch = release.develop(_Root(one, FACET, stated), None)
+        _commit(one, "develop after the cut of 0.2.0")
+        _land(one, "feature/43-develop", "release/0.2.0")
+        check("⛔ the development step after the cut moves release/0.2.0 by a patch, to 0.2.1-dev",
+              on_its_branch is not None and on_its_branch["holds"]
+              and '"0.2.1-dev"' in claim.git(origin, "show",
+                                             "release/0.2.0:" + VERSION_FILE).stdout,
+              on_its_branch)
+        claim.git(one, "checkout", "--quiet", "-B", "feature/43-stray", "origin/main")
+        _write(one, VERSION_FILE, '{"version": "0.2.0"}\n')
+        stray = release.develop(_Root(one, FACET, stated), None)
+        check("⛔ and run for 0.2.0 in a tree that is not at release/0.2.0 it writes nothing",
+              stray is not None and not stray["holds"]
+              and '"0.2.0"' in _read(one, VERSION_FILE), stray)
+        claim.git(one, "checkout", "--quiet", "--", VERSION_FILE)
 
         print("\nBringing fixes back:")
         claim.git(one, "checkout", "--quiet", "-B", "feature/44-fix", "origin/release/0.2.0")
@@ -572,16 +654,30 @@ def self_test() -> int:
         _land(one, "feature/45-back", "main")
         cherry = _out(one, "cherry", "origin/main", "origin/release/0.2.0")
         plus = [line for line in cherry.splitlines() if line.startswith("+")]
-        cut_sha = _out(one, "log", "-1", "--format=%H", "--grep=land feature/43-cut",
-                       "origin/release/0.2.0")
-        check("⛔ after it lands, git cherry lists no commit but the version write",
-              [line[2:] for line in plus] == [cut_sha]
+        writes = {_out(one, "log", "-1", "--format=%H", f"--grep=land feature/43-{name}",
+                       "origin/release/0.2.0") for name in ("cut", "develop")}
+        check("⛔ after it lands, git cherry lists no commit but the version writes",
+              {line[2:] for line in plus} == writes
               and '"0.3.0-dev"' in claim.git(origin, "show", "main:" + VERSION_FILE).stdout,
-              f"{cherry!r} cut={cut_sha} fix={fix}")
+              f"{cherry!r} writes={writes} fix={fix}")
         claim.git(one, "checkout", "--quiet", "-B", "feature/46-back", "origin/main")
         nothing = bring_back(stated, one, "0.2.0", listing=True)
         check("and a second bring-back finds nothing to carry",
               nothing["holds"] and "nothing" in nothing["report"][0], nothing)
+        claim.git(one, "checkout", "--quiet", "-B", "feature/49-fixes", "origin/release/0.2.0")
+        for name in ("a", "b"):
+            _write(one, f"{name}.txt", f"fix {name}\n")
+            _commit(one, f"fix {name}")
+        claim.git(one, "push", "--quiet", "origin", "feature/49-fixes:refs/heads/release/0.2.0")
+        claim.git(one, "fetch", "--quiet", "origin")
+        claim.git(one, "checkout", "--quiet", "-B", "feature/50-back", "origin/main")
+        two_brought = bring_back(stated, one, "0.2.0")
+        _land(one, "feature/50-back", "main")
+        claim.git(one, "checkout", "--quiet", "-B", "feature/51-back", "origin/main")
+        squashed = bring_back(stated, one, "0.2.0", listing=True)
+        check("⛔ two fixes squash-landed with no -x line are read as carried, nothing listed",
+              two_brought["holds"] and squashed["holds"] and "nothing" in squashed["report"][0],
+              f"{two_brought} {squashed}")
         claim.git(one, "checkout", "--quiet", "main")
         claim.git(one, "reset", "--quiet", "--hard", "origin/main")
         on_default = bring_back(stated, one, "0.2.0")
@@ -597,10 +693,16 @@ def self_test() -> int:
         _land(two, "feature/47-fix", "release/0.2.0")
         claim.git(two, "checkout", "--quiet", "-B", "feature/48-back", "origin/main")
         stopped = bring_back(stated, two, "0.2.0")
+        claim.git(one, "fetch", "--quiet", "origin")
+        claim.git(one, "checkout", "--quiet", "-B", "feature/52-more", "origin/main")
+        _write(one, "more.txt", "more\n")
+        _commit(one, "the default moves on")
+        _land(one, "feature/52-more", "main")
         _write(two, "code.txt", "line one\nmoved on\nfixed on the release\n")
         claim.git(two, "add", "code.txt")
         resumed = bring_back(stated, two, "0.2.0", resume=True)
-        check("⛔ a conflict stops naming the commit, and --continue carries it with its -x line",
+        check("⛔ a conflict stops naming the commit, and --continue carries it with its -x line, "
+              "the default having moved meanwhile",
               not stopped["holds"] and "conflicts" in stopped["report"][-1] and resumed["holds"]
               and "cherry picked from commit" in _out(two, "log", "-1", "--format=%B"),
               f"{stopped} {resumed}")
