@@ -247,7 +247,7 @@ the text, and a fact the choice does not turn on is left out, for the reply if a
 printing a question builds it so, and a role puts it with its lines kept. Measured on this toolkit:
 a start ran a plan, a held item and two blocked ones, all titled, and then the ask into one
 paragraph. Each carrier's self-test holds its own question to it. No hook does: a runtime question
-hook was declined ([ruling 85](../../../../docs/divergences-and-rulings.md)).
+hook was declined, since a false match would refuse a live question the person is waiting on.
 
 **What separates `Notes` from the record is one test: whether the person would act differently, or
 believe something false, without the line.** What passes it stays in `Notes`, stated whole — a row
