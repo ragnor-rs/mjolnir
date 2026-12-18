@@ -71,6 +71,9 @@ LEASE = "--force-with-lease={ref}:"
 
 REFS_PREFIX = "refs/heads/"
 
+# § 4.8's `ref_absent` value under which a value with no branch is cut from the remote's default.
+ABSENT_TAKES_DEFAULT = "default"
+
 # The variable in a local branch's configuration section that names the branch its claim was cut
 # from, where that is not the remote's default (§ 10 -> *The claim on a work item*).
 BASE_KEY = "mjolnir-base"
@@ -463,6 +466,19 @@ def _claim_base(
     if not composed:
         name = integration_branch(root, remote, timeout=timeout)
         return name, name, False
+    # ⛔ § 4.8's `ref_absent: default`: only a remote that answered and holds no branch at the
+    # composed ref sends the claim to the default. One that could not be read still refuses.
+    if grouping_ref_absent(skills_root, grouping) == ABSENT_TAKES_DEFAULT:
+        held, unread = _ref_on_remote(root, remote, composed, timeout)
+        if unread:
+            raise ClaimError(
+                f"refused: the grouping value {grouping_value!r} names `{composed}`, and whether "
+                f"`{remote}` holds it could not be read ({unread}). No claim is cut from the "
+                "remote's default in its place (§ 10)."
+            )
+        if not held:
+            name = integration_branch(root, remote, timeout=timeout)
+            return name, name, False
     tracking, unread = _remote_tip(root, remote, composed, timeout)
     if unread:
         raise ClaimError(
@@ -471,6 +487,64 @@ def _claim_base(
             "its place (§ 10)."
         )
     return composed, tracking, True
+
+
+def grouping_ref_absent(skills_root: str | Path, grouping: str | None = None) -> str:
+    """§ 4.8's `ref_absent` for the grouping, `refuse` where unset or unconfigured."""
+    import config  # noqa: PLC0415 -- `grouping_ref` has already loaded it without a stop
+
+    loaded, stop = config.read_or_why(str(skills_root))
+    if stop or loaded is None:
+        return config.REF_ABSENT_REFUSE
+    try:
+        return loaded.grouping_ref_absent(grouping)
+    except config.ConfigError as error:
+        raise ClaimError(f"refused: {error}") from None
+
+
+def absent_note(
+    root: str | Path,
+    remote: str,
+    *,
+    grouping_value: str | None,
+    grouping: str | None,
+    skills_root: str | Path,
+    base: str,
+) -> str | None:
+    """The line saying a composed branch was absent and the default was taken, or None.
+
+    ⛔ § 10: every claim that takes the default in place of a composed branch says so, naming the
+    ref it looked for, so a misspelt prefix shows on the first claim rather than never.
+    """
+    composed = grouping_ref(skills_root, grouping_value, grouping) if grouping_value else None
+    if not composed or composed == base:
+        return None
+    return (
+        f"`{composed}` is absent on `{remote}`, so the base is the remote's default `{base}` "
+        "(`ref_absent: default`, § 10)."
+    )
+
+
+def _ref_on_remote(
+    root: str | Path, remote: str, name: str, timeout: float | None = None
+) -> tuple[bool, str | None]:
+    """`(whether the remote holds the branch, why that could not be read)`.
+
+    `git ls-remote --exit-code` exits 2 only where the remote answered and no ref matched; any
+    other non-zero exit is a remote that could not be read. With no remote, the local branch is
+    the only one there is.
+    """
+    if not remote_url(root, remote):
+        return _local_branch(root, name), None
+    proc = git(
+        root, "ls-remote", "--exit-code", "--heads", remote, f"{REFS_PREFIX}{name}",
+        check=False, timeout=timeout,
+    )
+    if proc.returncode == 0:
+        return True, None
+    if proc.returncode == 2:
+        return False, None
+    return False, proc.stderr.strip() or f"exit {proc.returncode}"
 
 
 def _remote_tip(
@@ -1712,6 +1786,7 @@ def take(
     # ⛔ § 10's base, resolved once: the grouping's branch where the item's grouping value names
     # one, the remote's default otherwise. `integration` is the revision every reading below is
     # taken against, so the liveness arms read the same branch the claim is cut from.
+    stated_base = integration
     cut_from, integration, grouped = _claim_base(
         root, remote, integration,
         grouping_value=grouping_value, grouping=grouping, skills_root=skills_root,
@@ -1806,7 +1881,12 @@ def take(
         record_base(root, branch, cut_from)
 
     where = "published and cut" if published else "cut (local-only: the project has no remote)"
-    return f"claimed `{branch}`: {where} from `{cut_from}`, tree at {tree}."
+    said = f"claimed `{branch}`: {where} from `{cut_from}`, tree at {tree}."
+    note = None if grouped or stated_base else absent_note(
+        root, remote, grouping_value=grouping_value, grouping=grouping,
+        skills_root=skills_root, base=cut_from,
+    )
+    return f"{said} {note}" if note else said
 
 
 # The identity § 3's `assign` writes where no map answers: the one the tracker authenticates as,
@@ -6316,6 +6396,60 @@ def self_test() -> int:
                  code == 1 and "`release/y`" in err and not published_at("9")
                  and not (Path(trees_dir) / "9-x").exists(), out + err)
 
+        print("\n§ 4.8's `ref_absent: default`: a value with no branch on the remote takes the default:")
+        stated.write_text(example.replace(prefixed, prefixed + "    ref_absent: default\n", 1))
+
+        def based(*extra: str) -> tuple[int, str, str]:
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = main(["integration-branch", "--repo-root", one, "--skills-root", one,
+                             *extra])
+            return code, out.getvalue().strip(), err.getvalue()
+
+        code, out, err = started("11", "--grouping-value", "y")
+        suite.ok("⛔ a value whose branch the remote does not hold is cut from the default",
+                 code == 0 and head_of("11") == main_tip, out + err)
+        suite.ok("⛔ and the start names the absent ref and the default it took",
+                 "`release/y` is absent on `origin`" in out and "default `main`" in out, out)
+        code, out, err = started("12", "--grouping-value", "x")
+        suite.ok("⛔ a value whose branch the remote holds is still cut from that branch",
+                 code == 0 and head_of("12") == tip, out + err)
+        suite.ok("⛔ the pull-request base follows each: the branch, or the default",
+                 based("--grouping-value", "x")[:2] == (0, "release/x")
+                 and based("--grouping-value", "y")[:2] == (0, "main"),
+                 f"{based('--grouping-value', 'x')} {based('--grouping-value', 'y')}")
+
+        # ⛔ Read on the remote, not in the clone: `one` never fetched `release/z`.
+        git(two, "checkout", "--quiet", "-b", "release/z", "main")
+        git(two, "push", "--quiet", "origin", "release/z")
+        z_tip = git(two, "rev-parse", "HEAD").stdout.strip()
+        code, out, err = started("13", "--grouping-value", "z")
+        suite.ok("⛔ a branch on the remote this clone never fetched is still the base",
+                 code == 0 and head_of("13") == z_tip
+                 and recorded_base(one, "feature/13-x") == "release/z", out + err)
+
+        # ⛔ A remote that cannot be read refuses, never taking the default.
+        url = git(one, "remote", "get-url", "origin").stdout.strip()
+        git(one, "remote", "set-url", "origin", str(Path(tmp) / "no-such-remote"))
+        try:
+            code, out, err = started("14", "--grouping-value", "y")
+        finally:
+            git(one, "remote", "set-url", "origin", url)
+        suite.ok("⛔ a remote that could not be read refuses, cutting nothing",
+                 code == 1 and "could not be read" in err and "`release/y`" in err
+                 and not (Path(trees_dir) / "14-x").exists(), out + err)
+
+        # ⛔ The branch created mid-flight: claim 11 was cut from the default for `y`.
+        git(two, "checkout", "--quiet", "-b", "release/y", "main")
+        git(two, "push", "--quiet", "origin", "release/y")
+        code, out, err = based("--grouping-value", "y", "--branch", "feature/11-x")
+        suite.ok("⛔ a release branch created after the claim stops the base, naming both",
+                 code == 1 and "`main`" in err and "`release/y`" in err, out + err)
+        twelve = based("--grouping-value", "x", "--branch", "feature/12-x")
+        suite.ok("and a claim cut from the branch it still derives passes",
+                 twelve[:2] == (0, "release/x"), str(twelve))
+        stated.write_text(example)
+
         code, out, err = started("10")
         suite.ok("an item handing no grouping value is cut from the remote's default",
                  code == 0 and head_of("10") == main_tip, out + err)
@@ -6481,6 +6615,12 @@ def main(argv: list[str]) -> int:
         "--repo-root", required=True, help="the code root, stated and never inherited"
     )
     integration.add_argument("--remote", default="origin")
+    integration.add_argument(
+        "--branch",
+        default=None,
+        help="the claim's own branch: where the base it was cut from (its record, else the "
+        "remote's default) differs from the derivation now, stop naming both (§ 10)",
+    )
 
     def grouping_flags(node: argparse.ArgumentParser) -> None:
         # ⛔ The value and never the ref: the ref is the reader's composition (§ 4.8), the same
@@ -6651,15 +6791,30 @@ def main(argv: list[str]) -> int:
             # All three are required by `name`'s parser, so none is ever absent here.
             print(branch_for(args.branch_prefix or "", args.item or "", args.title or ""))
         elif args.command == "integration-branch":
-            print(
-                claim_base(
-                    args.repo_root,
-                    args.remote,
-                    grouping_value=args.grouping_value,
-                    grouping=args.grouping,
-                    skills_root=args.skills_root,
-                )[0]
+            derived = claim_base(
+                args.repo_root,
+                args.remote,
+                grouping_value=args.grouping_value,
+                grouping=args.grouping,
+                skills_root=args.skills_root,
+            )[0]
+            note = absent_note(
+                args.repo_root, args.remote, grouping_value=args.grouping_value,
+                grouping=args.grouping, skills_root=args.skills_root, base=derived,
             )
+            if note:
+                print(note, file=sys.stderr)
+            if args.branch:
+                # ⛔ § 10: the change is opened against the branch the claim was cut from. A
+                # branch created since moves the derivation, and the base is the person's call.
+                cut_from, _ = base_branch(args.repo_root, args.remote, args.branch)
+                if cut_from != derived:
+                    raise ClaimError(
+                        f"refused: `{args.branch}` was cut from `{cut_from}`, and the derivation "
+                        f"now answers `{derived}`. Which one the change is opened against is "
+                        "the person's call; nothing is opened on either (§ 10)."
+                    )
+            print(derived)
         elif args.command == "take":
             already_ours: list[str] = []
             print(

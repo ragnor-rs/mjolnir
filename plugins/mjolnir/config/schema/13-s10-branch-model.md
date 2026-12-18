@@ -529,6 +529,15 @@ from the remote, the claim is refused naming it, never cut from the default in i
 default cannot be read, the role is told by name rather than handed a guess. ⚠️ A claim cut from the
 wrong base reads as a successful start.
 
+**A grouping stating `ref_absent: default` keeps one version on its branch while the next lands on
+the default.** The remote is asked whether it holds the composed ref, and its three answers stay
+apart: a head listed is the base, as above; a remote that answered with no such head sends the claim
+to the default, and the claim's line names the ref it looked for; a remote that could not be read
+refuses, as above. Whether a value has a branch is the remote's fact and never a list in the
+configuration, which could disagree with it. Since a branch can be created between the start and
+the finish, the finishing role passes the claim's branch, and a base it was cut from that differs
+from the derivation now is a stop naming both.
+
 **Every reading of a tree's base is taken against the branch its claim was cut from, and the claim
 records that branch.** A change opened against a grouping's branch lands there and never on the
 remote's default, so a reading taken against the default answers about a branch the work does not

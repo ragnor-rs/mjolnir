@@ -593,6 +593,7 @@ work_item:
     closes_items: false          # required when a grouping is carried
     closed_by: orderer           # required when a grouping is carried; one of § 4.2's writers
     ref_prefix: "release/"       # when a ref is named after the grouping's own value
+    ref_absent: refuse | default # with ref_prefix; what a value with no branch is cut from
     default_from: priority       # under `current: stated` only; a § 4 facet that lists its values
     default_map: {}              # that facet's value -> this grouping's value; with default_from
     default_by: value | position # with default_map; what each of its values names; value when absent
@@ -727,6 +728,12 @@ carrier here: the one project found holding one keeps it in the grouping's own r
 tree rather than anything a tracker holds, which is the shape
 [`§ 3`](06-s3-tracker-port.md#the-trackerless-adapter-and-a-kind-with-no-implementation) declines to grow an adapter
 for. `revisit_when` is where a project records needing it.
+
+**`ref_absent` says what a value whose composed branch the remote does not hold is cut from**:
+`refuse`, the default, refuses the claim; `default` cuts it from the remote's default, as
+[§ 10](13-s10-branch-model.md#the-claim-on-a-work-item) states. It is refused without `ref_prefix`,
+and `default` is refused on a grouping a `grouping_ref_exists` entry names, which would refuse
+every value it admits.
 
 ```yaml
 work_item:
