@@ -6411,13 +6411,16 @@ def self_test() -> int:
                  code == 0 and head_of("11") == main_tip, out + err)
         suite.ok("⛔ and the start names the absent ref and the default it took",
                  "`release/y` is absent on `origin`" in out and "default `main`" in out, out)
+        # The squash landing above moved `release/x`, so its tip is read from the remote again.
+        x_tip = git(origin, "rev-parse", "refs/heads/release/x").stdout.strip()
         code, out, err = started("12", "--grouping-value", "x")
         suite.ok("⛔ a value whose branch the remote holds is still cut from that branch",
-                 code == 0 and head_of("12") == tip, out + err)
+                 code == 0 and head_of("12") == x_tip, out + err)
+        x_code, x_base, _ = based("--grouping-value", "x")
+        y_code, y_base, _ = based("--grouping-value", "y")
         suite.ok("⛔ the pull-request base follows each: the branch, or the default",
-                 based("--grouping-value", "x")[:2] == (0, "release/x")
-                 and based("--grouping-value", "y")[:2] == (0, "main"),
-                 f"{based('--grouping-value', 'x')} {based('--grouping-value', 'y')}")
+                 (x_code, x_base, y_code, y_base) == (0, "release/x", 0, "main"),
+                 f"{x_code} {x_base} {y_code} {y_base}")
 
         # ⛔ Read on the remote, not in the clone: `one` never fetched `release/z`.
         git(two, "checkout", "--quiet", "-b", "release/z", "main")
@@ -6445,9 +6448,9 @@ def self_test() -> int:
         code, out, err = based("--grouping-value", "y", "--branch", "feature/11-x")
         suite.ok("⛔ a release branch created after the claim stops the base, naming both",
                  code == 1 and "`main`" in err and "`release/y`" in err, out + err)
-        twelve = based("--grouping-value", "x", "--branch", "feature/12-x")
+        t_code, t_base, t_err = based("--grouping-value", "x", "--branch", "feature/12-x")
         suite.ok("and a claim cut from the branch it still derives passes",
-                 twelve[:2] == (0, "release/x"), str(twelve))
+                 (t_code, t_base) == (0, "release/x"), f"{t_code} {t_base} {t_err}")
         stated.write_text(example)
 
         code, out, err = started("10")

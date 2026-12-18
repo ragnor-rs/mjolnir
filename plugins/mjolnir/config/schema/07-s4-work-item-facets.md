@@ -712,28 +712,19 @@ both keys named. It is refused only where `statuses` maps a terminal role at all
 a subset is § 4.2's legitimate case, and there is then no status for the close to write.
 
 **`has_own_acceptance` says where the bar lives, the one key here that changes what an item
-means.** Where a grouping carries criteria of its own it is a work item with children rather than
-a word on a label, so an item in it does not carry what the whole grouping is judged by — and a
-role reading the item alone is then holding a change to a bar nobody wrote there. Where it is false
-the grouping is a name and the bar is each item's own. Measured true on one project, which says
-*milestone-level* in the document itself beside a gate command of its own; the other two readings
-carry nothing about it, which is [§ 2](05-s2-code-host.md#2-code-host)'s absence of signal and not a measurement of
-`false`.
+means.** Where a grouping carries criteria of its own it is a work item with children, so an item
+in it does not carry what the whole grouping is judged by; where it is false the bar is each item's
+own. Measured true on one project, which says *milestone-level* beside a gate command of its own;
+the other two readings carry nothing, which is [§ 2](05-s2-code-host.md#2-code-host)'s absence of signal.
 
-**`ref_prefix` is what makes a ref named after a grouping readable without naming the grouping**,
-in the shape [§ 4.6](#46-priority)'s `label_prefix` already has. What the prefix composes, and the
-check that reads it, are [§ 5](08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)'s
-`grouping_ref_exists`, stated there. A grouping carrying a ref as a value of its own is not a
-carrier here: the one project found holding one keeps it in the grouping's own record, a file in a
-tree rather than anything a tracker holds, which is the shape
+**`ref_prefix` makes a ref named after a grouping readable without naming the grouping**, in the
+shape [§ 4.6](#46-priority)'s `label_prefix` has; its check is [§ 5](08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)'s
+`grouping_ref_exists`. A ref held as a grouping's own value is not a carrier: the one project found
+holding one keeps it in a file in a tree, which
 [`§ 3`](06-s3-tracker-port.md#the-trackerless-adapter-and-a-kind-with-no-implementation) declines to grow an adapter
-for. `revisit_when` is where a project records needing it.
-
-**`ref_absent` says what a value whose composed branch the remote does not hold is cut from**:
-`refuse`, the default, refuses the claim; `default` cuts it from the remote's default, as
-[§ 10](13-s10-branch-model.md#the-claim-on-a-work-item) states. It is refused without `ref_prefix`,
-and `default` is refused on a grouping a `grouping_ref_exists` entry names, which would refuse
-every value it admits.
+for. **`ref_absent`** is what a value whose composed branch the remote does not hold is cut from:
+`refuse`, the default, or the remote's `default`, by [§ 10](13-s10-branch-model.md#the-claim-on-a-work-item); it is
+refused without `ref_prefix`, and `default` beside a `grouping_ref_exists` entry for the grouping.
 
 ```yaml
 work_item:
