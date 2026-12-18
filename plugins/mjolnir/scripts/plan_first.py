@@ -574,11 +574,65 @@ def current_step(
     for place, step in enumerate(steps, start=1):
         named = [one for one in identifiers_in(step) if items is None or _bare(one) in items]
         valued = values_in(step, values)
-        if named and not valued and not any(open_one(one) for one in named):
+        if step_finished(named, valued, open_one):
             continue
         if named or valued:
             return place, named, valued
     return None, [], []
+
+
+def step_finished(named: list[str], valued: list[str], open_one: Callable[[str], bool]) -> bool:
+    """Whether a step is finished: it names items and no value, and none of them is open (§ 12).
+
+    The one rule both `current_step` and `spent` read, so a step one of them passes over as
+    finished is the step the other counts as finished.
+    """
+    return bool(named) and not valued and not any(open_one(one) for one in named)
+
+
+def spent(steps: list[str], values: list[str],
+          finished: Optional[Finished]) -> Optional[list[tuple[str, str]]]:
+    """Each item a spent plan names with the status it is done in; None where it is not spent.
+
+    ⛔ A plan is spent where at least one step names an item, every step naming an item or a
+    grouping value is finished by `step_finished`, and no step naming neither comes after the
+    last of those: a step such as *then the release* placed after the work is work the person
+    still owes, and one placed before it was overtaken by the work the person put after it
+    (§ 24). Every identifier a step names is read, with no ordering filter, since a done item is
+    usually one the ordering no longer offers. An item unread is not done, so a plan resting on
+    one is not spent. Read, never written: the plan file is the bookkeeping role's (§ 24).
+    """
+    if finished is None:
+        return None
+    open_one = _not_done(finished)
+    last_work = 0
+    done: list[tuple[str, str]] = []
+    for place, step in enumerate(steps, start=1):
+        named = identifiers_in(step)
+        valued = values_in(step, values)
+        if not named and not valued:
+            continue
+        if not step_finished(named, valued, open_one):
+            return None
+        last_work = place
+        for one in named:
+            status = finished(_bare(one))
+            if status is not None and all(_bare(one) != _bare(seen) for seen, _ in done):
+                done.append((one, status))
+    if not done or last_work < len(steps):
+        return None
+    return done
+
+
+def spent_said(plan: save.Plan, where: str, done: list[tuple[str, str]], naming: Namer) -> str:
+    """The one line a start and a load give over a spent plan: its date, its branch, its items."""
+    return (
+        f"The plan the person stated {plan['stated']}, recorded {where}, is spent: every step "
+        "naming work is finished ("
+        + "; ".join(f"{naming(one)} is {done_phrase(status)}" for one, status in done)
+        + "), so it is read as no plan. It stays in its file untouched, and the next plan a save "
+        "records keeps it under `replaced` (§ 24)."
+    )
 
 
 def read_grouping(root: str) -> Grouping:
@@ -840,6 +894,22 @@ def decide(
         blank["case"] = NO_PLAN
         blank["report"] = ["No plan is recorded, so the start goes on the ordering."]
         return blank
+    where = (
+        f"in the main checkout, on `{found['stated_on']}`, this branch having none of its own"
+        if found["from_checkout"] else f"on `{found['stated_on']}`"
+    )
+    done = finished or read_finished(root)
+    values = (grouper or read_grouping)(root)["values"]
+    read = held_titles(titles or read_titles(root))
+    name = namer_from(read)
+    all_done = spent(plan["steps"], values, done)
+    if all_done is not None:
+        # ⛔ A spent plan is the *No plan is recorded* case: the start goes on the ordering, and
+        # the plan file is left as it is (§ 12, § 24).
+        blank["case"] = NO_PLAN
+        blank["report"] = [spent_said(plan, where, all_done, name)
+                           + " So the start goes on the ordering."]
+        return blank
     candidates, why = (orderer or read_ordering)(root)
     blank["plan"] = plan
     blank["ordering_unread"] = None if candidates is not None else why
@@ -848,12 +918,9 @@ def decide(
         free, blank["dropped"] = free_only(
             list(candidates), (claims or read_claims)(root, list(candidates)))
     blank["candidates"] = list(free or [])
-    read = held_titles(titles or read_titles(root))
-    name = namer_from(read)
     blank["candidates_named"] = [name(one) for one in blank["candidates"]]
     blank["steps_named"] = _steps_named(plan["steps"], read, named_work.project_key(root))
     gate, ungated = (gating or read_gate)(root)
-    done = finished or read_finished(root)
     # The question is built whatever arm is taken: where the start takes an item and the gate
     # then stops every one it may take, this is the question it puts.
     question = question_for(plan, free, name, gate, ungated or UNGATED,
@@ -861,14 +928,10 @@ def decide(
                             read, named_work.project_key(root))
     blank["question"] = question
     confined_to: Optional[str] = None
-    where = (
-        f"in the main checkout, on `{found['stated_on']}`, this branch having none of its own"
-        if found["from_checkout"] else f"on `{found['stated_on']}`"
-    )
     dropped_lines = [f"Candidate {name(one['item'])} is not offered: {one['why']}."
                      for one in blank["dropped"]]
     place, named_here, valued = current_step(
-        plan["steps"], (grouper or read_grouping)(root)["values"], candidates, done)
+        plan["steps"], values, candidates, done)
     passed_over: list[str] = []
     if place is not None and len(valued) > 1 and not named_here:
         # A step naming two values -- *leave 0.2.0 for 0.3.0* -- has not said which one is the work.
@@ -1368,6 +1431,48 @@ def _holds_nothing_named(decider: Full) -> bool:
             and question is not None and question["options"][0]["claims"] == "5" and not asked)
 
 
+SpentDecider = Callable[[Reader, Finished], Decision]
+
+
+def _spent_real(reader: Reader, finished: Finished) -> Decision:
+    return decide("/nowhere", None, reader, _ordering_of(["5"]), titles=_titles,
+                  gating=lambda _root: (_gate_done, ""), claims=_claims({}),
+                  grouper=_grouping("0.2.0"), members=_members({}), finished=finished)
+
+
+def _holds_spent(decider: SpentDecider) -> bool:
+    """A plan whose every work step is finished reads as no plan, said spent; no other does.
+
+    § 24 → A spent plan: measured on 2026-12-18 (issue 768), a plan carried out in full stopped
+    every later start with nothing named on a question offering no claim for it.
+    """
+    both = decider(_recorded("finish #1", "then #2"), _finished({"1": "Done", "2": "Done"}))
+    said = "\n".join(both["report"])
+    if not (both["case"] == NO_PLAN and both["exit"] == GOES_ON and both["question"] is None
+            and both["take"] is None and "is spent" in said and "stated d," in said
+            and "#1" in said and "#2" in said and said.count("in `Done`") == 2):
+        return False
+    shapes = (
+        (("finish #1", "then #2"), {"1": "Done"}, False),
+        (("finish #1", "then the release"), {"1": "Done"}, False),
+        (("wait for the run", "then #1"), {"1": "Done"}, True),
+        (("finish #1", "then 0.2.0"), {"1": "Done"}, False),
+        (("upkeep", "then the release"), {}, False),
+    )
+    return all((decider(_recorded(*steps), _finished(done))["case"] == NO_PLAN) is reads_spent
+               for steps, done, reads_spent in shapes)
+
+
+def _kept_current(reader: Reader, finished: Finished) -> Decision:
+    """The planted violation: a reading that keeps a spent plan current."""
+    held = globals()["spent"]
+    globals()["spent"] = lambda *_args: None
+    try:
+        return _spent_real(reader, finished)
+    finally:
+        globals()["spent"] = held
+
+
 # A plan whose step 2 names an item already done, as measured on 2026-12-16 (issue 745).
 _DONE_PLAN = ("before all, test basic functions locally", "complete #12",
               "then deploy staging", "then smoke both")
@@ -1804,6 +1909,10 @@ def self_test() -> int:
                  not _holds_titled(steps_as_recorded, side),
                  "the titled check held a plan shown by number")
 
+        suite.ok("a reading that keeps a spent plan current is caught",
+                 not _holds_spent(_kept_current),
+                 "the spent check held a plan whose every work step is finished")
+
         def raw_first(plan: save.Plan, candidates: Optional[list[str]],
                       gate: Optional[Gate]) -> Question:
             return question_for(plan, candidates, None, None)
@@ -1851,6 +1960,9 @@ def self_test() -> int:
                  not _holds_cut_said(empty_as_none), "the cut check held an empty ordering")
 
         print("\nthe rule, held:")
+        suite.ok("a plan whose every work step is finished is read as no plan, said spent; a "
+                 "step owed after the work, an item open or unread, or a value step keeps it",
+                 _holds_spent(_spent_real))
         suite.ok("a done item is never offered to claim; a later open item is recommended from "
                  "its step; with none left the question says the step is done",
                  _holds_done_not_offered(_done_question))
