@@ -185,3 +185,10 @@ when the plan was stated; squash, rebase and merge commits each carry the merge 
 
 Looked up at:
 https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/about-pull-request-merges
+
+## A line between tool calls carries a finding or what is next, never a step that went as expected
+
+issue 784: the register table's row for text written before the reply, carried to every session by
+the rules hook
+
+Looked up at: https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide.md
