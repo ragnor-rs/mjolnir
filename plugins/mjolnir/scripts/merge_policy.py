@@ -410,6 +410,18 @@ def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
         return {"admits": False,
                 "why": f"the QA critic's pass carries open findings {', '.join(carried)} the person "
                        f"sent to the merge ask at the pass cap (§ 48), so the merge is asked"}
+    # A settled answer bound to a finding is a decision the person gave after the first edit, in
+    # answer to a refused pass: what it clears is put to them beside the merge, never admitted.
+    after = {reader.as_text(entry.get("id")) for entry in reader.as_blocks(bundle.get("settled"))
+             if "finding" in entry}
+    decided_after = [reader.as_text(entry.get("id"))
+                     for entry in reader.as_blocks(confirmed.get("answered"))
+                     if reader.as_text(entry.get("settled")) in after]
+    if decided_after:
+        return {"admits": False,
+                "why": f"the QA critic's pass keeps findings {', '.join(decided_after)} answered by "
+                       f"a decision the person gave after the first edit (§ 48), so the merge is "
+                       f"asked"}
     digest = reader.as_text(confirmed.get("bundle"))
     return {"admits": True, "bundle": digest, "head": reader.as_text(confirmed.get("head"))}
 
@@ -978,6 +990,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a pass carrying open findings to the merge ask falls back to the ask",
                    carried.get("admits") is False and "f2" in why(carried, "bundle"),
                    why(carried, "bundle"))
+        decided_after = _a_bundle()
+        decided_after["settled"] = [{"id": "s1", "answer": "the design prevails", "record": "r",
+                                     "by": "the person", "finding": "f3", "head": HEAD,
+                                     "pass": DIGEST, "taken": "t"}]
+        reader.as_block(decided_after["confirmed"]).update(
+            {"answered": [{"id": "f3", "claim": "the group shows six tags", "settled": "s1",
+                           "record": "r"}]})
+        after_edit = decided(bundle=decided_after)
+        check_that("a pass keeping a finding answered after the first edit falls back to the ask",
+                   after_edit.get("admits") is False and "f3" in why(after_edit, "bundle"),
+                   why(after_edit, "bundle"))
         moved = decided(tree_head=OTHER)
         check_that("a tree standing at another commit than the change's head falls back",
                    moved.get("admits") is False and "another commit" in why(moved, "bundle"),
