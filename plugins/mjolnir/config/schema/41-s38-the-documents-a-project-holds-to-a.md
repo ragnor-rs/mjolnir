@@ -19,11 +19,12 @@ documents:
     exempt: []                     # `[]` where no block is exempt
   budget:                          # optional: absent refuses no size, and the run prints the footprint
     chars_per_token: 4             # the characters one estimated token stands for
-    classes: []                    # one entry per class of file held to a target
-    baseline: []                   # each file and unit over its target today; `[]` where none is
+    classes: []                    # one entry per class of file held to a target; refused under none
+    baseline: []                   # each file and unit over its target today; refused under none
     reseed: "…"                    # optional: where the person's ruling on a re-seed is recorded
-    always_loaded:                 # optional: absent holds no always-loaded total
+    always_loaded:                 # optional under list, required under none
       frontmatter: []              # globs whose leading frontmatter every session is handed
+      rules: ["CLAUDE.md"]         # globs of rules files every session is handed whole
       commands: []                 # commands whose output every session is handed
       tokens: 6000                 # the ceiling, held only to shrink
       target: 3000                 # reported and never refused
@@ -281,7 +282,7 @@ it as it fills.
 | a file | its text after a leading frontmatter block, in lines and in estimated tokens |
 | a unit | a `##` or `###` heading's own text, down to the next `#`, `##` or `###` heading, named by the anchor the host gives the heading, its `-1` suffix on a repeat included |
 | an estimated token | the characters divided by `chars_per_token`, rounded down |
-| the always-loaded total | the frontmatter of every tracked file `always_loaded.frontmatter` matches, and what each `always_loaded.commands` entry prints, run from the code root with its `input` on standard input, summed and estimated in tokens |
+| the always-loaded total | the frontmatter of every tracked file `always_loaded.frontmatter` matches, the whole of every [rules file](#the-rules-files-every-session-is-handed-whole) `always_loaded.rules` matches, and what each `always_loaded.commands` entry prints, run from the code root with its `input` on standard input, summed and estimated in tokens |
 
 A **class** names the tracked files it holds and a target for each: `lines` and `tokens` for a whole
 file, `unit_lines` and `unit_tokens` for any one unit in it. A target omitted holds nothing of that
@@ -304,7 +305,7 @@ ceiling and its target:
 | shrinks a baselined file or unit to its target | an entry whose file or unit no longer needs one: it comes off the baseline in the same change |
 | leaves an entry naming nothing a class holds | an entry for a file that is gone, a unit whose heading is gone, or a unit of a class with no unit target |
 | leaves a governed document no class holds | the document, which would otherwise have no target at all |
-| grows the always-loaded total above its ceiling | the total, the ceiling and every file and command making it up |
+| grows the always-loaded total above its ceiling | the total, the ceiling, every file and command making it up, and each rules file's largest `##` units |
 | raises a ceiling, a target or `chars_per_token`, adds an entry, or drops a glob, a command or a class, against the base | the key, its value at the base and its value now |
 | states a first budget naming a file or a unit the change adds or edits | the entry, which could be over because of the change |
 | carries a paragraph that asks for a re-seed without naming the offset and why it could not hold, and one that offers it beside the offset | the document and the paragraph's line |
@@ -345,15 +346,43 @@ A ceiling a change leaves above the file's new size is not refused. The run prin
 to write, and how far each baselined file and unit still is from its target, so a change that
 shrinks a file shows its progress in the build log.
 
-A glob or a command the base states and the change no longer does — in a class's `files`, in
-`always_loaded.frontmatter` or `always_loaded.commands` — is read as a narrowing and refused with
-the rest of the table's last-but-two row, since a file taken out of every class is a file taken off
-every target. What the check deliberately does not hold is stated once, with the carrier's other
-limits, in
+A glob or a command the base states and the change no longer does — in a class's `files` or
+under `always_loaded` — is read as a narrowing and refused with the rest of the table's
+last-but-two row, since a file taken out of every class is a file taken off every target. What the
+check deliberately does not hold is stated once, with the carrier's other limits, in
 [`single-source-of-truth.md`](../../../../docs/single-source-of-truth.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks).
 
 A project stating no `budget` gets the footprint — each governed document's lines and characters —
 and nothing is refused, so the run never reads as holding a size nobody stated.
+
+### The rules files every session is handed whole
+
+A rules file is one the harness loads whole into every session before any work: a `CLAUDE.md` at
+the code root, an `AGENTS.md` for a harness reading that name, a `.claude/rules/` file with no path
+condition. Measured on one adopting project, its `CLAUDE.md` of about 121k characters put the
+first request of every session at 86k tokens where this repository's sat at 38k, and every request
+after it carried the file again as a cache read. A total counting frontmatter alone read 0 for it.
+
+- **Counted whole**, frontmatter or not. A file whose frontmatter states `paths` is not counted:
+  the harness loads it only once a file it matches is read.
+- **A file an `@` import pulls in counts toward the file importing it**, once, resolved relative to
+  that file, outside fences and code spans. An import naming no tracked file is not counted. An
+  HTML comment the harness strips and an import past its last hop are, so the count errs high.
+- **A `CLAUDE.md` in a directory above the code root is reported, never held.** The host's run
+  checks out the repository alone, so setup and the adoption check, which run on the machine,
+  read it and add it to the total they report beside the one held.
+- **A total above its target names what to move.** The report names each rules file, its size and
+  the fewest of its largest `##` units that would bring the total back, and proposes moving them
+  into files read on demand, each with a line in the rules file saying when to read it. A total
+  above its ceiling names the same in its red. The target is still never refused.
+
+⛔ **The ceiling is stated by every configuration setup writes**, the person's ruling recorded at
+[ruling 90](../../../../docs/divergences-and-rulings.md#90-a-rules-file-every-session-is-handed-counted-against-a-ceiling-every-project-states).
+setup proposes the block from a measurement — the ceiling at the total held, the target at the size
+once every `##` unit of a rules file has moved out — and refuses to write a configuration stating no
+`always_loaded.tokens`, naming the key. The adoption check reports a project stating none as not
+ready. The shared reader does not refuse it, so a configuration already written keeps running every
+role until it is written again.
 ### A run of words two documents share, reported and never held
 
 A sentence copied from one governed document into another reads as a rule where it lands, cites
@@ -414,11 +443,14 @@ wherever this facet is carried
 
 ### `carrier: none`, and the configurations this key refuses
 
-A project whose prose nothing holds states `carrier: none` with its reason, and gets no check. The
-reader names it among what is unavailable, with the consequence rather than the key alone. A reader
-asked what holds a document then answers *nothing is stated* rather than *the documents are
-consistent*. ⚠️ **`graph: []` is the wrong spelling of it**: that reads as a project that governs
-documents and has not written its rows yet.
+A project whose prose nothing holds states `carrier: none` with its reason, and gets no check of
+its documents. ⛔ **Its `budget` is still read**, carrying `chars_per_token`, `always_loaded` and
+`reseed` alone, since no file is governed for a class or an entry to hold: the run holds the
+always-loaded total and its ratchet exactly as under `list`, and the install step writes its gate.
+The reader names it among what is unavailable, with the consequence rather than the key alone. A
+reader asked what holds a document then answers *nothing is stated* rather than *the documents
+are consistent*. ⚠️ **`graph: []` is the wrong spelling of it**: that reads as a project that
+governs documents and has not written its rows yet.
 
 Stated as a list, the block states every key and none is defaulted, `exempt_targets`,
 `box_diagrams`, `budget` and `copied_words` excepted, each for the reason its own subsection states —

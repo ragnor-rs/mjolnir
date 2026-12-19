@@ -177,3 +177,9 @@ issue 773: the merge ask, the plan question and the try-it check ran their facts
 blank line now sets each group apart
 
 Given on: issue 773
+
+## A rules file loaded whole counts with its @ imports; one scoped by paths frontmatter does not
+
+issue 787: the always-loaded total counting CLAUDE.md, AGENTS.md and .claude/rules files
+
+Looked up at: https://code.claude.com/docs/en/memory

@@ -68,6 +68,13 @@ value [§ 50](53-s50-an-items-legs-run-as-one-pipeline-and.md#where-the-workflow
 does not resolve. Where the project's file is refused,
 whether it needs the plugin is reported unestablished, never as a file that states nothing.
 
+⛔ **A project whose own file states no always-loaded ceiling is not ready**, the reason naming
+`documents.budget.always_loaded.tokens` —
+[§ 38 → The rules files every session is handed whole](41-s38-the-documents-a-project-holds-to-a.md#the-rules-files-every-session-is-handed-whole).
+Every target's always-loaded total is reported beside it, through the same count the documents run
+holds, with each `CLAUDE.md` above the tree and the units to move where the total is above a
+stated target.
+
 A project's own facts and a probe of the port are kept apart. A target that has written
 no configuration can still have its port asked, through a configuration the invocation names or the
 shipped example for a kind — and ⛔ **nothing read that way is ever reported as that project's own**.

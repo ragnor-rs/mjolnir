@@ -515,6 +515,22 @@ documents:
   # build writes its API reference under `site/`, which no index holds, and the runbook links into
   # it — so that target is exempt from the link check and every other target is held.
   exempt_targets: ["site/**"]
+  # § 38's budget: each document's sections held to a target, and the text every session is
+  # handed before any work, this project's `CLAUDE.md` among it, held to a ceiling at today's
+  # size. ⛔ Setup writes no configuration without that ceiling.
+  budget:
+    chars_per_token: 4
+    classes:
+      - name: "document"
+        files: ["*.md", "docs/**/*.md"]
+        unit_tokens: 2000
+    baseline: []
+    always_loaded:
+      frontmatter: [".claude/skills/*/SKILL.md"]
+      rules: ["CLAUDE.md", ".claude/rules/**"]
+      commands: []
+      tokens: 6000
+      target: 3000
 
 # § 39's live arm, and the one example that carries it. The specification is a tree in this
 # repository and the release branch for each version carries it as it stood there, so a filing
