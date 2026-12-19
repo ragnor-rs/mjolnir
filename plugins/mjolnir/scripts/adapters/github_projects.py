@@ -1987,6 +1987,31 @@ def open_groupings(*, grouping: Block) -> Block:
     }
 
 
+def read_grouping_released(value: str, *, grouping: Block) -> Block:
+    """Whether the milestone a grouping's value names is closed, the release's own mark (§ 3).
+
+    ⛔ **Answered for a grouping held in the milestone, and absent for every other
+    shape**: a closed milestone is the mark plain issues read on the same host,
+    while a field's option or a label on a card is a value with no mark at all.
+    A value the repository holds no milestone under is refused by name, as
+    `grouping_items` refuses it, so a caller reads it as unread rather than open.
+    """
+    carrier = (grouping or {}).get("carrier")
+    if carrier != "native_milestone":
+        raise port.AbsentForShape(
+            f"the `{(grouping or {}).get('name')}` grouping is held in a {carrier!r} "
+            "carrier, and a released mark is read here only on a milestone -- a field's "
+            "option or a label carries none."
+        )
+    held = milestone.named(_repository_milestones(), value, _repo())
+    return {
+        "grouping": (grouping or {}).get("name"),
+        "value": held.get("title"),
+        "state": held.get("state"),
+        "released": str(held.get("state", "")).lower() == "closed",
+    }
+
+
 def _milestone_items(value: str, grouping: Block) -> Block:
     """The issues one milestone holds, and what a board holds that it cannot.
 
@@ -2237,6 +2262,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "advance_on_merge": advance_on_merge,
     "grouping_items": grouping_items,
     "open_groupings": open_groupings,
+    "read_grouping_released": read_grouping_released,
     # ⛔ The operations this tracker has nothing to implement against are named
     # once, below, and read from there by the suite.
 })
@@ -2255,11 +2281,6 @@ ADAPTER = port.Adapter(binder=bind, operations={
 # names the step and the address, carries on, and reports the grouping still
 # open. ⛔ Not implemented against the iteration's dates, which would be this
 # module inventing a release out of a calendar.
-#
-# `read_grouping_released` moves with it: the reading is the mark that write makes
-# read back, and a field value carries no mark to read. ⚠️ So § 3's fallback is
-# what a plan step resting on a value gets here: the value reads not released and
-# the step stays current.
 #
 # `create_grouping` is that same argument one act earlier and is absent for the
 # same reason: an iteration is an **option on the board's own field**, so bringing
@@ -2288,7 +2309,6 @@ ADAPTER = port.Adapter(binder=bind, operations={
 DELIBERATELY_ABSENT = (
     "create_label",
     "mark_grouping_released",
-    "read_grouping_released",
     "create_grouping",
     "read_current_grouping",
     "link_relation",

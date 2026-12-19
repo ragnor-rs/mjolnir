@@ -337,19 +337,24 @@ def _stops(gate: Gate, item: str, naming: Namer) -> tuple[list[str], Optional[st
 
 def finished_steps(steps: list[str], finished: Optional[Finished],
                    naming: Namer, values: Sequence[str] = (),
-                   released: Optional[Released] = None) -> list[str]:
+                   released: Optional[Released] = None,
+                   offered: Optional[Sequence[str]] = None) -> list[str]:
     """Each finished step, said with every item and its status, or with its value and the reading.
 
     ⛔ Done is the tracker's terminal role (`read_finished`), never a status word matched here. A
     step with one item not done, or not read, is not finished. ⛔ A step naming one value of
     `values` and no item is finished where `released` reads the value released (§ 12); it is said
-    in one clause, with no colon, so the question's line carries the value and the reading.
+    in one clause, with no colon, so the question's line carries the value and the reading. ⛔ An
+    item there is one `offered` lists, by `current_step`'s own reading, so the two agree on which
+    steps name a value and no item; with `offered` None every identifier counts, as there.
     """
+    items = None if offered is None else {_bare(one) for one in offered}
     said: list[str] = []
     for place, step in enumerate(steps, start=1):
         named = identifiers_in(step)
         valued = values_in(step, list(values))
-        if not named and len(valued) == 1 and released is not None:
+        offered_here = [one for one in named if items is None or _bare(one) in items]
+        if not offered_here and len(valued) == 1 and released is not None:
             reading = released(valued[0])
             if reading is not None:
                 said.append(f"step {place} is done, {valued[0]} {reading}")
@@ -370,7 +375,8 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
                  finished: Optional[Finished] = None,
                  titles: Optional[Titler] = None, key: Optional[str] = None,
                  held: Optional[tuple[str, Sequence[tuple[str, str]]]] = None,
-                 values: Sequence[str] = (), released: Optional[Released] = None) -> Question:
+                 values: Sequence[str] = (), released: Optional[Released] = None,
+                 offered: Optional[Sequence[str]] = None) -> Question:
     """The question a recorded plan puts: the plan's item, the ordering's candidate, or other work.
 
     ⛔ Nothing here decides whether the ordering's candidate serves the plan: that is the
@@ -397,7 +403,7 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     item, place, unchecked, missing = recommend(plan["steps"], candidates, finished)
     if held is not None:
         item, missing = None, []
-    done_steps = finished_steps(plan["steps"], finished, naming, values, released)
+    done_steps = finished_steps(plan["steps"], finished, naming, values, released, offered)
     first: Optional[str] = None
     first_unchecked: Optional[str] = None
     passed_over: list[str] = []
@@ -933,7 +939,8 @@ def decide(
     # then stops every one it may take, this is the question it puts.
     question = question_for(plan, free, name, gate, ungated or UNGATED,
                             read_yielding(root) if gating is None else (), done,
-                            read, named_work.project_key(root), values=values, released=shipped)
+                            read, named_work.project_key(root), values=values, released=shipped,
+                            offered=candidates)
     blank["question"] = question
     confined_to: Optional[str] = None
     where = (
@@ -996,7 +1003,7 @@ def decide(
         question = question_for(plan, free, name, gate, ungated or UNGATED,
                                 read_yielding(root) if gating is None else (), done,
                                 read, named_work.project_key(root), held=(heading, items),
-                                values=values, released=shipped)
+                                values=values, released=shipped, offered=candidates)
         confined_to = value
         blank["question"] = question
         take = takeable[0] if takeable else None
@@ -2000,12 +2007,13 @@ def self_test() -> int:
         suite.ok("an empty ordering reported as no candidate admitted is caught",
                  not _holds_cut_said(empty_as_none), "the cut check held an empty ordering")
 
+        reads_items = current_step
+
         def items_only(steps: list[str], values: list[str], offered: Optional[list[str]] = None,
                        finished: Optional[Finished] = None, released: Optional[Released] = None
                        ) -> tuple[Optional[int], list[str], list[str]]:
             return reads_items(steps, values, offered, finished)
 
-        reads_items = globals()["current_step"]
         globals()["current_step"] = items_only
         try:
             ignored = _holds_released_passed(released_from(_Marks(), "grouping"))
@@ -2064,6 +2072,15 @@ def self_test() -> int:
                      "failed" if value == "0.2.0" else value)))
         suite.ok("released is a performed answer saying so; open, failed, absent and raised are "
                  "not", _holds_released_read(released_from))
+        unoffered = ["wait while 0.2.0 ships, see #774", "then #12"]
+        shipped_only: Released = lambda value: "reads released" if value == "0.2.0" else None
+        suite.ok("a value step naming an identifier the ordering does not offer is passed over "
+                 "and said done alike, by one reading of which identifiers are items",
+                 current_step(unoffered, ["0.2.0", "0.3.0"], ["12"], _finished({}),
+                              shipped_only)[0] == 2
+                 and any(one.startswith("step 1 is done, 0.2.0")
+                         for one in finished_steps(unoffered, _finished({}), _unasked,
+                                                   ["0.2.0", "0.3.0"], shipped_only, ["12"])))
         suite.ok("a step naming items and a value keeps the item reading, the value released",
                  current_step(["work #12 in 0.2.0"], ["0.2.0"], None, _finished({}),
                               lambda _value: "reads released") == (1, ["12"], ["0.2.0"]))

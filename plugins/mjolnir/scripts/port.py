@@ -4880,64 +4880,63 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
     # for one value. ⛔ A read, so the block reaches the implementation with no
     # writer consulted, a value is required, and an absent capability is the
     # fallback -- the value read not released -- never a refusal or a failure.
-    if READ_RELEASED in stated:
-        def _reads_mark(*args: object, **kwargs: object) -> object:
-            return {"grouping": _record(kwargs.get("grouping") or {}).get("name"),
-                    "value": args[0] if args else None,
-                    "released": bool(args) and args[0] == "a closed value"}
+    # ⚠️ Unguarded, as the mark's cases above are: a § 3 table that lost the row
+    # reddens here rather than skipping the contract.
+    def _reads_mark(*args: object, **kwargs: object) -> object:
+        return {"grouping": _record(kwargs.get("grouping") or {}).get("name"),
+                "value": args[0] if args else None,
+                "released": bool(args) and args[0] == "a closed value"}
 
-        reading = Port(
-            _with_grouping(
-                [{"name": "a status", "role": a_role, "writer": DEPLOY}],
-                {a_grouping: {CLOSED_BY: NEVER}},
-            ),
-            spec,
-            adapter=Adapter({READ_RELEASED: _reads_mark}),
-            stated=stated,
-        )
-        closed_value = reading.released_in(a_grouping, "a closed value")
-        open_value = reading.released_in(a_grouping, "an open value")
-        check(
-            f"`{READ_RELEASED}` hands the block and the value over, whoever closes the "
-            "grouping: a planted closed value reads released and an open one does not",
-            closed_value.performed and open_value.performed
-            and _record(closed_value.result).get("released") is True
-            and _record(open_value.result).get("released") is False
-            and _record(closed_value.result).get("grouping") == a_grouping
-            and closed_value.grouping == a_grouping,
-            f"got {str(closed_value)!r} and {str(open_value)!r}",
-        )
-        unasked = _refused(lambda: reading.released_in(a_grouping))
-        check(
-            f"`{READ_RELEASED}` asked with no value is refused, naming § 4.8's `current`",
-            unasked == f"{config.GROUPING_KEY}.{CURRENT}",
-            f"reported {unasked!r}",
-        )
-        unreadable = Port(
-            _with_grouping(
-                [{"name": "a status", "role": a_role, "writer": DEPLOY}],
-                {a_grouping: {CLOSED_BY: NEVER}},
-            ),
-            spec,
-            adapter=Adapter(),
-            stated=stated,
-        ).released_in(a_grouping, "a closed value")
-        check(
-            f"a tracker with no `{READ_RELEASED}` comes back with § 3's fallback",
-            not unreadable.performed and not unreadable.refused and not unreadable.failed
-            and unreadable.detail == stated[READ_RELEASED],
-            f"got {str(unreadable)!r}",
-        )
-        # ⛔ Every installed implementation, read off the registry rather than a
-        # list here: each one answers the reading, or is named taking the fallback.
-        for kind, installed in sorted(load_adapters(spec).items()):
-            answers = installed.implements(READ_RELEASED)
-            check(
-                f"`{kind}` " + (f"answers `{READ_RELEASED}`" if answers else
-                                f"leaves `{READ_RELEASED}` to § 3's fallback: "
-                                + stated[READ_RELEASED].split(", so")[0]),
-                answers or bool(stated[READ_RELEASED]),
-            )
+    reading = Port(
+        _with_grouping(
+            [{"name": "a status", "role": a_role, "writer": DEPLOY}],
+            {a_grouping: {CLOSED_BY: NEVER}},
+        ),
+        spec,
+        adapter=Adapter({READ_RELEASED: _reads_mark}),
+        stated=stated,
+    )
+    closed_value = reading.released_in(a_grouping, "a closed value")
+    open_value = reading.released_in(a_grouping, "an open value")
+    check(
+        f"`{READ_RELEASED}` hands the block and the value over, whoever closes the "
+        "grouping: a planted closed value reads released and an open one does not",
+        closed_value.performed and open_value.performed
+        and _record(closed_value.result).get("released") is True
+        and _record(open_value.result).get("released") is False
+        and _record(closed_value.result).get("grouping") == a_grouping
+        and closed_value.grouping == a_grouping,
+        f"got {str(closed_value)!r} and {str(open_value)!r}",
+    )
+    unasked = _refused(lambda: reading.released_in(a_grouping))
+    check(
+        f"`{READ_RELEASED}` asked with no value is refused, naming § 4.8's `current`",
+        unasked == f"{config.GROUPING_KEY}.{CURRENT}",
+        f"reported {unasked!r}",
+    )
+    unreadable = Port(
+        _with_grouping(
+            [{"name": "a status", "role": a_role, "writer": DEPLOY}],
+            {a_grouping: {CLOSED_BY: NEVER}},
+        ),
+        spec,
+        adapter=Adapter(),
+        stated=stated,
+    ).released_in(a_grouping, "a closed value")
+    check(
+        f"a tracker with no `{READ_RELEASED}` comes back with § 3's fallback",
+        not unreadable.performed and not unreadable.refused and not unreadable.failed
+        and unreadable.detail == stated[READ_RELEASED],
+        f"got {str(unreadable)!r}",
+    )
+    # Every installed implementation, read off the registry rather than a list
+    # here, listed as answering the reading or taking the fallback. ⚠️ A listing
+    # and not a check: either answer is a legitimate one, so nothing here could
+    # redden, and each implementation's own suite holds what it answers.
+    for kind, installed in sorted(load_adapters(spec).items()):
+        print(f"  list  `{kind}` " + (
+            f"answers `{READ_RELEASED}`" if installed.implements(READ_RELEASED)
+            else f"leaves `{READ_RELEASED}` to § 3's fallback: {stated[READ_RELEASED]}"))
     currents = config.facts_for(f"{config.GROUPING_KEY}.{CURRENT}")
     check(
         f"the surface states the `{config.GROUPING_KEY}.{CURRENT}` set these arms read",
