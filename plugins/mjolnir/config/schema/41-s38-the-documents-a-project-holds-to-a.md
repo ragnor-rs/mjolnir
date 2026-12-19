@@ -22,9 +22,9 @@ documents:
     classes: []                    # one entry per class of file held to a target; refused under none
     baseline: []                   # each file and unit over its target today; refused under none
     reseed: "…"                    # optional: where the person's ruling on a re-seed is recorded
-    always_loaded:                 # optional under list, required under none
+    always_loaded:                 # required where no class is stated
       frontmatter: []              # globs whose leading frontmatter every session is handed
-      rules: ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", ".claude/rules/**"]  # handed whole
+      rules: ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", ".claude/rules/**/*.md"]  # handed whole
       commands: []                 # commands whose output every session is handed
       tokens: 6000                 # the ceiling, held only to shrink
       target: 3000                 # reported and never refused
@@ -304,7 +304,7 @@ ceiling and its target:
 | grows a file or a unit the baseline does not name above its target | its size above the class's target, and no entry |
 | shrinks a baselined file or unit to its target | an entry whose file or unit no longer needs one: it comes off the baseline in the same change |
 | leaves an entry naming nothing a class holds | an entry for a file that is gone, a unit whose heading is gone, or a unit of a class with no unit target |
-| leaves a governed document no class holds | the document, which would otherwise have no target at all |
+| leaves a governed document no class holds, where the budget states a class | the document, which would otherwise have no target at all |
 | grows the always-loaded total above its ceiling | the total, the ceiling, every file and command making it up, and each rules file's largest `##` units |
 | raises a ceiling, a target or `chars_per_token`, adds an entry, or drops a glob, a command or a class, against the base | the key, its value at the base and its value now |
 | states a first budget naming a file or a unit the change adds or edits | the entry, which could be over because of the change |
@@ -446,7 +446,9 @@ wherever this facet is carried
 A project whose prose nothing holds states `carrier: none` with its reason, and gets no check of
 its documents. ⛔ **Its `budget` is still read**, stating no class and no baseline, since no file
 is governed for one to hold: the run holds the always-loaded total and its ratchet exactly as
-under `list`, and the install step writes its gate.
+under `list`, and the install step writes its gate. Under `list` a budget may state no class
+either, holding that total alone: its governed documents are then held to no size, as with no
+budget, and the run prints their footprint beside the total.
 The reader names it among what is unavailable, with the consequence rather than the key alone. A
 reader asked what holds a document then answers *nothing is stated* rather than *the documents
 are consistent*. ⚠️ **`graph: []` is the wrong spelling of it**: that reads as a project that

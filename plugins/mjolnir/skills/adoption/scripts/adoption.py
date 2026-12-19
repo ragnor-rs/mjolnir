@@ -693,9 +693,8 @@ def tracker_evidence(claude_dir: str) -> str:
     )
 
 
-# The key a target's configuration must state to be ready (§ 38, the person's ruling on issue
-# 787): the ceiling on the text every session is handed, its `CLAUDE.md` among it.
-ALWAYS_LOADED_CEILING = "documents.budget.always_loaded.tokens"
+# The key a target's configuration must state to be ready, the reader's own name for it.
+ALWAYS_LOADED_CEILING = config.ALWAYS_LOADED_CEILING
 
 
 def always_loaded(project_dir: str, loaded: config.Config | None) -> bool:
@@ -716,8 +715,9 @@ def always_loaded(project_dir: str, loaded: config.Config | None) -> bool:
     else:
         above = [f"{config.as_block(one).get('file')} {config.as_block(one).get('tokens')}"
                  for one in config.as_blocks(measured.get("parents"))]
-        print(line("always-loaded", f"{held} tokens held in the tree"
-                   + (f"; above it, reported and not held: {', '.join(above)}" if above else "")
+        beside = (f"; untracked or above the tree, reported and not held: {', '.join(above)}"
+                  if above else "")
+        print(line("always-loaded", f"{held} tokens held in the tree{beside}"
                    + f" — {', '.join(config.as_texts(measured.get('parts'))) or 'nothing'}"))
         for said in config.as_texts(measured.get("above_target")):
             print(line("", f"above the target: {said}"))
@@ -1651,8 +1651,8 @@ def self_test() -> int:
         code, text = run([unceiled, "--carriers", carriers_file, "--no-host"])
         check("a project stating no always-loaded ceiling is NOT READY, exit 1, naming the key",
               code == 1 and "NOT READY" in text and ALWAYS_LOADED_CEILING in text)
-        check("and every target's always-loaded total is reported",
-              "always-loaded" in text and "tokens held in the tree" in text)
+        check("and its always-loaded total is reported unread, never as nothing held",
+              "always-loaded             unread" in text and "tokens held in the tree" not in text)
 
         real_carriers = shipped_carriers
 

@@ -216,17 +216,17 @@ person's yes it is written as `type_check.baseline` through step 4's write, key 
 reading that could not be taken, and exit 3 a configuration stating no checker. Either way its
 `reason` is said and no baseline is proposed.
 
-**The always-loaded ceiling is proposed from a measurement too**, and step 4's write refuses a
-configuration stating none —
-[`§ 38 → The rules files every session is handed whole`](../../config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-rules-files-every-session-is-handed-whole):
+**The always-loaded ceiling arrives with step 2's proposal**, measured from the tree, since step
+4's write refuses a configuration stating none —
+[`§ 38 → The rules files every session is handed whole`](../../config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-rules-files-every-session-is-handed-whole).
+Where the person asks for it measured again, a rules file having changed since:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" measure-always-loaded --skills-root <skills-root>
 ```
 
-Its `proposed` block is shown with `held`, `parts`, each `parents` file reported and not held, and
-any `above_target` line, then put as one question, write it or not. On the person's yes it is
-written under `documents.budget` through step 4's write.
+Its `held`, `parts`, each `parents` file reported and not held, and any `above_target` line are
+shown with the `proposed` block, put as one question, and written on a yes through step 4's write.
 
 **Where a baseline is stated**, whether written now or already there, the burn-down is offered:
 

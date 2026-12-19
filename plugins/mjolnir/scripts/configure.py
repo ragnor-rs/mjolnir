@@ -4079,8 +4079,26 @@ def _end_of(lines: list[str], at: int, indent: int) -> int:
     return len(lines) if ended is None else ended
 
 
-# The key a configuration this step writes must state (§ 38, the person's ruling on issue 787).
-ALWAYS_LOADED_CEILING = "documents.budget.always_loaded.tokens"
+# The key a configuration this step writes must state, the reader's own name for it.
+ALWAYS_LOADED_CEILING = config.ALWAYS_LOADED_CEILING
+
+
+_NO_CEILING = (
+    f"`{ALWAYS_LOADED_CEILING}` is not stated, so nothing holds the text every session is "
+    "handed before any work -- a rules file such as `CLAUDE.md` among it. "
+    "`configure.py measure-always-loaded` proposes the block at the measured total (§ 38). "
+    "Nothing was written."
+)
+
+
+def _no_ceiling(text: str, skills_root: str, private: Block, tracked: Block) -> bool:
+    """Whether a configuration's text, as the reader resolves it, states no always-loaded ceiling."""
+    try:
+        resolved = config.load_text(text, skills_root, check_paths=False,
+                                    private_layer=private if _named_blocks(tracked) else None)
+    except (ConfigError, OSError):
+        return False
+    return resolved.get(ALWAYS_LOADED_CEILING) is None
 
 
 def measure_always_loaded(skills_root: str) -> Block:
@@ -4202,6 +4220,11 @@ def write(skills_root: str, answers: Block, *, dry_run: bool = False) -> Written
                 "keys are named for whoever edits the file."
             )
             return answer
+        # ⛔ Before the no-op arm: a file already carrying every answer and no ceiling is
+        # refused too, never read as holding (§ 38).
+        if not changed and _no_ceiling(composed, skills_root, private, tracked):
+            answer["report"].append(_NO_CEILING)
+            return answer
         if not changed:
             answer["holds"] = True
             answer["report"].append(
@@ -4236,12 +4259,7 @@ def write(skills_root: str, answers: Block, *, dry_run: bool = False) -> Written
     # ⛔ The person's ruling on issue 787: a configuration stating no always-loaded ceiling
     # is refused here and in the adoption check, never in the reader every role runs (§ 38).
     if loaded.get(ALWAYS_LOADED_CEILING) is None:
-        answer["report"].append(
-            f"`{ALWAYS_LOADED_CEILING}` is not stated, so nothing holds the text every session "
-            "is handed before any work -- a rules file such as `CLAUDE.md` among it. "
-            "`configure.py measure-always-loaded` proposes the block at the measured total "
-            "(§ 38). Nothing was written."
-        )
+        answer["report"].append(_NO_CEILING)
         return answer
     # ⛔ A key the project resolves from § 28's own file is **not** read back
     # here, and that is the facet rather than a gap: the tracked file states its
@@ -5260,7 +5278,9 @@ def propose(
         block = config.as_block(measured.get("proposed"))
         if measured.get("held") is not None and block:
             budget = config.as_block(config.as_block(proposal["documents"]).get("budget"))
-            budget.setdefault("chars_per_token", block.get("chars_per_token"))
+            # ⛔ The estimate the ceiling was measured in, never a sibling's: a ceiling in
+            # other units reds or slacks on the first run over an unchanged tree.
+            budget["chars_per_token"] = block.get("chars_per_token")
             budget["always_loaded"] = block.get("always_loaded")
             config.as_block(proposal["documents"])["budget"] = budget
             sources["documents.budget.always_loaded"] = (
@@ -6656,6 +6676,17 @@ def self_test() -> int:
           isinstance(proposed_block.get("target"), int)
           and int(str(proposed_block.get("target"))) < int(str(measured.get("held"))),
           f"{proposed_block}")
+    proposed_here = propose(ruled, None)
+    check("setup's proposal carries that block, the ceiling at the measured total",
+          _at(proposed_here["proposal"], ALWAYS_LOADED_CEILING) == measured.get("held")
+          and _at(proposed_here["proposal"], "documents.budget.always_loaded.rules")
+          == proposed_block.get("rules"),
+          f"{config.as_block(proposed_here['proposal'].get('documents')).get('budget')}")
+    answered_ceiling: Block = {"documents": {"budget": {"always_loaded": {"tokens": 7}}}}
+    kept_answer = propose(ruled, answered_ceiling)
+    check("and a ceiling the person's answers state is kept rather than measured over",
+          _at(kept_answer["proposal"], ALWAYS_LOADED_CEILING) == 7,
+          f"{config.as_block(kept_answer['proposal'].get('documents')).get('budget')}")
     unceiled = _drop(_an_example("none.yaml"), "documents.budget")
     refused_write = write(ruled, unceiled)
     check("its write refuses answers stating no always-loaded ceiling, naming the key",
@@ -6666,6 +6697,17 @@ def self_test() -> int:
     ceiled_write = write(ruled, _an_example("none.yaml"))
     check("and with the ceiling stated the write holds", ceiled_write["holds"],
           f"said {ceiled_write['report']!r}")
+    # ⛔ A file already carrying every answer and no ceiling is refused, never read as a no-op.
+    bare = _a_tree({})
+    rendered_bare = render(surface_text, routed(surface_text, unceiled)[0])
+    os.makedirs(os.path.dirname(os.path.join(bare, config.CONFIG_PATH)), exist_ok=True)
+    with open(os.path.join(bare, config.CONFIG_PATH), "w", encoding="utf-8") as handle:
+        handle.write(rendered_bare)
+    unchanged_write = write(bare, unceiled)
+    check("a write over a file already carrying every answer and no ceiling is refused",
+          not unchanged_write["holds"]
+          and any(ALWAYS_LOADED_CEILING in line for line in unchanged_write["report"]),
+          f"said {unchanged_write['report']!r}")
     over_target = measure_always_loaded(ruled)
     above = config.as_texts(over_target.get("above_target"))
     check("a total above the stated target names the file, its `##` units and the move, "

@@ -1537,18 +1537,21 @@ def _imports(path: str, text: str) -> list[str]:
     return found
 
 
-def _rule(subject: Subject, path: str) -> tuple[int, list[str]]:
+def _rule(subject: Subject, path: str, seen: list[str]) -> tuple[int, list[str]]:
     """A rules file's characters with every tracked file its imports reach, and those files.
 
-    ⛔ An import is counted toward the file that imports it, once, whatever the depth: the
-    harness loads it with that file. An import naming no tracked file is not counted.
+    ⛔ An import is counted toward the file that imports it, once in the whole total, whatever
+    the depth: the harness loads it with that file and loads no file twice. A file already in
+    `seen`, another rules file's import or a rules file of its own, is not counted again. An
+    import naming no tracked file is not counted.
     """
     total, queue = 0, [path]
     counted: list[str] = []
     while queue:
         one = queue.pop(0)
-        if one in counted or one not in subject.tracked:
+        if one in seen or one not in subject.tracked:
             continue
+        seen.append(one)
         text = subject.read_target(one)
         if isinstance(text, Exception):
             raise Unreadable(f"{one} could not be read: {text}")
@@ -1562,15 +1565,16 @@ def _rules(subject: Subject) -> list[tuple[str, int, list[str]]]:
     """Each rules file the harness loads whole: its path, characters and the imports counted."""
     loaded = _block(_block(subject.budget).get("always_loaded"))
     found: list[tuple[str, int, list[str]]] = []
+    seen: list[str] = []
     for path in subject.tracked:
         if not governed(path, _texts(loaded.get("rules"))):
             continue
         text = subject.read_target(path)
         if isinstance(text, Exception):
             raise Unreadable(f"{path} could not be read: {text}")
-        if _on_a_match(text):
+        if _on_a_match(text) or path in seen:
             continue
-        size, counted = _rule(subject, path)
+        size, counted = _rule(subject, path, seen)
         found.append((path, size, counted[1:]))
     return found
 
@@ -2289,6 +2293,13 @@ def hold(subject: Subject) -> int:
         print(f"\n  size  read against the base {subject.base['name'] or '(unread)'}:")
         for line in budget_report(subject):
             print(f"          {line}")
+        # A budget stating no class holds no document to a size, so their footprint is
+        # printed as with no budget (§ 38).
+        if "classes" not in _block(subject.budget):
+            print("\n  size  the budget states no class, so no document's size is refused. "
+                  "The footprint:")
+            for line in footprint(subject):
+                print(f"          {line}")
     # ⛔ Before the verdict and outside it: the copies are printed on the red
     # path and the green one alike, and nothing here reads them to decide the
     # status, which comes from `results` alone. The verdict is printed last, so
@@ -2516,7 +2527,7 @@ def from_config(configuration: reader.Config) -> Block | None:
 # every session is handed. ⚠️ A proposal, which setup puts to the person.
 PROPOSED_ALWAYS_LOADED: Block = {
     "frontmatter": [".claude/skills/*/SKILL.md", ".claude/agents/*.md", ".claude/commands/*.md"],
-    "rules": ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", ".claude/rules/**"],
+    "rules": ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", ".claude/rules/**/*.md"],
     "commands": [],
 }
 # The estimate a measurement uses where a project states none, setup's own usual answer.
@@ -2525,14 +2536,18 @@ PROPOSED_CHARS_PER_TOKEN = 4
 PARENT_RULES = ("CLAUDE.md", "CLAUDE.local.md", os.path.join(".claude", "CLAUDE.md"))
 
 
-def _parent_rules(code_root: str, per_token: int) -> list[Block]:
-    """Each rules file in a directory above the code root, the filesystem root skipped."""
+def _parent_rules(code_root: str, per_token: int, tracked: list[str]) -> list[Block]:
+    """Each rules file the harness loads that the tree does not track: one in the code root
+    the index does not hold, a `CLAUDE.local.md` the common case, and each in a directory
+    above it, the filesystem root skipped."""
     found: list[Block] = []
-    here = os.path.dirname(os.path.abspath(code_root))
+    here = os.path.abspath(code_root)
     while os.path.dirname(here) != here:
         for name in PARENT_RULES:
             path = os.path.join(here, name)
-            if os.path.isfile(path):
+            in_tree = here == os.path.abspath(code_root) and \
+                os.path.relpath(path, here).replace(os.sep, "/") in tracked
+            if os.path.isfile(path) and not in_tree:
                 try:
                     with open(path, encoding="utf-8") as handle:
                         size = len(handle.read())
@@ -2574,11 +2589,22 @@ def measure_always_loaded(code_root: str, budget: Block | None) -> Block:
     loaded.setdefault("rules", list(_texts(PROPOSED_ALWAYS_LOADED["rules"])))
     facet: Block = {"carrier": "none",
                     "budget": {"chars_per_token": per_token, "always_loaded": loaded}}
-    out = subprocess.run(["git", "-C", code_root, "ls-files"], capture_output=True, text=True,
-                         check=False)
-    subject = Subject(code_root, facet, [path for path in out.stdout.split("\n") if path], {})
+    try:
+        out = subprocess.run(["git", "-C", code_root, "ls-files"], capture_output=True,
+                             text=True, check=False)
+    except OSError as missing:
+        return {"held": None, "unread": f"the index could not be listed: {missing}",
+                "parents": []}
+    tracked = [path for path in out.stdout.split("\n") if path]
+    parents = _parent_rules(code_root, per_token, tracked)
+    if out.returncode != 0:
+        # ⛔ An index git could not list is unread, never a tree tracking nothing.
+        unlisted: list[Value] = list(parents)
+        return {"held": None, "unread": f"`git ls-files` exited {out.returncode} at "
+                                        f"{code_root}: {out.stderr.strip()}",
+                "parents": unlisted}
+    subject = Subject(code_root, facet, tracked, {})
     read_budget_inputs(subject, code_root)
-    parents = _parent_rules(code_root, per_token)
     try:
         total, parts = _loaded(subject)
         end = _end_state(subject)
@@ -3300,18 +3326,31 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
         for path, text in planted:
             subject.text[path] = text
             subject.tracked = sorted(set(subject.tracked) | {path})
-        rules: list[Value] = ["CLAUDE.md", "AGENTS.md", ".claude/rules/**"]
+        rules: list[Value] = ["CLAUDE.md", "AGENTS.md", ".claude/rules/**/*.md"]
         _block(_block(subject.budget).get("always_loaded"))["rules"] = rules
         _block(_block(subject.base["budget"]).get("always_loaded"))["rules"] = list(rules)
         return subject
 
     plain = ruled()
-    rules_text = "# Rules\n\nno frontmatter here\n" * 3
+    per = _block(plain.budget).get("chars_per_token")
+    per_token = per if isinstance(per, int) else 1
+    # ⚠️ A whole number of estimated tokens long, so the total's own estimate grows by exactly
+    # the text's: the floor of a sum moves by the addend only where the addend divides evenly.
+    rules_text = "# Rules\n\nno frontmatter here\n" * 3 * per_token
     with_rules = ruled(("CLAUDE.md", rules_text))
-    check("a CLAUDE.md with no frontmatter adds its whole text to the always-loaded total",
-          _loaded(with_rules)[0] - _loaded(plain)[0] == len(rules_text)
-          and (_loaded(with_rules)[0] - _loaded(plain)[0]) // 4 == len(rules_text) // 4,
+    check("a CLAUDE.md with no frontmatter grows the always-loaded total in estimated tokens "
+          "by the planted text's estimated tokens",
+          len(rules_text) % per_token == 0
+          and _loaded(with_rules)[0] // per_token - _loaded(plain)[0] // per_token
+          == len(rules_text) // per_token,
           f"{_loaded(plain)} -> {_loaded(with_rules)}")
+    imports_itself = ruled(("AGENTS.md", rules_text), ("CLAUDE.md", "@AGENTS.md\n"))
+    check("a rules file another one imports is counted once in the total, not twice",
+          _loaded(imports_itself)[0] - _loaded(plain)[0] == len(rules_text) + len("@AGENTS.md\n"),
+          f"{_loaded(imports_itself)}")
+    not_markdown = ruled((".claude/rules/notes.txt", rules_text))
+    check("a file under .claude/rules that is not markdown is not counted",
+          _loaded(not_markdown)[0] == _loaded(plain)[0], f"{_loaded(not_markdown)}")
     big_section = "## A big section\n\n" + "a line of rules text\n" * 40
     small_section = "## A small section\n\nshort\n"
     grown_rules = ruled(("CLAUDE.md", "# Rules\n\n" + small_section + big_section))

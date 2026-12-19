@@ -9878,6 +9878,9 @@ def _validate_box_diagrams(data: Block, facts: Facts, rows: dict[str, int]) -> N
 
 # § 38's budget subsection, cited by every refusal the budget's shape gets.
 BUDGET_SECTION = "§ 38 → A document's size, held against a budget the configuration states"
+# The key setup's write and the adoption check refuse a configuration without (§ 38, the
+# person's ruling on issue 787). ⛔ Not refused here: the reader every role runs admits its absence.
+ALWAYS_LOADED_CEILING = "documents.budget.always_loaded.tokens"
 
 
 def _a_size(value: Value, where: str, what: str) -> int:
