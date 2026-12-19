@@ -3218,9 +3218,11 @@ merge:
 # § 57: items and specifications are composed on the `opus` model family at `high` (the filing
 # role drafts in an agent dispatched at that level wherever the session falls short, asking first
 # where the dispatch names a family above the session's). The web reader is lowered to `sonnet`
-# at `medium`: it searches and cites one bounded question, which the model maker's guidance puts
-# at medium on that family, and it composes nothing a later leg is built to. Every other role and
-# every other shipped agent runs at the session's own level.
+# at `medium`: it searches the web and returns sourced findings for the questions its brief names,
+# well-specified tool use the model maker's guidance puts at medium on that family. What it finds
+# reaches a design only through the role that dispatched it, which reads the findings and writes
+# the practice note and the plan at its own level. Every other role and every other shipped agent
+# runs at the session's own level.
 levels:
   composing:
     model: opus
