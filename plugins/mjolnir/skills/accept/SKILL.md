@@ -169,7 +169,8 @@ that project's own build already ran, said as that and not filled in here.
 
 ## 5. The comparison, where the change touched more than a scenario covers
 
-⛔ Read [`references/comparison.md`](references/comparison.md) when the change touched more than a scenario covers, or a criterion is read off a screenshot on the target.
+⛔ Read [`references/comparison.md`](references/comparison.md) when the change touched more than a
+scenario covers, or any screenshot is taken on the target.
 
 ## 6. The record, held to its shape rather than written by eye
 

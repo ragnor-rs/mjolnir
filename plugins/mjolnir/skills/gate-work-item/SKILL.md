@@ -220,7 +220,7 @@ anywhere above leaves an item that is plainly ungated rather than one that reads
 carries no commitment. A facet the project does not carry is not written or asked about.
 
 ⛔ Read [`references/earlier-mark.md`](references/earlier-mark.md) before 6a when the item carries
-the mark an earlier run set.
+the mark — set by an earlier run or by the filing role.
 
 **6a. The estimate**, where carried: a label carrier through `set_labels`, any other through
 `set_field`.

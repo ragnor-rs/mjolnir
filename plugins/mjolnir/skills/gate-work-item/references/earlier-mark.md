@@ -1,4 +1,4 @@
-# Gate a work item: an item carrying an earlier run's mark, step 6
+# Gate a work item: an item carrying the mark, step 6
 
 Where the item carries the mark from an earlier run, 6c clears it and removes that run's verdict
 from the body. An item that passed must not still read as sent back.

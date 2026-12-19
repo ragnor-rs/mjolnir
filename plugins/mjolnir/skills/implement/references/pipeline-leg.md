@@ -1,4 +1,4 @@
-# Implement: this role run as a leg of the pipeline, step 7
+# Implement: this role run as a leg of the pipeline, steps 3 to 7
 
 Where this role runs as a leg of
 [`§ 50`](../../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)'s

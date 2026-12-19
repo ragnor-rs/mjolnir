@@ -1,6 +1,7 @@
 # Finish: what the reply carries, step 11
 
-The reply of a pass that went on past step 6 carries:
+The reply of every pass but the first and a no-change pass — at a stop or after the merge —
+carries what it reached of:
 
 - the three read-back facts — the merge, the item's move, the release — each as read, not as
   attempted: for the merge **both** reads, the change's state and whether the branch ref is gone;

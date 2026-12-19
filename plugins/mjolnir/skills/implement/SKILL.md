@@ -45,6 +45,9 @@ subsection *What every role does before it acts, and how it reports*.
 ⛔ Read [`references/levels.md`](references/levels.md) when a `levels.stated` entry raises this
 role.
 
+⛔ Read [`references/pipeline-leg.md`](references/pipeline-leg.md) before step 3 when this role
+runs as a leg of § 50's pipeline.
+
 ⛔ Every dispatch this role makes of an agent the toolkit ships, in any step or reference, carries
 the arguments `levels.py dispatch --agent <its name> --model "<this session's model>"` prints, its
 exit 5 asked first, and each `unapplied` and `report` line goes in the reply
@@ -283,8 +286,7 @@ session holding the item enters it and nobody is asked to —
 rule. Where the project maps no finishing role, the work ends in the tree with nothing to open a
 change, and the reply says so.
 
-⛔ Read [`references/pipeline-leg.md`](references/pipeline-leg.md) when this role runs as a leg of
-§ 50's pipeline.
+A leg of § 50's pipeline returns the hand-over to the pipeline instead, by step 1's reference.
 
 **Not handed over** ⇒ a stop naming what is unanswerable, in one of three shapes, each with its
 bullet:
@@ -322,7 +324,8 @@ The reply carries:
 - what was written, as what is true of the tree now, and found work with its fix, by
   [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred);
 - every test added or changed and what it was derived from — the item's statement, the interface a
-  caller wants, the behaviour somebody described; not the sequence, by step 4;
+  caller wants, the behaviour somebody described; not the sequence, by
+  [`references/test-routes.md`](references/test-routes.md);
 - where a stub, an absent import or a re-aimed test was noticed, and what was run both ways;
 - that no reading of a test was asked of anybody, which step 5 declines;
 - the three documents kept, and whether the research was done in this window or by workers; where

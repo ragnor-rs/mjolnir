@@ -1,4 +1,4 @@
-# Review: this role run as a leg of the item pipeline, step 12
+# Review: this role run as a leg of the item pipeline, steps 4, 8b and 12
 
 Where this role runs as a leg of
 [`§ 50`](../../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)'s

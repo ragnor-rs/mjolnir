@@ -19,7 +19,3 @@ An answer that changes a draft is handed to the same stage's agent again, dispat
 arguments. Where the harness does not make a dispatch, that stage's drafting runs here. The
 `ran_at` line goes in the reply by step 6, or `ran_at_session` where nothing was dispatched, with
 every `report` line.
-
-Where the level composed at differs from the level configured, the reply carries the `report` line
-saying why: no dispatch could carry a half, the harness refused the dispatch, or a setting of the
-harness overrode it.

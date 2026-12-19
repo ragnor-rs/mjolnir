@@ -6,13 +6,13 @@ argument-hint: "[<item number or item url>]"
 
 # Start a work item
 
-In one pass, in this order: the configuration is **resolved** and said out loud, the item is
+In one pass, in this order: the configuration is **resolved** and said aloud, the item is
 **chosen**, the gate runs **whole**, and the claim is taken **by publishing the item's ref**.
 ⛔ **Then this role enters the work itself, as its last act** — the work is not this
 role's to *do*, but entering it is:
-[`§ The loop → What carries the item forward`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
-makes the work a leg this role enters (step 7); the finishing role follows it (step 6).
-Implementing is not this file's, and the pass does not end at the reply.
+[`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
+makes the work a leg this role enters (step 7), before the finishing role's (step 6).
+Implementing is not this file's.
 
 ⛔ **The gate and the claim are the whole of what this role is for, so neither is skipped for an
 item somebody asked for by name.** An item named on the invocation changes which item, and nothing
@@ -30,9 +30,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
 ```
 
 The shared opening and reply rules are
-[`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
-*What every role does before it acts, and how it reports*. Naming what
-[`config/schema.md § 1`](../../config/schema/04-s1-roots.md#the-skills-root-is-where-the-role-runs)
+[`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s.
+Naming what
+[`§ 1`](../../config/schema/04-s1-roots.md#the-skills-root-is-where-the-role-runs)
 lists catches a run from a sibling project, which would claim in **that** backlog and repository.
 
 What the shell holds is reported once, here:
@@ -43,9 +43,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" env
 
 It refuses nothing and is not a stop, by
 [`§ 14`](../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#what-the-shell-inherits-is-a-list-of-names).
-⛔ Read [`references/env-report.md`](references/env-report.md) when the report names anything.
+A name under the harness's own heading is the harness's, set every session: the reply names it so,
+never offering the person to remove or list it.
+⛔ Read [`references/env-report.md`](references/env-report.md) when the report lists a variable
+under *Held and not stated*.
 
-A batch of landed work waiting on the person's QA is named before an item is taken:
+A batch of landed work awaiting the person's QA is named before an item is taken:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" decide
@@ -63,7 +66,7 @@ names it.
 ## 2. Which item
 
 **Named on the invocation** — the argument is the item: a bare number, or an address carrying it
-in the last path segment. It still goes through steps 3 and 4 unchanged.
+in the last path segment. Steps 3 and 4 still run unchanged.
 
 ⛔ Read [`references/grouping-run.md`](references/grouping-run.md) when the invocation names a
 grouping value rather than an item: the set it runs as is there.
@@ -107,7 +110,7 @@ anything.
 ⛔ **This step is admission, and only admission.** Whether the item can be taken, whether the
 specification contradicts it and whether its work is already built are read here, before the claim,
 so a stop leaves no ref behind. No research and no plan: the design is the implementing role's, by
-[`§ 47 → The design stage`](../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order).
+[`§ 47`](../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order).
 
 Run the configured readiness list in order, ⛔ **all of it, then report**, so an item with four
 problems hears about all four at once. The list is the configuration's, its semantics
@@ -118,7 +121,7 @@ problems hears about all four at once. The list is the configuration's, its sema
 - **A failure that is not a defect stops quietly**, where the project marked it so.
 - ⛔ **A predicate that could not be answered is reported as unanswered, never as passed**
   ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)).
-- **Stop means stop.** The reply states which predicates failed and what each one wants.
+- **Stop means stop.** The reply states which predicates failed and what each wants.
 
 ⛔ Read [`references/yields.md`](references/yields.md) when the item carries a label whose
 `label_absent` entry states `yields`: whether it still stops the item is read there.
@@ -133,8 +136,9 @@ several code roots, or the code-root facet's carrier is `none`: the item's root 
 before the checks that read a ref in its repository.
 
 **Then the specification copy that governs the item, after the list and before the claim** —
-[`§ 39 → The roles that read it while the work is done`](../../config/schema/42-s39-the-specification-corpus-and-which-copy.md#the-roles-that-read-it-while-the-work-is-done-and-what-narrows-their-read)
-states each outcome:
+[`§ 39`](../../config/schema/42-s39-the-specification-corpus-and-which-copy.md#the-roles-that-read-it-while-the-work-is-done-and-what-narrows-their-read)
+states each outcome. **The version is read off the item and never worked out**; with none, run
+without `--version`, and only the carrier's refusal for it is the stop, reported as unanswered.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/spec_corpus.py" --role start \
@@ -142,26 +146,26 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/spec_corpus.py" --role start \
 ```
 
 ⛔ Read [`references/spec-corpus.md`](references/spec-corpus.md) when the report names a copy or
-the fallback, comes back unread, or refuses for a missing version. The reply carries the report's
+the fallback, or comes back unread. The reply carries the report's
 first line as it came back — which copy, the fallback, *no corpus is configured*, or *not asked* —
 never turning the last two into *nothing contradicts the item*.
 
 **Then whether the work is already built, where the project runs that step here.**
 [`§ 42`](../../config/schema/45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks)
-states the step; here it falls before the claim.
+states the step.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/built.py" decide --point start
 ```
 
-- **It exits 3** ⇒ the project runs no step here. Nothing is read and the reply mentions none.
+- **It exits 3** ⇒ no step runs here: nothing is read and the reply mentions none.
 - ⛔ Read [`references/built.md`](references/built.md) when it exits 0: the finding is written and
   checked there, before the claim.
 
 ## 4. The claim is the branch
 
 **The claim is the branch, and publishing the ref is what makes it one**, by
-[`§ 10 → The claim on a work item`](../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item),
+[`§ 10`](../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item),
 not restated: a copy of a concurrency rule may disagree with what performs it.
 
 ⛔ **This role does not compose the branch name.** The derivation, why it is the carrier's, and
@@ -175,8 +179,8 @@ what resolves two names for one item are
 | number | the item's own identifier |
 | title | the item's title, **translated** (never transliterated) where its language differs from the repository's ([`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)); the reply says which string the slug came from |
 
-The tree's path is derived from `tree_dir`, handed over as configured, and the same inputs
-([`§ 10 → Where a tree is created`](../../config/schema/13-s10-branch-model.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)).
+The tree's path is derived from `tree_dir` as configured, and the same inputs
+([`§ 10`](../../config/schema/13-s10-branch-model.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)).
 
 ⛔ **One command takes the claim, and this role does not assemble it out of git calls.** It
 derives the name, reads what already claims the item, publishes the ref, reads back whether the
@@ -191,8 +195,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" take \
 ```
 
 ⛔ Read [`references/grouping-base.md`](references/grouping-base.md) when the item carries a value
-for a grouping the project plans in. The success line names the branch the claim was cut from, and
-the reply carries it.
+for a grouping the project plans in. The reply carries the success line's branch the
+claim was cut from.
 
 - ⛔ **Never force, and never a second checkout of a branch already checked out somewhere.** Git
   refuses the second checkout by name, and that refusal is a stop: the session holding it may be
@@ -211,12 +215,12 @@ role-to-person map.
 Its `assignee:` line names the identity written and its source, or why none was (an item already
 this claim's own, unstarted, is taken without a question, by
 [`§ 10`](../../config/schema/13-s10-branch-model.md#what-the-tracker-says-before-a-claim-is-taken));
-the claim stands either way, and the reply carries the line.
+the claim stands either way; the reply carries the line.
 
 **The item's status is advanced beside the claim and is not part of it either.** ⛔ This role
 composes no move: the command advances the item through the port once the claim is taken, by
 [`§ 10`](../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item).
-Its `status:` line names the status moved to, or why not, and the reply carries it. ⛔ A line
+Its `status:` line names the status moved to, or why not; the reply carries it. ⛔ A line
 reading `ask the person:` is their move: ask it with the question tool, and make it as the line
 says on their go
 ([`§ 4.2`](../../config/schema/07-s4-work-item-facets.md#a-status-workflow-that-differs-by-item-type)).
@@ -234,8 +238,8 @@ dispatched is still running with a shell, or the entry is refused naming agents.
 
 The path entered is the one the claim reported, never re-composed. A project's tree setup and
 teardown are its `mechanics` pointer — **named, never absorbed**. A dirty tree, **derived** by
-[`§ 6`](../../config/schema/09-s6-commit-behaviour.md#6-commit-behaviour), is reported, nothing
-stashed or moved, and left alone.
+[`§ 6`](../../config/schema/09-s6-commit-behaviour.md#6-commit-behaviour), is reported and left alone,
+nothing stashed or moved.
 
 ⛔ **Check the new branch's upstream before any push, rather than assuming the cut cleared it.** A
 branch cut without tracking disabled tracks the **base**, and then a bare push writes to the base.
@@ -244,7 +248,8 @@ branch cut without tracking disabled tracks the **base**, and then a bare push w
 git -C <tree> rev-parse --abbrev-ref --symbolic-full-name @{upstream}
 ```
 
-No upstream is wanted; one at the base is cleared before pushing, and the reply says so.
+No upstream is the wanted state: the first push names its own remote branch explicitly and sets
+tracking then. One at the base is cleared before pushing; the reply says it was found set.
 
 ## 6. The reply
 
@@ -276,7 +281,7 @@ It carries:
 - ⛔ **that the work itself is under way, and which carrier the leg was entered through** — the
   implementing role where the project maps one, the project's own carrier and the label or type
   that routed the item to it, or that it maps none and this session is doing the work, by step 7.
-  Where a pipeline runs, the mechanism and its outcome: the merge ask, a question, or a stop and
+  Where a pipeline runs, its mechanism and outcome: the merge ask, a question, or a stop and
   its leg;
 - **what follows the work**: the finishing role, entered on the condition answered (none mapped:
   the route ends in the tree); a dead session's ref reads back orphaned (a person's call) or,
@@ -301,7 +306,7 @@ over to that carrier, and no pipeline runs for it.
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/orchestrate.py" decide
 ```
 
-- **It exits 3** ⇒ no pipeline runs, and the rest of this step is the route, unchanged.
+- **It exits 3** ⇒ no pipeline runs; the rest of this step is the route, unchanged.
 - ⛔ Read [`references/decide-stop.md`](references/decide-stop.md) when it exits 1 or 2.
 - **It exits 0** ⇒ this session owns the pipeline, from the work itself to the merge ask. ⛔ Read
   [`references/pipeline.md`](references/pipeline.md) when it exits 0: the run, the level each leg

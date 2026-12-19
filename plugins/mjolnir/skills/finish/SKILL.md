@@ -344,8 +344,8 @@ Register and language are
 [`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)'s,
 with a table where the content enumerates.
 
-⛔ Read [`references/reply.md`](references/reply.md) when this pass replies from step 7 onward —
-not a first pass that hands over, nor a no-change pass, whose replies are their references'.
+⛔ Read [`references/reply.md`](references/reply.md) when any pass but the first replies — at a
+stop or after the merge — and not a no-change pass, whose reply is its reference's.
 
 ## What this carrier is
 

@@ -4,11 +4,6 @@ This is the one role that acts on an exempt change
 ([`§ 30`](../../../config/schema/33-s30-the-changes-that-do-not-go-through-the.md#where-an-exempt-change-goes-and-the-one-role-it-runs)),
 and only where step 3 established that there is no work item in hand.
 
-A session holding an item does not ask: that change is in the loop because the item exists, and the
-verdict would instead name a branch off the one the claim was taken on. Under a project carrying a
-documentation class with a stated destination, two `docs/` paths staged mid-item answered `exempt`
-onto that branch. The question for this step is step 3's first row, not the diff.
-
 Where there is no item, once the staged paths are known and before the commit:
 
 ```bash

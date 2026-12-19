@@ -7,8 +7,8 @@ argument-hint: "[<the target's name>] [<a choice>=<a value> ...]"
 # Deploy to one of this project's targets
 
 The outcome is a target carrying what was deployed, **read back rather than reported off an exit
-status**, and every item the deploy carried moved exactly one role forward — with everything it did
-not carry, did not verify and did not finish named in the reply.
+status**, and every item the deploy carried moved exactly one role forward — with all it did not
+carry, verify or finish named in the reply.
 
 This role states no host, service, credential, build step or health check: each is the project's,
 reached through what its target states, by
@@ -146,7 +146,8 @@ tracker at the point it is advanced** in step 8 — never from a value read here
 
 ⛔ Read [`references/grouping-and-precondition.md`](references/grouping-and-precondition.md)
 when the entry names a grouping or states a `requires_role` other than `none`: the publishing
-set and the precondition, both read before step 5's go.
+set and the precondition, both read before step 5's go. ⛔ Read it too where the entry states
+`excludes`, under any `requires_role`: the reply names what that left out.
 
 **4b. What the changes in the batch owe this target**, where
 [`§ 20`](../../config/schema/23-s20-the-sections-a-pull-request-body-must.md#20-the-sections-a-pull-request-body-must-carry)
@@ -262,7 +263,7 @@ The reply opens with the position statement, by
 [`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else).
 What this section lists takes the form and place
 [`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes)
-states. A go this role needs is asked for in the pass and a wait is waited out, by
+states. A go is asked for in the pass and a wait waited out, by
 [`§ The loop`](../../config/schema/03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 Register and language are
 [`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)'s,

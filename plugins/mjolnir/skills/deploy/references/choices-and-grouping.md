@@ -9,6 +9,6 @@ the values.
 **The grouping value, where the entry names a grouping**
 ([`§ 33`](../../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-grouping-value-a-targets-commands-are-handed)):
 the value the invocation carries — the one step 4a reads the publishing set by — is handed as
-`--grouping-value` to every carrier below, exactly as `--choose` is, so the version the go names is
-the one the commands build, migrate and tag. A command placing `{deploy:grouping}` with no value
+`--grouping-value` to every carrier in steps 3 to 7, exactly as `--choose` is, so the version the go
+names is the one the commands build, migrate and tag. A command placing `{deploy:grouping}` with no value
 handed is a **stop before the go**, asking for the value — never one read off the branch.

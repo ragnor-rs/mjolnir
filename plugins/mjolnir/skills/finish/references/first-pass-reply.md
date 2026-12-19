@@ -10,9 +10,9 @@ nobody has done yet and a role nobody installed are the same silence. Run as a l
 pipeline, it returns the change and its head to the pipeline, which enters the reviewing role. The
 second pass, and its merge ask, is the session holding the claim's.
 
-The first pass replies before it hands over, and step 11 is the second pass's. Steps 3, 4 and 6 owe
-the person a fact that nothing else will print, and the next role reads the change rather than this
-reply. What the first pass's reply carries:
+The first pass replies before it hands over, and step 11 is every later pass's, at a stop or
+after the merge. Steps 3, 4 and 6 owe the person a fact that nothing else will print, and the next
+role reads the change rather than this reply. What the first pass's reply carries:
 
 - what was resolved, and the item and change it resolved to;
 - what the commit took, and the dirty-tree finding of step 3 if there was one, as found and not
