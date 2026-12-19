@@ -177,3 +177,10 @@ issue 773: the merge ask, the plan question and the try-it check ran their facts
 blank line now sets each group apart
 
 Given on: issue 773
+
+## A line between tool calls carries a finding or what is next, never a step that went as expected
+
+issue 784: the register table's row for text written before the reply, carried to every session by
+the rules hook
+
+Looked up at: https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide.md
