@@ -348,6 +348,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   [48-s45-the-critic-and-the-reader-that-judges.md](schema/48-s45-the-critic-and-the-reader-that-judges.md)
   - The four uses
   - Read-only by its tool list, never by an instruction
+  - A critic's report is kept as it is handed back
   - A critic critiques and never fixes
   - A finding counts only where it was reproduced
   - How many critics run

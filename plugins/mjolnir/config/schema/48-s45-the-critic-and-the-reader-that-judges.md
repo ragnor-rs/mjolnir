@@ -49,6 +49,28 @@ read-only. A tool the harness adds later is
 refused until somebody reads it and lists it. A project dispatching a reviewing agent of its own
 holds that agent's definition to the same check with `--file`.
 
+### A critic's report is kept as it is handed back
+
+⛔ **What an agent the toolkit ships reports reaches the dispatching role as a reference, never
+as the report.** The critic, the researcher (§ 47) and the web reader (§ 47, § 59) each answer in
+one JSON document, and a hook keeps that document in the run record store (§ 11) as it is handed
+back: one file per dispatch, keyed on the agent's id, so agents run in parallel never share one.
+The role receives the kept path, a digest and counts, and reads the file. A report copied through
+the coordinator's window costs its tokens there once for every leg that reads it, and a copy the
+role writes by hand is a second statement free to differ from the first.
+
+The report is caught where every report crosses: the `SubagentHandback` call, whose message the
+`PreToolUse` arm keeps and replaces, and the subagent's stop, where the `SubagentStop` arm keeps a
+final message carrying the report and blocks once with the lines to end on. **No agent gains a
+tool for it**, so the read-only list above stands. The hook takes the digest, not the agent, and
+records it beside the file — for a critic, the digest of what it wrote, which leaves out what the
+role adds afterwards. Every carrier reading a kept file refuses one that no longer answers it.
+
+The reply carries no report text. A project stating `context_guard.result_limit_chars` (§ 22)
+holds it to that bound too; one stating none holds it to its form. § 44's test writer is outside
+this rule: what it produces is files already, and its reply is a three-key document bounded by its
+format. `handback.py` is the carrier; a payload it cannot read passes the report through whole.
+
 ### A critic critiques and never fixes
 
 A finding says what is wrong, where, and how to show it. ⛔ **It carries no fix**: the format has

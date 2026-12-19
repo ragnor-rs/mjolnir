@@ -205,3 +205,10 @@ Looked up at: https://code.claude.com/docs/en/hooks
 issue 787: the always-loaded total counting CLAUDE.md, AGENTS.md and .claude/rules files
 
 Looked up at: https://code.claude.com/docs/en/memory
+
+## A subagent's report is kept in a store as it is handed back; the coordinator gets its path
+
+issue 803: handback.py keeps the critic, researcher and web reader reports on SubagentHandback and
+SubagentStop and hands back path, digest and counts; no agent gains a write tool
+
+Looked up at: https://www.anthropic.com/research/multi-agent-research-system

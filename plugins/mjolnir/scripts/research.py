@@ -674,8 +674,50 @@ def _plan_at(directory: str, item: str, root: str | None = None) -> dict[str, ob
     return validate_plan(loaded, item, root)
 
 
+def _unkept(ids: list[str], directory: str, root: str, handbacks: str | None) -> list[str]:
+    """Each worker id with no kept hand-back since the plan, or whose kept report changed since.
+
+    ⛔ A worker's findings are kept by the hand-back hook (§ 45), so research a role assembles
+    is held to them: only reports kept after the plan, from the tree the plan names, count, since
+    worker ids repeat across items and trees do not.
+    """
+    import handback  # noqa: PLC0415 -- the hook that keeps a worker's findings
+
+    if handbacks is None:
+        try:
+            store, repository = handback.store_of(root)
+        except Exception as error:  # noqa: BLE001 -- an unresolved store keeps nothing
+            return [f"the store the hand-back hook keeps reports in could not be resolved "
+                    f"({error})"]
+        handbacks = os.path.join(store, handback.SUBDIR, repository)
+    since = os.path.getmtime(os.path.join(directory, FILES["plan"]))
+    plan_kept: object = json.loads(_read_text(os.path.join(directory, FILES["plan"])))
+    tree = _block(plan_kept).get("tree")
+    found: dict[str, str | None] = {}
+    with contextlib.suppress(OSError):
+        for name in sorted(os.listdir(handbacks)):
+            path = os.path.join(handbacks, name)
+            if not name.endswith(".json") or name.endswith(handback.RECORD) \
+                    or os.path.getmtime(path) < since:
+                continue
+            try:
+                loaded: object = json.loads(_read_text(path))
+            except (Unreadable, ValueError):
+                continue
+            worker = _block(loaded).get("worker")
+            if not isinstance(tree, str) or handback.record_of(path).get("tree") != tree:
+                continue
+            if isinstance(worker, str) and worker in ids \
+                    and (worker not in found or found[worker] is not None):
+                found[worker] = handback.verify(path) if handback.has_record(path) \
+                    else f"{path} carries no record of its hand-back"
+    return [f"{ident}: {found[ident]}" if found.get(ident) else f"{ident}: no kept hand-back"
+            for ident in ids if ident not in found or found[ident] is not None]
+
+
 def write(directory: str, root: str, item: str, kind: str, text: str,
-          note: str | None = None, person: bool | None = False) -> dict[str, object]:
+          note: str | None = None, person: bool | None = False,
+          handbacks: str | None = None) -> dict[str, object]:
     """Keep one document, in the order § 47 states, and refuse what the order forbids.
 
     `note` is where § 59's practice note for the item is kept, where that step runs, and None
@@ -731,6 +773,13 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
         if silent:
             raise ResearchError(f"the research names no findings for {', '.join(silent)}: a "
                                 f"worker whose answer is not kept is a silence ({CITATION}).")
+        if ids:
+            unkept = _unkept(ids, directory, root, handbacks)
+            if unkept:
+                raise ResearchError(f"the research is assembled from findings the hand-back hook "
+                                    f"did not keep, or kept and that changed since: "
+                                    f"{'; '.join(unkept)} (schema § 45 → A critic's report is "
+                                    "kept as it is handed back).")
     if kind == "implementation" and not os.path.exists(os.path.join(directory,
                                                                     FILES["research"])):
         raise ResearchError(f"no research is kept for item {item}: the implementation plan is "
@@ -1223,7 +1272,41 @@ def self_test() -> int:
                              "changed between the plan and the research")
         check_that("research over a tree that changed since the plan is refused", ok, detail)
         _git(root, "checkout", "--", "a.txt")
-        write(directory, root, "7", "research", "## w1\nfound it at a.txt:1")
+        import handback  # noqa: PLC0415 -- the hook that keeps a worker's findings
+
+        handbacks = os.path.join(where, "handbacks")
+        os.makedirs(handbacks)
+        ok, detail = refused(lambda: write(directory, root, "7", "research",
+                                           "## w1\nfound it at a.txt:1", handbacks=handbacks),
+                             "w1: no kept hand-back")
+        check_that("⛔ research from a worker whose findings the hand-back hook never kept is "
+                   "refused", ok, detail)
+        one_finding: dict[str, reader.Value] = {"what": "it", "where": "a.txt:1"}
+        findings: dict[str, reader.Value] = {"worker": "w1", "findings": [one_finding],
+                                             "unestablished": [], "outside": []}
+        elsewhere, _digest = handback.keep(os.path.join(where, "hb"), "repo", "agent-other",
+                                           "mjolnir:researcher", findings, "/another/tree")
+        ok, detail = refused(lambda: write(directory, root, "7", "research",
+                                           "## w1\nfound it at a.txt:1",
+                                           handbacks=os.path.dirname(elsewhere)),
+                             "w1: no kept hand-back")
+        check_that("⛔ and so is research leaning on a w1 another item's tree kept", ok, detail)
+        os.remove(elsewhere)
+        kept, _digest = handback.keep(os.path.join(where, "hb"), "repo", "agent-w1",
+                                      "mjolnir:researcher", findings, root)
+        handbacks = os.path.dirname(kept)
+        edited: dict[str, reader.Value] = dict(findings)
+        edited["findings"] = []
+        with open(kept, "w", encoding="utf-8") as handle:
+            json.dump(edited, handle)
+        ok, detail = refused(lambda: write(directory, root, "7", "research",
+                                           "## w1\nfound it at a.txt:1", handbacks=handbacks),
+                             "digest")
+        check_that("⛔ and so is research from kept findings edited since their hand-back", ok,
+                   detail)
+        handback.keep(os.path.join(where, "hb"), "repo", "agent-w1", "mjolnir:researcher",
+                      findings, root)
+        write(directory, root, "7", "research", "## w1\nfound it at a.txt:1", handbacks=handbacks)
         check_that("the read is open before the implementation plan",
                    read(directory, root, "7").get("holds") is False)
         write(directory, root, "7", "implementation", "1. edit a.txt")
