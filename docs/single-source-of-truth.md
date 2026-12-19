@@ -3995,9 +3995,8 @@ Each check declares which of the three kinds it is, and the run prints the kind 
 | no document leaves a fence open | an opening delimiter with no matching close | computed |
 | a box diagram keeps its edges | where a project turns it on, every corner, tee and cross in a fenced box-character diagram meeting a line that reaches back, columns counted by display width | computed |
 | a quoted sentence is still in its document | the kind that does not work, performed as configured and warned about on every run | quoting |
-| a document keeps its budget | where a project states a budget, every governed document held by a class, every file and `##`/`###` unit a class holds within its ceiling or its target, every baseline entry still needed, and the always-loaded total within its ceiling | computed |
-| the budget only shrinks | where a project states a budget, nothing raised, added or narrowed against the configuration at the merge base, and a first budget naming only what the change leaves unchanged | computed |
-| a re-seed is asked only with its offset and why | where a project states a budget, a paragraph, list item or table row naming a re-seed and an ask that does not also name the offset and why, and one offering it beside the offset | forbidding |
+| a document keeps its budget | where a project states a budget, a file two classes match, a governed document no class holds, and a file or command the budget could not read; every size above a target or ceiling is printed as recommended and never refused | computed |
+| the budget's base is read | where a project states a budget, the configuration at the merge base read, so what a change does to the budget is never read as nothing; a value raised, an entry added or a glob dropped against it is printed as recommended and never refused | computed |
 
 The quoting kind is admitted and not refused, as that section rules: refusing it would leave a
 project already carrying such a check unable to state what holds its documents at all. So it runs,
@@ -4059,17 +4058,17 @@ text ([`schema.md
   as a line drawn to a label, so a box whose corner lands on a letter of its own content passes
   ([`schema.md § 38 → A box
   diagram's edges`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-box-diagrams-edges-held-where-a-project-turns-the-check-on)).
-- **A budget removed whole.** The ratchet reads the budget this change states against the one at
-  the base, so a change deleting the `budget` block has nothing to read against and stays green.
+- **A budget removed whole.** The run reads the budget this change states against the one at
+  the base, so a change deleting the `budget` block has nothing to recommend against and stays
+  green.
   That is an edit to the configuration a reviewer reads in the diff
   ([`schema.md § 38 → A document's size`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states)).
 - **Whether a size is the right size.** A token is an estimate, characters divided by the
-  configured ratio, and a target is the project's judgement; the check holds a file to the number
-  and says nothing about whether the number is well chosen.
-- **A request for a raise in other words, and whether the offset it names was tried.** The
-  re-seed check reads words in one paragraph or list item: a request that never says *re-seed*
-  passes, and so does one naming an offset nobody attempted. A reviewer reads both in the reply
-  and the diff.
+  configured ratio, and a target is the project's judgement; the check reads a file against the
+  number and says nothing about whether the number is well chosen.
+- **Whether a document under its target lost an instruction to get there.** A size is
+  recommended and never refused, so nothing pushes a cut; whether a shortened document still
+  carries every rule it carried is a reviewer's reading of the diff, not this check's.
 - **Whether the graph is the right graph.** The rows for this repository were read off the text
   rather than composed, so they assert nothing about the commit that landed them; they assert every
   commit after it — an edge added with no row, and a row whose edge the text dropped, are each a

@@ -20,14 +20,14 @@ documents:
   budget:                          # optional: absent refuses no size, and the run prints the footprint
     chars_per_token: 4             # the characters one estimated token stands for
     classes: []                    # one entry per class of file held to a target; refused under none
-    baseline: []                   # each file and unit over its target today; refused under none
-    reseed: "…"                    # optional: where the person's ruling on a re-seed is recorded
+    baseline: []                   # each file and unit over its target, a recommended ceiling at its size; refused under none
+    reseed: "…"                    # retired: accepted and read by nothing
     always_loaded:                 # required where no class is stated
       frontmatter: []              # globs whose leading frontmatter every session is handed
       rules: ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", ".claude/rules/**/*.md"]  # handed whole
       commands: []                 # commands whose output every session is handed
-      tokens: 6000                 # the ceiling, held only to shrink
-      target: 3000                 # reported and never refused
+      tokens: 6000                 # the ceiling, recommended and never refused
+      target: 3000                 # recommended and never refused
   absent_reason: "…"               # required where the carrier is none
 ```
 
@@ -268,10 +268,11 @@ which is never *matches nothing*.
 
 ### A document's size, held against a budget the configuration states
 
-A file that grows is held to a budget, as a computed check, where a project states `budget`. A
-footprint printed on every run held nothing: a number in a build log is read by nobody on a change
-that adds forty lines. ⛔ **Every size is the configuration's, and the check carries none.** A number
-written in the check would be a judgement copied out of the place a project states it.
+A file that grows is read against a budget, as a computed check, where a project states `budget`,
+and the run prints every size above it as recommended. A footprint printed on every run with no
+target beside it said nothing about which file had grown past what the project wants.
+⛔ **Every size is the configuration's, and the check carries none.** A number written in the check
+would be a judgement copied out of the place a project states it.
 
 The budget is on **files**, read from the tree, where every value is readable. The window a session
 spends is held to its own threshold, which [§ 11](14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)
@@ -289,67 +290,58 @@ file, `unit_lines` and `unit_tokens` for any one unit in it. A target omitted ho
 kind, and a class states at least one. A file two classes match is a red, since which target holds
 it would otherwise be the order the classes are written in.
 
-The **baseline** names each file and each unit over its target today, with a ceiling at its size,
-the shape [§ 54's baseline](57-s54-the-static-type-check-the-code-mjolnir.md#the-baseline-and-the-ratchet-that-holds-it) has for files a checker
-fails. Everything the baseline does not name is held to the target itself, a new file included, so
-the configuration names the offenders rather than every file. A unit is held where its file is held
-to a unit target, whether or not the file as a whole shrank.
+The **baseline** names each file and each unit over its target, with a ceiling at its recorded size.
+Everything the baseline does not name is read against the target itself, a new file included, so the
+configuration names the files over it rather than every file. A unit is read where its file is read
+against a unit target, whether or not the file as a whole shrank.
 
-⛔ **The run is red where any of these holds**, each naming the file or the unit, its size, its
-ceiling and its target:
+⛔ **A size is recommended and never refused.** A target and a ceiling are the project's
+recommendation, and no change is refused for a size above either, so a target can never force an
+instruction out of a document. Measured: under a refusing budget, one change trimmed eleven skill
+bodies to their target, and two critic readings found 29 instructions the trim had dropped or put
+behind a condition that missed a case, while the check that compared marker sentences passed
+throughout. A size and an instruction are not traded: where a document cannot reach its target
+without losing a rule, a stop, a condition or a qualifier, it stays above the target. The person's
+ruling is recorded at
+[ruling 92](../../../../docs/divergences-and-rulings.md#92-whether-a-size-budget-refuses-a-change).
+
+The run prints each of these as recommended, after the size report, and none of them is a problem
+or changes the run's status:
+
+| the reading | printed as |
+|---|---|
+| a file or a unit above its ceiling | its size, its ceiling and its target |
+| a file or a unit the baseline does not name above its target | its size and the class's target |
+| a baselined file or unit at or under its target | its entry, which can come off the baseline |
+| an entry naming nothing a class holds | an entry for a file that is gone, a unit whose heading is gone, or a unit of a class with no unit target, which can be removed |
+| the always-loaded total above its ceiling | the total, the ceiling and every file and command making it up |
+| a ceiling, a target or `chars_per_token` raised, an entry added, or a glob, a command or a class dropped, against the base | the key, its value at the base and its value now |
+| a first budget naming a file or a unit the change adds or edits | the entry, whose size could be the change's |
+
+⛔ **The run is red only where the budget cannot be read or cannot place a document**, none of which
+is a size:
 
 | the change | read as |
 |---|---|
-| grows a file or a unit above its ceiling | its size above the ceiling its entry states |
-| grows a file or a unit the baseline does not name above its target | its size above the class's target, and no entry |
-| shrinks a baselined file or unit to its target | an entry whose file or unit no longer needs one: it comes off the baseline in the same change |
-| leaves an entry naming nothing a class holds | an entry for a file that is gone, a unit whose heading is gone, or a unit of a class with no unit target |
-| leaves a governed document no class holds, where the budget states a class | the document, which would otherwise have no target at all |
-| grows the always-loaded total above its ceiling | the total, the ceiling, every file and command making it up, and each rules file's largest `##` units |
-| raises a ceiling, a target or `chars_per_token`, adds an entry, or drops a glob, a command or a class, against the base | the key, its value at the base and its value now |
-| states a first budget naming a file or a unit the change adds or edits | the entry, which could be over because of the change |
-| carries a paragraph that asks for a re-seed without naming the offset and why it could not hold, and one that offers it beside the offset | the document and the paragraph's line |
+| leaves a file two classes match | the file, since which target holds it would otherwise be the order the classes are written in |
+| leaves a governed document no class holds | the document, which would otherwise have no target at all |
 | could not be read | a file, a command, a base that could not be found, or a configuration at the base that could not be read — ⛔ never read as within budget |
 
-**The ratchet is [§ 54's](57-s54-the-static-type-check-the-code-mjolnir.md#the-baseline-and-the-ratchet-that-holds-it), read against the
-configuration at the ref the change merges into**, cited rather than restated: an entry is added or
-raised only against that base, and where the base states no budget the change's budget is a seed,
-naming only files and units that are at the base and that the change leaves unchanged. The base is
-the merge base with the branch the run's event names (`GITHUB_BASE_REF`), else with the integration
-branch the claim carrier derives, so the host's run fetches the whole history. A base that is the
-change's own head compares the budget with itself, which is a run on the integration branch after a
-merge rather than a change.
+**The base is read as [§ 54's baseline](57-s54-the-static-type-check-the-code-mjolnir.md#the-baseline-and-the-ratchet-that-holds-it) reads its own**:
+the configuration at the ref the change merges into, the merge base with the branch the run's
+event names (`GITHUB_BASE_REF`), else with the integration branch the claim carrier derives, so
+the host's run fetches the whole history. What the change does to the budget against that base is
+recommended, so a reviewer reads a raised value in the run beside the diff. A base that is the
+change's own head compares the budget with itself, which is a run on the integration branch after
+a merge rather than a change.
 
-**A re-seed is the person's ruling, and one change carries it.** ⛔ A change whose `reseed` names
-a value the base does not carry may state the baseline and the always-loaded ceiling afresh, at
-the sizes the change leaves: an entry it adds and a ceiling it raises are not refused. The value
-names where the person's ruling is recorded, and no role writes one of its own accord. The
-classes, their targets, `chars_per_token` and the always-loaded target are held exactly as
-without it, and the next change, whose base carries the same value, is held by the ratchet
-again. A value differing only by spacing or case is the same value, a re-seed stating a ceiling
-above the size it is the ceiling of is refused, and a change dropping a `reseed` the base
-states is refused as a narrowing. Whether a new value names a ruling the person made is not
-read: the key is in the change's diff, and the review reads it there. Measured: splitting the
-surface into parts rewrote every citation of it to a longer path, so every document citing it grew
-past a ceiling seeded at its size the day before, and the units the baseline named moved to files
-it did not name. No change of that shape passes a ratchet that only shrinks.
+**A baseline entry's ceiling is recommended, never a limit.** An entry names a file or a unit over
+its target with a ceiling at the size it was recorded at; the run prints how far each still is from
+its target, and the lower ceiling to write where the size fell, so a change that shrinks a file
+shows its progress in the build log. `reseed` is retired: nothing refuses a size, so nothing is
+re-seeded, and a stated value is accepted and read by nothing.
 
-**A change at a ceiling offsets its growth in the same file first.** It tightens the file's own
-text, or moves a part only some readers need into a file read where its condition holds, and the
-red for a size above its ceiling names those two routes and no re-seed. An addition that is an
-entry of its own, such as a ruling, goes in a unit of its own rather than into one at its ceiling.
-⛔ A role asks the person for a re-seed only after the offset was tried, never as an option beside
-it. The ask names each file and unit with its size and ceiling, the growth that could not be
-offset, and why. No `reseed` value is written before the person answers.
-
-A ceiling a change leaves above the file's new size is not refused. The run prints the lower value
-to write, and how far each baselined file and unit still is from its target, so a change that
-shrinks a file shows its progress in the build log.
-
-A glob or a command the base states and the change no longer does — in a class's `files` or
-under `always_loaded` — is read as a narrowing and refused with the rest of the table's
-last-but-two row, since a file taken out of every class is a file taken off every target. What the
-check deliberately does not hold is stated once, with the carrier's other limits, in
+What the check deliberately does not hold is stated once, with the carrier's other limits, in
 [`single-source-of-truth.md`](../../../../docs/single-source-of-truth.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks).
 
 A project stating no `budget` gets the footprint — each governed document's lines and characters —
@@ -374,7 +366,7 @@ after it carried the file again as a cache read. A total counting frontmatter al
 - **A total above its target names what to move.** The report names each rules file, its size and
   the fewest of its largest `##` units that would bring the total back, and proposes moving them
   into files read on demand, each with a line in the rules file saying when to read it. A total
-  above its ceiling names the same in its red. The target is still never refused.
+  above its ceiling names the same in its recommendation. Neither figure is ever refused.
 
 ⛔ **The ceiling is stated by every configuration setup writes**, the person's ruling recorded at
 [ruling 91](../../../../docs/divergences-and-rulings.md#91-a-rules-file-every-session-is-handed-counted-against-a-ceiling-every-project-states).
@@ -445,10 +437,10 @@ wherever this facet is carried
 
 A project whose prose nothing holds states `carrier: none` with its reason, and gets no check of
 its documents. ⛔ **Its `budget` is still read**, stating no class and no baseline, since no file
-is governed for one to hold: the run holds the always-loaded total and its ratchet exactly as
-under `list`, and the install step writes its gate. Under `list` a budget may state no class
-either, holding that total alone: its governed documents are then held to no size, as with no
-budget, and the run prints their footprint beside the total.
+is governed for one to hold: the run reads the always-loaded total and recommends against its
+ceiling exactly as under `list`, and the install step writes its gate. Under `list` a budget may
+state no class either, holding that total alone: its governed documents are then held to no size,
+as with no budget, and the run prints their footprint beside the total.
 The reader names it among what is unavailable, with the consequence rather than the key alone. A
 reader asked what holds a document then answers *nothing is stated* rather than *the documents
 are consistent*. ⚠️ **`graph: []` is the wrong spelling of it**: that reads as a project that

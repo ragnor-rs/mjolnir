@@ -10085,7 +10085,6 @@ def _validate_budget(data: Block, facts: Facts, governs: bool = True) -> None:
                 )
         _a_size(block["chars_per_token"], f"{where}.chars_per_token",
                 "the characters one estimated token stands for")
-        _a_reseed(block, where)
         _validate_always_loaded(block, where, declared)
         return
     for needed in ("chars_per_token", "classes", "baseline"):
@@ -10123,7 +10122,7 @@ def _validate_budget(data: Block, facts: Facts, governs: bool = True) -> None:
             raise ConfigError(
                 f"{at}.name",
                 f"is {name!r}, which an earlier class already carries ({BUDGET_SECTION}): "
-                "the ratchet matches a class to its base by name.",
+                "the run matches a class to its base by name.",
             )
         names.add(name)
         files = entry.get("files")
@@ -10142,7 +10141,6 @@ def _validate_budget(data: Block, facts: Facts, governs: bool = True) -> None:
         for key in targets:
             _a_size(entry[key], f"{at}.{key}", "a target")
 
-    _a_reseed(block, where)
     baseline = block["baseline"]
     if not isinstance(baseline, list):
         raise ConfigError(f"{where}.baseline", f"must be a list, `[]` where no file or unit "
@@ -10175,16 +10173,6 @@ def _validate_budget(data: Block, facts: Facts, governs: bool = True) -> None:
         seen.add(named)
 
     _validate_always_loaded(block, where, declared)
-
-
-def _a_reseed(block: Block, where: str) -> None:
-    """`budget.reseed`, where stated: text naming where the person's ruling is recorded."""
-    if "reseed" in block and (not isinstance(block["reseed"], str) or not block["reseed"].strip()):
-        raise ConfigError(
-            f"{where}.reseed",
-            f"must be non-empty text naming where the person's ruling on the re-seed is recorded "
-            f"({BUDGET_SECTION}). Leave it out where no re-seed was ruled.",
-        )
 
 
 def _validate_always_loaded(block: Block, where: str, declared: set[str]) -> None:

@@ -13,8 +13,10 @@ head is asked about instead. Where `settle` is unavailable, the fallback the por
 the listing through `runs_for_ref`, compared against what `covers` reports reached, then each run
 through `conclusion` — a reached workflow with no run being precondition 2 unanswered.
 
-How a reached run concluded is the port's, never read off the conclusion word, which arrives the
-same on two of the four readings. Those two are *no answer*, and neither is a fix cycle's subject —
-a job cancelled in the queue having executed no step is the project's runner account and not the
-diff, and a run a newer one retired is answered by reading the successor the answer names. Nor is
-either of them green: the gate is not driven by waiting out a queue and calling it cleared.
+How a reached run concluded is the port's and is read at the head of step 8 — not read again later
+in it, and never off the conclusion word, which arrives the same on two of the four readings.
+
+Two of the four are *no answer*, and neither is a fix cycle's subject — a job cancelled in the queue
+having executed no step is the project's runner account and not the diff, and a run a newer one
+retired is answered by reading the successor the answer names. Nor is either of them green: the gate
+is not driven by waiting out a queue and calling it cleared.

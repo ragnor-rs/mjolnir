@@ -22,6 +22,3 @@ the gate. A red with a known, unrelated, well-evidenced cause is not waved throu
 that is not this change's is still this pass's to clear — in this branch where it is this branch's,
 or in its own change merged first where it is the base's. The fix for a red is **not** bounded by
 what the review flagged, which is the one scope step 5's finding-only rule does not cover.
-
-An environment failure is reported as such in the reply, with the fact that it consumed no fix
-cycle.

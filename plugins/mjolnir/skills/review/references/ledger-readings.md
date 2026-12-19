@@ -69,7 +69,3 @@
 ⛔ **No reading here is taken against a live environment.** The carrier refuses the shapes it can
 read, and a target this change is verified on is the accepting role's at
 [`skills/accept/`](../../accept/), never a reading of this step.
-
-The reply carries 8b's bundle as `qa.py read` returned it: every criterion with its reading,
-command, executed count, head and artifact, every one uncovered with its reason, every one refused
-or open, and whether the QA critic's pass is confirmed at this head.

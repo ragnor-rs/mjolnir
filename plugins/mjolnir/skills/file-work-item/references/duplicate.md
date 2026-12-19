@@ -8,6 +8,4 @@ states:
 - **`append`**: [`duplicate-append.md`](duplicate-append.md).
 
 Under either mode the source is cited in a comment, or in the run report where the tracker has no
-comments. Reworded, differently scoped, or classified under another area is still the same work —
-the test is whether doing one leaves the other with nothing to do, never whether the two read
-alike.
+comments.

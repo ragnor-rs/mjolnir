@@ -1,10 +1,11 @@
 # Deploy: each check's figures, step 7
 
-**Each check's figures are the carrier's to read.** The outcomes read so far are handed over and
-come back with every figure — its value, or why it is unread — and the outcomes to hand on, a bound
-having lowered one where
+**Then each check's figures, which the carrier reads and this role does not.** Where the target
+states `figures`, the outcomes read so far are handed over and come back with every figure — its
+value, or why it is unread — and with the outcomes to hand on, a bound having lowered one where
 [`§ 33 → A check's figures`](../../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#a-checks-figures-and-the-bound-that-lets-one-decide-anything)
-says so. `--advance-for` takes the outcomes that came back, never the ones handed in:
+says it does. The outcomes handed to `--advance-for` below are the ones that came back, never the
+ones handed in:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/figures.py" \

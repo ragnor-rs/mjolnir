@@ -33,5 +33,4 @@ in this order:
 Name the items that cannot be reached the way the rest are, and say what each needs instead.
 
 The instructions go in the reply as well as onto the change, and never read like a completed
-review: the reply says plainly that nothing was ticked, nothing was recorded as inspected and
-nothing was merged.
+review.
