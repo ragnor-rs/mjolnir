@@ -185,3 +185,10 @@ when the plan was stated; squash, rebase and merge commits each carry the merge 
 
 Looked up at:
 https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/about-pull-request-merges
+
+## A hook tells the session through additionalContext and the person through systemMessage
+
+issue 788: window.py on PostToolUse and Stop; additionalContext reaches the model beside the tool
+result or at the turn's end, and blocks nothing
+
+Looked up at: https://code.claude.com/docs/en/hooks

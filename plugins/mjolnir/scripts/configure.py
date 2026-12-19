@@ -1179,6 +1179,9 @@ ANSWERED_BY: dict[str, Answer] = {
     "context.artifacts.committed": ask(
         "Is it committed?",
     ),
+    "context.window.save_at": ask(
+        "Past how many tokens in its window is a session told to save?",
+    ),
 
     # --- § 14. What a role holds -------------------------------------------
     "environment.inherits": ask(

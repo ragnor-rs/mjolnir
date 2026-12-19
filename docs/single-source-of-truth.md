@@ -186,13 +186,14 @@ points into**: a role settling one sentence against the schema pays for every li
 window degrades before it fills carries no number either. A budget is a judgement, and a judgement
 hardcoded in a check is the copy the section below rules out.
 
-A budget on the **window** stays refused, because it is also unenforceable at run time: the harness
-exposes context utilization to no hook but `SessionStart` on a resume. A budget on **files** is not
-that budget. Every size is readable from the tree, and the number lives once, in a project's
+A threshold on the **window** is a key since #788, because a hook can read it as it fills: every
+transcript record carries its request's usage, and the number lives in a project's configuration
+([`schema § 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)).
+A budget on **files** is not that threshold. Every size is readable from the tree, and the number lives once, in a project's
 configuration rather than in the check, so the documents facet holds it where a project states one
 ([`schema § 38`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states)).
 The printing alone did not stop the growth it was meant to show, which
-[`configuration-surface.md`](configuration-surface.md#why-there-is-no-threshold-on-the-surface)
+[`configuration-surface.md`](configuration-surface.md#the-threshold-the-window-is-read-against)
 measures.
 
 A third report of the same kind is printed by the documents run rather than by this gate: every
@@ -2962,8 +2963,9 @@ are the two shapes where a longer flag or a named-but-not-called exemption could
 - **A read that is not the read tool's, or a command that is not the command tool's.** Both arms
   read the two tools the matcher names. A file pulled into the window by something else — another
   tool, an editor action, a subagent's own transcript — reaches no event here.
-- **How much of a window anything has left.** No reading of that is available while a window fills
-  ([the measurement](configuration-surface.md#why-there-is-no-threshold-on-the-surface)), so every
+- **How much of a window anything has left.** That reading is `window.py`'s, against the threshold
+  a project states
+  ([the measurement](configuration-surface.md#the-threshold-the-window-is-read-against)); every
   reading here is of the call: a command's arguments, a result's length, a file's own timestamps.
   A result inside the limit and a window at its last thousand tokens are the same answer here.
 - **A result already on its way.** The replacement happens after the command ran, so the time and
