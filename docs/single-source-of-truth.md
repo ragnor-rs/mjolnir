@@ -189,8 +189,9 @@ hardcoded in a check is the copy the section below rules out.
 A threshold on the **window** is a key since #788, because a hook can read it as it fills: every
 transcript record carries its request's usage, and the number lives in a project's configuration
 ([`schema § 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)).
-A budget on **files** is not that threshold. Every size is readable from the tree, and the number lives once, in a project's
-configuration rather than in the check, so the documents facet holds it where a project states one
+A budget on **files** is not that threshold. Every size is readable from the tree, and the number
+lives once, in a project's configuration rather than in the check, so the documents facet holds it
+where a project states one
 ([`schema § 38`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states)).
 The printing alone did not stop the growth it was meant to show, which
 [`configuration-surface.md`](configuration-surface.md#the-threshold-the-window-is-read-against)

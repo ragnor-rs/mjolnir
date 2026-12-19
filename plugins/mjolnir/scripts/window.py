@@ -219,8 +219,10 @@ def window_answer(payload: Block, *, threshold: Callable[[str | None], int | Non
 # ---- The suite. Each case is held by a check that is first shown a planted violation. ----
 
 
-def _record(model: str, **usage: object) -> str:
-    return json.dumps({"type": "assistant", "message": {"model": model, "usage": usage}})
+def _record(model: str, **usage: int | str) -> str:
+    message: dict[str, object] = {"model": model, "usage": dict(usage)}
+    record: dict[str, object] = {"type": "assistant", "message": message}
+    return json.dumps(record)
 
 
 def _transcript(where: Path, *lines: str) -> str:
@@ -312,7 +314,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         latest: Block | None = None
         for line in Path(str(path)).read_text(encoding="utf-8").splitlines():
             with contextlib.suppress(ValueError):
-                record = reader.as_block(reader.as_value(json.loads(line)))
+                parsed: object = json.loads(line)
+                record = reader.as_block(reader.as_value(parsed))
                 if record.get("type") == "assistant":
                     latest = reader.as_block(reader.as_block(record.get("message")).get("usage"))
         if latest is None:
@@ -327,9 +330,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     planted = "def f(tokens):\n    return tokens > 400000\n"
     check("⛔ a numeric literal compared as the threshold inside the script is caught",
           sizes_written(planted) == ["line 2: 400000"], repr(sizes_written(planted)))
+    arm: dict[str, object] = {"args": ["x/window.py", "hook"]}
+    entry: dict[str, object] = {"hooks": [arm]}
+    only_post: dict[str, object] = {"hooks": {"PostToolUse": [entry]}}
     check("a hook file with no `Stop` handler for this script is caught",
-          check_the_carrier_still_calls_this(json.dumps({"hooks": {"PostToolUse": [
-              {"hooks": [{"args": ["x/window.py", "hook"]}]}]}})) != [])
+          check_the_carrier_still_calls_this(json.dumps(only_post)) != [])
 
     print("\nthe rule, held:")
     told = window_answer(_payload("PostToolUse", above, "a"), threshold=limit)

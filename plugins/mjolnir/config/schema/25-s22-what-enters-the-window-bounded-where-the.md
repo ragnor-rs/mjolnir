@@ -28,9 +28,10 @@ the only lever that is not lossy is what enters.
 
 It holds none of § 11's rules: that facet says where a role's durable state lives and that the
 artifact is the handoff across a boundary; this one holds the calls a window is spent on before any
-boundary is reached. It is not the window's threshold, which [§ 11](14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)
-states and reads: every reading below is of the **call** — a command's own arguments, a result's own length,
-a file's own modification time
+boundary is reached. It is not the window's threshold, which
+[§ 11](14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills) states and reads:
+every reading below is of the **call** — a command's own arguments, a result's own length, a file's
+own modification time
 ([the measurement](../../../../docs/configuration-surface.md#the-threshold-the-window-is-read-against)).
 
 `unbounded: []` is the stated absence and means no command here produces output nothing bounds. A
