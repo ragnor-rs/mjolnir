@@ -4767,6 +4767,11 @@ class Config:
                     f"(`{GROUPING_KEY}.{name}.carrier: none`), so no item is "
                     f"planned into it and no role reads it: {reason}"
                 )
+        if self.get("context.window.save_at") is None:
+            out.append(
+                "No window threshold is stated (`context.window.save_at`), so no hook reads how "
+                "full a session's window is and nobody is told to save before it compacts (§ 11)."
+            )
         if self.get("context.artifacts.carrier") == "none":
             reason = self.get("context.artifacts.absent_reason")
             out.append(
@@ -16891,6 +16896,18 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
             "as a bar somebody set.",
         )
 
+    # § 11's window threshold, a count of tokens. ⚠️ The boolean arm runs first, for the bar's
+    # reason above: `true` would otherwise be read as a threshold of one token.
+    save_at = _get(data, "context.window.save_at")
+    if isinstance(save_at, bool) or (
+            save_at is not None and (not isinstance(save_at, int) or save_at <= 0)):
+        raise ConfigError(
+            "context.window.save_at",
+            f"is {save_at!r}; § 11 states it as the window size, in tokens, past which a session "
+            "is told to save, and absent where no window is read. A value that is no positive "
+            "count reads as a threshold somebody set while nothing could ever cross it.",
+        )
+
     # § 21. The commands that open a session elsewhere, held key by key -- and
     # every refusal here is in the permissive direction, which is the one that
     # matters: an entry a guard cannot act on is a connection nothing ever puts
@@ -28550,6 +28567,12 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("spend_guard.resume_bar_usd", "expensive")),
         ("a resume bar below nothing", "spend_guard.resume_bar_usd",
          at("spend_guard.resume_bar_usd", -1)),
+        ("a window threshold written as a flag, which reads as one token",
+         "context.window.save_at", at("context.window.save_at", True)),
+        ("a window threshold that is no count", "context.window.save_at",
+         at("context.window.save_at", "400k")),
+        ("a window threshold nothing can cross", "context.window.save_at",
+         at("context.window.save_at", 0)),
         # § 21's entries, and every one of these refusals is permissive too: each
         # leaves a reader reporting the guard as configured while the entry holds
         # no call, or leaves the names it would clear with nowhere to live.

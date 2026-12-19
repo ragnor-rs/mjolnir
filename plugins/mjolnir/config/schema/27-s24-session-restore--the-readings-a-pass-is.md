@@ -301,10 +301,11 @@ confirmation that is not two texts is read as none.
 ### The window's own reading
 
 A resume into a nearly full window is a different starting position from a resume into an empty
-one, and the report says which. It is the one live reading of the window the harness offers, it
+one, and the report says which. It is the one reading the harness hands a session unasked, it
 arrives on the event that opens a session, and
-[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#why-there-is-no-threshold-on-the-surface)
-records why there is no threshold on this surface to compare it against.
+[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#the-threshold-the-window-is-read-against)
+records why this reading arrives only on a resume; the window read while it fills is
+[§ 11](14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)'s.
 
 The reading reaches the session and not only the person — the opposite channel from the one
 [§ 19](22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs) uses for the price of

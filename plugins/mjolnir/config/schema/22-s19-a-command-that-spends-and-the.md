@@ -182,7 +182,7 @@ twice, is
 it is reported with the figure. Resuming a long session after a gap pays to rewrite the prompt
 cache, and the amount is handed to the event that opens the session, not inferred — the only cost
 the harness volunteers
-([the measurement](../../../../docs/configuration-surface.md#why-there-is-no-threshold-on-the-surface)).
+([the measurement](../../../../docs/configuration-surface.md#the-threshold-the-window-is-read-against)).
 The unit is the figure's own, which is why the key names it. A resume is not the only case the
 figure arrives on — a forked session is priced too, and a session carrying the figure is compared
 against the bar whatever the harness calls it, so a source the harness starts pricing needs no key
@@ -196,4 +196,4 @@ says nothing — a legitimately unset key, by [§ The file itself](02-the-file-i
 It does not generalise into a spend meter, and no key here states a budget. It prices one event, and
 a command's own cost is not a figure anything hands over — which is why the rest of this facet is a
 list a project writes
-([the measurement](../../../../docs/configuration-surface.md#why-there-is-no-threshold-on-the-surface)).
+([the measurement](../../../../docs/configuration-surface.md#the-threshold-the-window-is-read-against)).

@@ -116,6 +116,9 @@ host:
     - workflow: "Batch QA carrier"
       mirrors: "python3 plugins/mjolnir/scripts/qa_batch.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Window reading"
+      mirrors: "python3 plugins/mjolnir/scripts/window.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # ⚠️ `try_it` below names no target, so what this run holds is every shape § 53 refuses,
     # planted against a scratch repository and a stack the suite fakes with a marker file.
     - workflow: "Try-it carrier"
@@ -814,6 +817,10 @@ context:
     # transcript byte for byte, and one it only ever edited does not.
     dir: "$TMPDIR/mjolnir/artifacts"
     committed: false
+  # The person's figure (2026-12-19, #788), against the session lengths measured in
+  # docs/configuration-surface.md → The threshold the window is read against.
+  window:
+    save_at: 400000
 
 ordering:
   # The command is the project's and the contract on its output is the surface's (§ 12): it prints

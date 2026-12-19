@@ -274,8 +274,8 @@ that adds forty lines. ⛔ **Every size is the configuration's, and the check ca
 written in the check would be a judgement copied out of the place a project states it.
 
 The budget is on **files**, read from the tree, where every value is readable. The window a session
-spends stays unbudgeted, for the reason [§ 11](14-s11-session-context.md#11-session-context) points to: no hook can read
-it as it fills.
+spends is held to its own threshold, which [§ 11](14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)
+states and a hook reads as it fills.
 
 | what is measured | how |
 |---|---|
@@ -377,7 +377,7 @@ after it carried the file again as a cache read. A total counting frontmatter al
   above its ceiling names the same in its red. The target is still never refused.
 
 ⛔ **The ceiling is stated by every configuration setup writes**, the person's ruling recorded at
-[ruling 90](../../../../docs/divergences-and-rulings.md#90-a-rules-file-every-session-is-handed-counted-against-a-ceiling-every-project-states).
+[ruling 91](../../../../docs/divergences-and-rulings.md#91-a-rules-file-every-session-is-handed-counted-against-a-ceiling-every-project-states).
 setup proposes the block from a measurement — the ceiling at the total held, the target at the size
 once every `##` unit of a rules file has moved out — and refuses to write a configuration stating no
 `always_loaded.tokens`, naming the key. The adoption check reports a project stating none as not
