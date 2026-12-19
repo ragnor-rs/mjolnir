@@ -58,7 +58,7 @@ readiness gate, so a start that stops at any of them leaves no ref, no assignee 
 | Case | What the start does |
 |---|---|
 | An item is named on the invocation | Takes that item. Naming it already chose it, so the plan is not read against it |
-| No plan is recorded | Proceeds on the ordering exactly as above, and its reply says in one line that no plan is recorded |
+| No plan is recorded, a retired one counting as none | Proceeds on the ordering exactly as above, and its reply says in one line that no plan is recorded |
 | The plan could not be read | Reports it unread and asks for an item by its identifier. ⛔ It is never read as *no plan*: the start cannot tell whether the ordering's choice agrees with a plan it could not read. A skills root git places no repository at is this case, since whether a plan is recorded there could not be asked |
 | A plan is recorded | Reads the ordering after it and drops every candidate whose claim is not free, naming each with the ref that holds it. Where the plan's current step names a grouping value, takes the first free candidate in that value without a question, and with none asks inside that value. Otherwise shows the plan, when the person stated it, and the free candidates, then puts one question before any claim. An ordering that could not be read is named, and the question offers no candidate of it |
 

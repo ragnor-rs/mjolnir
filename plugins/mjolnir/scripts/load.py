@@ -465,9 +465,14 @@ def plan_reading(root: str | Path) -> StatedPlan:
         said = ["No plan for this session was recorded."]
     else:
         earlier = plan["replaced"]
+        dropped = earlier["retired"] if earlier else None
+        retired = (
+            f", retired {dropped['said']} on the person's word \"{dropped['word']}\""
+            if dropped else ""
+        )
         replaced = (
             f"; it replaced a plan stated {earlier['stated']} ({len(earlier['steps'])} "
-            "step(s), under `plan.replaced`)" if earlier else ""
+            f"step(s), under `plan.replaced`){retired}" if earlier else ""
         )
         where = (
             f"in the main checkout, on `{found['stated_on']}`, this branch having none of its own"

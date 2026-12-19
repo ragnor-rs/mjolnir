@@ -220,6 +220,18 @@ stated in the main checkout, and says so. A plan recorded later on a branch repl
 one and keeps it beside the new one, with its steps and when it was stated. A plan with no step is
 refused rather than recorded, since every reader would take it for *no plan*.
 
+⛔ **A plan is retired only on the person's word**, by `save.py retire-plan`, given when they said
+to drop it and their words verbatim. A plan the session judges stale is asked about, never
+retired. It was found on 2026-12-18 (#769): a plan stated four days earlier, which the person called
+long outdated, could only be replaced. The branch's file then holds a retirement record: the plan
+as it stood and `retired: {said, recorded, word}`. Every reader takes that record as *no plan on
+this branch*, never as unread, so a tree whose own plan was retired shows the main checkout's plan
+as a tree with none does, and the retire names that branch. A plan recorded later keeps the retired
+one under `replaced`, retirement included. A retire is refused, writing nothing, on a branch with no
+plan, on a plan already retired (naming when and on whose word), on an unreadable file, and in a
+tree that only shows the main checkout's plan: that plan is retired from the main checkout, since
+every sibling tree reads it.
+
 ⛔ **The restoring role's reply shows it as an entry of its next work**,
 [above](#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept), after what a landed
 item still owes and a question the last save left open. It shows the steps as
