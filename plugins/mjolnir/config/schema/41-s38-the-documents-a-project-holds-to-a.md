@@ -24,7 +24,7 @@ documents:
     reseed: "…"                    # optional: where the person's ruling on a re-seed is recorded
     always_loaded:                 # optional under list, required under none
       frontmatter: []              # globs whose leading frontmatter every session is handed
-      rules: ["CLAUDE.md"]         # globs of rules files every session is handed whole
+      rules: ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", ".claude/rules/**"]  # handed whole
       commands: []                 # commands whose output every session is handed
       tokens: 6000                 # the ceiling, held only to shrink
       target: 3000                 # reported and never refused
@@ -444,9 +444,9 @@ wherever this facet is carried
 ### `carrier: none`, and the configurations this key refuses
 
 A project whose prose nothing holds states `carrier: none` with its reason, and gets no check of
-its documents. ⛔ **Its `budget` is still read**, carrying `chars_per_token`, `always_loaded` and
-`reseed` alone, since no file is governed for a class or an entry to hold: the run holds the
-always-loaded total and its ratchet exactly as under `list`, and the install step writes its gate.
+its documents. ⛔ **Its `budget` is still read**, stating no class and no baseline, since no file
+is governed for one to hold: the run holds the always-loaded total and its ratchet exactly as
+under `list`, and the install step writes its gate.
 The reader names it among what is unavailable, with the consequence rather than the key alone. A
 reader asked what holds a document then answers *nothing is stated* rather than *the documents
 are consistent*. ⚠️ **`graph: []` is the wrong spelling of it**: that reads as a project that

@@ -1532,7 +1532,7 @@ def _imports(path: str, text: str) -> list[str]:
         if number in inside:
             continue
         for match in IMPORT.finditer(CODE_SPAN.sub("", line)):
-            named = match.group(1).rstrip(".")
+            named = _group(match, 1).rstrip(".")
             found.append(posixpath.normpath(posixpath.join(posixpath.dirname(path), named)))
     return found
 
@@ -1575,6 +1575,14 @@ def _rules(subject: Subject) -> list[tuple[str, int, list[str]]]:
     return found
 
 
+def _largest_first(unit: tuple[str, int]) -> int:
+    return -unit[1]
+
+
+def _largest_rule_first(rule: tuple[str, int, list[str]]) -> int:
+    return -rule[1]
+
+
 def _sections(text: str) -> list[tuple[str, int]]:
     """Each `##` unit of a rules file with its characters, the largest first."""
     body = split_front(text)[1]
@@ -1587,7 +1595,7 @@ def _sections(text: str) -> list[tuple[str, int]]:
         end = next((later for later, depth, _a in found[index + 1:]
                     if depth <= UNIT_LEVELS_TOP), len(lines))
         out.append((anchor, len("".join(lines[start:end]))))
-    return sorted(out, key=lambda unit: -unit[1])
+    return sorted(out, key=_largest_first)
 
 
 def _to_move(subject: Subject, excess: int) -> list[str]:
@@ -1603,7 +1611,7 @@ def _to_move(subject: Subject, excess: int) -> list[str]:
         rules = _rules(subject)
     except Unreadable:
         return said
-    for path, size, _counted in sorted(rules, key=lambda rule: -rule[1]):
+    for path, size, _counted in sorted(rules, key=_largest_rule_first):
         text = subject.read_target(path)
         units_named: list[str] = []
         covered = 0
@@ -1933,11 +1941,11 @@ def budget_report(subject: Subject) -> list[str]:
         tokens = total // per_token if isinstance(per_token, int) else total
         said.append(f"the always-loaded total: {tokens} tokens, ceiling "
                     f"{_block(loaded).get('tokens')}, target {_block(loaded).get('target')}")
-        target = _block(loaded).get("target")
+        aimed = _block(loaded).get("target")
         # ⛔ Reported and never refused: a total above its target names what to move (§ 38).
-        if isinstance(target, int) and tokens > target:
+        if isinstance(aimed, int) and tokens > aimed:
             said.extend(f"above the target: {line}" for line in _to_move(subject,
-                                                                          tokens - target))
+                                                                          tokens - aimed))
     return said
 
 
@@ -2575,23 +2583,30 @@ def measure_always_loaded(code_root: str, budget: Block | None) -> Block:
         total, parts = _loaded(subject)
         end = _end_state(subject)
     except Unreadable as unread:
-        return {"held": None, "unread": str(unread), "parents": parents}
+        unread_parents: list[Value] = list(parents)
+        return {"held": None, "unread": str(unread), "parents": unread_parents}
     held = total // per_token
     target = loaded.get("target")
     proposed_target = end // per_token
     above = (_to_move(subject, held - target) if isinstance(target, int) and held > target
              else [])
+    parts_said: list[Value] = list(parts)
+    parents_said: list[Value] = list(parents)
+    above_said: list[Value] = list(above)
+    frontmatter_globs: list[Value] = list(_texts(loaded.get("frontmatter")))
+    rules_globs: list[Value] = list(_texts(loaded.get("rules")))
+    commands: list[Value] = list(_blocks(loaded.get("commands")))
     return {
         "held": held,
-        "parts": parts,
-        "parents": parents,
+        "parts": parts_said,
+        "parents": parents_said,
         "reported": held + sum(tokens for tokens in (one.get("tokens") for one in parents)
                                if isinstance(tokens, int)),
-        "above_target": above,
+        "above_target": above_said,
         "proposed": {"chars_per_token": per_token, "always_loaded": {
-            "frontmatter": _texts(loaded.get("frontmatter")),
-            "rules": _texts(loaded.get("rules")),
-            "commands": _blocks(loaded.get("commands")),
+            "frontmatter": frontmatter_globs,
+            "rules": rules_globs,
+            "commands": commands,
             # ⚠️ At least one token each: a size is a whole number above zero (§ 38), and a tree
             # handing a session nothing yet is held from its first line on.
             "tokens": max(held, 1),
@@ -3285,7 +3300,7 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
         for path, text in planted:
             subject.text[path] = text
             subject.tracked = sorted(set(subject.tracked) | {path})
-        rules = ["CLAUDE.md", "AGENTS.md", ".claude/rules/**"]
+        rules: list[Value] = ["CLAUDE.md", "AGENTS.md", ".claude/rules/**"]
         _block(_block(subject.budget).get("always_loaded"))["rules"] = rules
         _block(_block(subject.base["budget"]).get("always_loaded"))["rules"] = list(rules)
         return subject

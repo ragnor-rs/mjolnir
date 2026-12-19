@@ -27076,7 +27076,9 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         # ⛔ Every arm below is a budget somebody **did** state: a size written
         # and read by nothing is the failure, while the block left out is
         # admitted above.
-        ("a budget stated beside a carrier that reads none", "documents.budget",
+        # ⚠️ Under `none` the budget itself is read, holding the always-loaded total alone, so
+        # what is refused there is the class and the baseline a governed set would need.
+        ("a budget class stated beside a carrier that reads none", "documents.budget.classes",
          at("documents", {"carrier": "none", "absent_reason": "nothing is governed",
                           "budget": _a_budget()})),
         ("a budget that is not a block", "documents.budget",
@@ -27139,9 +27141,9 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          "documents.budget.always_loaded.commands[0].command",
          at("documents", _a_documents_of(budget=_a_budget(always_loaded={
              "frontmatter": [], "rules": [], "commands": [{"input": "{}"}], "tokens": 9})))),
-        ("a budget class under a carrier governing no document", "documents.budget.classes",
+        ("a baseline under a carrier governing no document", "documents.budget.baseline",
          at("documents", {"carrier": "none", "absent_reason": "nothing is governed",
-                          "budget": _a_budget()})),
+                          "budget": _a_budget(classes=_ABSENT)})),
         ("a budget under none holding no always-loaded total",
          "documents.budget.always_loaded",
          at("documents", {"carrier": "none", "absent_reason": "nothing is governed",

@@ -601,14 +601,13 @@ documents:
   revisit_when: >-
     A second document starts being built from the content of a first — the point at which one of
     them can go stale against the other with nothing saying so.
-  # § 38's budget, held though no document is governed: the text every session is handed before
-  # any work, this project's `CLAUDE.md` among it, measured at the size it is today. ⛔ Setup
-  # writes no configuration without this ceiling.
+  # § 38's budget, holding the text every session is handed before any work, this project's
+  # `CLAUDE.md` among it, to a ceiling at today's size. ⛔ Setup writes no configuration without it.
   budget:
     chars_per_token: 4
     always_loaded:
-      frontmatter: [".claude/skills/*/SKILL.md"]
-      rules: ["CLAUDE.md", ".claude/rules/**"]
+      frontmatter: []
+      rules: ["CLAUDE.md"]
       commands: []
       tokens: 6000
       target: 3000
