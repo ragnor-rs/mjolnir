@@ -216,6 +216,18 @@ person's yes it is written as `type_check.baseline` through step 4's write, key 
 reading that could not be taken, and exit 3 a configuration stating no checker. Either way its
 `reason` is said and no baseline is proposed.
 
+**The always-loaded ceiling arrives with step 2's proposal**, measured from the tree, since step
+4's write refuses a configuration stating none —
+[`§ 38 → The rules files every session is handed whole`](../../config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-rules-files-every-session-is-handed-whole).
+Where the person asks for it measured again, a rules file having changed since:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" measure-always-loaded --skills-root <skills-root>
+```
+
+Its `held`, `parts`, each `parents` file reported and not held, and any `above_target` line are
+shown with the `proposed` block, put as one question, and written on a yes through step 4's write.
+
 **Where a baseline is stated**, whether written now or already there, the burn-down is offered:
 
 ```bash
@@ -263,6 +275,8 @@ the content enumerates. Beyond the shared rules, it states:
   its verdict and the key that named it;
 - **the baseline**: the list `seed` proposed and whether it was written, or why none was proposed,
   and the burn-down items offered and whether the person said to file them;
+- **the always-loaded total**: `held`, each parent file reported, the ceiling and target proposed,
+  and whether they were written;
 - **what the project can now do, and what it still cannot.** A configuration this role wrote is
   one the reader accepts; which roles of the loop it maps is `carriers`' own answer, and a role a
   project did not map is a legitimate configuration, not a partial install

@@ -711,6 +711,16 @@ documents:
     second document for it to agree with and nothing is built from it.
   revisit_when: >-
     A second document is added, which is the first moment two files here can disagree.
+  # § 38's budget, holding the text every session is handed before any work, this project's
+  # `CLAUDE.md` among it, to a ceiling at today's size. ⛔ Setup writes no configuration without it.
+  budget:
+    chars_per_token: 4
+    always_loaded:
+      frontmatter: []
+      rules: ["CLAUDE.md"]
+      commands: []
+      tokens: 6000
+      target: 3000
 
 # § 39's absent case. One readme and no grouping above, so there is neither a corpus to read nor a
 # version to read it at.

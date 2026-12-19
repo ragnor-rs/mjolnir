@@ -1486,6 +1486,7 @@ documents:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
+        - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
         - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -2346,6 +2347,7 @@ documents:
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md"
+        - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
         - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
         - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
@@ -2997,6 +2999,7 @@ documents:
     - document: "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
       may_name:
         - "README.md"
+        - "docs/divergences-and-rulings.md"
         - "docs/single-source-of-truth.md"
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
@@ -3274,6 +3277,7 @@ documents:
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md"
         - "plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md"
+        - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
         - "plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md"
       derived_from: []
@@ -3374,6 +3378,9 @@ documents:
       - {file: "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md", unit: "what-a-project-is-asked-and-the-one-file-the-answers-are-written-into", lines: 147, tokens: 3330}
     always_loaded:
       frontmatter: ["plugins/*/skills/*/SKILL.md", "plugins/*/agents/*.md"]
+      # The rules files the harness loads whole (§ 38). None is tracked here today, so the total
+      # does not move; one added later is counted from its first line.
+      rules: ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", ".claude/rules/**/*.md"]
       commands:
         - command: "python3 plugins/mjolnir/scripts/load_the_rules.py"
           input: '{"hook_event_name": "SessionStart"}'

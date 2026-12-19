@@ -57,6 +57,10 @@ Exit status is three-valued:
 | `1` | at least one is not, and the report says what each is missing |
 | `2` | something **could not be established** — which is not "not ready", and is never folded into it |
 
+Each target's `always-loaded` line is its total, a `CLAUDE.md` above the tree reported beside it;
+a project whose own file states no ceiling is not ready, naming the key —
+[`§ 38 → The rules files every session is handed whole`](../../config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-rules-files-every-session-is-handed-whole).
+
 Read the report before concluding anything, and do not re-derive its figures by hand. Every number
 comes from the trees, the reader, the port or the host.
 

@@ -199,3 +199,9 @@ issue 788: window.py on PostToolUse and Stop; additionalContext reaches the mode
 result or at the turn's end, and blocks nothing
 
 Looked up at: https://code.claude.com/docs/en/hooks
+
+## A rules file loaded whole counts with its @ imports; one scoped by paths frontmatter does not
+
+issue 787: the always-loaded total counting CLAUDE.md, AGENTS.md and .claude/rules files
+
+Looked up at: https://code.claude.com/docs/en/memory

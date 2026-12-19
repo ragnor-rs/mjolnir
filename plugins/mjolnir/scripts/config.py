@@ -9609,11 +9609,13 @@ def _validate_documents(data: Block, facts: Facts) -> None:
         # refused rather than ignored, the rule § 33 and § 34 already state. A
         # graph under a carrier that reads none is a set of documents somebody
         # governed and nothing holds.
+        # ⛔ `budget` excepted: a project governing no document may still hold the
+        # always-loaded total, and its own validator says what it may carry there.
         stated = [
             key
             for key in (
                 "files", "entry_points", "graph", "forbidden", "quoted", "box_diagrams",
-                "exempt_targets", "budget", "copied_words",
+                "exempt_targets", "copied_words",
             )
             if _states(_get(data, "documents"), key)
         ]
@@ -9625,6 +9627,7 @@ def _validate_documents(data: Block, facts: Facts) -> None:
                 "carrier and its reason; one that does states the carrier as "
                 "`list`.",
             )
+        _validate_budget(data, facts, governs=False)
         return
 
     for key in ("files", "entry_points"):
@@ -10010,6 +10013,9 @@ def _validate_box_diagrams(data: Block, facts: Facts, rows: dict[str, int]) -> N
 
 # § 38's budget subsection, cited by every refusal the budget's shape gets.
 BUDGET_SECTION = "§ 38 → A document's size, held against a budget the configuration states"
+# The key setup's write and the adoption check refuse a configuration without (§ 38, the
+# person's ruling on issue 787). ⛔ Not refused here: the reader every role runs admits its absence.
+ALWAYS_LOADED_CEILING = "documents.budget.always_loaded.tokens"
 
 
 def _a_size(value: Value, where: str, what: str) -> int:
@@ -10037,7 +10043,7 @@ def _only_declared(block: Block, declared: set[str], where: str) -> None:
             )
 
 
-def _validate_budget(data: Block, facts: Facts) -> None:
+def _validate_budget(data: Block, facts: Facts, governs: bool = True) -> None:
     """§ 38's `budget`, a key under `documents` that may go unstated.
 
     ⛔ **Absent is admitted and every stated form is held**, `box_diagrams`'s
@@ -10045,6 +10051,10 @@ def _validate_budget(data: Block, facts: Facts) -> None:
     unreadable, it would be a budget somebody wrote and nothing holds. The keys
     are read off the surface's fences, so a key added there is accepted here
     with no edit.
+
+    Under `carrier: none` (`governs` false) no document is governed, so the
+    budget holds the always-loaded total alone: `classes` and `baseline` are
+    refused there and `always_loaded` is required.
     """
     block = _get(data, "documents.budget")
     if block is None:
@@ -10056,6 +10066,28 @@ def _validate_budget(data: Block, facts: Facts) -> None:
     prefix = f"{where}."
     declared = {path[len(prefix):] for path in facts["declared"] if path.startswith(prefix)}
     _only_declared(block, {key for key in declared if "." not in key}, where)
+    # A budget holding the always-loaded total alone: required to be that under `none`, and
+    # admitted under `list` where it states neither a class nor a baseline.
+    if not governs or ("classes" not in block and "baseline" not in block):
+        for refused in ("classes", "baseline"):
+            if refused in block:
+                raise ConfigError(
+                    f"{where}.{refused}",
+                    f"is stated while `documents.carrier` is not `list` ({BUDGET_SECTION}): no "
+                    "document is governed, so the budget holds the always-loaded total alone.",
+                )
+        for needed in ("chars_per_token", "always_loaded"):
+            if needed not in block:
+                raise ConfigError(
+                    f"{where}.{needed}",
+                    f"required once a budget stating no class is stated ({BUDGET_SECTION}): "
+                    "what it holds then is the always-loaded total alone.",
+                )
+        _a_size(block["chars_per_token"], f"{where}.chars_per_token",
+                "the characters one estimated token stands for")
+        _a_reseed(block, where)
+        _validate_always_loaded(block, where, declared)
+        return
     for needed in ("chars_per_token", "classes", "baseline"):
         if needed not in block:
             raise ConfigError(
@@ -10110,12 +10142,7 @@ def _validate_budget(data: Block, facts: Facts) -> None:
         for key in targets:
             _a_size(entry[key], f"{at}.{key}", "a target")
 
-    if "reseed" in block and (not isinstance(block["reseed"], str) or not block["reseed"].strip()):
-        raise ConfigError(
-            f"{where}.reseed",
-            f"must be non-empty text naming where the person's ruling on the re-seed is recorded "
-            f"({BUDGET_SECTION}). Leave it out where no re-seed was ruled.",
-        )
+    _a_reseed(block, where)
     baseline = block["baseline"]
     if not isinstance(baseline, list):
         raise ConfigError(f"{where}.baseline", f"must be a list, `[]` where no file or unit "
@@ -10147,6 +10174,24 @@ def _validate_budget(data: Block, facts: Facts) -> None:
                                   f"({BUDGET_SECTION}): two ceilings for one size.")
         seen.add(named)
 
+    _validate_always_loaded(block, where, declared)
+
+
+def _a_reseed(block: Block, where: str) -> None:
+    """`budget.reseed`, where stated: text naming where the person's ruling is recorded."""
+    if "reseed" in block and (not isinstance(block["reseed"], str) or not block["reseed"].strip()):
+        raise ConfigError(
+            f"{where}.reseed",
+            f"must be non-empty text naming where the person's ruling on the re-seed is recorded "
+            f"({BUDGET_SECTION}). Leave it out where no re-seed was ruled.",
+        )
+
+
+def _validate_always_loaded(block: Block, where: str, declared: set[str]) -> None:
+    """`budget.always_loaded`, where stated: its globs, its commands, its ceiling and target."""
+    def members(key: str) -> set[str]:
+        return {path[len(key) + 1:] for path in declared if path.startswith(f"{key}.")}
+
     loaded = block.get("always_loaded")
     if loaded is None:
         return
@@ -10156,21 +10201,25 @@ def _validate_budget(data: Block, facts: Facts) -> None:
     _only_declared(loaded, {key[len("always_loaded."):] for key in declared
                             if key.startswith("always_loaded.")
                             and "." not in key[len("always_loaded."):]}, at)
-    for needed in ("frontmatter", "commands", "tokens"):
+    for needed in ("frontmatter", "rules", "commands", "tokens"):
         if needed not in loaded:
             raise ConfigError(f"{at}.{needed}", f"required once the block is stated "
                                                 f"({BUDGET_SECTION}); `[]` where none is.")
-    frontmatter = loaded["frontmatter"]
-    if not isinstance(frontmatter, list):
-        raise ConfigError(f"{at}.frontmatter", f"must be a list of globs ({BUDGET_SECTION}).")
-    for number, glob in enumerate(frontmatter):
-        _a_document(glob, f"{at}.frontmatter[{number}]", "a glob of tracked files")
+    globs: dict[str, list[Value]] = {}
+    for key in ("frontmatter", "rules"):
+        value = loaded[key]
+        if not isinstance(value, list):
+            raise ConfigError(f"{at}.{key}", f"must be a list of globs ({BUDGET_SECTION}).")
+        for number, glob in enumerate(value):
+            _a_document(glob, f"{at}.{key}[{number}]", "a glob of tracked files")
+        globs[key] = value
     commands = loaded["commands"]
     if not isinstance(commands, list):
         raise ConfigError(f"{at}.commands", f"must be a list ({BUDGET_SECTION}).")
-    if not frontmatter and not commands:
-        raise ConfigError(at, f"names no frontmatter and no command ({BUDGET_SECTION}), so "
-                              "the total is zero whatever every session is handed.")
+    if not globs["frontmatter"] and not globs["rules"] and not commands:
+        raise ConfigError(at, f"names no frontmatter, no rules file and no command "
+                              f"({BUDGET_SECTION}), so the total is zero whatever every "
+                              "session is handed.")
     command_keys = members("always_loaded.commands")
     for number, entry in enumerate(commands):
         here = f"{at}.commands[{number}]"
@@ -23006,12 +23055,23 @@ def self_test() -> int:
     for label, budget in (
         ("a budget with a class, an entry and an always-loaded total", _a_budget()),
         ("a budget with no always-loaded total", _a_budget(always_loaded=_ABSENT)),
+        ("a budget holding the always-loaded total alone",
+         _a_budget(classes=_ABSENT, baseline=_ABSENT)),
         ("no budget at all", _ABSENT),
     ):
         budget_tree = _a_valid_example()
         budget_tree["documents"] = _a_documents_of(budget=budget)
         refused_at = _refused(budget_tree)
         check(f"{label} loads", refused_at is None, f"refused {refused_at!r}")
+    # And under `carrier: none`, a budget holding the always-loaded total alone (§ 38).
+    ungoverned_tree = _a_valid_example()
+    ungoverned_tree["documents"] = {
+        "carrier": "none", "absent_reason": "nothing is governed",
+        "budget": {"chars_per_token": 4, "always_loaded": {
+            "frontmatter": [], "rules": ["CLAUDE.md"], "commands": [], "tokens": 50}}}
+    refused_at = _refused(ungoverned_tree)
+    check("a budget holding only the always-loaded total under `carrier: none` loads",
+          refused_at is None, f"refused {refused_at!r}")
 
     # ⛔ § 38's `copied_words`, the green side: the smallest length loads, and so
     # does a facet leaving the key out, which turns the copy report off.
@@ -27291,7 +27351,9 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         # ⛔ Every arm below is a budget somebody **did** state: a size written
         # and read by nothing is the failure, while the block left out is
         # admitted above.
-        ("a budget stated beside a carrier that reads none", "documents.budget",
+        # ⚠️ Under `none` the budget itself is read, holding the always-loaded total alone, so
+        # what is refused there is the class and the baseline a governed set would need.
+        ("a budget class stated beside a carrier that reads none", "documents.budget.classes",
          at("documents", {"carrier": "none", "absent_reason": "nothing is governed",
                           "budget": _a_budget()})),
         ("a budget that is not a block", "documents.budget",
@@ -27306,6 +27368,10 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("documents", _a_documents_of(budget=_a_budget(chars_per_token=True)))),
         ("a budget naming no class", "documents.budget.classes",
          at("documents", _a_documents_of(budget=_a_budget(classes=[])))),
+        ("a budget stating no class and no always-loaded total",
+         "documents.budget.always_loaded",
+         at("documents", _a_documents_of(budget=_a_budget(
+             classes=_ABSENT, baseline=_ABSENT, always_loaded=_ABSENT)))),
         ("a class stating no target", "documents.budget.classes[0]",
          at("documents", _a_documents_of(budget=_a_budget(classes=[_a_budget_class(
              unit_lines=_ABSENT, unit_tokens=_ABSENT)])))),
@@ -27335,14 +27401,28 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
              {"file": "a-document.md", "lines": 8, "tokens": 8}])))),
         ("an always-loaded total with no ceiling", "documents.budget.always_loaded.tokens",
          at("documents", _a_documents_of(budget=_a_budget(always_loaded={
-             "frontmatter": ["a-document.md"], "commands": []})))),
+             "frontmatter": ["a-document.md"], "rules": [], "commands": []})))),
         ("an always-loaded total over nothing", "documents.budget.always_loaded",
          at("documents", _a_documents_of(budget=_a_budget(always_loaded={
-             "frontmatter": [], "commands": [], "tokens": 9})))),
+             "frontmatter": [], "rules": [], "commands": [], "tokens": 9})))),
+        ("an always-loaded total with no rules key", "documents.budget.always_loaded.rules",
+         at("documents", _a_documents_of(budget=_a_budget(always_loaded={
+             "frontmatter": ["a-document.md"], "commands": [], "tokens": 9})))),
+        ("an always-loaded rules glob that is absolute",
+         "documents.budget.always_loaded.rules[0]",
+         at("documents", _a_documents_of(budget=_a_budget(always_loaded={
+             "frontmatter": [], "rules": ["/CLAUDE.md"], "commands": [], "tokens": 9})))),
         ("an always-loaded command with no command",
          "documents.budget.always_loaded.commands[0].command",
          at("documents", _a_documents_of(budget=_a_budget(always_loaded={
-             "frontmatter": [], "commands": [{"input": "{}"}], "tokens": 9})))),
+             "frontmatter": [], "rules": [], "commands": [{"input": "{}"}], "tokens": 9})))),
+        ("a baseline under a carrier governing no document", "documents.budget.baseline",
+         at("documents", {"carrier": "none", "absent_reason": "nothing is governed",
+                          "budget": _a_budget(classes=_ABSENT)})),
+        ("a budget under none holding no always-loaded total",
+         "documents.budget.always_loaded",
+         at("documents", {"carrier": "none", "absent_reason": "nothing is governed",
+                          "budget": {"chars_per_token": 4}})),
         # § 39, and every arm no marker reaches. ⛔ They fail in one direction:
         # a corpus read at the wrong ref, or at no ref, is a confident wrong
         # answer in the step whose whole value is confidence, and nothing
@@ -31968,7 +32048,8 @@ def _a_budget(**overrides: Value | _Absent) -> Block:
         "chars_per_token": 4,
         "classes": [_a_budget_class()],
         "baseline": [{"file": "a-document.md", "unit": "a-section", "lines": 9, "tokens": 90}],
-        "always_loaded": {"frontmatter": ["a-document.md"], "commands": [], "tokens": 50},
+        "always_loaded": {"frontmatter": ["a-document.md"], "rules": ["CLAUDE.md"],
+                          "commands": [], "tokens": 50},
     }
     block.update(overrides)
     return _stated(block)

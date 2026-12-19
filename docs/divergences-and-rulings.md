@@ -248,6 +248,12 @@ carrying the same header over one row.
 |---|---|---|---|
 | 90 | Whether a session's window is held to a threshold, which ruling 79 kept unbudgeted, closed #88 refused and closed #91 declined | **Yes: `context.window.save_at` in a project's configuration, read by a hook after every tool call and at every stop, and the hook carrying no number.** The person ruled it on 2026-12-19 (#788, "Reverse the ruling"), reversing ruling 79's window half, the window-budget refusal #88 kept and #91's no-threshold outcome for the window. Their premise, that no hook can read the window as it fills, was wrong: every transcript record carries its request's usage, and sessions ran long with nobody told. A number hardcoded in a check is still refused, so it lives in the configuration only — [the measurement](configuration-surface.md#the-threshold-the-window-is-read-against) | [schema § 11 → The window a session spends](../plugins/mjolnir/config/schema/14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills) |
 
+### 91. A rules file every session is handed, counted against a ceiling every project states
+
+| # | Divergence | Ruling | Outcome lives in |
+|---|---|---|---|
+| 91 | The always-loaded total counted frontmatter and hook output, so one adopting project's `CLAUDE.md` of about 121k characters, carried by every request of every session, read as 0, and the budget was optional, so nothing asked the project to state a ceiling at all (#787) | **Budget and refuse: the total counts the rules files, and a configuration stating no always-loaded ceiling is refused.** The person chose it on 2026-12-19 over counting alone, and ruled before the first edit that the refusal sits in setup's write and the adoption check rather than in the shared reader, so a configuration already written keeps every role running until it is written again. The ceiling stays held only to shrink and the target is still never refused. A project governing no document states it under its `budget` all the same, and the install step writes its gate | [schema § 38 → The rules files every session is handed whole](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-rules-files-every-session-is-handed-whole) |
+
 ### Where a ruling overrode a stated counter-argument
 
 - **(8) was procedure and is now a choice.** It held that a project able to configure it would be
