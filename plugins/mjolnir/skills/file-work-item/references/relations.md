@@ -1,4 +1,4 @@
-# File a work item: recording a relation to another item, section 5
+# File a work item: recording a relation to another item, sections 4 and 5
 
 **Relations are recorded through `link_dependency`, in the tracker, never as a line of prose in the
 body** — except where that capability is absent, which is the one case its fallback allows.

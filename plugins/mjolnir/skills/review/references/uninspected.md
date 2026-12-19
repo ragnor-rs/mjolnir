@@ -2,8 +2,7 @@
 
 A host state meaning *not yet inspected* is one of the records a gate reads on the change, not a
 second mechanism: a change left in it says a person's part is outstanding, and taking it out of
-that state says their part is done. Whichever carrier is used, the answer is written as an answer,
-because a state with two readings records nothing.
+that state says their part is done.
 
 Taking a change out of an uninspected state may or may not start new runs, which is the
 `ready_for_review` type's fact

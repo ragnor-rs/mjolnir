@@ -7746,7 +7746,7 @@ def self_test() -> int:
     config.as_block(prep_answers["documents"]).update({
         "files": ["*.md"], "entry_points": ["README.md"],
         "graph": [{"document": "README.md", "may_name": [], "derived_from": []}]})
-    # ⚠️ No budget: the planted tree has no base to read a ratchet against, and the red this
+    # ⚠️ No budget: the planted tree has no base to read a budget against, and the red this
     # arm asserts is the open fence alone.
     config.as_block(prep_answers["documents"]).pop("budget", None)
 
