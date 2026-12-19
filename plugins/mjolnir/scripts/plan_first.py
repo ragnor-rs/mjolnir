@@ -19,8 +19,10 @@ checkout's, and the ordering is the one its configuration states. `--named` is t
 invocation named, where it named one.
 
 Exit status: 0 the start goes on -- on the named item, on the ordering with no plan recorded, or
-on `take` where the plan's current step names a grouping value; 3 a plan is recorded, and the
-question it carries is put before any claim; 4 the plan could not be
+on `take` where the plan's current step names a grouping value and the plan was stated after the
+latest landing where that value's work lands; 3 a plan is recorded, and the question it carries is
+put before any claim -- `plan_stale` where that step was stated before such a landing, an answer
+carrying `records` having that command run before the plan is read again; 4 the plan could not be
 read, and the start asks for an item; 2 the command line was refused. Any other status is the
 carrier failing, which the start reads as a stop and never as no plan.
 """
@@ -29,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import datetime
 import io
 import json
 import os
@@ -66,6 +69,12 @@ NO_PLAN = "no_plan"
 UNREAD_PLAN = "unread"
 RECORDED = "recorded"
 TAKES = "plan_takes"
+STALE = "plan_stale"
+
+# The remote a claim is published to, as `claim.py take` defaults it.
+REMOTE = "origin"
+# How long the landing's fetch may take before it reads unread, so a start never hangs on it.
+LANDING_TIMEOUT = 30.0
 
 # An item's identifier as a step of free text names it: a number after `#`, which is how a
 # tracker numbering its items is written in prose, or a key of capitals, a hyphen and a number,
@@ -152,12 +161,34 @@ Grouper = Callable[[str], Grouping]
 Members = Callable[[str, str], tuple[Optional[list[Member]], str]]
 
 
-class Option(TypedDict):
-    """One answer the question offers."""
-
+class _OptionBase(TypedDict):
     label: str
     claims: Optional[str]
     recommended: bool
+
+
+class Option(_OptionBase, total=False):
+    """One answer the question offers.
+
+    `records` is the command the start runs on that answer before anything else, filled with
+    when the person answered and, for a retire, their words; the start then reads the plan again.
+    """
+
+    records: str
+
+
+class Landing(TypedDict):
+    """The latest landing where a value's work lands: the branch read, its tip's committer time,
+    how many first-parent commits it carries since the plan was stated, or why it went unread."""
+
+    branch: Optional[str]
+    at: Optional[str]
+    count: Optional[int]
+    why: Optional[str]
+
+
+# The landing for a value, read against when the plan was stated (None where that is unread).
+Lander = Callable[[str, "Optional[datetime.datetime]"], Landing]
 
 
 class Question(TypedDict):
@@ -946,12 +977,157 @@ def read_gate(root: str) -> tuple[Optional[Gate], str]:
                           clears_at=load.blocker_bar(readiness)), ""
 
 
+def plan_since(plan: save.Plan) -> tuple[Optional[datetime.datetime], str]:
+    """(when the plan was last stated, None where `stated` is no time with its zone; the text).
+
+    The later of `stated` and the person's confirmation that it stands (§ 24). ⛔ A `stated` that
+    does not parse with its zone is unread, never a plan read as current.
+    """
+    stated = save.zoned_time(plan["stated"])
+    confirmed = plan.get("confirmed")
+    said = save.zoned_time(confirmed["said"]) if confirmed else None
+    if stated is None:
+        return None, plan["stated"]
+    if said is not None and confirmed is not None and said > stated:
+        return said, confirmed["said"]
+    return stated, plan["stated"]
+
+
+def _unlanded(why: str, branch: Optional[str] = None) -> Landing:
+    return {"branch": branch, "at": None, "count": None, "why": why}
+
+
+def read_landing(root: str) -> Lander:
+    """The latest landing on the branch a value's work lands on (§ 24), read at the remote's tip.
+
+    The branch is the one a claim with that grouping value is cut from (`claim._claim_base`), so
+    no branch is named here: the composed branch, fetched, where the grouping states `ref_prefix`
+    and the remote holds it; the remote's default, fetched, otherwise. With no remote the local
+    branch is read, as a claim reads it. ⛔ Anything that could not be read is said why, and the
+    start reads it as a landing it cannot rule out.
+    """
+    import claim  # noqa: PLC0415 -- the one derivation of the branch a value lands on
+    import config  # noqa: PLC0415
+
+    def read(value: str, since: Optional[datetime.datetime]) -> Landing:
+        try:
+            resolved = config.load(root)
+            code = resolved.code_root
+            grouping = config.as_text(resolved.get("ordering.record.grouping")) or None
+            branch, tip, composed = claim._claim_base(  # noqa: SLF001 -- the claim's own base
+                code, REMOTE, grouping_value=value, grouping=grouping, skills_root=root,
+                timeout=LANDING_TIMEOUT)
+            if not composed:
+                tip, unread = claim._remote_tip(  # noqa: SLF001 -- the claim's own fetch
+                    code, REMOTE, branch, LANDING_TIMEOUT)
+                if unread:
+                    return _unlanded(f"`{branch}` could not be fetched from `{REMOTE}` ({unread})",
+                                     branch)
+        except Exception as error:  # noqa: BLE001 -- a landing unread is never no landing
+            return _unlanded(f"the branch {value} lands on could not be derived ({error})")
+        shown = tip.removeprefix("refs/remotes/")
+        at = subprocess.run(["git", "-C", code, "log", "-1", "--format=%cI", tip],
+                            capture_output=True, text=True, check=False)
+        if at.returncode != 0 or not at.stdout.strip():
+            return _unlanded(f"the tip of `{shown}` could not be read "
+                             f"({at.stderr.strip() or 'no output'})", shown)
+        count: Optional[int] = None
+        if since is not None:
+            utc = since.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+0000")
+            counted = subprocess.run(
+                ["git", "-C", code, "rev-list", "--count", "--first-parent", f"--since={utc}",
+                 tip], capture_output=True, text=True, check=False)
+            if counted.returncode == 0 and counted.stdout.strip().isdigit():
+                count = int(counted.stdout.strip())
+        return {"branch": shown, "at": at.stdout.strip(), "count": count, "why": None}
+
+    return read
+
+
+def landed_since(landing: Landing, since: Optional[datetime.datetime]) -> bool:
+    """Whether the start asks: a change landed after `since`, or either side went unread."""
+    at = save.zoned_time(landing["at"] or "")
+    return since is None or at is None or at > since
+
+
+def stale_question(plan: save.Plan, where: str, place: int, value: str, take: str,
+                   since: tuple[Optional[datetime.datetime], str], landing: Landing,
+                   name: Namer, home: str, titles: Optional[Titler] = None,
+                   key: Optional[str] = None) -> Question:
+    """The one question a start puts where its plan's value step was stated before a landing (§ 12).
+
+    Laid out in groups, the ask last and alone (§ 8). Its answers: the plan stands, which takes
+    `take` as the start would have and records the confirmation; retire it; or an item the person
+    names. ⛔ No item of another value is offered.
+    """
+    save_py = str(HERE / "save.py")
+
+    def title_of(identifier: str) -> str:
+        if _bare(identifier) == _bare(take):
+            return "(offered below)"
+        return named_work.title_part(*titles(identifier)) if titles else ""
+
+    steps = [named_work.titled_text(step, title_of, key) if titles else step
+             for step in plan["steps"]]
+    stated = plan["stated"]
+    lines = [f"A plan stated {stated} is recorded {where}:"]
+    lines += [f"{number}. {step}" for number, step in enumerate(steps, start=1)]
+    confirmed = plan.get("confirmed")
+    if confirmed:
+        lines.append(f"The person said it still stands {confirmed['said']}.")
+    lines.append("")
+    if since[0] is None:
+        lines.append(f"Step {place} names {value}. When the plan was stated, `{since[1]}`, is "
+                     "not a time with its zone, so whether anything landed since is unread.")
+    elif landing["why"] is not None:
+        lines.append(f"Step {place} names {value}. Whether anything landed since {since[1]} is "
+                     f"unread: {landing['why']}.")
+    elif landing["count"] is not None:
+        lines.append(f"Step {place} names {value}. {landing['count']} change(s) have landed on "
+                     f"`{landing['branch']}` since it was stated, the latest at {landing['at']}.")
+    else:
+        lines.append(f"Step {place} names {value}. The latest landing on `{landing['branch']}` "
+                     f"is at {landing['at']}, after it was stated.")
+    lines += ["", f"Does the plan stated {stated} still stand?"]
+    said = "<when the person answered, ISO 8601 with its zone>"
+    return {
+        "question": "\n".join(lines),
+        "options": [
+            {"label": f"It stands: take {name(take)}, which step {place} names, and record that "
+                      "the plan stands",
+             "claims": take, "recommended": False,
+             "records": f'python3 "{save_py}" confirm-plan --standing-in "{home}" '
+                        f'--said "{said}"'},
+            {"label": "Retire it: the start goes on the ordering as if no plan were recorded",
+             "claims": None, "recommended": False,
+             "records": f'python3 "{save_py}" retire-plan --standing-in "{home}" '
+                        f'--said "{said}" --word "<the person\'s words>"'},
+            {"label": "Take an item the person names", "claims": None, "recommended": False},
+        ],
+        "recommended_item": None, "recommended_from_step": None,
+        "recommended_unchecked": False, "recommended_stopped": [], "named_not_offered": [],
+        "finished": [], "offered_item": take, "offered_unchecked": None, "passed_over": [],
+        "offered_cut": False,
+    }
+
+
+def plan_home(root: str, from_checkout: bool) -> str:
+    """Where a plan's confirm or retire is run: the main checkout for its plan, else `root`."""
+    if not from_checkout:
+        return root
+    shared = subprocess.run(["git", "-C", root, "rev-parse", "--path-format=absolute",
+                             "--git-common-dir"], capture_output=True, text=True, check=False)
+    common = shared.stdout.strip()
+    return os.path.dirname(os.path.normpath(common)) if common else root
+
+
 def decide(
     root: str, named: Optional[str], reader: Optional[Reader] = None,
     orderer: Optional[Orderer] = None, titles: Optional[Titler] = None,
     gating: Optional[Gating] = None, claims: Optional[Claims] = None,
     grouper: Optional[Grouper] = None, members: Optional[Members] = None,
     finished: Optional[Finished] = None, released: Optional[Released] = None,
+    landing: Optional[Lander] = None,
 ) -> Decision:
     """Which of § 12's four cases a start is in, the plan read before the ordering.
 
@@ -1094,6 +1270,27 @@ def decide(
         blank["question"] = question
         take = takeable[0] if takeable else None
         if take is not None:
+            since = plan_since(plan)
+            landed = (landing or read_landing(root))(value, since[0])
+            if landed_since(landed, since[0]):
+                # ⛔ Stated before the latest landing where the value's work lands, or either
+                # side unread: the step has not answered which work by itself, so the person is
+                # asked whether the plan still stands before any claim (§ 12, § 24).
+                blank.update({"case": STALE, "exit": ASKS, "take": take, "take_step": place,
+                              "takeable": takeable})
+                blank["question"] = stale_question(
+                    plan, where, place, value, take, since, landed, name,
+                    plan_home(root, found["from_checkout"]), read, named_work.project_key(root))
+                why = (f"`stated` ({since[1]}) is not a time with its zone" if since[0] is None
+                       else f"the landing went unread ({landed['why']})" if landed["why"]
+                       else f"`{landed['branch']}` moved at {landed['at']}, after {since[1]}")
+                blank["report"] = [
+                    f"A plan the person stated {plan['stated']} is recorded {where}. Its step "
+                    f"{place} names {value}, and {why}, so the start asks whether the plan still "
+                    f"stands before it takes {name(take)} ({CITATION}).",
+                    *dropped_lines, *passed_over,
+                ]
+                return blank
             blank.update({"case": TAKES, "exit": GOES_ON, "take": take, "take_step": place,
                           "takeable": takeable})
             blank["report"] = [
@@ -1200,8 +1397,27 @@ def _ordering_of(lines: Optional[list[str]], asked: Optional[list[str]] = None) 
     return orderer
 
 
+# When every planted plan was stated, and a landing before it and one after it.
+PLANTED_STATED = "2026-12-14T20:14:48.465Z"
+_BEFORE = "2026-12-14T19:00:00+00:00"
+_AFTER = "2026-12-18T21:50:08+04:00"
+
+
+def _landed(at: Optional[str], why: Optional[str] = None, asked: Optional[list[str]] = None,
+            count: Optional[int] = 0) -> Lander:
+    """A landing on `origin/main` at `at`, or one unread with `why`, noting each value asked."""
+    def lander(value: str, since: Optional[datetime.datetime]) -> Landing:
+        if asked is not None:
+            asked.append(value)
+        if why is not None:
+            return {"branch": "origin/main", "at": None, "count": None, "why": why}
+        return {"branch": "origin/main", "at": at, "count": count, "why": None}
+    return lander
+
+
 def _plan(*steps: str) -> save.Plan:
-    return {"steps": list(steps), "stated": "d", "recorded": "", "branch": "", "replaced": None}
+    return {"steps": list(steps), "stated": PLANTED_STATED, "recorded": "", "branch": "",
+            "replaced": None}
 
 
 def _holds_named(decider: Decider) -> bool:
@@ -1386,7 +1602,7 @@ Full = Callable[[Reader, Orderer, Claims, Grouper, Members], Decision]
 def _full_real(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
                members: Members) -> Decision:
     return decide("/nowhere", None, reader, orderer, titles=_titles, claims=claims,
-                  grouper=grouper, members=members)
+                  grouper=grouper, members=members, landing=_landed(_BEFORE))
 
 
 def _recorded(*steps: str) -> Reader:
@@ -1484,7 +1700,8 @@ def _holds_value_names_stops(gating: Gating) -> bool:
     got = decide("/nowhere", None, _recorded("work 0.2.0"), _ordering_of(["5", "12"]),
                  titles=_titles, gating=gating, claims=_claims({"5": "feature/5-x"}),
                  grouper=_grouping("0.2.0", "0.3.0"),
-                 members=_members({"0.2.0": _in("5", "13"), "0.3.0": _in("12")}))
+                 members=_members({"0.2.0": _in("5", "13"), "0.3.0": _in("12")}),
+                 landing=_landed(_BEFORE))
     question = got["question"]
     stop = 'the readiness list would stop it (blocked by #5 "Pace the waits")'
     return (question is not None and _confined(question)
@@ -1496,7 +1713,8 @@ def _holds_take_gated(gating: Optional[Gating]) -> bool:
     """An item the readiness list would stop is never taken, and is named; the next one is."""
     got = decide("/nowhere", None, _recorded("work 0.2.0"), _ordering_of(["65", "78"]),
                  titles=_titles, gating=gating, claims=_claims({}), grouper=_grouping("0.2.0"),
-                 members=_members({"0.2.0": _in("65", "78")}))
+                 members=_members({"0.2.0": _in("65", "78")}),
+                 landing=_landed(_BEFORE))
     return got["take"] == "78" and any("hands-on" in line for line in got["report"])
 
 
@@ -1536,7 +1754,120 @@ def _holds_nothing_named(decider: Full) -> bool:
             and question is not None and question["options"][0]["claims"] == "5" and not asked)
 
 
-SpentDecider = Callable[[Reader, Finished], Decision]
+# The value arm over a plan and a landing: a decider handed both.
+StaleDecider = Callable[[Reader, Lander], Decision]
+_STEP = "now let's wait while claude works on 0.2.0."
+
+
+def _recorded_at(stated: str, *steps: str, confirmed: Optional[str] = None) -> Reader:
+    def reader(root: str) -> save.PlanReading:
+        plan = _plan(*steps)
+        plan["stated"] = stated
+        if confirmed is not None:
+            plan["confirmed"] = {"said": confirmed, "recorded": confirmed}
+        return {"path": "/planted/plan.json", "plan": plan, "stated_on": "main",
+                "from_checkout": False, "unestablished": None}
+    return reader
+
+
+def _stale_real(reader: Reader, landing: Lander, root: str = "/nowhere") -> Decision:
+    """The value arm with 0.2.0 holding #5 (claimed) and #12, and #30 in 0.3.0."""
+    return decide(root, None, reader, _ordering_of(["5", "30", "12"]), titles=_titles,
+                  claims=_claims({"5": "feature/5-x"}), grouper=_grouping("0.2.0", "0.3.0"),
+                  members=_members({"0.2.0": _in("5", "12"), "0.3.0": _in("30")}),
+                  landing=landing)
+
+
+def _holds_stale(decider: StaleDecider) -> bool:
+    """A plan stated before a landing on its value's branch asks whether it still stands.
+
+    The defect measured on 2026-12-18: a start took a 0.2.0 item off a four-day-old plan's step
+    with 57 changes landed since, asking nothing.
+    """
+    got = decider(_recorded(_STEP, "cut 0.2.0 and switch to 0.3.0"), _landed(_AFTER, count=57))
+    question = got["question"]
+    if question is None or got["case"] != STALE:
+        return False
+    lines = question["question"].split("\n")
+    options = question["options"]
+    labels = [one["label"] for one in options]
+    return (
+        got["exit"] == ASKS and got["take"] == "12" and got["take_step"] == 1
+        and lines[-1] == f"Does the plan stated {PLANTED_STATED} still stand?" and lines[-2] == ""
+        and f"1. {_STEP}" in lines
+        and "Step 1 names 0.2.0. 57 change(s) have landed on `origin/main` since it was stated, "
+            f"the latest at {_AFTER}." in lines
+        and len(options) == 3
+        and labels[0].startswith('It stands: take #12 "Read the plan first"')
+        and options[0]["claims"] == "12" and "confirm-plan" in options[0].get("records", "")
+        and labels[1].startswith("Retire it") and options[1]["claims"] is None
+        and "retire-plan" in options[1].get("records", "")
+        and labels[2] == "Take an item the person names" and options[2]["claims"] is None
+        and "#30" not in question["question"]
+        and named_work.bare("\n".join([question["question"], *labels])) == []
+        and any("asks whether the plan still stands" in line for line in got["report"])
+    )
+
+
+def _holds_fresh(decider: StaleDecider) -> bool:
+    """A plan stated after the latest landing takes off its value step, asking nothing."""
+    got = decider(_recorded(_STEP, "cut 0.2.0 and switch to 0.3.0"), _landed(_BEFORE))
+    return got["case"] == TAKES and got["exit"] == GOES_ON and got["take"] == "12"
+
+
+def _holds_unread_stale(decider: StaleDecider) -> bool:
+    """A `stated` with no zone, and a landing whose read failed, each ask, naming what is unread."""
+    unzoned = decider(_recorded_at("2026-12-14 20:14", _STEP), _landed(_BEFORE))
+    failed = decider(_recorded(_STEP), _landed(None, "planted: the fetch failed"))
+    return (unzoned["case"] == STALE and unzoned["exit"] == ASKS
+            and any("is not a time with its zone" in line for line in unzoned["report"])
+            and failed["case"] == STALE and failed["exit"] == ASKS
+            and any("planted: the fetch failed" in line for line in failed["report"]))
+
+
+def _holds_confirmed(decider: StaleDecider) -> bool:
+    """A confirmation after the landing takes; a landing after the confirmation asks again."""
+    said = "2026-12-19T10:00:00+00:00"
+    over = decider(_recorded_at(PLANTED_STATED, _STEP, confirmed=said), _landed(_AFTER))
+    later = decider(_recorded_at(PLANTED_STATED, _STEP, confirmed=said),
+                    _landed("2026-12-19T12:00:00+00:00"))
+    return over["case"] == TAKES and later["case"] == STALE
+
+
+def _commit_at(where: str, when: str, message: str) -> None:
+    """An empty commit whose author and committer times are `when`."""
+    subprocess.run(["git", "-C", where, "-c", "user.email=t", "-c", "user.name=T", "commit",
+                    "--quiet", "--allow-empty", "-m", message], check=True, capture_output=True,
+                   env={**os.environ, "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when})
+
+
+def _landing_world(tmp: str, *, absent_default: bool) -> tuple[str, str, str]:
+    """(a bare remote, a clone standing for the main checkout, a second clone that pushes).
+
+    Both clones carry the shipped GitHub example as their configuration, whose grouping states
+    `ref_prefix: "release/"`; `absent_default` adds `ref_absent: "default"` to it.
+    """
+    origin = os.path.join(tmp, "origin.git")
+    subprocess.run(["git", "init", "--quiet", "--bare", "--initial-branch=main", origin],
+                   check=True, capture_output=True)
+    seed = os.path.join(tmp, "seed")
+    subprocess.run(["git", "init", "--quiet", "--initial-branch=main", seed], check=True,
+                   capture_output=True)
+    _commit_at(seed, _BEFORE, "root, before the plan")
+    _git(seed, "push", "--quiet", origin, "main")
+    one, two = os.path.join(tmp, "one"), os.path.join(tmp, "two")
+    example = (HERE.parent / "config" / "examples" / "github-issues.yaml").read_text()
+    prefixed = '    ref_prefix: "release/"\n'
+    if prefixed not in example:
+        raise AssertionError("the shipped example no longer states the grouping's ref_prefix")
+    if absent_default:
+        example = example.replace(prefixed, prefixed + '    ref_absent: "default"\n')
+    for clone in (one, two):
+        subprocess.run(["git", "clone", "--quiet", origin, clone], check=True,
+                       capture_output=True)
+        os.makedirs(os.path.join(clone, ".claude"))
+        Path(clone, ".claude", "mjolnir.yaml").write_text(example)
+    return origin, one, two
 
 
 def _spent_real(reader: Reader, finished: Finished) -> Decision:
@@ -1554,7 +1885,7 @@ def _holds_spent(decider: SpentDecider) -> bool:
     both = decider(_recorded("finish #1", "then #2"), _finished({"1": "Done", "2": "Done"}))
     said = "\n".join(both["report"])
     if not (both["case"] == NO_PLAN and both["exit"] == GOES_ON and both["question"] is None
-            and both["take"] is None and "is spent" in said and "stated d," in said
+            and both["take"] is None and "is spent" in said and f"stated {PLANTED_STATED}," in said
             and "#1" in said and "#2" in said and said.count("in `Done`") == 2):
         return False
     shapes: list[tuple[tuple[str, ...], dict[str, str], bool]] = [
@@ -2227,7 +2558,127 @@ def self_test() -> int:
                  not _holds_unreleased_current(any_answer(_Marks(), "failed")),
                  "the current check held a step passed over on a failed reading")
 
+        def skips_landing(reader: Reader, landing: Lander) -> Decision:
+            # The defect measured on 2026-12-18: the value arm takes without reading the landing.
+            return _stale_real(reader, _landed(_BEFORE))
+
+        suite.ok("⛔ a value step taken with no reading of the landing since the plan is caught",
+                 not _holds_stale(skips_landing),
+                 "the stale check held a start that took off a plan stated before a landing")
+
+        def unread_as_fresh(reader: Reader, landing: Lander) -> Decision:
+            def fresh(value: str, since: Optional[datetime.datetime]) -> Landing:
+                got = landing(value, since)
+                return _landed(_BEFORE)(value, since) if got["why"] or since is None else got
+            return _stale_real(reader, fresh)
+
+        suite.ok("an unzoned `stated` or an unread landing taken for a current plan is caught",
+                 not _holds_unread_stale(unread_as_fresh),
+                 "the unread check held a start that took over an unread side")
+
+        def confirmation_ignored(reader: Reader, landing: Lander) -> Decision:
+            def unconfirmed(root: str) -> save.PlanReading:
+                found = reader(root)
+                if found["plan"] is not None:
+                    found["plan"].pop("confirmed", None)
+                return found
+            return _stale_real(unconfirmed, landing)
+
+        suite.ok("a confirmation the start does not read is caught",
+                 not _holds_confirmed(confirmation_ignored),
+                 "the confirmed check held a start that asked again over the same landing")
+
         print("\nthe rule, held:")
+        suite.ok("⛔ a value step stated before a landing on its branch asks whether the plan "
+                 "stands, the ask last and alone, offering it stands, retire it, or a named item",
+                 _holds_stale(_stale_real))
+        suite.ok("a value step stated after the latest landing takes, asking nothing",
+                 _holds_fresh(_stale_real))
+        suite.ok("an unzoned `stated` and an unread landing each ask, saying what went unread",
+                 _holds_unread_stale(_stale_real))
+        suite.ok("a confirmation after the landing takes, and a later landing asks again",
+                 _holds_confirmed(_stale_real))
+        confirmed_root = os.path.join(tmp, "confirmed")
+        os.makedirs(confirmed_root)
+        confirmed_main, _confirmed_side = _repository(confirmed_root)
+        save.record_plan(confirmed_main, [_STEP], PLANTED_STATED, "r")
+        before_confirm = _stale_real(save.read_plan, _landed(_AFTER), confirmed_main)
+        save.confirm_plan(confirmed_main, "2026-12-19T10:00:00+00:00", "now")
+        after_confirm = _stale_real(save.read_plan, _landed(_AFTER), confirmed_main)
+        after_later = _stale_real(save.read_plan, _landed("2026-12-19T12:00:00+00:00"),
+                                  confirmed_main)
+        suite.ok("the confirmation `save.py confirm-plan` records takes over the same landing, and "
+                 "a landing after it asks again",
+                 [before_confirm["case"], after_confirm["case"], after_later["case"]]
+                 == [STALE, TAKES, STALE],
+                 repr([before_confirm["case"], after_confirm["case"], after_later["case"]]))
+        stale_asked = before_confirm["question"]
+        stale_options = stale_asked["options"] if stale_asked is not None else []
+        suite.ok("the answers' commands name the checkout the plan is confirmed or retired from",
+                 len(stale_options) == 3
+                 and f'--standing-in "{confirmed_main}"' in stale_options[0].get("records", "")
+                 and f'--standing-in "{confirmed_main}"' in stale_options[1].get("records", ""),
+                 repr(stale_options))
+
+        def real_landing(root: str) -> Decision:
+            return decide(root, None, _recorded(_STEP), _ordering_of(["12"]), titles=_titles,
+                          gating=lambda _root: (None, "planted: no list read"),
+                          claims=_claims({}), grouper=_grouping("0.2.0"),
+                          members=_members({"0.2.0": _in("12")}),
+                          finished=lambda _item: None, released=lambda _value: None)
+
+        release_world = os.path.join(tmp, "release")
+        os.makedirs(release_world)
+        _origin, one, two = _landing_world(release_world, absent_default=False)
+        _git(two, "checkout", "--quiet", "-b", "release/0.2.0")
+        _commit_at(two, _AFTER, "landed on the release after the plan")
+        _git(two, "push", "--quiet", "origin", "release/0.2.0")
+        on_release = real_landing(one)
+        suite.ok("⛔ under `ref_prefix`, a commit on the remote's `release/0.2.0` after the plan "
+                 "asks, naming `release/0.2.0`",
+                 on_release["case"] == STALE and "release/0.2.0" in "\n".join(on_release["report"])
+                 and on_release["question"] is not None
+                 and "`origin/release/0.2.0`" in on_release["question"]["question"],
+                 "\n".join(on_release["report"]))
+        default_world = os.path.join(tmp, "default")
+        os.makedirs(default_world)
+        _origin, one, two = _landing_world(default_world, absent_default=True)
+        quiet = real_landing(one)
+        _commit_at(two, _AFTER, "landed on the default after the plan")
+        _git(two, "push", "--quiet", "origin", "main")
+        on_default = real_landing(one)
+        suite.ok("⛔ under `ref_absent: default` with no `release/0.2.0`, the default before the "
+                 "plan takes, and a commit on it after the plan asks, naming the default",
+                 quiet["case"] == TAKES and on_default["case"] == STALE
+                 and "origin/main" in "\n".join(on_default["report"]),
+                 f"{quiet['case']} {on_default['report']}")
+        tree_world = os.path.join(tmp, "tree")
+        os.makedirs(tree_world)
+        _origin, one, two = _landing_world(tree_world, absent_default=True)
+        save.record_plan(one, [_STEP], PLANTED_STATED, "r")
+        side_tree = os.path.join(tree_world, "side")
+        _git(one, "worktree", "add", "--quiet", "-b", "feature/1-side", side_tree)
+        os.makedirs(os.path.join(side_tree, ".claude"), exist_ok=True)
+        Path(side_tree, ".claude", "mjolnir.yaml").write_text(
+            Path(one, ".claude", "mjolnir.yaml").read_text())
+        _commit_at(two, _AFTER, "landed after the plan, not yet in the checkout's main")
+        _git(two, "push", "--quiet", "origin", "main")
+
+        def from_store(root: str) -> Decision:
+            return decide(root, None, None, _ordering_of(["12"]), titles=_titles,
+                          gating=lambda _root: (None, "planted: no list read"),
+                          claims=_claims({}), grouper=_grouping("0.2.0"),
+                          members=_members({"0.2.0": _in("12")}),
+                          finished=lambda _item: None, released=lambda _value: None)
+
+        local_main = subprocess.run(["git", "-C", one, "log", "-1", "--format=%cI", "main"],
+                                    capture_output=True, text=True, check=False).stdout.strip()
+        in_checkout, in_tree = from_store(one), from_store(side_tree)
+        suite.ok("⛔ a tree reading the main checkout's plan gives the checkout's case over the "
+                 "remote-tracking ref, while the checkout's local `main` stands behind it",
+                 in_tree["from_checkout"] and in_checkout["case"] == in_tree["case"] == STALE
+                 and save.zoned_time(local_main) == save.zoned_time(_BEFORE),
+                 f"{in_checkout['case']} {in_tree['case']} {local_main}")
         suite.ok("a plan whose every work step is finished is read as no plan, said spent; a "
                  "step owed after the work, an item open or unread, or a value step keeps it",
                  _holds_spent(_spent_real))

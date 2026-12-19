@@ -3181,8 +3181,10 @@ def brief_lines(
         )
         earlier = plan["replaced"]
         replaced = f"; it replaced one stated {earlier['stated']}" if earlier else ""
+        confirmed = plan.get("confirmed")
+        stands = f" (you said it still stands {confirmed['said']})" if confirmed else ""
         entries.append([
-            f"The plan you stated {plan['stated']}, {where}{replaced}:",
+            f"The plan you stated {plan['stated']}{stands}, {where}{replaced}:",
             *(f"   {number}. {step}" for number, step in enumerate(plan["steps"], 1)),
         ])
     elif offered is not None:
