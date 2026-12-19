@@ -272,9 +272,31 @@ still has its recorded plan shown, and is never told there is nothing to restore
 
 ⛔ **A start with nothing named reads the same plan before it reads the ordering**, and asks the
 person before it claims anything over a recorded one, unless the plan's current step names one
-grouping value and so has already chosen the work.
+grouping value and the plan was stated after the latest landing where that value's work lands.
 [§ 12 → A start with nothing named](15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated)
 states the four cases and the question.
+
+⛔ **The latest landing is the committer time of the tip of the remote-tracking ref of the branch
+the value's work lands on**, after that ref is fetched. The branch is the one a claim with that
+grouping value is cut from (§ 10): the composed branch where the grouping states `ref_prefix`, the
+remote's default where it states none or where `ref_absent: default` meets a remote lacking the
+composed branch; a composed branch that cannot be read is a landing unread. With no remote, the
+branch the main checkout's claim would be cut from is read. A landing on
+the host stamps the commit with the time it landed, whatever the merge method, and a commit pushed
+directly is a landing too. A tree reads the same remote-tracking ref as the checkout whose plan it
+shows; neither the plan's own branch nor a local `main` that may stand behind the remote is read.
+An item's close time is not read, since an item can close with no landing and a landing can close
+no item. **When the plan was stated** is the later of `stated` and its confirmation, each parsed as
+an ISO 8601 time with its zone, a zoned confirmation standing alone where `stated` has none. ⛔ A
+plan with neither, or a landing that could not be read, is reported with why and the question is
+put, never read as a plan still current.
+
+⛔ **A plan the person says still stands is confirmed, never restated**, by `save.py
+confirm-plan`, given when they said so with its zone. The branch's own plan file gains
+`confirmed: {said, recorded}` and keeps its steps, statement and history; refusals are a retire's.
+The start reads the confirmation against later landings, so the same landings are not asked about
+twice, and a load shows it beside the plan's date. A plan recorded later carries none, and a
+confirmation that is not two texts is read as none.
 
 ### The window's own reading
 
