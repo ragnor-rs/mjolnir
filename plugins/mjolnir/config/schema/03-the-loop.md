@@ -573,6 +573,11 @@ fixing a finding alike. A decision that arises in that span takes one of two rou
   An answer choosing a side is a return to the implementing leg on that side, and nothing merges
   before the answer.
 
+A decision the person gives in that span unasked, against a finding the QA critic's refused pass
+counted, takes neither route: it is recorded against that finding
+([§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)), so the finding is
+kept as answered rather than chased, and the merge ask names it.
+
 A decision that could be foreseen from the item is not left for either route: the design stage is
 where it is raised. This section adds no setting, and a project stating nothing is held to it.
 

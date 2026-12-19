@@ -34,6 +34,10 @@
    the head, and every reading taken before it is refused. ⛔ A dormant finding, and one naming a
    settled answer, is kept on the pass and never chased
    ([§ 48](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)).
+   Where the person decides a counted finding in the conversation, keep their decision against it
+   with `qa.py settle --item <the item> --finding <its id> --answer "<their words>" --record
+   "<where they gave it>" --by "<who gave it>" --root <work-root>`, and run `confirm` again over
+   the same pass.
    ⛔ Where `confirm` says the pass cap is reached, stop and ask the person, naming each open
    finding, whether to keep going or to carry them to the merge ask; record the answer with
    `qa.py at-cap --item <the item> --answer keep|carry --by <who answered> --root <work-root>`,
