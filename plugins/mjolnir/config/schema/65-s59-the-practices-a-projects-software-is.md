@@ -90,10 +90,10 @@ who wants it changed changes the document.
 
 Where the harness can dispatch a subagent, the lookup is handed to § 47's web reader, which holds
 no tool that writes; its findings come back as the file § 45's hand-back keeps. Its brief for a
-lookup is the questions and the format its findings come back in, and nothing else: it names no item and hands over no tree, which is what separates it from the
-brief that section's research gives the same reader. Where no subagent can be dispatched, the role
-searches in its own window, under the same bounds.
-Where no search is available at all, the topic is written as not looked up, with why.
+lookup is the questions and the format its findings come back in, and nothing else: it names no item
+and hands over no tree, which is what separates it from the brief that section's research gives the
+same reader. Where no subagent can be dispatched, the role searches in its own window, under the
+same bounds. Where no search is available at all, the topic is written as not looked up, with why.
 
 ### The practice note, and what it has to carry
 

@@ -691,7 +691,8 @@ def _unkept(ids: list[str], directory: str, root: str, handbacks: str | None) ->
                     f"({error})"]
         handbacks = os.path.join(store, handback.SUBDIR, repository)
     since = os.path.getmtime(os.path.join(directory, FILES["plan"]))
-    tree = _block(json.loads(_read_text(os.path.join(directory, FILES["plan"])))).get("tree")
+    plan_kept: object = json.loads(_read_text(os.path.join(directory, FILES["plan"])))
+    tree = _block(plan_kept).get("tree")
     found: dict[str, str | None] = {}
     with contextlib.suppress(OSError):
         for name in sorted(os.listdir(handbacks)):

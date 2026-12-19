@@ -384,6 +384,11 @@ def carrier_routes(text: str) -> list[str]:
     return problems
 
 
+def _read_json(path: str) -> object:
+    loaded: object = json.loads(Path(path).read_text(encoding="utf-8"))
+    return loaded
+
+
 def _critic_report() -> Block:
     return {"format": 1, "use": "diff", "head": "a" * 40, "findings": [
         {"id": "f1", "claim": "The hook drops the reading where the file is torn.",
@@ -437,9 +442,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("⛔ a size written as the reply's bound is caught",
           window.sizes_written(planted_size) == ["line 2: 20000"])
     tampered_path, _ = keep(home, "repo", "tamper", "mjolnir:critic", report)
-    edited = json.loads(Path(tampered_path).read_text(encoding="utf-8"))
-    edited["findings"][0]["claim"] = "reworded by the session"
-    Path(tampered_path).write_text(json.dumps(edited), encoding="utf-8")
+    findings = reader.as_blocks(report.get("findings"))
+    reworded: list[reader.Value] = [{**findings[0], "claim": "reworded by the session"},
+                                    *findings[1:]]
+    Path(tampered_path).write_text(json.dumps({**report, "findings": reworded}),
+                                   encoding="utf-8")
     check("⛔ a kept report edited after the hand-back is refused, naming the digest",
           "digest" in str(verify(tampered_path)), repr(verify(tampered_path)))
 
@@ -455,11 +462,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           not reply_carries_report(replaced, report), replaced)
     check("the kept file is the report, and answers its recorded digest",
           kept is not None and verify(kept) is None
-          and json.loads(Path(str(kept)).read_text(encoding="utf-8")) == report)
-    after = json.loads(Path(str(kept)).read_text(encoding="utf-8"))
-    after["findings"][0]["reproduction"] = {"exit": 0}
-    after["agent"] = "ag1"
-    Path(str(kept)).write_text(json.dumps(after), encoding="utf-8")
+          and _read_json(str(kept)) == report)
+    reproduced: list[reader.Value] = [{**findings[0], "reproduction": {"exit": 0}},
+                                      *findings[1:]]
+    Path(str(kept)).write_text(json.dumps({**report, "agent": "ag1", "findings": reproduced}),
+                               encoding="utf-8")
     check("what the role adds afterwards (a reproduction, the agent) leaves it valid",
           verify(str(kept)) is None, repr(verify(str(kept))))
     second = pre_answer(payload("ag2"), store=store, limit=unbounded)
@@ -494,7 +501,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("a bound shorter than the path is still held", len(tight) <= 5, repr(tight))
     check("and a stop already continued is never blocked again",
           stop_answer({**stop, "stop_hook_active": True}, store=store, limit=unbounded) == {})
-    cut = reply_lines("/s/k.json", "d" * 64, report, 40)
+    cut = reply_lines("/s/k.json", "d" * 64, report, 100)
     check("a project's stated result limit cuts the reply to the path and the digest",
           cut == f"kept: /s/k.json\ndigest: {'d' * 64}", cut)
     with_key = os.path.join(home, SUBDIR, "repo", "ag1.json")
