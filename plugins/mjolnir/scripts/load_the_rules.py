@@ -164,22 +164,28 @@ POSITION_ANCHOR = "where-the-item-stands-said-before-anything-else"
 PARTS_ANCHOR = "what-a-reply-says-below-the-opening-and-where-the-rest-goes"
 ASKS_AND_WAITS_ANCHOR = "a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out"
 
+# The register table's row for text a session writes between tool calls (#784). It is
+# a row like any other, so the loop over every row already carries it; it is named so
+# the self-test can say that this rule, and not merely a row count, reaches a session.
+REGISTER_ANCHOR = "the-reply-to-the-person-running-a-role"
+REGISTER_CITATION = "schema § 8 → The reply to the person running a role"
+BEFORE_THE_REPLY = "Before the reply"
+
 RULES: list[dict[str, str]] = [
     {
-        "anchor": "the-reply-to-the-person-running-a-role",
-        "citation": "schema § 8 → The reply to the person running a role",
+        "anchor": REGISTER_ANCHOR,
+        "citation": REGISTER_CITATION,
         "scope": ALWAYS,
         "lead": (
-            "The register every reply you write in this session is held to ({citation}). "
-            "It is procedure: no project configures it, and no check reads it — it holds "
-            "because you have read it."
+            "The register every reply you write in this session is held to ({citation}); its "
+            "last row alone holds a line written before the reply. It is procedure: nothing "
+            "configures it and no check reads it — it holds because you have read it."
         ),
         "live": (
-            "Apart from the table above, one of those properties is also held by a check, "
-            "because it is an act rather than a property of prose. A reply that names work the "
-            "turn does not do hands the turn back, and what the hand-back asks for is the work "
-            "— under the item held, or a new item filed and started where none is open — or "
-            "the one question that blocks it. It never asks for the reply to be rewritten."
+            "One property is also held by a check, being an act rather than prose: a reply "
+            "naming work the turn does not do is handed back for the work — under the item "
+            "held, or a new item filed and started — or the one question that blocks it, never "
+            "for a rewrite."
         ),
     },
     {
@@ -195,12 +201,10 @@ RULES: list[dict[str, str]] = [
             "and where the rest is kept)."
         ),
         "live": (
-            "The table is the lines and nothing else. Directly after them a reply states the "
-            "item's goal in a sentence or two, then the outcome, then anything the person must "
-            "decide, by the same subsection. What a pass does where the brackets of "
-            "`Current step` name the person or a resource another tree holds is stated under "
-            "schema § The loop → A go is asked for in the pass, and a wait is waited out. Read "
-            "both there before the first reply: neither is repeated here."
+            "After the lines a reply states the item's goal in a sentence or two, the outcome, "
+            "then what the person must decide. Where `Current step`'s brackets name the person "
+            "or a resource another tree holds, read schema § The loop → A go is asked for in "
+            "the pass, and a wait is waited out, before the first reply."
         ),
     },
     {
@@ -213,12 +217,10 @@ RULES: list[dict[str, str]] = [
             "forms. A role writes the parts its pass has and no others."
         ),
         "live": (
-            "The table is the parts and nothing else. What separates the notes from the "
-            "record, and the three places the record is written in, are stated under the same "
-            "subsection. ⛔ The restoring role's record is kept in none of the three: it is a "
-            "file its carrier writes, and one line of `Notes` says where (schema § 24 → What a "
-            "person needs to choose the work, and where the rest is kept). Read both there "
-            "before the first reply: neither is repeated here."
+            "What separates the notes from the record, and the record's three places, are in "
+            "the same subsection: read them before the first reply. ⛔ The restoring role's "
+            "record is in none of the three: its carrier writes a file (schema § 24 → What a "
+            "person needs to choose the work, and where the rest is kept)."
         ),
     },
     {
@@ -227,8 +229,8 @@ RULES: list[dict[str, str]] = [
         "scope": ALWAYS,
         "lead": (
             "How every citation of the surface a role's file or a document carries is read in "
-            "this session ({citation}). It is procedure: no project configures it, and the "
-            "surface it reads is the one file a role is told never to open whole."
+            "this session ({citation}). It is procedure, and the surface is the one file a "
+            "role never opens whole."
         ),
         "live": (
             "The table is the rule and nothing else. `surface.py` sits beside the `config.py` "
@@ -392,6 +394,25 @@ def rendered(rule: dict[str, str], header: list[str], rows: list[list[str]], tre
         lines.append("| " + " | ".join(cells) + " |")
     lines += ["", coda_of(rule, tree)]
     return "\n".join(lines)
+
+
+def text_before_the_reply(text: str) -> str | None:
+    """The `Required` cell of the register table's row for mid-pass text, or None."""
+    for cells in read_table(text, REGISTER_ANCHOR)[1]:
+        if cells[0] == BEFORE_THE_REPLY and len(cells) > 1:
+            return cells[1]
+    return None
+
+
+def reaches_under_its_citation(loaded: str, rule_text: str) -> bool:
+    """Whether a context carries the rule, after the § 8 citation it is read under."""
+    at = loaded.find(REGISTER_CITATION)
+    if at == -1:
+        return False
+    # The rule's own block only: blocks are joined by a rule line, so a row
+    # rendered under a later rule's citation is not under this one.
+    end = loaded.find("\n---\n", at)
+    return rule_text in loaded[at:end if end != -1 else len(loaded)]
 
 
 def context(text: str, tree: str | None = None, scopes: tuple[str, ...] = (ALWAYS, TREE)) -> str:
@@ -1072,6 +1093,23 @@ def self_test() -> int:
         else:
             print("  FAIL                   a payload naming no event answered otherwise")
             failures += 1
+
+    print("\nAsserting the rule for text written before the reply reaches the session:")
+    rule_text = text_before_the_reply(text)
+    without_row = "\n".join(line for line in text.splitlines()
+                            if not line.startswith(f"| {BEFORE_THE_REPLY} |"))
+    if rule_text is None:
+        print(f"  FAIL                   the register table carries no `{BEFORE_THE_REPLY}` row")
+        failures += 1
+    elif not reaches_under_its_citation(loaded, rule_text):
+        print("  FAIL                   the row is absent from the context, or above its citation")
+        failures += 1
+    elif without_row == text or reaches_under_its_citation(context(without_row), rule_text):
+        print("  FAIL                   a context with the row removed still read as carrying it")
+        failures += 1
+    else:
+        print(f"  ok                     `{BEFORE_THE_REPLY}` under {REGISTER_CITATION}; "
+              "red with the row removed")
 
     print("\nAsserting the hook fails open and interrupts nothing:")
     out = io.StringIO()
