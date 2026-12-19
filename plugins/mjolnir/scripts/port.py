@@ -4912,7 +4912,7 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
     check(
         f"`{READ_RELEASED}` asked with no value is refused, naming § 4.8's `current`",
         released_unasked == f"{config.GROUPING_KEY}.{CURRENT}",
-        f"reported {unasked!r}",
+        f"reported {released_unasked!r}",
     )
     released_absent = Port(
         _with_grouping(
