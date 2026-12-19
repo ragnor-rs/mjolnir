@@ -93,11 +93,23 @@ answered, with that answer's record. Each one kept is named in the `Evidence` se
 merge ask, so the person reads it there. Neither is chased with a fix or a reading taken again.
 
 **The settled answers are the person's answers given before the first edit**, § 43's record among
-them. The implementing role keeps each one with `qa.py settle`, naming where it was given and who
-gave it, and `qa.py read` prints them, so the brief that hands a QA critic the bundle hands it them
-too. ⛔ `settle` refuses an answer the route gave itself, by § 43's reading, and refuses any answer
-once the bundle holds a reading, since one kept after the critic read the work could be written to
-meet a finding. ⚠️ That the answer was given before the first edit is the role's to keep true.
+them, **and the decisions they give after it against a finding a refused pass counted**. Each is
+kept with `qa.py settle`, naming where it was given and who gave it, and `qa.py read` prints them,
+so the brief that hands a QA critic the bundle hands it them too. ⛔ `settle` refuses an answer the
+route gave itself, by § 43's reading. Without `--finding` it refuses any answer once the bundle
+holds a reading, since one kept after the critic read the work could be written to meet a finding.
+⚠️ That such an answer was given before the first edit is the role's to keep true.
+
+**A decision given against a finding is kept with `settle --finding`**, bound to that finding and to
+the last refused pass at the tree's head, the pass the person was shown. What holds it is that
+binding, as it holds a `carry` below, and not when it was given: `settle` refuses it where that
+pass did not count the finding. `confirm` over that same pass, while it is still the last refused,
+keeps the finding as answered with no further pass, and is the one pass judged past the cap. No
+other pass is cleared by the binding. A critic that names the answer as one a finding contradicts
+is read as for any settled answer, on any pass. ⚠️ The answer comes after the route has read the
+finding it clears, so a merge policy admits no change whose pass keeps one. Measured on an adopter:
+the person ruled that a component's stated design prevailed over a criterion's wording, and nothing
+could record that short of two more passes and a carry.
 
 ⛔ **A probe reproduces a finding against the running work or an artifact a reading kept**, never
 against the text of the command a reading ran or of the bundle. A probe that searches the reading's
@@ -174,8 +186,9 @@ with what a checkout holds, and the bundle is outside every checkout.
 
 `plugins/mjolnir/scripts/qa.py` is the one carrier. `take` runs one reading and keeps it, refusing a
 command that would reach a live environment. `uncover` refuses a blank reason. `settle` keeps one of
-the person's answers. `confirm` records the QA critic's pass, or the refused pass it counts against
-the cap, and `at-cap` records the person's answer at the cap. `read` reports every criterion's evidence
+the person's answers, before the first edit or against a counted finding. `confirm` records the QA
+critic's pass, or the refused pass it counts against the cap, and `at-cap` records the person's
+answer at the cap. `read` reports every criterion's evidence
 at the tree's state now and exits zero only where the bundle holds. `render` prints the body's
 section, or writes it into a body file in place of the one there, before the open-items section
 where there is none. `ask` reads a body and the change's head and exits zero only where the merge
