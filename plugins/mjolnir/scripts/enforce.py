@@ -3063,7 +3063,14 @@ def _outermost(segment: list[str]) -> list[str]:
 
 def _sets(call: str, names: list[str], forms: list[str],
           launchers: Sequence[Block] = ()) -> str | None:
-    """The first of `names` this call sets for a command in `forms`, or `None` (§ 18).
+    """The first of `names` this call sets for a command in `forms`, or `None` (§ 18)."""
+    assigned = _assigned(call, names, forms, launchers)
+    return assigned[0] if assigned is not None else None
+
+
+def _assigned(call: str, names: list[str], forms: list[str],
+              launchers: Sequence[Block] = ()) -> tuple[str, str] | None:
+    """The first of `names` this call sets for a command in `forms`, and its value (§ 18).
 
     ⛔ **What the call sets for the mirrored command, and nothing else.** Two
     ways reach it: an assignment standing before that command in its own
@@ -3075,13 +3082,14 @@ def _sets(call: str, names: list[str], forms: list[str],
     """
     wanted = set(names)
     stated = [_outermost(segment) for form in forms for segment in position.segments(form)]
-    exported: str | None = None
+    exported: tuple[str, str] | None = None
     for segment in position.segments(call, launchers):
         words = segment[1:] if segment[:1] == ["!"] else segment
         if words[:1] == ["export"]:
             for word in words[1:]:
-                if exported is None and word.partition("=")[0] in wanted:
-                    exported = word.partition("=")[0]
+                name, _equals, value = word.partition("=")
+                if exported is None and name in wanted:
+                    exported = (name, value)
             continue
         ran = _outermost(segment)
         if not ran or not any(want and ran[:len(want)] == want for want in stated):
@@ -3089,11 +3097,11 @@ def _sets(call: str, names: list[str], forms: list[str],
         if exported is not None:
             return exported
         for word in words:
-            name, equals, _value = word.partition("=")
+            name, equals, value = word.partition("=")
             if not equals:
                 break
             if name in wanted:
-                return name
+                return (name, value)
     return None
 
 
@@ -3578,7 +3586,16 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
         # it once and forgot. ⛔ And the reason is one of § 18's own kinds, never
         # any sentence: an escape honoured whatever it said was set to "the tree
         # changed" on every call, which is the state the guard refuses in.
-        why = str(held.get(str(escape)) or "").strip()
+        # ⛔ What the call itself sets for the mirrored command first, by the
+        # reading `unguarded_when_set` takes: a hook runs in the harness's
+        # environment, so an assignment the call writes reaches it only as
+        # text, and reading the environment alone refused every inline probe
+        # (#784). The environment still answers where the call sets nothing.
+        inline = _assigned(command, [str(escape)],
+                           [form for record in records for form in _forms(record)],
+                           launchers)
+        why = (inline[1] if inline is not None
+               else str(held.get(str(escape)) or "")).strip()
         kind, colon, given = why.partition(":")
         if colon and kind.strip() in ESCAPE_KINDS and given.strip():
             noted["arm"] = "escape"
@@ -8870,6 +8887,27 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("and names the value it was set to as one that stood nothing down",
               "the tree changed" in unadmitted and "stood nothing down" in unadmitted,
               unadmitted[-300:])
+        # ⛔ The escape written in the call itself, which is the form the refusal
+        # names: a hook runs in the harness's environment, so an assignment the
+        # call writes never reaches it as a variable (#784). Asserted with the
+        # environment empty, so only the call's own text can stand it down.
+        for label, call in (
+            ("set before the mirrored command in its own segment",
+             "A_VARIABLE='probe: a reason given for it' a-mirrored-command"),
+            ("exported earlier in the same call",
+             "export A_VARIABLE='probe: a reason given for it'; a-mirrored-command"),
+        ):
+            stood = already(call, project=escaped, environment={})
+            check(f"the escape {label} stands the refusal down", not denied(stood),
+                  repr(stood)[:200])
+        for label, call in (
+            ("written after the command, as an argument",
+             "a-mirrored-command A_VARIABLE='probe: a reason given for it'"),
+            ("set inline to a reason § 18 does not admit",
+             "A_VARIABLE='the tree changed' a-mirrored-command"),
+        ):
+            check(f"the escape {label} stands nothing down",
+                  denied(already(call, project=escaped, environment={})))
 
         out.append("")
         out.append("A project's own probe answers the operational condition, and only that one:")
