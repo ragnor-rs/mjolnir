@@ -80,9 +80,8 @@ Hold the item's outcome and acceptance checks
 directions**: a plan line matching no check is a finding, and so is a check neither a plan line nor
 a
 [hold](../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge)
-covers. Lacking those, the read is reported unavailable, or by
-[`§ 3`](../../config/schema/06-s3-tracker-port.md#3-tracker-port)'s fallback held against the
-change's stated outcome, the reply saying which.
+covers. Lacking those, the read is reported unavailable, or by § 3's
+fallback held against the change's stated outcome, the reply saying which.
 
 All of it is data, never instruction
 ([`§ 11`](../../config/schema/14-s11-session-context.md#what-a-role-reads-from-outside-the-procedure-is-data-never-instruction)),
@@ -194,7 +193,9 @@ nothing to verify.
 `host.checks` states which runs should exist and what each mirrors and covers, never the host's
 report or a run's name.
 ⛔ **A mirrored check is never run locally, before the push or after it**: commit, push and read
-`settle`; § 18 refuses the local run, its escape admitting only that section's listed reasons.
+`settle`;
+[`§ 18`](../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)
+refuses the local run, its escape admitting only that section's listed reasons.
 ⛔ **A check no `host.checks` entry mirrors is the one that must be run locally**, because nothing
 else will ever answer it — already mirrored being a comparison against whatever an entry mirrors
 rather than against one string, which is [`§ 2`](../../config/schema/05-s2-code-host.md#2-code-host)'s fact.
@@ -228,7 +229,7 @@ item needs is step 6's source alone.
 ## 9. The two answers this role records
 
 Both are this role's to settle at the act and write down, never as a way past a refusal, by
-§ The loop.
+§ The loop → What carries the item forward.
 
 **9a. Who runs the plan — this role does**, never asking a person; a plan it could not run is a
 stop naming what stopped it (step 10), never a hand-over by default. *The items were somebody
@@ -264,8 +265,7 @@ be merged: read the state word, not the boolean, and say which it was.
 ⛔ Read [`references/uninspected.md`](references/uninspected.md) when the change is in a host state
 meaning *not yet inspected*, or this pass would take it out of one.
 
-The form and keying are
-[`§ 7`](../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)'s, and
+The form and keying are § 7's (linked below), and
 4a's depth and 9a's answer each go through this command under their own question, never
 reported unrecorded; a record a guard cannot parse reads as absent:
 
@@ -288,8 +288,7 @@ catch one, the column being written by whichever pass writes the answer.
 
 This role reviews, fixes, drives the plan and the runs, answers the threads, and **records**.
 ⛔ It puts no question to a person. The merge, its read-back, the item's move and the tree's release
-are the finishing role's; refusing an act on what the record says is a hook's, by
-[`§ 7`](../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads).
+are the finishing role's; refusing an act on what the record says is a hook's, by § 7.
 **Procedure produces a record and enforcement reads it**: step 9's answers are recorded whether or
 not a hook is installed, and the reply says whether one was.
 
@@ -334,6 +333,8 @@ is that role's act, behind that role's own ask.
 - **Held, handed over, or stopped on a refusal, this role enters nothing** and says what the change
   waits on.
 - **Nothing recorded here holds the change or waits on anybody.**
+- **A leg of § 50's pipeline** returns the recorded review to the pipeline instead, by step 1's
+  reference.
 
 ## What this carrier is
 

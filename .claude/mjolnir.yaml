@@ -2187,6 +2187,7 @@ documents:
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
+        - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"

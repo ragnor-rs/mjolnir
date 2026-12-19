@@ -43,7 +43,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" env
 
 It refuses nothing and is not a stop, by
 [`§ 14`](../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#what-the-shell-inherits-is-a-list-of-names).
-A name under the harness's own heading is the harness's, set every session: the reply names it so,
+What the report names goes in the reply. A name under the harness's own heading is the
+harness's, set every session: the reply names it so,
 never offering the person to remove or list it.
 ⛔ Read [`references/env-report.md`](references/env-report.md) when the report lists a variable
 under *Held and not stated*.

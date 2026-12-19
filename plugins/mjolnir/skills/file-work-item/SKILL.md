@@ -130,8 +130,8 @@ recorded** for the reply.
 an idea raised and dropped is exactly the duplicate worth finding, and it is the one a default
 query hides. Archived items behind a separate flag are a second pass, not an option.
 
-**Where `search_items` is unavailable, its absence governs this whole section**, as its
-table says.
+**Where `search_items` is unavailable, its absence governs this whole section**: do
+exactly what the table says it does.
 
 **2a. Keyword axes — derive the queries, never improvise synonyms.** Per axis:
 **Surface**, the screen, module, flow or area touched; **Action**, the verb; **Object**, the noun

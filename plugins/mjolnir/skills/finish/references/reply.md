@@ -1,7 +1,7 @@
 # Finish: what the reply carries, step 11
 
-The reply of every pass but the first and a no-change pass — at a stop or after the merge —
-carries what it reached of:
+The reply of every pass that does not hand over at step 6 — a later pass, or a first pass going on
+into step 7 — at a stop or after the merge, and not a no-change pass, carries what it reached of:
 
 - the three read-back facts — the merge, the item's move, the release — each as read, not as
   attempted: for the merge **both** reads, the change's state and whether the branch ref is gone;
