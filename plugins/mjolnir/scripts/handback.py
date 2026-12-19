@@ -88,12 +88,12 @@ def document_in(text: object) -> Block | None:
     start = text.find("{")
     while start >= 0:
         try:
-            loaded, _end = decoder.raw_decode(text, start)
+            decoded: tuple[object, int] = decoder.raw_decode(text, start)
         except ValueError:
             start = text.find("{", start + 1)
             continue
-        document = reader.as_block(reader.as_value(loaded))
-        if isinstance(loaded, dict) and isinstance(document.get("findings"), list):
+        document = reader.as_block(reader.as_value(decoded[0]))
+        if isinstance(document.get("findings"), list):
             return document
         start = text.find("{", start + 1)
     return None
@@ -346,7 +346,9 @@ def main(argv: list[str]) -> int:
         return hook(sys.stdin, stop_answer)
     if len(argv) == 3 and argv[:2] == ["verify", "--file"]:
         reason = verify(argv[2])
-        print(json.dumps({"file": argv[2], "holds": reason is None, "refused": reason}))
+        verdict: dict[str, object] = {"file": argv[2], "holds": reason is None,
+                                      "refused": reason}
+        print(json.dumps(verdict))
         return 0 if reason is None else 1
     print(f"unrecognised argument(s): {' '.join(argv)}\n\n{__doc__}")
     return 2
@@ -445,8 +447,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     findings = reader.as_blocks(report.get("findings"))
     reworded: list[reader.Value] = [{**findings[0], "claim": "reworded by the session"},
                                     *findings[1:]]
-    Path(tampered_path).write_text(json.dumps({**report, "findings": reworded}),
-                                   encoding="utf-8")
+    tampered: Block = {**report, "findings": reworded}
+    Path(tampered_path).write_text(json.dumps(tampered), encoding="utf-8")
     check("⛔ a kept report edited after the hand-back is refused, naming the digest",
           "digest" in str(verify(tampered_path)), repr(verify(tampered_path)))
 
@@ -465,8 +467,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           and _read_json(str(kept)) == report)
     reproduced: list[reader.Value] = [{**findings[0], "reproduction": {"exit": 0}},
                                       *findings[1:]]
-    Path(str(kept)).write_text(json.dumps({**report, "agent": "ag1", "findings": reproduced}),
-                               encoding="utf-8")
+    added: Block = {**report, "agent": "ag1", "findings": reproduced}
+    Path(str(kept)).write_text(json.dumps(added), encoding="utf-8")
     check("what the role adds afterwards (a reproduction, the agent) leaves it valid",
           verify(str(kept)) is None, repr(verify(str(kept))))
     second = pre_answer(payload("ag2"), store=store, limit=unbounded)
