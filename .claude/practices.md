@@ -170,3 +170,10 @@ it as no plan, never unread, and a later plan keeps it under replaced
 
 Looked up at:
 https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html
+
+## A question put to the person groups its facts, each group labelled once, the ask last and alone
+
+issue 773: the merge ask, the plan question and the try-it check ran their facts as one flat run; a
+blank line now sets each group apart
+
+Given on: issue 773
