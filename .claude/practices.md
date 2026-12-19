@@ -162,3 +162,10 @@ issue 760: review step 6 reads try_it.py decide --for review; under target none 
 the running change is reported under step 10, never run on a composed launch
 
 Looked up at: https://docs.gitlab.com/ci/review_apps/
+
+## A question put to the person groups its facts, each group labelled once, the ask last and alone
+
+issue 773: the merge ask, the plan question and the try-it check ran their facts as one flat run; a
+blank line now sets each group apart
+
+Given on: issue 773
