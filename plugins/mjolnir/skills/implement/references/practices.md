@@ -35,3 +35,6 @@ address it was read at, so the next item reads it as stated:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" record --rule "<the practice, as one sentence>" \
   --case "<what it governs here>" --source "<the address>" --root <work-root>
 ```
+
+The reply carries, where the practices step ran, the files read, each topic with its answer —
+stated and where, looked up with its source, or unstated with why — and that the note is kept.

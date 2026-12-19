@@ -1,0 +1,32 @@
+# Finish: what the reply carries, step 11
+
+The reply of a pass that went on past step 6 carries:
+
+- the three read-back facts — the merge, the item's move, the release — each as read, not as
+  attempted: for the merge **both** reads, the change's state and whether the branch ref is gone;
+  for the release, that the tree was left before it was removed, or that no exit was available and
+  the tree is reported rather than released;
+- found work with its fixing commits, by
+  [`§ Nothing is deferred`](../../../config/schema/03-the-loop.md#nothing-is-deferred);
+- every one of § 2's preconditions that ran, and its verdict;
+- **every check the project's done list carries**, by name, with its verdict, who answered it and —
+  for one carrying a command — the command and the tree it ran in; a check that could not be
+  answered said as unanswered, and an empty list said as empty rather than passed over;
+- which of step 8's establishments held and what each found — the dependents, the base, the tree,
+  whether the tracker answered, and what the merge closes against what was meant;
+- **how the merge ask was answered**, where that was recorded, and what the reviewing role's record
+  said was read and not read — the depth quoted, not summarised; a reading nothing could take named
+  with what stopped it; that this pass wrote that record itself where no reviewing role is mapped;
+  an ask nothing answered reported as unanswered and the change as still open;
+- that this was the only verification question put to a person, said plainly, with any ask another
+  section owned that this pass also made, named with its section;
+- the merge method, read rather than inferred, with what the host permits; and which of the three
+  `delete_branch` arms applied;
+- any port fallback taken, and any sibling change holding the item where it is;
+- where the project asks for batch QA, what `qa_batch.py decide` read — the batch and why it is
+  open, the ask put whole, the batch named as waiting, or that it went unread — and every item still
+  owed a follow-up, with what was done about it;
+- anything that could not be established, named rather than omitted
+  ([`§ 11`](../../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish));
+- anything needing the person running this, asked with the options. The pass is not finished while
+  a question it raised is open.

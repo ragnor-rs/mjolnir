@@ -28,6 +28,10 @@ stops the deploy before the go, not after a dump has been taken.
   what this role proposes; where it is a choice, the value is the person's selection, and one
   changed after the preparation is a different deploy, prepared again.
 
+**Every call to the carrier takes the `--choose` flags step 3's plan was handed**: a side that is a
+choice is resolved by them, and a reading under one selection licenses no write handed another
+([`§ 35`](../../../config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#a-side-chosen-for-one-run-and-the-go-that-names-it)).
+
 **The preparation, which stops on its own:**
 
 ```bash
@@ -110,3 +114,10 @@ labelled with a verdict word, never on a step that states none.
 - **Where the target lists several steps, any stop names every step by name as written, a no-op,
   handed over or not made** — the carrier's `writes`, read from this deploy — above all a stop after
   step 6, where the new code is already serving.
+
+**Step 10's reply reports the live data step** — that the dump was verified and by what, or that
+the step takes none and why, whether a preview ran and where its output is, whether a rehearsal ran
+at all, what its output was read as, which order was taken and whether the configured one was
+overruled, and whether the write ran or was handed over — per step, by name, where the target lists
+several, with the writes made and not made — and **what a live store is left holding** where the
+write ran and failed.
