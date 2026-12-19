@@ -6676,13 +6676,18 @@ def self_test() -> int:
           isinstance(proposed_block.get("target"), int)
           and int(str(proposed_block.get("target"))) < int(str(measured.get("held"))),
           f"{proposed_block}")
-    proposed_here = propose(ruled, None)
+    # The documents facet answered, so the proposal carries a documents block to measure into.
+    documents_answered: Block = {"documents": {"carrier": "none",
+                                               "absent_reason": "no prose is governed"}}
+    proposed_here = propose(ruled, documents_answered)
     check("setup's proposal carries that block, the ceiling at the measured total",
           _at(proposed_here["proposal"], ALWAYS_LOADED_CEILING) == measured.get("held")
           and _at(proposed_here["proposal"], "documents.budget.always_loaded.rules")
           == proposed_block.get("rules"),
           f"{config.as_block(proposed_here['proposal'].get('documents')).get('budget')}")
-    answered_ceiling: Block = {"documents": {"budget": {"always_loaded": {"tokens": 7}}}}
+    answered_ceiling: Block = {"documents": {
+        "carrier": "none", "absent_reason": "no prose is governed",
+        "budget": {"always_loaded": {"tokens": 7}}}}
     kept_answer = propose(ruled, answered_ceiling)
     check("and a ceiling the person's answers state is kept rather than measured over",
           _at(kept_answer["proposal"], ALWAYS_LOADED_CEILING) == 7,
@@ -6698,12 +6703,12 @@ def self_test() -> int:
     check("and with the ceiling stated the write holds", ceiled_write["holds"],
           f"said {ceiled_write['report']!r}")
     # ⛔ A file already carrying every answer and no ceiling is refused, never read as a no-op.
-    bare = _a_tree({})
+    bare_root = _a_tree({})
     rendered_bare = render(surface_text, routed(surface_text, unceiled)[0])
-    os.makedirs(os.path.dirname(os.path.join(bare, config.CONFIG_PATH)), exist_ok=True)
-    with open(os.path.join(bare, config.CONFIG_PATH), "w", encoding="utf-8") as handle:
+    os.makedirs(os.path.dirname(os.path.join(bare_root, config.CONFIG_PATH)), exist_ok=True)
+    with open(os.path.join(bare_root, config.CONFIG_PATH), "w", encoding="utf-8") as handle:
         handle.write(rendered_bare)
-    unchanged_write = write(bare, unceiled)
+    unchanged_write = write(bare_root, unceiled)
     check("a write over a file already carrying every answer and no ceiling is refused",
           not unchanged_write["holds"]
           and any(ALWAYS_LOADED_CEILING in line for line in unchanged_write["report"]),
