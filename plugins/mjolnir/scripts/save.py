@@ -3129,8 +3129,9 @@ def self_test() -> int:
         check("⛔ a confirm on a branch with no plan is refused and creates no file",
               status != 0 and file_bytes(main_dir) is None and "no plan is recorded" in said,
               f"{status}: {said}")
-        stated = record_plan(main_dir, ["work 0.2.0"], "2026-12-14T20:14:48.465Z", "r")["plan"]
-        assert stated is not None
+        first_plan = record_plan(main_dir, ["work 0.2.0"], "2026-12-14T20:14:48.465Z",
+                                 "r")["plan"]
+        assert first_plan is not None
         before = file_bytes(main_dir)
         status, said = confirm_cli(main_dir, "--said", "2026-12-19 10:00")
         check("⛔ a confirm whose `said` carries no zone is refused and leaves the file",
@@ -3139,36 +3140,40 @@ def self_test() -> int:
         check("⛔ a confirm from a tree only showing the main checkout's plan is refused",
               status != 0 and "main checkout" in said and file_bytes(main_dir) == before, said)
         status, said = confirm_cli(main_dir, *at)
-        kept = read_plan(main_dir)["plan"]
+        confirmed_plan = read_plan(main_dir)["plan"]
+        fields = ("steps", "stated", "recorded", "branch", "replaced")
+        kept_whole = confirmed_plan is not None and all(
+            confirmed_plan.get(key) == first_plan.get(key) for key in fields)
+        confirmation = confirmed_plan.get("confirmed") if confirmed_plan is not None else None
         check("⛔ a confirm keeps the plan's steps, statement and record, and adds when the person "
               "said it stands",
-              status == 0 and kept is not None
-              and {key: kept[key] for key in ("steps", "stated", "recorded", "branch",
-                                              "replaced")}
-              == {key: stated[key] for key in ("steps", "stated", "recorded", "branch",
-                                               "replaced")}
-              and kept.get("confirmed", {}).get("said") == "2026-12-19T10:00:00+00:00",
-              f"{status}: {said} {kept}")
+              status == 0 and kept_whole and confirmation is not None
+              and confirmation["said"] == "2026-12-19T10:00:00+00:00",
+              f"{status}: {said} {confirmed_plan}")
         check("and the tree reading the checkout's plan reads the confirmation too",
-              read_plan(tree_dir)["plan"] == kept)
-        shown = "\n".join(load.brief_lines(
+              read_plan(tree_dir)["plan"] == confirmed_plan)
+        load_text = "\n".join(load.brief_lines(
             [], {"values": [], "unread": ["none planned"], "why": []},
             load.plan_reading(main_dir), None))
         check("a load shows the confirmation next to the plan's date",
               "2026-12-14T20:14:48.465Z (you said it still stands 2026-12-19T10:00:00+00:00)"
-              in shown, shown)
-        again = record_plan(main_dir, ["work 0.3.0"], "2026-12-20T09:00:00+00:00", "r2")["plan"]
-        check("⛔ a plan recorded later carries no confirmation", again is not None
-              and "confirmed" not in again and "confirmed" not in (read_plan(main_dir)["plan"]
-                                                                   or {"confirmed": 1}))
+              in load_text, load_text)
+        later_plan = record_plan(main_dir, ["work 0.3.0"], "2026-12-20T09:00:00+00:00",
+                                 "r2")["plan"]
+        later_read = read_plan(main_dir)["plan"]
+        check("⛔ a plan recorded later carries no confirmation",
+              later_plan is not None and "confirmed" not in later_plan
+              and later_read is not None and "confirmed" not in later_read)
         located = str(plan_path(main_dir))
         with open(located, encoding="utf-8") as handle:
-            broken = json.load(handle)
+            raw_plan: object = json.load(handle)
+        broken = dict(config.as_block(config.as_value(raw_plan)))
         broken["confirmed"] = {"said": "2026-12-21T09:00:00+00:00"}
         with open(located, "w", encoding="utf-8") as handle:
             json.dump(broken, handle)
+        broken_read = read_plan(main_dir)["plan"]
         check("⛔ a confirmation without its two texts is read as none, so the start asks again",
-              "confirmed" not in (read_plan(main_dir)["plan"] or {"confirmed": 1}))
+              broken_read is not None and "confirmed" not in broken_read)
 
     print()
     check(

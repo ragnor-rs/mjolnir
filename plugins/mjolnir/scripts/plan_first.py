@@ -1870,6 +1870,9 @@ def _landing_world(tmp: str, *, absent_default: bool) -> tuple[str, str, str]:
     return origin, one, two
 
 
+SpentDecider = Callable[[Reader, Finished], Decision]
+
+
 def _spent_real(reader: Reader, finished: Finished) -> Decision:
     return decide("/nowhere", None, reader, _ordering_of(["5"]), titles=_titles,
                   gating=lambda _root: (_gate_done, ""), claims=_claims({}),
