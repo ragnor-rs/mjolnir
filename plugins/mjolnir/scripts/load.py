@@ -452,6 +452,7 @@ def plan_reading(
     root: str | Path, finished: Optional[Callable[[str], Optional[str]]] = None,
     values: Optional[list[str]] = None,
     titles: Optional[Callable[[str], tuple[Optional[str], Optional[str]]]] = None,
+    skills_root: Optional[str | Path] = None,
 ) -> StatedPlan:
     """The person's plan for this session, read where the bookkeeping role recorded it.
 
@@ -462,24 +463,24 @@ def plan_reading(
     work is finished is spent and read as no plan, through the start's one reading
     (`plan_first.spent`); `spent` carries the opening's line for it, and the file is
     left as it is. A branch whose own plan is spent reads as having none, and never
-    falls through to the main checkout's.
+    falls through to the main checkout's. The tracker is read at `skills_root`, where
+    the configuration is, and the plan at `root`, which may be a code root of its own.
     """
     found = save.read_plan(str(root))
     plan = found["plan"]
     if plan is not None and not found["unestablished"]:
         import plan_first  # noqa: PLC0415 -- the start's one reading of a spent plan
 
+        configured = str(skills_root if skills_root is not None else root)
         done = plan_first.spent(
             plan["steps"],
-            values if values is not None else plan_first.read_grouping(str(root))["values"],
-            finished or plan_first.read_finished(str(root)))
+            values if values is not None
+            else plan_first.spent_values(plan_first.read_grouping(configured)),
+            finished or plan_first.read_finished(configured))
         if done is not None:
             name = plan_first.namer_from(plan_first.held_titles(
-                titles or plan_first.read_titles(str(root))))
-            where = (
-                f"in the main checkout, on `{found['stated_on']}`, this branch having none of "
-                "its own" if found["from_checkout"] else f"on `{found['stated_on']}`"
-            )
+                titles or plan_first.read_titles(configured)))
+            where = plan_first.where_stated(found["stated_on"], found["from_checkout"])
             return {
                 "path": found["path"],
                 "plan": None,
@@ -489,9 +490,7 @@ def plan_reading(
                 "report": [plan_first.spent_said(plan, where, done, name)],
                 "spent": (
                     f"The plan you stated {plan['stated']}, on `{found['stated_on']}`, is done: "
-                    + "; ".join(f"{name(one)} is {plan_first.done_phrase(status)}"
-                                for one, status in done)
-                    + ". The next plan you state replaces it."
+                    f"{plan_first.done_items(done, name)}. The next plan you state replaces it."
                 ),
             }
     if found["unestablished"]:
@@ -506,15 +505,13 @@ def plan_reading(
             f"; it replaced a plan stated {earlier['stated']} ({len(earlier['steps'])} "
             "step(s), under `plan.replaced`)" if earlier else ""
         )
-        where = (
-            f"in the main checkout, on `{found['stated_on']}`, this branch having none of its own"
-            if found["from_checkout"] else f"on `{found['stated_on']}`"
-        )
+        import plan_first  # noqa: PLC0415 -- the one wording of where a plan was read
+
+        where = plan_first.where_stated(found["stated_on"], found["from_checkout"])
         said = [
             f"A plan the person stated {plan['stated']} is recorded {where} "
             f"({len(plan['steps'])} step(s)){replaced}. It is the latest plan stated there, "
-            "and it is not spent: a step naming work is not finished, or a step naming none "
-            "comes after the last that does. The reply's opening shows it, in the person's order "
+            "and not spent (§ 24). The reply's opening shows it, in the person's order "
             "and words, each step marked read-back done only where a reading shows it done "
             "-- and never carries it out (§ 24)."
         ]
@@ -3461,7 +3458,7 @@ def brief(
     plan_root = (
         configuration.skills_root if len(views) != 1 else next(iter(views.values())).code_root
     )
-    stated = plan_reading(plan_root)
+    stated = plan_reading(plan_root, skills_root=configuration.skills_root)
     everything = [one for flight in flights for one in flight["items"]]
     offered = (
         next_offered(configuration.skills_root, everything, titles=titled, orderer=orderer,
@@ -6731,7 +6728,7 @@ def main(argv: list[str] | None = None) -> int:
     views = configuration.views
     several = len(views) != 1
     plan_root = args.skills_root if several else next(iter(views.values())).code_root
-    stated = plan_reading(plan_root)
+    stated = plan_reading(plan_root, skills_root=args.skills_root)
     if several:
         stated["report"].append(
             f"This project carries {len(views)} code roots, so the plan was read at the "

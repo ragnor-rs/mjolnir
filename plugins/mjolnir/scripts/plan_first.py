@@ -545,6 +545,9 @@ def free_only(candidates: list[str], claims: ClaimReading) -> tuple[list[str], l
 
 _EDGE = r"(?<![\w.-]){}(?![\w-]|\.\w)"
 
+# What `read_grouping` answers for a project keeping no grouping record: no values, and read.
+NO_GROUPING = "the ordering record names no grouping"
+
 
 def values_in(step: str, values: list[str]) -> list[str]:
     """The grouping values a step names, as whole words, in the order the values are listed.
@@ -584,13 +587,16 @@ def current_step(
 def step_finished(named: list[str], valued: list[str], open_one: Callable[[str], bool]) -> bool:
     """Whether a step is finished: it names items and no value, and none of them is open (§ 12).
 
-    The one rule both `current_step` and `spent` read, so a step one of them passes over as
-    finished is the step the other counts as finished.
+    The one rule both `current_step` and `spent` apply. ⚠️ They hand it different identifiers:
+    `current_step` only those the ordering offers, `spent` every one a step names. So a step
+    naming a done item beside a token that is no item -- an encoding's name, a change's number --
+    is passed over by the start and still holds the plan current, the token reading unread and
+    so not done (§ 24).
     """
     return bool(named) and not valued and not any(open_one(one) for one in named)
 
 
-def spent(steps: list[str], values: list[str],
+def spent(steps: list[str], values: Optional[list[str]],
           finished: Optional[Finished]) -> Optional[list[tuple[str, str]]]:
     """Each item a spent plan names with the status it is done in; None where it is not spent.
 
@@ -600,9 +606,11 @@ def spent(steps: list[str], values: list[str],
     still owes, and one placed before it was overtaken by the work the person put after it
     (§ 24). Every identifier a step names is read, with no ordering filter, since a done item is
     usually one the ordering no longer offers. An item unread is not done, so a plan resting on
-    one is not spent. Read, never written: the plan file is the bookkeeping role's (§ 24).
+    one is not spent, and so is any plan where the grouping's values went unread (`values` None):
+    a step naming a value would read as naming no work. Read, never written: the plan file is the
+    bookkeeping role's (§ 24).
     """
-    if finished is None:
+    if finished is None or values is None:
         return None
     open_one = _not_done(finished)
     last_work = 0
@@ -624,14 +632,29 @@ def spent(steps: list[str], values: list[str],
     return done
 
 
+def spent_values(grouping: Grouping) -> Optional[list[str]]:
+    """The values `spent` reads: the grouping's, none where it keeps none, None where unread."""
+    return grouping["values"] if grouping["why"] in ("read", NO_GROUPING) else None
+
+
+def where_stated(stated_on: Optional[str], from_checkout: bool) -> str:
+    """Which branch a plan was read from, as the start and the load each say it (§ 24)."""
+    return (f"in the main checkout, on `{stated_on}`, this branch having none of its own"
+            if from_checkout else f"on `{stated_on}`")
+
+
+def done_items(done: list[tuple[str, str]], naming: Namer) -> str:
+    """Each item of a spent plan with the status it is done in, as one clause."""
+    return "; ".join(f"{naming(one)} is {done_phrase(status)}" for one, status in done)
+
+
 def spent_said(plan: save.Plan, where: str, done: list[tuple[str, str]], naming: Namer) -> str:
     """The one line a start and a load give over a spent plan: its date, its branch, its items."""
     return (
         f"The plan the person stated {plan['stated']}, recorded {where}, is spent: every step "
-        "naming work is finished ("
-        + "; ".join(f"{naming(one)} is {done_phrase(status)}" for one, status in done)
-        + "), so it is read as no plan. It stays in its file untouched, and the next plan a save "
-        "records keeps it under `replaced` (§ 24)."
+        f"naming work is finished ({done_items(done, naming)}), so it is read as no plan. It "
+        "stays in its file untouched, and the next plan a save records keeps it under `replaced` "
+        "(§ 24)."
     )
 
 
@@ -647,7 +670,7 @@ def read_grouping(root: str) -> Grouping:
     try:
         resolved = config.load(root)
         if resolved.get("ordering.record.carrier") != "grouping":
-            return {"values": [], "why": "the ordering record names no grouping"}
+            return {"values": [], "why": NO_GROUPING}
         if resolved.get("ordering.record.order") == "stated":
             return {"values": [str(one) for one in
                                config.as_list(resolved.get("ordering.record.sequence"))],
@@ -894,15 +917,13 @@ def decide(
         blank["case"] = NO_PLAN
         blank["report"] = ["No plan is recorded, so the start goes on the ordering."]
         return blank
-    where = (
-        f"in the main checkout, on `{found['stated_on']}`, this branch having none of its own"
-        if found["from_checkout"] else f"on `{found['stated_on']}`"
-    )
+    where = where_stated(found["stated_on"], found["from_checkout"])
     done = finished or read_finished(root)
-    values = (grouper or read_grouping)(root)["values"]
+    grouping = (grouper or read_grouping)(root)
+    values = grouping["values"]
     read = held_titles(titles or read_titles(root))
     name = namer_from(read)
-    all_done = spent(plan["steps"], values, done)
+    all_done = spent(plan["steps"], spent_values(grouping), done)
     if all_done is not None:
         # ⛔ A spent plan is the *No plan is recorded* case: the start goes on the ordering, and
         # the plan file is left as it is (§ 12, § 24).
@@ -1459,8 +1480,10 @@ def _holds_spent(decider: SpentDecider) -> bool:
         (("finish #1", "then 0.2.0"), {"1": "Done"}, False),
         (("upkeep", "then the release"), {}, False),
     ]
-    return all((decider(_recorded(*steps), _finished(done))["case"] == NO_PLAN) is reads_spent
-               for steps, done, reads_spent in shapes)
+    return (all((decider(_recorded(*steps), _finished(done))["case"] == NO_PLAN) is reads_spent
+                for steps, done, reads_spent in shapes)
+            and spent(["work 0.2.0", "then #1"], None, _finished({"1": "Done"})) is None
+            and spent(["work 0.2.0", "then #1"], [], _finished({"1": "Done"})) is not None)
 
 
 SpentReading = Callable[[list[str], list[str], Optional[Finished]],
