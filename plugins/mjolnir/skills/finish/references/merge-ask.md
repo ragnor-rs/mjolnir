@@ -9,10 +9,12 @@
   plan it ran — and records both; § The loop states why. An ask a different section owns is not
   that — a spend the person pays for, a dispatch needing their go — and each is made where its own
   section puts it.
-- **The ask is laid out in lines**, by
+- **The ask is laid out in lines, grouped**, by
   [`§ 8`](../../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes):
-  the runs, the reviewing leg's record (its depth, quoted rather than summarised), the evidence,
-  each held criterion and each design decision a line of its own, then the merge asked, alone.
+  the change first, then the runs, the reviewing leg's record (its depth, quoted rather than
+  summarised), the evidence with each held criterion, the design decisions and what the merge does
+  after it, each group labelled once with its facts listed under it and a blank line between
+  groups, then the merge asked, alone.
 - **The ask carries the change's address in its own text**, by
   [`§ The loop → The ask names the change by its address on the host`](../../../config/schema/03-the-loop.md#the-ask-names-the-change-by-its-address-on-the-host),
   which states where the address is read from and what an unread one does.

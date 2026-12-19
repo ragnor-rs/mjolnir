@@ -469,7 +469,8 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     lines += [f"{place}. {step}" for place, step in enumerate(steps, start=1)]
     lines += [f"Of these, {one.split(':')[0]}." for one in done_steps]
     if held:
-        lines.append(held[0])
+        # A second group, so a blank line sets it apart from the plan's (§ 8, grouped).
+        lines += ["", held[0]]
         lines += [f"- {naming(one)}: {why}" for one, why in held[1]]
     lines += ["", "Which work does this start take?"]
     return {
@@ -1405,6 +1406,36 @@ def _holds_laid_out(question: DoneQuestioner) -> bool:
             and any(line.startswith("Of these, step 2 is done") for line in lines))
 
 
+HeldQuestioner = Callable[[save.Plan, tuple[str, Sequence[tuple[str, str]]]], Question]
+
+_HELD_HEADING = "Step 1 names 0.9.0, and none of its items can be taken:"
+
+
+def _held_question(plan: save.Plan, held: tuple[str, Sequence[tuple[str, str]]]) -> Question:
+    return question_for(plan, [], None, _gate_done, held=held)
+
+
+def _holds_grouped(question: HeldQuestioner) -> bool:
+    """The plan's steps and a step's held items are two groups: the heading labels its items once,
+    each a list item under it, and a blank line sets it apart from the steps (§ 8, grouped).
+
+    Measured on this toolkit: a merge ask ran four `Decision:` lines into the facts around them,
+    no group set apart from the next.
+    """
+    held = (_HELD_HEADING, [("5", "held"), ("6", "the ordering does not offer it")])
+    lines = question(_plan("work 0.9.0"), held)["question"].split("\n")
+    if _HELD_HEADING not in lines:
+        return False
+    at = lines.index(_HELD_HEADING)
+    members = lines[at + 1:at + 3]
+    return (lines[at - 1] == "" and len(members) == 2
+            and members[0].startswith("- #5") and members[0].endswith(": held")
+            and members[1].startswith("- #6")
+            and members[1].endswith(": the ordering does not offer it")
+            and sum(_HELD_HEADING in line for line in lines) == 1
+            and lines[-1] == "Which work does this start take?" and lines[-2] == "")
+
+
 TitledQuestioner = Callable[[save.Plan, list[str], Finished, Titler], Question]
 
 
@@ -1712,6 +1743,19 @@ def self_test() -> int:
                  "the layout check held a one-paragraph question")
         suite.ok("the question shows the plan's steps and the done step in lines, the ask last "
                  "and alone", _holds_laid_out(_done_question))
+
+        def held_flat(plan: save.Plan, held: tuple[str, Sequence[tuple[str, str]]]) -> Question:
+            got = _held_question(plan, held)
+            text = got["question"]
+            got["question"] = text.replace(f"\n\n{_HELD_HEADING}", f"\n{_HELD_HEADING}", 1)
+            return got
+
+        suite.ok("⛔ a held step's items run into the plan's steps with no blank line is caught",
+                 not _holds_grouped(held_flat),
+                 "the grouping check held a question with no blank line before the held group")
+        suite.ok("⛔ the plan's steps and a step's held items are two groups, the heading labelling "
+                 "its items once with a blank line before it, the ask last and alone",
+                 _holds_grouped(_held_question))
 
         def titled_twice(plan: save.Plan, candidates: list[str], finished: Finished,
                          titles: Titler) -> Question:

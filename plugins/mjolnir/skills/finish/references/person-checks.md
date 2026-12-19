@@ -37,8 +37,11 @@
     its edge cases, not only its reads. Return what each write changed, and record the run in the
     form `form` prints. A step that cannot be run is recorded as not run, with why.
   - **`check` refusing** ⇒ the record is fixed and checked again, never worked around.
-  - **`check` holding** ⇒ post its `comment` on the change, then put its `question` as the check.
-    Where it reports steps not run, the question already names them, and it is put that way.
+  - **`check` holding** ⇒ post its `comment` on the change, then put its `question` as the check,
+    as printed and never reworded. Where it reports steps not run, the question already names
+    them, and it is put that way. A check put with no carrier composing it is laid out by
+    [`§ 8`](../../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes)'s
+    grouping all the same: the change, what runs and how to reach it, what was observed, the ask.
 
   ⛔ A target the project marks live is never started for this: the reader refuses one at the
   load, and `start` refuses one again.

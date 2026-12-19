@@ -440,10 +440,12 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
     lines += ["", "Steps for a person to repeat:", ""]
     lines += [f"{n}. {step['name']}: `{step['command']}` (expected: {step['expected']})"
               for n, step in enumerate(steps, 1)]
-    # ⛔ In lines, the ask last and alone (§ 8, a question laid out in lines).
+    # ⛔ In lines and grouped, the ask last and alone (§ 8, a question laid out in lines): what
+    # runs, then the steps under their one label, a blank line between the groups.
     question = [
         f"The change: {change}.",
         "Running at: " + "; ".join(where) + ".",
+        "",
         "Repeat these steps; the procedure's own run observed what follows each:",
     ]
     for n, step in enumerate(steps, 1):
@@ -452,10 +454,11 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
         question.append(f"{n}. {step['name']}: {step['command']} -- expected {step['expected']}; "
                         f"{seen}")
     if not_run:
-        question.append(
+        question += [
+            "",
             f"{len(not_run)} of {len(steps)} step(s) were not exercised by the procedure: "
-            + ", ".join(reader.as_text(step["name"]) for step in not_run) + "."
-        )
+            + ", ".join(reader.as_text(step["name"]) for step in not_run) + ".",
+        ]
     question += ["", "Does the change work on the running stack as these steps say?"]
     return {
         "all_run": not not_run,
@@ -769,6 +772,23 @@ def self_test() -> int:
         planted_lines = run_on.split("\n")
         check_that("an ask run onto the last fact's line is caught",
                    not (planted_lines[-1].endswith("?") and planted_lines[-2] == ""), run_on)
+
+        steps_label = "Repeat these steps; the procedure's own run observed what follows each:"
+
+        def grouped(text: str) -> bool:
+            """What runs and the steps are two groups: a blank line before the steps' one label,
+            each step numbered under it, the label said once (§ 8, grouped)."""
+            lines = text.split("\n")
+            if lines.count(steps_label) != 1:
+                return False
+            at = lines.index(steps_label)
+            return lines[at - 1] == "" and lines[at + 1].startswith("1. ")
+
+        check_that("⛔ what runs and the steps are two groups, a blank line before the steps' "
+                   "one label (§ 8)", grouped(question), question)
+        flat = question.replace(f"\n\n{steps_label}", f"\n{steps_label}", 1)
+        check_that("⛔ the steps run into what runs, with no blank line, are caught",
+                   not grouped(flat), flat)
         check_that("the comment the change carries names the head and every step",
                    head in reader.as_text(answer["comment"])
                    and "a disabled clinic is refused" in reader.as_text(answer["comment"]))
